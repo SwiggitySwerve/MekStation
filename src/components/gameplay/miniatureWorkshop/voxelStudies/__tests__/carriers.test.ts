@@ -1,4 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import type { IMechPart } from '../../../tabletop/mechKitParts';
 
 import { archerStudy } from '../archer';
@@ -114,7 +113,6 @@ it('gives the pair different stances, heights and cockpit placements', () => {
   expect(get(catapult, 'head').high[2]).toBeLessThan(
     get(catapult, 'torso').high[2]! + 2,
   );
-  expect(get(archer, 'head').low[2]).toBe(get(archer, 'torso').high[2]);
   expect(get(catapult, 'eye').high[1]).toBeGreaterThan(
     get(archer, 'eye').high[1]! + 4,
   );

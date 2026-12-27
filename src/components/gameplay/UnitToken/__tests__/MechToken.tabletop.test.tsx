@@ -14,16 +14,8 @@ import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/ta
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import { MechToken } from '../MechToken';
+import { EMPTY_EVENT_STATE as EVENT_STATE } from '../tokenTypes';
 import { renderUnitTokenForType } from '../UnitTokenForType.renderers';
-
-const EVENT_STATE = {
-  destroyed: false,
-  pilotHitCount: 0,
-  unconscious: false,
-  killed: false,
-  critCount: 0,
-  damageEntries: [],
-} as unknown as Parameters<typeof MechToken>[0]['eventState'];
 
 const TOKEN: IMechToken = {
   unitId: 'm1',

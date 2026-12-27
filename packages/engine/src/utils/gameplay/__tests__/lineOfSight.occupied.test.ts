@@ -19,26 +19,14 @@
 import type {
   IGameEvent,
   IGameSession,
-  IGameState,
   IGameUnit,
-  IHex,
-  IHexCoordinate,
   IHexGrid,
   IUnitGameState,
 } from '@/types/gameplay';
 
 import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
-import {
-  Facing,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
-  TerrainType,
-} from '@/types/gameplay';
+import { GamePhase, GameSide, TerrainType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import {
   resolveCombatLineOfSightContext,
   resolveSessionCombatLineOfSightContext,
@@ -55,110 +43,27 @@ import {
   visibleUnitsForPlayer,
 } from '@/utils/gameplay/visibility';
 
+import {
+  makeAeroCombatState,
+  makeHex,
+  makeRadiusGrid,
+  makeUnit,
+  makeWeaponPhaseState,
+} from './lineOfSight.fixtures.test-helpers';
+
 const PLAYER_ID = 'pid_player';
 const OPPONENT_ID = 'pid_opponent';
-
-function makeHex(
-  q: number,
-  r: number,
-  terrain: string = TerrainType.Clear,
-  elevation = 0,
-  occupantId: string | null = null,
-): IHex {
-  return { coord: { q, r }, occupantId, terrain, elevation };
-}
-
-function makeRadiusGrid(
-  radius: number,
-  overrides: readonly IHex[] = [],
-): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q += 1) {
-    for (let r = -radius; r <= radius; r += 1) {
-      if (Math.abs(q + r) <= radius) {
-        hexes.set(`${q},${r}`, makeHex(q, r));
-      }
-    }
-  }
-  for (const hex of overrides) {
-    hexes.set(coordToKey(hex.coord), hex);
-  }
-  return { config: { radius }, hexes };
-}
 
 function makeElevatedMidPathWoodsGrid(): IHexGrid {
   return makeRadiusGrid(5, [
     makeHex(0, 0, TerrainType.Clear, 2),
-    makeHex(1, 0, TerrainType.Clear, 0),
     makeHex(2, 0, TerrainType.HeavyWoods, 0),
     makeHex(3, 0, TerrainType.LightWoods, 0),
-    makeHex(4, 0, TerrainType.Clear, 0),
   ]);
 }
 
-function makeAeroState(overrides: {
-  readonly altitude: number;
-  readonly airborneState: 'grounded' | 'airborne' | 'taking-off' | 'landing';
-  readonly offMap?: boolean;
-  readonly destroyed?: boolean;
-}) {
-  const state = createAerospaceCombatState({
-    maxSI: 10,
-    armorByArc: { nose: 20, leftSide: 20, rightSide: 20, aft: 20 },
-    heatSinks: 20,
-    fuelPoints: 100,
-    safeThrust: 3,
-    maxThrust: 5,
-  });
-  state.altitude = overrides.altitude;
-  state.airborneState = overrides.airborneState;
-  state.offMap = overrides.offMap ?? false;
-  state.destroyed = overrides.destroyed ?? false;
-  return { kind: 'aero' as const, state };
-}
-
-function makeUnit(
-  id: string,
-  side: GameSide,
-  position: IHexCoordinate,
-  overrides: Partial<IUnitGameState> = {},
-): IUnitGameState {
-  return {
-    id,
-    side,
-    position,
-    facing: Facing.Southeast,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    ...overrides,
-  };
-}
-
-function makeGameState(units: readonly IUnitGameState[]): IGameState {
-  const unitMap: Record<string, IUnitGameState> = {};
-  for (const unit of units) {
-    unitMap[unit.id] = unit;
-  }
-  return {
-    gameId: 'game-shared-occupied-los',
-    status: GameStatus.Active,
-    turn: 1,
-    phase: GamePhase.WeaponAttack,
-    activationIndex: 0,
-    units: unitMap,
-    turnEvents: [],
-  };
-}
+const makeGameState = (units: readonly IUnitGameState[]) =>
+  makeWeaponPhaseState('game-shared-occupied-los', units);
 
 describe('shared occupied LOS owner (visibility + combatProjection.los parity)', () => {
   // MegaMek 48fcb2f64, LosEffects.java:1536-1548, Entity.java:15944-15948.
@@ -173,7 +78,7 @@ describe('shared occupied LOS owner (visibility + combatProjection.los parity)',
         {
           unitType: UnitType.DROPSHIP,
           isAirborne: airborneState === 'grounded',
-          combatState: makeAeroState({ altitude: 0, airborneState }),
+          combatState: makeAeroCombatState({ altitude: 0, airborneState }),
         },
       );
       const context = resolveOccupiedLineOfSightContext({
@@ -374,7 +279,7 @@ describe('shared occupied LOS owner (visibility + combatProjection.los parity)',
       {
         unitType: UnitType.DROPSHIP,
         isAirborne: false,
-        combatState: makeAeroState({
+        combatState: makeAeroCombatState({
           altitude: 0,
           airborneState: 'grounded',
           offMap: true,
@@ -705,26 +610,23 @@ describe('shared occupied LOS owner (visibility + combatProjection.los parity)',
     expect(canPlayerSeeUnit(PLAYER_ID, 'ds-live', sessionVis)).toBe(true);
 
     // Fog filtering leaks nothing behind roster-typed grounded DropShip, and spectator stays redacted
-    const hiddenHeat: IGameEvent = createHeatGeneratedEvent({
-      gameId: d1State.gameId,
-      sequence: 10,
-      turn: 1,
-      phase: GamePhase.Heat,
-      unitId: 'e-south',
-      amount: 5,
-      source: 'weapons',
-      newTotal: 5,
-    });
-    const visibleHeat: IGameEvent = createHeatGeneratedEvent({
-      gameId: d1State.gameId,
-      sequence: 11,
-      turn: 1,
-      phase: GamePhase.Heat,
-      unitId: 'e-east',
-      amount: 3,
-      source: 'weapons',
-      newTotal: 3,
-    });
+    const heatEvent = (
+      sequence: number,
+      unitId: string,
+      amount: number,
+    ): IGameEvent =>
+      createHeatGeneratedEvent({
+        gameId: d1State.gameId,
+        sequence,
+        turn: 1,
+        phase: GamePhase.Heat,
+        unitId,
+        amount,
+        source: 'weapons',
+        newTotal: amount,
+      });
+    const hiddenHeat = heatEvent(10, 'e-south', 5);
+    const visibleHeat = heatEvent(11, 'e-east', 3);
     expect(
       filterEventForPlayer(hiddenHeat, PLAYER_ID, sessionVis, {
         config: { fogOfWar: true, optionalRules: [] },

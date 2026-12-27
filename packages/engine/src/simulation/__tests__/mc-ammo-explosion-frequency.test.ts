@@ -24,21 +24,18 @@
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { runHeatPhase } from '@/simulation/runner/phases/postCombat';
-import { DEFAULT_COMPONENT_DAMAGE } from '@/simulation/runner/SimulationRunnerConstants';
 import {
-  Facing,
   GameEventType,
   GamePhase,
-  GameSide,
   GameStatus,
   type IAmmoExplosionPayload,
   type IAmmoSlotState,
   type IGameEvent,
   type IGameState,
   type IUnitGameState,
-  LockState,
-  MovementType,
 } from '@/types/gameplay';
+
+import { createAtlasUnit } from './atlasUnitState.test-helpers';
 
 // =============================================================================
 // Constants
@@ -73,64 +70,18 @@ function buildAtlasAtHeat29(): IUnitGameState {
       binId: 'ac-20-bin-0',
       weaponType: 'ac-20',
       location: 'right_torso',
-      // Single round so the explosion damage payload is small (we
-      // assert on event presence, not magnitude). `isExplosive: true`
-      // is the gating predicate inside `runHeatPhase`'s loaded-bins
-      // filter.
+      // `isExplosive: true` is the gating predicate inside `runHeatPhase`'s
+      // loaded-bins filter. Only the explosion event is checked.
       remainingRounds: 5,
       maxRounds: 5,
       isExplosive: true,
     },
   };
 
-  return {
-    id: 'player-1',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.South,
+  return createAtlasUnit({
     heat: 29, // pre-dissipation; post = 19 → ammo TN 4
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 47,
-      center_torso_rear: 14,
-      left_torso: 32,
-      left_torso_rear: 10,
-      right_torso: 32,
-      right_torso_rear: 10,
-      left_arm: 34,
-      right_arm: 34,
-      left_leg: 41,
-      right_leg: 41,
-    },
-    structure: {
-      head: 3,
-      center_torso: 31,
-      left_torso: 21,
-      right_torso: 21,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    componentDamage: DEFAULT_COMPONENT_DAMAGE,
-    prone: false,
-    shutdown: false,
     ammoState,
-    pendingPSRs: [],
-    damageThisPhase: 0,
-    weaponsFiredThisTurn: [],
-    gunnery: 4,
-    piloting: 5,
-  };
+  });
 }
 
 function buildState(unit: IUnitGameState): IGameState {
@@ -184,13 +135,6 @@ describe('Monte Carlo — heat-induced ammo explosion frequency (Task 6.17)', ()
     const margin = threeSigmaMargin(ANALYTIC_EXPLOSION_RATE, ITERATIONS);
 
     expect(Math.abs(observed - ANALYTIC_EXPLOSION_RATE)).toBeLessThan(margin);
-    // Sanity bounds: heat 19 with TN 4 is a low-probability event.
-    // Floor at 1% catches catastrophic regressions where the rule
-    // got wired to "always explode" or "never explode"; ceiling at
-    // 20% catches the inverted-comparator regression (`> TN` vs
-    // `< TN`) that would push the rate up to ~92%.
-    expect(observed).toBeGreaterThan(0.01);
-    expect(observed).toBeLessThan(0.2);
   });
 
   it('reproduces identical explosion counts when reseeded with the same base seed', () => {

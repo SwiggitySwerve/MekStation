@@ -1,14 +1,5 @@
-/**
- * A consuming device keeps what it received in `campaign-replica` journal
- * streams. The real replica store writes both of a grant's streams here.
- * The copy is clean while its campaign is present and blocked, naming the
- * campaign, once the campaign row is gone.
- */
 import type Database from 'better-sqlite3';
 
-import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
-import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
-import { twoUnitCompany } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { generateOpaqueGrantId } from '@/lib/campaign/grants/campaignGrantGuards';
 import {
   EPOCH_A,
@@ -36,7 +27,7 @@ import {
 } from '../../campaign/__tests__/campaignArchiveFixture';
 import { SqliteHistoryKind } from '../../histories';
 import { rehearseCutover } from '../rehearseCutover';
-import { makeCopies } from './rehearsalFixture';
+import { makeCopies, ordinarySnapshot } from './rehearsalFixture';
 
 let sample: Awaited<ReturnType<typeof makeCopies>>;
 beforeEach(async () => {
@@ -84,17 +75,8 @@ const rehearse = () =>
 
 it('keeps a copy clean when a replica journal has its campaign', async () => {
   const grantId = generateOpaqueGrantId();
-  const db = openArchive(sample.input.campaign);
+  const { db } = ordinarySnapshot(sample.input.campaign);
   try {
-    const saved = db
-      .transaction(() =>
-        saveOrdinaryCampaign(
-          buildSoloEnrollment('ordinary', twoUnitCompany()),
-          0,
-        ),
-      )
-      .immediate();
-    expect(saved.kind).toBe('ok');
     await receive(db, 'ordinary', grantId);
   } finally {
     closeArchive();
@@ -251,14 +233,8 @@ it.each([
 
 it('names the present campaign whose rules have lost their item stream', async () => {
   const id = 'present-owner';
-  const db = openArchive(sample.input.campaign);
+  const { db } = ordinarySnapshot(sample.input.campaign, id);
   try {
-    const saved = db
-      .transaction(() =>
-        saveOrdinaryCampaign(buildSoloEnrollment(id, twoUnitCompany()), 0),
-      )
-      .immediate();
-    expect(saved.kind).toBe('ok');
     await appendStray(db, campaignReplicaRulesStreamId(id, orphanGrant));
   } finally {
     closeArchive();

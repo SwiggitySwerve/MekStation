@@ -21,12 +21,15 @@
 
 import fwsFixtures from '@/services/units/handlers/__tests__/fixtures/fixed-wing-support.json';
 import { getUnitSourceTechnology } from '@/services/units/handlers/blkUnitTechnology';
-import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
 import { initializeUnitTypeHandlers } from '@/services/units/handlers/initializeHandlers';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 
-import { validateFixedWingSupport } from '../fixedWingSupport';
+import {
+  FWS_FUEL_REQUIRED_ERROR,
+  validateFixedWingSupport,
+  validateFixedWingSupportSourceFuel,
+} from '../fixedWingSupport';
 import { validateAerospaceSourceIntroYears } from '../sourceIntroduction';
 import {
   assessAerospaceSource,
@@ -37,8 +40,6 @@ import {
   importAndValidate,
   parseBlkTags,
 } from './fixedWingSupport.test-helpers';
-
-const fwsHandler = new FixedWingSupportUnitHandler();
 
 const BASE_FWS_TAGS: Readonly<Record<string, string | undefined>> = {
   BlockVersion: '1',
@@ -109,30 +110,22 @@ describe('FixedWingSupport introduction-year material priority (BLKFile.java:501
     // Mixed (IS Chassis) + Ferro-Fibrous (1) + barrating 10 at year 2800:
     // Clan armor_tech_level=2 -> Clan FF (intro 2815 > 2805) fails;
     // omitted armor_tech_level -> IS FF (intro 2557 <= 2805) passes.
-    const clanFf = parseBlkTags({
+    const mixedFf = {
       ...BASE_FWS_TAGS,
       type: 'Mixed (IS Chassis) Advanced',
       year: '2800',
       armor_type: '1',
-      armor_tech_level: '2',
       barrating: '10',
       armor: '4\n4\n4\n4',
       'Body Equipment': 'Armored Chassis',
-    });
+    };
+    const clanFf = parseBlkTags({ ...mixedFf, armor_tech_level: '2' });
     expect(validateAerospaceSourceIntroYears(clanFf)).toContain(
       'Ferro-Fibrous armor has intro date of 2815',
     );
     expect(validateAerospaceSourceIntroYears(clanFf, 2810)).toEqual([]);
 
-    const isFf = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      type: 'Mixed (IS Chassis) Advanced',
-      year: '2800',
-      armor_type: '1',
-      barrating: '10',
-      armor: '4\n4\n4\n4',
-      'Body Equipment': 'Armored Chassis',
-    });
+    const isFf = parseBlkTags(mixedFf);
     expect(validateAerospaceSourceIntroYears(isFf)).toEqual([]);
   });
 
@@ -181,16 +174,18 @@ describe('FixedWingSupport armor point limit (TestSupportVehicle.java:585-620,10
   ] as const)(
     'allows %s t FWS at %i pts and rejects %i + 1 pts on source, direct, and handler paths',
     (tonnage, maxArmor) => {
-      const atMax = parseBlkTags({
-        ...BASE_FWS_TAGS,
-        tonnage: String(tonnage),
-        SafeThrust: '2',
-        fuel: '10',
-        armor_type: '43',
-        barrating: '2',
-        armor_tech_rating: '3',
-        armor: `${maxArmor}\n0\n0\n0`,
-      });
+      const withNosePoints = (points: number) =>
+        parseBlkTags({
+          ...BASE_FWS_TAGS,
+          tonnage: String(tonnage),
+          SafeThrust: '2',
+          fuel: '10',
+          armor_type: '43',
+          barrating: '2',
+          armor_tech_rating: '3',
+          armor: `${points}\n0\n0\n0`,
+        });
+      const atMax = withNosePoints(maxArmor);
       expect(
         validateAerospaceSource(atMax).filter((e) => /Total armor/.test(e)),
       ).toEqual([]);
@@ -203,21 +198,11 @@ describe('FixedWingSupport armor point limit (TestSupportVehicle.java:585-620,10
         ),
       ).toEqual([]);
 
-      const overMax = parseBlkTags({
-        ...BASE_FWS_TAGS,
-        tonnage: String(tonnage),
-        SafeThrust: '2',
-        fuel: '10',
-        armor_type: '43',
-        barrating: '2',
-        armor_tech_rating: '3',
-        armor: `${maxArmor + 1}\n0\n0\n0`,
-      });
+      const overMax = withNosePoints(maxArmor + 1);
       const expected = `Total armor (${maxArmor + 1}) exceeds maximum (${maxArmor})`;
       expect(validateAerospaceSource(overMax)).toContain(expected);
       expect(validateFixedWingSupport(overMax)).toContain(expected);
       const handlerErrors = importAndValidate(overMax).validation.errors;
-      expect(handlerErrors).toContain(expected);
       // Reported once (deduplicated across common and type-specific checks) and not duplicated with over-allocation.
       expect(handlerErrors.filter((e) => e === expected)).toHaveLength(1);
       expect(
@@ -231,7 +216,7 @@ describe('FixedWingSupport armor point limit (TestSupportVehicle.java:585-620,10
 
 describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.java:630-639,1055; TestEntity.java:1106-1168)', () => {
   it('catches BAR 2 Tech B small FWS over-allocation (6 > 5, Outrider analogue) and passes at 5 pts', () => {
-    const over = parseBlkTags({
+    const tags = {
       ...BASE_FWS_TAGS,
       tonnage: '4.999',
       SafeThrust: '2',
@@ -239,38 +224,35 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
       armor_type: '43',
       barrating: '2',
       armor_tech_rating: '1', // Tech B: 0.025 t/pt -> 6 * 0.025 = 0.15 t, floor(0.15 / 0.025) = 5
-      armor: '6\n0\n0\n0',
-    });
+    };
+    const over = parseBlkTags({ ...tags, armor: '6\n0\n0\n0' });
     const expected =
       'Armor allocated (6) exceeds the 5 points its armor tonnage provides';
     expect(validateAerospaceSource(over)).toContain(expected);
     expect(validateFixedWingSupport(over)).toContain(expected);
     const handlerErrors = importAndValidate(over).validation.errors;
-    expect(handlerErrors).toContain(expected);
     expect(handlerErrors.filter((e) => e === expected)).toHaveLength(1);
 
-    const exact = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      tonnage: '4.999',
-      SafeThrust: '2',
-      fuel: '10',
-      armor_type: '43',
-      barrating: '2',
-      armor_tech_rating: '1',
-      armor: '5\n0\n0\n0',
-    });
+    const exact = parseBlkTags({ ...tags, armor: '5\n0\n0\n0' });
     expect(validateAerospaceSource(exact)).toEqual([]);
     expect(importAndValidate(exact).validation.isValid).toBe(true);
   });
 
   it('catches Standard (32 > 31, Air Car analogue) and Commercial (24 > 23) non-BAR uniform over-allocation', () => {
-    const standardOver = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      armor_type: '0',
-      barrating: undefined,
-      armor: '8\n8\n8\n8',
-      'Body Equipment': 'Armored Chassis',
-    });
+    const armored = (armorType: string, barrating: string | undefined) => {
+      return (armor: string) =>
+        parseBlkTags({
+          ...BASE_FWS_TAGS,
+          armor_type: armorType,
+          barrating,
+          armor,
+          'Body Equipment': 'Armored Chassis',
+        });
+    };
+    const standard = armored('0', undefined);
+    const commercial = armored('10', '5');
+
+    const standardOver = standard('8\n8\n8\n8');
     const expectedStd =
       'Armor allocated (32) exceeds the 31 points its armor tonnage provides';
     expect(validateAerospaceSource(standardOver)).toEqual([expectedStd]);
@@ -279,23 +261,11 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
       expectedStd,
     ]);
 
-    const standardOk = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      armor_type: '0',
-      barrating: undefined,
-      armor: '8\n8\n8\n7',
-      'Body Equipment': 'Armored Chassis',
-    });
+    const standardOk = standard('8\n8\n8\n7');
     expect(validateAerospaceSource(standardOk)).toEqual([]);
     expect(importAndValidate(standardOk).validation.isValid).toBe(true);
 
-    const commercialOver = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      armor_type: '10',
-      barrating: '5',
-      armor: '6\n6\n6\n6',
-      'Body Equipment': 'Armored Chassis',
-    });
+    const commercialOver = commercial('6\n6\n6\n6');
     const expectedComm =
       'Armor allocated (24) exceeds the 23 points its armor tonnage provides';
     expect(validateAerospaceSource(commercialOver)).toEqual([expectedComm]);
@@ -303,29 +273,23 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
       expectedComm,
     ]);
 
-    const commercialOk = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      armor_type: '10',
-      barrating: '5',
-      armor: '6\n6\n6\n5',
-      'Body Equipment': 'Armored Chassis',
-    });
+    const commercialOk = commercial('6\n6\n6\n5');
     expect(validateAerospaceSource(commercialOk)).toEqual([]);
     expect(importAndValidate(commercialOk).validation.isValid).toBe(true);
   });
 
   it('honors authored armor_tech_level side override for Mixed-tech Ferro-Fibrous over-allocation at both half-ton and kg boundaries', () => {
-    // Half-ton (150 t): 143 pts IS FF = 8.0 t -> floor(8.0 / 0.056) = 142 < 143 (over-allocated);
-    // 143 pts Clan FF (armor_tech_level=2) = 7.5 t -> floor(7.5 / 0.052) = 144 >= 143 (valid).
-    const isFfOver = parseBlkTags({
+    const mixedFf = {
       ...BASE_FWS_TAGS,
       type: 'Mixed (IS Chassis) Advanced',
-      tonnage: '150',
       armor_type: '1',
       barrating: undefined,
-      armor: '40\n35\n35\n33',
       'Body Equipment': 'Armored Chassis',
-    });
+    };
+    // Half-ton (150 t): 143 pts IS FF = 8.0 t -> floor(8.0 / 0.056) = 142 < 143 (over-allocated);
+    // 143 pts Clan FF (armor_tech_level=2) = 7.5 t -> floor(7.5 / 0.052) = 144 >= 143 (valid).
+    const largeFf = { ...mixedFf, tonnage: '150', armor: '40\n35\n35\n33' };
+    const isFfOver = parseBlkTags(largeFf);
     expect(validateAerospaceSource(isFfOver)).toEqual([
       'Armor allocated (143) exceeds the 142 points its armor tonnage provides',
     ]);
@@ -333,48 +297,25 @@ describe('FixedWingSupport uniform armor over-allocation (TestSupportVehicle.jav
       'Armor allocated (143) exceeds the 142 points its armor tonnage provides',
     ]);
 
-    const clanFfOk = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      type: 'Mixed (IS Chassis) Advanced',
-      tonnage: '150',
-      armor_type: '1',
-      armor_tech_level: '2',
-      barrating: undefined,
-      armor: '40\n35\n35\n33',
-      'Body Equipment': 'Armored Chassis',
-    });
+    const clanFfOk = parseBlkTags({ ...largeFf, armor_tech_level: '2' });
     expect(validateAerospaceSource(clanFfOk)).toEqual([]);
     expect(importAndValidate(clanFfOk).validation.isValid).toBe(true);
 
     // Kilogram (< 5 t): 8 pts IS FF = 0.447 t -> floor(0.447 / 0.056) = 7 < 8 (over-allocated);
     // 8 pts Clan FF (armor_tech_level=2) = 0.417 t -> floor(0.417 / 0.052) = 8 >= 8 (valid).
-    const smallIsFfOver = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      type: 'Mixed (IS Chassis) Advanced',
+    const smallFf = {
+      ...mixedFf,
       tonnage: '4.999',
       SafeThrust: '2',
       fuel: '10',
-      armor_type: '1',
-      barrating: undefined,
       armor: '8\n0\n0\n0',
-      'Body Equipment': 'Armored Chassis',
-    });
+    };
+    const smallIsFfOver = parseBlkTags(smallFf);
     expect(validateAerospaceSource(smallIsFfOver)).toEqual([
       'Armor allocated (8) exceeds the 7 points its armor tonnage provides',
     ]);
 
-    const smallClanFfOk = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      type: 'Mixed (IS Chassis) Advanced',
-      tonnage: '4.999',
-      SafeThrust: '2',
-      fuel: '10',
-      armor_type: '1',
-      armor_tech_level: '2',
-      barrating: undefined,
-      armor: '8\n0\n0\n0',
-      'Body Equipment': 'Armored Chassis',
-    });
+    const smallClanFfOk = parseBlkTags({ ...smallFf, armor_tech_level: '2' });
     expect(validateAerospaceSource(smallClanFfOk)).toEqual([]);
   });
 
@@ -447,12 +388,17 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
   });
 
   it('enforces BAR armor tech-rating maximum including structural_tech_rating fallback and zero-armor designs', () => {
-    // BAR 10 at Tech C (2) with 64 pts (Trireme analogue): both over-allocation and tech-rating max.
-    const bar10TechC = parseBlkTags({
+    const bar10Tags = {
       ...BASE_FWS_TAGS,
       tonnage: '100',
       armor_type: '51',
       barrating: '10',
+    };
+    const maximumError = 'BAR 10 exceeds maximum for armor tech rating C.';
+
+    // BAR 10 at Tech C (2) with 64 pts (Trireme analogue): both over-allocation and tech-rating max.
+    const bar10TechC = parseBlkTags({
+      ...bar10Tags,
       armor_tech_rating: '2',
       armor: '16\n16\n16\n16',
     });
@@ -460,39 +406,27 @@ describe('FixedWingSupport BAR range, tech-rating max, and Armored Chassis Mod (
     expect(errors64).toContain(
       'Armor allocated (64) exceeds the 0 points its armor tonnage provides',
     );
-    expect(errors64).toContain(
-      'BAR 10 exceeds maximum for armor tech rating C.',
-    );
+    expect(errors64).toContain(maximumError);
 
     // At 0 pts, weight is available (0 t) and tech-rating max STILL fails (TestSupportVehicle.java:1064-1073).
     const bar10TechCZero = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      tonnage: '100',
-      armor_type: '51',
-      barrating: '10',
+      ...bar10Tags,
       armor_tech_rating: '2',
       armor: '0\n0\n0\n0',
     });
-    expect(validateAerospaceSource(bar10TechCZero)).toEqual([
-      'BAR 10 exceeds maximum for armor tech rating C.',
-    ]);
+    expect(validateAerospaceSource(bar10TechCZero)).toEqual([maximumError]);
     expect(importAndValidate(bar10TechCZero).validation.errors).toEqual([
-      'BAR 10 exceeds maximum for armor tech rating C.',
+      maximumError,
     ]);
 
     // Omitting armor_tech_rating inherits structural_tech_rating=2 (BLKFixedWingSupportFile.java:138-142).
     const inheritedTechC = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      tonnage: '100',
-      armor_type: '51',
-      barrating: '10',
+      ...bar10Tags,
       structural_tech_rating: '2',
       armor_tech_rating: undefined,
       armor: '0\n0\n0\n0',
     });
-    expect(validateAerospaceSource(inheritedTechC)).toEqual([
-      'BAR 10 exceeds maximum for armor tech rating C.',
-    ]);
+    expect(validateAerospaceSource(inheritedTechC)).toEqual([maximumError]);
   });
 
   it('requires Armored Chassis Mod for non-BAR uniform armor, accepts all aliases, and rejects FWS patchwork honestly', () => {
@@ -624,11 +558,16 @@ describe('FixedWingSupportUnitHandler import preservation and canonical parity',
     expect(allCanonical).toHaveLength(33);
     for (const row of allCanonical) {
       const doc = parseBlkOrThrow(row.content);
+      expect({
+        path: row.path,
+        fuelErrors: validateFixedWingSupportSourceFuel(doc),
+      }).toEqual({ path: row.path, fuelErrors: [] });
       const { validation } = importAndValidate(doc);
       expect({ path: row.path, isValid: validation.isValid }).toEqual({
         path: row.path,
         isValid: row.valid,
       });
+      expect(validation.errors).not.toContain(FWS_FUEL_REQUIRED_ERROR);
       const assessed = assessAerospaceSource(doc);
       expect({
         path: row.path,

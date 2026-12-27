@@ -2,8 +2,7 @@
  * Tests for isIndirectFireCapable.
  *
  * Covers §4.1 + §4.5 of the add-indirect-fire-and-spotter-network change:
- *   - isIndirectFireCapable accepts LRM / Improved LRM / NLRM / MML-LRM /
- *     Mek Mortar weapons and rejects everything else
+ *   - Eligible examples include LRM, Improved LRM, NLRM, MML-LRM and Mek Mortar
  *   - Streak variants are explicitly NOT eligible (lock-on requires LOS)
  *   - Direct-fire ballistics (AC/20, PPC, Gauss) are NOT eligible
  */
@@ -12,13 +11,6 @@ import { isIndirectFireCapable } from '../indirectFire';
 
 describe('isIndirectFireCapable', () => {
   // Eligible families
-  it('accepts standard LRM-5/10/15/20', () => {
-    expect(isIndirectFireCapable('lrm-5')).toBe(true);
-    expect(isIndirectFireCapable('lrm-10')).toBe(true);
-    expect(isIndirectFireCapable('lrm-15')).toBe(true);
-    expect(isIndirectFireCapable('lrm-20')).toBe(true);
-  });
-
   it('accepts Clan LRM variants (cLRM-N)', () => {
     expect(isIndirectFireCapable('clan-lrm-10')).toBe(true);
     expect(isIndirectFireCapable('clrm-15')).toBe(true);

@@ -4,7 +4,6 @@
  */
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -14,20 +13,6 @@ import {
   refusals,
 } from './coopUnitControl.test-helpers';
 import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
-
-// The browser match log does not exist on the server.
-jest.mock('@/lib/p2p/matchLogStorage', () => {
-  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
-    '@/lib/p2p/matchLogStorage',
-  );
-  return {
-    ...actual,
-    matchLogStorage: {
-      ...actual.matchLogStorage,
-      appendEvent: jest.fn(async () => undefined),
-    },
-  };
-});
 
 const realFetch = global.fetch;
 let battle: CrewBattle;

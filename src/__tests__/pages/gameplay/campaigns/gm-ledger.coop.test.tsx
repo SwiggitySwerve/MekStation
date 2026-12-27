@@ -31,6 +31,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
+  fundsChangedAnswer,
   previewCorrection,
   withCharge,
 } from '@/components/campaign/gm/__tests__/gmLedger.test-support';
@@ -38,8 +39,6 @@ import { applyAuthoritativeStateToGuestCampaign } from '@/lib/campaign/coop/camp
 import {
   _resetCampaignSyncTransportsForTest,
   registerCampaignSyncTransport,
-  type CampaignSyncFrameHandler,
-  type ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import GmLedgerPage from '@/pages/gameplay/campaigns/[id]/gm-ledger';
@@ -47,6 +46,8 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+
+import { createFakeHostTransport } from './coopCampaign.test-support';
 
 const CAMPAIGN_ID = 'campaign-u92-ledger';
 const MATCH_ID = 'match-u92-ledger';
@@ -91,60 +92,13 @@ function campaignOf(mode: 'host' | 'guest' | 'solo'): ICampaign {
     : { ...base, coopSession: { mode, roomCode: 'ABC234', matchId: MATCH_ID } };
 }
 
-/**
- * A host-role transport for MATCH_ID that records sent host intents and
- * answers each with `answer(intent)` on its frame listeners.
- */
-function fakeHostTransport(
+/** A host transport for MATCH_ID and the intents it is sent. */
+const fakeHostTransport = (
   answer: (intent: Record<string, unknown>) => IServerMessage,
-): { transport: ICampaignSyncTransport; sent: Record<string, unknown>[] } {
-  const listeners = new Set<CampaignSyncFrameHandler>();
-  const sent: Record<string, unknown>[] = [];
-  const transport: ICampaignSyncTransport = {
-    matchId: MATCH_ID,
-    playerId: 'pid_host',
-    role: 'host',
-    sendProposal: jest.fn(),
-    sendDecision: jest.fn(),
-    sendHostIntent: (intent) => {
-      sent.push(intent as unknown as Record<string, unknown>);
-      const reply = answer(intent as unknown as Record<string, unknown>);
-      Promise.resolve().then(() => listeners.forEach((l) => l(reply)));
-    },
-    sendParticipation: jest.fn(),
-    onFrame: (handler) => {
-      listeners.add(handler);
-      return () => listeners.delete(handler);
-    },
-    onError: () => () => undefined,
-    close: jest.fn(),
-    lastSeq: () => 0,
-  };
-  return { transport, sent };
-}
+) => createFakeHostTransport(MATCH_ID, answer);
 
-/** The live host's FundsChanged answer to an ApplyGmIntervention intent. */
-function fundsChangedAnswer(intent: Record<string, unknown>): IServerMessage {
-  const payload = intent.payload as { deltaCBills: number; summary: string };
-  return {
-    kind: 'CampaignEvent',
-    matchId: MATCH_ID,
-    ts: '2026-09-26T00:00:00.000Z',
-    event: {
-      type: 'FundsChanged',
-      sequence: 1,
-      campaignId: CAMPAIGN_ID,
-      ts: '2026-09-26T00:00:00.000Z',
-      authorPlayerId: 'pid_host',
-      scope: 'campaign',
-      payload: {
-        delta: payload.deltaCBills,
-        reason: payload.summary,
-        balance: 380_000 + payload.deltaCBills,
-      },
-    },
-  } as unknown as IServerMessage;
-}
+const answerFunds = (intent: Record<string, unknown>): IServerMessage =>
+  fundsChangedAnswer(intent, { campaignId: CAMPAIGN_ID, matchId: MATCH_ID });
 
 /** Generates the charge reversal preview and approves it. */
 async function approveReversal(): Promise<void> {
@@ -209,7 +163,7 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
     'blocks stale %s approval before local apply or host dispatch',
     async (mode) => {
       mockCampaign = campaignOf(mode);
-      const { transport, sent } = fakeHostTransport(fundsChangedAnswer);
+      const { transport, sent } = fakeHostTransport(answerFunds);
       registerCampaignSyncTransport(transport);
       const { rerender } = render(<GmLedgerPage />);
       previewCorrection();
@@ -230,7 +184,7 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
 
   it('(R4) a co-op funds approval sends ApplyGmIntervention and does not write the local store', async () => {
     mockCampaign = campaignOf('host');
-    const { transport, sent } = fakeHostTransport(fundsChangedAnswer);
+    const { transport, sent } = fakeHostTransport(answerFunds);
     registerCampaignSyncTransport(transport);
 
     render(<GmLedgerPage />);
@@ -264,7 +218,7 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
 
   it('(R3) two approvals of one correction carry two distinct intervention ids', async () => {
     mockCampaign = campaignOf('host');
-    const { transport, sent } = fakeHostTransport(fundsChangedAnswer);
+    const { transport, sent } = fakeHostTransport(answerFunds);
     registerCampaignSyncTransport(transport);
 
     render(<GmLedgerPage />);
@@ -286,7 +240,7 @@ describe('GM ledger page approve on a co-op host (U92)', () => {
 
   it('(solo) a solo campaign keeps its local path and sends nothing', async () => {
     mockCampaign = campaignOf('solo');
-    const { transport, sent } = fakeHostTransport(fundsChangedAnswer);
+    const { transport, sent } = fakeHostTransport(answerFunds);
     registerCampaignSyncTransport(transport);
 
     render(<GmLedgerPage />);

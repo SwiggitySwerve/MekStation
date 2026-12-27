@@ -3,8 +3,6 @@
  * and fighting with the design.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import React from 'react';
 
 import {
@@ -13,8 +11,6 @@ import {
 } from '@/engine/__tests__/catalogBattle';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
-import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { mergeUnitDraftState } from '@/stores/unit/mergeUnitDraftState';
 import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import { createUnitStore, UnitStoreContext } from '@/stores/unit/useUnitStore';
@@ -26,31 +22,24 @@ import {
   createDefaultUnitState,
   type UnitState,
 } from '@/unit-editor/unitState';
-import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 import { offeredWeaponQuirks } from '@/utils/serialization/designQuirkRules';
 
 import bellerophon from '../../../../../public/data/units/battlemechs/1-age-of-war/standard/Bellerophon BEL-1X.json';
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { DesignQuirksCard } from '../DesignQuirksCard';
+import { load, save } from './quirkCard.test-helpers';
 
 // The browser fetches the equipment catalog; Jest reads it from disk.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
 });
 beforeEach(() => localStorage.clear());
-
-const load = (file: unknown) =>
-  new UnitLoaderService().mapToUnitState(parseUnit(file), false);
 
 function setup(state: UnitState) {
   const store = createUnitStore(state);
@@ -66,19 +55,6 @@ function setup(state: UnitState) {
   const press = (name: string) =>
     fireEvent.click(screen.getByRole('button', { name }));
   return { store, choose, press };
-}
-
-function save(state: UnitState) {
-  return JSON.parse(
-    JSON.stringify(
-      serializeCustomUnitState(state, {
-        id: 'custom-quirks',
-        chassis: state.chassis,
-        variant: 'Quirked',
-        era: Era.STAR_LEAGUE,
-      }),
-    ),
-  ) as Record<string, unknown>;
 }
 
 const leftLaser = (state: UnitState) =>

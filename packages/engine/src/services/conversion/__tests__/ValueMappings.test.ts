@@ -4,41 +4,22 @@ import { mapHeatSinkType } from '../ValueMappings';
 
 describe('ValueMappings', () => {
   describe('mapHeatSinkType', () => {
-    it('should map single heat sinks', () => {
-      expect(mapHeatSinkType('Single')).toBe(HeatSinkType.SINGLE);
-      expect(mapHeatSinkType('Single Heat Sink')).toBe(HeatSinkType.SINGLE);
-    });
-
-    it('should map IS double heat sinks', () => {
-      expect(mapHeatSinkType('Double')).toBe(HeatSinkType.DOUBLE_IS);
-      expect(mapHeatSinkType('Double Heat Sink')).toBe(HeatSinkType.DOUBLE_IS);
-      expect(mapHeatSinkType('Double (IS)')).toBe(HeatSinkType.DOUBLE_IS);
-    });
-
-    it('should map Clan double heat sinks', () => {
-      expect(mapHeatSinkType('Double (Clan)')).toBe(HeatSinkType.DOUBLE_CLAN);
-      expect(mapHeatSinkType('Clan Double')).toBe(HeatSinkType.DOUBLE_CLAN);
-    });
-
-    it('maps a double sink name without a Clan marker to IS double', () => {
-      expect(mapHeatSinkType('some double heat sink')).toBe(
-        HeatSinkType.DOUBLE_IS,
-      );
-    });
-
-    it('should map other heat sink types', () => {
-      expect(mapHeatSinkType('Compact')).toBe(HeatSinkType.COMPACT);
-      expect(mapHeatSinkType('Laser')).toBe(HeatSinkType.LASER);
-    });
-
-    it('should fuzzy match laser heat sinks', () => {
-      expect(mapHeatSinkType('some laser heat sink')).toBe(HeatSinkType.LASER);
-    });
-
-    it('should fuzzy match compact heat sinks', () => {
-      expect(mapHeatSinkType('some compact heat sink')).toBe(
-        HeatSinkType.COMPACT,
-      );
+    it.each([
+      ['Single', HeatSinkType.SINGLE],
+      ['Single Heat Sink', HeatSinkType.SINGLE],
+      ['Double', HeatSinkType.DOUBLE_IS],
+      ['Double Heat Sink', HeatSinkType.DOUBLE_IS],
+      ['Double (IS)', HeatSinkType.DOUBLE_IS],
+      ['Double (Clan)', HeatSinkType.DOUBLE_CLAN],
+      ['Clan Double', HeatSinkType.DOUBLE_CLAN],
+      // A double sink name without a Clan marker is IS double.
+      ['some double heat sink', HeatSinkType.DOUBLE_IS],
+      ['Compact', HeatSinkType.COMPACT],
+      ['Laser', HeatSinkType.LASER],
+      ['some laser heat sink', HeatSinkType.LASER],
+      ['some compact heat sink', HeatSinkType.COMPACT],
+    ])('maps %j to %s', (source, expected) => {
+      expect(mapHeatSinkType(source)).toBe(expected);
     });
 
     // B-class parity default: MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,

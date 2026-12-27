@@ -40,15 +40,11 @@
  * processes, and a rejoin attempt is answered `membership-revoked` by
  * name.
  *
- * ROW R FOUND A GAP FIRST AND NOW PINS ITS CLOSURE. As first landed,
- * an ALREADY-BOUND live socket was NOT detached by the removal: the
- * revoked guest went on receiving committed campaign facts for as long
- * as it stayed connected, and the row asserted that so the boundary was
- * stated rather than routed around. `CampaignSyncSession` now drains the
- * removed participant's live detaches on the committed removal, so the
- * row asserts the closed shape: revocation shuts every DURABLE door -
- * the scoped read and the rejoin - AND the socket already in the room,
- * while the still-seated guest keeps receiving on the same span.
+ * ROW R ALSO PINS THE LIVE SOCKET. `CampaignSyncSession` drains the
+ * removed participant's live detaches on the committed removal, so
+ * revocation shuts the scoped read, the rejoin AND the socket already in
+ * the room, while the still-seated guest keeps receiving on the same
+ * span.
  *
  * ROW D - REDACTION ACROSS PROCESSES. The same committed
  * `ParticipantRemoved` fact carries the GM's audited rationale.
@@ -450,8 +446,7 @@ test.describe('campaign journal authority: revocation and redaction across two p
  * - A campaign created before the flag. This campaign is journal-native
  *   from its create.
  * - The single-player path. `/commands` and the seat gate both refuse a
- *   campaign with no co-op session (finding #29); every principal here
- *   holds a real seat bound by a shipped route.
+ *   campaign with no co-op session (finding #29).
  * - GRANT revocation. `DELETE /api/campaigns/[id]/grants` withdraws a
  *   SHARE grant, which gates the replica-sync dial - a different
  *   subsystem from the `campaign_session_participant` seat the scoped
@@ -461,7 +456,4 @@ test.describe('campaign journal authority: revocation and redaction across two p
  *   removal fact and differ only in its GM-private rationale; a fact
  *   concealed from a player entirely (the `admits` half of the same
  *   projection) stays with the in-process scope tests.
- * - CI wiring. No workflow file is touched; this spec carries tags but
- *   no lane selects it, exactly as CO3 and `campaign-two-device-drive`
- *   have none today.
  */

@@ -159,10 +159,6 @@ describe('GM cascade preview pipeline', () => {
   it('generates a pure preview without mutating state or appending records', () => {
     const ledger = makeLedger();
     const state = makeState();
-    const originalState = {
-      ...state,
-      events: [...state.events],
-    };
 
     const preview = createGmCascadePreview({
       ledger,
@@ -195,7 +191,7 @@ describe('GM cascade preview pipeline', () => {
         },
       ],
     });
-    expect(state).toEqual(originalState);
+    expect(state).toEqual(makeState());
     expect(ledger.getRecords()).toEqual([]);
     expect(getCapturedDiagnostics()).toEqual(
       expect.arrayContaining([
@@ -539,38 +535,17 @@ describe('GM cascade preview pipeline', () => {
     );
   });
 
-  it('blocks stale unsupported approval without appending intervention or action records', () => {
+  it('blocks an unsupported approval without appending intervention or action records', () => {
     const ledger = new InterventionLedger<TestState>();
     const actionLedger = new ActionLedger();
     const state = makeState();
-    const preview: IGmCascadePreview<
-      IGmPrivateMetadata,
-      IGmPublicEffect,
-      TestDomainPayload
-    > = {
+    const preview = createGmCascadePreview({
+      ledger: makeLedger(),
+      command: makeCommand(),
+      state,
+      authority: gmAuthority,
       interventionId: 'gm-int-stale-unsupported',
-      status: 'ready',
-      domain: 'combat',
-      kind: 'fix',
-      actorId: 'gm-1',
-      targetRefs: ['unit:atlas-1'],
-      affectedStateRefs: ['unit:atlas-1', 'state:value'],
-      privateMetadata: {
-        reason: 'GM-only stale preview reason.',
-      },
-      publicEffect: {
-        summary: 'Value corrected.',
-        changedStateRefs: ['state:value', 'unit:atlas-1'],
-      },
-      domainPayload: {
-        delta: 3,
-        projectedEvents: [],
-      },
-      projectedEvents: [],
-      conflicts: [],
-      causedBy: ['player-attack-1'],
-      supersedes: ['player-attack-1'],
-    };
+    });
 
     const result = approveGmCascadePreview({
       ledger,
@@ -584,7 +559,9 @@ describe('GM cascade preview pipeline', () => {
       appended: false,
       state,
     });
-    expect(result.reason).toContain('has changed since');
+    expect(result.reason).toBe(
+      'No intervention ledger implementer registered for domain "combat".',
+    );
     expect(ledger.getRecords()).toEqual([]);
     expect(actionLedger.getRecords()).toEqual([]);
   });

@@ -1,11 +1,6 @@
 /**
- * Hosted alternating-turn orders under the lifecycle gate (umbrella 19.2).
- *
- * The gate rows in `NetworkedGameSurface.commandGate.test.tsx` drive the
- * legacy simultaneous bar only. A sequenced match mounts
- * `NetworkedTurnOrders` instead, whose order pickers (mode, the six
- * facing dial buttons, target) are gated controls too: a picker that is disabled without the
- * reason leaves a screen-reader user with a dead field and no answer.
+ * While orders are paused, every order picker is disabled and names the reason:
+ * a disabled field with no reason leaves a screen reader user with no answer.
  */
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';

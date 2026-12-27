@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- */
 import {
   act,
   fireEvent,
@@ -81,21 +77,13 @@ jest.mock('../../miniatureWorkshop/stockLoadout', () => ({
   ...jest.requireActual('../../miniatureWorkshop/stockLoadout'),
   loadStockMounts: async () => [],
 }));
-jest.mock('../../tabletop/miniatureRendering/miniatureImage', () => ({
-  ...jest.requireActual('../../tabletop/miniatureRendering/miniatureImage'),
-  useMiniatureCanvas: () => true,
-  useMiniatureImage: (parts?: readonly unknown[]) =>
-    parts?.length
-      ? {
-          href: 'data:image/png;base64,AA==',
-          x: -10,
-          y: -48,
-          width: 20,
-          height: 48,
-          outline: 'M0 0H10V10Z',
-        }
-      : undefined,
-}));
+jest.mock('../../tabletop/miniatureRendering/miniatureImage', () =>
+  jest
+    .requireActual(
+      '../../miniatureWorkshop/__tests__/miniatureImageMock.test-support',
+    )
+    .miniatureImageMock(),
+);
 const load = jest.mocked(loadModel);
 const entries = workshopEntries();
 const atlas = stockModel('atlas-as7-d')!;
@@ -365,22 +353,17 @@ itWithModels(
     const card = await findMountCard('WSP-3S', /^Preview Wasp WSP-3S /);
     await act(async () => fireEvent.click(card));
     const compare = screen.getByRole('button', { name: 'Compare original' });
-    const displayed = () =>
-      Array.from(
-        container.querySelectorAll('figure svg[data-miniature-asset]'),
-        (el) => el.getAttribute('data-miniature-asset'),
-      );
     load.mockClear().mockRejectedValueOnce(Error('missing original'));
     await act(async () => fireEvent.click(compare));
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Original model unavailable',
     );
-    expect(displayed()).toEqual(['trial-wasp-3s']);
+    expect(displayedIn(container)).toEqual(['trial-wasp-3s']);
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'Retry model' })),
     );
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(displayed()).toEqual(['wasp-wsp-1l', 'trial-wasp-3s']);
+    expect(displayedIn(container)).toEqual(['wasp-wsp-1l', 'trial-wasp-3s']);
     expect(load.mock.calls.map(([asset]) => asset.id)).toEqual([
       'wasp-wsp-1l',
       'wasp-wsp-1l',
@@ -398,7 +381,7 @@ itWithModels(
     fireEvent.click(compare);
     expect(pending[2]?.aborted).toBe(true);
     await act(async () => finish(undefined));
-    expect(displayed()).toEqual(['trial-wasp-3s']);
+    expect(displayedIn(container)).toEqual(['trial-wasp-3s']);
     expect(screen.queryByRole('alert')).toBeNull();
   },
 );

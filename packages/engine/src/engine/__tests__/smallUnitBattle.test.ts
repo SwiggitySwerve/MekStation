@@ -215,9 +215,6 @@ describe('played to a result', () => {
       [pilot('player', GameSide.Player), pilot('opponent', GameSide.Opponent)],
     );
     const types = new Set(session.events.map(({ type }) => type));
-    process.stdout
-      .write(`${player} ${opponent} ${session.currentState.turn} ${JSON.stringify(session.currentState.result)} ${session.events.filter((e) => e.type === GameEventType.PhysicalAttackDeclared).length}
-`);
     expect(session.currentState.status).toBe(GameStatus.Completed);
     expect(types).toContain(GameEventType.DamageApplied);
     // The log alone rebuilds the end of the battle.

@@ -1,6 +1,5 @@
 /**
  * Tests for hardpoint table registry creation and canonical procedural tables.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';

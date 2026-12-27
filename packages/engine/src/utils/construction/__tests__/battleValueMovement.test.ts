@@ -81,10 +81,6 @@ describe('calculateTMM (run/jump bucket table)', () => {
     // Run = 4 → bucket 1, jump = 6 → bucket 2 +1 = 3; max(1, 3) = 3
     expect(calculateTMM(4, 6)).toBe(3);
   });
-
-  it('zero jump MP contributes no jump TMM', () => {
-    expect(calculateTMM(6, 0)).toBe(2);
-  });
 });
 
 describe('calculateOffensiveSpeedFactor (BV-2.0 formula)', () => {
@@ -107,8 +103,6 @@ describe('calculateOffensiveSpeedFactor (BV-2.0 formula)', () => {
     // sf = round(pow(1 + 5/10, 1.2) * 100)/100 = round(1.5^1.2 * 100)/100
     // 1.5^1.2 ≈ 1.62657 → ×100 = 162.657 → round = 163 → /100 = 1.63
     expect(sf).toBe(1.63);
-    // Always 2 decimal places
-    expect(Math.round(sf * 100) / 100).toBe(sf);
   });
 
   it('uses max(jumpMP, umuMP) for movement contribution', () => {

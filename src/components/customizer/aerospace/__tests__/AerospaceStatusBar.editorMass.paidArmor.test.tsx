@@ -16,17 +16,12 @@ import {
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
+import { weightText } from './aerospaceArmorDialog.test-helpers';
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
 });
-
-/** The strip's Weight cell as "used / design". */
-function weightText() {
-  const root = screen.getByText('Weight', { selector: 'span' })
-    .parentElement as HTMLElement;
-  return `${root.children[1].textContent} ${root.children[2].textContent}`;
-}
 
 describe('Live customizer UI integration (AerospaceStatusBar + AerospaceStructureTab)', () => {
   it('shows paid mass in AerospaceStatusBar and fighter over-allocation in AerospaceStructureTab without false positives on patchwork', () => {

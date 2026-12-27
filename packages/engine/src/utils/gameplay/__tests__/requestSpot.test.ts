@@ -1,3 +1,4 @@
+import { withUnitState } from '@/__tests__/helpers/sessionState';
 import {
   Facing,
   GameEventType,
@@ -23,35 +24,21 @@ import { applyEvent } from '../gameState';
 import { createMinimalGrid } from '../sessionTerrain';
 import { spotRefusal } from '../spotRefusal';
 
+function unit(
+  id: string,
+  name: string,
+  side: GameSide,
+  unitRef: string,
+  pilotRef: string,
+): IGameUnit {
+  return { id, name, side, unitRef, pilotRef, gunnery: 4, piloting: 5 };
+}
+
 function units(): readonly IGameUnit[] {
   return [
-    {
-      id: 'player-a',
-      name: 'Spotter',
-      side: GameSide.Player,
-      unitRef: 'spotter',
-      pilotRef: 'pilot-a',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'player-b',
-      name: 'Friendly',
-      side: GameSide.Player,
-      unitRef: 'friendly',
-      pilotRef: 'pilot-b',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'opponent-a',
-      name: 'Target',
-      side: GameSide.Opponent,
-      unitRef: 'target',
-      pilotRef: 'pilot-c',
-      gunnery: 4,
-      piloting: 5,
-    },
+    unit('player-a', 'Spotter', GameSide.Player, 'spotter', 'pilot-a'),
+    unit('player-b', 'Friendly', GameSide.Player, 'friendly', 'pilot-b'),
+    unit('opponent-a', 'Target', GameSide.Opponent, 'target', 'pilot-c'),
   ];
 }
 
@@ -178,18 +165,14 @@ describe('requestSpot', () => {
   describe('sight', () => {
     const at = (q: number, fogOfWar = false): IGameSession => {
       const session = weaponAttackSession();
-      const { units: placed } = session.currentState;
-      return {
-        ...session,
-        config: { ...session.config, fogOfWar },
-        currentState: {
-          ...session.currentState,
-          units: {
-            ...placed,
-            'opponent-a': { ...placed['opponent-a'], position: { q, r: 0 } },
-          },
+      return withUnitState(
+        { ...session, config: { ...session.config, fogOfWar } },
+        'opponent-a',
+        {
+          ...session.currentState.units['opponent-a'],
+          position: { q, r: 0 },
         },
-      };
+      );
     };
     const board = (woods: readonly string[]) => {
       const grid = createMinimalGrid(12);
@@ -227,19 +210,10 @@ describe('requestSpot', () => {
     ).toThrow('Cannot spot a friendly target');
 
     const terminalTarget = weaponAttackSession();
-    const destroyedTarget: IGameSession = {
-      ...terminalTarget,
-      currentState: {
-        ...terminalTarget.currentState,
-        units: {
-          ...terminalTarget.currentState.units,
-          'opponent-a': {
-            ...terminalTarget.currentState.units['opponent-a'],
-            destroyed: true,
-          },
-        },
-      },
-    };
+    const destroyedTarget = withUnitState(terminalTarget, 'opponent-a', {
+      ...terminalTarget.currentState.units['opponent-a'],
+      destroyed: true,
+    });
 
     expect(() =>
       requestSpot(destroyedTarget, 'player-a', 'opponent-a'),

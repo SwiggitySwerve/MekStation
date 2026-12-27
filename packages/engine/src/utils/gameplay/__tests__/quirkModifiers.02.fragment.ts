@@ -18,33 +18,15 @@ import {
   getWeaponQuirks,
 } from '../quirkModifiers';
 
-// =============================================================================
-// Targeting Quirks (Task 12.3)
-// =============================================================================
-
 describe('Physical Quirks', () => {
-  it('Battle Fists LA: -1 left punch to-hit', () => {
-    expect(
-      getBattleFistPunchToHitModifier([UNIT_QUIRK_IDS.BATTLE_FISTS_LA], 'left'),
-    ).toBe(-1);
-  });
-
-  it('Battle Fists RA: -1 right punch to-hit', () => {
-    expect(
-      getBattleFistPunchToHitModifier(
-        [UNIT_QUIRK_IDS.BATTLE_FISTS_RA],
-        'right',
-      ),
-    ).toBe(-1);
-  });
-
-  it('Battle Fists LA: no bonus for right arm', () => {
-    expect(
-      getBattleFistPunchToHitModifier(
-        [UNIT_QUIRK_IDS.BATTLE_FISTS_LA],
-        'right',
-      ),
-    ).toBe(0);
+  it.each([
+    ['BATTLE_FISTS_LA', 'left', -1],
+    ['BATTLE_FISTS_RA', 'right', -1],
+    ['BATTLE_FISTS_LA', 'right', 0],
+  ] as const)('%s on a %s punch: %i', (quirk, arm, expected) => {
+    expect(getBattleFistPunchToHitModifier([UNIT_QUIRK_IDS[quirk]], arm)).toBe(
+      expected,
+    );
   });
 
   it('Battle Fists both: -1 each matching arm', () => {
@@ -112,40 +94,18 @@ describe('Combat Quirks', () => {
     expect(calculateSensorGhostsModifier([])).toBeNull();
   });
 
-  it('Multi-Trac: eliminates front-arc secondary penalty', () => {
+  it.each<[string, [boolean, boolean, boolean?], number | null]>([
+    ['eliminates front-arc secondary penalty', [true, true], -1],
+    ['cancels the side arc penalty', [true, false], -2],
+    ['does not cancel the rear arc penalty', [true, false, true], null],
+    ['has no effect on primary target', [false, true], null],
+  ])('Multi-Trac: %s', (_label, args, expected) => {
     const mod = calculateMultiTracModifier(
       [UNIT_QUIRK_IDS.MULTI_TRAC],
-      true,
-      true,
+      ...args,
     );
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(-1);
-  });
-
-  it('Multi-Trac: cancels the side arc penalty but not the rear arc one', () => {
-    const mod = calculateMultiTracModifier(
-      [UNIT_QUIRK_IDS.MULTI_TRAC],
-      true,
-      false,
-    );
-    expect(mod?.value).toBe(-2);
-    expect(
-      calculateMultiTracModifier(
-        [UNIT_QUIRK_IDS.MULTI_TRAC],
-        true,
-        false,
-        true,
-      ),
-    ).toBeNull();
-  });
-
-  it('Multi-Trac: no effect on primary target', () => {
-    const mod = calculateMultiTracModifier(
-      [UNIT_QUIRK_IDS.MULTI_TRAC],
-      false,
-      true,
-    );
-    expect(mod).toBeNull();
+    if (expected === null) expect(mod).toBeNull();
+    else expect(mod?.value).toBe(expected);
   });
 });
 
@@ -212,56 +172,34 @@ describe('Weapon Quirks', () => {
     expect(mod!.value).toBe(-1);
   });
 
-  it('Stable Weapon: no effect when not running', () => {
-    expect(
-      calculateStableWeaponModifier(
-        [WEAPON_QUIRK_IDS.STABLE_WEAPON],
-        MovementType.Walk,
-      ),
-    ).toBeNull();
-    expect(
-      calculateStableWeaponModifier(
-        [WEAPON_QUIRK_IDS.STABLE_WEAPON],
-        MovementType.Stationary,
-      ),
-    ).toBeNull();
-  });
+  it.each([MovementType.Walk, MovementType.Stationary])(
+    'Stable Weapon: no effect on %s',
+    (movementType) => {
+      expect(
+        calculateStableWeaponModifier(
+          [WEAPON_QUIRK_IDS.STABLE_WEAPON],
+          movementType,
+        ),
+      ).toBeNull();
+    },
+  );
 
-  it('Improved Cooling: -1 heat', () => {
-    expect(
-      getWeaponCoolingHeatModifier([WEAPON_QUIRK_IDS.IMPROVED_COOLING], 5),
-    ).toBe(-1);
-  });
-
-  it('Improved Cooling: final heat floors at 1', () => {
-    expect(
-      getWeaponCoolingHeatModifier([WEAPON_QUIRK_IDS.IMPROVED_COOLING], 1),
-    ).toBe(0);
-  });
-
-  it('Poor Cooling: +1 heat', () => {
-    expect(
-      getWeaponCoolingHeatModifier([WEAPON_QUIRK_IDS.POOR_COOLING], 5),
-    ).toBe(1);
-  });
-
-  it('No Cooling: +2 heat', () => {
-    expect(getWeaponCoolingHeatModifier([WEAPON_QUIRK_IDS.NO_COOLING], 5)).toBe(
-      2,
-    );
-    expect(
-      getWeaponCoolingHeatModifier([WEAPON_QUIRK_IDS.NO_COOLING], 12),
-    ).toBe(2);
-  });
-
-  it('no cooling quirk: 0', () => {
-    expect(getWeaponCoolingHeatModifier([], 5)).toBe(0);
+  it.each<[string, string[], number, number]>([
+    ['Improved Cooling: -1 heat', [WEAPON_QUIRK_IDS.IMPROVED_COOLING], 5, -1],
+    [
+      'Improved Cooling: final heat floors at 1',
+      [WEAPON_QUIRK_IDS.IMPROVED_COOLING],
+      1,
+      0,
+    ],
+    ['Poor Cooling: +1 heat', [WEAPON_QUIRK_IDS.POOR_COOLING], 5, 1],
+    ['No Cooling: +2 heat at 5', [WEAPON_QUIRK_IDS.NO_COOLING], 5, 2],
+    ['No Cooling: +2 heat at 12', [WEAPON_QUIRK_IDS.NO_COOLING], 12, 2],
+    ['no cooling quirk: 0', [], 5, 0],
+  ])('%s', (_label, quirks, heat, delta) => {
+    expect(getWeaponCoolingHeatModifier(quirks, heat)).toBe(delta);
   });
 });
-
-// =============================================================================
-// getWeaponQuirks Helper
-// =============================================================================
 
 describe('getWeaponQuirks', () => {
   it('returns quirks for a known weapon', () => {

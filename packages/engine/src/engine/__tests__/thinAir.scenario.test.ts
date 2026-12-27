@@ -53,7 +53,6 @@ const battle = (atmosphere: Air, target = ATLAS) =>
     conditions: createEnvironmentalConditions({ atmosphere }),
   });
 
-/** Dice that are all `die`, and how many were asked for. */
 function dice(...faces: number[]) {
   let drawn = 0;
   const roll = () => faces[drawn++] ?? 1;
@@ -61,12 +60,7 @@ function dice(...faces: number[]) {
 }
 
 /** The session after one hit that left `armor` at a location. */
-function struck(
-  session: IGameSession,
-  location: string,
-  armor: number,
-  unitId = 'target',
-) {
+function struck(session: IGameSession, location: string, armor: number) {
   const from = session.events.length;
   const hit = appendEvent(
     session,
@@ -75,7 +69,7 @@ function struck(
       sequence: from,
       turn: session.currentState.turn,
       phase: GamePhase.WeaponAttack,
-      unitId,
+      unitId: 'target',
       location,
       damage: 5,
       armorRemaining: armor,
@@ -359,10 +353,7 @@ describe('units in air too thin to breathe', () => {
     ['trace', true],
     ['thin', false],
   ])('%s refuses a tank by name: %s', (atmosphere, refused) => {
-    const start = () =>
-      catalogBattle(ATLAS, 3, 'vehicles/Manticore Heavy Tank', [], {
-        conditions: createEnvironmentalConditions({ atmosphere }),
-      });
+    const start = () => battle(atmosphere, 'vehicles/Manticore Heavy Tank');
     if (refused)
       expect(start).toThrow(/target cannot fight in vacuum or trace air/);
     else expect(start).not.toThrow();
@@ -413,12 +404,9 @@ describe('units in air that harms whoever breathes it', () => {
 describe('high pressure and the conditions a battle is set up with', () => {
   it('gives a hovercraft 1 more MP', () => {
     const walk = (atmosphere: Air) => {
-      const { session } = catalogBattle(
-        ATLAS,
-        3,
+      const { session } = battle(
+        atmosphere,
         'vehicles/Saracen Medium Hover Tank',
-        [],
-        { conditions: createEnvironmentalConditions({ atmosphere }) },
       );
       const unit = session.getSession().currentState.units.target;
       const capability = session.getMovementCapability('target')!;

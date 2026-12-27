@@ -17,6 +17,7 @@ import {
 } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { of as payloads } from './catalogSupport.test-helpers';
 
 const SLOTH = 'battlearmor/Sloth Battle Armor (Sqd4)';
 const TANK = 'vehicles/Manticore Heavy Tank';
@@ -33,10 +34,6 @@ const minesLeft = (battle: ICatalogBattle) =>
   Object.values(now(battle).squad.ammoState ?? {}).map(
     (bin) => bin.remainingRounds,
   );
-const payloads = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map(({ payload }) => payload as T);
 const shotOf = (events: readonly IGameEvent[]) =>
   payloads<IAttackResolvedPayload>(events, GameEventType.AttackResolved)[0];
 

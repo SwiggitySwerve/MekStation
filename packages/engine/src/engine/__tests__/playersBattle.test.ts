@@ -2,7 +2,6 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import {
-  fogBattle,
   GRID,
   hiddenBattle,
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
@@ -148,7 +147,6 @@ describe('playersBattle', () => {
     const shown = playersBattle(battle);
     expect(playersBattle(battle)).toBe(shown);
     expect(playersBattle(shown)).toBe(shown);
-    expect(fogBattle().length).toBeGreaterThan(0);
     const open = new GameEngine({
       seed: 7,
       grid: GRID,

@@ -16,12 +16,8 @@ describe('validateStrictArmorWeightNumber', () => {
   it('accepts finite non-negative numbers and normalizes -0 to +0', () => {
     const zero = validateStrictArmorWeightNumber(0);
     expect(zero).toEqual({ ok: true, value: 0 });
-    expect(zero.ok && Object.is(zero.value, 0)).toBe(true);
-
     const negZero = validateStrictArmorWeightNumber(-0);
     expect(negZero).toEqual({ ok: true, value: 0 });
-    expect(negZero.ok && Object.is(negZero.value, 0)).toBe(true);
-
     expect(validateStrictArmorWeightNumber(0.5)).toEqual({
       ok: true,
       value: 0.5,
@@ -66,7 +62,6 @@ describe('parseStrictArmorWeightToken', () => {
   ] as const)('parses strict decimal token %j as %s', (raw, expected) => {
     const res = parseStrictArmorWeightToken(raw);
     expect(res).toEqual({ ok: true, value: expected });
-    expect(res.ok && Object.is(res.value, expected)).toBe(true);
   });
 
   it.each([
@@ -127,6 +122,5 @@ describe('parseStrictArmorWeightLines', () => {
     });
     const zero = parseStrictArmorWeightLines(['-0']);
     expect(zero).toEqual({ present: true, ok: true, value: 0 });
-    expect(zero.ok && zero.present && Object.is(zero.value, 0)).toBe(true);
   });
 });

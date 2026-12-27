@@ -4,8 +4,6 @@
  * Comprehensive tests for Infantry BLK parsing, validation, calculations, and serialization
  */
 
-import type { IBlkDocument } from '@/types/formats/BlkFormat';
-
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -26,10 +24,6 @@ describe('InfantryUnitHandler', () => {
   beforeEach(() => {
     handler = createInfantryHandler();
   });
-
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
 
   describe('parse', () => {
     describe('basic parsing', () => {
@@ -93,8 +87,7 @@ describe('InfantryUnitHandler', () => {
         // Create document without squadSize by spreading without that field
         const { squadSize: _unused, ...docWithoutSquadSize } =
           createMockBlkDocument();
-        const doc = docWithoutSquadSize as IBlkDocument;
-        const result = handler.parse(doc);
+        const result = handler.parse(docWithoutSquadSize);
 
         expect(result.success).toBe(true);
         expect(result.data?.unit?.squadSize).toBe(7); // Default
@@ -104,8 +97,7 @@ describe('InfantryUnitHandler', () => {
         // Create document without squadn by spreading without that field
         const { squadn: _unused, ...docWithoutSquadn } =
           createMockBlkDocument();
-        const doc = docWithoutSquadn as IBlkDocument;
-        const result = handler.parse(doc);
+        const result = handler.parse(docWithoutSquadn);
 
         expect(result.success).toBe(true);
         expect(result.data?.unit?.numberOfSquads).toBe(4); // Default

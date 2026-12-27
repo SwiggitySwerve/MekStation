@@ -185,8 +185,7 @@ describe.each(['memory', 'sqlite'] as const)(
       } finally {
         capture.mockRestore();
       }
-      await Promise.resolve();
-      await Promise.resolve();
+      await host.whenOpeningSaved();
     }
 
     async function advance(intentId: string): Promise<void> {

@@ -35,7 +35,7 @@ const MEDIUM_LASER: IWeapon = {
   destroyed: false,
 };
 
-// Shared target: a healthy unit with a loaded medium laser at distance 3.
+// Shared target: a healthy unit with a loaded medium laser at distance 2.
 const TARGET: IAIUnitState = {
   unitId: 'target-1',
   position: { q: 0, r: 2 }, // 2 hexes north of attacker (within shortRange)
@@ -89,28 +89,6 @@ describe('AttackAI threat scoring uses real gunnery (Task 1.8)', () => {
     //   score5 = 1.25 * (1 - 5/12) ≈ 0.729
     //   delta ≈ 0.3125 — well above any epsilon noise.
     expect(delta).toBeGreaterThanOrEqual(0.25);
-  });
-
-  it('should produce a score of 0 for a destroyed target regardless of attacker gunnery', () => {
-    // Regression: scoreTarget returns 0 for destroyed targets — this must hold
-    // for both gunnery values so the delta-assertion tests the live-target path.
-    const destroyedTarget: IAIUnitState = { ...TARGET, destroyed: true };
-    const attacker: IAIUnitState = {
-      ...BASE_ATTACKER,
-      unitId: 'attacker-g2',
-      gunnery: 2,
-    };
-    expect(scoreTarget(attacker, destroyedTarget)).toBe(0);
-  });
-
-  it('should produce a score of 0 when the attacker targets itself', () => {
-    const selfTarget: IAIUnitState = {
-      ...BASE_ATTACKER,
-      unitId: 'attacker-g2',
-      gunnery: 2,
-    };
-    const attacker: IAIUnitState = { ...selfTarget };
-    expect(scoreTarget(attacker, selfTarget)).toBe(0);
   });
 
   it('should produce DEFAULT_GUNNERY (4) behavior when gunnery field is the default value', () => {

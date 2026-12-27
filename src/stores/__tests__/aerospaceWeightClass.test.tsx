@@ -152,40 +152,6 @@ describe('aerospace weight class parity (pinned MegaMek 48fcb2f64 EntityWeightCl
     );
     expect(weightTitle()).toMatch(/^Heavy\. /);
     expect(full.container.innerHTML).not.toContain('Assault');
-    full.unmount();
-
-    const scStore = createAerospaceStore(
-      createDefaultAerospaceState({
-        name: 'Aquarius Escort',
-        tonnage: 200,
-        techBase: TechBase.INNER_SPHERE,
-        isSmallCraft: true,
-      }),
-    );
-    const scView = render(
-      <AerospaceStoreContext.Provider value={scStore}>
-        <AerospaceStatusBar />
-      </AerospaceStoreContext.Provider>,
-    );
-    expect(weightTitle()).toMatch(/^Small Craft\. /);
-    scView.unmount();
-
-    const fwsStore = createAerospaceStore(
-      createDefaultAerospaceState({
-        name: 'Caravan',
-        tonnage: 200,
-        techBase: TechBase.INNER_SPHERE,
-        isConventional: true,
-        isFixedWingSupport: true,
-      }),
-    );
-    const fwsView = render(
-      <AerospaceStoreContext.Provider value={fwsStore}>
-        <AerospaceStatusBar />
-      </AerospaceStoreContext.Provider>,
-    );
-    expect(weightTitle()).toMatch(/^Large Support Vehicle\. /);
-    fwsView.unmount();
   });
 
   it('reopened aerospace save ignores stale aerospaceEditor.weightClass and writes derived class on save', () => {
@@ -250,101 +216,85 @@ describe('aerospace weight class parity (pinned MegaMek 48fcb2f64 EntityWeightCl
   });
 
   it('all aerospace and capital BLK handlers derive weightClass from the single owner', () => {
-    const aeroHandler = createAerospaceHandler();
-    expect(
-      aeroHandler.parse(makeBlk({ tonnage: 45 })).data?.unit.weightClass,
-    ).toBe(WeightClass.LIGHT);
-    expect(
-      aeroHandler.parse(makeBlk({ tonnage: 70 })).data?.unit.weightClass,
-    ).toBe(WeightClass.MEDIUM);
-    expect(
-      aeroHandler.parse(makeBlk({ tonnage: 100 })).data?.unit.weightClass,
-    ).toBe(WeightClass.HEAVY);
-
-    const cfHandler = new ConventionalFighterUnitHandler();
-    expect(
-      cfHandler.parse(
-        makeBlk({
+    const cases = [
+      [createAerospaceHandler(), { tonnage: 45 }, WeightClass.LIGHT],
+      [createAerospaceHandler(), { tonnage: 70 }, WeightClass.MEDIUM],
+      [createAerospaceHandler(), { tonnage: 100 }, WeightClass.HEAVY],
+      [
+        new ConventionalFighterUnitHandler(),
+        {
           unitType: 'ConvFighter',
           mappedUnitType: UnitType.CONVENTIONAL_FIGHTER,
           tonnage: 50,
-        }),
-      ).data?.unit.weightClass,
-    ).toBe(WeightClass.MEDIUM);
-
-    const fwsHandler = new FixedWingSupportUnitHandler();
-    expect(
-      fwsHandler.parse(
-        makeBlk({
+        },
+        WeightClass.MEDIUM,
+      ],
+      [
+        new FixedWingSupportUnitHandler(),
+        {
           unitType: 'FixedWingSupport',
           mappedUnitType: UnitType.CONVENTIONAL_FIGHTER,
           tonnage: 4.999,
-        }),
-      ).data?.unit.weightClass,
-    ).toBe(WeightClass.SMALL_SUPPORT);
-    expect(
-      fwsHandler.parse(
-        makeBlk({
+        },
+        WeightClass.SMALL_SUPPORT,
+      ],
+      [
+        new FixedWingSupportUnitHandler(),
+        {
           unitType: 'FixedWingSupport',
           mappedUnitType: UnitType.CONVENTIONAL_FIGHTER,
           tonnage: 100,
-        }),
-      ).data?.unit.weightClass,
-    ).toBe(WeightClass.MEDIUM_SUPPORT);
-    expect(
-      fwsHandler.parse(
-        makeBlk({
+        },
+        WeightClass.MEDIUM_SUPPORT,
+      ],
+      [
+        new FixedWingSupportUnitHandler(),
+        {
           unitType: 'FixedWingSupport',
           mappedUnitType: UnitType.CONVENTIONAL_FIGHTER,
           tonnage: 130,
-        }),
-      ).data?.unit.weightClass,
-    ).toBe(WeightClass.LARGE_SUPPORT);
-
-    const scHandler = createSmallCraftHandler();
-    expect(
-      scHandler.parse(
-        makeBlk({
+        },
+        WeightClass.LARGE_SUPPORT,
+      ],
+      [
+        createSmallCraftHandler(),
+        {
           unitType: 'SmallCraft',
           mappedUnitType: UnitType.SMALL_CRAFT,
           tonnage: 150,
-        }),
-      ).data?.unit.weightClass,
-    ).toBe(WeightClass.SMALL_CRAFT);
-
-    const dsHandler = createDropShipHandler();
-    expect(
-      dsHandler.parse(
-        makeBlk({
+        },
+        WeightClass.SMALL_CRAFT,
+      ],
+      [
+        createDropShipHandler(),
+        {
           unitType: 'Dropship',
           mappedUnitType: UnitType.DROPSHIP,
           tonnage: 2499,
-        }),
-      ).data?.unit.weightClass,
-    ).toBe(WeightClass.SMALL_DROPSHIP);
-    expect(
-      dsHandler.parse(
-        makeBlk({
+        },
+        WeightClass.SMALL_DROPSHIP,
+      ],
+      [
+        createDropShipHandler(),
+        {
           unitType: 'Dropship',
           mappedUnitType: UnitType.DROPSHIP,
           tonnage: 3600,
-        }),
-      ).data?.unit.weightClass,
-    ).toBe(WeightClass.MEDIUM_DROPSHIP);
-    expect(
-      dsHandler.parse(
-        makeBlk({
+        },
+        WeightClass.MEDIUM_DROPSHIP,
+      ],
+      [
+        createDropShipHandler(),
+        {
           unitType: 'Dropship',
           mappedUnitType: UnitType.DROPSHIP,
           tonnage: 10000,
-        }),
-      ).data?.unit.weightClass,
-    ).toBe(WeightClass.LARGE_DROPSHIP);
-
-    const jsHandler = createJumpShipHandler();
-    expect(
-      jsHandler.parse(
-        makeBlk({
+        },
+        WeightClass.LARGE_DROPSHIP,
+      ],
+      [
+        createJumpShipHandler(),
+        {
           unitType: 'Jumpship',
           mappedUnitType: UnitType.JUMPSHIP,
           tonnage: 150000,
@@ -352,13 +302,12 @@ describe('aerospace weight class parity (pinned MegaMek 48fcb2f64 EntityWeightCl
           armor: [10, 10, 10, 10, 10, 10],
           crew: 20,
           rawTags: { jumpship_type: '0', kf_core: '0' },
-        }),
-      ).data?.unit.weightClass,
-    ).toBe(WeightClass.SMALL_CAPITAL);
-    const wsHandler = createWarShipHandler();
-    expect(
-      wsHandler.parse(
-        makeBlk({
+        },
+        WeightClass.SMALL_CAPITAL,
+      ],
+      [
+        createWarShipHandler(),
+        {
           unitType: 'Warship',
           mappedUnitType: UnitType.WARSHIP,
           tonnage: 800000,
@@ -366,13 +315,12 @@ describe('aerospace weight class parity (pinned MegaMek 48fcb2f64 EntityWeightCl
           armor: [10, 10, 10, 10, 10, 10],
           crew: 100,
           rawTags: { kf_core: '1' },
-        }),
-      ).data?.unit.weightClass,
-    ).toBe(WeightClass.LARGE_CAPITAL);
-    const ssHandler = createSpaceStationHandler();
-    expect(
-      ssHandler.parse(
-        makeBlk({
+        },
+        WeightClass.LARGE_CAPITAL,
+      ],
+      [
+        createSpaceStationHandler(),
+        {
           unitType: 'SpaceStation',
           mappedUnitType: UnitType.SPACE_STATION,
           tonnage: 100000,
@@ -380,9 +328,13 @@ describe('aerospace weight class parity (pinned MegaMek 48fcb2f64 EntityWeightCl
           armor: [10, 10, 10, 10, 10, 10],
           crew: 50,
           rawTags: { kf_core: '3' },
-        }),
-      ).data?.unit.weightClass,
-    ).toBe(WeightClass.SMALL_CAPITAL);
+        },
+        WeightClass.SMALL_CAPITAL,
+      ],
+    ] as const;
+    for (const [handler, blk, expected] of cases) {
+      expect(handler.parse(makeBlk(blk)).data?.unit.weightClass).toBe(expected);
+    }
   });
 
   it('unitIndexMapper routes aerospace and capital entries through pinned bands instead of mech bands', () => {

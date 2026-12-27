@@ -9,22 +9,16 @@ import type {
 } from '@/types/gameplay';
 
 import { BattleMiniatureContext } from '@/components/gameplay/battleMiniatures/BattleMiniatureContext';
-import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import {
   TabletopFootprintsContext,
   TabletopProjectionContext,
   TabletopScaleContext,
   TabletopVisibleRectContext,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import {
-  createTabletopProjection,
-  projectTabletopVertex,
-} from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { tabletopLabelModelBounds } from '@/components/gameplay/tabletop/TabletopLabels.modelBounds';
 import { guidedBattleCatalog } from '@/pages-modules/gameplay/guidedBattleCatalog';
-import { GamePhase } from '@/types/gameplay';
 import { resolveWeaponEffect } from '@/utils/effects/weaponEffectMap';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { DemoLossBadges } from '../DemoContact';
 import { DemoEffects } from '../DemoEffects';
@@ -36,7 +30,14 @@ import {
   DemoImpact,
   type IDemoStep,
 } from '../types';
-import { KILL_STEP, OGRE, SCENARIO, testClock } from './demoBoard.fixture';
+import {
+  KILL_STEP,
+  OGRE,
+  SCENARIO,
+  testClock,
+  contact,
+  projectionFor,
+} from './demoBoard.fixture';
 import {
   ASSAULT_MERGED,
   ASSAULT_SEGMENTED,
@@ -82,11 +83,7 @@ function draw(
   miniatures: ReadonlyMap<string, IBattleMiniature> = new Map(),
 ) {
   const clock = testClock(0.32);
-  const projection = createTabletopProjection(
-    generateHexesInRadius(SCENARIO.radius),
-    new Map(SCENARIO.terrain.map((row) => [coordToKey(row.coordinate), row])),
-    rotation,
-  );
+  const projection = projectionFor(SCENARIO.radius, SCENARIO.terrain, rotation);
   const { container } = render(
     <svg>
       <TabletopProjectionContext.Provider value={projection}>
@@ -308,13 +305,7 @@ describe('the scripted battle effect layer', () => {
     'veers every single-round miss below the target’s nameplate column (%i per side)',
     (size) => {
       const scenario = createDemoScenario(size, guidedBattleCatalog());
-      const projection = createTabletopProjection(
-        generateHexesInRadius(scenario.radius),
-        new Map(
-          scenario.terrain.map((row) => [coordToKey(row.coordinate), row]),
-        ),
-        0,
-      );
+      const projection = projectionFor(scenario.radius, scenario.terrain);
       const misses = scenario.steps.filter(
         (step) => step.shot && !step.shot.payload.hit,
       );
@@ -399,21 +390,6 @@ describe('the scripted battle effect layer', () => {
     ).toBeNull();
   });
 });
-
-function contact(attack: 'punch' | 'charge' | 'dfa'): IDemoStep {
-  return {
-    ...KILL_STEP,
-    phase: GamePhase.PhysicalAttack,
-    after: KILL_STEP.before,
-    melee: {
-      window: 'early',
-      attack,
-      targetId: OGRE.unitId,
-      damage: 10,
-      selfDamage: attack === 'punch' ? 0 : 4,
-    },
-  };
-}
 
 describe('the scripted melee contact layer', () => {
   const badges = (root: Element) =>
@@ -508,11 +484,7 @@ describe('the scripted melee contact layer', () => {
     badgeLayer = true,
   ) {
     const clock = testClock(DEMO_IMPACT_PROGRESS);
-    const projection = createTabletopProjection(
-      generateHexesInRadius(SCENARIO.radius),
-      new Map(SCENARIO.terrain.map((row) => [coordToKey(row.coordinate), row])),
-      0,
-    );
+    const projection = projectionFor(SCENARIO.radius, SCENARIO.terrain);
     const { container } = render(
       <svg>
         <TabletopProjectionContext.Provider value={projection}>

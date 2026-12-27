@@ -248,9 +248,6 @@ jest.mock('@/services/equipment/EquipmentLoaderService', () => {
 
   return {
     getEquipmentLoader: jest.fn(() => mockLoader),
-    EquipmentLoaderService: {
-      getInstance: jest.fn(() => mockLoader),
-    },
   };
 });
 

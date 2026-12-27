@@ -5,98 +5,23 @@
  * Tests all exported functions with full coverage of success and error cases.
  */
 
-import {
-  GameSide,
-  GameEventType,
-  type IGameConfig,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { withUnitState } from '@/__tests__/helpers/sessionState';
+import { GameSide, GameEventType } from '@/types/gameplay';
 
 import { createGameSession, startGame, rollInitiative } from '../gameSession';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-// =============================================================================
-// createGameSession Tests
-// =============================================================================
+import { createTestConfig, createTestUnit } from './game.test-helpers';
+import {
+  guardianEcmSuites,
+  sessionUnderEnemyEcm,
+} from './gameSession.enemyEcm.test-helpers';
 
 describe('rollInitiative', () => {
-  let originalRandom: () => number;
-
-  beforeEach(() => {
-    originalRandom = Math.random;
-  });
-
-  afterEach(() => {
-    Math.random = originalRandom;
-  });
-
   it('does not apply the represented Triple-Core Processor ECM penalty when the affected unit has own operational ECM', () => {
-    const config = createTestConfig();
-    const units = [
-      createTestUnit({
-        id: 'player-1',
-        side: GameSide.Player,
-        abilities: ['triple_core_processor', 'vdni'],
-      }),
-      createTestUnit({ id: 'opponent-1', side: GameSide.Opponent }),
-    ];
-    let session = createGameSession(config, units);
-    session = startGame(session, GameSide.Player);
-    const playerOnePosition = session.currentState.units['player-1'].position;
-    session = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        units: {
-          ...session.currentState.units,
-          'opponent-1': {
-            ...session.currentState.units['opponent-1'],
-            position: { ...playerOnePosition },
-            ecmSuites: [
-              {
-                type: 'guardian' as const,
-                sourceEquipmentId: 'ISGuardianECMSuite',
-              },
-            ],
-          },
-          'player-1': {
-            ...session.currentState.units['player-1'],
-            ecmSuites: [
-              {
-                type: 'guardian' as const,
-                sourceEquipmentId: 'ISGuardianECMSuite',
-              },
-            ],
-          },
-        },
-      },
-    };
+    let session = sessionUnderEnemyEcm();
+    session = withUnitState(session, 'player-1', {
+      ...session.currentState.units['player-1'],
+      ecmSuites: guardianEcmSuites(),
+    });
     const dice = [1, 1, 2, 3];
 
     const rolled = rollInitiative(session, undefined, () => dice.shift() ?? 1);

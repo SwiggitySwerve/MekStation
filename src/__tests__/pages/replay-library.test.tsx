@@ -1,15 +1,5 @@
 /**
  * Replay Library page tests.
- *
- * Phase A coverage:
- *   1. Lists entries from a mocked /api/replay-library fetch
- *   2. Renders source-appropriate metadata per row (swarm + quick)
- *   3. Source filter restricts the visible rows
- *   4. Empty state when fetch returns { entries: [], total: 0 }
- *   5. Loading state while fetch is in-flight
- *   6. Error state when fetch returns non-200
- *   7. Watch button is present on every row (orchestrator wires it next)
- *
  * Tests live under src/__tests__/pages/ rather than src/pages/__tests__/
  * because Next.js's TypeScript route validator inspects every file under
  * src/pages/ during `next build` and treats test files as broken API
@@ -323,7 +313,6 @@ describe('ReplayLibraryPage', () => {
     });
 
     // All three visible at first.
-    expect(screen.getByTestId('replay-row-sim-1')).toBeInTheDocument();
     expect(screen.getByTestId('replay-row-sim-2')).toBeInTheDocument();
     expect(screen.getByTestId('replay-row-quick-9')).toBeInTheDocument();
 
@@ -362,12 +351,9 @@ describe('ReplayLibraryPage', () => {
   it('shows the loading state while fetch is in-flight', async () => {
     const { resolve } = setupFetchPending();
 
-    let renderResult: ReturnType<typeof render> | undefined;
-    await act(async () => {
-      renderResult = render(<ReplayLibraryPage />);
-    });
+    const renderResult = await renderLibrary();
 
-    expect(renderResult!.container.textContent).toMatch(/Loading/i);
+    expect(renderResult.container.textContent).toMatch(/Loading/i);
 
     // Cleanup: resolve so the post-test cleanup doesn't see a dangling promise.
     await act(async () => {
@@ -462,15 +448,7 @@ describe('ReplayLibraryPage', () => {
   });
 
   it('renders Encounter row metadata strip (name + template + force summaries)', async () => {
-    const entries = [
-      makeEncounterEntry({
-        id: 'enc-session-7',
-        encounterName: 'Defense of New Avalon',
-        templateType: ScenarioTemplateType.Duel,
-        playerForceSummary: 'Lance Alpha (4500 BV, 4 units)',
-        opponentSummary: 'Generated OpFor (~3000 BV)',
-      }),
-    ];
+    const entries = [makeEncounterEntry()];
     setupFetchMock({ entries, total: entries.length });
 
     await renderLibrary();

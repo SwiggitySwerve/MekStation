@@ -84,11 +84,7 @@ function makeState(): IGmCombatInterventionState {
   };
 }
 
-function makeUnit(
-  id: string,
-  side: GameSide,
-  overrides: Partial<IGmCombatInterventionUnitState> = {},
-): IGmCombatInterventionUnitState {
+function makeUnit(id: string, side: GameSide): IGmCombatInterventionUnitState {
   return {
     id,
     side,
@@ -127,7 +123,6 @@ function makeUnit(
     destroyed: false,
     lockState: LockState.Pending,
     componentDamage,
-    ...overrides,
   };
 }
 
@@ -139,9 +134,6 @@ function makeLedger(): InterventionLedger<IGmCombatInterventionState> {
 
 function makeCommand(
   payload: IGmCombatInterventionCommandPayload,
-  overrides: Partial<
-    IInterventionLedgerCommand<IGmCombatInterventionCommandPayload>
-  > = {},
 ): IInterventionLedgerCommand<IGmCombatInterventionCommandPayload> {
   return {
     domain: 'combat',
@@ -150,7 +142,6 @@ function makeCommand(
     targetRefs: targetRefsForCorrection(payload.correction),
     payload,
     causedBy: ['player-event-1'],
-    ...overrides,
   };
 }
 
@@ -210,8 +201,6 @@ function targetRefsForCorrection(
   switch (correction.family) {
     case 'turn-order':
       return ['game:game-1:turn-order'];
-    case 'attack-resolution':
-      return [`unit:${correction.unitId}`];
     case 'objective-state':
       return targetRefsForObjectiveState(correction);
     default:

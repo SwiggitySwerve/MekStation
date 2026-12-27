@@ -6,7 +6,6 @@
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { emptySpectatorSeat } from '@/types/multiplayer/Lobby';
 
 import {
@@ -17,20 +16,6 @@ import {
   refusals,
   type ICrewOptions,
 } from './coopUnitControl.test-helpers';
-
-// The browser match log does not exist on the server.
-jest.mock('@/lib/p2p/matchLogStorage', () => {
-  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
-    '@/lib/p2p/matchLogStorage',
-  );
-  return {
-    ...actual,
-    matchLogStorage: {
-      ...actual.matchLogStorage,
-      appendEvent: jest.fn(async () => undefined),
-    },
-  };
-});
 
 let battle: CrewBattle;
 
@@ -591,12 +576,10 @@ it('hides the unit, not the change, from the other side of a hidden battle', asy
 
 it('tells the other side of a hidden battle once, however many units wait', async () => {
   const shown = (frames: readonly IServerMessage[]) =>
-    frames.flatMap((frame) =>
-      frame.kind === 'Event' &&
-      JSON.stringify(frame).includes('unit_control_changed')
-        ? [JSON.stringify(frame)]
-        : [],
-    );
+    frames
+      .filter((frame) => frame.kind === 'Event')
+      .map((frame) => JSON.stringify(frame))
+      .filter((text) => text.includes('unit_control_changed'));
   await open({
     versus: true,
     mapRadius: 20,
@@ -606,10 +589,9 @@ it('tells the other side of a hidden battle once, however many units wait', asyn
       config: { ...meta.config, fogOfWar: true },
       unitBootstrap: [
         ...meta.unitBootstrap!,
-        ...['unit-guest-2', 'unit-guest-3'].map((unitId, index) => ({
+        ...['unit-guest-2', 'unit-guest-3'].map((unitId) => ({
           ...meta.unitBootstrap![1],
           unitId,
-          startHex: { q: 4, r: index + 1 },
         })),
       ].map((unit, index) => ({
         ...unit,

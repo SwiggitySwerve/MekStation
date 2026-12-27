@@ -10,13 +10,7 @@
  */
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -24,7 +18,10 @@ import {
   grantCampaignMismatchFrame,
   grantParticipantMismatchFrame,
 } from '@/lib/campaign/delivery/campaignGrantChannelAuth';
-import { verifyCampaignGrantToken } from '@/lib/campaign/grants/campaignGrantToken';
+import {
+  signCampaignGrantToken,
+  verifyCampaignGrantToken,
+} from '@/lib/campaign/grants/campaignGrantToken';
 import { issueShareGrant } from '@/lib/campaign/grants/campaignShareService';
 import { SQLiteCampaignGrantStore } from '@/lib/campaign/grants/SQLiteCampaignGrantStore';
 import { handleCampaignGrantJoin } from '@/lib/multiplayer/server/handleCampaignGrantJoin';
@@ -50,6 +47,7 @@ import {
   type ICopiedAccessReport,
   verifyCopiedAccess,
 } from '..';
+import { openStoreCopies } from '../../__tests__/storeCopies';
 import { createSqliteCopyRun, restoreSqliteCopyRun } from '../../sqlite';
 import {
   AS_OF,
@@ -64,7 +62,6 @@ import {
   REPLICA,
   SESSION,
   SOURCE,
-  tokenFor,
 } from './accessStores';
 
 jest.mock('@/services/persistence/SQLiteService', () => {
@@ -79,7 +76,7 @@ const getService = sqliteService.getSQLiteService as jest.MockedFunction<
 
 let dir: string;
 let stores: IAccessStores;
-let restored: { campaign: string; matches: string };
+let restored: { campaignPath: string; matchPath: string };
 let caseIndex = 0;
 
 beforeAll(async () => {
@@ -106,8 +103,8 @@ beforeAll(async () => {
   ]);
   const byLabel = new Map(restore.databases.map((d) => [d.label, d.path]));
   restored = {
-    campaign: byLabel.get('campaign') as string,
-    matches: byLabel.get('matches') as string,
+    campaignPath: byLabel.get('campaign') as string,
+    matchPath: byLabel.get('matches') as string,
   };
 }, 120000);
 
@@ -119,53 +116,14 @@ afterAll(() => {
 const fileSha = (file: string) =>
   createHash('sha256').update(readFileSync(file)).digest('hex');
 
-interface ICopies {
-  readonly campaign: Database.Database;
-  readonly matches: Database.Database;
-  readonly files: { readonly campaign: string; readonly matches: string };
-  close(): void;
-}
-
 /** A fresh copy of the restored files, changed by `mutate`, opened as asked. */
 function copyRestored(
   mutate: { campaign?: string; matches?: string } = {},
   readonly = true,
-): ICopies {
+) {
   const target = path.join(dir, `case-${(caseIndex += 1)}`);
   mkdirSync(target);
-  const files = {
-    campaign: path.join(target, 'campaign.db'),
-    matches: path.join(target, 'matches.db'),
-  };
-  copyFileSync(restored.campaign, files.campaign);
-  copyFileSync(restored.matches, files.matches);
-  for (const label of ['campaign', 'matches'] as const) {
-    const sql = mutate[label];
-    if (!sql) continue;
-    const db = new Database(files[label]);
-    try {
-      db.exec(sql);
-    } finally {
-      db.close();
-    }
-  }
-  const campaign = new Database(files.campaign, {
-    readonly,
-    fileMustExist: true,
-  });
-  const matches = new Database(files.matches, {
-    readonly,
-    fileMustExist: true,
-  });
-  return {
-    campaign,
-    matches,
-    files,
-    close: () => {
-      campaign.close();
-      matches.close();
-    },
-  };
+  return openStoreCopies(restored, target, mutate, readonly);
 }
 
 function verify(
@@ -197,6 +155,13 @@ function verify(
 const codes = (report: ICopiedAccessReport) =>
   [...new Set(report.issues.map((issue) => issue.code))].sort();
 
+/** SQL adding a copy of one grant as id `digit` x 32; campaign and scopes are SQL. */
+const otherGrant = (digit: string, campaignId: string, scopes = 'scopes') =>
+  `INSERT INTO campaign_grant (grant_id, campaign_id, participant_id,
+     issuer_public_key, scopes, issued_at, expires_at, created_at)
+   SELECT '${digit.repeat(32)}', ${campaignId}, participant_id, issuer_public_key,
+     ${scopes}, issued_at, expires_at, created_at FROM campaign_grant LIMIT 1;`;
+
 describe('verifyCopiedAccess on a restored copy', () => {
   it('accepts legitimate active, revoked, expired and historical access', () => {
     const report = verify();
@@ -216,12 +181,7 @@ describe('verifyCopiedAccess on a restored copy', () => {
   });
 
   it('returns no private details', () => {
-    const report = verify({
-      campaign: `INSERT INTO campaign_grant (grant_id, campaign_id, participant_id,
-        issuer_public_key, scopes, issued_at, expires_at, created_at)
-        SELECT '${'1'.repeat(32)}', 'camp-gone', participant_id, issuer_public_key,
-          scopes, issued_at, expires_at, created_at FROM campaign_grant LIMIT 1;`,
-    });
+    const report = verify({ campaign: otherGrant('1', "'camp-gone'") });
     expect(report.clean).toBe(false);
     const text = JSON.stringify(report);
     for (const secret of [
@@ -284,32 +244,21 @@ describe('verifyCopiedAccess on a restored copy', () => {
     }
   });
 
-  const otherGrant = (campaignId: string) =>
-    `INSERT INTO campaign_grant (grant_id, campaign_id, participant_id,
-       issuer_public_key, scopes, issued_at, expires_at, created_at)
-     SELECT '${'2'.repeat(32)}', '${campaignId}', participant_id, issuer_public_key,
-       scopes, issued_at, expires_at, created_at FROM campaign_grant LIMIT 1;`;
-
   it.each<[string, { campaign?: string; matches?: string }, AccessIssueCode[]]>(
     [
       [
         'a grant for a missing campaign',
-        { campaign: otherGrant('camp-gone') },
+        { campaign: otherGrant('2', "'camp-gone'") },
         [AccessIssueCode.GrantCampaignMissing],
       ],
       [
         'a grant on a replica',
-        { campaign: otherGrant(REPLICA) },
+        { campaign: otherGrant('2', `'${REPLICA}'`) },
         [AccessIssueCode.GrantCampaignNotSource],
       ],
       [
         'an unreadable grant',
-        {
-          campaign: `INSERT INTO campaign_grant (grant_id, campaign_id, participant_id,
-          issuer_public_key, scopes, issued_at, expires_at, created_at)
-          SELECT '${'3'.repeat(32)}', campaign_id, participant_id, issuer_public_key,
-            '["not-a-scope"]', issued_at, expires_at, created_at FROM campaign_grant LIMIT 1;`,
-        },
+        { campaign: otherGrant('3', 'campaign_id', `'["not-a-scope"]'`) },
         [AccessIssueCode.GrantUnreadable],
       ],
       [
@@ -478,7 +427,7 @@ describe('verifyCopiedAccess on a restored copy', () => {
 });
 
 describe('production owners on a restored copy', () => {
-  let copies: ICopies;
+  let copies: ReturnType<typeof copyRestored>;
   beforeEach(() => {
     copies = copyRestored({}, false);
     getService.mockImplementation(
@@ -503,21 +452,21 @@ describe('production owners on a restored copy', () => {
     const store = new SQLiteCampaignGrantStore(copies.campaign);
     const { active, revoked, expired } = stores.grants;
     const ok = await verifyCampaignGrantToken(
-      await tokenFor(active, signer()),
+      await signCampaignGrantToken(active, signer()),
       store,
       AS_OF_MS,
     );
     expect(ok.ok).toBe(true);
     expect(
       await verifyCampaignGrantToken(
-        await tokenFor(revoked, signer()),
+        await signCampaignGrantToken(revoked, signer()),
         store,
         AS_OF_MS,
       ),
     ).toEqual({ ok: false, reason: 'revoked' });
     expect(
       await verifyCampaignGrantToken(
-        await tokenFor(expired, signer()),
+        await signCampaignGrantToken(expired, signer()),
         store,
         AS_OF_MS,
       ),
@@ -525,7 +474,7 @@ describe('production owners on a restored copy', () => {
     store.revokeGrant(active.grantId, AS_OF);
     expect(
       await verifyCampaignGrantToken(
-        await tokenFor(active, signer()),
+        await signCampaignGrantToken(active, signer()),
         store,
         AS_OF_MS,
       ),
@@ -534,7 +483,7 @@ describe('production owners on a restored copy', () => {
 
   it('refuses a token signed on another device', async () => {
     const other = await generateKeyPair();
-    const token = await tokenFor(stores.grants.active, {
+    const token = await signCampaignGrantToken(stores.grants.active, {
       publicKey: toBase64(other.publicKey),
       privateKey: toBase64(other.privateKey),
     });
@@ -548,7 +497,7 @@ describe('production owners on a restored copy', () => {
   });
 
   it('refuses a grant presented to another campaign or by another participant', async () => {
-    const token = await tokenFor(stores.grants.active, signer());
+    const token = await signCampaignGrantToken(stores.grants.active, signer());
     const join = async (entryCampaign: string, playerId: string) => {
       const closeTyped = jest.fn();
       await handleCampaignGrantJoin({

@@ -2,8 +2,6 @@
  * What units sent to a battle are worth: a saved design counts, and a unit
  * nobody can measure is never a silent nothing.
  */
-import { rm } from 'node:fs/promises';
-import path from 'node:path';
 
 import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import {
@@ -16,7 +14,6 @@ import {
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
 import { resetVersionRepository } from '@/services/units/VersionRepository';
-import { makeTempFolder } from '@/test-utils/tempFolders';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { fieldedBattleValue } from '../ForceRepository.helpers.server';
@@ -25,7 +22,6 @@ const CAMPAIGN = 'campaign-1';
 /** The Battle Value of an Atlas AS7-D. */
 const ATLAS = 1897;
 
-let folder: string;
 let design: string;
 
 /** The Atlas with fewer points on its left arm. */
@@ -46,11 +42,10 @@ function edit(points: number): void {
 }
 
 beforeEach(() => {
-  folder = makeTempFolder('fielded-battle-value-');
   resetSQLiteService();
   resetUnitRepository();
   resetVersionRepository();
-  getSQLiteService({ path: path.join(folder, 'library.db') }).initialize();
+  getSQLiteService({ path: ':memory:' }).initialize();
   const saved = getUnitRepository().create({
     chassis: 'Atlas',
     variant: 'Workshop',
@@ -60,11 +55,10 @@ beforeEach(() => {
   design = saved.data.id;
 });
 
-afterEach(async () => {
+afterEach(() => {
   resetVersionRepository();
   resetUnitRepository();
   resetSQLiteService();
-  await rm(folder, { recursive: true, force: true });
 });
 
 it('counts a saved design that no campaign holds', () => {

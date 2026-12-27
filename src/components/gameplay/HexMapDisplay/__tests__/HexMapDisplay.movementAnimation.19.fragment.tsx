@@ -8,21 +8,11 @@ const {
   makeToken,
   render,
   screen,
-  useAnimationQueue,
+  resetAnimationQueueAroundEach,
 } = H;
 
 describe('HexMapDisplay tactical visual layers', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('boosts units hidden behind tall terrain from the isometric camera angle', () => {
     const occluded = makeToken({

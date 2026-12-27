@@ -31,11 +31,10 @@ describe('InMemoryEventJournal', () => {
     streamId: string,
     expectedRevision: number,
     count = 1,
-    streamType = 'test',
   ): Journal.IAppendEventBatch<Payload> {
     const commandId = `command-${identity++}`;
     return {
-      streamType,
+      streamType: 'test',
       streamId,
       expectedBranchId: 'root',
       expectedRevision,

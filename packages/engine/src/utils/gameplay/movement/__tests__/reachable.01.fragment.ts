@@ -43,7 +43,6 @@ it('derives walk reach for a 5-walk-MP unit on clear terrain', () => {
   const reachableEntries = result.filter((entry) => entry.reachable);
   expect(reachableEntries.length).toBeGreaterThan(0);
   for (const entry of reachableEntries) {
-    expect(entry.reachable).toBe(true);
     expect(entry.movementType).toBe(MovementType.Walk);
     expect(entry.mpCost).toBeGreaterThan(0);
     expect(entry.mpCost).toBeLessThanOrEqual(5);

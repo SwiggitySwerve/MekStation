@@ -32,11 +32,11 @@ function sumRepeated(value: number, count: number): number {
   return total;
 }
 
-describe('vehicle turret component rounding precision (RoundWeight.STANDARD)', () => {
-  const sum25x02 = sumRepeated(0.2, 25); // 5.000000000000002
-  const sum25x04 = sumRepeated(0.4, 25); // 10.000000000000004
-  const sum50x03 = sumRepeated(0.3, 50); // 15.000000000000014
+const sum25x02 = sumRepeated(0.2, 25); // 5.000000000000002
+const sum25x04 = sumRepeated(0.4, 25); // 10.000000000000004
+const sum50x03 = sumRepeated(0.3, 50); // 15.000000000000014
 
+describe('vehicle turret component rounding precision (RoundWeight.STANDARD)', () => {
   it('reproduces IEEE-754 drift in raw sums and avoids phantom +0.5 t on combat turrets', () => {
     expect(sum25x02).toBeGreaterThan(5);
     expect(sum25x04).toBeGreaterThan(10);
@@ -156,10 +156,6 @@ describe('vehicle turret component rounding precision (RoundWeight.STANDARD)', (
 });
 
 describe('vehicle power amplifier component rounding precision (Entity.java:16181)', () => {
-  const sum25x02 = sumRepeated(0.2, 25); // 5.000000000000002
-  const sum25x04 = sumRepeated(0.4, 25); // 10.000000000000004
-  const sum50x03 = sumRepeated(0.3, 50); // 15.000000000000014
-
   it('avoids phantom +0.5 t on binary64 energy-weapon sum drift', () => {
     expect(computePowerAmplifierWeight(sum25x02)).toBe(0.5);
     expect(computePowerAmplifierWeight(sum25x04)).toBe(1);

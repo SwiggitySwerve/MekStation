@@ -7,15 +7,10 @@
  */
 import type { IGameEvent } from '@/types/gameplay';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core';
-import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
-import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
 import { GameEventType } from '@/types/gameplay';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
-import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
+import { scriptedShot } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** Front armor 2, structure 5: a medium laser reaches the structure. */
@@ -51,32 +46,7 @@ function fired(target: string, dice: readonly number[], pilot: object) {
 /** The same shot in the simulator; a single die is a single draw. */
 function simulated(target: string, dice: readonly number[], pilot: object) {
   const { battle, laser } = laserShot(target, pilot);
-  const live = battle.session.getSession();
-  const { units } = live.currentState;
-  const events: IGameEvent[] = [];
-  const shooter = new BotPlayer(new SeededRandom(1));
-  shooter.playAttackPhase = () => ({
-    type: GameEventType.AttackDeclared,
-    payload: {
-      attackerId: 'attacker',
-      targetId: 'target',
-      weapons: [laser.id],
-    },
-  });
-  const queue = [...HIT, ...dice];
-  runWeaponAttackForUnit({
-    unitId: 'attacker',
-    events,
-    gameId: live.id,
-    grid: createRecoveredGridFromSession(live),
-    currentState: live.currentState,
-    botPlayer: shooter,
-    allAIUnits: [toAIUnitState(units.attacker, battle.attacker.weapons, 4)],
-    d6Roller: () => queue.shift() ?? 3,
-    weaponsByUnit: new Map([['attacker', battle.attacker.weapons]]),
-    getOrSeedManifest: createWeaponAttackManifestResolver(new Map()),
-  });
-  return criticals(events);
+  return criticals(scriptedShot(battle, laser.id, [...HIT, ...dice]).events);
 }
 
 describe('Human TRO against a Mek', () => {

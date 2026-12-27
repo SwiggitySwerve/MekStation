@@ -130,7 +130,7 @@ function check(
   );
   if (mode === MovementType.Walk) {
     const space = createPathSearchSpace(grid, origin, 'walk', {});
-    expect(!!findPath(grid, origin, to)).toBe(expected);
+    expect(!!findPath({ grid, start: origin, end: to })).toBe(expected);
     expect(floodSearchSpace(space, 4).has(coordToKey(to))).toBe(expected);
     expect(
       !!new TurnAwareGroundSearch({
@@ -147,7 +147,11 @@ it('allows transit through a friendly Mek without allowing a stop or jump landin
   check(grid, near, false);
   check(grid, near, false, MovementType.Jump);
   check(grid, far, true);
-  expect(findPath(grid, origin, far)).toEqual([origin, near, far]);
+  expect(findPath({ grid, start: origin, end: far })).toEqual([
+    origin,
+    near,
+    far,
+  ]);
 });
 it('blocks entering and passing an enemy Mek, but allows jumping over it', () => {
   const grid = lane(other({ side: GameSide.Opponent }));
@@ -245,20 +249,33 @@ it('respects grounded DropShip footprints for either moving party without mutati
   const base = setOccupant(createHexGrid({ radius: 5 }), near, 'stale');
   const ship = other({ position: far, unitType: 'DropShip' });
   const grid = gridWithUnitOccupants(base, [actor, ship], actor);
-  expect(findPath(grid, origin, near)).toBeNull();
+  expect(findPath({ grid, start: origin, end: near })).toBeNull();
   expect(grid.hexes.get(coordToKey(near))?.occupantId).toBe(ship.id);
   expect(base.hexes.get(coordToKey(near))?.occupantId).toBe('stale');
   expect(
-    findPath(gridWithUnitOccupants(base, [actor, ship], ship), far, near),
+    findPath({
+      grid: gridWithUnitOccupants(base, [actor, ship], ship),
+      start: far,
+      end: near,
+    }),
   ).toBeNull();
   expect(
-    findPath(gridWithUnitOccupants(grid, [actor], actor), origin, near),
+    findPath({
+      grid: gridWithUnitOccupants(grid, [actor], actor),
+      start: origin,
+      end: near,
+    }),
   ).toEqual([origin, near]);
 });
 it('still permits reaching the occupied search endpoint on a legacy scalar grid, without passing through it', () => {
   const base = setOccupant(createHexGrid({ radius: 3 }), near, 'legacy');
-  expect(findPath(base, origin, near)).toEqual([origin, near]);
-  expect(findPath(base, origin, far)).not.toContainEqual(near);
+  expect(findPath({ grid: base, start: origin, end: near })).toEqual([
+    origin,
+    near,
+  ]);
+  expect(findPath({ grid: base, start: origin, end: far })).not.toContainEqual(
+    near,
+  );
   expect(
     validateCommittedMovement({
       grid: base,
@@ -279,7 +296,11 @@ describe('new battles let units share a hex up to the stacking limits', () => {
       check(grid, near, true);
       check(grid, near, true, MovementType.Jump);
       check(grid, far, true);
-      expect(findPath(grid, origin, far)).toEqual([origin, near, far]);
+      expect(findPath({ grid, start: origin, end: far })).toEqual([
+        origin,
+        near,
+        far,
+      ]);
     },
   );
   it("refuses a third friend and a second friendly 'Mech", () => {

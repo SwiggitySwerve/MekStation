@@ -30,10 +30,8 @@ import {
   CAMPAIGN_DAMAGED_HEADER,
 } from '@/types/campaign/CampaignRepair';
 
-import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
 import { disjointCampaign } from './campaignRouteFixture';
 
-useCampaignE2eEnvironment();
 const id = 'campaign-load';
 const db = () => getSQLiteService().getDatabase();
 let folder: string;

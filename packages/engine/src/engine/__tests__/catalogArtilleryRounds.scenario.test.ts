@@ -28,6 +28,7 @@ import {
   type ICatalogBattleSetting,
   readCatalogUnit,
 } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 import { tubeCarrier, type TubeGun } from './tubeCarrier';
 
 const battleWith = (
@@ -60,11 +61,6 @@ function order(
   if (!gun) throw new Error('no gun can fire that');
   battle.session.applyHexAttack({ ...target, weaponIds: [gun.weaponId] });
 }
-
-const of = <Payload>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map((event) => event.payload as Payload);
 
 const shot = (events: readonly IGameEvent[]) =>
   of<IHexAttackResolvedPayload>(events, GameEventType.HexAttackResolved)[0];

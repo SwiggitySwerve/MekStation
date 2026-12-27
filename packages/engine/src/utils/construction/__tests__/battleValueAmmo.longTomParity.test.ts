@@ -1,6 +1,8 @@
 import { readFileSync } from 'fs';
 import * as path from 'path';
 
+import { readCatalogIndex } from '@/__tests__/helpers/catalogUnits.test-helpers';
+
 import { calculateAmmoBVPools, getNativeAmmoBVGroup } from '../battleValueAmmo';
 import { calculateUnitBV } from '../mechBV/calculator';
 import { baseInput } from '../vehicle/__tests__/vehicleBV.test.helpers';
@@ -55,19 +57,12 @@ it('uses the same canonical cannon identity in the vehicle ammo consumer', () =>
 });
 
 it('keeps Pillager PLG-4x Anvil at Java 1927 when saved with equivalent IDs', () => {
-  const index: { units: { id: string; path: string }[] } = JSON.parse(
-    readFileSync(
-      path.join(process.cwd(), 'public/data/units/battlemechs/index.json'),
-      'utf8',
-    ),
+  const entry = readCatalogIndex().find(
+    (unit) => unit.id === 'pillager-plg-4x-anvil',
   );
-  const entry = index.units.find((unit) => unit.id === 'pillager-plg-4x-anvil');
   if (!entry) throw new Error('Missing Pillager fixture');
   const source: Parameters<typeof calculateUnitBV>[0] = JSON.parse(
-    readFileSync(
-      path.join(process.cwd(), 'public/data/units/battlemechs', entry.path),
-      'utf8',
-    ),
+    readFileSync(path.join(process.cwd(), 'public', entry.filePath), 'utf8'),
   );
   const equipment = source.equipment.map((mount) =>
     mount.id === 'long-tom-cannon' ? { ...mount, id: 'long-tom' } : mount,

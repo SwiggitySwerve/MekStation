@@ -1,4 +1,3 @@
-/* oxlint-disable @typescript-eslint/no-unsafe-return */
 /**
  * Tests for Debounce Hooks
  *

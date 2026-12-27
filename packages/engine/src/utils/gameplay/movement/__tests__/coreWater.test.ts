@@ -6,12 +6,15 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import { queueMovementTerrainPSRs } from '@/simulation/runner/phases/movementTerrainPsr';
+import { commitValidatedMovement } from '@/simulation/runner/phases/movementCommit';
 import {
   Facing,
+  GameEventType,
   GameSide,
   MovementType,
   PSRTrigger,
+  type IGameEvent,
+  type IPSRTriggeredPayload,
   type IGameSession,
   type IGameState,
   type IHexGrid,
@@ -156,21 +159,42 @@ describe('Core water rules', () => {
 
   it('is obeyed by the simulator', () => {
     const unit = mek();
-    const queued = (optionalRules: readonly string[]) =>
-      queueMovementTerrainPSRs({
+    const rolls = (optionalRules: readonly string[]) => {
+      const events: IGameEvent[] = [];
+      commitValidatedMovement({
         currentState: {
           turn: 1,
           units: { p: unit },
         } as unknown as IGameState,
-        events: [],
+        events,
         gameId: 'g',
         grid: grid(),
         unitId: 'p',
-        movementType: MovementType.Walk,
+        unit,
+        payload: {
+          unitId: 'p',
+          from: PATH[0],
+          to: WET,
+          facing: Facing.Southeast,
+          movementType: MovementType.Walk,
+          mpUsed: 3,
+          heatGenerated: 1,
+        },
+        validationCapability: { walkMP: 5, runMP: 8, jumpMP: 0 },
+        mpCost: 3,
+        heatGenerated: 1,
+        path: PATH,
         optionalRules,
-        steps: STEPS,
-      }).units.p.pendingPSRs?.length ?? 0;
-    expect(queued([])).toBe(1);
-    expect(queued(CORE)).toBe(0);
+        d6Roller: () => 6,
+      });
+      return events.filter(
+        (event) =>
+          event.type === GameEventType.PSRTriggered &&
+          (event.payload as IPSRTriggeredPayload).reasonCode ===
+            PSRTrigger.EnteringWater,
+      ).length;
+    };
+    expect(rolls([])).toBe(1);
+    expect(rolls(CORE)).toBe(0);
   });
 });

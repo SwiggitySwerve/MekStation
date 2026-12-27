@@ -1,7 +1,7 @@
 /**
  * Row 2.3.86 (P3(b), master ruling 2026-12-11): a post-battle evaluation
- * grants only the categories a battle can move - KILL, SCENARIO and INJURY,
- * plus the stubbed SCENARIO_KILL, COMBAT and SURVIVAL. TIME, SKILL and RANK
+ * grants only the categories a battle can move (the post-battle set expected
+ * below). TIME, SKILL and RANK
  * never fire post-battle; the monthly tick still grants them. The scoping is
  * one trigger -> categories map beside `AutoAwardTrigger`, honoured by
  * `processAutoAwards`.

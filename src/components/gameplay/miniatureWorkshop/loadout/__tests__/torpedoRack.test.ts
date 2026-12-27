@@ -2,7 +2,6 @@ import type { IMountStyle, VoxelDetail } from '../types';
 
 /**
  * Compare the Fitted torpedo and LRM housings at the same rating.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import { moduleGeometry } from '../moduleGeometry';
 import {
@@ -110,7 +109,7 @@ it('reports the racks that share the standard housing as the same', () => {
 
 it('keeps the tube face, reach, envelope and mounting base of the LRM rack', () => {
   each((size, rating, detail, where) => {
-    const torpedo = cellsOf(missile(size, rating, 'torpedo'), detail);
+    const torpedo = checkShape(missile(size, rating, 'torpedo'), detail);
     const rack = cellsOf(missile(size, rating, 'lrm'), detail);
     const front = frontOf(torpedo);
     expect([where, front]).toEqual([where, frontOf(rack)]);
@@ -135,7 +134,6 @@ it('keeps the tube face, reach, envelope and mounting base of the LRM rack', () 
         y,
         layerOf(base, y),
       ]);
-    checkShape(missile(size, rating, 'torpedo'), detail);
   });
 });
 

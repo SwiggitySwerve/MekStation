@@ -6,74 +6,26 @@ import {
   calculateProneModifier,
 } from './toHit.test-helpers';
 
-// =============================================================================
-// calculateHeatModifier Tests
-// =============================================================================
-
 describe('calculateHeatModifier', () => {
-  describe('no heat penalty (0-7)', () => {
-    it('should return +0 for heat 0', () => {
-      const modifier = calculateHeatModifier(0);
-      expect(modifier.value).toBe(0);
-    });
-
-    it('should return +0 for heat 7', () => {
-      const modifier = calculateHeatModifier(7);
-      expect(modifier.value).toBe(0);
-    });
-
-    it('should have "No heat penalty" description for heat 0', () => {
-      const modifier = calculateHeatModifier(0);
-      expect(modifier.description?.toLowerCase()).toContain('no heat');
-    });
+  // Both sides of each heat threshold, and one far past the last.
+  it.each([
+    ['+0', 0, 0],
+    ['+0', 7, 0],
+    ['+1', 8, 1],
+    ['+1', 12, 1],
+    ['+2', 13, 2],
+    ['+2', 16, 2],
+    ['+3', 17, 3],
+    ['+3', 23, 3],
+    ['+4', 24, 4],
+    ['+4', 30, 4],
+  ])('should return %s for heat %i', (_penalty, heat, value) => {
+    expect(calculateHeatModifier(heat).value).toBe(value);
   });
 
-  describe('+1 heat penalty (8-12)', () => {
-    it('should return +1 for heat 8', () => {
-      const modifier = calculateHeatModifier(8);
-      expect(modifier.value).toBe(1);
-    });
-
-    it('should return +1 for heat 12', () => {
-      const modifier = calculateHeatModifier(12);
-      expect(modifier.value).toBe(1);
-    });
-  });
-
-  describe('+2 heat penalty (13-16)', () => {
-    it('should return +2 for heat 13', () => {
-      const modifier = calculateHeatModifier(13);
-      expect(modifier.value).toBe(2);
-    });
-
-    it('should return +2 for heat 16', () => {
-      const modifier = calculateHeatModifier(16);
-      expect(modifier.value).toBe(2);
-    });
-  });
-
-  describe('+3 heat penalty (17-23)', () => {
-    it('should return +3 for heat 17', () => {
-      const modifier = calculateHeatModifier(17);
-      expect(modifier.value).toBe(3);
-    });
-
-    it('should return +3 for heat 23', () => {
-      const modifier = calculateHeatModifier(23);
-      expect(modifier.value).toBe(3);
-    });
-  });
-
-  describe('+4 heat penalty (24+)', () => {
-    it('should return +4 for heat 24', () => {
-      const modifier = calculateHeatModifier(24);
-      expect(modifier.value).toBe(4);
-    });
-
-    it('should return +4 for very high heat', () => {
-      const modifier = calculateHeatModifier(30);
-      expect(modifier.value).toBe(4);
-    });
+  it('should have "No heat penalty" description for heat 0', () => {
+    const modifier = calculateHeatModifier(0);
+    expect(modifier.description?.toLowerCase()).toContain('no heat');
   });
 
   it('should set source to "heat"', () => {
@@ -86,10 +38,6 @@ describe('calculateHeatModifier', () => {
     expect(modifier.description).toContain('10');
   });
 });
-
-// =============================================================================
-// calculateMinimumRangeModifier Tests
-// =============================================================================
 
 describe('calculateMinimumRangeModifier', () => {
   describe('no minimum range', () => {
@@ -133,14 +81,11 @@ describe('calculateMinimumRangeModifier', () => {
     });
   });
 
-  it('should set source to "range"', () => {
-    const modifier = calculateMinimumRangeModifier(1, 3);
-    expect(modifier?.source).toBe('range');
-  });
-
-  it('should set name to "Minimum Range"', () => {
-    const modifier = calculateMinimumRangeModifier(1, 3);
-    expect(modifier?.name).toBe('Minimum Range');
+  it('should set source "range" and name "Minimum Range"', () => {
+    expect(calculateMinimumRangeModifier(1, 3)).toMatchObject({
+      source: 'range',
+      name: 'Minimum Range',
+    });
   });
 
   it('should include minimum range value in description', () => {
@@ -148,10 +93,6 @@ describe('calculateMinimumRangeModifier', () => {
     expect(modifier?.description).toContain('6');
   });
 });
-
-// =============================================================================
-// calculateProneModifier Tests
-// =============================================================================
 
 describe('calculateProneModifier', () => {
   describe('target prone at close range (adjacent)', () => {

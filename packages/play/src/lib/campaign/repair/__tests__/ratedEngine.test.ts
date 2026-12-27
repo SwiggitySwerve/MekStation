@@ -26,6 +26,7 @@ import { unitTargets } from '../../recovery/soloWorkshopTargets';
 import { partsNeeded } from '../partsNeeded';
 import { buildTicketsFromUnitState } from '../repairQueueBuilder';
 import { orderedPartPrice, SUPPLY_RATES } from '../supplyPrice';
+import { fiftyTonMek } from './mekDesign.test-helpers';
 
 const RATED = 'Engine 200 Fusion (50 Tons)';
 
@@ -108,19 +109,7 @@ describe('rated engines', () => {
   });
 
   it('keeps the engine part with the price of a design', () => {
-    const price = unitNewPrice({
-      engine: { type: 'FUSION', rating: 200 },
-      tonnage: 50,
-      techBase: 'INNER_SPHERE',
-      unitType: 'BattleMech',
-      structure: { type: 'STANDARD' },
-      gyro: { type: 'STANDARD' },
-      cockpit: 'STANDARD',
-      movement: { walk: 4, jump: 0 },
-      armor: { type: 'STANDARD', allocation: {} },
-      criticalSlots: {},
-      equipment: [],
-    });
+    const price = unitNewPrice(fiftyTonMek);
     expect(price?.enginePart).toBe(RATED);
   });
 

@@ -15,10 +15,8 @@ describe('explicit BLK NONE independently of trailer identity', () => {
   it.each(sources)('loads original source $path', ({ content, sha256 }) => {
     expect(createHash('sha256').update(content).digest('hex')).toBe(sha256);
     const parsed = parser.parse(content);
-    expect(parsed.success).toBe(true);
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
     const loaded = handler.parse(parsed.data.document);
-    expect(loaded.success).toBe(true);
     if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
     expect(loaded.data.unit.engineType).toBe(8);
     expect(loaded.data.unit.engineRating).toBe(0);
@@ -48,7 +46,6 @@ describe('explicit BLK NONE independently of trailer identity', () => {
             trailer: String(trailer),
           },
         });
-        expect(loaded.success).toBe(true);
         if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
         expect(loaded.data.unit.engineRating).toBe(code === 8 ? 0 : 10);
         expect(loaded.data.unit.isTrailer).toBe(trailer);
@@ -60,7 +57,6 @@ describe('explicit BLK NONE independently of trailer identity', () => {
     const parsed = parser.parse(sources[0].content);
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
     const loaded = handler.parse({ ...parsed.data.document, cruiseMP: 3 });
-    expect(loaded.success).toBe(true);
     if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
     expect(loaded.data.unit.engineRating).toBeGreaterThan(0);
     expect(handler.validate(loaded.data.unit).errors.join(' ')).toMatch(
@@ -99,7 +95,6 @@ describe('explicit BLK NONE independently of trailer identity', () => {
           engineType,
           rawTags: { ...parsed.data.document.rawTags, clan_engine: flag },
         });
-        expect(loaded.success).toBe(true);
         if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
         expect(loaded.data.unit.clanEngine).toBe(flag === 'true');
         expect(loaded.data.unit.engineType).toBe(engineType);

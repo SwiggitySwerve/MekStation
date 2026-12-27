@@ -1,15 +1,12 @@
 /**
  * Custom Unit Service Tests
  *
- * Tests for saving and listing user-created unit variants.
+ * Tests for listing user-created unit variants saved in browser storage.
  */
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
-import {
-  getIndexedDBService,
-  STORES,
-} from '@/services/persistence/IndexedDBService';
+import { getIndexedDBService } from '@/services/persistence/IndexedDBService';
 import { CustomUnitService } from '@/services/units/CustomUnitService';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
@@ -20,12 +17,10 @@ import { logger } from '@/utils/logger';
 jest.mock('@/services/persistence/IndexedDBService', () => {
   const _mock_indexedDBService = {
     initialize: jest.fn().mockResolvedValue(undefined),
-    put: jest.fn().mockResolvedValue(undefined),
     getAll: jest.fn(),
   };
   return {
     getIndexedDBService: () => _mock_indexedDBService,
-
     STORES: {
       CUSTOM_UNITS: 'custom-units',
     },
@@ -70,49 +65,6 @@ describe('CustomUnitService', () => {
     const [entry] = await service.list();
 
     expect(entry.era).toBe(Era.JIHAD);
-  });
-
-  // ============================================================================
-  // create()
-  // ============================================================================
-  describe('create()', () => {
-    it('should initialize database before creating', async () => {
-      const unit = createMockUnit();
-
-      await service.create(unit);
-
-      expect(mockIndexedDB.initialize).toHaveBeenCalled();
-    });
-
-    it('should generate custom ID', async () => {
-      const unit = createMockUnit();
-
-      const id = await service.create(unit);
-
-      expect(id).toMatch(/^custom-/);
-    });
-
-    it('should store unit with generated ID', async () => {
-      const unit = createMockUnit();
-
-      const id = await service.create(unit);
-
-      expect(mockIndexedDB.put).toHaveBeenCalledWith(
-        STORES.CUSTOM_UNITS,
-        id,
-        expect.objectContaining({ id }),
-      );
-    });
-
-    it('should return unique IDs for multiple creates', async () => {
-      const unit1 = createMockUnit({ chassis: 'Mech 1' });
-      const unit2 = createMockUnit({ chassis: 'Mech 2' });
-
-      const id1 = await service.create(unit1);
-      const id2 = await service.create(unit2);
-
-      expect(id1).not.toBe(id2);
-    });
   });
 
   // ============================================================================

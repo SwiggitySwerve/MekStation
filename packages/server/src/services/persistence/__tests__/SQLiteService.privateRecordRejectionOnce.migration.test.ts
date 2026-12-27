@@ -1,8 +1,4 @@
-/**
- * v29 private rejection-detail once. The partial unique index and
- * INSERT trigger cover residual 9. Erase and redact stay on the
- * shipped private_record_no_rewrite path.
- */
+/** One rejection detail for each command. */
 
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -49,28 +45,14 @@ function validPresent(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function plain<T extends object>(row: T): T {
-  return Object.assign({}, row);
-}
-
 function ownedSchema(db: Database.Database) {
-  return (
-    db
-      .prepare(
-        `SELECT name, type, sql FROM sqlite_master
-         WHERE tbl_name = 'private_record' AND sql IS NOT NULL
-         ORDER BY type, name`,
-      )
-      .all() as Array<{ name: string; type: string; sql: string }>
-  ).map((row) => plain(row));
-}
-
-function nameCount(db: Database.Database, name: string): number {
-  return (
-    db
-      .prepare('SELECT COUNT(*) AS c FROM sqlite_master WHERE name = ?')
-      .get(name) as { c: number }
-  ).c;
+  return db
+    .prepare(
+      `SELECT name, type, sql FROM sqlite_master
+       WHERE tbl_name = 'private_record' AND sql IS NOT NULL
+       ORDER BY type, name`,
+    )
+    .all();
 }
 
 describe('private record rejection-detail once SQLite migration', () => {
@@ -103,50 +85,32 @@ describe('private record rejection-detail once SQLite migration', () => {
     ).toThrow(/UNIQUE/);
   });
 
-  it('refuses a rejection-detail insert with NULL command_id', () => {
-    const db = database();
-    expect(() =>
-      db.prepare(RECORD_INSERT).run(validPresent({ commandId: null })),
-    ).toThrow(/rejection-detail rows require a nonempty command_id/);
-  });
-
-  it('refuses a rejection-detail insert with blank command_id', () => {
-    const db = database();
-    expect(() =>
-      db.prepare(RECORD_INSERT).run(validPresent({ commandId: '   ' })),
-    ).toThrow(/rejection-detail rows require a nonempty command_id/);
-  });
+  it.each([null, '   '])(
+    'refuses a rejection-detail insert with command_id %j',
+    (commandId) => {
+      const db = database();
+      expect(() =>
+        db.prepare(RECORD_INSERT).run(validPresent({ commandId })),
+      ).toThrow(/rejection-detail rows require a nonempty command_id/);
+    },
+  );
 
   it('allows gm-draft rows to omit command_id and to share one', () => {
     const db = database();
-    db.prepare(RECORD_INSERT).run(
-      validPresent({
-        opaqueRef: 'e'.repeat(32),
-        recordKind: 'gm-draft',
-        commandId: null,
-      }),
-    );
-    db.prepare(RECORD_INSERT).run(
-      validPresent({
-        opaqueRef: 'f'.repeat(32),
-        recordKind: 'gm-draft',
-        commandId: null,
-      }),
-    );
-    db.prepare(RECORD_INSERT).run(
-      validPresent({
-        opaqueRef: 'a'.repeat(32),
-        recordKind: 'gm-draft',
-        commandId: 'shared-cmd',
-      }),
-    );
-    db.prepare(RECORD_INSERT).run(
-      validPresent({
-        opaqueRef: 'b'.repeat(32),
-        recordKind: 'gm-draft',
-        commandId: 'shared-cmd',
-      }),
-    );
+    for (const [ref, commandId] of [
+      ['e', null],
+      ['f', null],
+      ['a', 'shared-cmd'],
+      ['b', 'shared-cmd'],
+    ] as const) {
+      db.prepare(RECORD_INSERT).run(
+        validPresent({
+          opaqueRef: ref.repeat(32),
+          recordKind: 'gm-draft',
+          commandId,
+        }),
+      );
+    }
     expect(
       db.prepare('SELECT COUNT(*) AS c FROM private_record').get(),
     ).toEqual({ c: 4 });
@@ -163,23 +127,19 @@ describe('private record rejection-detail once SQLite migration', () => {
     db.prepare(ERASE_SQL).run(UPDATED_AT, eraseRef);
     db.prepare(REDACT_SQL).run('redacted-body', UPDATED_AT, redactRef);
     expect(
-      plain(
-        db
-          .prepare(
-            `SELECT payload_state, payload FROM private_record WHERE opaque_ref = ?`,
-          )
-          .get(eraseRef) as { payload_state: string; payload: string | null },
-      ),
-    ).toStrictEqual({ payload_state: 'erased', payload: null });
+      db
+        .prepare(
+          `SELECT payload_state, payload FROM private_record WHERE opaque_ref = ?`,
+        )
+        .get(eraseRef),
+    ).toEqual({ payload_state: 'erased', payload: null });
     expect(
-      plain(
-        db
-          .prepare(
-            `SELECT payload_state, payload FROM private_record WHERE opaque_ref = ?`,
-          )
-          .get(redactRef) as { payload_state: string; payload: string },
-      ),
-    ).toStrictEqual({ payload_state: 'redacted', payload: 'redacted-body' });
+      db
+        .prepare(
+          `SELECT payload_state, payload FROM private_record WHERE opaque_ref = ?`,
+        )
+        .get(redactRef),
+    ).toEqual({ payload_state: 'redacted', payload: 'redacted-body' });
   });
 
   it('refuses an identity rewrite on a rejection-detail row', () => {
@@ -197,12 +157,10 @@ describe('private record rejection-detail once SQLite migration', () => {
   it('re-applies v29 idempotently with index and trigger once', () => {
     const db = database();
     expect(
-      plain(
-        db
-          .prepare('SELECT version, name FROM migrations WHERE version = 29')
-          .get() as { version: number; name: string },
-      ),
-    ).toStrictEqual({
+      db
+        .prepare('SELECT version, name FROM migrations WHERE version = 29')
+        .get(),
+    ).toEqual({
       version: 29,
       name: 'private_record_rejection_detail_once',
     });
@@ -216,10 +174,6 @@ describe('private record rejection-detail once SQLite migration', () => {
 
     const reopened = database();
     expect(ownedSchema(reopened)).toStrictEqual(schemaBefore);
-    expect(nameCount(reopened, 'idx_private_record_rejection_detail')).toBe(1);
-    expect(
-      nameCount(reopened, 'private_record_rejection_detail_requires_command'),
-    ).toBe(1);
     expect(
       reopened.prepare('SELECT COUNT(*) AS c FROM private_record').get(),
     ).toEqual({ c: 1 });

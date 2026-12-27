@@ -5,7 +5,7 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import crypto, { generateKeyPairSync, sign } from 'node:crypto';
+import crypto, { generateKeyPairSync } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -13,10 +13,8 @@ import path from 'node:path';
 
 import type { IMatchHistory } from '@/lib/multiplayer/matchHistoryTypes';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IPlayerToken } from '@/types/multiplayer/Player';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { canonicalTokenPayload } from '@/lib/multiplayer/server/auth';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import {
   _resetDefaultMatchStore,
@@ -28,7 +26,6 @@ import {
   bootstrapMultiplayerServer,
 } from '@/lib/multiplayer/server/MatchHostRegistry';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
-import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import deleteHandler from '@/pages/api/multiplayer/history/[id]';
 import historyHandler from '@/pages/api/multiplayer/history/index';
@@ -40,43 +37,16 @@ import {
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
+
+import { identity } from './multiplayerIdentity.test-helpers';
+import { mockReqRes } from './nextApiMocks';
 
 // The identity vault is not set up here; a restart reads player names from it.
 jest.mock('@/lib/multiplayer/server/restorePlayerNames', () => ({
   restorePlayerNames: jest.fn().mockResolvedValue(undefined),
 }));
-
-/** A player with a real Ed25519 identity and bearer token. */
-function identity(displayName: string) {
-  const keys = generateKeyPairSync('ed25519');
-  const raw = Buffer.from(
-    keys.publicKey.export({ format: 'jwk' }).x!,
-    'base64url',
-  );
-  const playerId = derivePlayerId(raw);
-  const payload = {
-    playerId,
-    issuedAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-  };
-  const token: IPlayerToken = {
-    ...payload,
-    publicKey: raw.toString('base64'),
-    signature: sign(
-      null,
-      Buffer.from(canonicalTokenPayload(payload)),
-      keys.privateKey,
-    ).toString('base64'),
-  };
-  return {
-    playerId,
-    ref: { playerId, displayName },
-    wire: encodeTokenForWire(token),
-  };
-}
 
 const host = identity('Hana');
 const guest = identity('Gus');
@@ -92,27 +62,13 @@ async function call(
   wire: string | undefined,
   query: Record<string, string> = {},
 ): Promise<{ status: number; body: unknown }> {
-  const result = { status: 0, body: undefined as unknown };
-  const res = {
-    setHeader() {},
-    status(code: number) {
-      result.status = code;
-      return this;
-    },
-    json(body: unknown) {
-      result.body = body;
-      return this;
-    },
-  };
-  await handler(
-    {
-      method,
-      headers: wire ? { authorization: `Bearer ${wire}` } : {},
-      query,
-    } as unknown as NextApiRequest,
-    res as unknown as NextApiResponse,
-  );
-  return result;
+  const { req, res, result } = mockReqRes({
+    method,
+    headers: wire ? { authorization: `Bearer ${wire}` } : {},
+    query,
+  });
+  await handler(req, res);
+  return { status: result.statusCode, body: result.body };
 }
 
 const list = async (wire: string, query: Record<string, string> = {}) =>

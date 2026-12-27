@@ -1,105 +1,17 @@
-/**
- * Damage Application Tests
- *
- * Comprehensive tests for BattleTech damage application mechanics.
- * Tests all exported functions with high coverage.
- */
-
-import { applyPilotDamage, type IUnitDamageState } from '../damage';
+import { applyPilotDamage } from '../damage';
 import * as hitLocation from '../hitLocation';
+import { createTestState } from './damage.test-helpers';
 
 // =============================================================================
 // Mock Setup
 // =============================================================================
 
-// Mock roll2d6 for deterministic tests
-jest.mock('../hitLocation', () => {
-  const actual =
-    jest.requireActual<typeof import('../hitLocation')>('../hitLocation');
-  return {
-    ...actual,
-    roll2d6: jest.fn(),
-  };
-});
-
 const mockRoll2d6 = hitLocation.roll2d6 as jest.MockedFunction<
   typeof hitLocation.roll2d6
 >;
-
-/**
- * Helper to create a mock dice roll result.
- */
-function createMockRoll(die1: number, die2: number) {
-  const total = die1 + die2;
-  return {
-    dice: [die1, die2],
-    total,
-    isSnakeEyes: total === 2,
-    isBoxcars: total === 12,
-  };
-}
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-/**
- * Create a test unit damage state with standard values for a 50-ton mech.
- */
-function createTestState(
-  overrides: Partial<IUnitDamageState> = {},
-): IUnitDamageState {
-  return {
-    armor: {
-      head: 9,
-      center_torso: 20,
-      left_torso: 15,
-      right_torso: 15,
-      left_arm: 10,
-      right_arm: 10,
-      left_leg: 12,
-      right_leg: 12,
-      // Rear locations have 0 front armor (handled by rearArmor)
-      center_torso_rear: 0,
-      left_torso_rear: 0,
-      right_torso_rear: 0,
-    },
-    rearArmor: {
-      center_torso: 8,
-      left_torso: 6,
-      right_torso: 6,
-    },
-    structure: {
-      head: 3,
-      center_torso: 16,
-      left_torso: 12,
-      right_torso: 12,
-      left_arm: 8,
-      right_arm: 8,
-      left_leg: 12,
-      right_leg: 12,
-      // Rear locations share structure with front
-      center_torso_rear: 16,
-      left_torso_rear: 12,
-      right_torso_rear: 12,
-    },
-    destroyedLocations: [],
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    ...overrides,
-  };
-}
-
-// =============================================================================
-// Structure Table Tests
-// =============================================================================
+const createMockRoll = hitLocation.createDiceRoll;
 
 describe('applyPilotDamage', () => {
-  beforeEach(() => {
-    mockRoll2d6.mockClear();
-  });
-
   describe('wound application', () => {
     it('should add wounds to pilot', () => {
       mockRoll2d6.mockReturnValue(createMockRoll(6, 6)); // passes consciousness
@@ -128,31 +40,16 @@ describe('applyPilotDamage', () => {
       mockRoll2d6.mockReturnValue(createMockRoll(6, 6));
       const state = createTestState();
 
-      const headResult = applyPilotDamage(state, 1, 'head_hit').result;
-      expect(headResult.source).toBe('head_hit');
-
-      const ammoResult = applyPilotDamage(state, 1, 'ammo_explosion').result;
-      expect(ammoResult.source).toBe('ammo_explosion');
-
-      const fallResult = applyPilotDamage(state, 1, 'fall').result;
-      expect(fallResult.source).toBe('fall');
-
-      const heatResult = applyPilotDamage(state, 1, 'heat').result;
-      expect(heatResult.source).toBe('heat');
-
-      const physicalResult = applyPilotDamage(
-        state,
-        1,
+      for (const source of [
+        'head_hit',
+        'ammo_explosion',
+        'fall',
+        'heat',
         'physical_attack',
-      ).result;
-      expect(physicalResult.source).toBe('physical_attack');
-
-      const destructionResult = applyPilotDamage(
-        state,
-        1,
         'mech_destruction',
-      ).result;
-      expect(destructionResult.source).toBe('mech_destruction');
+      ] as const) {
+        expect(applyPilotDamage(state, 1, source).result.source).toBe(source);
+      }
     });
   });
 
@@ -173,52 +70,47 @@ describe('applyPilotDamage', () => {
       expect(result.consciousnessRoll).toBeUndefined();
     });
 
-    it('should pass consciousness check when roll beats target', () => {
-      // First hit: target 3, roll 12
-      mockRoll2d6.mockReturnValue(createMockRoll(6, 6));
-      const state = createTestState();
+    it.each([
+      [
+        'should pass consciousness check when roll beats target',
+        0,
+        6,
+        6,
+        12,
+        3,
+        true,
+      ],
+      [
+        'should fail consciousness check when roll does not beat target',
+        2,
+        3,
+        2,
+        5,
+        7,
+        false,
+      ],
+      [
+        'should pass consciousness check when roll equals target (need to meet)',
+        1,
+        2,
+        3,
+        5,
+        5,
+        true,
+      ],
+    ] as const)('%s', (_name, wounds, die1, die2, total, target, conscious) => {
+      mockRoll2d6.mockReturnValue(createMockRoll(die1, die2));
+      const state = createTestState({ pilotWounds: wounds });
       const { state: newState, result } = applyPilotDamage(
         state,
         1,
         'head_hit',
       );
 
-      expect(result.consciousnessTarget).toBe(3);
-      expect(result.consciousnessRoll?.total).toBe(12);
-      expect(result.conscious).toBe(true);
-      expect(newState.pilotConscious).toBe(true);
-    });
-
-    it('should fail consciousness check when roll does not beat target', () => {
-      // Third hit: target 7, roll 5
-      mockRoll2d6.mockReturnValue(createMockRoll(3, 2));
-      const state = createTestState({ pilotWounds: 2 });
-      const { state: newState, result } = applyPilotDamage(
-        state,
-        1,
-        'head_hit',
-      );
-
-      expect(result.consciousnessTarget).toBe(7);
-      expect(result.consciousnessRoll?.total).toBe(5);
-      expect(result.conscious).toBe(false);
-      expect(newState.pilotConscious).toBe(false);
-    });
-
-    it('should pass consciousness check when roll equals target (need to meet)', () => {
-      // Second hit: target 5, roll 5 passes
-      mockRoll2d6.mockReturnValue(createMockRoll(2, 3));
-      const state = createTestState({ pilotWounds: 1 });
-      const { state: newState, result } = applyPilotDamage(
-        state,
-        1,
-        'head_hit',
-      );
-
-      expect(result.consciousnessTarget).toBe(5);
-      expect(result.consciousnessRoll?.total).toBe(5);
-      expect(result.conscious).toBe(true);
-      expect(newState.pilotConscious).toBe(true);
+      expect(result.consciousnessTarget).toBe(target);
+      expect(result.consciousnessRoll?.total).toBe(total);
+      expect(result.conscious).toBe(conscious);
+      expect(newState.pilotConscious).toBe(conscious);
     });
 
     it('should calculate correct target for 5 wounds', () => {

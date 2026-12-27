@@ -28,14 +28,16 @@ import {
   type LandingKind,
 } from '@/utils/gameplay/aerospace/landing';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
-import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { createHexGrid, setTerrain } from '@/utils/gameplay/hexGrid';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
-import { GameEngine } from '../GameEngine';
+import {
+  aircraftBattle,
+  having,
+  withUnit,
+} from './aircraftScenario.test-helpers';
 import { adapted, pilot } from './catalogBattle';
 
-const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const STUKA = 'aerospace/Stuka STU-K5';
 const VSTOL = 'aerospace/Guardian Fighter C';
 const LAND = {
@@ -46,44 +48,8 @@ const LAND = {
 } as const;
 
 /** A battle in its first Movement phase with `file` low over the map. */
-function lowBattle(file = STUKA, dice: readonly number[] = []) {
-  const flier = adapted(file, GameSide.Player, 'flier');
-  const session = new GameEngine({
-    seed: 5,
-    mapRadius: 12,
-    turnLimit: 6,
-  }).createInteractiveSession(
-    [{ ...flier, aerospaceInit: { ...flier.aerospaceInit!, altitude: 1 } }],
-    [adapted(ATLAS, GameSide.Opponent, 'foe')],
-    [pilot('flier', GameSide.Player), pilot('foe', GameSide.Opponent)],
-  );
-  while (session.getState().phase !== GamePhase.Movement)
-    session.advancePhase();
-  const queue = [...dice];
-  (session as unknown as { d6Roller: () => number }).d6Roller = () =>
-    queue.shift() ?? 1;
-  return session;
-}
-
-function having(
-  unit: IUnitGameState,
-  change: Partial<NonNullable<ReturnType<typeof aeroState>>>,
-): IUnitGameState {
-  return {
-    ...unit,
-    combatState: { kind: 'aero', state: { ...aeroState(unit)!, ...change } },
-  };
-}
-
-/** The battle with `unit` in place of its own. */
-function withUnit(log: IGameSession, unit: IUnitGameState): IGameSession {
-  const currentState = {
-    ...log.currentState,
-    units: { ...log.currentState.units, [unit.id]: unit },
-  };
-  stampFoldRevision(currentState, log.events);
-  return { ...log, currentState };
-}
+const lowBattle = (file = STUKA, dice: readonly number[] = []) =>
+  aircraftBattle(file, dice, 12, 1);
 
 const flat = createHexGrid({ radius: 12 });
 const terrain = (...features: ITerrainFeature[]) =>

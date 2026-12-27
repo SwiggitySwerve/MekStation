@@ -1,19 +1,6 @@
 /**
- * SyncEngine conflict resolution — REAL repository path (audit
- * 2026-06-09, H cluster, W5.2).
- *
- * The audit found that `resolveAcceptRemote` / `resolveFork` marked the
- * conflict resolved BEFORE looking it up — but the lookup only scans
- * rows whose `resolution = 'pending'`, so after `resolveConflict()` the
- * conflict is invisible: accept-remote never applied the remote payload
- * and fork never materialized the forked item. The existing
- * `SyncEngine.test.ts` suite mocked `getPendingConflicts` to keep
- * returning the conflict after resolution — behavior the real
- * `ChangeLogRepository` contradicts — which is exactly how the bug
- * stayed hidden.
- *
- * These tests therefore run through the REAL `ChangeLogRepository`
- * against a real in-memory SQLite database. No repository mocks.
+ * Runs on the real repository and an in-memory database: the conflict lookup
+ * sees only open conflicts, and a mocked repository hid that.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -85,9 +72,6 @@ describe('SyncEngine conflict resolution (real ChangeLogRepository)', () => {
     );
 
     expect(ok).toBe(true);
-    // The whole point of accept-remote: the remote payload MUST land in
-    // local storage. With the resolve-before-lookup ordering this never
-    // fired because the conflict had already left the pending set.
     expect(applyFn).toHaveBeenCalledWith(
       'unit-atlas-1',
       'unit',
@@ -104,8 +88,6 @@ describe('SyncEngine conflict resolution (real ChangeLogRepository)', () => {
 
     const result = await engine.resolveFork(conflictId, '{"remote":"payload"}');
 
-    // With the resolve-before-lookup ordering this degraded to `true`
-    // (bookkeeping only) — the forked item never existed.
     expect(typeof result).toBe('object');
     if (typeof result !== 'object') return;
     expect(result.forkedItemId).toMatch(/^unit-atlas-1-fork-\d+$/);

@@ -274,11 +274,13 @@ describe('durable hire-offer command', () => {
     );
   });
 
-  it.each([
+  const RECRUITMENT_PRICES = [
     { pay: false, cost: 0 },
     { pay: true, cost: 120_000 },
     { pay: undefined, cost: 120_000 },
-  ])(
+  ];
+
+  it.each(RECRUITMENT_PRICES)(
     'charges by the saved campaign payForRecruitment $pay',
     async ({ pay, cost }) => {
       seedSourceRecord({
@@ -306,11 +308,7 @@ describe('durable hire-offer command', () => {
     },
   );
 
-  it.each([
-    { pay: false, cost: 0 },
-    { pay: true, cost: 120_000 },
-    { pay: undefined, cost: 120_000 },
-  ])(
+  it.each(RECRUITMENT_PRICES)(
     'prices an in-browser host hire by payForRecruitment $pay',
     ({ pay, cost }) => {
       const campaign = {

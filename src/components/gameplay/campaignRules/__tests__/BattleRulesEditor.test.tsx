@@ -11,20 +11,35 @@ import { BattleRulesEditor } from '../BattleRulesEditor';
 const draft = (overrides: Record<string, unknown> = {}): HouseRulesDraft =>
   ({ baseId: 'mekstation', baseVersion: 1, overrides }) as HouseRulesDraft;
 
+/** Stores one valid named preset in this browser. */
+const seedPreset = (name: string, overrides: Record<string, unknown>) =>
+  window.localStorage.setItem(
+    BATTLE_RULE_PRESETS_STORAGE_KEY,
+    JSON.stringify({
+      formatVersion: 1,
+      presets: [
+        {
+          formatVersion: 1,
+          name,
+          baseId: 'mekstation',
+          baseVersion: 1,
+          overrides,
+        },
+      ],
+    }),
+  );
+
 function Harness({
   initial,
   onChange,
-  disabled,
 }: {
   initial: HouseRulesDraft;
   onChange?: (next: HouseRulesDraft) => void;
-  disabled?: boolean;
 }) {
   const [value, setValue] = useState(initial);
   return (
     <BattleRulesEditor
       value={value}
-      disabled={disabled}
       onChange={(next) => {
         onChange?.(next);
         setValue(next);
@@ -183,21 +198,7 @@ describe('BattleRulesEditor choices', () => {
   });
 
   it('disables every control when disabled', () => {
-    window.localStorage.setItem(
-      BATTLE_RULE_PRESETS_STORAGE_KEY,
-      JSON.stringify({
-        formatVersion: 1,
-        presets: [
-          {
-            formatVersion: 1,
-            name: 'A',
-            baseId: 'mekstation',
-            baseVersion: 1,
-            overrides: {},
-          },
-        ],
-      }),
-    );
+    seedPreset('A', {});
     render(
       <BattleRulesEditor
         value={draft({ rangedPenaltyPerWound: 0 })}
@@ -340,21 +341,7 @@ describe('BattleRulesEditor presets', () => {
   it('reviews the differences before applying and keeps the draft on cancel', async () => {
     const user = userEvent.setup();
     const onChange = jest.fn();
-    window.localStorage.setItem(
-      BATTLE_RULE_PRESETS_STORAGE_KEY,
-      JSON.stringify({
-        formatVersion: 1,
-        presets: [
-          {
-            formatVersion: 1,
-            name: 'Brutal',
-            baseId: 'mekstation',
-            baseVersion: 1,
-            overrides: { hullDownCover: 'stack' },
-          },
-        ],
-      }),
-    );
+    seedPreset('Brutal', { hullDownCover: 'stack' });
     render(
       <Harness
         initial={draft({ rangedPenaltyPerWound: 0 })}

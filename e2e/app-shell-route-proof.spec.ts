@@ -807,25 +807,19 @@ test('app-shell route manifest and browser proofs agree @app-shell', () => {
 test.describe('App shell route proof @app-shell', () => {
   test.describe.configure({ mode: 'serial' });
 
-  for (const route of primaryRoutes) {
-    test(`${route.label} deep-links and survives refresh`, async ({ page }) => {
-      const monitor = installRouteMonitor(page, route);
+  const deepLinkCases = [
+    ...primaryRoutes.map((route) => ({
+      route,
+      title: 'deep-links and survives refresh',
+    })),
+    ...recoveryRoutes.map((route) => ({
+      route,
+      title: 'deep-links, explains recovery, and survives refresh',
+    })),
+  ];
 
-      await page.goto(route.path, { waitUntil: 'domcontentloaded' });
-      await expectShellAndRoute(page, route);
-
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await expectShellAndRoute(page, route);
-
-      await page.waitForTimeout(250);
-      monitor.assertClean(route.label);
-    });
-  }
-
-  for (const route of recoveryRoutes) {
-    test(`${route.label} deep-links, explains recovery, and survives refresh`, async ({
-      page,
-    }) => {
+  for (const { route, title } of deepLinkCases) {
+    test(`${route.label} ${title}`, async ({ page }) => {
       const monitor = installRouteMonitor(page, route);
 
       await page.goto(route.path, { waitUntil: 'domcontentloaded' });

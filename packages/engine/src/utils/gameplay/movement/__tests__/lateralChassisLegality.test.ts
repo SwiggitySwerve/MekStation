@@ -193,6 +193,26 @@ function psrCodes(
     .map((event) => (event.payload as IPSRTriggeredPayload).reasonCode);
 }
 
+/** Commit check facing North; by default one hex front right on clear ground. */
+function commit(
+  unit: IUnitGameState,
+  request: Omit<
+    Parameters<typeof validateCommittedMovement>[0],
+    'grid' | 'unit' | 'to' | 'facing'
+  > &
+    Partial<
+      Pick<Parameters<typeof validateCommittedMovement>[0], 'grid' | 'to'>
+    >,
+) {
+  return validateCommittedMovement({
+    grid: makeGrid(),
+    unit,
+    to: LATERAL_RIGHT,
+    facing: Facing.North,
+    ...request,
+  });
+}
+
 describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, Infantry.java:751-755)', () => {
   const NON_MEK_MODES: readonly MovementMotiveMode[] = [
     'tracked',
@@ -276,20 +296,14 @@ describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, 
       });
       expect(planned.valid).toBe(false);
 
-      const supplied = validateCommittedMovement({
+      const supplied = commit(maUnit, {
         grid,
-        unit: maUnit,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
         movementType: MovementType.Walk,
         capability: cap,
         path: [ORIGIN, LATERAL_RIGHT],
       });
-      const unsupplied = validateCommittedMovement({
+      const unsupplied = commit(maUnit, {
         grid,
-        unit: maUnit,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
         movementType: MovementType.Walk,
         capability: cap,
       });
@@ -359,11 +373,8 @@ describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, 
 
     for (const path of [undefined, [ORIGIN, LATERAL_RIGHT]] as const) {
       expect(
-        validateCommittedMovement({
+        commit(maUnit, {
           grid: pavementGrid,
-          unit: maUnit,
-          to: LATERAL_RIGHT,
-          facing: Facing.North,
           movementType: MovementType.Run,
           capability: trackedRoadCap,
           ...(path ? { path } : {}),
@@ -381,11 +392,7 @@ describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, 
         movementHeatProfile: 'none',
       };
       expect(
-        validateCommittedMovement({
-          grid: makeGrid(),
-          unit: maUnit,
-          to: LATERAL_RIGHT,
-          facing: Facing.North,
+        commit(maUnit, {
           movementType: MovementType.Walk,
           capability: cap,
           optionalRules: [
@@ -398,8 +405,6 @@ describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, 
   });
 
   it('rejects field-artillery infantry (turnsAreFree: false), ProtoMech, non-Mek unitType, and non-Mek combatState even with MA', () => {
-    const clearGrid = makeGrid();
-
     // Field-artillery conventional infantry: turnsAreFree=false, movementTerrainProfile='infantry'
     const fieldArtilleryCap: IMovementCapability = {
       walkMP: 2,
@@ -413,11 +418,7 @@ describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, 
       abilities: ['maneuvering_ace'],
     };
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: maUnit,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
+      commit(maUnit, {
         movementType: MovementType.Walk,
         capability: fieldArtilleryCap,
       }),
@@ -435,22 +436,14 @@ describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, 
       unitType: 'ProtoMech',
     };
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: protoUnit,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
+      commit(protoUnit, {
         movementType: MovementType.Walk,
         capability: walkOnlyCap,
         path: [ORIGIN, LATERAL_RIGHT],
       }),
     ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 3 });
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: protoUnit,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
+      commit(protoUnit, {
         movementType: MovementType.Walk,
         capability: walkOnlyCap,
       }),
@@ -466,14 +459,10 @@ describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, 
       'Aerospace',
     ]) {
       expect(
-        validateCommittedMovement({
-          grid: clearGrid,
-          unit: { ...maUnit, unitType },
-          to: LATERAL_RIGHT,
-          facing: Facing.North,
-          movementType: MovementType.Walk,
-          capability: walkOnlyCap,
-        }),
+        commit(
+          { ...maUnit, unitType },
+          { movementType: MovementType.Walk, capability: walkOnlyCap },
+        ),
       ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 3 });
     }
 
@@ -523,14 +512,10 @@ describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, 
     ];
     for (const combatState of nonMekCombatStates) {
       expect(
-        validateCommittedMovement({
-          grid: clearGrid,
-          unit: { ...maUnit, combatState },
-          to: LATERAL_RIGHT,
-          facing: Facing.North,
-          movementType: MovementType.Walk,
-          capability: walkOnlyCap,
-        }),
+        commit(
+          { ...maUnit, combatState },
+          { movementType: MovementType.Walk, capability: walkOnlyCap },
+        ),
       ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 3 });
     }
 
@@ -543,24 +528,16 @@ describe('G1: Non-Mek Maneuvering Ace lateral exclusion (MovePath.java:271-292, 
       unitHeightProfile: { kind: 'lam', standingHeight: 1 },
     };
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: { ...maUnit, conversionMode: 'mek' },
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: lamCap,
-      }),
+      commit(
+        { ...maUnit, conversionMode: 'mek' },
+        { movementType: MovementType.Walk, capability: lamCap },
+      ),
     ).toMatchObject({ valid: true, mpCost: 2, path: [ORIGIN, LATERAL_RIGHT] });
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: { ...maUnit, conversionMode: 'fighter' },
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: lamCap,
-      }),
+      commit(
+        { ...maUnit, conversionMode: 'fighter' },
+        { movementType: MovementType.Walk, capability: lamCap },
+      ),
     ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 3 });
   });
 });
@@ -586,11 +563,7 @@ describe('G2: QuadMek ordinary (+1) vs QuadMek + MA (+0) parity (MovePath.java:2
     // Clear: entry 1 + surcharge 1 = 2 MP (accepts at walkMP=2, rejects at walkMP=1)
     for (const path of [undefined, [ORIGIN, LATERAL_RIGHT]] as const) {
       expect(
-        validateCommittedMovement({
-          grid: clearGrid,
-          unit: nonMaQuad,
-          to: LATERAL_RIGHT,
-          facing: Facing.North,
+        commit(nonMaQuad, {
           movementType: MovementType.Walk,
           capability: cap2,
           ...(path ? { path } : {}),
@@ -602,11 +575,7 @@ describe('G2: QuadMek ordinary (+1) vs QuadMek + MA (+0) parity (MovePath.java:2
         path: [ORIGIN, LATERAL_RIGHT],
       });
       expect(
-        validateCommittedMovement({
-          grid: clearGrid,
-          unit: nonMaQuad,
-          to: LATERAL_RIGHT,
-          facing: Facing.North,
+        commit(nonMaQuad, {
           movementType: MovementType.Walk,
           capability: cap1,
           ...(path ? { path } : {}),
@@ -616,21 +585,15 @@ describe('G2: QuadMek ordinary (+1) vs QuadMek + MA (+0) parity (MovePath.java:2
 
     // Light Woods: entry 2 + surcharge 1 = 3 MP (rejects at walkMP=2, accepts at walkMP=3)
     expect(
-      validateCommittedMovement({
+      commit(nonMaQuad, {
         grid: woodsGrid,
-        unit: nonMaQuad,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
         movementType: MovementType.Walk,
         capability: cap2,
       }),
     ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 3 });
     expect(
-      validateCommittedMovement({
+      commit(nonMaQuad, {
         grid: woodsGrid,
-        unit: nonMaQuad,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
         movementType: MovementType.Walk,
         capability: { walkMP: 3, runMP: 5, jumpMP: 0 },
       }),
@@ -644,11 +607,7 @@ describe('G2: QuadMek ordinary (+1) vs QuadMek + MA (+0) parity (MovePath.java:2
       standUpCapability: { standUpLegProfile: 'quad' },
     };
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: makeUnitAtOrigin(),
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
+      commit(makeUnitAtOrigin(), {
         movementType: MovementType.Walk,
         capability: standUpQuadCap,
       }),
@@ -657,14 +616,13 @@ describe('G2: QuadMek ordinary (+1) vs QuadMek + MA (+0) parity (MovePath.java:2
     // Damaged leg on QuadMek does NOT block lateral shift (MovePath.java:272-277 has no bad-leg gate).
     // It costs 1 of the 3 walking MP.
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: { ...nonMaQuad, destroyedLocations: ['left_leg'] },
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: { walkMP: 3, runMP: 5, jumpMP: 0 },
-      }),
+      commit(
+        { ...nonMaQuad, destroyedLocations: ['left_leg'] },
+        {
+          movementType: MovementType.Walk,
+          capability: { walkMP: 3, runMP: 5, jumpMP: 0 },
+        },
+      ),
     ).toMatchObject({ valid: true, mpCost: 2, path: [ORIGIN, LATERAL_RIGHT] });
 
     // Post-stand non-MA Quad ties normal turning (1 < 1 false -> normal [turn(0), forward, turn(1)])
@@ -731,7 +689,6 @@ describe('G2: QuadMek ordinary (+1) vs QuadMek + MA (+0) parity (MovePath.java:2
       mpCost: plannedLeg.validation.mpCost,
       heatGenerated: plannedLeg.validation.heatGenerated,
       path: plannedLeg.validation.path,
-      pathPlanned: true,
       turnRules: plannedLeg.turnRules,
       startsAfterStanding: plannedLeg.startsAfterStanding,
       hullDownExitAttempt: plannedLeg.hullDownExitAttempt,
@@ -832,7 +789,6 @@ describe('G3: QuadVee vehicle mode and converting exclusions (MovePath.java:275-
   };
 
   it('allows QuadVee in Mek mode (non-converting) at +1 (ordinary) and +0 (MA)', () => {
-    const clearGrid = makeGrid();
     const mekModeUnit: IUnitGameState = {
       ...makeUnitAtOrigin(),
       unitType: 'QuadVee',
@@ -840,25 +796,20 @@ describe('G3: QuadVee vehicle mode and converting exclusions (MovePath.java:275-
       conversionMode: 'mek',
     };
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: mekModeUnit,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
+      commit(mekModeUnit, {
         movementType: MovementType.Walk,
         capability: { ...quadVeeCap, walkMP: 2, runMP: 3 },
       }),
     ).toMatchObject({ valid: true, mpCost: 2, path: [ORIGIN, LATERAL_RIGHT] });
 
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: { ...mekModeUnit, abilities: ['maneuvering_ace'] },
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: { ...quadVeeCap, walkMP: 1, runMP: 2 },
-      }),
+      commit(
+        { ...mekModeUnit, abilities: ['maneuvering_ace'] },
+        {
+          movementType: MovementType.Walk,
+          capability: { ...quadVeeCap, walkMP: 1, runMP: 2 },
+        },
+      ),
     ).toMatchObject({ valid: true, mpCost: 1, path: [ORIGIN, LATERAL_RIGHT] });
   });
 
@@ -884,11 +835,7 @@ describe('G3: QuadVee vehicle mode and converting exclusions (MovePath.java:275-
       };
       for (const path of [undefined, [ORIGIN, LATERAL_RIGHT]] as const) {
         expect(
-          validateCommittedMovement({
-            grid: clearGrid,
-            unit,
-            to: LATERAL_RIGHT,
-            facing: Facing.North,
+          commit(unit, {
             movementType: MovementType.Walk,
             capability: tightCap,
             ...(path ? { path } : {}),
@@ -900,20 +847,19 @@ describe('G3: QuadVee vehicle mode and converting exclusions (MovePath.java:275-
     // QuadVee in vehicle mode WITHOUT unitHeightProfile (walk capability unchanged by runtimeCapability):
     // must still be blocked by explicit lateralShiftUnit.isQuadVeeVehicleMode even with MA.
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: {
+      commit(
+        {
           ...makeUnitAtOrigin(),
           unitType: 'QuadVee',
           isQuad: true,
           conversionMode: 'vehicle',
           abilities: ['maneuvering_ace'],
         },
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
-      }),
+        {
+          movementType: MovementType.Walk,
+          capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
+        },
+      ),
     ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 3 });
 
     // Runner & AI also reject vehicle-mode QuadVee lateral at walkMP=2 even when mekLegProfile:'quad' was stamped
@@ -1041,11 +987,7 @@ describe('G3: QuadVee vehicle mode and converting exclusions (MovePath.java:275-
 
     // At walkMP=5: commits at 5 MP (not 3 or 4 MP)
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: convertingUnit,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
+      commit(convertingUnit, {
         movementType: MovementType.Walk,
         capability: { ...quadVeeCap, walkMP: 5, runMP: 8 },
       }),
@@ -1113,11 +1055,7 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
     // Intact Tripod without MA: +1 surcharge -> 2 MP Clear
     for (const path of [undefined, [ORIGIN, LATERAL_RIGHT]] as const) {
       expect(
-        validateCommittedMovement({
-          grid: clearGrid,
-          unit: intactTripod,
-          to: LATERAL_RIGHT,
-          facing: Facing.North,
+        commit(intactTripod, {
           movementType: MovementType.Walk,
           capability: cap2,
           ...(path ? { path } : {}),
@@ -1131,21 +1069,13 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
 
     // Intact Tripod WITH MA: still +1 surcharge (NOT +0! SideStepStep.java:51 is QuadMek-only)
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: intactTripodMa,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
+      commit(intactTripodMa, {
         movementType: MovementType.Walk,
         capability: cap1,
       }),
     ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 2 });
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: intactTripodMa,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
+      commit(intactTripodMa, {
         movementType: MovementType.Walk,
         capability: cap2,
       }),
@@ -1153,14 +1083,13 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
 
     // Post-stand intact Tripod (with or without MA): +1 ties normalTurningCost=1 -> NOT lateral (4 MP with 2 MP stand-up)
     expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: { ...intactTripodMa, hullDown: true },
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: { walkMP: 3, runMP: 5, jumpMP: 0 },
-      }),
+      commit(
+        { ...intactTripodMa, hullDown: true },
+        {
+          movementType: MovementType.Walk,
+          capability: { walkMP: 3, runMP: 5, jumpMP: 0 },
+        },
+      ),
     ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 4 });
 
     // Interactive end-to-end Run on Pavement for intact Tripod without MA: mpUsed=2, 0 Skidding PSRs!
@@ -1249,11 +1178,7 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
 
       for (const path of [undefined, [ORIGIN, LATERAL_RIGHT]] as const) {
         expect(
-          validateCommittedMovement({
-            grid: clearGrid,
-            unit: damagedTripodMa,
-            to: LATERAL_RIGHT,
-            facing: Facing.North,
+          commit(damagedTripodMa, {
             movementType: MovementType.Walk,
             capability: cap2,
             ...(path ? { path } : {}),
@@ -1345,7 +1270,6 @@ describe('G4: TripodMek intact (+1 even with MA) vs damaged TripodMek (blocked e
 
 describe('G5: Out-of-scope backward gates, occupancy/terrain/explicit-path invariants, and historical fallback non-expansion', () => {
   it('keeps backward lateral neighbors out of scope for Quad, MA Quad, and intact Tripod', () => {
-    const clearGrid = makeGrid();
     const cap: IMovementCapability = { walkMP: 5, runMP: 8, jumpMP: 0 };
 
     for (const rearHex of [REAR_RIGHT, REAR_LEFT]) {
@@ -1364,11 +1288,8 @@ describe('G5: Out-of-scope backward gates, occupancy/terrain/explicit-path invar
         [{ ...makeUnitAtOrigin(), isTripod: true, destroyedLocations: [] }, 3],
       ] as readonly (readonly [IUnitGameState, number])[]) {
         expect(
-          validateCommittedMovement({
-            grid: clearGrid,
-            unit,
+          commit(unit, {
             to: rearHex,
-            facing: Facing.North,
             movementType: MovementType.Walk,
             capability: cap,
             path: [ORIGIN, rearHex],
@@ -1390,7 +1311,6 @@ describe('G5: Out-of-scope backward gates, occupancy/terrain/explicit-path invar
     }
     const occupiedGrid: IHexGrid = { ...baseGrid, hexes: occupiedHexes };
     const cliffGrid = makeGrid({}, { [coordToKey(LATERAL_RIGHT)]: 3 });
-    const clearGrid = makeGrid();
 
     for (const [unit, expectedThreeHexMp] of [
       [{ ...makeUnitAtOrigin(), isQuad: true }, 6],
@@ -1399,31 +1319,21 @@ describe('G5: Out-of-scope backward gates, occupancy/terrain/explicit-path invar
     ] as readonly (readonly [IUnitGameState, number])[]) {
       const cap: IMovementCapability = { walkMP: 3, runMP: 5, jumpMP: 4 };
       expect(
-        validateCommittedMovement({
+        commit(unit, {
           grid: occupiedGrid,
-          unit,
-          to: LATERAL_RIGHT,
-          facing: Facing.North,
           movementType: MovementType.Walk,
           capability: cap,
         }),
       ).toMatchObject({ valid: false, reason: 'DestinationOccupied' });
       expect(
-        validateCommittedMovement({
+        commit(unit, {
           grid: cliffGrid,
-          unit,
-          to: LATERAL_RIGHT,
-          facing: Facing.North,
           movementType: MovementType.Walk,
           capability: cap,
         }),
       ).toMatchObject({ valid: false, reason: 'TerrainBlocked' });
       expect(
-        validateCommittedMovement({
-          grid: clearGrid,
-          unit,
-          to: LATERAL_RIGHT,
-          facing: Facing.North,
+        commit(unit, {
           movementType: MovementType.Walk,
           capability: cap,
           path: [ORIGIN, N1, LATERAL_RIGHT],

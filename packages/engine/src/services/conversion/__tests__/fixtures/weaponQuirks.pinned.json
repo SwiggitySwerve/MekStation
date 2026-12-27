@@ -1,24 +1,6 @@
 {
   "mmDataPin": "50f7efef0c9f775b0258f8283525ed4f906e1985",
   "mtf": {
-    "names": [
-      "accurate",
-      "ammo_feed_problems",
-      "direct_torso_mount",
-      "em_interference",
-      "exposed_linkage",
-      "fast_reload",
-      "imp_cooling",
-      "inaccurate",
-      "jettison_capable",
-      "mod_weapons",
-      "no_cooling",
-      "poor_cooling",
-      "stable_weapon",
-      "static_feed"
-    ],
-    "locations": ["CT", "HD", "LA", "LL", "LT", "RA", "RL", "RT"],
-    "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
     "lines": [
       [
         "weaponquirk:exposed_linkage:RT:0:PPC",
@@ -182,29 +164,6 @@
     }
   },
   "blk": {
-    "names": [
-      "accurate",
-      "ammo_feed_problems",
-      "exposed_linkage",
-      "imp_cooling",
-      "inaccurate",
-      "mod_weapons",
-      "no_cooling"
-    ],
-    "locations": [
-      "AFT",
-      "FR",
-      "LS",
-      "LWG",
-      "NOS",
-      "Point",
-      "RR",
-      "RS",
-      "RWG",
-      "Squad",
-      "TU"
-    ],
-    "slots": [0, 1, 2, 3, 4, 5, 6, 7, 9, 11],
     "lines": [
       [
         "accurate:Squad:1:CLBALightMG",

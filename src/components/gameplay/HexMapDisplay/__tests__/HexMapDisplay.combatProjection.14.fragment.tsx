@@ -10,6 +10,7 @@ const {
   makeWeapon,
   render,
   screen,
+  expectBuildingLosContext,
 } = H;
 
 describe('HexMapDisplay combat projection', () => {
@@ -69,55 +70,7 @@ describe('HexMapDisplay combat projection', () => {
     const losContext = screen.getByTestId(
       'hex-tactical-tooltip-combat-los-context',
     );
-    expect(losContext).toHaveTextContent(
-      'LOS context: blocked via terrain at 1,0, terrain building - Blocked by building at (1, 0)',
-    );
-    expect(losContext).toHaveAttribute('data-combat-los-state', 'blocked');
-    expect(losContext).toHaveAttribute('data-combat-los-blocker-hex', '1,0');
-    expect(losContext).toHaveAttribute(
-      'data-combat-los-blocker-kind',
-      'terrain',
-    );
-    expect(losContext).toHaveAttribute(
-      'data-combat-los-blocker-terrain',
-      TerrainType.Building,
-    );
-    expect(losContext).toHaveAttribute(
-      'data-combat-los-blocker-reason',
-      'Blocked by building at (1, 0)',
-    );
-    expect(losContext).toHaveAttribute(
-      'data-tactical-projection-source',
-      'shared-tactical-map-projection',
-    );
-    expect(losContext).toHaveAttribute(
-      'data-tactical-projection-channel',
-      'combat|los-blocker',
-    );
-    expect(losContext).toHaveAttribute(
-      'data-tactical-rules-surface',
-      'line-of-sight',
-    );
-    expect(losContext).toHaveAttribute(
-      'data-combat-los-context-source-refs',
-      expect.stringContaining(
-        'combat:megamek:MegaMek combat target projection',
-      ),
-    );
-    expect(losContext).toHaveAttribute(
-      'data-combat-los-context-source-refs',
-      expect.stringContaining(
-        'los-blocker:megamek:MegaMek LOS blocker projection',
-      ),
-    );
-    expect(losContext).toHaveAttribute(
-      'data-combat-los-context-rule-refs',
-      expect.stringContaining('combat:megamek:MegaMek LosEffects.java'),
-    );
-    expect(losContext).toHaveAttribute(
-      'data-combat-los-context-rule-refs',
-      expect.stringContaining('los-blocker:megamek:MegaMek LosEffects.java'),
-    );
+    expectBuildingLosContext(losContext);
     const tacticalLosReason = screen.getByTestId(
       'hex-tactical-tooltip-combat-reason',
     );

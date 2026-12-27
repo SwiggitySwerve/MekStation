@@ -67,7 +67,6 @@ jest.mock('ws', () => {
 });
 
 import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
-import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { resetReplicaSyncRegistryForTests } from '@/lib/campaign/replica/campaignReplicaSyncRegistry';
 import syncHandler from '@/pages/api/campaigns/[id]/replica-sync';
@@ -76,24 +75,12 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import { seedRow } from './campaignLifecycleGateFixture';
-import {
-  type IHolder,
-  mintHolder,
-  storedCampaign,
-} from './campaignRouteFixture';
+import { storeCampaign } from './campaignLifecycleGateFixture';
+import { type IHolder, mintHolder } from './campaignRouteFixture';
 
 const CAMPAIGN_ID = 'campaign-replica-sync';
 const GRANT_ID = 'grant-upstream';
 const PARTICIPANT_ID = 'participant-guest';
-
-/** Stores a campaign row with the given D2 authority. */
-function storeCampaign(
-  campaignId: string,
-  authority: SerializedCampaign['authority'],
-): void {
-  seedRow(storedCampaign(campaignId, authority));
-}
 
 const replicaAuthority = {
   role: 'replica' as const,

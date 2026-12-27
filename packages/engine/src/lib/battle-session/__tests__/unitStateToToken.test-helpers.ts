@@ -12,11 +12,10 @@
  *     `lastKnownPosition` / `sensorRange`).
  */
 
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
   Facing,
   GameSide,
-  LockState,
-  MovementType,
   TokenUnitType,
   VehicleMotionType,
   type IUnitGameState,
@@ -46,38 +45,53 @@ function widen(
   return token as unknown as Record<string, unknown>;
 }
 
-// =============================================================================
-// Fixtures
-// =============================================================================
-
 const POSITION = { q: 1, r: 2 };
 const UNIT_INFO = { name: 'Test Unit', side: GameSide.Player };
 
 function baseState(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
+  return createTacticalMapUnitState({
     id: 'unit-1',
     side: GameSide.Player,
     position: POSITION,
     facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
     ...overrides,
-  };
+  });
 }
 
-// =============================================================================
-// Mech (legacy) path
-// =============================================================================
+function aeroState(
+  altitude: number,
+  currentVelocity: number = 0,
+): IUnitGameState {
+  return baseState({
+    combatState: {
+      kind: 'aero',
+      state: createAerospaceCombatState({
+        maxSI: 8,
+        armorByArc: { nose: 20, leftWing: 15, rightWing: 15, aft: 10 },
+        heatSinks: 12,
+        fuelPoints: 400,
+        safeThrust: 5,
+        maxThrust: 8,
+        altitude,
+        currentVelocity,
+      }),
+    },
+  });
+}
+
+function platoonState(survivingTroopers: number): IUnitGameState {
+  const state = createInfantryCombatState({
+    startingTroopers: 28,
+    armorKit: InfantryArmorKit.STANDARD,
+    hasAntiMechTraining: true,
+  });
+  return baseState({
+    combatState: {
+      kind: 'platoon',
+      state: { ...state, survivingTroopers },
+    },
+  });
+}
 
 describe('unitStateToToken — mech / no-envelope path', () => {
   it('returns the Mech variant with no per-type fields when combatState is undefined', () => {
@@ -118,10 +132,6 @@ describe('unitStateToToken — mech / no-envelope path', () => {
   });
 });
 
-// =============================================================================
-// Vehicle projection
-// =============================================================================
-
 describe('unitStateToToken — vehicle projection', () => {
   it('returns the Vehicle variant when vehicle combat state is represented', () => {
     const token = unitStateToToken(
@@ -145,53 +155,35 @@ describe('unitStateToToken — vehicle projection', () => {
     expect(widen(token).vehicleMotionType).toBe(VehicleMotionType.Hover);
   });
 
-  it('projects VTOL altitude from vehicle combat state', () => {
-    const token = unitStateToToken(
-      'u1',
-      baseState({
-        combatState: {
-          kind: 'vehicle',
-          state: createVehicleCombatState({
-            unitId: 'u1',
-            motionType: GroundMotionType.VTOL,
-            originalCruiseMP: 10,
-            armor: {},
-            structure: {},
-            altitude: 3,
-          }),
-        },
-      }),
-      UNIT_INFO,
-    );
+  it.each([
+    ['VTOL', GroundMotionType.VTOL, VehicleMotionType.VTOL, 3],
+    ['WiGE', GroundMotionType.WIGE, VehicleMotionType.WiGE, 2],
+  ])(
+    'projects %s altitude from vehicle combat state',
+    (_mode, motionType, vehicleMotionType, altitude) => {
+      const token = unitStateToToken(
+        'u1',
+        baseState({
+          combatState: {
+            kind: 'vehicle',
+            state: createVehicleCombatState({
+              unitId: 'u1',
+              motionType,
+              originalCruiseMP: 10,
+              armor: {},
+              structure: {},
+              altitude,
+            }),
+          },
+        }),
+        UNIT_INFO,
+      );
 
-    expect(token.unitType).toBe(TokenUnitType.Vehicle);
-    expect(widen(token).vehicleMotionType).toBe(VehicleMotionType.VTOL);
-    expect(widen(token).altitude).toBe(3);
-  });
-
-  it('projects WiGE altitude from vehicle combat state', () => {
-    const token = unitStateToToken(
-      'u1',
-      baseState({
-        combatState: {
-          kind: 'vehicle',
-          state: createVehicleCombatState({
-            unitId: 'u1',
-            motionType: GroundMotionType.WIGE,
-            originalCruiseMP: 10,
-            armor: {},
-            structure: {},
-            altitude: 2,
-          }),
-        },
-      }),
-      UNIT_INFO,
-    );
-
-    expect(token.unitType).toBe(TokenUnitType.Vehicle);
-    expect(widen(token).vehicleMotionType).toBe(VehicleMotionType.WiGE);
-    expect(widen(token).altitude).toBe(2);
-  });
+      expect(token.unitType).toBe(TokenUnitType.Vehicle);
+      expect(widen(token).vehicleMotionType).toBe(vehicleMotionType);
+      expect(widen(token).altitude).toBe(altitude);
+    },
+  );
 
   it('does not project altitude for ground-only vehicles', () => {
     const token = unitStateToToken(
@@ -218,32 +210,7 @@ describe('unitStateToToken — vehicle projection', () => {
   });
 });
 
-// =============================================================================
-// Aerospace projection
-// =============================================================================
-
 describe('unitStateToToken — aerospace projection', () => {
-  function aeroState(
-    altitude: number,
-    currentVelocity: number = 0,
-  ): IUnitGameState {
-    return baseState({
-      combatState: {
-        kind: 'aero',
-        state: createAerospaceCombatState({
-          maxSI: 8,
-          armorByArc: { nose: 20, leftWing: 15, rightWing: 15, aft: 10 },
-          heatSinks: 12,
-          fuelPoints: 400,
-          safeThrust: 5,
-          maxThrust: 8,
-          altitude,
-          currentVelocity,
-        }),
-      },
-    });
-  }
-
   it("populates altitude and unitType=Aerospace when kind === 'aero'", () => {
     const token = unitStateToToken('u1', aeroState(3), UNIT_INFO);
     expect(token.unitType).toBe(TokenUnitType.Aerospace);
@@ -261,25 +228,7 @@ describe('unitStateToToken — aerospace projection', () => {
   });
 });
 
-// =============================================================================
-// Infantry projection
-// =============================================================================
-
 describe('unitStateToToken — infantry projection', () => {
-  function platoonState(survivingTroopers: number): IUnitGameState {
-    const state = createInfantryCombatState({
-      startingTroopers: 28,
-      armorKit: InfantryArmorKit.STANDARD,
-      hasAntiMechTraining: true,
-    });
-    return baseState({
-      combatState: {
-        kind: 'platoon',
-        state: { ...state, survivingTroopers },
-      },
-    });
-  }
-
   it("populates infantryCount + platoonCount + unitType=Infantry when kind === 'platoon'", () => {
     const token = unitStateToToken('u1', platoonState(22), UNIT_INFO);
     expect(token.unitType).toBe(TokenUnitType.Infantry);
@@ -287,10 +236,6 @@ describe('unitStateToToken — infantry projection', () => {
     expect((token as { platoonCount?: number }).platoonCount).toBe(1);
   });
 });
-
-// =============================================================================
-// Battle armor projection
-// =============================================================================
 
 describe('unitStateToToken — battle armor projection', () => {
   function squadState(survivors: number): IUnitGameState {
@@ -315,10 +260,6 @@ describe('unitStateToToken — battle armor projection', () => {
     expect((token as { trooperCount?: number }).trooperCount).toBe(3);
   });
 });
-
-// =============================================================================
-// Protomech projection
-// =============================================================================
 
 describe('unitStateToToken — protomech projection', () => {
   function protoState(
@@ -368,10 +309,6 @@ describe('unitStateToToken — protomech projection', () => {
   });
 });
 
-// =============================================================================
-// Selection / target flags
-// =============================================================================
-
 describe('unitStateToToken — selection / target flags', () => {
   it('honours isSelected / isValidTarget / isActiveTarget flags', () => {
     const token = unitStateToToken('u1', baseState(), UNIT_INFO, {
@@ -392,10 +329,6 @@ describe('unitStateToToken — selection / target flags', () => {
   });
 });
 
-// =============================================================================
-// Fog redaction
-// =============================================================================
-
 describe('unitStateToToken — fog redaction (isHidden=true)', () => {
   const FOG_PROJECTION: IFogProjection = {
     fogStatus: 'lastKnown',
@@ -403,19 +336,7 @@ describe('unitStateToToken — fog redaction (isHidden=true)', () => {
   };
 
   it('redacts infantry per-type fields for hidden enemy platoon', () => {
-    const state = baseState({
-      combatState: {
-        kind: 'platoon',
-        state: {
-          ...createInfantryCombatState({
-            startingTroopers: 28,
-            armorKit: InfantryArmorKit.STANDARD,
-            hasAntiMechTraining: true,
-          }),
-          survivingTroopers: 22,
-        },
-      },
-    });
+    const state = platoonState(22);
     const token = unitStateToToken(
       'u1',
       state,
@@ -434,20 +355,7 @@ describe('unitStateToToken — fog redaction (isHidden=true)', () => {
   });
 
   it('redacts altitude (and velocity) for hidden enemy aerospace', () => {
-    const state = baseState({
-      combatState: {
-        kind: 'aero',
-        state: createAerospaceCombatState({
-          maxSI: 8,
-          armorByArc: { nose: 20, leftWing: 15, rightWing: 15, aft: 10 },
-          heatSinks: 12,
-          fuelPoints: 400,
-          safeThrust: 5,
-          maxThrust: 8,
-          altitude: 5,
-        }),
-      },
-    });
+    const state = aeroState(5);
     const token = unitStateToToken(
       'u1',
       state,
@@ -525,19 +433,7 @@ describe('unitStateToToken — fog redaction (isHidden=true)', () => {
   });
 
   it('does NOT redact when isHidden=false (visible enemies render normally)', () => {
-    const state = baseState({
-      combatState: {
-        kind: 'platoon',
-        state: {
-          ...createInfantryCombatState({
-            startingTroopers: 28,
-            armorKit: InfantryArmorKit.STANDARD,
-            hasAntiMechTraining: true,
-          }),
-          survivingTroopers: 22,
-        },
-      },
-    });
+    const state = platoonState(22);
     const token = unitStateToToken(
       'u1',
       state,

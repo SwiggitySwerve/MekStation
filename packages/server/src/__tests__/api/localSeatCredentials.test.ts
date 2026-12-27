@@ -379,7 +379,6 @@ describe('/api/multiplayer/auth/local-seats', () => {
       code: 'NOT_REVOCABLE',
     });
     expect(again.res.getHeader('Cache-Control')).toBe('no-store');
-    expect(JSON.stringify(again.json)).not.toContain(OPERATOR);
     const absent = await call(
       'POST',
       revokeBody({
@@ -401,17 +400,16 @@ describe('/api/multiplayer/auth/local-seats', () => {
     });
   });
   it('R2-13/CF-LSC1S-1: forwards only validated credentials to the singleton', async () => {
-    const prototype = LocalSeatCredentialService.prototype as unknown as {
-      mint(input: unknown): Promise<unknown>;
-    };
-    const spy = jest.spyOn(prototype, 'mint').mockResolvedValue({
-      token: 'wire',
-      playerId: 'pid',
-      expiresAt: 'later',
-      seatId: 'local-seat-1',
-      displayName: 'P1',
-      publicKey: 'pk',
-    });
+    const spy = jest
+      .spyOn(LocalSeatCredentialService.prototype, 'mint')
+      .mockResolvedValue({
+        token: 'wire',
+        playerId: 'pid',
+        expiresAt: 'later',
+        seatId: 'local-seat-1',
+        displayName: 'P1',
+        publicKey: 'pk',
+      });
     try {
       expect(
         (

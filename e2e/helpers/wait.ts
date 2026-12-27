@@ -1,9 +1,3 @@
-/**
- * Wait/Assertion Utilities for E2E Tests
- *
- * Provides reusable wait and assertion helpers for Playwright tests.
- */
-
 import { expect, type Page } from '@playwright/test';
 
 /** Default timeout for wait operations (in milliseconds) */
@@ -34,15 +28,21 @@ export async function assertNoMekStationLoading(
   page: Page,
   timeout = DEFAULT_TIMEOUT,
 ): Promise<void> {
-  await expect(async () => {
-    const loadingText = page.getByText(/Loading MekStation/i);
-    const count = await loadingText.count();
-    let visibleCount = 0;
-    for (let index = 0; index < count; index += 1) {
-      if (await loadingText.nth(index).isVisible()) {
-        visibleCount += 1;
-      }
-    }
-    expect(visibleCount).toBe(0);
-  }).toPass({ timeout });
+  await expect(
+    page.getByText(/Loading MekStation/i).filter({ visible: true }),
+  ).toHaveCount(0, { timeout });
+}
+
+/**
+ * Waits for React hydration. A click on a React handler before hydration is a
+ * silent no-op (e2e triage RC9). `__E2E_MODE__` is set by `_app.tsx`'s
+ * post-hydration `exposeStoresForE2E()` effect, so it is a true
+ * hydration-complete signal under NEXT_PUBLIC_E2E_MODE.
+ */
+export async function waitForHydration(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => (window as { __E2E_MODE__?: boolean }).__E2E_MODE__ === true,
+    undefined,
+    { timeout: 15_000 },
+  );
 }

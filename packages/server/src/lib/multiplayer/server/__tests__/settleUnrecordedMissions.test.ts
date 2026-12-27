@@ -8,8 +8,6 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createMocks } from 'node-mocks-http';
 import assert from 'node:assert/strict';
 
-import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
-
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import campaignRoute from '@/pages/api/campaigns/[id]';
 import {
@@ -37,6 +35,7 @@ import {
   openRouteFixture,
   post,
 } from './coopMissionCreate.harness';
+import { campaignBody } from './settleCoopBattle.harness';
 
 jest.mock('@/lib/interventions/GmCampaignArtifactUseDurable', () => {
   const actual = jest.requireActual<
@@ -58,11 +57,7 @@ let missionMatch: string;
 const main = () => getSQLiteService().getDatabase();
 const hasWork = () => matchServerHasWork(main());
 
-function body(): SerializedCampaignBody {
-  const stored = readCampaign(fixture.entry.campaignId);
-  assert.ok(stored.kind === 'ok');
-  return stored.record.body;
-}
+const body = () => campaignBody(fixture);
 
 const counted = () => body().processedBattleIds ?? [];
 const earned = () =>

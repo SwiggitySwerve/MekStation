@@ -1,15 +1,3 @@
-/**
- * unitMarket.test.ts - Comprehensive tests for Unit Market system
- *
- * Tests cover:
- * - calculateItemCount: rarity-based item count formula
- * - calculatePricePercent: 2d6 price modifier mapping
- * - getMarketTypeQuality: quality grades per market type
- * - getEndOfMonth: end-of-month date calculation
- * - generateUnitOffers: full offer generation pipeline
- * - purchaseUnit: offer validation and purchase
- */
-
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IFinances } from '@/types/campaign/IFinances';
 
@@ -41,6 +29,7 @@ import { Money } from '@/types/campaign/Money';
 
 import type { RandomFn } from '../../utils/campaignRng';
 
+import { createSeededRandom } from '../../events/eventProbability';
 import {
   calculateItemCount,
   calculatePricePercent,
@@ -60,14 +49,6 @@ import {
 // =============================================================================
 
 beforeAll(loadFactionForces);
-
-function createSeededRandom(seed: number): RandomFn {
-  let state = seed;
-  return () => {
-    state = (1103515245 * state + 12345) & 0x7fffffff;
-    return state / 0x7fffffff;
-  };
-}
 
 function createTestCampaign(
   dateStr: string = '3025-06-15T00:00:00Z',
@@ -104,7 +85,6 @@ function createTestCampaign(
     campaignType: CampaignType.MERCENARY,
     createdAt: '2026-01-26T10:00:00Z',
     updatedAt: '2026-01-26T10:00:00Z',
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
     unitCombatStates: {},
   };
 }
@@ -133,6 +113,18 @@ const contract = (id: string, employerId: string, targetId: string) => {
   });
   return [id, made] as const;
 };
+
+/** The offers of one kind over many months of different dice. */
+const sixtyMonths = (
+  wanted: IUnitMarketDesign['kind'],
+  campaign: ICampaign = createTestCampaign(),
+) =>
+  Array.from({ length: 60 }, (_, rngSeed) =>
+    generateUnitOffers(
+      { ...campaign, rngSeed },
+      createSeededRandom(rngSeed + 1),
+    ).filter((one) => kindOf(one.unitId) === wanted),
+  );
 
 describe('Unit Market', () => {
   // ===========================================================================
@@ -266,29 +258,14 @@ describe('Unit Market', () => {
   // getMarketTypeQuality
   // ===========================================================================
   describe('getMarketTypeQuality', () => {
-    it('should return "C" for OPEN market', () => {
-      const random = createSeededRandom(1);
-      expect(getMarketTypeQuality(UnitMarketType.OPEN, random)).toBe('C');
-    });
-
-    it('should return "B" for EMPLOYER market', () => {
-      const random = createSeededRandom(1);
-      expect(getMarketTypeQuality(UnitMarketType.EMPLOYER, random)).toBe('B');
-    });
-
-    it('should return "C" for MERCENARY market', () => {
-      const random = createSeededRandom(1);
-      expect(getMarketTypeQuality(UnitMarketType.MERCENARY, random)).toBe('C');
-    });
-
-    it('should return "F" for FACTORY market', () => {
-      const random = createSeededRandom(1);
-      expect(getMarketTypeQuality(UnitMarketType.FACTORY, random)).toBe('F');
-    });
-
-    it('should return "F" for CIVILIAN market', () => {
-      const random = createSeededRandom(1);
-      expect(getMarketTypeQuality(UnitMarketType.CIVILIAN, random)).toBe('F');
+    it.each([
+      ['C', 'OPEN', UnitMarketType.OPEN],
+      ['B', 'EMPLOYER', UnitMarketType.EMPLOYER],
+      ['C', 'MERCENARY', UnitMarketType.MERCENARY],
+      ['F', 'FACTORY', UnitMarketType.FACTORY],
+      ['F', 'CIVILIAN', UnitMarketType.CIVILIAN],
+    ])('should return "%s" for %s market', (grade, _, market) => {
+      expect(getMarketTypeQuality(market, createSeededRandom(1))).toBe(grade);
     });
 
     it('should return "A" or "F" for BLACK_MARKET', () => {
@@ -325,39 +302,16 @@ describe('Unit Market', () => {
   // getEndOfMonth
   // ===========================================================================
   describe('getEndOfMonth', () => {
-    it('should return January 31st for a January date', () => {
-      const date = new Date('3025-01-15T00:00:00Z');
-      expect(getEndOfMonth(date)).toBe('3025-01-31');
-    });
-
-    it('should return February 28th for non-leap year', () => {
-      const date = new Date('3025-02-10T00:00:00Z');
-      expect(getEndOfMonth(date)).toBe('3025-02-28');
-    });
-
-    it('should return February 29th for leap year', () => {
-      const date = new Date('3024-02-10T00:00:00Z');
-      expect(getEndOfMonth(date)).toBe('3024-02-29');
-    });
-
-    it('should return April 30th for an April date', () => {
-      const date = new Date('3025-04-01T00:00:00Z');
-      expect(getEndOfMonth(date)).toBe('3025-04-30');
-    });
-
-    it('should return December 31st for a December date', () => {
-      const date = new Date('3025-12-25T00:00:00Z');
-      expect(getEndOfMonth(date)).toBe('3025-12-31');
-    });
-
-    it('should handle first day of month', () => {
-      const date = new Date('3025-03-01T00:00:00Z');
-      expect(getEndOfMonth(date)).toBe('3025-03-31');
-    });
-
-    it('should handle last day of month', () => {
-      const date = new Date('3025-06-30T00:00:00Z');
-      expect(getEndOfMonth(date)).toBe('3025-06-30');
+    it.each([
+      ['January 31st', '3025-01-15', '3025-01-31'],
+      ['February 28th in a non-leap year', '3025-02-10', '3025-02-28'],
+      ['February 29th in a leap year', '3024-02-10', '3024-02-29'],
+      ['April 30th', '3025-04-01', '3025-04-30'],
+      ['December 31st', '3025-12-25', '3025-12-31'],
+      ['the month end from the first day', '3025-03-01', '3025-03-31'],
+      ['the same day from the last day', '3025-06-30', '3025-06-30'],
+    ])('should return %s', (_, day, end) => {
+      expect(getEndOfMonth(new Date(`${day}T00:00:00Z`))).toBe(end);
     });
   });
 
@@ -425,17 +379,9 @@ describe('Unit Market', () => {
         expect(offer.pricePercent).toBeLessThanOrEqual(115 + market);
         expect(typeof offer.baseCost).toBe('number');
         expect(offer.baseCost).toBeGreaterThan(0);
-        expect(typeof offer.expirationDate).toBe('string');
-      }
-    });
-
-    it('should set expiration to end of current month', () => {
-      const campaign = createTestCampaign('3025-06-15T00:00:00Z');
-      const offers = generateUnitOffers(campaign, createSeededRandom(42));
-
-      for (const offer of offers) {
         expect(offer.expirationDate).toBe('3025-06-30');
       }
+      expect(new Set(offers.map((o) => o.id)).size).toBe(offers.length);
     });
 
     it('sells what the employer has only during a contract', () => {
@@ -555,14 +501,6 @@ describe('Unit Market', () => {
         expect(offers1[i].pricePercent).toBe(offers2[i].pricePercent);
         expect(offers1[i].baseCost).toBe(offers2[i].baseCost);
       }
-    });
-
-    it('should generate unique IDs for each offer', () => {
-      const campaign = createTestCampaign();
-      const offers = generateUnitOffers(campaign, createSeededRandom(42));
-      const ids = offers.map((o) => o.id);
-      const uniqueIds = new Set(ids);
-      expect(uniqueIds.size).toBe(ids.length);
     });
   });
 
@@ -733,18 +671,6 @@ describe('Unit Market', () => {
 
   describe('fighters and civilian vehicles', () => {
     const kind = (one: IUnitMarketOffer) => kindOf(one.unitId);
-    /** The offers of one kind over many months of different dice. */
-    const months = (
-      wanted: IUnitMarketDesign['kind'],
-      campaign: ICampaign = createTestCampaign(),
-    ) =>
-      Array.from({ length: 60 }, (_, rngSeed) =>
-        generateUnitOffers(
-          { ...campaign, rngSeed },
-          createSeededRandom(rngSeed + 1),
-        ).filter((one) => kind(one) === wanted),
-      );
-
     it('follow every other offer and leave the market dice alone', () => {
       const campaign = createTestCampaign();
       const rolled = (die: number) => {
@@ -763,7 +689,7 @@ describe('Unit Market', () => {
     });
 
     it("sells fighters as often as 'Mechs, at each market's price", () => {
-      const offers = months('fighter').flat();
+      const offers = sixtyMonths('fighter').flat();
       const rarities = new Map(
         offers.map(({ marketType, rarity }) => [marketType, rarity]),
       );
@@ -777,7 +703,7 @@ describe('Unit Market', () => {
         if (marketType !== UnitMarketType.BLACK_MARKET) continue;
         expect(pricePercent).toBeLessThanOrEqual(75);
       }
-      const clan = months('fighter', {
+      const clan = sixtyMonths('fighter', {
         ...createTestCampaign(),
         campaignType: CampaignType.CLAN,
       }).flat();
@@ -792,7 +718,7 @@ describe('Unit Market', () => {
         ...createTestCampaign(),
         missions: new Map([contract('contract-1', 'Kurita', 'Davion')]),
       };
-      const offers = months('conventionalFighter', contracted).flat();
+      const offers = sixtyMonths('conventionalFighter', contracted).flat();
       // The employer's own fighters are cheaper by 5%, its salvage dearer by
       // 10% (AtBMonthlyUnitMarket.java:130, 181, 203, 239, 337).
       const prices = (seller: UnitMarketType) =>
@@ -820,7 +746,7 @@ describe('Unit Market', () => {
 
     it('sells small craft now and then, on the open market alone', () => {
       const every = (campaignType: CampaignType) =>
-        months('smallCraft', { ...createTestCampaign(), campaignType });
+        sixtyMonths('smallCraft', { ...createTestCampaign(), campaignType });
       for (const type of [CampaignType.MERCENARY, CampaignType.CLAN]) {
         const all = every(type);
         const offers = all.flat();
@@ -851,7 +777,7 @@ describe('Unit Market', () => {
     });
 
     it('sells civilian vehicles in quantity, new and dear', () => {
-      for (const month of months('civilian')) {
+      for (const month of sixtyMonths('civilian')) {
         // d6 + 10 - 3 of them (AtBMonthlyUnitMarket.java:115-117).
         expect(month.length).toBeGreaterThanOrEqual(8);
         expect(month.length).toBeLessThanOrEqual(13);
@@ -871,12 +797,7 @@ describe('Unit Market', () => {
       wanted: 'infantry' | 'battleArmor',
       campaign: ICampaign = createTestCampaign(),
     ) =>
-      Array.from({ length: 60 }, (_, rngSeed) =>
-        generateUnitOffers(
-          { ...campaign, rngSeed, currentDate: new Date('3062-03-15') },
-          createSeededRandom(rngSeed + 1),
-        ).filter((one) => kindOf(one.unitId) === wanted),
-      );
+      sixtyMonths(wanted, { ...campaign, currentDate: new Date('3062-03-15') });
 
     it('sells platoons everywhere in quantity and squads like Mechs', () => {
       const rarities = (wanted: 'infantry' | 'battleArmor') =>
@@ -1155,22 +1076,6 @@ describe('Unit Market', () => {
     it('should debit the offer price and add the unit to the root force', () => {
       const campaign = {
         ...createTestCampaign(),
-        forces: new Map([
-          [
-            'force-root',
-            {
-              id: 'force-root',
-              name: 'Root Force',
-              parentForceId: undefined,
-              subForceIds: [],
-              unitIds: [],
-              forceType: ForceRole.STANDARD,
-              formationLevel: FormationLevel.LANCE,
-              createdAt: '3025-01-01T00:00:00.000Z',
-              updatedAt: '3025-01-01T00:00:00.000Z',
-            },
-          ],
-        ]),
         finances: {
           transactions: [],
           balance: new Money(2_000_000),

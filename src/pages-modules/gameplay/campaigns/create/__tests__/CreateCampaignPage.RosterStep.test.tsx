@@ -58,6 +58,27 @@ const listSavedDesignsMock = listCampaignSavedDesigns as jest.MockedFunction<
 
 const noop = (): void => {};
 
+/** The step with nobody chosen yet. */
+function renderEmptyRoster(
+  props: Partial<React.ComponentProps<typeof RosterStep>>,
+): void {
+  render(
+    <RosterStep
+      startDate="3025-01-01"
+      selectedUnits={[]}
+      selectedPilots={[]}
+      pilotAssignments={{}}
+      onAddTemplateUnit={noop}
+      onRemoveUnit={noop}
+      onAddPilot={noop}
+      onRemovePilot={noop}
+      onAssignPilot={noop}
+      onSelectTrade={noop}
+      {...props}
+    />,
+  );
+}
+
 describe('CreateCampaignPage RosterStep', () => {
   beforeEach(() => {
     listSavedDesignsMock.mockReset();
@@ -143,20 +164,9 @@ describe('CreateCampaignPage RosterStep', () => {
       saved('custom-proto', UnitType.PROTOMECH),
     ]);
 
-    render(
-      <RosterStep
-        startDate="3025-01-01"
-        selectedUnits={[]}
-        selectedPilots={[]}
-        pilotAssignments={{}}
-        onAddTemplateUnit={onAddTemplateUnit}
-        onRemoveUnit={noop}
-        onAddPilot={noop}
-        onRemovePilot={noop}
-        onAssignPilot={noop}
-        onSelectTrade={noop}
-      />,
-    );
+    renderEmptyRoster({
+      onAddTemplateUnit: onAddTemplateUnit,
+    });
 
     for (const button of await screen.findAllByRole('button', {
       name: /^Add saved design/,
@@ -175,21 +185,10 @@ describe('CreateCampaignPage RosterStep', () => {
   it('shows representative unit names and passes unitRef when adding a template unit', async () => {
     const onAddTemplateUnit = jest.fn();
 
-    render(
-      <RosterStep
-        startDate="3025-01-01"
-        selectedUnits={[]}
-        selectedPilots={[]}
-        pilotAssignments={{}}
-        onAddTemplateUnit={onAddTemplateUnit}
-        onRemoveUnit={noop}
-        onAddPilot={noop}
-        onRemovePilot={noop}
-        onAssignPilot={noop}
-        onSelectTrade={noop}
-        loadSavedDesignIndex={async () => []}
-      />,
-    );
+    renderEmptyRoster({
+      onAddTemplateUnit: onAddTemplateUnit,
+      loadSavedDesignIndex: async () => [],
+    });
 
     expect(
       screen.getByRole('heading', { name: 'Locust LCT-1V' }),
@@ -235,21 +234,10 @@ describe('CreateCampaignPage RosterStep', () => {
 
   it('searches the catalog and adds published platoons and squads', async () => {
     const onAddTemplateUnit = jest.fn();
-    render(
-      <RosterStep
-        startDate="3025-01-01"
-        selectedUnits={[]}
-        selectedPilots={[]}
-        pilotAssignments={{}}
-        onAddTemplateUnit={onAddTemplateUnit}
-        onRemoveUnit={noop}
-        onAddPilot={noop}
-        onRemovePilot={noop}
-        onAssignPilot={noop}
-        onSelectTrade={noop}
-        loadSavedDesignIndex={async () => []}
-      />,
-    );
+    renderEmptyRoster({
+      onAddTemplateUnit: onAddTemplateUnit,
+      loadSavedDesignIndex: async () => [],
+    });
     const family = screen.getByRole('combobox', {
       name: 'Unit family for Campaign Roster',
     });
@@ -299,33 +287,22 @@ describe('CreateCampaignPage RosterStep', () => {
   it('loads saved designs with custom source, status, retry, and named groups', async () => {
     const onAddTemplateUnit = jest.fn();
     let fail = true;
-    render(
-      <RosterStep
-        startDate="3025-01-01"
-        selectedUnits={[]}
-        selectedPilots={[]}
-        pilotAssignments={{}}
-        onAddTemplateUnit={onAddTemplateUnit}
-        onRemoveUnit={noop}
-        onAddPilot={noop}
-        onRemovePilot={noop}
-        onAssignPilot={noop}
-        onSelectTrade={noop}
-        loadSavedDesignIndex={async () => {
-          if (fail) throw new Error('unavailable');
-          const mech = UnitType.BATTLEMECH;
-          return [
-            {
-              id: 'custom-whm-6r-saved',
-              name: 'Warhammer WHM-6R Custom',
-              tonnage: 70,
-              unitType: mech,
-            },
-            { id: '', name: 'Broken', tonnage: 70, unitType: mech },
-          ];
-        }}
-      />,
-    );
+    renderEmptyRoster({
+      onAddTemplateUnit: onAddTemplateUnit,
+      loadSavedDesignIndex: async () => {
+        if (fail) throw new Error('unavailable');
+        const mech = UnitType.BATTLEMECH;
+        return [
+          {
+            id: 'custom-whm-6r-saved',
+            name: 'Warhammer WHM-6R Custom',
+            tonnage: 70,
+            unitType: mech,
+          },
+          { id: '', name: 'Broken', tonnage: 70, unitType: mech },
+        ];
+      },
+    });
     expect(await screen.findByText('Saved designs unavailable')).toBeTruthy();
     fireEvent.click(screen.getByTestId('add-unit-light-mech'));
     fail = false;

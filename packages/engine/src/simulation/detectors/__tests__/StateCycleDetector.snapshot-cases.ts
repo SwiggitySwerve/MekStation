@@ -14,67 +14,7 @@ export function runStateCycleSnapshotTests({
   getDetector,
 }: StateCycleDetectorTestContext): void {
   describe('snapshot serialization', () => {
-    it('serializes armor in snapshot', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1, 2),
-        createTurnEndedEvent('game-1', 2, 3),
-        createTurnEndedEvent('game-1', 3, 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies[0].snapshot?.armor).toBeDefined();
-      expect(
-        (anomalies[0].snapshot?.armor as Record<string, unknown>)['unit-1'],
-      ).toEqual({
-        center_torso: 20,
-      });
-    });
-
-    it('serializes structure in snapshot', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1, 2),
-        createTurnEndedEvent('game-1', 2, 3),
-        createTurnEndedEvent('game-1', 3, 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies[0].snapshot?.structure).toBeDefined();
-      expect(
-        (anomalies[0].snapshot?.structure as Record<string, unknown>)['unit-1'],
-      ).toEqual({
-        center_torso: 15,
-      });
-    });
-
-    it('serializes heat in snapshot', () => {
+    it('serializes armor, structure, heat and turn in the snapshot', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
       ]);
@@ -96,36 +36,19 @@ export function runStateCycleSnapshotTests({
       ];
 
       const anomalies = getDetector().detect(events, battleState, 3);
+      const snapshot = anomalies[0].snapshot;
 
-      expect(anomalies[0].snapshot?.heat).toBeDefined();
+      expect(snapshot?.armor).toBeDefined();
+      expect((snapshot?.armor as Record<string, unknown>)['unit-1']).toEqual({
+        center_torso: 20,
+      });
+      expect(snapshot?.structure).toBeDefined();
       expect(
-        (anomalies[0].snapshot?.heat as Record<string, unknown>)['unit-1'],
-      ).toBe(25);
-    });
-
-    it('includes turn number in snapshot', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1, 2),
-        createTurnEndedEvent('game-1', 2, 3),
-        createTurnEndedEvent('game-1', 3, 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies[0].snapshot?.turn).toBe(3);
+        (snapshot?.structure as Record<string, unknown>)['unit-1'],
+      ).toEqual({ center_torso: 15 });
+      expect(snapshot?.heat).toBeDefined();
+      expect((snapshot?.heat as Record<string, unknown>)['unit-1']).toBe(25);
+      expect(snapshot?.turn).toBe(3);
     });
   });
 

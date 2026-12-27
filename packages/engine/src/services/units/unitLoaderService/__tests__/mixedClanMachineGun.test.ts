@@ -1,21 +1,15 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { createAmmoWeaponMatcher } from '@/utils/equipment/ammunitionCompatibility';
 
 import { UnitLoaderService } from '../unitLoader';
+import { mechJson } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -28,15 +22,7 @@ beforeAll(async () => {
 // heavy. List and crit now reach the Clan record together.
 it('mounts Prometheus machine guns as Clan on their CLMG crits', () => {
   const state = new UnitLoaderService().mapToUnitState(
-    JSON.parse(
-      readFileSync(
-        join(
-          process.cwd(),
-          'public/data/units/battlemechs/4-clan-invasion/standard/Prometheus Unknown.json',
-        ),
-        'utf8',
-      ),
-    ),
+    mechJson('4-clan-invasion/standard/Prometheus Unknown'),
     true,
   );
   const guns = (location: MechLocation) =>

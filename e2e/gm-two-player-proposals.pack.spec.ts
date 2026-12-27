@@ -33,9 +33,12 @@ import {
 } from '@playwright/test';
 
 import {
+  clientByRole,
   createGmTwoPlayerCampaignFixture,
+  fixturePassword,
   vaultMintResponse,
 } from './fixtures/gmTwoPlayerCampaign';
+import { campaignIdFromUrl } from './helpers/campaignFlow';
 
 type Fixture = Awaited<ReturnType<typeof createGmTwoPlayerCampaignFixture>>;
 type Client = Fixture['clients'][number];
@@ -73,29 +76,17 @@ test('E2E-30 concurrent proposals stay attributable and independently resolvable
     await joinGuestByRoomCode(playerTwo, roomCode, fixture.seed);
     const campaignId = campaignIdFromUrl(gm.page);
 
-    await openProposalSurface(playerOne.page, campaignId);
-    await openProposalSurface(playerTwo.page, campaignId);
-
-    // CONCURRENTLY: both clicks are issued without waiting for either
-    // one to be acknowledged, so the two proposals race into the
-    // arbiter's queue exactly as the letter's WHEN describes.
-    await Promise.all([
-      playerOne.page.getByTestId('guest-action-SpendFunds').click(),
-      playerTwo.page.getByTestId('guest-action-SpendFunds').click(),
-    ]);
-    await expect(
-      playerOne.page.getByTestId('guest-proposal-pending'),
-    ).toBeVisible({ timeout: 20_000 });
-    await expect(
-      playerTwo.page.getByTestId('guest-proposal-pending'),
-    ).toBeVisible({ timeout: 20_000 });
+    const reviewItems = await submitBothSpends(
+      gm,
+      playerOne,
+      playerTwo,
+      campaignId,
+    );
 
     // (a) TWO review items, each ATTRIBUTED to its own actor. The
     // filter is on the rendered proposing player's name, so a surface that
     // showed two items without attribution - or attributed both to one
     // player - fails here rather than passing on the count alone.
-    const reviewItems = gm.page.locator('[data-testid^="pending-proposal-"]');
-    await expect(reviewItems).toHaveCount(2, { timeout: 30_000 });
     const itemOne = reviewItems.filter({
       hasText: playerName(playerOne, fixture.seed),
     });
@@ -208,21 +199,12 @@ test('E2E-29 veto and timeout commit nothing and clear only own pending UI @prop
     const campaignId = campaignIdFromUrl(gm.page);
     const headBefore = await readCampaignHeadRevision(request, campaignId);
 
-    await openProposalSurface(playerOne.page, campaignId);
-    await openProposalSurface(playerTwo.page, campaignId);
-    await Promise.all([
-      playerOne.page.getByTestId('guest-action-SpendFunds').click(),
-      playerTwo.page.getByTestId('guest-action-SpendFunds').click(),
-    ]);
-    await expect(
-      playerOne.page.getByTestId('guest-proposal-pending'),
-    ).toBeVisible({ timeout: 20_000 });
-    await expect(
-      playerTwo.page.getByTestId('guest-proposal-pending'),
-    ).toBeVisible({ timeout: 20_000 });
-
-    const reviewItems = gm.page.locator('[data-testid^="pending-proposal-"]');
-    await expect(reviewItems).toHaveCount(2, { timeout: 30_000 });
+    const reviewItems = await submitBothSpends(
+      gm,
+      playerOne,
+      playerTwo,
+      campaignId,
+    );
     const proposalOne = await proposalIdOf(
       reviewItems.filter({ hasText: playerName(playerOne, fixture.seed) }),
     );
@@ -271,20 +253,40 @@ test('E2E-29 veto and timeout commit nothing and clear only own pending UI @prop
 // co-op UI join rig; consolidating them is its own seam)
 // ---------------------------------------------------------------------------
 
-/** The fixture's per-role vault password, derived from its run seed. */
-function fixturePassword(role: Role, seed: string): string {
-  return `GM2P-${role}-${seed.slice(0, 16)}!`;
+/**
+ * Both guests propose a spend at once; resolves to the GM's two review items.
+ */
+async function submitBothSpends(
+  gm: Client,
+  playerOne: Client,
+  playerTwo: Client,
+  campaignId: string,
+): Promise<ReturnType<Page['locator']>> {
+  await openProposalSurface(playerOne.page, campaignId);
+  await openProposalSurface(playerTwo.page, campaignId);
+
+  // CONCURRENTLY: both clicks are issued without waiting for either
+  // one to be acknowledged, so the two proposals race into the
+  // arbiter's queue exactly as the letter's WHEN describes.
+  await Promise.all([
+    playerOne.page.getByTestId('guest-action-SpendFunds').click(),
+    playerTwo.page.getByTestId('guest-action-SpendFunds').click(),
+  ]);
+  await expect(
+    playerOne.page.getByTestId('guest-proposal-pending'),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(
+    playerTwo.page.getByTestId('guest-proposal-pending'),
+  ).toBeVisible({ timeout: 20_000 });
+
+  const reviewItems = gm.page.locator('[data-testid^="pending-proposal-"]');
+  await expect(reviewItems).toHaveCount(2, { timeout: 30_000 });
+  return reviewItems;
 }
 
 /** The name the fixture gives a client; each role's is different. */
 function playerName({ role }: Client, seed: string): string {
   return `GM2P ${role} ${seed.slice(0, 8)}`;
-}
-
-function clientByRole(fixture: Fixture, role: Role): Client {
-  const found = fixture.clients.find((client) => client.role === role);
-  if (!found) throw new Error(`fixture client missing for ${role}`);
-  return found;
 }
 
 /**
@@ -409,12 +411,6 @@ async function openProposalSurface(
   await expect(page.getByTestId('guest-action-SpendFunds')).toBeEnabled({
     timeout: 30_000,
   });
-}
-
-function campaignIdFromUrl(page: Page): string {
-  const match = /\/gameplay\/campaigns\/([^/?#]+)/.exec(page.url());
-  if (!match?.[1]) throw new Error(`campaign id missing from ${page.url()}`);
-  return decodeURIComponent(match[1]);
 }
 
 /** The proposal id carried by one rendered review item's test id. */

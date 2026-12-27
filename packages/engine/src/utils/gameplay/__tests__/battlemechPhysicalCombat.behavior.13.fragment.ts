@@ -15,7 +15,44 @@ import {
   resolveAllPhysicalAttacks,
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
+  type IUnitGameState,
+  expectDeclarationRefused,
 } from './battlemechPhysicalCombat.behavior.test-helpers';
+
+/** A five-hex charge whose attacker changes only after declaring it. */
+function expectStaleChargeRefused(
+  change: Partial<IUnitGameState>,
+  location: string,
+): void {
+  const context = physicalContext({
+    hexesMoved: 5,
+    attackerRanThisTurn: true,
+  });
+  const declared = declareAdjacentPhysicalAttack('charge', context, {
+    movementThisTurn: MovementType.Run,
+    hexesMovedThisTurn: 5,
+  });
+  const resolved = resolveAllPhysicalAttacks(
+    withUnitState(declared, 'attacker', change),
+    new Map([['attacker', context]]),
+    scriptedDice([6, 6]),
+    adjacentPhysicalGrid(),
+  );
+  const payload = resolved.events.find(
+    (event) => event.type === GameEventType.PhysicalAttackResolved,
+  )?.payload as IPhysicalAttackResolvedPayload;
+
+  expect(payload).toMatchObject({
+    attackType: 'charge',
+    roll: 0,
+    toHitNumber: Infinity,
+    hit: false,
+    location,
+  });
+  expect(
+    resolved.events.some((event) => event.type === GameEventType.DamageApplied),
+  ).toBe(false);
+}
 
 describe('BattleMech physical combat behavior validation lane', () => {
   it('rejects self-targeted physical declarations before scheduling resolution', () => {
@@ -59,23 +96,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext(),
     );
 
-    const declarations = rejected.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const payload = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'FriendlyTarget',
-    });
+    expectDeclarationRefused(rejected, 'kick', 'FriendlyTarget');
   });
 
   it('rejects side-adjacent push declarations before scheduling resolution', () => {
@@ -94,91 +115,21 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext({ pushDestinationValid: true }),
     );
 
-    const declarations = rejected.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const payload = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetNotDirectlyAhead',
-    });
+    expectDeclarationRefused(rejected, 'push', 'TargetNotDirectlyAhead');
   });
 
   it('resolves stale charge declarations after backward movement as invalid events', () => {
-    const context = physicalContext({
-      hexesMoved: 5,
-      attackerRanThisTurn: true,
-    });
-    const declared = declareAdjacentPhysicalAttack('charge', context, {
-      movementThisTurn: MovementType.Run,
-      hexesMovedThisTurn: 5,
-    });
-    const resolved = resolveAllPhysicalAttacks(
-      withUnitState(declared, 'attacker', { movedBackwardThisTurn: true }),
-      new Map([['attacker', context]]),
-      scriptedDice([6, 6]),
-      adjacentPhysicalGrid(),
+    expectStaleChargeRefused(
+      { movedBackwardThisTurn: true },
+      'ChargeBackwardMovement',
     );
-    const payload = resolved.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(payload).toMatchObject({
-      attackType: 'charge',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'ChargeBackwardMovement',
-    });
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.DamageApplied,
-      ),
-    ).toBe(false);
   });
 
   it('resolves stale charge declarations after jump movement as invalid events', () => {
-    const context = physicalContext({
-      hexesMoved: 5,
-      attackerRanThisTurn: true,
-    });
-    const declared = declareAdjacentPhysicalAttack('charge', context, {
-      movementThisTurn: MovementType.Run,
-      hexesMovedThisTurn: 5,
-    });
-    const resolved = resolveAllPhysicalAttacks(
-      withUnitState(declared, 'attacker', {
-        movementThisTurn: MovementType.Jump,
-      }),
-      new Map([['attacker', context]]),
-      scriptedDice([6, 6]),
-      adjacentPhysicalGrid(),
+    expectStaleChargeRefused(
+      { movementThisTurn: MovementType.Jump },
+      'ChargeJumpMovement',
     );
-    const payload = resolved.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(payload).toMatchObject({
-      attackType: 'charge',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'ChargeJumpMovement',
-    });
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.DamageApplied,
-      ),
-    ).toBe(false);
   });
 
   it('ignores helper-only physical weapon modifier ids before declaration', () => {

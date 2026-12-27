@@ -38,7 +38,7 @@ describe('Battle Armor F4 — Actual suit mass vs class cap vs squad transport m
     store.getState().setBaArmorType(BAArmorType.STANDARD);
     expect(store.getState().weightPerTrooper).toBe(530);
 
-    // Add a 100 kg weapon (ISBASmallLaser = 0.200 t? Let's use exact known catalog item)
+    // Add a 200 kg weapon.
     const addedId = store.getState().addEquipment(
       {
         id: 'ISBASmallLaser',

@@ -18,10 +18,6 @@
  *    legacy/historic fixtures and logs stay intact.
  */
 
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
-import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
@@ -31,6 +27,7 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
@@ -49,7 +46,10 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
+import {
+  historicalBattleEvents,
+  openingOf,
+} from '@/utils/gameplay/__tests__/historicalBattle';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import {
@@ -68,14 +68,9 @@ import {
   recoverStoredMatchSession,
 } from '../matchUnitBootstrap';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
-
-interface IInspectableInteractiveSession {
-  readonly runtimeContext: IInteractiveSessionRuntimeContext;
-}
-
-function runtimeContextOf(session: unknown): IInteractiveSessionRuntimeContext {
-  return (session as IInspectableInteractiveSession).runtimeContext;
-}
+import { runtimeContextOf } from './bootstrapRuntime.test-helpers';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
+import { gameUnit } from './sequencedHost.test-helpers';
 
 const VALID_DUSK_RAIN_CONDITIONS: IEnvironmentalConditions = {
   light: 'dusk',
@@ -87,21 +82,6 @@ const VALID_DUSK_RAIN_CONDITIONS: IEnvironmentalConditions = {
   atmosphere: 'standard',
   temperature: 'normal',
 };
-
-function mockCatalogFetch(): typeof fetch {
-  return (async (input: string | URL | Request) => {
-    const url = new URL(String(input), 'http://localhost');
-    const body = readFileSync(
-      path.join(process.cwd(), 'public', decodeURIComponent(url.pathname)),
-      'utf8',
-    );
-    return {
-      ok: true,
-      status: 200,
-      json: async () => JSON.parse(body) as unknown,
-    } as Response;
-  }) as typeof fetch;
-}
 
 function makeMatchMeta(overrides: Partial<IMatchMeta> = {}): IMatchMeta {
   const now = '2026-12-13T00:00:00.000Z';
@@ -206,7 +186,7 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
   const realFetch = global.fetch;
 
   beforeEach(() => {
-    global.fetch = mockCatalogFetch();
+    global.fetch = strictCatalogFetch();
   });
 
   afterEach(() => {
@@ -216,69 +196,50 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     jest.restoreAllMocks();
   });
 
-  it('plays a match with quirks unless its host turned them off', async () => {
-    const quirks = async (optionalRules: readonly string[]) => {
-      const meta = makeMatchMeta({
-        config: { mapRadius: 6, turnLimit: 10, optionalRules },
-        unitBootstrap: [
-          { unitId: 'p', unitRef: 'emperor-emp-5a', side: 'player' },
-          { unitId: 'o', unitRef: 'atlas-as7-d', side: 'opponent' },
-        ],
-      });
-      const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
-        diceSeed: 101,
-      });
-      return buildHostSession(bootstrap).session.getSession().currentState.units
-        .p.unitQuirks;
-    };
+  /** The Emperor of an Emperor versus Atlas match as it opens. */
+  async function emperorOpening(
+    optionalRules: readonly string[],
+    abilities?: readonly string[],
+  ) {
+    const meta = makeMatchMeta({
+      config: { mapRadius: 6, turnLimit: 10, optionalRules },
+      unitBootstrap: [
+        {
+          unitId: 'p',
+          unitRef: 'emperor-emp-5a',
+          side: 'player',
+          ...(abilities && { abilities }),
+        },
+        { unitId: 'o', unitRef: 'atlas-as7-d', side: 'opponent' },
+      ],
+    });
+    const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
+      diceSeed: 101,
+    });
+    return buildHostSession(bootstrap).session.getSession().currentState.units
+      .p;
+  }
 
-    expect(await quirks([])).toEqual(['command_mech']);
-    expect(await quirks([QUIRKS_OFF])).toEqual([]);
+  it('plays a match with quirks unless its host turned them off', async () => {
+    expect((await emperorOpening([])).unitQuirks).toEqual(['command_mech']);
+    expect((await emperorOpening([QUIRKS_OFF])).unitQuirks).toEqual([]);
   });
 
   it('gives a hosted pilot no Edge points when the match plays without Edge', async () => {
-    const edge = async (optionalRules: readonly string[]) => {
-      const meta = makeMatchMeta({
-        config: { mapRadius: 6, turnLimit: 10, optionalRules },
-        unitBootstrap: [
-          {
-            unitId: 'p',
-            unitRef: 'emperor-emp-5a',
-            side: 'player',
-            abilities: ['edge_when_tac'],
-          },
-          { unitId: 'o', unitRef: 'atlas-as7-d', side: 'opponent' },
-        ],
-      });
-      const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
-        diceSeed: 101,
-      });
-      return buildHostSession(bootstrap).session.getSession().currentState.units
-        .p.edgePointsRemaining;
-    };
-
-    expect(await edge([])).toBe(1);
-    expect(await edge(['edge_off'])).toBeUndefined();
+    expect(
+      (await emperorOpening([], ['edge_when_tac'])).edgePointsRemaining,
+    ).toBe(1);
+    expect(
+      (await emperorOpening(['edge_off'], ['edge_when_tac']))
+        .edgePointsRemaining,
+    ).toBeUndefined();
   });
 
   it('gives the units of a hosted match the Core leg damage house rule', async () => {
-    const marked = async (optionalRules: readonly string[]) => {
-      const meta = makeMatchMeta({
-        config: { mapRadius: 6, turnLimit: 10, optionalRules },
-        unitBootstrap: [
-          { unitId: 'p', unitRef: 'emperor-emp-5a', side: 'player' },
-          { unitId: 'o', unitRef: 'atlas-as7-d', side: 'opponent' },
-        ],
-      });
-      const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
-        diceSeed: 101,
-      });
-      return buildHostSession(bootstrap).session.getSession().currentState.units
-        .p.coreLegDamage;
-    };
-
-    expect(await marked([])).toBeUndefined();
-    expect(await marked(['core_leg_damage'])).toBe(true);
+    expect((await emperorOpening([])).coreLegDamage).toBeUndefined();
+    expect((await emperorOpening(['core_leg_damage'])).coreLegDamage).toBe(
+      true,
+    );
   });
 
   it('preserves represented unitType, family init, weapons, and canonical weaponLocationById across BattleMech, Tripod, Vehicle, VTOL, Support Vehicle, and Aerospace families', async () => {
@@ -361,10 +322,7 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     // Live session and GameCreated preserve every unit cleanly under strict replay schema.
     const { session } = buildHostSession(bootstrap);
     const live = session.getSession();
-    const created = live.events.find(
-      (event) => event.type === GameEventType.GameCreated,
-    );
-    const createdUnits = (created?.payload as IGameCreatedPayload).units;
+    const createdUnits = openingOf(live.events).units;
 
     // The start hex a small map records is no part of the published schema.
     for (const { startHex: _, ...unit } of createdUnits) {
@@ -412,8 +370,7 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     expect(live.currentState.units['o-aero'].combatState?.kind).toBe('aero');
     expect(live.currentState.units['o-cf'].combatState?.kind).toBe('aero');
 
-    // Disk-only restart recovery (no HTTP catalog) preserves unitType, combatState,
-    // weaponLocationById, and adapted weapons across all families.
+    // Disk-only recovery (no HTTP catalog), checked on the Atlas, a vehicle and a fighter.
     global.fetch = jest.fn(async () => {
       throw new Error('HTTP catalog unavailable during restart recovery');
     }) as unknown as typeof fetch;
@@ -474,10 +431,7 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     (mutableConditions as { light: string }).light = 'daylight';
 
     const envLive = envSession.getSession();
-    const created = envLive.events.find(
-      (event) => event.type === GameEventType.GameCreated,
-    );
-    const createdConfig = (created?.payload as IGameCreatedPayload).config;
+    const createdConfig = openingOf(envLive.events).config;
 
     // Producer 3 validates against the recorded config; a retained recording
     // of the same launch still parses against the published strict config.
@@ -551,19 +505,7 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
       id: 'direct-mech-1',
       unitType: UnitType.BATTLEMECH,
       weapons: [
-        {
-          id: 'direct-mech-1-ml-1',
-          name: 'Medium Laser',
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          damage: 5,
-          heat: 3,
-          minRange: 0,
-          ammoPerTon: -1,
-          destroyed: false,
-          location: 'RIGHT_ARM',
-        },
+        makeMediumLaser('direct-mech-1-ml-1', { location: 'RIGHT_ARM' }),
       ],
     });
     const bareGameUnit: IGameUnit = {
@@ -648,17 +590,14 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     );
 
     const { session } = buildHostSession(bootstrap);
-    const liveConfig = session.getSession().config as unknown as Record<
-      string,
-      unknown
-    >;
+    const liveConfig = session.getSession().config;
     expect(liveConfig.environmentalConditions).toEqual(
       VALID_DUSK_RAIN_CONDITIONS,
     );
     // The smuggled seed is dropped; the recorded seed is the producer's.
     expect(liveConfig.seed).toBe(DEFAULT_SERVER_RANDOM_SEED);
     expect(liveConfig.forcedWithdrawal).toBeUndefined();
-    expect(liveConfig.injectedKey).toBeUndefined();
+    expect(liveConfig).not.toHaveProperty('injectedKey');
 
     await expect(
       buildMatchHostBootstrapFromMeta(
@@ -689,15 +628,7 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     const playerUnits = cases.map((entry) =>
       makeSyntheticAdaptedUnit({ id: entry.id, unitType: entry.unitType }),
     );
-    const gameUnits: IGameUnit[] = cases.map((entry) => ({
-      id: entry.id,
-      name: entry.id,
-      side: GameSide.Player,
-      unitRef: entry.id,
-      pilotRef: `${entry.id}-pilot`,
-      gunnery: 4,
-      piloting: 5,
-    }));
+    const gameUnits = cases.map((entry) => gameUnit(entry.id, GameSide.Player));
 
     const { session } = buildHostSession({
       mapRadius: 5,
@@ -710,10 +641,7 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
       diceSeed: 23,
     });
 
-    const created = session
-      .getSession()
-      .events.find((event) => event.type === GameEventType.GameCreated);
-    const { units } = created?.payload as IGameCreatedPayload;
+    const { units } = openingOf(session.getSession().events);
     for (const { startHex: _, ...unit } of units) {
       expect(unit.unitType).toBeUndefined();
       expect(gameUnitSchema.safeParse(unit).success).toBe(true);
@@ -754,10 +682,7 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
       diceSeed: 31,
     });
 
-    const created = session
-      .getSession()
-      .events.find((event) => event.type === GameEventType.GameCreated);
-    const createdUnit = (created?.payload as IGameCreatedPayload).units[0];
+    const createdUnit = openingOf(session.getSession().events).units[0];
 
     expect(gameUnitSchema.safeParse(createdUnit).success).toBe(true);
     expect(createdUnit.unitType).toBe(UnitType.BATTLEMECH);

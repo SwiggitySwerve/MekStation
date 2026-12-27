@@ -7,13 +7,11 @@
  * can be hosted again. Letting go is invisible: the next connection
  * rebuilds the session from the match store and the campaign journal.
  */
-import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
   getSQLiteService,
@@ -22,36 +20,23 @@ import {
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
-
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import { CampaignHostRegistry, IDLE_SESSION_MS } from '../CampaignHostRegistry';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import {
+  MockWireSocket,
+  quietLogger,
+} from './campaignGrantChannel.test-helpers';
 
 const MATCH_ID = 'match-campaign';
 const CAMPAIGN_ID = 'campaign-ending';
 const ROOM_CODE = 'ABC234';
 
-class MockWireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(): void {
-    if (this.readyState === 3) return;
-    this.readyState = 3;
-    this.emit('close');
-  }
-
-  /** The codes of the terminal frames this socket was sent. */
-  closeCodes(): unknown[] {
-    return this.sent.flatMap((frame) =>
-      frame.kind === 'Close' ? [frame.code] : [],
-    );
-  }
+/** The codes of the terminal frames this socket was sent. */
+function closeCodes(socket: MockWireSocket): unknown[] {
+  return socket.sent.flatMap((frame) =>
+    frame.kind === 'Close' ? [frame.code] : [],
+  );
 }
 
 function sessionMeta(patch: Partial<IMatchMeta> = {}): IMatchMeta {
@@ -101,8 +86,6 @@ async function openSession(...others: IMatchMeta[]) {
   return { store, registry, entry };
 }
 
-const quietLogger = { error: jest.fn(), log: jest.fn(), warn: jest.fn() };
-
 async function connect(
   registry: CampaignHostRegistry,
   playerId = 'pid_host',
@@ -144,8 +127,8 @@ describe('the host ends a co-op campaign session', () => {
 
     expect(await registry.endSession(MATCH_ID)).toBe('ended');
 
-    expect(host.closeCodes()).toEqual(['CAMPAIGN_SESSION_ENDED']);
-    expect(guest.closeCodes()).toEqual(['CAMPAIGN_SESSION_ENDED']);
+    expect(closeCodes(host)).toEqual(['CAMPAIGN_SESSION_ENDED']);
+    expect(closeCodes(guest)).toEqual(['CAMPAIGN_SESSION_ENDED']);
     expect([host.readyState, guest.readyState]).toEqual([3, 3]);
     expect(entry.host.isClosed()).toBe(true);
     expect(registry.size()).toBe(0);
@@ -160,11 +143,11 @@ describe('the host ends a co-op campaign session', () => {
     await registry.endSession(MATCH_ID);
 
     const late = await connect(registry, 'pid_guest');
-    expect(late.closeCodes()).toEqual(['CAMPAIGN_SESSION_ENDED']);
+    expect(closeCodes(late)).toEqual(['CAMPAIGN_SESSION_ENDED']);
     // The same after a server restart: the match store remembers.
     const restarted = new CampaignHostRegistry({ matchStore: store });
     const later = await connect(restarted, 'pid_guest');
-    expect(later.closeCodes()).toEqual(['CAMPAIGN_SESSION_ENDED']);
+    expect(closeCodes(later)).toEqual(['CAMPAIGN_SESSION_ENDED']);
     expect(await restarted.getOrCreate(MATCH_ID)).toBeNull();
   });
 

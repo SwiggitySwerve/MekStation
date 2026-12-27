@@ -5,7 +5,7 @@ import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHan
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
 import { calculateProtoMechBV } from '../protoMechBV';
-import fixtures from './fixtures/explosive-sources.json';
+import sources from './fixtures/bv-residual-sources.json';
 import { armor, buildProto, mount } from './protoMechBV.test.helpers';
 
 jest.mock('../protoMechBV', () => {
@@ -54,14 +54,25 @@ describe.each(Object.values(ProtoChassis))(
   },
 );
 
-it.each(fixtures)('matches actual Java defensive BV for $path', (fixture) => {
+it.each([
+  [
+    'protomeks/WoR/Hobgoblin Ultraheavy ProtoMech.blk',
+    'b09bb39f629f91fe738b02ff5daca34b9bb7acbc',
+  ],
+  [
+    'protomeks/WoR/Hobgoblin Ultraheavy ProtoMech 2.blk',
+    '1e65378d278a563f5acb4e7738f752093e3716bb',
+  ],
+])('matches actual Java defensive BV for %s', (path, blob) => {
+  const fixture = sources.find((source) => source.path === path);
+  if (!fixture) throw new Error(`Missing pinned source: ${path}`);
   const bytes = Buffer.from(fixture.content);
   expect(createHash('sha256').update(bytes).digest('hex')).toBe(fixture.sha256);
   expect(
     createHash('sha1')
       .update(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes]))
       .digest('hex'),
-  ).toBe(fixture.blob);
+  ).toBe(blob);
   const parsed = new BlkParserService().parse(fixture.content);
   if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
   const handler = new ProtoMechUnitHandler();
@@ -72,7 +83,7 @@ it.each(fixtures)('matches actual Java defensive BV for $path', (fixture) => {
   expect(calculateProtoMechBV).toHaveReturnedWith(
     expect.objectContaining({
       explosivePenalty: 0,
-      defensiveBV: fixture.defensiveBV,
+      defensiveBV: fixture.javaDefensive,
       final,
     }),
   );

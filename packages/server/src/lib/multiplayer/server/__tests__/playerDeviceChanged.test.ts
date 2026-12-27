@@ -1,5 +1,4 @@
 /** A replacement device changes neither the seat nor command of its units. */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { GameEventType, isGameEvent } from '@/types/gameplay';
 

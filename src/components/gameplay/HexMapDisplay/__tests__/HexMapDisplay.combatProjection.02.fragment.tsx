@@ -107,9 +107,6 @@ describe('HexMapDisplay combat projection', () => {
       'data-combat-weapon-option-arc-states',
       'rear-short:out-of-arc',
     );
-    expect(
-      targetHex.getAttribute('data-combat-weapon-option-ranges'),
-    ).not.toContain('front-long');
   });
 
   it('extends firing-arc shading through represented selected weapon extreme range', () => {

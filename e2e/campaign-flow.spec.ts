@@ -10,31 +10,20 @@
  * @tags @campaign @smoke
  */
 
-import {
-  test,
-  expect,
-  type Locator,
-  type Page,
-  request as playwrightRequest,
-} from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 
 import { saveCampaignInContext } from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
+import {
+  getCampaignContractSnapshot,
+  registerCampaignCleanup,
+  waitForCampaignStoresReady,
+  waitForE2EHydration,
+} from './helpers/campaignFlow';
 import { sentJson } from './helpers/sentBody';
 
 const persistedCampaignIds = new Set<string>();
-
-interface CampaignContractSnapshot {
-  readonly campaignId: string | null;
-  readonly missionIds: readonly string[];
-  readonly missionNames: readonly string[];
-  readonly missionStatuses: readonly string[];
-  readonly missionScenarioIds: readonly string[];
-  readonly contractMarketOfferIds: readonly string[];
-  readonly rosterUnitNames: readonly string[];
-  readonly rosterPilotNames: readonly string[];
-}
 
 interface SeededDamagedCampaign {
   readonly campaignId: string;
@@ -51,30 +40,6 @@ interface SavedCampaignSnapshot {
 }
 
 test.setTimeout(90_000);
-
-async function waitForE2EHydration(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => (window as { __E2E_MODE__?: boolean }).__E2E_MODE__ === true,
-    undefined,
-    { timeout: 15_000 },
-  );
-}
-
-async function waitForCampaignStoresReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const win = window as unknown as {
-        __ZUSTAND_STORES__?: { campaign?: unknown; campaignRoster?: unknown };
-      };
-      return Boolean(
-        win.__ZUSTAND_STORES__?.campaign &&
-        win.__ZUSTAND_STORES__?.campaignRoster,
-      );
-    },
-    undefined,
-    { timeout: 15_000 },
-  );
-}
 
 async function createRosteredCampaignViaWizard(page: Page): Promise<string> {
   const campaignName = `E2E Campaign Flow ${Date.now()}`;
@@ -122,94 +87,6 @@ async function createRosteredCampaignViaWizard(page: Page): Promise<string> {
   expect(campaignId).toBeTruthy();
   persistedCampaignIds.add(campaignId!);
   return campaignId!;
-}
-
-async function getCampaignContractSnapshot(
-  page: Page,
-): Promise<CampaignContractSnapshot> {
-  return page.evaluate(() => {
-    type StoreApi = {
-      getState: () => Record<string, unknown>;
-    };
-    type ExposedStore = StoreApi | (() => StoreApi);
-    type MissionRecord = {
-      id?: unknown;
-      name?: unknown;
-      status?: unknown;
-      scenarioIds?: unknown;
-    };
-    type CampaignRecord = {
-      id?: unknown;
-      missions?: unknown;
-      contractMarket?: {
-        offers?: readonly { id?: unknown }[];
-      };
-    };
-    type RosterState = {
-      units?: readonly { unitName?: unknown }[];
-      pilots?: readonly { pilotName?: unknown }[];
-    };
-
-    const resolveStore = (raw: ExposedStore | undefined): StoreApi => {
-      if (!raw) {
-        throw new Error('Expected E2E store to be exposed');
-      }
-      return 'getState' in raw ? raw : raw();
-    };
-
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: ExposedStore;
-          campaignRoster?: ExposedStore;
-        };
-      }
-    ).__ZUSTAND_STORES__;
-    const campaignState = resolveStore(stores?.campaign).getState() as {
-      getCampaign?: () => CampaignRecord | null;
-    };
-    const rosterState = resolveStore(stores?.campaignRoster).getState() as
-      | RosterState
-      | undefined;
-    const campaign = campaignState.getCampaign?.() ?? null;
-    const missions =
-      campaign?.missions instanceof Map
-        ? (Array.from(campaign.missions.values()) as MissionRecord[])
-        : [];
-
-    return {
-      campaignId: typeof campaign?.id === 'string' ? campaign.id : null,
-      missionIds: missions
-        .map((mission) => mission.id)
-        .filter((id): id is string => typeof id === 'string'),
-      missionNames: missions
-        .map((mission) => mission.name)
-        .filter((name): name is string => typeof name === 'string'),
-      missionStatuses: missions
-        .map((mission) => mission.status)
-        .filter((status): status is string => typeof status === 'string'),
-      missionScenarioIds: missions.flatMap((mission) =>
-        Array.isArray(mission.scenarioIds)
-          ? mission.scenarioIds.filter(
-              (scenarioId): scenarioId is string =>
-                typeof scenarioId === 'string',
-            )
-          : [],
-      ),
-      contractMarketOfferIds:
-        campaign?.contractMarket?.offers
-          ?.map((offer) => offer.id)
-          .filter((id): id is string => typeof id === 'string') ?? [],
-      rosterUnitNames:
-        rosterState?.units
-          ?.map((unit) => unit.unitName)
-          .filter((name): name is string => typeof name === 'string') ?? [],
-      rosterPilotNames:
-        rosterState?.pilots
-          ?.map((pilot) => pilot.pilotName)
-          .filter((name): name is string => typeof name === 'string') ?? [],
-    };
-  });
 }
 
 async function acceptFirstMarketContract(
@@ -586,28 +463,7 @@ async function seedDamagedPostBattleCampaign(
   return seeded;
 }
 
-// Runs once after the whole file, not after each test: several tests in this
-// file intentionally chain on state a prior test persisted (e.g. Damage
-// Carry-Forward reload assertions). Cleaning up per-test would delete that
-// state mid-file; afterAll still clears the shared DB before the next spec.
-test.afterAll(async ({}, testInfo) => {
-  if (persistedCampaignIds.size === 0) {
-    return;
-  }
-  // page/context fixtures are per-test and unavailable in afterAll
-  // (Playwright 1.57 hard-rejects them); use a standalone request context.
-  const baseURL = testInfo.project.use.baseURL ?? 'http://localhost:3600';
-  const ctx = await playwrightRequest.newContext({ baseURL });
-  for (const campaignId of Array.from(persistedCampaignIds)) {
-    try {
-      await ctx.delete(`/api/campaigns/${encodeURIComponent(campaignId)}`);
-    } catch {
-      // Cleanup is best-effort; the campaign may already be deleted.
-    }
-  }
-  persistedCampaignIds.clear();
-  await ctx.dispose();
-});
+registerCampaignCleanup(persistedCampaignIds);
 
 test.describe('Campaign Flow - Creation', () => {
   test(
@@ -791,19 +647,24 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
         await expect(page.getByTestId('campaign-dashboard')).toBeVisible({
           timeout: 20_000,
         });
-        await expect(page.getByTestId('roster-unit-card')).toContainText(
-          'Atlas AS7-D',
-        );
-        await expect(page.getByTestId('roster-unit-card')).toContainText(
-          'Damaged',
-        );
-        await expect(page.getByTestId('daily-battle-audit-feed')).toBeVisible();
-        await expect(
-          page.getByTestId(`audit-entry-${seeded.auditDate}`),
-        ).toContainText('Repairs: 1');
-        await expect(
-          page.getByTestId(`audit-match-link-${seeded.matchId}`),
-        ).toBeVisible();
+        const expectDamagedRosterAndAudit = async () => {
+          await expect(page.getByTestId('roster-unit-card')).toContainText(
+            'Atlas AS7-D',
+          );
+          await expect(page.getByTestId('roster-unit-card')).toContainText(
+            'Damaged',
+          );
+          await expect(
+            page.getByTestId('daily-battle-audit-feed'),
+          ).toBeVisible();
+          await expect(
+            page.getByTestId(`audit-entry-${seeded.auditDate}`),
+          ).toContainText('Repairs: 1');
+          await expect(
+            page.getByTestId(`audit-match-link-${seeded.matchId}`),
+          ).toBeVisible();
+        };
+        await expectDamagedRosterAndAudit();
 
         const postBattleState = await page.evaluate(() => {
           const campaign = (
@@ -841,19 +702,7 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
         await expect(page.getByTestId('campaign-dashboard')).toBeVisible({
           timeout: 20_000,
         });
-        await expect(page.getByTestId('roster-unit-card')).toContainText(
-          'Atlas AS7-D',
-        );
-        await expect(page.getByTestId('roster-unit-card')).toContainText(
-          'Damaged',
-        );
-        await expect(page.getByTestId('daily-battle-audit-feed')).toBeVisible();
-        await expect(
-          page.getByTestId(`audit-entry-${seeded.auditDate}`),
-        ).toContainText('Repairs: 1');
-        await expect(
-          page.getByTestId(`audit-match-link-${seeded.matchId}`),
-        ).toBeVisible();
+        await expectDamagedRosterAndAudit();
 
         await page.goto(`/gameplay/campaigns/${seeded.campaignId}/repair-bay`);
         await waitForE2EHydration(page);

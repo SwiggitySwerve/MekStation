@@ -3,18 +3,16 @@ import { DEFAULT_COMPONENT_DAMAGE as simulationDefault } from '@/simulation/runn
 import {
   buildDefaultComponentDamageState,
   DEFAULT_COMPONENT_DAMAGE,
-  buildDefaultComponentDamageState as attackDefault,
 } from '../componentDamage';
 import { DEFAULT_COMPONENT_DAMAGE as sessionDefault } from '../gameState/initialization';
 
-it('keeps the session and attack exports and independent simulation defaults', () => {
+it('keeps the session export and independent simulation defaults', () => {
   expect(sessionDefault).toBe(DEFAULT_COMPONENT_DAMAGE);
-  expect(attackDefault).toBe(buildDefaultComponentDamageState);
   const states = [
     sessionDefault,
     simulationDefault,
-    attackDefault(),
-    attackDefault(),
+    buildDefaultComponentDamageState(),
+    buildDefaultComponentDamageState(),
   ];
   expect(new Set(states).size).toBe(states.length);
   for (const state of states) {

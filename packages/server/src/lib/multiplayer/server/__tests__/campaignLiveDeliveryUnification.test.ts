@@ -69,8 +69,6 @@ describe('campaign live delivery — one route for every join arm', () => {
         balance: 1_000_000,
       },
     });
-    quietLogger.error.mockClear();
-    quietLogger.warn.mockClear();
   });
 
   afterEach(async () => {

@@ -177,13 +177,11 @@ describe('legacy source-format adapters', () => {
         bindLegacyObjectEvent('simulation-report-jsonl', 1, campaignEnvelope),
       ),
     ).toBe('binding-mismatch');
-    try {
-      bindLegacyObjectEvent('unknown-format', 3, campaignEnvelope);
-    } catch (error) {
-      const typed = error as LegacySourceAttributionError;
-      expect(typed.formatId).toBe('unknown-format');
-      expect(typed.formatVersion).toBe(3);
-    }
+    expect(() =>
+      bindLegacyObjectEvent('unknown-format', 3, campaignEnvelope),
+    ).toThrow(
+      expect.objectContaining({ formatId: 'unknown-format', formatVersion: 3 }),
+    );
   });
 
   it('rejects records carrying their own version identity as ambiguous attribution', () => {

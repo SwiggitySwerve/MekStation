@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 import atlas from '../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
+import {
+  addSavedDesignToRoster,
+  submitWizardForId,
+} from './helpers/savedDesignWizard';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -35,40 +39,16 @@ test('server-saved construction reaches campaign persistence with distinct ident
     expect(created.success).toBe(true);
     customId = created.data.id;
     expect(customId).toMatch(/^custom-/);
-    const catalogResponse = await request.get(
-      '/api/units/custom/combat-catalog',
+    const { selected, rosterId } = await addSavedDesignToRoster(
+      page,
+      request,
+      name,
+      customId,
     );
-    expect(catalogResponse.ok()).toBe(true);
-    expect((await catalogResponse.json()).customCombatRefs).toContain(customId);
-
-    await page.goto('/gameplay/campaigns/create');
-    await page.getByTestId('campaign-name-input').fill(name);
-    await page.getByTestId('wizard-next-btn').click();
-    await page.getByTestId('wizard-next-btn').click();
-    await page.getByTestId('wizard-next-btn').click();
-    await page
-      .getByRole('button', { name: `Add saved design ${name}`, exact: true })
-      .click();
-    const selected = page.locator('[data-unit-source="custom"]');
-    await expect(selected).toHaveAttribute('data-unit-ref', customId);
-    const rosterId = (await selected.getAttribute('data-testid'))?.replace(
-      /^roster-unit-/,
-      '',
-    );
-    expect(rosterId).toBeTruthy();
-    expect(rosterId).not.toBe(customId);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(selected).toBeVisible();
     await page.getByTestId('wizard-next-btn').click();
-    const savedResponse = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'PUT' &&
-        response.url().includes('/api/campaigns/') &&
-        response.ok(),
-    );
-    await page.getByTestId('wizard-submit-btn').click();
-    const saved = await savedResponse;
-    campaignId = new URL(saved.url()).pathname.split('/').pop()!;
+    campaignId = await submitWizardForId(page);
     await page.waitForURL(new RegExp(`/gameplay/campaigns/${campaignId}`));
 
     const readbackResponse = await request.get(`/api/campaigns/${campaignId}`);

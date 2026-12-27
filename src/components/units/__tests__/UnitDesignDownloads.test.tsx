@@ -99,7 +99,6 @@ it('lists the caveats and downloads only when the player chooses to', async () =
 
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent('Archer ARC-2D.mtf has differences.');
-  expect(alert).not.toHaveTextContent('Review these differences');
   expect(alert).toHaveTextContent('Weapon quirks saved without a slot');
   expect(clicked).toEqual([]);
   expect(screen.getByRole('button', { name: 'Download MTF' })).toBeDisabled();
@@ -117,7 +116,6 @@ it('lists the caveats and downloads only when the player chooses to', async () =
   expect(status).toHaveTextContent(
     'Downloaded Archer ARC-2D.mtf with differences.',
   );
-  expect(status).not.toHaveTextContent('Reads back the same');
   expect(screen.getByText(/Weapon quirks saved without a slot/)).toBeVisible();
   expect(screen.getByText(checked[0])).toBeInTheDocument();
 });

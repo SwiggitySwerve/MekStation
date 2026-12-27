@@ -7,6 +7,8 @@ import {
   withPhysicalPositions,
   declarePhysicalAttack,
   type IPhysicalAttackResolvedPayload,
+  type IUnitGameState,
+  expectDeclarationRefused,
 } from './battlemechPhysicalCombat.behavior.test-helpers';
 
 describe('BattleMech physical combat behavior validation lane', () => {
@@ -48,148 +50,56 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext({ pushDestinationValid: true }),
     );
 
-    const declarations = session.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const rejection = session.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetProne',
-    });
+    expectDeclarationRefused(session, 'push', 'TargetProne');
   });
 
   it('rejects charge declarations with prone attackers, prone targets, or explicit non-Mek targets before scheduling resolution', () => {
-    const proneAttacker = declarePhysicalAttack(
-      withPhysicalPositions(physicalPhaseSession(), {
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        prone: true,
-      }),
-      'attacker',
-      'target',
-      'charge',
-      physicalContext({ attackerRanThisTurn: true, hexesMoved: 5 }),
-    );
-    const proneAttackerPayload = proneAttacker.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
+    function refusedCharge(
+      attacker: Partial<IUnitGameState>,
+      target: Partial<IUnitGameState>,
+      location: string,
+    ) {
+      const session = declarePhysicalAttack(
+        withPhysicalPositions(
+          physicalPhaseSession(),
+          {
+            movementThisTurn: MovementType.Run,
+            hexesMovedThisTurn: 5,
+            ...attacker,
+          },
+          target,
+        ),
+        'attacker',
+        'target',
+        'charge',
+        physicalContext({ attackerRanThisTurn: true, hexesMoved: 5 }),
+      );
+      const payload = session.events.find(
+        (event) => event.type === GameEventType.PhysicalAttackResolved,
+      )?.payload as IPhysicalAttackResolvedPayload;
 
+      expect(
+        session.events.filter(
+          (event) => event.type === GameEventType.PhysicalAttackDeclared,
+        ),
+      ).toHaveLength(0);
+      expect(payload).toMatchObject({
+        attackType: 'charge',
+        roll: 0,
+        toHitNumber: Infinity,
+        hit: false,
+        location,
+      });
+      return payload;
+    }
+
+    refusedCharge({ prone: true }, {}, 'AttackerProne');
+    refusedCharge({}, { prone: true }, 'TargetProne');
+    refusedCharge({}, { unitType: UnitType.PROTOMECH }, 'TargetNotMek');
     expect(
-      proneAttacker.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(proneAttackerPayload).toMatchObject({
-      attackType: 'charge',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'AttackerProne',
-    });
-
-    const proneTarget = declarePhysicalAttack(
-      withPhysicalPositions(
-        physicalPhaseSession(),
-        {
-          movementThisTurn: MovementType.Run,
-          hexesMovedThisTurn: 5,
-        },
-        { prone: true },
-      ),
-      'attacker',
-      'target',
-      'charge',
-      physicalContext({ attackerRanThisTurn: true, hexesMoved: 5 }),
-    );
-    const proneTargetPayload = proneTarget.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      proneTarget.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(proneTargetPayload).toMatchObject({
-      attackType: 'charge',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetProne',
-    });
-
-    const nonMekTarget = declarePhysicalAttack(
-      withPhysicalPositions(
-        physicalPhaseSession(),
-        {
-          movementThisTurn: MovementType.Run,
-          hexesMovedThisTurn: 5,
-        },
-        { unitType: UnitType.PROTOMECH },
-      ),
-      'attacker',
-      'target',
-      'charge',
-      physicalContext({ attackerRanThisTurn: true, hexesMoved: 5 }),
-    );
-    const nonMekTargetPayload = nonMekTarget.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      nonMekTarget.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(nonMekTargetPayload).toMatchObject({
-      attackType: 'charge',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetNotMek',
-    });
-
-    const gunEmplacementTarget = declarePhysicalAttack(
-      withPhysicalPositions(
-        physicalPhaseSession(),
-        {
-          movementThisTurn: MovementType.Run,
-          hexesMovedThisTurn: 5,
-        },
-        { unitType: 'Gun Emplacement' },
-      ),
-      'attacker',
-      'target',
-      'charge',
-      physicalContext({ attackerRanThisTurn: true, hexesMoved: 5 }),
-    );
-    const gunEmplacementTargetPayload = gunEmplacementTarget.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      gunEmplacementTarget.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(gunEmplacementTargetPayload).toMatchObject({
-      attackType: 'charge',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetNotMek',
-    });
-    expect(gunEmplacementTargetPayload.automaticHit).toBeUndefined();
+      refusedCharge({}, { unitType: 'Gun Emplacement' }, 'TargetNotMek')
+        .automaticHit,
+    ).toBeUndefined();
   });
 
   it('rejects charge declarations after backward movement before scheduling resolution', () => {
@@ -267,25 +177,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       'charge',
       physicalContext({ attackerRanThisTurn: true, hexesMoved: 5 }),
     );
-    const rejection = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      rejected.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'charge',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetInfantryOrProtoMek',
-    });
+    expectDeclarationRefused(rejected, 'charge', 'TargetInfantryOrProtoMek');
   });
 
   it('rejects charge declarations when target elevation does not overlap the attacker', () => {
@@ -303,24 +195,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
         elevationDifference: 2,
       }),
     );
-    const rejection = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      rejected.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'charge',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'ElevationMismatch',
-    });
+    expectDeclarationRefused(rejected, 'charge', 'ElevationMismatch');
   });
 });

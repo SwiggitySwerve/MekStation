@@ -18,9 +18,11 @@ import {
   type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { createContract, type IContract } from '@/types/campaign/Mission';
-import { Money } from '@/types/campaign/Money';
+import {
+  createContract,
+  type IContract,
+  type SalvageRights,
+} from '@/types/campaign/Mission';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
@@ -41,6 +43,8 @@ import {
   salvageProcessor,
   type ICampaignWithSalvageState,
 } from '../salvageProcessor';
+import { outcomeFixture } from './planBattleOutcome.scenarios';
+import { makeProcessorCampaign } from './processorCampaign.test-helpers';
 
 // =============================================================================
 // Fixture helpers
@@ -76,10 +80,7 @@ function makeOutcome(overrides?: Partial<ICombatOutcome>): ICombatOutcome {
     scenarioId: null,
     endReason: CombatEndReason.ObjectiveMet,
     // Every persisted outcome carries the session log; exits are read from it.
-    report: {
-      winner: GameSide.Player,
-      log: [],
-    } as unknown as ICombatOutcome['report'],
+    report: outcomeFixture({ winner: GameSide.Player }).report,
     unitDeltas: [
       makeDelta({ unitId: 'enemy-1', finalStatus: UnitFinalStatus.Damaged }),
       makeDelta({ unitId: 'enemy-2', finalStatus: UnitFinalStatus.Crippled }),
@@ -95,25 +96,18 @@ function makeCampaign(
 ): ICampaignWithSalvageState {
   const missions = new Map<string, IContract>();
   if (contract) missions.set(contract.id, contract);
-  const base: ICampaign = {
-    id: 'campaign-1',
-    name: 'Test',
-    currentDate: new Date('3025-06-15T00:00:00Z'),
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'root',
-    missions,
-    finances: { transactions: [], balance: Money.ZERO },
-    factionStandings: {},
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    shoppingList: { items: [] },
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: {},
-  };
+  const base: ICampaign = { ...makeProcessorCampaign(), missions };
   return { ...base, ...overrides };
+}
+
+function testContract(salvageRights?: SalvageRights): IContract {
+  return createContract({
+    id: 'contract-1',
+    name: 'Test',
+    employerId: 'davion',
+    targetId: 'liao',
+    salvageRights,
+  });
 }
 
 describe('a wiped-out battle armor squad', () => {
@@ -183,13 +177,7 @@ describe('applySalvage', () => {
   });
 
   it('persists an allocation + report on the campaign extension', () => {
-    const contract = createContract({
-      id: 'contract-1',
-      name: 'Test',
-      employerId: 'davion',
-      targetId: 'liao',
-      salvageRights: 'Integrated',
-    });
+    const contract = testContract('Integrated');
     const campaign = makeCampaign(contract);
     const outcome = makeOutcome();
 
@@ -272,13 +260,7 @@ describe('applySalvage', () => {
   });
 
   it('is idempotent on matchId', () => {
-    const contract = createContract({
-      id: 'contract-1',
-      name: 'Test',
-      employerId: 'davion',
-      targetId: 'liao',
-      salvageRights: 'Integrated',
-    });
+    const contract = testContract('Integrated');
     const campaign = makeCampaign(contract);
     const outcome = makeOutcome();
 
@@ -294,13 +276,7 @@ describe('applySalvage', () => {
   });
 
   it('routes 0% mercenary rights → all to employer', () => {
-    const contract = createContract({
-      id: 'contract-1',
-      name: 'Test',
-      employerId: 'davion',
-      targetId: 'liao',
-      salvageRights: 'None',
-    });
+    const contract = testContract('None');
     const campaign = makeCampaign(contract);
     const outcome = makeOutcome();
 
@@ -313,13 +289,7 @@ describe('applySalvage', () => {
   it.each(['Integrated', 'None', 'Exchange'] as const)(
     'stores each wreck once, and its combat record only for the company (%s)',
     (salvageRights) => {
-      const contract = createContract({
-        id: 'contract-1',
-        name: 'Test',
-        employerId: 'davion',
-        targetId: 'liao',
-        salvageRights,
-      });
+      const contract = testContract(salvageRights);
       const outcome = makeOutcome({
         unitDeltas: ['enemy-1', 'enemy-2'].map((unitId) =>
           makeDelta({ unitId, unitRef: 'locust-lct-1v' }),
@@ -379,13 +349,7 @@ describe('applySalvage', () => {
   });
 
   it('a valid matchId still allocates salvage', () => {
-    const contract = createContract({
-      id: 'contract-1',
-      name: 'Test',
-      employerId: 'davion',
-      targetId: 'liao',
-      salvageRights: 'Integrated',
-    });
+    const contract = testContract('Integrated');
     const campaign = makeCampaign(contract);
     const outcome = makeOutcome();
     const result = applySalvage(outcome, campaign, () => null);
@@ -405,13 +369,7 @@ describe('applySalvage', () => {
 
 describe('salvageProcessor (day pipeline)', () => {
   it('drains pendingBattleOutcomes and emits salvage_allocated events', () => {
-    const contract = createContract({
-      id: 'contract-1',
-      name: 'Test',
-      employerId: 'davion',
-      targetId: 'liao',
-      salvageRights: 'Integrated',
-    });
+    const contract = testContract('Integrated');
     const outcome = makeOutcome();
     const campaign = makeCampaign(contract, {
       pendingBattleOutcomes: [outcome],
@@ -421,17 +379,11 @@ describe('salvageProcessor (day pipeline)', () => {
 
     expect(result.events).toHaveLength(1);
     expect(result.events[0].type).toBe('salvage_allocated');
-    const updated = result.campaign as ICampaignWithSalvageState;
-    expect(updated.salvageAllocations?.[outcome.matchId]).toBeDefined();
+    expect(result.campaign.salvageAllocations?.[outcome.matchId]).toBeDefined();
   });
 
   it('returns early when no outcomes are queued', () => {
-    const contract = createContract({
-      id: 'contract-1',
-      name: 'Test',
-      employerId: 'davion',
-      targetId: 'liao',
-    });
+    const contract = testContract();
     const campaign = makeCampaign(contract);
 
     const result = salvageProcessor.process(campaign, campaign.currentDate);
@@ -456,13 +408,7 @@ describe("salvageProcessor - a hosted battle's opponent prices", () => {
     opponentNewPrices: prices,
   });
 
-  const contract = createContract({
-    id: 'contract-1',
-    name: 'Test',
-    employerId: 'davion',
-    targetId: 'liao',
-    salvageRights: 'Integrated',
-  });
+  const contract = testContract('Integrated');
 
   /** The campaign with `outcome` queued, saved and loaded again. */
   function reloaded(outcome: ICombatOutcome): ICampaignWithSalvageState {
@@ -500,13 +446,7 @@ describe("salvageProcessor - a hosted battle's opponent prices", () => {
 });
 
 describe('salvageProcessor - a battle played in this browser', () => {
-  const contract = createContract({
-    id: 'contract-1',
-    name: 'Test',
-    employerId: 'davion',
-    targetId: 'liao',
-    salvageRights: 'Integrated',
-  });
+  const contract = testContract('Integrated');
   const wreckOf = async (unitRef: string) => {
     const outcome = makeOutcome({
       unitDeltas: [

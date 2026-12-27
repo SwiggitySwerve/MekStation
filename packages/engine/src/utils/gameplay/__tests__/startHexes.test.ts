@@ -27,20 +27,16 @@ const FIRST = { q: -2, r: 5 };
 const SECOND = { q: -1, r: 5 };
 
 const mek: Partial<IGameUnit> = { unitType: UnitType.BATTLEMECH };
-const vehicle = (motionType: GroundMotionType): Partial<IGameUnit> => ({
-  unitType: UnitType.VEHICLE,
-  motionType,
-  vehicleInit: { motionType, originalCruiseMP: 4, armor: {}, structure: {} },
-});
+const vehicle = (motionType: GroundMotionType) =>
+  ({
+    unitType: UnitType.VEHICLE,
+    motionType,
+    vehicleInit: { motionType, originalCruiseMP: 4, armor: {}, structure: {} },
+  }) satisfies Partial<IGameUnit>;
+const vtol = vehicle(GroundMotionType.VTOL);
 const helicopter: Partial<IGameUnit> = {
-  ...vehicle(GroundMotionType.VTOL),
-  vehicleInit: {
-    motionType: GroundMotionType.VTOL,
-    originalCruiseMP: 4,
-    armor: {},
-    structure: {},
-    altitude: 1,
-  },
+  ...vtol,
+  vehicleInit: { ...vtol.vehicleInit, altitude: 1 },
 };
 const squad: Partial<IGameUnit> = {
   unitType: UnitType.BATTLE_ARMOR,
@@ -54,6 +50,22 @@ const ground = (
   level = 1,
   elevation = 0,
 ): IHexTerrain => ({ coordinate, elevation, features: [{ type, level }] });
+
+const unit = (index: number, side: GameSide): IGameUnit => ({
+  id: `u${index}`,
+  name: `u${index}`,
+  side,
+  unitRef: 'x',
+  pilotRef: 'x',
+  gunnery: 4,
+  piloting: 5,
+});
+const elimination = (mapRadius: number): IGameConfig => ({
+  mapRadius,
+  turnLimit: 10,
+  victoryConditions: ['elimination'],
+  optionalRules: [],
+});
 
 function battle(
   terrain: readonly IHexTerrain[],
@@ -69,26 +81,17 @@ function minedBattle(
 ) {
   const units = [...players, mek].map(
     (facts, index): IGameUnit => ({
-      id: `u${index}`,
-      name: `u${index}`,
-      side: index < players.length ? GameSide.Player : GameSide.Opponent,
-      unitRef: 'x',
-      pilotRef: 'x',
-      gunnery: 4,
-      piloting: 5,
+      ...unit(
+        index,
+        index < players.length ? GameSide.Player : GameSide.Opponent,
+      ),
       ...facts,
     }),
   );
-  return createGameSession(
-    {
-      mapRadius: 7,
-      turnLimit: 10,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    },
-    units,
-    { hexTerrain: terrain, minefields },
-  );
+  return createGameSession(elimination(7), units, {
+    hexTerrain: terrain,
+    minefields,
+  });
 }
 
 const startOf = (session: ReturnType<typeof battle>, id = 'u0') =>
@@ -234,22 +237,10 @@ describe('a tank shut in at its start', () => {
     config: Partial<IGameConfig> = {},
   ) =>
     createGameSession(
-      {
-        mapRadius: radius,
-        turnLimit: 10,
-        victoryConditions: ['elimination'],
-        optionalRules: [],
-        ...config,
-      },
+      { ...elimination(radius), ...config },
       sides.map(
         (side, index): IGameUnit => ({
-          id: `u${index}`,
-          name: `u${index}`,
-          side,
-          unitRef: 'x',
-          pilotRef: 'x',
-          gunnery: 4,
-          piloting: 5,
+          ...unit(index, side),
           ...(index === 0 ? facts : mek),
         }),
       ),
@@ -334,22 +325,11 @@ describe('a force too wide for its row', () => {
     late: Partial<IGameUnit> = {},
   ) =>
     createGameSession(
-      {
-        mapRadius: radius,
-        turnLimit: 10,
-        victoryConditions: ['elimination'],
-        optionalRules: [],
-      },
+      elimination(radius),
       Array.from(
         { length: players + opponents },
         (_, index): IGameUnit => ({
-          id: `u${index}`,
-          name: `u${index}`,
-          side: index < players ? GameSide.Player : GameSide.Opponent,
-          unitRef: 'x',
-          pilotRef: 'x',
-          gunnery: 4,
-          piloting: 5,
+          ...unit(index, index < players ? GameSide.Player : GameSide.Opponent),
           ...mek,
           // Everybody after the first lance of the player's.
           ...(index >= 4 && index < players ? late : {}),

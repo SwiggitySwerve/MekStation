@@ -1,14 +1,8 @@
 /**
  * Roster Employment Derivation — integration tests.
  *
- * Verifies that the salary calculation reads correctly from the two-arg
- * `calculateTotalMonthlySalary(entries, pilotsMap, options)` signature using
- * the pre-join template: roster entries from `useCampaignRosterStore` + vault
- * pilots from `usePilotStore` resolved via `buildPilotLookup`.
- *
- * This replaces the old shim-based test that passed a derived `personnel` Map
- * through a campaign-shaped first argument. After the wire-iperson-hard-cutover
- * PR2 migration, helpers no longer accept `ICampaign` as the entry source.
+ * `calculateTotalMonthlySalary(entries, pilotsMap, options)` reads roster
+ * entries joined to vault pilots by pilot ID (`buildPilotLookup`).
  */
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';

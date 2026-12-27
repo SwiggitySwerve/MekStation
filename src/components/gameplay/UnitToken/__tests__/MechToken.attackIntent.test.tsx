@@ -13,20 +13,12 @@
 import type { IMechToken } from '@/types/gameplay';
 
 import { MechToken } from '../MechToken';
+import { EMPTY_EVENT_STATE as EVENT_STATE } from '../tokenTypes';
 import {
   makeToken,
   renderInSvg,
   screen,
 } from './UnitTokenForType.test-helpers';
-
-const EVENT_STATE = {
-  destroyed: false,
-  pilotHitCount: 0,
-  unconscious: false,
-  killed: false,
-  critCount: 0,
-  damageEntries: [],
-} as unknown as Parameters<typeof MechToken>[0]['eventState'];
 
 describe('MechToken — attack intent map encodings', () => {
   it('renders the dashed secondary-target ring, distinct from the primary pulse', () => {

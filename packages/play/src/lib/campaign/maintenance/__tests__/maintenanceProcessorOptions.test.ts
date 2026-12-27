@@ -1,14 +1,12 @@
 /** The day's maintenance step under the campaign's maintenance options. */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IForce } from '@/types/campaign/Force';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
-import type { IDayEvent } from '../../dayPipeline';
-
+import { createTestForce } from '../../__tests__/marketCampaign.test-helpers';
 import { createMaintenanceProcessor } from '../maintenanceProcessor';
 
 const DATE = new Date('3025-01-01T00:00:00.000Z');
@@ -25,11 +23,13 @@ function day(
   quality?: PartQuality,
 ) {
   const base = createCampaign('Test', 'davion', {}, CampaignType.MERCENARY);
-  const root = {
-    id: base.rootForceId,
-    unitIds: ['unit'],
-    subForceIds: [],
-  } as unknown as IForce;
+  const root = createTestForce(
+    base.rootForceId,
+    'Company',
+    undefined,
+    [],
+    ['unit'],
+  );
   const limits: IUnitMaxState = {
     unitId: 'unit',
     maxArmorPerLocation: armor,
@@ -69,10 +69,9 @@ function day(
       }),
     },
   }).process(campaign, DATE);
-  const done = result as { campaign: ICampaign; events: IDayEvent[] };
   return {
-    record: done.campaign.unitMaintenance?.unit,
-    lines: done.events.map((event) => event.description),
+    record: result.campaign.unitMaintenance?.unit,
+    lines: result.events.map((event) => event.description),
   };
 }
 

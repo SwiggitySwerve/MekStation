@@ -1,7 +1,3 @@
-/**
- * Tests for the post-battle prestige-update step.
- */
-
 import type { IUnitPrestige } from '@/types/campaign/Prestige';
 import type {
   ICombatOutcome,
@@ -9,46 +5,17 @@ import type {
 } from '@/types/combat/CombatOutcome';
 
 import { PRESTIGE_DEFAULT } from '@/types/campaign/Prestige';
-import {
-  PilotFinalStatus,
-  UnitFinalStatus,
-} from '@/types/combat/CombatOutcome';
+import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
 import { applyOutcomePrestige } from '../applyOutcomePrestige';
+import { prestigeDelta } from './prestige.test-helpers';
 
 const APPLIED_AT = '3025-02-01T00:00:00.000Z';
 /** Identity launch manifest: these fixtures' unit ids are roster ids. */
 const MANIFEST = {
   'unit-1': { rosterUnitId: 'unit-1' },
-  'fresh-unit': { rosterUnitId: 'fresh-unit' },
 };
-
-function makeDelta(
-  unitId: string,
-  side: GameSide,
-  overrides: Partial<IUnitCombatDelta> = {},
-): IUnitCombatDelta {
-  return {
-    unitId,
-    side,
-    destroyed: false,
-    finalStatus: UnitFinalStatus.Damaged,
-    armorRemaining: {},
-    internalsRemaining: {},
-    destroyedLocations: [],
-    destroyedComponents: [],
-    heatEnd: 0,
-    ammoRemaining: {},
-    pilotState: {
-      conscious: true,
-      wounds: 0,
-      killed: false,
-      finalStatus: PilotFinalStatus.Active,
-    },
-    ...overrides,
-  };
-}
 
 function makeOutcome(
   winner: 'player' | 'opponent' | 'draw',
@@ -64,9 +31,7 @@ function makeOutcome(
 describe('applyOutcomePrestige', () => {
   it('raises prestige for a unit on the winning side', () => {
     const outcome = makeOutcome('player', [
-      makeDelta('unit-1', GameSide.Player, {
-        finalStatus: UnitFinalStatus.Damaged,
-      }),
+      prestigeDelta('unit-1', GameSide.Player),
     ]);
     const result = applyOutcomePrestige(outcome, [], APPLIED_AT, MANIFEST);
     const record = result.find((r) => r.unitId === 'unit-1');
@@ -75,7 +40,7 @@ describe('applyOutcomePrestige', () => {
 
   it('lowers prestige for a unit on the losing side', () => {
     const outcome = makeOutcome('opponent', [
-      makeDelta('unit-1', GameSide.Player, {
+      prestigeDelta('unit-1', GameSide.Player, {
         finalStatus: UnitFinalStatus.Crippled,
       }),
     ]);
@@ -99,7 +64,7 @@ describe('applyOutcomePrestige', () => {
       ],
     };
     const outcome = makeOutcome('player', [
-      makeDelta('unit-1', GameSide.Player),
+      prestigeDelta('unit-1', GameSide.Player),
     ]);
     const result = applyOutcomePrestige(
       outcome,
@@ -120,7 +85,9 @@ describe('applyOutcomePrestige', () => {
   });
 
   it('treats a draw as a non-win for both sides', () => {
-    const outcome = makeOutcome('draw', [makeDelta('unit-1', GameSide.Player)]);
+    const outcome = makeOutcome('draw', [
+      prestigeDelta('unit-1', GameSide.Player),
+    ]);
     const result = applyOutcomePrestige(outcome, [], APPLIED_AT, MANIFEST);
     const record = result.find((r) => r.unitId === 'unit-1');
     // A draw applies the defeat delta — score must not exceed the default.
@@ -129,9 +96,9 @@ describe('applyOutcomePrestige', () => {
 
   it('T1: keys prestige by the manifest roster id and skips opponent and unmapped units', () => {
     const outcome = makeOutcome('player', [
-      makeDelta('player-1-atlas-as7-d', GameSide.Player),
-      makeDelta('player-2-locust-lct-1v', GameSide.Player),
-      makeDelta('opponent-1-commando-com-2d', GameSide.Opponent),
+      prestigeDelta('player-1-atlas-as7-d', GameSide.Player),
+      prestigeDelta('player-2-locust-lct-1v', GameSide.Player),
+      prestigeDelta('opponent-1-commando-com-2d', GameSide.Opponent),
     ]);
     const result = applyOutcomePrestige(outcome, [], APPLIED_AT, {
       'player-1-atlas-as7-d': { rosterUnitId: 'roster-7' },
@@ -141,7 +108,7 @@ describe('applyOutcomePrestige', () => {
 
   it('is deterministic for the same outcome and starting list', () => {
     const outcome = makeOutcome('player', [
-      makeDelta('unit-1', GameSide.Player),
+      prestigeDelta('unit-1', GameSide.Player),
     ]);
     const a = applyOutcomePrestige(outcome, [], APPLIED_AT, MANIFEST);
     const b = applyOutcomePrestige(outcome, [], APPLIED_AT, MANIFEST);

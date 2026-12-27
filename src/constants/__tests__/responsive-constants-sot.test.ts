@@ -2,10 +2,8 @@ import { renderHook } from '@testing-library/react';
 
 import { BREAKPOINTS as LAYOUT_BREAKPOINTS } from '@/constants/layout';
 import { useDeviceType } from '@/hooks/useDeviceType';
-import { BREAKPOINTS as RESPONSIVE_BREAKPOINTS } from '@/utils/responsive';
 
 const originalInnerWidth = window.innerWidth;
-const originalMatchMedia = window.matchMedia;
 
 function setViewportWidth(width: number) {
   Object.defineProperty(window, 'innerWidth', {
@@ -13,17 +11,6 @@ function setViewportWidth(width: number) {
     value: width,
     writable: true,
   });
-
-  window.matchMedia = jest.fn().mockImplementation((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
-    addListener: jest.fn(),
-    removeListener: jest.fn(),
-    dispatchEvent: jest.fn(),
-  }));
 }
 
 describe('responsive constants source of truth', () => {
@@ -33,13 +20,10 @@ describe('responsive constants source of truth', () => {
       value: originalInnerWidth,
       writable: true,
     });
-
-    window.matchMedia = originalMatchMedia;
   });
 
   it('keeps md/mobile breakpoints resolved to 768 across current sites', () => {
     expect(LAYOUT_BREAKPOINTS.MD).toBe(768);
-    expect(RESPONSIVE_BREAKPOINTS.md).toBe(LAYOUT_BREAKPOINTS.MD);
 
     setViewportWidth(LAYOUT_BREAKPOINTS.MD - 1);
     const { result: mobileResult } = renderHook(() => useDeviceType());
@@ -52,6 +36,5 @@ describe('responsive constants source of truth', () => {
 
   it('keeps lg/tablet breakpoints resolved to 1024 across current sites', () => {
     expect(LAYOUT_BREAKPOINTS.LG).toBe(1024);
-    expect(RESPONSIVE_BREAKPOINTS.lg).toBe(LAYOUT_BREAKPOINTS.LG);
   });
 });

@@ -5,8 +5,8 @@
  * the helpers in isolation. Asserts:
  *
  * - The live interactive phase driver (`advanceInteractiveSessionPhase`)
- *   queues damage PSRs when the weapon phase closes and resolves them
- *   when the End phase runs.
+ *   queues damage PSRs when the weapon phase closes and resolves them in
+ *   WeaponAttack, before it enters PhysicalAttack.
  * - Replay determinism (task 10.2 / 11.6): reprocessing the event log
  *   through `deriveState` yields a state equivalent (pendingPSRs,
  *   prone flag, pilot wounds) to the live session.
@@ -23,52 +23,21 @@ import { SeededD6Roller } from '@/simulation/core';
 import {
   GameEventType,
   GamePhase,
-  GameSide,
-  type IGameConfig,
   type IGameEvent,
   type IGameSession,
-  type IGameUnit,
-  MovementType,
 } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay';
-import {
-  advancePhase,
-  createGameSession,
-  declareMovement,
-  lockMovement,
-  startGame,
-} from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
 
-const config: IGameConfig = {
-  mapRadius: 10,
-  turnLimit: 10,
-  victoryConditions: ['destruction'],
-  optionalRules: [],
-};
+import {
+  seedDamage,
+  stationaryWeaponPhase,
+  wireConfig,
+  wireRoster,
+} from './wireSession.test-helpers';
 
-const units: IGameUnit[] = [
-  {
-    id: 'attacker',
-    name: 'Attacker',
-    side: GameSide.Player,
-    unitRef: 'hbk-4g',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    heatSinks: 10,
-  },
-  {
-    id: 'target',
-    name: 'Target',
-    side: GameSide.Opponent,
-    unitRef: 'mad-3r',
-    pilotRef: 'pilot-2',
-    gunnery: 4,
-    piloting: 5,
-    heatSinks: 10,
-  },
-];
+const config = wireConfig();
+const units = wireRoster();
 
 /**
  * Advance the session up to the WeaponAttack phase with each unit in a
@@ -76,33 +45,10 @@ const units: IGameUnit[] = [
  * be walked from weapon → heat → end deterministically.
  */
 function setupAtWeaponPhase(): IGameSession {
-  let session = createGameSession(config, units);
-  session = startGame(session, GameSide.Player);
-  session = advancePhase(session); // movement
-  session = declareMovement(
-    session,
-    'attacker',
-    { q: 0, r: 0 },
-    { q: 0, r: 0 },
-    Facing.North,
-    MovementType.Stationary,
-    0,
-    0,
-  );
-  session = lockMovement(session, 'attacker');
-  session = declareMovement(
-    session,
-    'target',
-    { q: 0, r: -3 },
-    { q: 0, r: -3 },
-    Facing.South,
-    MovementType.Stationary,
-    0,
-    0,
-  );
-  session = lockMovement(session, 'target');
-  session = advancePhase(session); // weapon
-  return session;
+  return stationaryWeaponPhase(config, units, [
+    [{ q: 0, r: 0 }, Facing.North],
+    [{ q: 0, r: -3 }, Facing.South],
+  ]);
 }
 
 /**
@@ -136,42 +82,16 @@ function advanceLivePhase(session: IGameSession): IGameSession {
   return current;
 }
 
-/** Seed 20 damage on a unit so `checkPhaseDamagePSR` fires. */
-function seedDamage(
-  session: IGameSession,
-  unitId: string,
-  damage: number,
-): IGameSession {
-  const event: IGameEvent = {
-    id: `seed-${unitId}-${session.events.length}`,
-    gameId: session.id,
-    sequence: session.events.length,
-    timestamp: new Date().toISOString(),
-    type: GameEventType.DamageApplied,
-    turn: session.currentState.turn,
-    phase: session.currentState.phase,
-    actorId: unitId,
-    payload: {
-      unitId,
-      location: 'center_torso',
-      damage,
-      armorRemaining: 10,
-      structureRemaining: 10,
-      locationDestroyed: false,
-    },
-  };
-  const newEvents = [...session.events, event];
-  return {
-    ...session,
-    events: newEvents,
-    currentState: deriveState(session.id, newEvents),
-  };
+/** 20 damage on the attacker, so the phase-damage PSR fires. */
+function seedAttackerDamage(session: IGameSession): IGameSession {
+  const eventId = `seed-attacker-${session.events.length}`;
+  return seedDamage(session, 'attacker', 20, eventId);
 }
 
 describe('wire-piloting-skill-rolls — engine phase loop', () => {
   it('engine advance from WeaponAttack asks for the PSR and rolls it', () => {
     let session = setupAtWeaponPhase();
-    session = seedDamage(session, 'attacker', 20);
+    session = seedAttackerDamage(session);
 
     // advanceLivePhase on WeaponAttack should lock + resolve
     // attacks, then call `checkAndQueueDamagePSRs`, then advance to
@@ -193,16 +113,15 @@ describe('wire-piloting-skill-rolls — engine phase loop', () => {
 
   it('replay determinism: deriveState from events reproduces live state', () => {
     let session = setupAtWeaponPhase();
-    session = seedDamage(session, 'attacker', 20);
+    session = seedAttackerDamage(session);
     session = advanceLivePhase(session); // asks for the PSR and rolls it
     session = advanceLivePhase(session); // physical → heat
     session = advanceLivePhase(session); // heat → end
     session = advanceLivePhase(session); // end → next turn
 
-    // Reprocessing the event log produces an identical snapshot for
-    // every field `applyPSRTriggered` / `applyPSRResolved` / `applyUnitFell`
-    // writes. We don't compare the whole `IGameState` (timestamps /
-    // sequence ids drift) — just the PSR-touched fields.
+    // Reprocessing the event log gives the same pendingPSRs, prone,
+    // pilotWounds, pilotConscious and destroyed for the attacker. Only these
+    // five fields are compared.
     const replayed = deriveState(session.id, session.events);
 
     const liveAttacker = session.currentState.units['attacker'];

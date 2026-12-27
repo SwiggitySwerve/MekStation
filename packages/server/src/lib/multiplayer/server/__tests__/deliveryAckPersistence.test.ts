@@ -1,14 +1,4 @@
-/**
- * Durable delivery acknowledgements (umbrella 5.1).
- *
- * "Acknowledgements Are Durable After Application": the client acks
- * only the highest contiguous applied delivery sequence (proven in
- * client.test.ts), and the SERVER persists the participant's highest
- * contiguous acknowledgement. These rows pin the server half: the
- * receipt survives a cold store reopen, can never move backwards, is
- * keyed by the verified principal the host was handed, and a store
- * without the capability ignores acks instead of failing.
- */
+/** What the server stores of each player's delivery acknowledgements. */
 
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

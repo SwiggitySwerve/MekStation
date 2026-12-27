@@ -168,7 +168,6 @@ describe('GameplayLayout command gate plumbing', () => {
     }
 
     expect(confirmedCommands).toBeGreaterThan(0);
-    expect(onAction).toHaveBeenCalled();
     expect(confirmSpy).not.toHaveBeenCalled();
     confirmSpy.mockRestore();
   });

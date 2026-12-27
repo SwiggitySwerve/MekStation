@@ -1,6 +1,3 @@
-import fs from 'fs';
-import path from 'path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import {
   getEquipmentRegistry,
@@ -42,20 +39,8 @@ function referenceSimilar(
 }
 
 async function initializeRealCatalog(): Promise<void> {
-  const transport = jest
-    .spyOn(globalThis, 'fetch')
-    .mockImplementation(async (input) => {
-      const url = String(input);
-      if (!url.startsWith('/data/equipment/official/'))
-        throw new Error(`Unexpected asset request: ${url}`);
-      const value: unknown = JSON.parse(
-        fs.readFileSync(path.join(process.cwd(), 'public', url), 'utf8'),
-      );
-      return { ok: true, status: 200, json: async () => value } as Response;
-    });
   await getEquipmentLookupService().initialize();
   await getEquipmentRegistry().initialize();
-  transport.mockRestore();
 }
 
 describe('EquipmentRegistry suggestions for a not-found name', () => {

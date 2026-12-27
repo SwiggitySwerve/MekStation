@@ -1,9 +1,3 @@
-/**
- * MTF Parser Service Tests
- *
- * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
- */
-
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
@@ -14,10 +8,6 @@ describe('MTFParserService', () => {
   beforeEach(() => {
     service = new MTFParserService();
   });
-
-  // ============================================================================
-  // mapEngineType()
-  // ============================================================================
 
   describe('parseCriticalSlots()', () => {
     it('should parse all location headers correctly', () => {
@@ -110,7 +100,6 @@ Foot Actuator
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Goliath');
       expect(result.unit?.configuration).toBe('Quad');
-      expect(result.unit?.criticalSlots.FRONT_LEFT_LEG).toBeDefined();
       expect(result.unit?.criticalSlots.FRONT_RIGHT_LEG).toBeDefined();
       expect(result.unit?.criticalSlots.REAR_LEFT_LEG).toBeDefined();
       expect(result.unit?.criticalSlots.REAR_RIGHT_LEG).toBeDefined();
@@ -220,9 +209,6 @@ Avionics
       expect(result.unit?.configuration).toBe('LAM');
       expect(result.unit?.tonnage).toBe(50);
       // LAM has biped locations
-      expect(result.unit?.criticalSlots.HEAD).toBeDefined();
-      expect(result.unit?.criticalSlots.CENTER_TORSO).toBeDefined();
-      // Check for LAM-specific equipment
       expect(result.unit?.criticalSlots.HEAD?.[3]).toBe('Avionics');
       expect(result.unit?.criticalSlots.CENTER_TORSO?.[10]).toBe(
         'Landing Gear',

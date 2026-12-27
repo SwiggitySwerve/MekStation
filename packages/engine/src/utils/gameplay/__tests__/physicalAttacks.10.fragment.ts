@@ -63,27 +63,15 @@ describe('physicalAttacks', () => {
       });
 
       expect(toHit.allowed).toBe(true);
-      expect(toHit.modifiers).toEqual([
-        expect.objectContaining({
+      expect(toHit.modifiers).toMatchObject([
+        {
           name: 'Right upper arm actuator destroyed',
           value: 2,
           source: 'actuator',
-        }),
-        expect.objectContaining({
-          name: 'AES modifier',
-          value: -1,
-          source: 'actuator',
-        }),
-        expect.objectContaining({
-          name: 'TSM Active Bonus',
-          value: -2,
-          source: 'myomer',
-        }),
-        expect.objectContaining({
-          name: 'Weight class difference',
-          value: 1,
-          source: 'weight-class',
-        }),
+        },
+        { name: 'AES modifier', value: -1, source: 'actuator' },
+        { name: 'TSM Active Bonus', value: -2, source: 'myomer' },
+        { name: 'Weight class difference', value: 1, source: 'weight-class' },
       ]);
       expect(toHit.finalToHit).toBe(5);
     });

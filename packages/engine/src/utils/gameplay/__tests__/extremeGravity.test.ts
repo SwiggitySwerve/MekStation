@@ -273,9 +273,7 @@ describe('extreme gravity', () => {
     const session = ran(0.5, 9);
     const declared = session.events[session.events.length - 1]
       .payload as Parameters<typeof forecastMovementChecks>[1]['declared'];
-    const sand = grid();
-    const key = `${declared.to.q},${declared.to.r}`;
-    sand.hexes.set(key, { ...sand.hexes.get(key)!, terrain: TerrainType.Sand });
+    const sand = endingIn(session, TerrainType.Sand);
     expect(
       forecastMovementChecks(session, {
         grid: sand,

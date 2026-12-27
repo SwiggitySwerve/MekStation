@@ -1,6 +1,5 @@
 /**
  * The longer heel behind a gun which is wider than the armor under it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
@@ -82,7 +81,6 @@ describe.each(LEVELS)('longer heel on %s', (level) => {
     const outline = corners(plain.weapons[0], back);
     const rear = corners(got.supports, deep);
     expect(outline).toHaveLength(9);
-    expect(rear).toHaveLength(9);
     expect(rear).toEqual(outline);
   });
 

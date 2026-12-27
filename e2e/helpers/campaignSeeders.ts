@@ -15,6 +15,7 @@
 
 import type { Page } from '@playwright/test';
 
+import { waitForCampaignStoreExposure } from '../fixtures/campaign';
 import {
   ATLAS_AS7_D_E2E_UNIT_ID,
   cloneCanonicalAtlasAs7DConfig,
@@ -74,38 +75,14 @@ async function applyCampaignUpdate(
   // Store exposure runs in a post-hydration `useEffect` (`_app.tsx` →
   // `exposeStoresForE2E()`); seeders frequently run right after a `goto`,
   // so poll for the handle instead of racing it (CI failure mode).
-  await page.waitForFunction(
-    () =>
-      Boolean(
-        (window as unknown as { __ZUSTAND_STORES__?: Record<string, unknown> })
-          .__ZUSTAND_STORES__?.campaign,
-      ),
-    undefined,
-    { timeout: 15_000 },
-  );
+  await waitForCampaignStoreExposure(page);
 
   await page.evaluate((u) => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: Record<string, unknown>;
-      }
-    ).__ZUSTAND_STORES__;
-    const raw = stores?.campaign as unknown;
-    // The exposed campaign store is a zustand bound hook — a FUNCTION
-    // carrying `getState`/`setState` statics (`useCampaignStore()` returns
-    // `create()`'s result, `useCampaignStore.ts`). Calling it would be an
-    // invalid React hook call, so detect the StoreApi shape FIRST and only
-    // fall back to invoking a legacy lazy getter that lacks the statics.
-    const storeApi =
-      raw !== null &&
-      (typeof raw === 'object' || typeof raw === 'function') &&
-      'getState' in (raw as object)
-        ? (raw as { getState: () => unknown })
-        : (raw as () => { getState: () => unknown })();
-    const state = storeApi.getState() as {
-      updateCampaign: (updates2: Record<string, unknown>) => void;
-    };
-    state.updateCampaign(u);
+    const store = window.__ZUSTAND_STORES__?.campaign;
+    if (!store) {
+      throw new Error('Campaign store not exposed');
+    }
+    store.getState().updateCampaign(u);
   }, updates);
 }
 
@@ -141,34 +118,10 @@ export async function seedCareerPilot(
 
   await page.waitForFunction(
     (pilotId) => {
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: {
-            pilot?: {
-              getState?: () => {
-                pilots?: unknown;
-              };
-            };
-          };
-        }
-      ).__ZUSTAND_STORES__;
-      const pilots = stores?.pilot?.getState?.().pilots;
-
-      if (pilots instanceof Map) {
-        return pilots.has(pilotId);
-      }
-
-      if (Array.isArray(pilots)) {
-        return pilots.some(
-          (pilot) =>
-            typeof pilot === 'object' &&
-            pilot !== null &&
-            'id' in pilot &&
-            pilot.id === pilotId,
-        );
-      }
-
-      return false;
+      const pilots = window.__ZUSTAND_STORES__?.pilot.getState().pilots;
+      return (
+        Array.isArray(pilots) && pilots.some((pilot) => pilot.id === pilotId)
+      );
     },
     id,
     { timeout: 15_000 },
@@ -236,60 +189,18 @@ export async function seedCampaignWithRoster(
       missionName,
       owned,
     }) => {
-      type StoreApi = {
-        getState: () => Record<string, unknown>;
-        setState?: (state: Record<string, unknown>) => void;
-      };
-      const resolveStore = (store: StoreApi | (() => StoreApi)): StoreApi =>
-        typeof (store as StoreApi).getState === 'function'
-          ? (store as StoreApi)
-          : (store as () => StoreApi)();
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: {
-            campaign?: StoreApi | (() => StoreApi);
-            campaignRoster?: StoreApi;
-          };
-        }
-      ).__ZUSTAND_STORES__;
+      const stores = window.__ZUSTAND_STORES__;
 
       if (!stores?.campaign || !stores.campaignRoster) {
         throw new Error('Campaign E2E stores are not exposed');
       }
 
-      const campaignStore = resolveStore(stores.campaign);
-      const campaignState = campaignStore.getState() as {
-        createCampaign: (
-          name: string,
-          factionId: string,
-          options: Record<string, unknown>,
-        ) => string;
-        getCampaign: () => Record<string, unknown> & {
-          rootForceId: string;
-        };
-        getForcesStore: () => {
-          getState: () => {
-            getForce: (
-              id: string,
-            ) => { unitIds: readonly string[] } | undefined;
-            updateForce: (
-              id: string,
-              updates: { unitIds: readonly string[] },
-            ) => void;
-            getAllForces: () => { id: string; unitIds: readonly string[] }[];
-          };
-        } | null;
-        updateCampaign: (updates: Record<string, unknown>) => void;
-        getMissionsStore?: () => {
-          getState: () => {
-            addMission?: (mission: Record<string, unknown>) => void;
-          };
-        };
-      };
+      const campaignState = stores.campaign.getState();
       const campaignId = campaignState.createCampaign(name, 'mercenary', {
         startingFunds: 2_500_000,
       });
-      const campaign = campaignState.getCampaign();
+      // The campaign was created just above.
+      const campaign = campaignState.getCampaign()!;
       const forcesState = campaignState.getForcesStore()?.getState();
       const rootForce = forcesState?.getForce(campaign.rootForceId);
       if (!forcesState || !rootForce) {
@@ -318,7 +229,8 @@ export async function seedCampaignWithRoster(
         createdAt: '3025-01-03T00:00:00.000Z',
         updatedAt: '3025-01-03T00:00:00.000Z',
       };
-      campaignState.updateCampaign({
+      // The mission and configuration are synthetic, narrower than the types.
+      const updates: Record<string, unknown> = {
         ...campaign,
         forces,
         currentDate: new Date('3025-01-03T00:00:00.000Z'),
@@ -327,9 +239,13 @@ export async function seedCampaignWithRoster(
           ...((campaign.unitConfigurations as Record<string, unknown>) ?? {}),
           [atlasUnitId]: seededAtlasConfig,
         },
-      });
-      campaignState.getMissionsStore?.().getState().addMission?.(mission);
-      stores.campaignRoster.setState?.({
+      };
+      campaignState.updateCampaign(updates);
+      const missions = campaignState.getMissionsStore()!.getState();
+      missions.addMission(
+        mission as unknown as Parameters<typeof missions.addMission>[0],
+      );
+      stores.campaignRoster.setState({
         campaignId,
         units: [
           {

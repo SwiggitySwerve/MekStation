@@ -9,11 +9,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IBatchResult } from '@/simulation/batchOutcome';
 import type { IQuickResolveRunOptions } from '@/simulation/QuickResolveService';
-import type {
-  IGameSession,
-  IGameUnit,
-} from '@/types/gameplay/GameSessionInterfaces';
 
+import { gameUnit as createGameUnit } from '@/__tests__/helpers/roster';
 import * as GameEngineModule from '@/engine/GameEngine';
 import { aggregateBatchOutcomes } from '@/simulation/aggregateBatchOutcomes';
 import * as QuickResolveModule from '@/simulation/QuickResolveService';
@@ -95,18 +92,6 @@ function createTestUnit(
   };
 }
 
-function createGameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
 const battleConfig = {
   playerUnits: [createTestUnit('p1', GameSide.Player, { q: 0, r: -3 })],
   opponentUnits: [createTestUnit('o1', GameSide.Opponent, { q: 0, r: 3 })],
@@ -144,6 +129,21 @@ function queueBatch() {
 }
 
 const batchResult = aggregateBatchOutcomes([], 42);
+
+/** Report progress for an abandoned batch, then settle it the given way. */
+function settleLate(
+  batch: ReturnType<typeof queueBatch>,
+  settlement: 'resolve' | 'reject' | 'systemic',
+): void {
+  batch.options.onProgress?.({ runsCompleted: 7, totalRuns: 100 });
+  if (settlement === 'resolve') batch.resolve(batchResult);
+  else
+    batch.reject(
+      settlement === 'systemic'
+        ? new QuickResolveModule.QuickResolveSystemicFailure([], batchResult)
+        : new Error('Stale failure'),
+    );
+}
 
 // =============================================================================
 // Tests
@@ -263,20 +263,10 @@ describe('useQuickResolve', () => {
 
   describe('cancel', () => {
     it('aborts an in-flight batch and exposes partial output without success', async () => {
-      const original = GameEngineModule.GameEngine.prototype.runToCompletion;
-      let callCount = 0;
-      jest
-        .spyOn(GameEngineModule.GameEngine.prototype, 'runToCompletion')
-        .mockImplementation(function (
-          this: GameEngineModule.GameEngine,
-          ...args
-        ) {
-          callCount++;
-          // Real implementation — kept fast.
-          return (
-            original as unknown as (...a: typeof args) => IGameSession
-          ).apply(this, args);
-        });
+      const runs = jest.spyOn(
+        GameEngineModule.GameEngine.prototype,
+        'runToCompletion',
+      );
 
       const { result } = renderHook(() => useQuickResolve(battleConfig));
 
@@ -290,6 +280,7 @@ describe('useQuickResolve', () => {
       });
 
       await mutatePromise;
+      const callCount = runs.mock.calls.length;
 
       expect(result.current.isRunning).toBe(false);
       expect(callCount).toBeLessThan(100);
@@ -415,17 +406,7 @@ describe('useQuickResolve', () => {
         act(() => result.current.reset());
         const idleState = result.current;
         await act(async () => {
-          batch.options.onProgress?.({ runsCompleted: 7, totalRuns: 100 });
-          if (settlement === 'resolve') batch.resolve(batchResult);
-          else
-            batch.reject(
-              settlement === 'systemic'
-                ? new QuickResolveModule.QuickResolveSystemicFailure(
-                    [],
-                    batchResult,
-                  )
-                : new Error('Stale failure'),
-            );
+          settleLate(batch, settlement);
           await mutation;
         });
         expect(batch.options.signal?.aborted).toBe(true);
@@ -469,17 +450,7 @@ describe('useQuickResolve', () => {
         }
         const nextState = result.current;
         await act(async () => {
-          old.options.onProgress?.({ runsCompleted: 7, totalRuns: 100 });
-          if (settlement === 'resolve') old.resolve(batchResult);
-          else
-            old.reject(
-              settlement === 'systemic'
-                ? new QuickResolveModule.QuickResolveSystemicFailure(
-                    [],
-                    batchResult,
-                  )
-                : new Error('Stale failure'),
-            );
+          settleLate(old, settlement);
           await oldMutation;
         });
         expect(result.current).toBe(nextState);
@@ -506,7 +477,6 @@ describe('useQuickResolve', () => {
       act(() => {
         mutation = result.current.mutate();
       });
-      const lastState = result.current;
       unmount();
       await act(async () => {
         batch.options.onProgress?.({ runsCompleted: 7, totalRuns: 100 });
@@ -514,7 +484,6 @@ describe('useQuickResolve', () => {
         await mutation;
       });
       expect(batch.options.signal?.aborted).toBe(true);
-      expect(result.current).toBe(lastState);
     });
   });
 

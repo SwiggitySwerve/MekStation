@@ -16,7 +16,6 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
-  type IPilotHitPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
@@ -39,6 +38,7 @@ import { buildWeaponAttackAttackerToHitState } from '@/utils/gameplay/toHit/stat
 import { appendPilotDamage } from '@/utils/gameplay/unitFall';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { headHit as laserToHead } from './catalogSupport.test-helpers';
 
 const MECHS = 'battlemechs/';
 const TRIPOD = `${MECHS}6-dark-age/standard/'Battle Tripod' R-H3L-2X`;
@@ -103,15 +103,10 @@ function against(
 
 /** One hit to the head; each of `faces` is the pair one of the crew rolls. */
 function headHit(battle: ICatalogBattle, ...faces: number[]) {
-  const laser = battle.attacker.weapons.find(({ name }) =>
-    /medium laser/i.test(name),
-  )!;
-  const { events } = battle.fire(
-    [laser.id],
-    [6, 6, 6, 6, ...faces.flatMap((face) => [face, face, face, face])],
+  return laserToHead(
+    battle,
+    faces.flatMap((face) => [face, face, face, face]),
   );
-  return events.find(({ type }) => type === GameEventType.PilotHit)
-    ?.payload as IPilotHitPayload;
 }
 
 const resultOf = (session: IGameSession) =>

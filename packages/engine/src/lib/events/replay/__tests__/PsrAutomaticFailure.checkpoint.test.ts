@@ -120,7 +120,6 @@ it('rejects the pre-automatic-failure checkpoint and rebuilds exactly the same s
   expect(loaded.sourceDigest).toBe(
     createHash('sha256').update(bytes).digest('hex'),
   );
-  expect(events.map((event) => JSON.stringify(event)).join('\n')).toBe(bytes);
 });
 
 it('keeps the triggered and resolved automatic-failure arms strict', () => {

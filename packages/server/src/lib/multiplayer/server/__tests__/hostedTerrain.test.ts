@@ -1,5 +1,4 @@
 /** A hosted battle is fought on the ground the host chose. */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameCreatedPayload, IHexCoordinate } from '@/types/gameplay';
 
@@ -29,20 +28,6 @@ jest.mock('@/utils/gameplay/presetGround', () => {
     typeof import('@/utils/gameplay/presetGround')
   >('@/utils/gameplay/presetGround');
   return { presetGround: jest.fn(actual.presetGround) };
-});
-
-// The browser match log does not exist on the server.
-jest.mock('@/lib/p2p/matchLogStorage', () => {
-  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
-    '@/lib/p2p/matchLogStorage',
-  );
-  return {
-    ...actual,
-    matchLogStorage: {
-      ...actual.matchLogStorage,
-      appendEvent: jest.fn(async () => undefined),
-    },
-  };
 });
 
 const RADIUS = 8;

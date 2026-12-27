@@ -89,145 +89,86 @@ describe('tactical map combat scenarios', () => {
     );
   });
 
-  it('keeps NARC beacon indirect fire aligned between browser projection and committed attack', () => {
-    expect(
+  it.each([
+    [
+      'NARC',
       combatScenario.tacticalMapNarcBeaconIndirectFireCombatProjection,
-    ).toMatchObject({
-      hex: { q: 3, r: 0 },
-      distance: 3,
-      losState: 'blocked',
-      rangeBracket: 'medium',
-      attackable: true,
-      weaponIdsAvailable: ['minimum-lrm'],
-      indirectFireAvailable: true,
-      indirectFireSpotterId: null,
-      indirectFireBasis: 'narc',
-      indirectFireToHitPenalty: 1,
-      indirectFireReason: 'Indirect fire via NARC beacon (+1)',
-    });
-
-    const result = combatScenario.applyInteractiveSessionAttack(
-      combatScenario.tacticalMapNarcBeaconIndirectFireCommitInput(),
-    );
-
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackInvalid,
-      ),
-    ).toBe(false);
-    const declared = result.events.find(
-      (event) => event.type === combatScenario.GameEventType.AttackDeclared,
-    );
-    expect(declared).toBeDefined();
-    const payload = declared!.payload as combatScenario.IAttackDeclaredPayload;
-    expect(payload.toHitNumber).toBe(
-      combatScenario.tacticalMapNarcBeaconIndirectFireCombatProjection
-        .toHitNumber,
-    );
-    expect(payload.modifiers).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          name: 'Indirect fire',
-          value: 1,
-          source: 'other',
-        }),
-      ]),
-    );
-    expect(
-      result.events.some(
-        (event) =>
-          event.type ===
-          combatScenario.GameEventType.IndirectFireSpotterSelected,
-      ),
-    ).toBe(false);
-    const override = result.events.find(
-      (event) =>
-        event.type === combatScenario.GameEventType.IndirectFireNarcOverride,
-    );
-    expect(override).toBeDefined();
-    expect(
-      override!.payload as combatScenario.IIndirectFireNarcOverridePayload,
-    ).toMatchObject({
-      attackerId: 'attacker',
-      targetHex: { q: 3, r: 0 },
-      weaponId: 'minimum-lrm',
-      spotterId: null,
-      basis: 'narc',
-      toHitPenalty:
-        combatScenario.tacticalMapNarcBeaconIndirectFireCombatProjection
-          .indirectFireToHitPenalty,
-    });
-  });
-
-  it('keeps iNarc beacon indirect fire aligned between browser projection and committed attack', () => {
-    expect(
+      combatScenario.tacticalMapNarcBeaconIndirectFireCommitInput,
+      'narc',
+      'Indirect fire via NARC beacon (+1)',
+    ],
+    [
+      'iNarc',
       combatScenario.tacticalMapINarcBeaconIndirectFireCombatProjection,
-    ).toMatchObject({
-      hex: { q: 3, r: 0 },
-      distance: 3,
-      losState: 'blocked',
-      rangeBracket: 'medium',
-      attackable: true,
-      weaponIdsAvailable: ['minimum-lrm'],
-      indirectFireAvailable: true,
-      indirectFireSpotterId: null,
-      indirectFireBasis: 'inarc',
-      indirectFireToHitPenalty: 1,
-      indirectFireReason: 'Indirect fire via INARC beacon (+1)',
-    });
+      combatScenario.tacticalMapINarcBeaconIndirectFireCommitInput,
+      'inarc',
+      'Indirect fire via INARC beacon (+1)',
+    ],
+  ])(
+    'keeps %s beacon indirect fire aligned between browser projection and committed attack',
+    (_name, projection, commitInput, basis, reason) => {
+      expect(projection).toMatchObject({
+        hex: { q: 3, r: 0 },
+        distance: 3,
+        losState: 'blocked',
+        rangeBracket: 'medium',
+        attackable: true,
+        weaponIdsAvailable: ['minimum-lrm'],
+        indirectFireAvailable: true,
+        indirectFireSpotterId: null,
+        indirectFireBasis: basis,
+        indirectFireToHitPenalty: 1,
+        indirectFireReason: reason,
+      });
 
-    const result = combatScenario.applyInteractiveSessionAttack(
-      combatScenario.tacticalMapINarcBeaconIndirectFireCommitInput(),
-    );
+      const result =
+        combatScenario.applyInteractiveSessionAttack(commitInput());
 
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackInvalid,
-      ),
-    ).toBe(false);
-    const declared = result.events.find(
-      (event) => event.type === combatScenario.GameEventType.AttackDeclared,
-    );
-    expect(declared).toBeDefined();
-    const payload = declared!.payload as combatScenario.IAttackDeclaredPayload;
-    expect(payload.toHitNumber).toBe(
-      combatScenario.tacticalMapINarcBeaconIndirectFireCombatProjection
-        .toHitNumber,
-    );
-    expect(payload.modifiers).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          name: 'Indirect fire',
-          value: 1,
-          source: 'other',
-        }),
-      ]),
-    );
-    expect(
-      result.events.some(
+      expect(
+        result.events.some(
+          (event) => event.type === combatScenario.GameEventType.AttackInvalid,
+        ),
+      ).toBe(false);
+      const declared = result.events.find(
+        (event) => event.type === combatScenario.GameEventType.AttackDeclared,
+      );
+      expect(declared).toBeDefined();
+      const payload = declared!
+        .payload as combatScenario.IAttackDeclaredPayload;
+      expect(payload.toHitNumber).toBe(projection.toHitNumber);
+      expect(payload.modifiers).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            name: 'Indirect fire',
+            value: 1,
+            source: 'other',
+          }),
+        ]),
+      );
+      expect(
+        result.events.some(
+          (event) =>
+            event.type ===
+            combatScenario.GameEventType.IndirectFireSpotterSelected,
+        ),
+      ).toBe(false);
+      const override = result.events.find(
         (event) =>
-          event.type ===
-          combatScenario.GameEventType.IndirectFireSpotterSelected,
-      ),
-    ).toBe(false);
-    const override = result.events.find(
-      (event) =>
-        event.type === combatScenario.GameEventType.IndirectFireNarcOverride,
-    );
-    expect(override).toBeDefined();
-    expect(
-      override!.payload as combatScenario.IIndirectFireNarcOverridePayload,
-    ).toMatchObject({
-      attackerId: 'attacker',
-      targetHex: { q: 3, r: 0 },
-      weaponId: 'minimum-lrm',
-      spotterId: null,
-      basis: 'inarc',
-      toHitPenalty:
-        combatScenario.tacticalMapINarcBeaconIndirectFireCombatProjection
-          .indirectFireToHitPenalty,
-    });
-  });
+          event.type === combatScenario.GameEventType.IndirectFireNarcOverride,
+      );
+      expect(override).toBeDefined();
+      expect(
+        override!.payload as combatScenario.IIndirectFireNarcOverridePayload,
+      ).toMatchObject({
+        attackerId: 'attacker',
+        targetHex: { q: 3, r: 0 },
+        weaponId: 'minimum-lrm',
+        spotterId: null,
+        basis,
+        toHitPenalty: projection.indirectFireToHitPenalty,
+      });
+    },
+  );
 
   it('keeps semi-guided TAG indirect fire aligned between browser projection and committed attack', () => {
     expect(

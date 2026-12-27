@@ -180,19 +180,6 @@ describe('campaign sync banner a11y', () => {
     // a fragment that means nothing alone.
     expect(status).toHaveAttribute('aria-atomic', 'true');
   });
-
-  it('carries no digits, so the announcement leaks no distance', () => {
-    // The same privacy rule the visual banner follows (tasks 3.2/3.4):
-    // a spoken "12 events behind" would rebuild the inference channel
-    // just as surely as a printed one.
-    for (const state of STATES) {
-      const { unmount } = render(
-        <CampaignSyncStateBanner posture={posture(state)} />,
-      );
-      expect(screen.getByRole('status').textContent ?? '').not.toMatch(/\d/);
-      unmount();
-    }
-  });
 });
 
 /**

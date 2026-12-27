@@ -1,7 +1,6 @@
 /**
  * Live-path branch admission (umbrella 14.2). DurableMatchStore + temp
- * SQLiteService so the branch port is present. Predicted red on shipped
- * handleIntent: AdvancePhase commits; RewindRequest is unknown-kind.
+ * SQLiteService so the branch port is present.
  */
 
 import type Database from 'better-sqlite3';
@@ -34,10 +33,13 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 
 import { INTENT_REFUSAL_REASONS } from '../intentRefusal';
+import {
+  envelope,
+  errorOf,
+  meta,
+} from './ServerMatchHostBranchAdmission.test-helpers';
 
 const AT = '2026-09-02T00:00:00.000Z';
 describe('ServerMatchHost live branch admission', () => {
@@ -72,61 +74,6 @@ describe('ServerMatchHost live branch admission', () => {
     branches().backfillGenesisBranches();
   }
 
-  function activateReplacement(matchId: string): void {
-    const stream = { streamType: 'match' as const, streamId: matchId };
-    const subject = branches();
-    subject.createBranch({
-      ...stream,
-      branchId: 'candidate-1',
-      parentBranchId: 'root',
-      ancestorDepth: 1,
-      baseRevision: 2,
-      baseEventId: 'root#2',
-      baseDigest: 'b'.repeat(64),
-      status: 'building',
-      createdBy: 'gm-1',
-      reason: 'authorized rewind',
-      createdAt: AT,
-    });
-    subject.transitionBranchStatus(stream, 'root', 'superseded');
-    subject.transitionBranchStatus(stream, 'candidate-1', 'effective');
-    db.prepare(
-      `UPDATE event_history_effective_heads
-         SET branch_id = 'candidate-1', effective_generation = 2
-       WHERE stream_id = ?`,
-    ).run(matchId);
-  }
-
-  function meta(matchId: string): IMatchMeta {
-    const now = new Date().toISOString();
-    return {
-      matchId,
-      hostPlayerId: 'pid_host',
-      playerIds: ['pid_host', 'pid_opp'],
-      sideAssignments: [
-        { playerId: 'pid_host', side: 'player' },
-        { playerId: 'pid_opp', side: 'opponent' },
-      ],
-      status: 'active',
-      createdAt: now,
-      updatedAt: now,
-      config: { mapRadius: 4, turnLimit: 5 },
-      layout: '1v1',
-      seats: defaultSeats('1v1').map((seat) =>
-        seat.slotId === 'alpha-1' || seat.slotId === 'bravo-1'
-          ? {
-              ...seat,
-              occupant: {
-                playerId: seat.slotId === 'alpha-1' ? 'pid_host' : 'pid_opp',
-                displayName: seat.slotId === 'alpha-1' ? 'Host' : 'Opp',
-              },
-              ready: true,
-            }
-          : seat,
-      ),
-    };
-  }
-
   async function makeHost(
     matchId: string,
     matchStore: IMatchStore = store,
@@ -144,31 +91,6 @@ describe('ServerMatchHost live branch admission', () => {
     await Promise.resolve();
     await Promise.resolve();
     return host;
-  }
-
-  function envelope(
-    matchId: string,
-    playerId: string,
-    intent: IIntent['intent'],
-    intentId: string,
-  ): IIntent {
-    return {
-      kind: 'Intent',
-      matchId,
-      ts: nowIso(),
-      playerId,
-      intent,
-      intentId,
-    };
-  }
-
-  function errorOf(
-    frames: readonly { kind: string; code?: string }[],
-    code: string,
-  ) {
-    return frames.find(
-      (frame) => frame.kind === 'Error' && frame.code === code,
-    );
   }
 
   function journalCount(): number {

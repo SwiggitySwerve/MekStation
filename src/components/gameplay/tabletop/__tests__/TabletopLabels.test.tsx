@@ -15,7 +15,12 @@ import {
   BattleSurface,
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
-import { buildMechModel } from '../mechKit';
+import {
+  MechPartGroup,
+  MechPartMaterial,
+  scaleMechParts,
+  type IMechPart,
+} from '../mechKit';
 import { measureMechModelBounds } from '../mechMesh';
 import { TabletopLabels } from '../TabletopLabels';
 import {
@@ -33,6 +38,23 @@ const hexes = [
   { q: 3, r: 0 },
   { q: 4, r: 0 },
 ];
+
+/** A torso over feet, with a gun reaching past the plinth so that heading and
+ * torso twist both change the outline. */
+const FIGURE: readonly IMechPart[] = (
+  [
+    ['foot', MechPartGroup.Lower, [0, 0, 1.5], [14, 9, 3]],
+    ['torso', MechPartGroup.Upper, [0, 0, 26], [17, 12, 24]],
+    ['gun', MechPartGroup.Upper, [12, 20, 30], [4, 30, 4]],
+  ] as const
+).map(([id, group, center, size]) => ({
+  id,
+  material: MechPartMaterial.Armor,
+  group,
+  center,
+  size,
+  bevel: 1,
+}));
 
 function mech(overrides: Partial<IMechToken>): IUnitToken {
   return {
@@ -497,7 +519,7 @@ describe('TabletopLabels', () => {
       for (const [name, weightClass] of MINIS) {
         const token = mech({ name, weightClass }) as IMechToken;
         const descriptor = tabletopMiniature(token);
-        const parts = buildMechModel(descriptor);
+        const parts = scaleMechParts(FIGURE, descriptor.scale);
         const box = tabletopLabelModelBounds(token, 0, parts);
         for (let headingSteps = 0; headingSteps < 6; headingSteps++) {
           for (let twistSteps = -2; twistSteps <= 3; twistSteps++) {

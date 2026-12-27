@@ -1,15 +1,3 @@
-/**
- * MTFParserHelpers Tests
- *
- * Tier 1 invariant tests for the section parsers: header, weapons,
- * critical slots, quirks, weapon quirks, fluff. These parse free-form MTF
- * line lists into typed structures consumed by `MTFParserService.parse()`.
- *
- * Tests assert the literal contract: required header fields with defaults,
- * weapon name normalization, critical-slot padding to MegaMek slot counts,
- * and the discrete shape of quirk/fluff outputs.
- */
-
 import { parseMtfWeaponQuirkLines } from '@/utils/serialization/weaponQuirkParsing';
 
 import {

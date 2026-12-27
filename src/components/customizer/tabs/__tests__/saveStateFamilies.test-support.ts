@@ -10,17 +10,15 @@ import {
 } from '@/stores/battleArmorStoreRegistry';
 import {
   clearAllInfantryStores,
-  registerInfantryStore,
+  createAndRegisterInfantry,
 } from '@/stores/infantryStoreRegistry';
 import {
   clearAllProtoMechStores,
-  registerProtoMechStore,
+  createAndRegisterProtoMech,
 } from '@/stores/protoMechStoreRegistry';
 import { clearAllStores, registerStore } from '@/stores/unitStoreRegistry';
 import { createNewAerospaceStore } from '@/stores/useAerospaceStore';
 import { createNewBattleArmorStore } from '@/stores/useBattleArmorStore';
-import { createNewInfantryStore } from '@/stores/useInfantryStore';
-import { createNewProtoMechStore } from '@/stores/useProtoMechStore';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { createNewVehicleStore } from '@/stores/useVehicleStore';
 import { safeRemoveItem } from '@/stores/utils/clientSafeStorage';
@@ -113,8 +111,7 @@ function aerospace(): SaveTestSession {
   };
 }
 function infantry(): SaveTestSession {
-  const store = createNewInfantryStore(options);
-  registerInfantryStore(store);
+  const store = createAndRegisterInfantry(options);
   return {
     store,
     editor: () => ({ store: 'infantry', state: store.getState() }),
@@ -150,8 +147,7 @@ function battlearmor(): SaveTestSession {
   };
 }
 function protomech(): SaveTestSession {
-  const store = createNewProtoMechStore({ ...options, tonnage: 5 });
-  registerProtoMechStore(store);
+  const store = createAndRegisterProtoMech({ ...options, tonnage: 5 });
   return {
     store,
     editor: () => ({ store: 'protomech', state: store.getState() }),

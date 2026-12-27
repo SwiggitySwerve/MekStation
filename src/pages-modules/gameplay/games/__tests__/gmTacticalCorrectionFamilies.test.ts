@@ -99,11 +99,11 @@ const GAME_UNITS = SIDES.map(([id, side]) => ({
   piloting: 5,
 }));
 
-function liveBattle() {
+function liveBattle(units = UNITS) {
   return new GameEngine({
     seed: 3,
     mapRadius: 5,
-  }).createInteractiveSession(UNITS.slice(0, 2), UNITS.slice(2), GAME_UNITS);
+  }).createInteractiveSession(units.slice(0, 2), units.slice(2), GAME_UNITS);
 }
 
 /** Objectives ride the GameCreated event, so put one there and restore. */
@@ -155,13 +155,15 @@ function request(commandId: GmTacticalCommandId) {
   };
 }
 
-function mount(engine = liveBattle()) {
+function mount(engine = liveBattle(), networked = false) {
+  const setSession = jest.fn();
   const hook = renderHook(() =>
     useGmTacticalInterventionSurface({
       enabled: true,
       session: engine.getSession(),
       interactiveSession: engine,
-      setSession: jest.fn(),
+      networked,
+      setSession,
     }),
   );
   const preview = (
@@ -195,7 +197,7 @@ function mount(engine = liveBattle()) {
     expect(JSON.stringify(last)).not.toContain(value.privateMetadata!.reason);
     return last.payload;
   };
-  return { engine, preview, approve };
+  return { engine, preview, approve, setSession, result: hook.result };
 }
 
 describe('GM damage, initiative, rescue and objective corrections', () => {
@@ -553,5 +555,73 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
       reason: 'This battle has no objectives.',
       conflicts: [],
     });
+  });
+});
+
+describe('heat and position corrections', () => {
+  it('writes the entered heat as an event, without the private reason', () => {
+    const { engine, preview, approve, setSession } = mount();
+    // The present value changes nothing, so it cannot be approved.
+    expect(preview('gm.set-heat-ammo')).toMatchObject({
+      status: 'blocked',
+      reason: 'Enter a value that differs from the current one.',
+    });
+    const value = preview('gm.set-heat-ammo', {
+      family: 'heat-ammo',
+      unitId: 'a',
+      heat: 9,
+    });
+    expect(value.status).toBe('ready');
+    approve(value);
+    expect(engine.getState().units.a.heat).toBe(9);
+    expect(setSession).toHaveBeenCalledWith(engine.getSession());
+  });
+
+  it('says in one sentence why a unit without locations has no damage to set', () => {
+    const bare = { ...UNITS[0], armor: {}, structure: {} };
+    const { preview } = mount(liveBattle([bare, ...UNITS.slice(1)]));
+    expect(preview('gm.set-damage')).toMatchObject({
+      status: 'blocked',
+      reason: 'Select a unit that has armor or troopers.',
+      conflicts: [],
+    });
+  });
+
+  it('moves the unit to the entered hex and facing', () => {
+    const { engine, preview, result } = mount();
+    const value = preview('gm.set-position-facing', {
+      family: 'reposition-facing',
+      unitId: 'a',
+      position: { q: 1, r: 1 },
+      facing: Facing.South,
+    });
+    act(() => {
+      expect(result.current!.approve?.(value).status).toBe('approved');
+    });
+    expect(engine.getState().units.a).toMatchObject({
+      position: { q: 1, r: 1 },
+      facing: Facing.South,
+      secondaryFacing: Facing.South,
+    });
+  });
+
+  it('refuses a correction in a battle shared with a peer', () => {
+    const { engine, preview, result } = mount(liveBattle(), true);
+    const before = engine.getSession().events.length;
+    const value = preview('gm.set-heat-ammo', {
+      family: 'heat-ammo',
+      unitId: 'a',
+      heat: 9,
+    });
+    expect(value).toMatchObject({
+      status: 'blocked',
+      reason: 'Corrections work only in a battle played on this device.',
+    });
+    act(() => {
+      expect(
+        result.current!.approve?.({ ...value, status: 'ready' }).status,
+      ).toBe('blocked');
+    });
+    expect(engine.getSession().events).toHaveLength(before);
   });
 });

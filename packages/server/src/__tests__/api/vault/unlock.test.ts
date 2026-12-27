@@ -12,6 +12,7 @@ import { createMocks } from 'node-mocks-http';
 import handler from '@/pages/api/vault/identity/unlock';
 
 import { parseApiResponse, parseErrorResponse } from '../apiTestHelpers';
+import { mockStoredIdentity } from './storedIdentity.test-helpers';
 
 // The unlock route refuses a request that is not same-host (API-SAME-HOST-1).
 const LOOPBACK = { host: '127.0.0.1:3001' };
@@ -26,7 +27,6 @@ const mockUnlockIdentity = jest.fn<Promise<unknown>, unknown[]>();
 jest.mock('@/services/vault/IdentityRepository', () => ({
   getIdentityRepository: () => ({
     getActive: mockGetActive,
-    initialize: jest.fn().mockResolvedValue(undefined),
   }),
 }));
 
@@ -40,23 +40,10 @@ jest.mock('@/services/vault/IdentityService', () => ({
 // Test Data
 // =============================================================================
 
-const mockStoredIdentity = {
-  id: 'test-id-123',
-  displayName: 'TestUser',
-  publicKey: 'dGVzdC1wdWJsaWMta2V5',
-  friendCode: 'ABCD-EFGH-JKLM-NPQR',
-  encryptedPrivateKey: {
-    ciphertext: 'encrypted',
-    iv: 'iv',
-    salt: 'salt',
-    algorithm: 'AES-GCM-256' as const,
-  },
-  createdAt: '2024-01-01T00:00:00.000Z',
-  avatar: 'test-avatar',
-};
+const avatarIdentity = { ...mockStoredIdentity, avatar: 'test-avatar' };
 
 const mockUnlockedIdentity = {
-  ...mockStoredIdentity,
+  ...avatarIdentity,
   privateKey: 'decrypted-private-key',
 };
 
@@ -96,8 +83,9 @@ describe('/api/vault/identity/unlock', () => {
   });
 
   describe('POST - Unlock Identity', () => {
-    it('should unlock identity with correct password', async () => {
-      mockGetActive.mockResolvedValue(mockStoredIdentity);
+    /** Unlocks with the right password and returns the 200 response. */
+    async function unlockSuccessfully() {
+      mockGetActive.mockResolvedValue(avatarIdentity);
       mockUnlockIdentity.mockResolvedValue(mockUnlockedIdentity);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -111,6 +99,12 @@ describe('/api/vault/identity/unlock', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(200);
+      return res;
+    }
+
+    it('should unlock identity with correct password', async () => {
+      const res = await unlockSuccessfully();
+
       const data = parseApiResponse<{
         success: boolean;
         publicIdentity: unknown;
@@ -118,26 +112,15 @@ describe('/api/vault/identity/unlock', () => {
 
       expect(data.success).toBe(true);
       expect(data.publicIdentity).toEqual({
-        displayName: mockStoredIdentity.displayName,
-        publicKey: mockStoredIdentity.publicKey,
-        friendCode: mockStoredIdentity.friendCode,
-        avatar: mockStoredIdentity.avatar,
+        displayName: avatarIdentity.displayName,
+        publicKey: avatarIdentity.publicKey,
+        friendCode: avatarIdentity.friendCode,
+        avatar: avatarIdentity.avatar,
       });
     });
 
     it('should not expose private key in unlock response', async () => {
-      mockGetActive.mockResolvedValue(mockStoredIdentity);
-      mockUnlockIdentity.mockResolvedValue(mockUnlockedIdentity);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        headers: LOOPBACK,
-        method: 'POST',
-        body: {
-          password: 'correctPassword',
-        },
-      });
-
-      await handler(req, res);
+      const res = await unlockSuccessfully();
 
       const rawData = JSON.stringify(res._getData());
       expect(rawData).not.toContain('privateKey');
@@ -193,7 +176,7 @@ describe('/api/vault/identity/unlock', () => {
     });
 
     it('should return 401 for wrong password', async () => {
-      mockGetActive.mockResolvedValue(mockStoredIdentity);
+      mockGetActive.mockResolvedValue(avatarIdentity);
       mockUnlockIdentity.mockRejectedValue(new Error('Decryption failed'));
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({

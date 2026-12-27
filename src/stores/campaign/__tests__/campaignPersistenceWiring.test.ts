@@ -1,11 +1,3 @@
-/**
- * Campaign persistence wiring tests (task 4.5)
- *
- * Asserts that a change to the live campaign object reference marks the
- * persistence store dirty, that a first load establishes the baseline
- * silently, and that uninstall stops the bridge.
- */
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';

@@ -57,8 +57,7 @@ function makeGrid(hexes: readonly IHex[], radius = 12): IHexGrid {
  *   - omitted `optionalRules` (legacy diagram LOS) -> BLOCKED
  *   - `optionalRules: []` (standard TW non-diagram LOS) -> HAS LOS
  *   - `optionalRules: ['ADVANCED_COMBAT_TAC_OPS_LOS1']` -> BLOCKED
- * - `(0,1)` -> `(4,0)` passes through clear hexes `(1,1)`, `(2,1)`, `(3,0)`? Wait:
- *   put clear hexes along r = 1 and r = 2 so `(0,2)` -> `(4,0)` is clear of woods!
+ * - `(0,2)` is the flank hex: its line to `(4,0)` is clear
  */
 function makeDiscriminatingWoodsGrid(): IHexGrid {
   const hexes: IHex[] = [];
@@ -193,8 +192,6 @@ describe('Phase 2 F3 AIVisionAdvisor & caller visibility rules parity (item 5)',
       // Seven-hex footprint (Dropship.java:581-589): a ship at (2,0) also fills
       // (1,0), (1,1), (2,-1), (2,1), (3,-1) and (3,0). (0,0) -> (4,0) crosses
       // (1,0); the flank line (2,2) -> (4,0) crosses only (3,1), outside it.
-      // Before the footprint the ship sat at (1,0) with e-behind at (2,0) and
-      // flank (0,2); that flank line crosses (1,1), now a footprint hex.
       const flankHex = { q: 2, r: 2 };
       const enemyBehind = makeUnit({
         unitId: 'e-behind',
@@ -486,8 +483,7 @@ describe('Phase 2 F3 AIVisionAdvisor & caller visibility rules parity (item 5)',
     });
 
     it('threads movementContext.optionalRules through BotPlayer.playMovementPhase and preserves seeded parity when omitted', () => {
-      // Two symmetric 1-hex destinations from (0,0) facing East? Place a unit at (0,0) with walkMP 2
-      // on discriminating grid and verify BotPlayer.playMovementPhase is deterministic and threads optionalRules.
+      // One-hex moves on the woods grid must reach the advisor with the optional rules.
       const grid = makeDiscriminatingWoodsGrid();
       const unit = makeUnit({
         unitId: 'a1',

@@ -3,7 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   createTestCampaign,
   deleteCampaign,
+  deleteServerCampaign,
   saveCampaignInContext,
+  saveCampaignOnDashboard,
 } from './fixtures/campaign';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
 import {
@@ -69,20 +71,6 @@ type CampaignBaseFixSnapshot = {
 type SavedCampaignRecord = {
   readonly version: number;
 };
-
-async function deleteServerCampaign(
-  page: Page,
-  campaignId: string,
-): Promise<void> {
-  await page.evaluate(async (id) => {
-    const response = await fetch(`/api/campaigns/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
-    if (!response.ok && response.status !== 404) {
-      throw new Error(`Failed to delete server campaign: ${response.status}`);
-    }
-  }, campaignId);
-}
 
 async function readClientLedgerSnapshot(
   page: Page,
@@ -181,27 +169,7 @@ async function saveCampaignThroughDashboard(
   page: Page,
   campaignId: string,
 ): Promise<SavedCampaignRecord> {
-  await page.goto(`/gameplay/campaigns/${campaignId}`, {
-    waitUntil: 'domcontentloaded',
-  });
-  await expect(page.getByTestId('campaign-save-status-card')).toBeVisible({
-    timeout: 20_000,
-  });
-  await expect(page.getByTestId('campaign-save-now-btn')).toBeEnabled({
-    timeout: 20_000,
-  });
-
-  const [saveResponse] = await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        response.request().method() === 'PUT' &&
-        response.url().includes(`/api/campaigns/${campaignId}`) &&
-        response.status() === 200,
-      { timeout: 20_000 },
-    ),
-    page.getByTestId('campaign-save-now-btn').click(),
-  ]);
-
+  const saveResponse = await saveCampaignOnDashboard(page, campaignId);
   const saved = (await saveResponse.json()) as {
     version?: unknown;
   };
@@ -293,7 +261,6 @@ async function seedCampaignBaseFixState(page: Page): Promise<void> {
     };
 
     store.getState().updateCampaign({
-      updatedAt: '3025-02-01T00:00:00.000Z',
       repairQueue: [
         {
           ticketId: 'ticket-1',
@@ -632,7 +599,6 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         waitUntil: 'domcontentloaded',
       });
       await assertNoMekStationLoading(page);
-      await waitForCampaignStoreExposure(page);
       await seedCampaignBaseFixState(page);
       await seedLedgerCharge(page);
       for (const kind of [

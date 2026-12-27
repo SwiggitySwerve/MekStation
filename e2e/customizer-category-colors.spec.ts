@@ -2,6 +2,7 @@ import { test, expect, type Locator } from '@playwright/test';
 
 import { EquipmentCategory } from '../packages/engine/src/types/equipment/EquipmentCategory';
 import { PROTECTED_SLOT_COLORS } from '../src/components/customizer/protected/protectedSlotColors';
+import { loadStock } from './helpers/customizerStock';
 
 const { tint, fixedSystems, equipment, fills } = PROTECTED_SLOT_COLORS;
 
@@ -79,21 +80,7 @@ async function hueValues(locator: Locator, hue: keyof typeof fills) {
 test('equipment colors survive catalog, grouping, mounting and reload @customizer', async ({
   page,
 }, testInfo) => {
-  await page.goto('/customizer');
-  await page
-    .getByRole('button', { name: 'Load from Library', exact: true })
-    .click();
-  await page
-    .getByRole('dialog')
-    .getByRole('combobox')
-    .first()
-    .selectOption('canonical');
-  await page
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill('Atlas AS7-D');
-  await page.getByText('AS7-D', { exact: true }).click();
-  await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await loadStock(page);
   await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
   const search = page.getByRole('textbox', {
     name: 'Search equipment',

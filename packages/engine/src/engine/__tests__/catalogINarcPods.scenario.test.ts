@@ -30,6 +30,7 @@ import {
   type CatalogUnitFile,
   type ICatalogBattle,
 } from './catalogBattle';
+import { of as payloads } from './catalogSupport.test-helpers';
 import { recordEvent } from './recordEvent';
 
 /** An iNarc launcher with two tons of homing pods and one of explosive. */
@@ -68,11 +69,6 @@ function weapon(battle: ICatalogBattle, name: RegExp) {
 const gameOf = (battle: ICatalogBattle) => battle.session.getSession();
 const unitState = (battle: ICatalogBattle, id: string) =>
   gameOf(battle).currentState.units[id];
-
-const payloads = <T>(events: readonly IGameEvent[], type: GameEventType): T[] =>
-  events
-    .filter((event) => event.type === type)
-    .map((event) => event.payload as T);
 
 const resolved = (events: readonly IGameEvent[]) =>
   payloads<IAttackResolvedPayload>(events, GameEventType.AttackResolved);

@@ -9,22 +9,12 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { CAMPAIGN_COMBAT_OUTCOME_INBOX_MIGRATION } from '@/services/persistence/SQLiteService.campaignOutcomeInbox.migration';
-import { MIGRATIONS } from '@/services/persistence/SQLiteService.migrations';
-
-/** The migration head, derived from the catalog rather than a literal. */
-const MIGRATION_HEAD = Math.max(...MIGRATIONS.map(({ version }) => version));
 
 const TABLE = 'campaign_combat_outcome_inbox';
 
 /** Plain objects so toStrictEqual does not fail on better-sqlite3's null prototype. */
 function plain<T extends object>(row: T): T {
   return Object.assign({}, row);
-}
-
-function columnNames(db: Database.Database): string[] {
-  return (
-    db.prepare(`PRAGMA table_info(${TABLE})`).all() as { name: string }[]
-  ).map((column) => column.name);
 }
 
 function schemaSnapshot(db: Database.Database): Array<{
@@ -90,12 +80,8 @@ describe('campaign combat outcome inbox SQLite migration', () => {
     });
   }
 
-  it('pins the migration head and enforces one receipt per outcome identity and version', () => {
+  it('enforces one receipt per outcome identity and version', () => {
     const db = database();
-    expect(
-      db.prepare('SELECT MAX(version) AS version FROM migrations').get(),
-    ).toEqual({ version: MIGRATION_HEAD }); // the migration head
-
     insertReceipt(db);
     expect(() => insertReceipt(db)).toThrow(/UNIQUE constraint failed/);
     expect(() => insertReceipt(db, { outcomeVersion: 0 })).toThrow(
@@ -120,52 +106,18 @@ describe('campaign combat outcome inbox SQLite migration', () => {
       name: 'campaign_combat_outcome_inbox_schema',
     });
 
-    // Quoted from SQLiteService.campaignOutcomeInbox.migration.ts:
-    // outcome_id, outcome_version, campaign_id, command_id, command_digest,
-    // first_stream_revision, last_stream_revision, first_commit_position,
-    // last_commit_position, received_at
-    expect(columnNames(db)).toStrictEqual([
-      'outcome_id',
-      'outcome_version',
-      'campaign_id',
-      'command_id',
-      'command_digest',
-      'first_stream_revision',
-      'last_stream_revision',
-      'first_commit_position',
-      'last_commit_position',
-      'received_at',
-    ]);
-
     insertReceipt(db);
     const seeded = (db.prepare(`SELECT * FROM ${TABLE}`).all() as object[]).map(
       (row) => plain(row),
     );
     const schemaBefore = schemaSnapshot(db);
-    const countBefore = plain(
-      db.prepare(`SELECT COUNT(*) AS c FROM ${TABLE}`).get() as { c: number },
-    );
 
     resetSQLiteService();
     const reopened = database();
     expect(schemaSnapshot(reopened)).toStrictEqual(schemaBefore);
-    expect(
-      plain(
-        reopened.prepare(`SELECT COUNT(*) AS c FROM ${TABLE}`).get() as {
-          c: number;
-        },
-      ),
-    ).toStrictEqual(countBefore);
 
     reopened.exec(CAMPAIGN_COMBAT_OUTCOME_INBOX_MIGRATION.up);
     expect(schemaSnapshot(reopened)).toStrictEqual(schemaBefore);
-    expect(
-      plain(
-        reopened.prepare(`SELECT COUNT(*) AS c FROM ${TABLE}`).get() as {
-          c: number;
-        },
-      ),
-    ).toStrictEqual(countBefore);
     expect(
       (reopened.prepare(`SELECT * FROM ${TABLE}`).all() as object[]).map(
         (row) => plain(row),

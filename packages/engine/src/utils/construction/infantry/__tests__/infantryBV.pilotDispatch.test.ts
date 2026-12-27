@@ -3,12 +3,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { InfantryUnitHandler } from '@/services/units/handlers/InfantryUnitHandler';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 
 import { calculateInfantryBV, getInfantryPilotMultiplier } from '../infantryBV';
+import { handler, load, parser } from './infantryBlk.test-helpers';
 import { baseInput } from './infantryBV.test.helpers';
 
 describe('Infantry Pilot Multiplier', () => {
@@ -41,8 +40,6 @@ describe('Infantry Pilot Multiplier', () => {
   });
 });
 
-const parser = new BlkParserService();
-const handler = new InfantryUnitHandler();
 // Source tags from mm-data 50f7efef TW/IS Squads/Motorized Squad (Rifle).
 const source = (
   extra = '',
@@ -50,14 +47,6 @@ const source = (
 <Model>(Rifle)</Model><year>2025</year><type>IS Level 2</type>
 <motion_type>Motorized</motion_type><squad_size>7</squad_size><squadn>1</squadn>
 <Primary>InfantryAssaultRifle</Primary>${extra}`;
-function load(text: string) {
-  const parsed = parser.parse(text);
-  if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
-  const loaded = handler.parse(parsed.data.document);
-  if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
-  return loaded.data.unit;
-}
-
 describe('pinned infantry defensive structure (InfantryBVCalculator.java:65-80)', () => {
   it.each([
     ['', 1, 10.5],
@@ -92,9 +81,8 @@ describe('pinned infantry defensive structure (InfantryBVCalculator.java:65-80)'
           }).success,
       ).toBe(true);
       const result = calculateBattleValueForUnit(unit);
-      expect(result?.kind).toBe('infantry');
       if (result?.kind !== 'infantry')
-        throw new Error('Missing infantry dispatch');
+        throw new Error(`Missing infantry dispatch: ${result?.kind}`);
       // This motorized fixture has running TMM one; its DEST case adds 0.2.
       const defense = structure * (tags.includes('<dest>') ? 1.3 : 1.1);
       expect(result.breakdown.defensiveBV).toBeCloseTo(defense, 10);

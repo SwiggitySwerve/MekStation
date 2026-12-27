@@ -1,58 +1,18 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { guidedBattleCatalog } from '@/pages-modules/gameplay/guidedBattleCatalog';
 
-import type { IDemoClock, IDemoPlayback } from '../types';
+import type { IDemoPlayback } from '../types';
 
 import { DemoTransport } from '../DemoTransport';
 import { createDemoScenario } from '../scenario';
 import { DemoImpact } from '../types';
+import { demoPlayback, testClock } from './demoBoard.fixture';
 import { THREE_STEPS } from './useDemoPlayback.harness';
 
-interface IManualClock extends IDemoClock {
-  readonly set: (value: number) => void;
-}
-
-function manualClock(initial = 0): IManualClock {
-  let value = initial;
-  const listeners = new Set<() => void>();
-  return {
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    getSnapshot: () => value,
-    set: (next) => {
-      value = next;
-      listeners.forEach((listener) => listener());
-    },
-  };
-}
-
-function playback(overrides: Partial<IDemoPlayback> = {}): IDemoPlayback {
-  return {
-    clock: manualClock(),
-    index: 1,
-    playing: false,
-    speed: 1,
-    loop: false,
-    pauseAtStepEnd: false,
-    ended: false,
-    reducedMotion: false,
-    toggle: jest.fn(),
-    setLoop: jest.fn(),
-    setPauseAtStepEnd: jest.fn(),
-    setSpeed: jest.fn(),
-    playStep: jest.fn(),
-    seek: jest.fn(),
-    restart: jest.fn(),
-    ...overrides,
-  };
-}
-
 function renderTransport(overrides: Partial<IDemoPlayback> = {}) {
-  const value = playback(overrides);
+  const value = demoPlayback(overrides);
   const view = render(<DemoTransport steps={THREE_STEPS} playback={value} />);
   return { value, ...view };
 }
@@ -103,7 +63,7 @@ describe('DemoTransport', () => {
       render(
         <DemoTransport
           steps={steps}
-          playback={playback({ index: shot + offset })}
+          playback={demoPlayback({ index: shot + offset })}
         />,
       );
       const button = screen.getByRole('button', { name });
@@ -133,7 +93,7 @@ describe('DemoTransport', () => {
     rerender(
       <DemoTransport
         steps={THREE_STEPS}
-        playback={playback({ index: 2, ended: true })}
+        playback={demoPlayback({ index: 2, ended: true })}
       />,
     );
     expect(
@@ -174,7 +134,7 @@ describe('DemoTransport', () => {
     rerender(
       <DemoTransport
         steps={THREE_STEPS}
-        playback={playback({ pauseAtStepEnd: true })}
+        playback={demoPlayback({ pauseAtStepEnd: true })}
       />,
     );
     expect(
@@ -183,24 +143,24 @@ describe('DemoTransport', () => {
   });
 
   it('labels per-step progress and a finished step', () => {
-    const clock = manualClock(0.25);
+    const clock = testClock(0.25);
     renderTransport({ clock });
     const status = screen.getByTestId('demo-step-progress');
     expect(status).toHaveTextContent('Step 2 of 3');
     expect(status).toHaveTextContent('25% of step');
-    act(() => clock.set(1));
+    clock.set(1);
     expect(status).toHaveTextContent('Step complete');
     expect(status).not.toHaveTextContent('100%');
   });
 
   it('scrubs within the step and follows the clock', () => {
-    const clock = manualClock(0.25);
+    const clock = testClock(0.25);
     const { value } = renderTransport({ clock });
     const slider = screen.getByRole('slider', { name: 'Step Progress' });
     expect(slider).toHaveValue('250');
     expect(slider).toHaveAttribute('aria-valuetext', 'Step 2 of 3, 25%');
 
-    act(() => clock.set(0.5));
+    clock.set(0.5);
     expect(slider).toHaveValue('500');
 
     fireEvent.change(slider, { target: { value: '750' } });
@@ -235,7 +195,7 @@ describe('DemoTransport', () => {
   });
 
   it('keeps three transport actions on a phone and moves the rest behind options', () => {
-    const value = playback();
+    const value = demoPlayback();
     const onOptions = jest.fn();
     const onUnits = jest.fn();
     render(

@@ -1,11 +1,3 @@
-/**
- * QuickGameSetupScenarioConfig — selection and generation tests
- *
- * Per `polish-wave-6.2-gaps` (gaps #4 + #6): the Scenario Type and AI Tier
- * Selects update `useQuickGameStore.scenarioConfig`; generation tests exercise
- * the real store action, scenario generator and opposing pilot construction.
- */
-
 import {
   act,
   cleanup,

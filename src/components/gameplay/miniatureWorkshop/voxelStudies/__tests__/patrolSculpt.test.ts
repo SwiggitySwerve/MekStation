@@ -4,14 +4,13 @@
  * steps in. Limbs stay at least three voxels thick and break at strong
  * joints, ivory stays on the cockpit, bulk follows tonnage, and no two
  * frames share a silhouette. Measured on the voxel grid, not on names.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartGroup,
   MechPartMaterial,
   type IMechPart,
 } from '../../../tabletop/mechKitParts';
-import { bounds } from '../geometry.test-helpers';
+import { bounds, getBox as box } from '../geometry.test-helpers';
 import { griffinStudy } from '../griffin';
 import { phoenixHawkStudy } from '../phoenixHawk';
 import { shadowHawkStudy } from '../shadowHawk';
@@ -138,9 +137,6 @@ const frames = [
   ['griffin', griffinStudy(false)],
   ['wolverine', wolverineStudy(false)],
 ] as const;
-
-const box = (parts: readonly IMechPart[], id: string) =>
-  bounds(parts.find((p) => p.id === id)!);
 
 /** Segments that carry a limb; plates and kneecaps are excluded. */
 const LIMB = [

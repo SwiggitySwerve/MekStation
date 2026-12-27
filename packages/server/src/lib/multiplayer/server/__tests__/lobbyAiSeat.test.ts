@@ -19,7 +19,6 @@ import {
 import { TerrainPreset } from '@/types/encounter';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats, type TeamLayout } from '@/types/multiplayer/Lobby';
-import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
@@ -35,6 +34,7 @@ import {
 } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { fakeTimeouts } from './coopUnitControl.test-helpers';
+import { nextRecoveryTurnStep } from './interactiveRecoveryTurn.test-helpers';
 
 const MATCH = 'lobby-ai-seat';
 let dir: string;
@@ -96,7 +96,7 @@ async function send(
   playerId = 'host',
 ): Promise<readonly IServerMessage[]> {
   nextIntent += 1;
-  const messages = await host!.handleIntent(
+  return host!.handleIntent(
     {
       kind: 'Intent',
       matchId: MATCH,
@@ -108,7 +108,6 @@ async function send(
     `${playerId}-connection`,
     playerId,
   );
-  return messages;
 }
 
 async function accept(
@@ -124,17 +123,13 @@ async function playFirstTurn(ownUnits: readonly string[]): Promise<void> {
   for (let step = 0; step < 60; step += 1) {
     const session = host!.getSessionForTests();
     if (session.currentState.turn >= 2) return;
+    // Without sequenced turns the step below would pass over a waiting unit.
+    expect(session.currentState.sequencedTurns).toBe(true);
     const winner = pendingInitiativeWinner(session);
-    const unitId = getActivePhaseUnitId(session);
-    if (winner !== null) {
-      await accept({ kind: 'AdvancePhase', firstMover: winner });
-    } else if (unitId !== null) {
-      // Any other unit still waiting here is a computer seat not playing.
-      expect(ownUnits).toContain(unitId);
-      await accept({ kind: 'Pass', unitId });
-    } else {
-      await accept({ kind: 'AdvancePhase' });
-    }
+    const { intent } = nextRecoveryTurnStep(session, winner ?? undefined);
+    // Any other unit still waiting here is a computer seat not playing.
+    if (intent.kind === 'Pass') expect(ownUnits).toContain(intent.unitId);
+    await accept(intent);
   }
   throw new Error('the first turn never ended');
 }

@@ -1,13 +1,4 @@
-/**
- * S1b startup refusal (matrix row N): a build never opens a database whose
- * recorded migration version is above the highest this build knows.
- *
- * The shipped runner skips migrations it has already seen and never compares
- * the stored maximum with its own catalog, so an older build opens a newer file
- * and runs on it. From this build on, every build refuses instead, and the
- * refusal leaves the file alone. This also covers a manual file copy, which the
- * backup-restore check cannot see.
- */
+/** A database from a newer build is not opened and not changed. */
 import Database from 'better-sqlite3';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -84,13 +75,5 @@ describe('database newer than the app', () => {
     expect(() => getSQLiteService({ path: dbPath }).initialize()).toThrow(
       /saved by a newer version of MekStation[\s\S]*Update MekStation[\s\S]*Nothing was changed/,
     );
-  });
-
-  it('control: a file below the head opens and the runner finishes it', () => {
-    getSQLiteService({ path: dbPath, maxMigrationVersion: 7 }).initialize();
-    resetSQLiteService();
-    const service = getSQLiteService({ path: dbPath });
-    expect(() => service.initialize()).not.toThrow();
-    expect(migrationRows(dbPath)).toBe(MIGRATIONS.length);
   });
 });

@@ -54,6 +54,18 @@ type Client = {
   storageKey: string;
   identity: Identity;
 };
+/** The fixture's per-role vault password, derived from its run seed. */
+export function fixturePassword(role: Client['role'], seed: string): string {
+  return `GM2P-${role}-${seed.slice(0, 16)}!`;
+}
+export function clientByRole(
+  fixture: { readonly clients: readonly Client[] },
+  role: Client['role'],
+): Client {
+  const found = fixture.clients.find((client) => client.role === role);
+  if (!found) throw new Error(`fixture client missing for ${role}`);
+  return found;
+}
 export async function createGmTwoPlayerCampaignFixture({
   browser,
   request,
@@ -104,7 +116,7 @@ export async function createGmTwoPlayerCampaignFixture({
   };
   try {
     for (const role of ROLES) {
-      const password = `GM2P-${role}-${seed.slice(0, 16)}!`;
+      const password = fixturePassword(role, seed);
       const seeded = await postJson<{
         id: string;
         displayName: string;

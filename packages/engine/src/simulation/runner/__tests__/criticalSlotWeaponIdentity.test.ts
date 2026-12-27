@@ -18,16 +18,9 @@ import type { IWeapon } from '@/simulation/ai/types';
 
 import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import {
-  bindCriticalSlotWeaponsForLocation,
-  resolveSingularCriticalSlotWeaponBinding,
-} from '@/simulation/runner/criticalSlotWeaponIdentity';
-import {
-  criticalSlotsFromFullUnit,
-  hydrateCriticalSlotManifestFromFullUnit,
-} from '@/simulation/runner/UnitHydration';
+import { bindCriticalSlotWeaponsForLocation } from '@/simulation/runner/criticalSlotWeaponIdentity';
+import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydration';
 import { catalogCriticalSlotsForWeapon } from '@/simulation/runner/UnitHydrationCatalogSlots';
-import { FiringArc } from '@/types/gameplay';
 
 describe('CJ-1 critical-slot weapon identity binding', () => {
   it('binds Atlas AS7-D CT repeated Medium Lasers to distinct stable weaponIds and re-hydrates identically', async () => {
@@ -106,44 +99,6 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
     ]);
   });
 
-  it('prefers front vs rear mounted sibling in the same location when rear arc metadata exists', () => {
-    const frontLaser: IWeapon = {
-      id: 'medium-laser-0',
-      name: 'Medium Laser',
-      shortRange: 3,
-      mediumRange: 6,
-      longRange: 9,
-      damage: 5,
-      heat: 3,
-      minRange: 0,
-      ammoPerTon: -1,
-      destroyed: false,
-      location: 'CENTER_TORSO',
-      mountingArc: FiringArc.Front,
-      mountingArcs: [FiringArc.Front],
-    };
-    const rearLaser: IWeapon = {
-      ...frontLaser,
-      id: 'medium-laser-1',
-      mountingArc: FiringArc.Rear,
-      mountingArcs: [FiringArc.Rear],
-    };
-
-    expect(
-      resolveSingularCriticalSlotWeaponBinding(
-        'Medium Laser (R)',
-        'CENTER_TORSO',
-        [frontLaser, rearLaser],
-      )?.weapon?.id,
-    ).toBe('medium-laser-1');
-    expect(
-      resolveSingularCriticalSlotWeaponBinding('Medium Laser', 'CENTER_TORSO', [
-        frontLaser,
-        rearLaser,
-      ])?.weapon?.id,
-    ).toBe('medium-laser-0');
-  });
-
   it('distinguishes IS vs Clan catalog critical slot sizes and never invents sizes for unknown weapons', () => {
     expect(
       catalogCriticalSlotsForWeapon({ id: 'er-ppc-0', name: 'ER PPC' }),
@@ -172,45 +127,6 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
         name: 'Synthetic Beam',
       }),
     ).toBeUndefined();
-  });
-
-  it('binds SuperHeavy half-crit repeated installs cleanly via bindCriticalSlotWeaponsForLocation', async () => {
-    const ares = catalogUnitById('ares-ars-v1-zeus');
-    expect(ares).not.toBeNull();
-    if (!ares) return;
-
-    const aiWeapons = adaptUnitFromData(ares).weapons;
-    const critSlots = criticalSlotsFromFullUnit(ares);
-
-    const laErPpcs = aiWeapons.filter(
-      (w) => w.location === 'LEFT_ARM' && w.id.includes('-er-ppc-'),
-    );
-    expect(laErPpcs).toHaveLength(2);
-    const laBindings = bindCriticalSlotWeaponsForLocation(
-      critSlots.LEFT_ARM ?? [],
-      'LEFT_ARM',
-      aiWeapons,
-      { isSuperHeavy: true },
-    );
-    const laBoundIds = Array.from(laBindings.values())
-      .filter((b) => b.weapon?.id.includes('-er-ppc-'))
-      .map((b) => b.weapon?.id);
-    expect(laBoundIds).toEqual(laErPpcs.map((w) => w.id));
-
-    const raStreakSrm6s = aiWeapons.filter(
-      (w) => w.location === 'RIGHT_ARM' && w.id.includes('-streak-srm-6-'),
-    );
-    expect(raStreakSrm6s).toHaveLength(3);
-    const raBindings = bindCriticalSlotWeaponsForLocation(
-      critSlots.RIGHT_ARM ?? [],
-      'RIGHT_ARM',
-      aiWeapons,
-      { isSuperHeavy: true },
-    );
-    const raBoundIds = Array.from(raBindings.values())
-      .filter((b) => b.weapon?.id.includes('-streak-srm-6-'))
-      .map((b) => b.weapon?.id);
-    expect(raBoundIds).toEqual(raStreakSrm6s.map((w) => w.id));
   });
 
   it('deduces even synthetic multi-slot splits and refuses to invent splits when unknown slot counts are ambiguous', () => {

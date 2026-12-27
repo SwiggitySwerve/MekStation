@@ -1,25 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { InfantryUnitHandler } from '@/services/units/handlers/InfantryUnitHandler';
-import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
-const parser = new BlkParserService(),
-  handler = new InfantryUnitHandler();
-function calculate(text: string, gunnery = 4, piloting = 5) {
-  const parsed = parser.parse(text);
-  if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
-  const loaded = handler.parse(parsed.data.document);
-  if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
-  const result = calculateBattleValueForUnit(loaded.data.unit, {
-    gunnery,
-    piloting,
-  });
-  if (result?.kind !== 'infantry') throw new Error('Missing infantry dispatch');
-  if (gunnery === 4 && piloting === 5)
-    expect(handler.calculateBV(loaded.data.unit)).toBe(result.breakdown.final);
-  return result.breakdown;
-}
+import { calculate } from './infantryBlk.test-helpers';
+
 const source = (tags = '', motion = 'Leg') =>
   `<UnitType>Infantry</UnitType><Name>Foot Platoon</Name><year>2025</year><type>IS Level 2</type><motion_type>${motion}</motion_type><squad_size>7</squad_size><squadn>4</squadn><Primary>InfantryAssaultRifle</Primary>${tags}`;
 it.each([

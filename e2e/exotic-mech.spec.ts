@@ -32,17 +32,17 @@ async function waitForHydration(page: Page): Promise<void> {
   await page.waitForTimeout(500);
 }
 
+test.beforeEach(async ({ page }) => {
+  await page.goto('/customizer');
+  await waitForHydration(page);
+  await waitForTabManagerStoreReady(page);
+});
+
 // =============================================================================
 // QuadMech Tests
 // =============================================================================
 
 test.describe('QuadMech Customizer @customizer @exotic @quad', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-  });
-
   test('can create QuadMech unit', async ({ page }) => {
     const unitId = await createQuadMech(page, {
       name: 'Test Quad',
@@ -80,12 +80,6 @@ test.describe('QuadMech Customizer @customizer @exotic @quad', () => {
 // =============================================================================
 
 test.describe('LAM Customizer @customizer @exotic @lam', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-  });
-
   test('can create LAM unit', async ({ page }) => {
     const unitId = await createLAM(page, {
       name: 'Test LAM',
@@ -140,12 +134,6 @@ test.describe('LAM Customizer @customizer @exotic @lam', () => {
 // =============================================================================
 
 test.describe('Tripod Mech Customizer @customizer @exotic @tripod', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-  });
-
   test('can create Tripod mech unit', async ({ page }) => {
     const unitId = await createTripodMech(page, {
       name: 'Test Tripod',
@@ -183,12 +171,6 @@ test.describe('Tripod Mech Customizer @customizer @exotic @tripod', () => {
 // =============================================================================
 
 test.describe('Exotic Mech Configuration Switching @customizer @exotic', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
-  });
-
   test('multiple exotic mechs can coexist', async ({ page }) => {
     // Create one of each type
     const quadId = await createQuadMech(page, { name: 'Quad A', tonnage: 60 });

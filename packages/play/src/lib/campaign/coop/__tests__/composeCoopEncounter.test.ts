@@ -2,32 +2,19 @@
  * Tests for `composeCoopEncounter` — two-force composition (CO2,
  * tasks 2.4, 3.4).
  *
- * Covers: a co-op encounter contains both rosters on the shared side; a
- * zero-`deploy` launch is blocked with no encounter created; a mixed
- * deploy/HQ launch composes correctly; ownership validation rejects a
- * cross-player unit.
+ * Covers: both deploying rosters join the shared side, each seat tagged with
+ * its player; a unit two deployers share is refused, a repeat from a
+ * non-deploying player is ignored; empty and duplicate-player lists refused.
  */
 
-import type { IForce } from '@/types/campaign/Force';
 import type { IEncounter } from '@/types/encounter';
 
-import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 
 import { composeCoopEncounter } from '../composeCoopEncounter';
+import { makeForce } from './coopForce.test-helpers';
 
-function makeForce(id: string, unitIds: string[]): IForce {
-  return {
-    id,
-    name: `Force ${id}`,
-    subForceIds: [],
-    unitIds,
-    forceType: ForceRole.STANDARD,
-    formationLevel: FormationLevel.LANCE,
-    createdAt: '2026-05-19T00:00:00.000Z',
-    updatedAt: '2026-05-19T00:00:00.000Z',
-  };
-}
+const AT = '2026-05-19T00:00:00.000Z';
 
 const BASE_ENCOUNTER: IEncounter = {
   id: 'enc-coop-1',
@@ -61,13 +48,13 @@ describe('composeCoopEncounter - the same unit twice', () => {
       {
         playerId: 'host',
         role: 'host',
-        force: makeForce('force-a', ['mech-1', 'mech-2']),
+        force: makeForce('force-a', ['mech-1', 'mech-2'], AT),
         participation: 'deploy',
       },
       {
         playerId: 'guest',
         role: 'guest',
-        force: makeForce('force-b', ['mech-2', 'mech-3']),
+        force: makeForce('force-b', ['mech-2', 'mech-3'], AT),
         participation: 'deploy',
       },
     ]);
@@ -84,13 +71,13 @@ describe('composeCoopEncounter - the same unit twice', () => {
       {
         playerId: 'host',
         role: 'host',
-        force: makeForce('force-a', ['mech-1', 'mech-2']),
+        force: makeForce('force-a', ['mech-1', 'mech-2'], AT),
         participation: 'deploy',
       },
       {
         playerId: 'guest',
         role: 'guest',
-        force: makeForce('force-a', ['mech-1', 'mech-2']),
+        force: makeForce('force-a', ['mech-1', 'mech-2'], AT),
         participation: 'command-hq',
       },
     ]);
@@ -105,13 +92,13 @@ describe('composeCoopEncounter — both forces deploying', () => {
       {
         playerId: 'host',
         role: 'host',
-        force: makeForce('force-host', ['u-h1', 'u-h2']),
+        force: makeForce('force-host', ['u-h1', 'u-h2'], AT),
         participation: 'deploy',
       },
       {
         playerId: 'guest',
         role: 'guest',
-        force: makeForce('force-guest', ['u-g1']),
+        force: makeForce('force-guest', ['u-g1'], AT),
         participation: 'deploy',
       },
     ]);
@@ -127,13 +114,13 @@ describe('composeCoopEncounter — both forces deploying', () => {
       {
         playerId: 'host',
         role: 'host',
-        force: makeForce('force-host', ['u-h1']),
+        force: makeForce('force-host', ['u-h1'], AT),
         participation: 'deploy',
       },
       {
         playerId: 'guest',
         role: 'guest',
-        force: makeForce('force-guest', ['u-g1']),
+        force: makeForce('force-guest', ['u-g1'], AT),
         participation: 'deploy',
       },
     ]);
@@ -161,13 +148,13 @@ describe('composeCoopEncounter — participation choice', () => {
       {
         playerId: 'host',
         role: 'host',
-        force: makeForce('f1', ['u1']),
+        force: makeForce('f1', ['u1'], AT),
         participation: 'deploy',
       },
       {
         playerId: 'host',
         role: 'guest',
-        force: makeForce('f2', ['u2']),
+        force: makeForce('f2', ['u2'], AT),
         participation: 'deploy',
       },
     ]);

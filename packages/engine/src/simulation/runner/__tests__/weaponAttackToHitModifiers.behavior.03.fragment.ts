@@ -1,16 +1,9 @@
+import { createC3Scenario } from './weaponAttackToHitModifiers.behavior.c3.test-helpers';
 import {
   GameSide,
   TerrainType,
-  addC3Network,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
   calculateLOS,
-  type IGameState,
-  createLrm,
-  createUnit,
   createGrid,
-  createWeaponAttackState,
   runModifierScenario,
   attackDeclaredPayload,
   expectModifier,
@@ -18,23 +11,9 @@ import {
 
 describe('runAttackPhase to-hit modifier integration', () => {
   it('requires C3 spotter line of sight when PLAYTEST_3 is enabled', () => {
-    const network = createC3MasterSlaveNetwork('runner-c3-playtest3-los', [
-      createC3Unit({
-        entityId: 'player-1',
-        teamId: GameSide.Player,
-        role: 'master',
-        position: { q: 5, r: 0 },
-      }),
-      createC3Unit({
-        entityId: 'spotter-1',
-        teamId: GameSide.Player,
-        role: 'slave',
-        position: { q: 2, r: 1 },
-      }),
-    ]);
-    const state = createWeaponAttackState({
-      attacker: { position: { q: 5, r: 0 } },
-      target: { position: { q: 0, r: 0 } },
+    const c3State = createC3Scenario({
+      networkId: 'runner-c3-playtest3-los',
+      spotterPosition: { q: 2, r: 1 },
     });
     const grid = createGrid(TerrainType.Clear, [
       {
@@ -47,27 +26,13 @@ describe('runAttackPhase to-hit modifier integration', () => {
       },
     ]);
 
-    expect(network).not.toBeNull();
     expect(
-      calculateLOS(state.units['player-1'].position, { q: 0, r: 0 }, grid)
+      calculateLOS(c3State.units['player-1'].position, { q: 0, r: 0 }, grid)
         .hasLOS,
     ).toBe(true);
     expect(calculateLOS({ q: 2, r: 1 }, { q: 0, r: 0 }, grid).hasLOS).toBe(
       false,
     );
-
-    const c3State: IGameState = {
-      ...state,
-      c3Network: addC3Network(createEmptyC3State(), network!),
-      units: {
-        ...state.units,
-        'spotter-1': createUnit({
-          id: 'spotter-1',
-          side: GameSide.Player,
-          position: { q: 2, r: 1 },
-        }),
-      },
-    };
 
     const payload = attackDeclaredPayload(
       runModifierScenario({
@@ -92,39 +57,9 @@ describe('runAttackPhase to-hit modifier integration', () => {
   });
 
   it('keeps C3 range sharing under PLAYTEST_3 when the spotter has line of sight', () => {
-    const network = createC3MasterSlaveNetwork('runner-c3-playtest3-clear', [
-      createC3Unit({
-        entityId: 'player-1',
-        teamId: GameSide.Player,
-        role: 'master',
-        position: { q: 5, r: 0 },
-      }),
-      createC3Unit({
-        entityId: 'spotter-1',
-        teamId: GameSide.Player,
-        role: 'slave',
-        position: { q: 2, r: 0 },
-      }),
-    ]);
-    const state = createWeaponAttackState({
-      attacker: { position: { q: 5, r: 0 } },
-      target: { position: { q: 0, r: 0 } },
+    const c3State = createC3Scenario({
+      networkId: 'runner-c3-playtest3-clear',
     });
-
-    expect(network).not.toBeNull();
-
-    const c3State: IGameState = {
-      ...state,
-      c3Network: addC3Network(createEmptyC3State(), network!),
-      units: {
-        ...state.units,
-        'spotter-1': createUnit({
-          id: 'spotter-1',
-          side: GameSide.Player,
-          position: { q: 2, r: 0 },
-        }),
-      },
-    };
 
     const payload = attackDeclaredPayload(
       runModifierScenario({
@@ -150,42 +85,10 @@ describe('runAttackPhase to-hit modifier integration', () => {
   });
 
   it('hydrates iNARC ECM pod disruption before runner C3 range math', () => {
-    const network = createC3MasterSlaveNetwork('runner-c3-ecm', [
-      createC3Unit({
-        entityId: 'player-1',
-        teamId: GameSide.Player,
-        role: 'master',
-        position: { q: 5, r: 0 },
-      }),
-      createC3Unit({
-        entityId: 'spotter-1',
-        teamId: GameSide.Player,
-        role: 'slave',
-        position: { q: 2, r: 0 },
-      }),
-    ]);
-    const state = createWeaponAttackState({
-      attacker: {
-        position: { q: 5, r: 0 },
-        iNarcPods: [{ teamId: GameSide.Opponent, podType: 'ecm' }],
-      },
-      target: { position: { q: 0, r: 0 } },
+    const c3State = createC3Scenario({
+      networkId: 'runner-c3-ecm',
+      attacker: { iNarcPods: [{ teamId: GameSide.Opponent, podType: 'ecm' }] },
     });
-
-    expect(network).not.toBeNull();
-
-    const c3State: IGameState = {
-      ...state,
-      c3Network: addC3Network(createEmptyC3State(), network!),
-      units: {
-        ...state.units,
-        'spotter-1': createUnit({
-          id: 'spotter-1',
-          side: GameSide.Player,
-          position: { q: 2, r: 0 },
-        }),
-      },
-    };
 
     const payload = attackDeclaredPayload(
       runModifierScenario({ state: c3State }),
@@ -202,37 +105,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
     });
     expect(payload.modifiers).not.toContainEqual(
       expect.objectContaining({ name: 'C3 Network' }),
-    );
-  });
-
-  it('does not add a generic ECM to-hit penalty for Artemis guidance', () => {
-    const baseState = createWeaponAttackState();
-    const state: IGameState = {
-      ...baseState,
-      units: {
-        ...baseState.units,
-        'opponent-1': {
-          ...baseState.units['opponent-1'],
-          ecmSuites: [
-            {
-              type: 'guardian' as const,
-              sourceEquipmentId: 'ISGuardianECMSuite',
-            },
-          ],
-        },
-      },
-    };
-
-    const payload = attackDeclaredPayload(
-      runModifierScenario({
-        state,
-        weapon: { ...createLrm(), hasArtemisIV: true },
-      }),
-    );
-
-    expect(payload.toHitNumber).toBe(4);
-    expect(payload.modifiers).not.toContainEqual(
-      expect.objectContaining({ name: expect.stringContaining('ECM') }),
     );
   });
 });

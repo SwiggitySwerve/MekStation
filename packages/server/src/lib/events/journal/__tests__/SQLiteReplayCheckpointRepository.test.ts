@@ -42,7 +42,6 @@ const LONE_SURROGATE_JSON = '"' + '\\ud800' + '"';
 const stateAt = (revision: number) => {
   const state = { applied: revision };
   return {
-    state,
     stateJson: JSON.stringify(state),
     stateDigest: digestReplayCheckpointState(state),
   };

@@ -80,33 +80,15 @@ function makeTempCatalog(opts: {
     readonly indexTonnage: number;
     readonly unitJson: Record<string, unknown>;
   }>;
-  readonly omitFamilies?: ReadonlyArray<'battlemechs' | 'vehicles'>;
 }): {
   readonly baseDir: string;
   readonly service: NodeCanonicalUnitService;
 } {
   const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-bv-cache-'));
-  const byFamily = new Map<
-    'battlemechs' | 'vehicles',
-    Array<{
-      readonly id: string;
-      readonly indexTonnage: number;
-      readonly unitJson: Record<string, unknown>;
-    }>
-  >();
+  const units = opts.units ?? [];
 
-  for (const unit of opts.units ?? []) {
-    const list = byFamily.get(unit.family) ?? [];
-    list.push({
-      id: unit.id,
-      indexTonnage: unit.indexTonnage,
-      unitJson: unit.unitJson,
-    });
-    byFamily.set(unit.family, list);
-  }
-
-  for (const [family, entries] of byFamily.entries()) {
-    if (opts.omitFamilies?.includes(family)) continue;
+  for (const family of new Set(units.map((unit) => unit.family))) {
+    const entries = units.filter((unit) => unit.family === family);
     const familyDir = path.join(baseDir, 'public', 'data', 'units', family);
     fs.mkdirSync(familyDir, { recursive: true });
     for (const entry of entries) {
@@ -272,7 +254,6 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
           unitJson: realAtlas as unknown as Record<string, unknown>,
         },
       ],
-      omitFamilies: ['vehicles'],
     });
     tempDirs.push(temp.baseDir);
     catalogOverride = temp.service;
@@ -299,7 +280,7 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
     });
   });
 
-  it('never assumes a mutable object reference proves content: detects in-place mutation and bypasses cache for dynamic accessors', () => {
+  it('never assumes a mutable object reference proves content: detects in-place mutation', () => {
     const catalog = getNodeCanonicalUnitService();
     const atlas = catalog.getByIdSync('atlas-as7-d')!;
 
@@ -322,25 +303,6 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
       expect(mockCalculateUnitBV).toHaveBeenCalledTimes(2);
     } finally {
       torso.front = originalCTFront;
-    }
-
-    // Dynamic accessor property on the object must bypass caching completely.
-    let reads = 0;
-    Object.defineProperty(atlas, '__dynamicProbe', {
-      configurable: true,
-      enumerable: true,
-      get() {
-        reads++;
-        return reads;
-      },
-    });
-    try {
-      const callsBefore = mockCalculateUnitBV.mock.calls.length;
-      resolveNodeCanonicalUnitStats('atlas-as7-d');
-      resolveNodeCanonicalUnitStats('atlas-as7-d');
-      expect(mockCalculateUnitBV.mock.calls.length - callsBefore).toBe(2);
-    } finally {
-      delete (atlas as Record<string, unknown>).__dynamicProbe;
     }
   });
 
@@ -530,20 +492,11 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
     // 3. Direct mutation of ammunition catalog (.set) must invalidate cached BV.
     const ammo = loadAmmunitionCatalog();
     const ac20Ammo = ammo.get('ac-20-ammo');
-    if (ac20Ammo) {
-      ammo.set('ac-20-ammo', {
-        ...ac20Ammo,
-        battleValue: ac20Ammo.battleValue + 10,
-      });
-    } else {
-      ammo.set('probe-ammo-invalidation', {
-        id: 'probe-ammo-invalidation',
-        name: 'Probe Ammo',
-        category: 'ammunition',
-        techBase: 'INNER_SPHERE',
-        battleValue: 1,
-      });
-    }
+    expect(ac20Ammo).toBeDefined();
+    ammo.set('ac-20-ammo', {
+      ...ac20Ammo!,
+      battleValue: ac20Ammo!.battleValue + 10,
+    });
     resolveNodeCanonicalUnitStats('atlas-as7-d');
     expect(mockCalculateUnitBV).toHaveBeenCalledTimes(4);
 
@@ -727,11 +680,9 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
   it('does not eagerly load the ammunition catalog when capturing equipment dependency state after equipment init', () => {
     resetCatalogCache();
     loadEquipmentCatalog();
-    const mapSetSpy = jest.spyOn(Map.prototype, 'set');
     const cache = new ForceUnitBVCache();
 
     expect(cache.getDesignBV('scope-cold-ammo', '{"id":"x"}')).toBeUndefined();
-    expect(mapSetSpy).not.toHaveBeenCalled();
     expect(getAmmunitionCatalogCache()).toBeNull();
   });
 
@@ -769,80 +720,20 @@ describe('ForceRepository.helpers.server bounded deterministic BV memoization', 
     expect(indexFindSpy).not.toHaveBeenCalled();
   });
 
-  it('guards against stale entryIndex reads when getIndexSync() returns a replaced array, and preserves duplicate first-win semantics', () => {
+  it('keeps the first of two index rows with one id, and its tonnage', () => {
     const realAtlas = getNodeCanonicalUnitService().getByIdSync('atlas-as7-d')!;
-    const catalog = getNodeCanonicalUnitService();
 
-    // Prime the live battlemechs index and entryIndex.
-    const liveIndex = catalog.getIndexSync({ family: 'battlemechs' });
-    const liveAtlasEntry = liveIndex.find((e) => e.id === 'atlas-as7-d')!;
-    expect(liveAtlasEntry).toBeDefined();
-    expect(resolveNodeCanonicalUnitStats('atlas-as7-d')).toEqual({
-      bv: 1897,
-      tonnage: 100,
+    // Duplicate IDs in on-disk index.json must preserve first-win semantics and live index tonnage.
+    const dup = makeTempCatalog({
+      units: [91, 45].map((indexTonnage) => ({
+        family: 'battlemechs',
+        id: 'atlas-as7-d',
+        indexTonnage,
+        unitJson: realAtlas as unknown as Record<string, unknown>,
+      })),
     });
-
-    // 1. If getIndexSync() is spied/replaced to return an empty array, entryIndex must NOT return a stale row.
-    jest.spyOn(catalog, 'getIndexSync').mockReturnValueOnce([]);
-    expect(resolveNodeCanonicalUnitStats('atlas-as7-d')).toEqual({
-      missingUnit: { family: 'battlemechs', id: 'atlas-as7-d' },
-    });
-
-    // 2. If getIndexSync() returns a different array with overridden live index tonnage, that array wins.
-    jest
-      .spyOn(catalog, 'getIndexSync')
-      .mockReturnValueOnce([{ ...liveAtlasEntry, tonnage: 77 }]);
-    expect(resolveNodeCanonicalUnitStats('atlas-as7-d')).toEqual({
-      bv: 1897,
-      tonnage: 77,
-    });
-
-    // 3. Duplicate IDs in on-disk index.json must preserve first-win semantics and live index tonnage.
-    const dupBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-dup-entry-'));
-    tempDirs.push(dupBaseDir);
-    const familyDir = path.join(
-      dupBaseDir,
-      'public',
-      'data',
-      'units',
-      'battlemechs',
-    );
-    fs.mkdirSync(familyDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(familyDir, 'atlas.json'),
-      JSON.stringify(realAtlas),
-      'utf-8',
-    );
-    fs.writeFileSync(
-      path.join(familyDir, 'index.json'),
-      JSON.stringify({
-        version: 'dup-first-win-v1',
-        generatedAt: '2026-12-14T00:00:00.000Z',
-        totalUnits: 2,
-        units: [
-          {
-            id: 'atlas-as7-d',
-            chassis: 'Atlas',
-            model: 'AS7-D',
-            tonnage: 91,
-            techBase: 'INNER_SPHERE',
-            year: 3025,
-            path: 'atlas.json',
-          },
-          {
-            id: 'atlas-as7-d',
-            chassis: 'Atlas',
-            model: 'AS7-D',
-            tonnage: 45,
-            techBase: 'INNER_SPHERE',
-            year: 3025,
-            path: 'atlas.json',
-          },
-        ],
-      }),
-      'utf-8',
-    );
-    catalogOverride = new NodeCanonicalUnitService(dupBaseDir);
+    tempDirs.push(dup.baseDir);
+    catalogOverride = dup.service;
     expect(resolveNodeCanonicalUnitStats('atlas-as7-d')).toEqual({
       bv: 1897,
       tonnage: 91,

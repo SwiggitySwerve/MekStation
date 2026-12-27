@@ -1,4 +1,3 @@
-import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
@@ -6,7 +5,6 @@ import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   clearAllVehicleStores,
   createAndRegisterVehicle,
-  duplicateVehicle,
   hydrateOrCreateVehicle,
 } from '../vehicleStoreRegistry';
 
@@ -65,41 +63,6 @@ it('saves and reopens assigned zero independently of secondary installation', ()
     turret,
     secondaryTurret: null,
   });
-});
-
-it('duplicates independent turret context and mounted identities without sharing mutable records', () => {
-  const source = createAndRegisterVehicle(options);
-  source.getState().setTurretType(TurretType.SINGLE);
-  source.getState().setHasSecondaryTurret(true);
-  source.setState({
-    equipment: [
-      {
-        id: 'primary-ac',
-        equipmentId: 'ac-5',
-        name: 'AC/5',
-        location: VehicleLocation.TURRET,
-        isTurretMounted: true,
-        isRearMounted: false,
-        isSponsonMounted: false,
-      },
-    ],
-  });
-  source.setState(options);
-  const copiedStore = duplicateVehicle(options.id);
-  if (!copiedStore) throw new Error('source store was not registered');
-  const copy = copiedStore.getState();
-  expect(copy).toMatchObject({
-    isOmni: true,
-    baseChassisTurretWeight: 0.5,
-    baseChassisSecondaryTurretWeight: 0,
-    turret,
-    secondaryTurret: turret,
-    equipment: source.getState().equipment,
-  });
-  expect(copy.id).not.toBe(options.id);
-  expect(copy.secondaryTurret).not.toBe(source.getState().secondaryTurret);
-  expect(copy.equipment).not.toBe(source.getState().equipment);
-  expect(copy.equipment[0]).not.toBe(source.getState().equipment[0]);
 });
 
 it('does not reinterpret legacy saved capacity as an assigned Omni allowance', () => {

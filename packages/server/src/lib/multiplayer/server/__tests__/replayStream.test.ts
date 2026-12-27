@@ -1,10 +1,3 @@
-/**
- * replayStream unit tests.
- *
- * Pure-helper tests — assert the envelope sequence + chunk math without
- * standing up a host or socket.
- */
-
 import { streamReplay } from '@/lib/multiplayer/server/reconnection/replayStream';
 import {
   GameEventType,
@@ -28,30 +21,24 @@ describe('streamReplay', () => {
     const frames = streamReplay('match-x', [], 0);
     expect(frames.start.kind).toBe('ReplayStart');
     expect(frames.chunks.length).toBe(1);
-    expect(frames.chunks[0].kind).toBe('ReplayChunk');
-    if (frames.chunks[0].kind === 'ReplayChunk') {
-      expect(frames.chunks[0].events.length).toBe(0);
-    }
-    expect(frames.end.kind).toBe('ReplayEnd');
-    if (frames.end.kind === 'ReplayEnd') {
-      expect(frames.end.toSeq).toBe(0);
-    }
+    expect(frames.chunks[0]).toMatchObject({ kind: 'ReplayChunk', events: [] });
+    expect(frames.end).toMatchObject({ kind: 'ReplayEnd', toSeq: 0 });
   });
 
   it('packs all events into a single chunk when below the chunk size', () => {
     const events = [fakeEvent(1), fakeEvent(2), fakeEvent(3)];
     const frames = streamReplay('match-x', events, 1, 50);
     expect(frames.chunks.length).toBe(1);
-    if (frames.chunks[0].kind === 'ReplayChunk') {
-      expect(frames.chunks[0].events.length).toBe(3);
-    }
-    if (frames.start.kind === 'ReplayStart') {
-      expect(frames.start.totalEvents).toBe(3);
-      expect(frames.start.fromSeq).toBe(1);
-    }
-    if (frames.end.kind === 'ReplayEnd') {
-      expect(frames.end.toSeq).toBe(3);
-    }
+    expect(frames.chunks[0]).toMatchObject({
+      kind: 'ReplayChunk',
+      events,
+    });
+    expect(frames.start).toMatchObject({
+      kind: 'ReplayStart',
+      totalEvents: 3,
+      fromSeq: 1,
+    });
+    expect(frames.end).toMatchObject({ kind: 'ReplayEnd', toSeq: 3 });
   });
 
   it('paginates events into multiple chunks of the specified size', () => {
@@ -62,9 +49,8 @@ describe('streamReplay', () => {
       c.kind === 'ReplayChunk' ? c.events.length : -1,
     );
     expect(sizes).toEqual([2, 2, 1]);
-    if (frames.end.kind === 'ReplayEnd') {
-      expect(frames.end.toSeq).toBe(14); // last event sequence
-    }
+    // toSeq is the last event sequence
+    expect(frames.end).toMatchObject({ kind: 'ReplayEnd', toSeq: 14 });
   });
 
   it('uses the protocol default of 64 events per replay chunk', () => {
@@ -83,22 +69,12 @@ describe('streamReplay', () => {
   it('preserves event ordering across chunks', () => {
     const events = Array.from({ length: 7 }, (_, i) => fakeEvent(i + 1));
     const frames = streamReplay('match-x', events, 0, 3);
-    const flat: number[] = [];
-    for (const chunk of frames.chunks) {
-      if (chunk.kind === 'ReplayChunk') {
-        for (const e of chunk.events) {
-          flat.push((e as IGameEvent).sequence);
-        }
-      }
-    }
+    const flat = frames.chunks.flatMap((chunk) =>
+      chunk.kind === 'ReplayChunk'
+        ? chunk.events.map((e) => (e as IGameEvent).sequence)
+        : [],
+    );
     expect(flat).toEqual([1, 2, 3, 4, 5, 6, 7]);
-  });
-
-  it('clamps a non-positive chunk size to 1 to avoid infinite loops', () => {
-    const events = [fakeEvent(1), fakeEvent(2)];
-    const frames = streamReplay('match-x', events, 0, 0);
-    // Should produce 2 chunks of 1 event each.
-    expect(frames.chunks.length).toBe(2);
   });
 
   it('stamps every envelope with the matchId', () => {

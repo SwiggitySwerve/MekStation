@@ -18,51 +18,23 @@ import {
   createDefaultUnitWeights,
   createDefaultTerrainWeights,
 } from '../generator/ScenarioGenerator';
+import { createDefaultInvariantRunner as createInvariantRunner } from '../invariants/createDefaultInvariantRunner';
 import { MetricsCollector } from '../metrics/MetricsCollector';
 import { BatchRunner } from '../runner/BatchRunner';
 import { SimulationRunner } from '../runner/SimulationRunner';
-import { createInvariantRunner } from './integration.fixtures.test-helpers';
-
-function readPositiveIntEnv(name: string, fallback: number): number {
-  const parsed = Number.parseInt(process.env[name] ?? '', 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
+import {
+  expectWithinPinnedBudget,
+  readPositiveIntEnv,
+} from './integration.fixtures.test-helpers';
 
 // Test configuration
 const STATISTICAL_GAME_COUNT = readPositiveIntEnv('SIMULATION_COUNT', 100);
-// Default widened 1500 -> 2500 (3x the isolated measurement, per the repo
-// perf-budget convention used by PROFILE_RUNNER_BUDGET_MS above). Reason:
-// this assertion is explicitly a CONTENDED ceiling, but 1500 did not
-// actually accommodate contention. Measured 2026-08-22 on a current dev
-// box: 853 ms/game isolated vs 1706-1728 ms/game in the full ~32.6k-test
-// unit run (two consecutive runs), i.e. Jest worker contention doubles the
-// recorded per-game duration while the engine itself is unchanged. 2500
-// still fails on a real runaway (a 2x engine regression lands near 3400 ms
-// contended). CI lanes pin their own value via env and are unaffected.
+// Milliseconds per game, 2500 by default. Checked only where a lane pins the time
+// budgets (see expectWithinPinnedBudget).
 const PROFILE_AVG_GAME_BUDGET_MS = readPositiveIntEnv(
   'SIMULATION_PROFILE_AVG_GAME_BUDGET_MS',
   2500,
 );
-
-// Wall-clock budgets are asserted where a perf lane pins them: the PR "Perf
-// Smoke Tests" job (pr-checks.yml) and the nightly "Full Statistical + Perf
-// Proofs" job (nightly-validation.yml) run this file alone with --runInBand and
-// set every SIMULATION_PROFILE_*_BUDGET_MS. A default multi-worker run measures
-// CPU contention, not the engine (check 5: 3,288 ms/game in a full local run
-// against ~850 ms alone), so it runs the same games without the time check.
-// SIMULATION_PERF_ASSERTIONS=true (the simulation.test.ts perfIt opt-in, also
-// set by the nightly lane) asserts the defaults above in a local run.
-function expectWithinPinnedBudget(
-  budgetEnv: string,
-  elapsedMs: number,
-  budgetMs: number,
-): void {
-  if (
-    process.env[budgetEnv] ||
-    process.env.SIMULATION_PERF_ASSERTIONS === 'true'
-  )
-    expect(elapsedMs).toBeLessThan(budgetMs);
-}
 
 // Statistical proofs are only meaningful at the full batch size: at the CI
 // smoke count (SIMULATION_COUNT=5) batch-wide existence assertions can
@@ -128,15 +100,9 @@ describe('Simulation System Integration', () => {
     });
 
     it('should keep win/loss accounting consistent at any batch size', () => {
-      // Honest replacement for the pre-audit "balanced win rates (40-60%
-      // range for MVP)" test (2026-06-09 audit finding E-4): that test's
-      // only live assertion was totalGames > 0 — its win-rate branch was
-      // dead code because completedGames is 0 at EVERY batch size for this
-      // config (verified by direct measurement 2026-06-10: 0 of 100
-      // STANDARD_LANCE games finish inside turnLimit 20; minimal units
-      // carry too much HP to be destroyed that fast). Win-rate balance is
-      // proven with real teeth in swarm-pilot-skills-batch.test.ts (E-5
-      // fix), which uses a 100-turn cap so games actually complete.
+      // The four outcome counts must add up to the games played. Few
+      // STANDARD_LANCE games end within the turn limit, so win rates are tested
+      // in swarm-pilot-skills-batch.test.ts.
       expect(aggregate.totalGames).toBe(STATISTICAL_GAME_COUNT);
       expect(
         aggregate.playerWins +

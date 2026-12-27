@@ -4,8 +4,6 @@ import React from 'react';
 import type { IEquipmentItem } from '@/types/equipment';
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   createVehicleStore,
   VehicleStoreContext,
@@ -23,6 +21,7 @@ import { computeSupportStructureWeight } from '@/utils/construction/vehicle/supp
 
 import { getBattleValueReadout } from '../../shared/unitStatStatus';
 import { VehicleStatusBar } from '../VehicleStatusBar';
+import { resetFakeCatalog } from './VehicleStatusBar.test-support';
 
 let mockReady = true;
 let mockError: Error | null = null;
@@ -83,19 +82,9 @@ const checks = () =>
     .getAttribute('aria-label')
     ?.replace('Review vehicle checks, ', '');
 beforeEach(() => {
-  localStorage.clear();
   mockReady = true;
   mockError = null;
-  catalog.clear();
-  jest.restoreAllMocks();
-  // The shared catalog gate (catalogMountedEquipment.ts) reads the registry flag
-  // the hook mirrors; the fake catalog answers the mount lookup the gate calls.
-  jest
-    .spyOn(getEquipmentRegistry(), 'isReady')
-    .mockImplementation(() => mockReady);
-  jest
-    .spyOn(getEquipmentLookupService(), 'getMountedById')
-    .mockImplementation((id) => catalog.get(id));
+  resetFakeCatalog(catalog, () => mockReady);
 });
 
 it('shows Loading then Unknown, and recovers to known zero after a real equipment edit', () => {

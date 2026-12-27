@@ -12,7 +12,6 @@ import type { UnitFamily } from '@/types/unit/UnitIndex';
 import { resolveDesignLineage } from '@/pages-modules/compare/designCompareRoute';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
 import {
   hydrateOrCreateInfantry,
   unregisterInfantryStore,
@@ -30,7 +29,13 @@ import {
   getLibrarySaveStore,
 } from '../MultiUnitTabsUnitState';
 import { serializeCustomLibraryState } from '../unitLibrarySave';
-import { open, save as saveTab } from './unitLibraryIdentity.test-support';
+import {
+  open,
+  libraryId,
+  recorded,
+  reopen,
+  saveOrThrow as save,
+} from './unitLibraryIdentity.test-support';
 
 const CASES = [
   { family: 'vehicles', id: 'manticore-heavy-tank' },
@@ -39,40 +44,8 @@ const CASES = [
   { family: 'infantry', id: 'clan-field-gun-point-motorized-ac5-basic' },
   { family: 'protomechs', id: 'centaur' },
 ] as const;
-const LEGACY_CASES = [
-  { family: 'vehicles', id: 'manticore-heavy-tank' },
-  { family: 'battlearmor', id: 'achileus-light-battle-armor-wobsqd4' },
-  { family: 'infantry', id: 'clan-field-gun-point-motorized-ac5-basic' },
-  { family: 'protomechs', id: 'centaur' },
-] as const;
-
-async function save(tabId: string, variant: string) {
-  const outcome = await saveTab(tabId, variant);
-  if (outcome.kind !== 'saved') throw new Error(JSON.stringify(outcome));
-  return outcome;
-}
-
-async function libraryId(variant: string): Promise<string> {
-  const entry = (await customUnitApiService.list()).find(
-    (item) => item.variant === variant,
-  );
-  if (!entry) throw new Error(`Library entry ${variant} missing`);
-  return entry.id;
-}
-
-async function recorded(id: string) {
-  const record = await customUnitApiService.getById(id);
-  if (!record) throw new Error(`Saved design ${id} missing`);
-  return record as unknown as Record<string, unknown>;
-}
-
-async function reopen(id: string): Promise<string> {
-  const entry = (await customUnitApiService.list()).find(
-    (item) => item.id === id,
-  );
-  if (!entry) throw new Error('Library entry missing');
-  return (await open(mapCustomUnitIndexEntry(entry), 'custom')).id;
-}
+// The older-data copies cover every family above except aerospace.
+const LEGACY_CASES = CASES.filter(({ family }) => family !== 'aerospace');
 
 async function openStock(family: UnitFamily, id: string): Promise<string> {
   const entry = (

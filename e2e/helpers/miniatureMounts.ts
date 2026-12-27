@@ -1,4 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import type { Locator } from '@playwright/test';
 
 // The smooth image paints the exterior. Its inspection paths retain a

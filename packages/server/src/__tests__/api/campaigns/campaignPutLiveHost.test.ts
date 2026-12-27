@@ -19,9 +19,8 @@
  *   campaignCoopRecordAuthz.test.ts.
  * - (day) AdvanceDay committed first, then the host's save of that day:
  *   the adoption keeps the host, the journal and the record one day on.
- * - (pin none / pin closed) with no live host (none registered, or a closed
- *   one plus a live host of another campaign) the PUT answers as before: 200
- *   with the stored record, one checkpoint.
+ * - (pin closed) with a closed host plus a live host of another campaign the
+ *   PUT answers 200 with the stored record and one checkpoint.
  *
  * Every row records what it read before asserting (U35E_ROWS_DIR).
  */
@@ -81,12 +80,7 @@ function registerHost(
  * Attaches a guest through the session's live delivery and returns the
  * wire frames it is sent (kind, event type, sequence, balance).
  */
-function attachGuest(entry: ICampaignHostRegistryEntry): {
-  kind: string;
-  type: string;
-  sequence: number;
-  balance: number | null;
-}[] {
+function attachGuest(entry: ICampaignHostRegistryEntry) {
   const frames: {
     kind: string;
     type: string;

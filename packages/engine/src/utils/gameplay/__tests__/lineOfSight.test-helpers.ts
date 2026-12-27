@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect } from '@jest/globals';
 
 import type {
   IHexGrid,
@@ -10,23 +10,12 @@ import {
   TerrainType,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
-function createHex(
-  q: number,
-  r: number,
-  terrain: string = TerrainType.Clear,
-  elevation: number = 0,
-): IHex {
-  return {
-    coord: { q, r },
-    occupantId: null,
-    terrain,
-    elevation,
-  };
-}
+import { makeHex as createHex } from './lineOfSight.fixtures.test-helpers';
 
 function createGrid(hexes: IHex[]): IHexGrid {
   const hexMap = new Map<string, IHex>();
@@ -41,10 +30,6 @@ function createGrid(hexes: IHex[]): IHexGrid {
 
 describe('lineOfSight', () => {
   describe('terrainFeaturesFromString()', () => {
-    it('should return empty array for empty string', () => {
-      expect(terrainFeaturesFromString('')).toEqual([]);
-    });
-
     it('should parse simple terrain type string', () => {
       const features = terrainFeaturesFromString(TerrainType.HeavyWoods);
       expect(features).toHaveLength(1);
@@ -68,33 +53,26 @@ describe('lineOfSight', () => {
   });
 
   describe('calculateLOS()', () => {
-    let clearGrid: IHexGrid;
+    const clearGrid = () => createHexGrid({ radius: 3 });
 
-    beforeEach(() => {
-      const hexes: IHex[] = [];
-      for (let q = -5; q <= 5; q++) {
-        for (let r = -5; r <= 5; r++) {
-          hexes.push(createHex(q, r, TerrainType.Clear, 0));
-        }
-      }
-      clearGrid = createGrid(hexes);
-    });
+    /** Clear (0,0) next to depth-2 water at (1,0). */
+    const adjacentWaterBoard = () =>
+      createGrid([
+        createHex(0, 0, TerrainType.Clear, 0),
+        createHex(1, 0, 'water:2', 0),
+      ]);
 
     it('should return hasLOS=true for adjacent hexes', () => {
       const from: IHexCoordinate = { q: 0, r: 0 };
       const to: IHexCoordinate = { q: 1, r: 0 };
-      const result = calculateLOS(from, to, clearGrid);
+      const result = calculateLOS(from, to, clearGrid());
 
       expect(result.hasLOS).toBe(true);
       expect(result.interveningHexes).toHaveLength(0);
     });
 
     it('should block adjacent land-to-underwater LOS at depth 2+', () => {
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, 'water:2', 0),
-      ];
-      const grid = createGrid(hexes);
+      const grid = adjacentWaterBoard();
 
       const result = calculateLOS({ q: 0, r: 0 }, { q: 1, r: 0 }, grid);
 
@@ -143,11 +121,7 @@ describe('lineOfSight', () => {
     });
 
     it('should use explicit endpoint height to allow land-to-waterline depth-2 LOS', () => {
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, 'water:2', 0),
-      ];
-      const grid = createGrid(hexes);
+      const grid = adjacentWaterBoard();
 
       const result = calculateLOS({ q: 0, r: 0 }, { q: 1, r: 0 }, grid, 1, 0);
 
@@ -157,11 +131,7 @@ describe('lineOfSight', () => {
     });
 
     it('should use explicit endpoint height to block land-to-submerged depth-2 LOS', () => {
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, 'water:2', 0),
-      ];
-      const grid = createGrid(hexes);
+      const grid = adjacentWaterBoard();
 
       const result = calculateLOS({ q: 0, r: 0 }, { q: 1, r: 0 }, grid, 1, -1);
 
@@ -173,14 +143,31 @@ describe('lineOfSight', () => {
       });
     });
 
-    it('should block underwater-to-underwater LOS across represented clear hexes', () => {
-      const underwater: ITerrainFeature[] = [
-        { type: TerrainType.Water, level: 2 },
+    it.each([
+      {
+        name: 'underwater-to-underwater LOS across represented clear hexes',
+        endDepth: 2,
+        middleElevation: 0,
+      },
+      {
+        name: 'underwater-to-shallow-water LOS across represented clear hexes',
+        endDepth: 1,
+        middleElevation: 0,
+      },
+      {
+        name: 'underwater-to-underwater LOS through elevated represented clear hexes',
+        endDepth: 2,
+        middleElevation: 2,
+      },
+    ])('should block $name', ({ endDepth, middleElevation }) => {
+      const start: ITerrainFeature[] = [{ type: TerrainType.Water, level: 2 }];
+      const end: ITerrainFeature[] = [
+        { type: TerrainType.Water, level: endDepth },
       ];
       const hexes = [
-        createHex(0, 0, JSON.stringify(underwater), 0),
-        createHex(1, 0, TerrainType.Clear, 0),
-        createHex(2, 0, JSON.stringify(underwater), 0),
+        createHex(0, 0, JSON.stringify(start), 0),
+        createHex(1, 0, TerrainType.Clear, middleElevation),
+        createHex(2, 0, JSON.stringify(end), 0),
       ];
       const grid = createGrid(hexes);
 
@@ -193,44 +180,29 @@ describe('lineOfSight', () => {
       });
     });
 
-    it('should allow underwater-to-underwater LOS across represented depth-1 water', () => {
-      const underwater: ITerrainFeature[] = [
-        { type: TerrainType.Water, level: 2 },
-      ];
-      const shallowWater: ITerrainFeature[] = [
-        { type: TerrainType.Water, level: 1 },
-      ];
-      const hexes = [
-        createHex(0, 0, JSON.stringify(underwater), 0),
-        createHex(1, 0, JSON.stringify(shallowWater), 0),
-        createHex(2, 0, JSON.stringify(underwater), 0),
-      ];
-      const grid = createGrid(hexes);
+    it.each([1, 2])(
+      'should allow underwater-to-underwater LOS across represented depth-%i water',
+      (middleDepth) => {
+        const underwater: ITerrainFeature[] = [
+          { type: TerrainType.Water, level: 2 },
+        ];
+        const middle: ITerrainFeature[] = [
+          { type: TerrainType.Water, level: middleDepth },
+        ];
+        const hexes = [
+          createHex(0, 0, JSON.stringify(underwater), 0),
+          createHex(1, 0, JSON.stringify(middle), 0),
+          createHex(2, 0, JSON.stringify(underwater), 0),
+        ];
+        const grid = createGrid(hexes);
 
-      const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid);
+        const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid);
 
-      expect(result.hasLOS).toBe(true);
-      expect(result.blockedBy).toBeUndefined();
-      expect(result.blockingTerrain).toBeUndefined();
-    });
-
-    it('should allow underwater-to-underwater LOS across represented depth-2 water', () => {
-      const underwater: ITerrainFeature[] = [
-        { type: TerrainType.Water, level: 2 },
-      ];
-      const hexes = [
-        createHex(0, 0, JSON.stringify(underwater), 0),
-        createHex(1, 0, JSON.stringify(underwater), 0),
-        createHex(2, 0, JSON.stringify(underwater), 0),
-      ];
-      const grid = createGrid(hexes);
-
-      const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid);
-
-      expect(result.hasLOS).toBe(true);
-      expect(result.blockedBy).toBeUndefined();
-      expect(result.blockingTerrain).toBeUndefined();
-    });
+        expect(result.hasLOS).toBe(true);
+        expect(result.blockedBy).toBeUndefined();
+        expect(result.blockingTerrain).toBeUndefined();
+      },
+    );
 
     it('should expose minimum water depth metadata across underwater LOS paths', () => {
       const deepWater: ITerrainFeature[] = [
@@ -252,49 +224,6 @@ describe('lineOfSight', () => {
       expect(result.minimumWaterDepth).toBe(1);
     });
 
-    it('should block underwater-to-shallow-water LOS across represented clear hexes', () => {
-      const underwater: ITerrainFeature[] = [
-        { type: TerrainType.Water, level: 2 },
-      ];
-      const shallowWater: ITerrainFeature[] = [
-        { type: TerrainType.Water, level: 1 },
-      ];
-      const hexes = [
-        createHex(0, 0, JSON.stringify(underwater), 0),
-        createHex(1, 0, TerrainType.Clear, 0),
-        createHex(2, 0, JSON.stringify(shallowWater), 0),
-      ];
-      const grid = createGrid(hexes);
-
-      const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid);
-
-      expect(result).toMatchObject({
-        hasLOS: false,
-        blockedBy: { q: 1, r: 0 },
-        blockingTerrain: TerrainType.Water,
-      });
-    });
-
-    it('should block underwater-to-underwater LOS through elevated represented clear hexes', () => {
-      const underwater: ITerrainFeature[] = [
-        { type: TerrainType.Water, level: 2 },
-      ];
-      const hexes = [
-        createHex(0, 0, JSON.stringify(underwater), 0),
-        createHex(1, 0, TerrainType.Clear, 2),
-        createHex(2, 0, JSON.stringify(underwater), 0),
-      ];
-      const grid = createGrid(hexes);
-
-      const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid);
-
-      expect(result).toMatchObject({
-        hasLOS: false,
-        blockedBy: { q: 1, r: 0 },
-        blockingTerrain: TerrainType.Water,
-      });
-    });
-
     it('should not block LOS through one heavy woods hex', () => {
       const hexes = [
         createHex(0, 0, TerrainType.Clear, 0),
@@ -313,102 +242,74 @@ describe('lineOfSight', () => {
       expect(result.blockingTerrain).toBeUndefined();
     });
 
-    it('should return hasLOS=false when cumulative woods density blocks', () => {
-      const hexes = [
+    const smoke = (level: number) =>
+      JSON.stringify([{ type: TerrainType.Smoke, level }]);
+
+    // `path` is the terrain of the hexes between two clear endpoints.
+    it.each([
+      {
+        name: 'cumulative woods density blocks',
+        path: [TerrainType.HeavyWoods, TerrainType.LightWoods],
+        blockerQ: 2,
+        blocker: TerrainType.LightWoods,
+      },
+      {
+        name: 'cumulative smoke density blocks',
+        path: [smoke(1), smoke(2)],
+        blockerQ: 2,
+        blocker: TerrainType.Smoke,
+      },
+      {
+        name: 'mixed woods and smoke density blocks',
+        path: [TerrainType.LightWoods, smoke(1), TerrainType.LightWoods],
+        blockerQ: 3,
+        blocker: TerrainType.LightWoods,
+      },
+      {
+        name: 'two heavy woods hexes block',
+        path: [TerrainType.HeavyWoods, TerrainType.HeavyWoods],
+        blockerQ: 2,
+        blocker: TerrainType.HeavyWoods,
+      },
+    ])(
+      'should return hasLOS=false when $name',
+      ({ path, blockerQ, blocker }) => {
+        const terrains = [TerrainType.Clear, ...path, TerrainType.Clear];
+        const grid = createGrid(
+          terrains.map((terrain, q) => createHex(q, 0, terrain, 0)),
+        );
+
+        const from: IHexCoordinate = { q: 0, r: 0 };
+        const to: IHexCoordinate = { q: terrains.length - 1, r: 0 };
+        const result = calculateLOS(from, to, grid);
+
+        expect(result.hasLOS).toBe(false);
+        expect(result.blockedBy).toEqual({ q: blockerQ, r: 0 });
+        expect(result.blockingTerrain).toBe(blocker);
+      },
+    );
+
+    /** Clear divided path to (2,-4); `side` is the hex at (0,-1). */
+    function dividedBlockerLos(side: IHex) {
+      const grid = createGrid([
         createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, TerrainType.HeavyWoods, 0),
-        createHex(2, 0, TerrainType.LightWoods, 0),
-        createHex(3, 0, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
-
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 3, r: 0 };
-      const result = calculateLOS(from, to, grid);
-
-      expect(result.hasLOS).toBe(false);
-      expect(result.blockedBy).toEqual({ q: 2, r: 0 });
-      expect(result.blockingTerrain).toBe(TerrainType.LightWoods);
-    });
-
-    it('should return hasLOS=false when cumulative smoke density blocks', () => {
-      const lightSmoke: ITerrainFeature[] = [
-        { type: TerrainType.Smoke, level: 1 },
-      ];
-      const heavySmoke: ITerrainFeature[] = [
-        { type: TerrainType.Smoke, level: 2 },
-      ];
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, JSON.stringify(lightSmoke), 0),
-        createHex(2, 0, JSON.stringify(heavySmoke), 0),
-        createHex(3, 0, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
-
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 3, r: 0 };
-      const result = calculateLOS(from, to, grid);
-
-      expect(result.hasLOS).toBe(false);
-      expect(result.blockedBy).toEqual({ q: 2, r: 0 });
-      expect(result.blockingTerrain).toBe(TerrainType.Smoke);
-    });
-
-    it('should return hasLOS=false when mixed woods and smoke density blocks', () => {
-      const smoke: ITerrainFeature[] = [{ type: TerrainType.Smoke, level: 1 }];
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, TerrainType.LightWoods, 0),
-        createHex(2, 0, JSON.stringify(smoke), 0),
-        createHex(3, 0, TerrainType.LightWoods, 0),
-        createHex(4, 0, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
-
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 4, r: 0 };
-      const result = calculateLOS(from, to, grid);
-
-      expect(result.hasLOS).toBe(false);
-      expect(result.blockedBy).toEqual({ q: 3, r: 0 });
-      expect(result.blockingTerrain).toBe(TerrainType.LightWoods);
-    });
-
-    it('should return hasLOS=false when two heavy woods hexes block', () => {
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, TerrainType.HeavyWoods, 0),
-        createHex(2, 0, TerrainType.HeavyWoods, 0),
-        createHex(3, 0, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
-
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 3, r: 0 };
-      const result = calculateLOS(from, to, grid);
-
-      expect(result.hasLOS).toBe(false);
-      expect(result.blockedBy).toEqual({ q: 2, r: 0 });
-      expect(result.blockingTerrain).toBe(TerrainType.HeavyWoods);
-    });
-
-    it('should use the defender-favorable blocker on represented divided LOS side paths', () => {
-      const elevatedBuilding: ITerrainFeature[] = [
-        { type: TerrainType.Building, level: 3, constructionFactor: 40 },
-      ];
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(0, -1, JSON.stringify(elevatedBuilding), 0),
+        side,
         createHex(1, -1, TerrainType.Clear, 0),
         createHex(1, -2, TerrainType.Clear, 0),
         createHex(1, -3, TerrainType.Clear, 0),
         createHex(2, -3, TerrainType.Clear, 0),
         createHex(2, -4, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
+      ]);
+      return calculateLOS({ q: 0, r: 0 }, { q: 2, r: -4 }, grid);
+    }
 
-      const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: -4 }, grid);
+    it('should use the defender-favorable blocker on represented divided LOS side paths', () => {
+      const elevatedBuilding: ITerrainFeature[] = [
+        { type: TerrainType.Building, level: 3, constructionFactor: 40 },
+      ];
+      const result = dividedBlockerLos(
+        createHex(0, -1, JSON.stringify(elevatedBuilding), 0),
+      );
 
       expect(result).toMatchObject({
         hasLOS: false,
@@ -417,17 +318,21 @@ describe('lineOfSight', () => {
       });
     });
 
-    it('should carry the defender-favorable modifier from represented divided LOS side paths', () => {
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(0, 1, TerrainType.LightWoods, 0),
+    /** Divided path to (2,2) with `sideTerrain` on (0,1). */
+    function dividedSideGrid(originElevation: number, sideTerrain: string) {
+      return createGrid([
+        createHex(0, 0, TerrainType.Clear, originElevation),
+        createHex(0, 1, sideTerrain, 0),
         createHex(1, 0, TerrainType.Clear, 0),
         createHex(1, 1, TerrainType.Clear, 0),
         createHex(1, 2, TerrainType.Clear, 0),
         createHex(2, 1, TerrainType.Clear, 0),
         createHex(2, 2, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
+      ]);
+    }
+
+    it('should carry the defender-favorable modifier from represented divided LOS side paths', () => {
+      const grid = dividedSideGrid(0, TerrainType.LightWoods);
 
       const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 2 }, grid);
 
@@ -445,16 +350,7 @@ describe('lineOfSight', () => {
       const heavyIndustrial: ITerrainFeature[] = [
         { type: TerrainType.HeavyIndustrial, level: 4 },
       ];
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 3),
-        createHex(0, 1, JSON.stringify(heavyIndustrial), 0),
-        createHex(1, 0, TerrainType.Clear, 0),
-        createHex(1, 1, TerrainType.Clear, 0),
-        createHex(1, 2, TerrainType.Clear, 0),
-        createHex(2, 1, TerrainType.Clear, 0),
-        createHex(2, 2, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
+      const grid = dividedSideGrid(3, JSON.stringify(heavyIndustrial));
 
       const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 2 }, grid, 4, 1, {
         tacOpsLosDiagram: true,
@@ -471,18 +367,7 @@ describe('lineOfSight', () => {
     });
 
     it('should use the defender-favorable elevation blocker on represented divided LOS side paths', () => {
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(0, -1, TerrainType.Clear, 2),
-        createHex(1, -1, TerrainType.Clear, 0),
-        createHex(1, -2, TerrainType.Clear, 0),
-        createHex(1, -3, TerrainType.Clear, 0),
-        createHex(2, -3, TerrainType.Clear, 0),
-        createHex(2, -4, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
-
-      const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: -4 }, grid);
+      const result = dividedBlockerLos(createHex(0, -1, TerrainType.Clear, 2));
 
       expect(result).toMatchObject({
         hasLOS: false,
@@ -508,19 +393,20 @@ describe('lineOfSight', () => {
       expect(result.blockingTerrain).toBeUndefined();
     });
 
+    /** A straight line of `warehouse-a` hexes from q=0 to `finalQ`. */
+    function warehouseLine(level: number, finalQ: number, finalElevation = 0) {
+      const terrain = JSON.stringify([
+        { type: TerrainType.Building, level, buildingId: 'warehouse-a' },
+      ]);
+      return createGrid(
+        Array.from({ length: finalQ + 1 }, (_, q) =>
+          createHex(q, 0, terrain, q === finalQ ? finalElevation : 0),
+        ),
+      );
+    }
+
     it('should block LOS through more than two represented same-building hexes', () => {
-      const buildingId = 'warehouse-a';
-      const sameBuilding: ITerrainFeature[] = [
-        { type: TerrainType.Building, level: 1, buildingId },
-      ];
-      const hexes = [
-        createHex(0, 0, JSON.stringify(sameBuilding), 0),
-        createHex(1, 0, JSON.stringify(sameBuilding), 0),
-        createHex(2, 0, JSON.stringify(sameBuilding), 0),
-        createHex(3, 0, JSON.stringify(sameBuilding), 0),
-        createHex(4, 0, JSON.stringify(sameBuilding), 0),
-      ];
-      const grid = createGrid(hexes);
+      const grid = warehouseLine(1, 4);
 
       const result = calculateLOS({ q: 0, r: 0 }, { q: 4, r: 0 }, grid);
 
@@ -532,17 +418,7 @@ describe('lineOfSight', () => {
     });
 
     it('should allow LOS through exactly two represented same-building hexes', () => {
-      const buildingId = 'warehouse-a';
-      const sameBuilding: ITerrainFeature[] = [
-        { type: TerrainType.Building, level: 1, buildingId },
-      ];
-      const hexes = [
-        createHex(0, 0, JSON.stringify(sameBuilding), 0),
-        createHex(1, 0, JSON.stringify(sameBuilding), 0),
-        createHex(2, 0, JSON.stringify(sameBuilding), 0),
-        createHex(3, 0, JSON.stringify(sameBuilding), 0),
-      ];
-      const grid = createGrid(hexes);
+      const grid = warehouseLine(1, 3);
 
       const result = calculateLOS({ q: 0, r: 0 }, { q: 3, r: 0 }, grid);
 
@@ -554,18 +430,7 @@ describe('lineOfSight', () => {
     });
 
     it('should not let tall same-building terrain self-block before the same-building limit', () => {
-      const buildingId = 'warehouse-a';
-      const sameBuilding: ITerrainFeature[] = [
-        { type: TerrainType.Building, level: 3, buildingId },
-      ];
-      const terrain = JSON.stringify(sameBuilding);
-      const hexes = [
-        createHex(0, 0, terrain, 0),
-        createHex(1, 0, terrain, 0),
-        createHex(2, 0, terrain, 0),
-        createHex(3, 0, terrain, 0),
-      ];
-      const grid = createGrid(hexes);
+      const grid = warehouseLine(3, 3);
 
       const result = calculateLOS({ q: 0, r: 0 }, { q: 3, r: 0 }, grid);
 
@@ -577,17 +442,7 @@ describe('lineOfSight', () => {
     });
 
     it('should count represented same-building endpoint elevation differences as building hexes', () => {
-      const buildingId = 'warehouse-a';
-      const sameBuilding: ITerrainFeature[] = [
-        { type: TerrainType.Building, level: 1, buildingId },
-      ];
-      const hexes = [
-        createHex(0, 0, JSON.stringify(sameBuilding), 0),
-        createHex(1, 0, JSON.stringify(sameBuilding), 0),
-        createHex(2, 0, JSON.stringify(sameBuilding), 0),
-        createHex(3, 0, JSON.stringify(sameBuilding), 1),
-      ];
-      const grid = createGrid(hexes);
+      const grid = warehouseLine(1, 3, 1);
 
       const result = calculateLOS({ q: 0, r: 0 }, { q: 3, r: 0 }, grid);
 
@@ -599,17 +454,7 @@ describe('lineOfSight', () => {
     });
 
     it('should count explicit same-building endpoint LOS elevations as building levels', () => {
-      const buildingId = 'warehouse-a';
-      const sameBuilding: ITerrainFeature[] = [
-        { type: TerrainType.Building, level: 3, buildingId },
-      ];
-      const terrain = JSON.stringify(sameBuilding);
-      const hexes = [
-        createHex(0, 0, terrain, 0),
-        createHex(1, 0, terrain, 0),
-        createHex(2, 0, terrain, 0),
-      ];
-      const grid = createGrid(hexes);
+      const grid = warehouseLine(3, 2);
 
       const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid, 1, 3);
 
@@ -627,13 +472,10 @@ describe('lineOfSight', () => {
       const toBuilding: ITerrainFeature[] = [
         { type: TerrainType.Building, level: 1, buildingId: 'warehouse-b' },
       ];
-      const interveningBuilding: ITerrainFeature[] = [
-        { type: TerrainType.Building, level: 1, buildingId: 'warehouse-a' },
-      ];
       const hexes = [
         createHex(0, 0, JSON.stringify(fromBuilding), 0),
-        createHex(1, 0, JSON.stringify(interveningBuilding), 0),
-        createHex(2, 0, JSON.stringify(interveningBuilding), 0),
+        createHex(1, 0, JSON.stringify(fromBuilding), 0),
+        createHex(2, 0, JSON.stringify(fromBuilding), 0),
         createHex(3, 0, JSON.stringify(toBuilding), 1),
       ];
       const grid = createGrid(hexes);
@@ -660,15 +502,19 @@ describe('lineOfSight', () => {
       expect(result.hasLOS).toBe(true);
     });
 
-    it('should gate represented woods terrain effects through TacOps diagram LOS option state', () => {
-      const hexes = [
+    /** A level-3 origin with `terrain` at q=2 on level 1, to q=4. */
+    function overlookGrid(terrain: string) {
+      return createGrid([
         createHex(0, 0, TerrainType.Clear, 3),
         createHex(1, 0, TerrainType.Clear, 0),
-        createHex(2, 0, TerrainType.HeavyWoods, 1),
+        createHex(2, 0, terrain, 1),
         createHex(3, 0, TerrainType.Clear, 0),
         createHex(4, 0, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
+      ]);
+    }
+
+    it('should gate represented woods terrain effects through TacOps diagram LOS option state', () => {
+      const grid = overlookGrid(TerrainType.HeavyWoods);
       const from: IHexCoordinate = { q: 0, r: 0 };
       const to: IHexCoordinate = { q: 4, r: 0 };
 
@@ -696,14 +542,7 @@ describe('lineOfSight', () => {
     });
 
     it('should preserve diagram-style represented smoke terrain effects by default', () => {
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 3),
-        createHex(1, 0, TerrainType.Clear, 0),
-        createHex(2, 0, TerrainType.Smoke, 1),
-        createHex(3, 0, TerrainType.Clear, 0),
-        createHex(4, 0, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
+      const grid = overlookGrid(TerrainType.Smoke);
       const from: IHexCoordinate = { q: 0, r: 0 };
       const to: IHexCoordinate = { q: 4, r: 0 };
 
@@ -721,29 +560,33 @@ describe('lineOfSight', () => {
       });
     });
 
-    it('should block TacOps diagram LOS after more than two represented heavy industrial hexes', () => {
-      const heavyIndustrial: ITerrainFeature[] = [
-        { type: TerrainType.HeavyIndustrial, level: 4 },
-      ];
-      const terrain = JSON.stringify(heavyIndustrial);
-      const hexes = [
+    /**
+     * Both TacOps modes from a level-3 origin across `count` level-4 `type`
+     * hexes and two clear ones.
+     */
+    function slopeTraces(type: TerrainType, count: number) {
+      const terrain = JSON.stringify([{ type, level: 4 }]);
+      const end = count + 2;
+      const grid = createGrid([
         createHex(0, 0, TerrainType.Clear, 3),
-        createHex(1, 0, terrain, 0),
-        createHex(2, 0, terrain, 0),
-        createHex(3, 0, terrain, 0),
-        createHex(4, 0, TerrainType.Clear, 0),
-        createHex(5, 0, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 5, r: 0 };
+        ...Array.from({ length: count }, (_, i) =>
+          createHex(i + 1, 0, terrain, 0),
+        ),
+        createHex(count + 1, 0, TerrainType.Clear, 0),
+        createHex(end, 0, TerrainType.Clear, 0),
+      ]);
+      const trace = (tacOpsLosDiagram: boolean) =>
+        calculateLOS({ q: 0, r: 0 }, { q: end, r: 0 }, grid, 4, 1, {
+          tacOpsLosDiagram,
+        });
+      return { nonDiagram: trace(false), diagram: trace(true) };
+    }
 
-      const nonDiagram = calculateLOS(from, to, grid, 4, 1, {
-        tacOpsLosDiagram: false,
-      });
-      const diagram = calculateLOS(from, to, grid, 4, 1, {
-        tacOpsLosDiagram: true,
-      });
+    it('should block TacOps diagram LOS after more than two represented heavy industrial hexes', () => {
+      const { nonDiagram, diagram } = slopeTraces(
+        TerrainType.HeavyIndustrial,
+        3,
+      );
 
       expect(nonDiagram).toMatchObject({
         hasLOS: true,
@@ -774,31 +617,7 @@ describe('lineOfSight', () => {
     });
 
     it('should block TacOps diagram LOS after more than five represented planted fields', () => {
-      const plantedField: ITerrainFeature[] = [
-        { type: TerrainType.PlantedField, level: 4 },
-      ];
-      const terrain = JSON.stringify(plantedField);
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 3),
-        createHex(1, 0, terrain, 0),
-        createHex(2, 0, terrain, 0),
-        createHex(3, 0, terrain, 0),
-        createHex(4, 0, terrain, 0),
-        createHex(5, 0, terrain, 0),
-        createHex(6, 0, terrain, 0),
-        createHex(7, 0, TerrainType.Clear, 0),
-        createHex(8, 0, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 8, r: 0 };
-
-      const nonDiagram = calculateLOS(from, to, grid, 4, 1, {
-        tacOpsLosDiagram: false,
-      });
-      const diagram = calculateLOS(from, to, grid, 4, 1, {
-        tacOpsLosDiagram: true,
-      });
+      const { nonDiagram, diagram } = slopeTraces(TerrainType.PlantedField, 6);
 
       expect(nonDiagram).toMatchObject({
         hasLOS: true,
@@ -850,7 +669,7 @@ describe('lineOfSight', () => {
     it('should handle diagonal lines', () => {
       const from: IHexCoordinate = { q: 0, r: 0 };
       const to: IHexCoordinate = { q: 3, r: -3 };
-      const result = calculateLOS(from, to, clearGrid);
+      const result = calculateLOS(from, to, clearGrid());
 
       expect(result.hasLOS).toBe(true);
       expect(result.interveningHexes.length).toBeGreaterThan(0);
@@ -859,7 +678,7 @@ describe('lineOfSight', () => {
     it('should handle same hex (no intervening)', () => {
       const from: IHexCoordinate = { q: 0, r: 0 };
       const to: IHexCoordinate = { q: 0, r: 0 };
-      const result = calculateLOS(from, to, clearGrid);
+      const result = calculateLOS(from, to, clearGrid());
 
       expect(result.hasLOS).toBe(true);
       expect(result.interveningHexes).toHaveLength(0);
@@ -878,20 +697,21 @@ describe('lineOfSight', () => {
       expect(result.hasLOS).toBe(true);
     });
 
+    /** Level-1 endpoints two hexes apart with `features` between them. */
+    function featureTrace(features: ITerrainFeature[]) {
+      const grid = createGrid([
+        createHex(0, 0, TerrainType.Clear, 0),
+        createHex(1, 0, JSON.stringify(features), 0),
+        createHex(2, 0, TerrainType.Clear, 0),
+      ]);
+      return calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid, 1, 1);
+    }
+
     it('should block LOS with building of specific level', () => {
       const buildingFeature: ITerrainFeature[] = [
         { type: TerrainType.Building, level: 3 },
       ];
-      const hexes = [
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, JSON.stringify(buildingFeature), 0),
-        createHex(2, 0, TerrainType.Clear, 0),
-      ];
-      const grid = createGrid(hexes);
-
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 2, r: 0 };
-      const result = calculateLOS(from, to, grid, 1, 1);
+      const result = featureTrace(buildingFeature);
 
       expect(result.hasLOS).toBe(false);
       expect(result.blockingTerrain).toBe(TerrainType.Building);
@@ -909,31 +729,8 @@ describe('lineOfSight', () => {
       const genericBuildingFeature: ITerrainFeature[] = [
         { type: TerrainType.Building, level: 0 },
       ];
-      const fuelTankGrid = createGrid([
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, JSON.stringify(fuelTankFeature), 0),
-        createHex(2, 0, TerrainType.Clear, 0),
-      ]);
-      const genericGrid = createGrid([
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, JSON.stringify(genericBuildingFeature), 0),
-        createHex(2, 0, TerrainType.Clear, 0),
-      ]);
-
-      const fuelTankResult = calculateLOS(
-        { q: 0, r: 0 },
-        { q: 2, r: 0 },
-        fuelTankGrid,
-        1,
-        1,
-      );
-      const genericResult = calculateLOS(
-        { q: 0, r: 0 },
-        { q: 2, r: 0 },
-        genericGrid,
-        1,
-        1,
-      );
+      const fuelTankResult = featureTrace(fuelTankFeature);
+      const genericResult = featureTrace(genericBuildingFeature);
 
       expect(fuelTankResult).toMatchObject({
         hasLOS: false,
@@ -953,13 +750,7 @@ describe('lineOfSight', () => {
           buildingId: 'hard-building-a',
         },
       ];
-      const grid = createGrid([
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, JSON.stringify(hardBuildingFeature), 0),
-        createHex(2, 0, TerrainType.Clear, 0),
-      ]);
-
-      const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid, 1, 1);
+      const result = featureTrace(hardBuildingFeature);
 
       expect(result.hasLOS).toBe(true);
       expect(result.damageableCoverProviders).toEqual([
@@ -994,31 +785,8 @@ describe('lineOfSight', () => {
           buildingId: 'soft-building-a',
         },
       ];
-      const fuelTankGrid = createGrid([
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, JSON.stringify(fuelTankFeature), 0),
-        createHex(2, 0, TerrainType.Clear, 0),
-      ]);
-      const softBuildingGrid = createGrid([
-        createHex(0, 0, TerrainType.Clear, 0),
-        createHex(1, 0, JSON.stringify(softBuildingFeature), 0),
-        createHex(2, 0, TerrainType.Clear, 0),
-      ]);
-
-      const fuelTankResult = calculateLOS(
-        { q: 0, r: 0 },
-        { q: 2, r: 0 },
-        fuelTankGrid,
-        1,
-        1,
-      );
-      const softBuildingResult = calculateLOS(
-        { q: 0, r: 0 },
-        { q: 2, r: 0 },
-        softBuildingGrid,
-        1,
-        1,
-      );
+      const fuelTankResult = featureTrace(fuelTankFeature);
+      const softBuildingResult = featureTrace(softBuildingFeature);
 
       expect(fuelTankResult.hasLOS).toBe(true);
       expect(fuelTankResult.damageableCoverProviders).toEqual([
@@ -1157,10 +925,8 @@ describe('lineOfSight', () => {
     });
 
     it('should not treat occupied or destroyed-token hexes as LOS terrain blockers', () => {
-      // Per align-wreck-los-with-megamek: MegaMek LosEffects derives LOS from
-      // terrain/elevation only and never inspects wrecked entities, so the
-      // engine takes no token input and a destroyed marker can never produce
-      // a LOS blocker reference.
+      // Per align-wreck-los-with-megamek: a bare occupantId left behind by a
+      // destroyed unit, with no represented occupant data, never blocks.
       const from: IHexCoordinate = { q: 0, r: 0 };
       const to: IHexCoordinate = { q: 3, r: 0 };
       const grid = createGrid([

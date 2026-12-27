@@ -5,9 +5,6 @@ import {
   LockState,
   Facing,
   MovementType,
-  type IGameEvent,
-  type IGameUnit,
-  type IGameConfig,
   type IGameCreatedPayload,
   type IAttacksRevealedPayload,
   type IMovementDeclaredPayload,
@@ -19,65 +16,12 @@ import {
  */
 
 import { createInitialGameState, applyEvent } from '../gameState';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestEvent(overrides: Partial<IGameEvent> = {}): IGameEvent {
-  return {
-    id: 'event-1',
-    gameId: 'game-1',
-    sequence: 1,
-    timestamp: '2024-01-01T00:00:00Z',
-    type: GameEventType.GameCreated,
-    turn: 0,
-    phase: GamePhase.Initiative,
-    payload: {},
-    ...overrides,
-  } as IGameEvent;
-}
-
-// =============================================================================
-// createInitialUnitState Tests
-// =============================================================================
+import { createTestConfig, createTestUnit } from './game.test-helpers';
+import { createTestEvent, createOneUnitState } from './gameState.test-helpers';
 
 describe('applyEvent - MovementDeclared', () => {
   it('should update unit position and movement state', () => {
-    let state = createInitialGameState('game-1');
-
-    // Create a unit
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     // Declare movement
     const movementEvent = createTestEvent({
@@ -106,16 +50,7 @@ describe('applyEvent - MovementDeclared', () => {
   });
 
   it('records backward movement from the step chain', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     const movementEvent = createTestEvent({
       sequence: 2,
@@ -151,16 +86,7 @@ describe('applyEvent - MovementDeclared', () => {
   });
 
   it('records mechanical jump booster use from the step chain', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     const movementEvent = createTestEvent({
       sequence: 2,
@@ -197,16 +123,7 @@ describe('applyEvent - MovementDeclared', () => {
   });
 
   it('should accumulate heat', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    let state = createOneUnitState();
 
     // Set initial heat
     state = {
@@ -243,16 +160,7 @@ describe('applyEvent - MovementDeclared', () => {
 
 describe('applyEvent - MovementLocked', () => {
   it('should lock unit movement and increment activation index', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     const lockEvent = createTestEvent({
       sequence: 2,

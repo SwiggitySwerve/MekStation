@@ -6,10 +6,6 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { CustomUnitApiService } from '@/services/units/CustomUnitApiService';
 
-jest.mock('@/services/units/CanonicalUnitService', () => ({
-  getCanonicalUnitService: () => ({ getIndex: jest.fn() }),
-}));
-
 const unit = {
   id: 'custom-1',
   chassis: 'Atlas',

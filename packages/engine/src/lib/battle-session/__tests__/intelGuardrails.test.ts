@@ -22,10 +22,6 @@ import type {
 
 import { assertNoLeakedSecrets } from '../intelGuardrails';
 
-// =============================================================================
-// Builders for each projection kind
-// =============================================================================
-
 function buildRedacted(): IRedactedInspectorView {
   return {
     kind: 'redacted',
@@ -136,14 +132,7 @@ function buildFriendly(): IFriendlyInspectorView {
   };
 }
 
-// =============================================================================
-// Tests
-// =============================================================================
-
 describe('assertNoLeakedSecrets', () => {
-  // -------------------------------------------------------------------------
-  // Friendly — always allowed
-  // -------------------------------------------------------------------------
   it('always passes for friendly projection regardless of tier', () => {
     const friendly = buildFriendly();
     // Friendly side doesn't have a tier in practice — pass any.
@@ -152,9 +141,6 @@ describe('assertNoLeakedSecrets', () => {
     expect(() => assertNoLeakedSecrets(friendly, 'gm')).not.toThrow();
   });
 
-  // -------------------------------------------------------------------------
-  // Hidden / unknown — must be redacted kind
-  // -------------------------------------------------------------------------
   it('passes when hidden tier produces redacted projection', () => {
     expect(() =>
       assertNoLeakedSecrets(buildRedacted(), 'hidden'),
@@ -179,9 +165,6 @@ describe('assertNoLeakedSecrets', () => {
     );
   });
 
-  // -------------------------------------------------------------------------
-  // Silhouette — must have null name + chassis
-  // -------------------------------------------------------------------------
   it('passes when silhouette projection has null name + chassis', () => {
     expect(() =>
       assertNoLeakedSecrets(buildSilhouette(), 'silhouette'),
@@ -209,9 +192,6 @@ describe('assertNoLeakedSecrets', () => {
     );
   });
 
-  // -------------------------------------------------------------------------
-  // GM — must be gm kind
-  // -------------------------------------------------------------------------
   it('passes when gm tier returns gm projection', () => {
     expect(() => assertNoLeakedSecrets(buildGm(), 'gm')).not.toThrow();
   });
@@ -222,9 +202,6 @@ describe('assertNoLeakedSecrets', () => {
     );
   });
 
-  // -------------------------------------------------------------------------
-  // Rough / last-known — exact numeric fields must be null
-  // -------------------------------------------------------------------------
   it('passes when rough projection has nulled exact fields', () => {
     const rough = buildTarget({
       isExact: false,
@@ -270,9 +247,6 @@ describe('assertNoLeakedSecrets', () => {
     ).toThrow(/non-null 'totalStructureRemaining' \(100\).*leaked/i);
   });
 
-  // -------------------------------------------------------------------------
-  // Exact — all fields allowed
-  // -------------------------------------------------------------------------
   it('passes when exact tier returns full target projection', () => {
     expect(() => assertNoLeakedSecrets(buildTarget(), 'exact')).not.toThrow();
   });

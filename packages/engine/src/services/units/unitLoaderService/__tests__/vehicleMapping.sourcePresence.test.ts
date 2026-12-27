@@ -4,8 +4,6 @@
  * zero stays zero, an absent fact stays absent, and the editor's own edits
  * are written as edited, through save, reopen and a second save and reopen.
  */
-import * as fs from 'fs';
-import * as path from 'path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -24,13 +22,9 @@ import {
 } from './vehicleMapping.sourcePresence.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

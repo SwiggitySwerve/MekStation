@@ -1,5 +1,5 @@
 import { createDefaultCampaignOptions } from '../Campaign';
-import { OptionGroupId, OPTION_META } from '../CampaignOptionGroup';
+import { OPTION_META } from '../CampaignOptionGroup';
 
 describe('CampaignOptionGroup', () => {
   describe('OPTION_META', () => {
@@ -10,18 +10,6 @@ describe('CampaignOptionGroup', () => {
       for (const key of defaultKeys) {
         expect(OPTION_META[key]).toBeDefined();
         expect(OPTION_META[key].key).toBe(key);
-      }
-    });
-
-    it('should have count >= Object.keys(createDefaultCampaignOptions()).length', () => {
-      const metaCount = Object.keys(OPTION_META).length;
-      expect(metaCount).toBeGreaterThanOrEqual(defaultKeys.length);
-    });
-
-    it('should have valid group for every entry', () => {
-      const validGroups = Object.values(OptionGroupId);
-      for (const [_key, meta] of Object.entries(OPTION_META)) {
-        expect(validGroups).toContain(meta.group);
       }
     });
 

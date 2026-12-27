@@ -5,7 +5,6 @@
  * MegaMek 48fcb2f64: MiscType.java:1276-1285, TestMek.java:388-409.
  */
 import fs from 'node:fs';
-import path from 'node:path';
 
 import { buildLocationSlots } from '@/components/customizer/tabs/CriticalSlotsTab.slotBuilders';
 import { fitsFamily } from '@/services/equipment/equipmentFamilyFit';
@@ -30,13 +29,9 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 import { projectMechValidation } from '@/utils/validation/mechValidationProjection';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

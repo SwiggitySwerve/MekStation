@@ -14,17 +14,12 @@
  *     (no AttackDeclared / AttackResolved events emitted by the
  *     shutdown unit).
  *
- * Notes on hydration: Atlas AS7-D's catalog heat sums to ~32 across
- * its 7 weapon mounts (AC/20 = 7, LRM-20 = 6, SRM-6 = 4, 4× ML = 12 →
- * 29 total weapon heat). With 10 base heat sinks the after-dissipation
- * heat lands at 19 (alpha-strike threshold). To hit the 30-heat
- * shutdown threshold we add a movement-jump (3 heat) AND assume a
- * partial heat-sink loss (5 destroyed heat sinks → 5 dissipation lost),
- * pushing newHeat to 30.
+ * Heat sums: the alpha strike and jump add 32 and the sinks remove 10. From
+ * heat 0 that leaves 22, in the avoidable shutdown band; from heat 11 it
+ * leaves 33, an automatic shutdown.
  */
 
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
@@ -35,7 +30,6 @@ import {
   type IHeatPayload,
   type IShutdownCheckPayload,
   type IUnitGameState,
-  LockState,
   MovementType,
 } from '@/types/gameplay';
 
@@ -47,7 +41,7 @@ import { SeededRandom } from '../core/SeededRandom';
 import { InvariantRunner } from '../invariants/InvariantRunner';
 import { runHeatPhase } from '../runner/phases/postCombat';
 import { runAttackPhase } from '../runner/phases/weaponAttack';
-import { DEFAULT_COMPONENT_DAMAGE } from '../runner/SimulationRunnerConstants';
+import { createAtlasUnit } from './atlasUnitState.test-helpers';
 
 function createAtlasAlphaWeapons(): readonly IWeapon[] {
   // Per the spec scenario: Atlas AS7-D fires AC/20 + LRM-20 + 4× ML
@@ -102,59 +96,6 @@ function createAtlasAlphaWeapons(): readonly IWeapon[] {
       destroyed: false,
     })),
   ];
-}
-
-function createAtlasUnit(
-  overrides: Partial<IUnitGameState> = {},
-): IUnitGameState {
-  return {
-    id: 'player-1',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 47,
-      center_torso_rear: 14,
-      left_torso: 32,
-      left_torso_rear: 10,
-      right_torso: 32,
-      right_torso_rear: 10,
-      left_arm: 34,
-      right_arm: 34,
-      left_leg: 41,
-      right_leg: 41,
-    },
-    structure: {
-      head: 3,
-      center_torso: 31,
-      left_torso: 21,
-      right_torso: 21,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    componentDamage: DEFAULT_COMPONENT_DAMAGE,
-    prone: false,
-    shutdown: false,
-    pendingPSRs: [],
-    damageThisPhase: 0,
-    weaponsFiredThisTurn: [],
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
 }
 
 describe('Scenario: Alpha-strike → heat shutdown (Phase 4 task 4.6)', () => {

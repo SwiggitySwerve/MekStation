@@ -3,8 +3,6 @@
  *
  * Tests for Support Vehicle BLK parsing, validation, and calculations
  */
-import fs from 'node:fs';
-import path from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -16,13 +14,9 @@ import {
 } from '../SupportVehicleUnitHandler';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 // ============================================================================
 import {
@@ -37,10 +31,6 @@ describe('SupportVehicleUnitHandler', () => {
   beforeEach(() => {
     handler = createSupportVehicleHandler();
   });
-
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
 
   describe('serialize', () => {
     it('should include chassis in serialized output', () => {
@@ -122,12 +112,6 @@ describe('SupportVehicleUnitHandler', () => {
       const handler1 = createSupportVehicleHandler();
       const handler2 = createSupportVehicleHandler();
       expect(handler1).not.toBe(handler2);
-    });
-
-    it('should create handler with correct properties', () => {
-      const newHandler = createSupportVehicleHandler();
-      expect(newHandler.unitType).toBe(UnitType.SUPPORT_VEHICLE);
-      expect(newHandler.displayName).toBe('Support Vehicle');
     });
   });
 

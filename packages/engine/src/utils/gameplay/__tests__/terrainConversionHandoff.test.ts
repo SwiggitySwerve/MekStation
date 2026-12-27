@@ -52,7 +52,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
-import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
+import { diceRollerFromD6, type DiceRoller } from '@/utils/gameplay/diceTypes';
 import {
   advancePhase,
   createGameSession,
@@ -160,11 +160,80 @@ function triggeredPsrCodes(events: readonly IGameEvent[]): PSRTrigger[] {
     .filter((code): code is PSRTrigger => code !== undefined);
 }
 
-function makeDeterministicBot(
-  to: IHexCoordinate,
-  facing: Facing,
-  movementType: MovementType,
-): IAIPlayer {
+function convert(
+  session: IGameSession,
+  unitId: string,
+  conversionMode: 'tracked' | 'mek' | 1,
+): IGameSession {
+  return applyInteractiveSessionRuntimeMovementState({
+    session,
+    unitId,
+    patch: {
+      conversionMode,
+      source: 'conversion_action',
+      conversionStepCount: 1,
+      conversionMpCost: 2,
+    },
+  });
+}
+
+/** The unit walks one hex north through the interactive session. */
+function walkNorth(
+  {
+    grid,
+    start,
+    north,
+    movementByUnit,
+  }: ReturnType<typeof makeInteractiveArionSession>,
+  session: IGameSession,
+  unitId: string,
+  diceRoller?: DiceRoller,
+): IGameSession {
+  return applyInteractiveSessionMovement({
+    session,
+    grid,
+    movementByUnit,
+    unitId,
+    to: north,
+    facing: Facing.North,
+    movementType: MovementType.Walk,
+    path: [start, north],
+    diceRoller,
+  });
+}
+
+/** The terrain events of a converting mover that has declared one hex north. */
+function eventsAfterConvertingWalk(
+  session: IGameSession,
+  grid: IHexGrid,
+  capability: IMovementCapability,
+  mover: IUnitGameState,
+): readonly IGameEvent[] {
+  return buildInteractiveMovementTerrainEvents(
+    session,
+    {
+      grid,
+      fromFacing: Facing.North,
+      mover,
+      capability,
+      declared: {
+        unitId: mover.id,
+        from: ORIGIN,
+        to: NORTH_1,
+        facing: Facing.North,
+        movementType: MovementType.Walk,
+        mpUsed: 4,
+        heatGenerated: 1,
+        conversionStepCount: 1,
+        conversionMpCost: 2,
+        path: [ORIGIN, NORTH_1],
+      },
+    },
+    session.events.length,
+  );
+}
+
+function makeDeterministicBot(to: IHexCoordinate): IAIPlayer {
   return {
     evaluateRetreat: () => null,
     playMovementPhase: (unit) => ({
@@ -173,8 +242,8 @@ function makeDeterministicBot(
         unitId: unit.unitId,
         from: unit.position,
         to,
-        facing,
-        movementType,
+        facing: Facing.North,
+        movementType: MovementType.Walk,
         mpUsed: 1,
         heatGenerated: 1,
       },
@@ -210,24 +279,13 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
     ])(
       'preserves canFall after applyMovementDeclared clears pending conversion reserves ($label)',
       ({ conversionMode, terrain, expectedPsr }) => {
-        const {
-          session: initial,
-          grid,
-          start,
-          north,
-          movementByUnit,
-        } = makeInteractiveArionSession('arion-1', arionCatalog, terrain);
+        const fixture = makeInteractiveArionSession(
+          'arion-1',
+          arionCatalog,
+          terrain,
+        );
 
-        const converted = applyInteractiveSessionRuntimeMovementState({
-          session: initial,
-          unitId: 'arion-1',
-          patch: {
-            conversionMode,
-            source: 'conversion_action',
-            conversionStepCount: 1,
-            conversionMpCost: 2,
-          },
-        });
+        const converted = convert(fixture.session, 'arion-1', conversionMode);
         expect(
           converted.currentState.units['arion-1'].pendingConversionStepCount,
         ).toBe(1);
@@ -235,17 +293,12 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
           converted.currentState.units['arion-1'].pendingConversionMpCost,
         ).toBe(2);
 
-        const moved = applyInteractiveSessionMovement({
-          session: converted,
-          grid,
-          movementByUnit,
-          unitId: 'arion-1',
-          to: north,
-          facing: Facing.North,
-          movementType: MovementType.Walk,
-          path: [start, north],
-          diceRoller: diceRollerFromD6(() => 6),
-        });
+        const moved = walkNorth(
+          fixture,
+          converted,
+          'arion-1',
+          diceRollerFromD6(() => 6),
+        );
 
         const declaredEvent = moved.events.find(
           (event) => event.type === GameEventType.MovementDeclared,
@@ -281,27 +334,11 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         conversionMode: 'tracked',
       };
 
-      const events = buildInteractiveMovementTerrainEvents(
+      const events = eventsAfterConvertingWalk(
         session,
-        {
-          grid,
-          fromFacing: Facing.North,
-          mover: postDeclareMover,
-          capability,
-          declared: {
-            unitId: 'arion-water',
-            from: ORIGIN,
-            to: NORTH_1,
-            facing: Facing.North,
-            movementType: MovementType.Walk,
-            mpUsed: 4,
-            heatGenerated: 1,
-            conversionStepCount: 1,
-            conversionMpCost: 2,
-            path: [ORIGIN, NORTH_1],
-          },
-        },
-        session.events.length,
+        grid,
+        capability,
+        postDeclareMover,
       );
 
       expect(triggeredPsrCodes(events)).toEqual([PSRTrigger.EnteringWater]);
@@ -310,20 +347,14 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
     it.each(['tracked', 1] as const)(
       'suppresses falling terrain PSRs for settled (non-converting) QuadVee in vehicle mode (%s)',
       (conversionMode) => {
-        const {
-          session: initial,
-          grid,
-          start,
-          north,
-          movementByUnit,
-        } = makeInteractiveArionSession(
+        const fixture = makeInteractiveArionSession(
           'arion-settled',
           arionCatalog,
           RUBBLE_1,
         );
 
         const settled = applyInteractiveSessionRuntimeMovementState({
-          session: initial,
+          session: fixture.session,
           unitId: 'arion-settled',
           patch: { source: 'scenario_setup', conversionMode },
         });
@@ -332,16 +363,7 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
             .pendingConversionStepCount,
         ).toBeUndefined();
 
-        const moved = applyInteractiveSessionMovement({
-          session: settled,
-          grid,
-          movementByUnit,
-          unitId: 'arion-settled',
-          to: north,
-          facing: Facing.North,
-          movementType: MovementType.Walk,
-          path: [start, north],
-        });
+        const moved = walkNorth(fixture, settled, 'arion-settled');
 
         expect(triggeredPsrCodes(moved.events)).toEqual([]);
       },
@@ -361,67 +383,35 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         conversionMode: 'tracked',
       };
 
-      const events = buildInteractiveMovementTerrainEvents(
+      const events = eventsAfterConvertingWalk(
         session,
-        {
-          grid,
-          fromFacing: Facing.North,
-          mover: proneMover,
-          capability,
-          declared: {
-            unitId: 'arion-prone',
-            from: ORIGIN,
-            to: NORTH_1,
-            facing: Facing.North,
-            movementType: MovementType.Walk,
-            mpUsed: 4,
-            heatGenerated: 1,
-            conversionStepCount: 1,
-            conversionMpCost: 2,
-            path: [ORIGIN, NORTH_1],
-          },
-        },
-        session.events.length,
+        grid,
+        capability,
+        proneMover,
       );
 
       expect(triggeredPsrCodes(events)).toEqual([]);
     });
 
     it('keeps Vehicle -> Mek converting QuadVee fall-eligible in rubble', () => {
-      const {
-        session: initial,
-        grid,
-        start,
-        north,
-        movementByUnit,
-      } = makeInteractiveArionSession('arion-v2m', arionCatalog, RUBBLE_1);
+      const fixture = makeInteractiveArionSession(
+        'arion-v2m',
+        arionCatalog,
+        RUBBLE_1,
+      );
 
       const inVehicle = applyInteractiveSessionRuntimeMovementState({
-        session: initial,
+        session: fixture.session,
         unitId: 'arion-v2m',
         patch: { source: 'scenario_setup', conversionMode: 'tracked' },
       });
-      const convertingToMek = applyInteractiveSessionRuntimeMovementState({
-        session: inVehicle,
-        unitId: 'arion-v2m',
-        patch: {
-          conversionMode: 'mek',
-          source: 'conversion_action',
-          conversionStepCount: 1,
-          conversionMpCost: 2,
-        },
-      });
-      const moved = applyInteractiveSessionMovement({
-        session: convertingToMek,
-        grid,
-        movementByUnit,
-        unitId: 'arion-v2m',
-        to: north,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        path: [start, north],
-        diceRoller: diceRollerFromD6(() => 6),
-      });
+      const convertingToMek = convert(inVehicle, 'arion-v2m', 'mek');
+      const moved = walkNorth(
+        fixture,
+        convertingToMek,
+        'arion-v2m',
+        diceRollerFromD6(() => 6),
+      );
 
       expect(triggeredPsrCodes(moved.events)).toEqual([
         PSRTrigger.EnteringRubble,
@@ -481,27 +471,22 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         capability,
       } = makeInteractiveArionSession('arion-ai', arionCatalog, RUBBLE_1);
 
-      const convertingSession = applyInteractiveSessionRuntimeMovementState({
-        session: initial,
-        unitId: 'arion-ai',
-        patch: {
-          conversionMode: 'tracked',
-          source: 'conversion_action',
-          conversionStepCount: 1,
-          conversionMpCost: 2,
-        },
-      });
-      const afterConvertingAi = executeAuthoritativeAIMovement({
-        session: convertingSession,
-        grid,
-        unitId: 'arion-ai',
-        unit: convertingSession.currentState.units['arion-ai'],
-        capability,
-        botPlayer: makeDeterministicBot(north, Facing.North, MovementType.Walk),
-        weaponsByUnit: new Map(),
-        gunneryByUnit: new Map(),
-        d6Roller: () => 6,
-      });
+      /** The computer orders the same walk. */
+      const aiWalk = (session: IGameSession, d6Roller?: () => number) =>
+        executeAuthoritativeAIMovement({
+          session,
+          grid,
+          unitId: 'arion-ai',
+          unit: session.currentState.units['arion-ai'],
+          capability,
+          botPlayer: makeDeterministicBot(north),
+          weaponsByUnit: new Map(),
+          gunneryByUnit: new Map(),
+          d6Roller,
+        });
+
+      const convertingSession = convert(initial, 'arion-ai', 'tracked');
+      const afterConvertingAi = aiWalk(convertingSession, () => 6);
 
       expect(
         afterConvertingAi.currentState.units['arion-ai']
@@ -520,25 +505,16 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         unitId: 'arion-ai',
         patch: { source: 'scenario_setup', conversionMode: 'tracked' },
       });
-      const afterSettledAi = executeAuthoritativeAIMovement({
-        session: settledSession,
-        grid,
-        unitId: 'arion-ai',
-        unit: settledSession.currentState.units['arion-ai'],
-        capability,
-        botPlayer: makeDeterministicBot(north, Facing.North, MovementType.Walk),
-        weaponsByUnit: new Map(),
-        gunneryByUnit: new Map(),
-      });
+      const afterSettledAi = aiWalk(settledSession);
 
       expect(triggeredPsrCodes(afterSettledAi.events)).toEqual([]);
     });
   });
 
   describe('Runner path (commitValidatedMovement -> movementTerrainPsr & movementDamagePsr)', () => {
-    const hydrated = toMovementCapability(adaptUnitFromData(arionCatalog));
-    if (!hydrated) throw new Error('Missing Arion movement capability');
-    const runnerCapability = hydrated;
+    const runnerCapability = toMovementCapability(
+      adaptUnitFromData(arionCatalog),
+    );
 
     function makeRunnerState(
       unitOverrides: Partial<IUnitGameState>,
@@ -557,6 +533,40 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         phase: GamePhase.Movement,
         units: { 'arion-r1': baseUnit },
       } as unknown as IGameState;
+    }
+
+    /** Commits arion-r1's one hex north. */
+    function commitNorth(
+      state: IGameState,
+      grid: IHexGrid,
+      movementType: MovementType,
+      mpCost: number,
+      heatGenerated: number,
+    ) {
+      const events: IGameEvent[] = [];
+      const nextState = commitValidatedMovement({
+        currentState: state,
+        events,
+        gameId: 'runner-g3',
+        grid,
+        unitId: 'arion-r1',
+        unit: state.units['arion-r1'],
+        payload: {
+          unitId: 'arion-r1',
+          from: ORIGIN,
+          to: NORTH_1,
+          facing: Facing.North,
+          movementType,
+          mpUsed: mpCost,
+          heatGenerated,
+        },
+        validationCapability: runnerCapability,
+        mpCost,
+        heatGenerated,
+        path: [ORIGIN, NORTH_1],
+        d6Roller: () => 4,
+      });
+      return { events, nextState };
     }
 
     it.each([
@@ -587,30 +597,13 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
           pendingConversionStepCount: 1,
           pendingConversionMpCost: 2,
         });
-        const events: IGameEvent[] = [];
-
-        const nextState = commitValidatedMovement({
-          currentState: state,
-          events,
-          gameId: 'runner-g3',
+        const { events, nextState } = commitNorth(
+          state,
           grid,
-          unitId: 'arion-r1',
-          unit: state.units['arion-r1'],
-          payload: {
-            unitId: 'arion-r1',
-            from: ORIGIN,
-            to: NORTH_1,
-            facing: Facing.North,
-            movementType: MovementType.Walk,
-            mpUsed: 4,
-            heatGenerated: 1,
-          },
-          validationCapability: runnerCapability,
-          mpCost: 4,
-          heatGenerated: 1,
-          path: [ORIGIN, NORTH_1],
-          d6Roller: () => 4,
-        });
+          MovementType.Walk,
+          4,
+          1,
+        );
 
         const declared = events.find(
           (event) => event.type === GameEventType.MovementDeclared,
@@ -643,30 +636,13 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
           gyroHits: 1,
         },
       });
-      const events: IGameEvent[] = [];
-
-      const nextState = commitValidatedMovement({
-        currentState: state,
-        events,
-        gameId: 'runner-g3',
+      const { events, nextState } = commitNorth(
+        state,
         grid,
-        unitId: 'arion-r1',
-        unit: state.units['arion-r1'],
-        payload: {
-          unitId: 'arion-r1',
-          from: ORIGIN,
-          to: NORTH_1,
-          facing: Facing.North,
-          movementType: MovementType.Run,
-          mpUsed: 3,
-          heatGenerated: 2,
-        },
-        validationCapability: runnerCapability,
-        mpCost: 3,
-        heatGenerated: 2,
-        path: [ORIGIN, NORTH_1],
-        d6Roller: () => 4,
-      });
+        MovementType.Run,
+        3,
+        2,
+      );
 
       expect(
         nextState.units['arion-r1'].pendingConversionStepCount,
@@ -684,30 +660,13 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
       (conversionMode) => {
         const grid = makeGrid({ [coordToKey(NORTH_1)]: RUBBLE_1 });
         const state = makeRunnerState({ conversionMode });
-        const events: IGameEvent[] = [];
-
-        const nextState = commitValidatedMovement({
-          currentState: state,
-          events,
-          gameId: 'runner-g3',
+        const { events, nextState } = commitNorth(
+          state,
           grid,
-          unitId: 'arion-r1',
-          unit: state.units['arion-r1'],
-          payload: {
-            unitId: 'arion-r1',
-            from: ORIGIN,
-            to: NORTH_1,
-            facing: Facing.North,
-            movementType: MovementType.Walk,
-            mpUsed: 2,
-            heatGenerated: 0,
-          },
-          validationCapability: runnerCapability,
-          mpCost: 2,
-          heatGenerated: 0,
-          path: [ORIGIN, NORTH_1],
-          d6Roller: () => 4,
-        });
+          MovementType.Walk,
+          2,
+          0,
+        );
 
         expect(triggeredPsrCodes(events)).toEqual([]);
         expect(nextState.units['arion-r1'].pendingPSRs ?? []).toEqual([]);
@@ -717,24 +676,13 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
 
   describe('Replay & Recovery path (hydrateGameSessionFromEvents / replayToSequence)', () => {
     it('replays live converting-QuadVee terrain PSRs equivalently and preserves mid-conversion recovery', () => {
-      const {
-        session: initial,
-        grid,
-        start,
-        north,
-        movementByUnit,
-      } = makeInteractiveArionSession('arion-replay', arionCatalog, RUBBLE_1);
+      const fixture = makeInteractiveArionSession(
+        'arion-replay',
+        arionCatalog,
+        RUBBLE_1,
+      );
 
-      const converted = applyInteractiveSessionRuntimeMovementState({
-        session: initial,
-        unitId: 'arion-replay',
-        patch: {
-          conversionMode: 'tracked',
-          source: 'conversion_action',
-          conversionStepCount: 1,
-          conversionMpCost: 2,
-        },
-      });
+      const converted = convert(fixture.session, 'arion-replay', 'tracked');
 
       // Mid-phase recovery: hydrate right after RuntimeMovementStateChanged, before MovementDeclared.
       const recovered = hydrateGameSessionFromEvents(
@@ -748,17 +696,12 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         recovered.currentState.units['arion-replay'].pendingConversionMpCost,
       ).toBe(2);
 
-      const movedAfterRecovery = applyInteractiveSessionMovement({
-        session: recovered,
-        grid,
-        movementByUnit,
-        unitId: 'arion-replay',
-        to: north,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        path: [start, north],
-        diceRoller: diceRollerFromD6(() => 6),
-      });
+      const movedAfterRecovery = walkNorth(
+        fixture,
+        recovered,
+        'arion-replay',
+        diceRollerFromD6(() => 6),
+      );
 
       expect(triggeredPsrCodes(movedAfterRecovery.events)).toEqual([
         PSRTrigger.EnteringRubble,

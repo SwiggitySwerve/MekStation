@@ -108,13 +108,19 @@ it.each([
   },
 );
 
-it('refuses the vehicle-only engine types on the recorded snapshot', () => {
-  // The shared generated engine enum also serves vehicles (BLKFile.java:88,90:
-  // NONE = 8, STEAM = 10). A BattleMech snapshot must still refuse them.
-  const projected = parseCustomCombatDefinition(saved, saved.id);
+/** `saved`, or an altered copy of it, as a recorded BattleMech snapshot. */
+function recorded(input: unknown = saved) {
+  const projected = parseCustomCombatDefinition(input, saved.id);
   if (!projected || !('engine' in projected)) {
     throw new Error('expected a valid custom combat snapshot');
   }
+  return projected;
+}
+
+it('refuses the vehicle-only engine types on the recorded snapshot', () => {
+  // The shared generated engine enum also serves vehicles (BLKFile.java:88,90:
+  // NONE = 8, STEAM = 10). A BattleMech snapshot must still refuse them.
+  const projected = recorded();
   for (const type of ['NONE', 'STEAM']) {
     const engine = { ...projected.engine, type };
     expect(
@@ -130,13 +136,7 @@ it('keeps BLK source qualifiers out of the recorded BattleMech snapshot', () => 
   // UL-06a declares vehicle/aerospace source qualifiers on the shared unit
   // schema. A recorded custom BattleMech must not start carrying them: older
   // builds reject unknown keys in GameCreated (`.strict()`).
-  const projected = parseCustomCombatDefinition(
-    { ...saved, isOmni: false },
-    saved.id,
-  );
-  if (!projected || !('engine' in projected)) {
-    throw new Error('expected a valid custom combat snapshot');
-  }
+  const projected = recorded({ ...saved, isOmni: false });
   expect('isOmni' in projected).toBe(false);
   for (const [key, value] of [
     ['isOmni', false],
@@ -219,10 +219,7 @@ it('allows exactly the eleven BattleMech engine types on the recorded snapshot',
 });
 
 it('rejects unknown nested construction keys on the recorded snapshot', () => {
-  const projected = parseCustomCombatDefinition(saved, saved.id);
-  if (!projected || !('engine' in projected)) {
-    throw new Error('expected a valid custom combat snapshot');
-  }
+  const projected = recorded();
   expect(
     customCombatSnapshotSchema.safeParse({
       ...projected,

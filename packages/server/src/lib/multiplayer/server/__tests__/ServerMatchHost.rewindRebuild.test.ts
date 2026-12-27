@@ -1,7 +1,6 @@
 /**
  * After a committed GM rewind the live host must play from the
- * activated branch. Today the commit route answers 200 and leaves
- * InteractiveSession, RNG, and viewer cursors on the pre-rewind head.
+ * activated branch.
  *
  * Commit is seeded the way a live match is: the play log committed as
  * one command batch with combat journal mode `enabled` (the
@@ -422,30 +421,20 @@ describe('ServerMatchHost rewind rebuild', () => {
     const prefix = await store.getEvents(MATCH_ID);
     const socket = makeSocket();
     host.attachSocket(socket, 'gm-1');
-    const intent: IIntent = {
-      kind: 'Intent',
-      matchId: MATCH_ID,
-      // Commit/rebuild clock, not wall nowIso(): CI date skew must
-      // not reorder this command against the rewind mark.
-      ts: AT,
-      playerId: 'gm-1',
-      intent: { kind: 'Concede', side: 'player' },
-    };
+    // Commit/rebuild clock, not wall nowIso(): CI date skew must not reorder
+    // this command against the rewind mark.
     // Fresh connection key: rebuild resets the intent window; a
     // reused pre-rewind bucket can RATE_LIMITED a legal Concede.
-    const broadcasts = await host.handleIntent(intent, 'conn-after-rewind');
+    const broadcasts = await host.handleIntent(concede(), 'conn-after-rewind');
     const after = await waitUntilFirstCommandDelivered(
       socket,
       store,
       prefix.length,
       broadcasts,
     );
-    const lastError = [...socket.sent]
-      .reverse()
-      .find((frame) => frame.parsed.kind === 'Error');
     expect(
-      lastError === undefined ? undefined : JSON.stringify(lastError.parsed),
-    ).toBeUndefined();
+      socket.sent.filter((frame) => frame.parsed.kind === 'Error'),
+    ).toEqual([]);
     expect(
       broadcasts.some(
         (frame) => frame.kind === 'Error' && frame.code === 'STORE_FAILURE',

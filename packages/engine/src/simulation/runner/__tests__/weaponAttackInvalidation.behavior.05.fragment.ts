@@ -6,7 +6,7 @@
  * state changes.
  */
 
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide, type IGameState } from '@/types/gameplay';
 
 import {
   AC20_WEAPON_ID,
@@ -19,185 +19,61 @@ import {
 } from './weaponAttackInvalidation.behavior.test-helpers';
 
 describe('runAttackPhase invalid attacks', () => {
-  it('emits AttackInvalid for a missing target without combat side effects', () => {
-    const ammoBin = createAmmoBin({
-      weaponType: AC20_WEAPON_ID,
-      remainingRounds: 4,
-    });
-    const stateWithAmmo = withAttackerAmmo(
-      createWeaponAttackState({ q: 3, r: 0 }),
-      ammoBin,
-    );
-
-    const { events, result } = runInvalidationScenario({
-      state: stateWithAmmo,
-      weapon: createAC20(),
-      targetId: 'missing-target',
-    });
-
-    expect(events.map((event) => event.type)).toEqual([
-      GameEventType.AttackInvalid,
-    ]);
-    expect(events[0].payload).toMatchObject({
-      attackerId: 'player-1',
-      targetId: 'missing-target',
-      weaponId: AC20_WEAPON_ID,
-      reason: 'InvalidTarget',
-    });
-
-    assertNoCombatSideEffects(result, stateWithAmmo, ammoBin);
-  });
-
-  it('emits AttackInvalid for a destroyed target without combat side effects', () => {
-    const ammoBin = createAmmoBin({
-      weaponType: AC20_WEAPON_ID,
-      remainingRounds: 4,
-    });
-    const initialState = createWeaponAttackState({ q: 3, r: 0 });
-    const stateWithAmmo = withAttackerAmmo(
-      {
-        ...initialState,
-        units: {
-          ...initialState.units,
-          'opponent-1': {
-            ...initialState.units['opponent-1'],
-            destroyed: true,
-          },
-        },
-      },
-      ammoBin,
-    );
-
-    const { events, result } = runInvalidationScenario({
-      state: stateWithAmmo,
-      weapon: createAC20(),
-    });
-
-    expect(events.map((event) => event.type)).toEqual([
-      GameEventType.AttackInvalid,
-    ]);
-    expect(events[0].payload).toMatchObject({
-      attackerId: 'player-1',
-      targetId: 'opponent-1',
-      weaponId: AC20_WEAPON_ID,
-      reason: 'InvalidTarget',
-    });
-
-    assertNoCombatSideEffects(result, stateWithAmmo, ammoBin);
-  });
-
-  it('emits AttackInvalid for a same-side target without combat side effects', () => {
-    const ammoBin = createAmmoBin({
-      weaponType: AC20_WEAPON_ID,
-      remainingRounds: 4,
-    });
-    const initialState = createWeaponAttackState({ q: 3, r: 0 });
-    const stateWithAmmo = withAttackerAmmo(
-      {
-        ...initialState,
-        units: {
-          ...initialState.units,
-          'opponent-1': {
-            ...initialState.units['opponent-1'],
-            side: GameSide.Player,
-          },
-        },
-      },
-      ammoBin,
-    );
-
-    const { events, result } = runInvalidationScenario({
-      state: stateWithAmmo,
-      weapon: createAC20(),
-    });
-
-    expect(events.map((event) => event.type)).toEqual([
-      GameEventType.AttackInvalid,
-    ]);
-    expect(events[0].payload).toMatchObject({
-      attackerId: 'player-1',
-      targetId: 'opponent-1',
-      weaponId: AC20_WEAPON_ID,
-      reason: 'InvalidTarget',
-    });
-
-    assertNoCombatSideEffects(result, stateWithAmmo, ammoBin);
-  });
-
-  it('emits AttackInvalid for a retreated target without combat side effects', () => {
-    const ammoBin = createAmmoBin({
-      weaponType: AC20_WEAPON_ID,
-      remainingRounds: 4,
-    });
-    const initialState = createWeaponAttackState({ q: 3, r: 0 });
-    const stateWithAmmo = withAttackerAmmo(
-      {
-        ...initialState,
-        units: {
-          ...initialState.units,
-          'opponent-1': {
-            ...initialState.units['opponent-1'],
-            hasRetreated: true,
-          },
-        },
-      },
-      ammoBin,
-    );
-
-    const { events, result } = runInvalidationScenario({
-      state: stateWithAmmo,
-      weapon: createAC20(),
-    });
-
-    expect(events.map((event) => event.type)).toEqual([
-      GameEventType.AttackInvalid,
-    ]);
-    expect(events[0].payload).toMatchObject({
-      attackerId: 'player-1',
-      targetId: 'opponent-1',
-      weaponId: AC20_WEAPON_ID,
-      reason: 'InvalidTarget',
-    });
-
-    assertNoCombatSideEffects(result, stateWithAmmo, ammoBin);
-  });
-
-  it('emits AttackInvalid for an ejected target without combat side effects', () => {
-    const ammoBin = createAmmoBin({
-      weaponType: AC20_WEAPON_ID,
-      remainingRounds: 4,
-    });
-    const initialState = createWeaponAttackState({ q: 3, r: 0 });
-    const stateWithAmmo = withAttackerAmmo(
-      {
-        ...initialState,
-        units: {
-          ...initialState.units,
-          'opponent-1': {
-            ...initialState.units['opponent-1'],
-            hasEjected: true,
-          },
-        },
-      },
-      ammoBin,
-    );
-
-    const { events, result } = runInvalidationScenario({
-      state: stateWithAmmo,
-      weapon: createAC20(),
-    });
-
-    expect(events.map((event) => event.type)).toEqual([
-      GameEventType.AttackInvalid,
-    ]);
-    expect(events[0].payload).toMatchObject({
-      attackerId: 'player-1',
-      targetId: 'opponent-1',
-      weaponId: AC20_WEAPON_ID,
-      reason: 'InvalidTarget',
+  it.each<{
+    name: string;
+    targetChange?: Partial<IGameState['units'][string]>;
+    targetId?: string;
+    details?: string;
+  }>([
+    { name: 'a missing', targetId: 'missing-target' },
+    { name: 'a destroyed', targetChange: { destroyed: true } },
+    { name: 'a same-side', targetChange: { side: GameSide.Player } },
+    { name: 'a retreated', targetChange: { hasRetreated: true } },
+    {
+      name: 'an ejected',
+      targetChange: { hasEjected: true },
       details: "Target 'opponent-1' has ejected",
-    });
+    },
+  ])(
+    'emits AttackInvalid for $name target without combat side effects',
+    ({ targetChange, targetId, details }) => {
+      const ammoBin = createAmmoBin({
+        weaponType: AC20_WEAPON_ID,
+        remainingRounds: 4,
+      });
+      const initialState = createWeaponAttackState({ q: 3, r: 0 });
+      const stateWithAmmo = withAttackerAmmo(
+        {
+          ...initialState,
+          units: {
+            ...initialState.units,
+            'opponent-1': {
+              ...initialState.units['opponent-1'],
+              ...targetChange,
+            },
+          },
+        },
+        ammoBin,
+      );
 
-    assertNoCombatSideEffects(result, stateWithAmmo, ammoBin);
-  });
+      const { events, result } = runInvalidationScenario({
+        state: stateWithAmmo,
+        weapon: createAC20(),
+        targetId,
+      });
+
+      expect(events.map((event) => event.type)).toEqual([
+        GameEventType.AttackInvalid,
+      ]);
+      expect(events[0].payload).toMatchObject({
+        attackerId: 'player-1',
+        targetId: targetId ?? 'opponent-1',
+        weaponId: AC20_WEAPON_ID,
+        reason: 'InvalidTarget',
+        ...(details ? { details } : {}),
+      });
+
+      assertNoCombatSideEffects(result, stateWithAmmo, ammoBin);
+    },
+  );
 });

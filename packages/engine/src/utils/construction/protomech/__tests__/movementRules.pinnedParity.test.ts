@@ -11,15 +11,12 @@
  * movement finding (Java's `correctMovement` passes all 86).
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { exportProtoMech } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { createProtoMechHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { isProtoMech } from '@/types/unit/PersonnelInterfaces';
 
+import { loadCanonicalProtoStates } from './canonicalProtoStates.test-helpers';
 import fixture from './fixtures/movement-java-verdicts.json';
 
 /** The four messages of TestProtoMek.correctMovement, as Java words them. */
@@ -82,22 +79,10 @@ describe('production validation of synthetic movement variants', () => {
 });
 
 describe('production validation of the 86 canonical ProtoMeks', () => {
-  const DIR = path.join(process.cwd(), 'public/data/units/protomechs');
   const JAVA = new Map(
     fixture.units.map((u) => [`${u.chassis}|${u.model}`, u]),
   );
-  const rows = fs
-    .readdirSync(DIR)
-    .filter((file) => file !== 'index.json')
-    .map((file) => {
-      const definition = JSON.parse(
-        fs.readFileSync(path.join(DIR, file), 'utf8').replace(/^﻿/, ''),
-      );
-      return {
-        key: `${definition.chassis}|${definition.model ?? ''}`,
-        state: mapProtoMechDefinitionToState(definition),
-      };
-    });
+  const rows = loadCanonicalProtoStates();
 
   it('covers exactly the units the probe ran', () => {
     expect(rows).toHaveLength(fixture.meta.units);

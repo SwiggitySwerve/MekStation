@@ -11,6 +11,10 @@ import {
   getSharpshooterBonus,
   calculateAttackerSPAModifiers,
 } from '../spaModifiers';
+import {
+  createTestAttackerState,
+  createTestTargetState,
+} from './toHit.test-helpers';
 
 describe('spaModifiers', () => {
   describe('Heavy Lifter ground-object lift capacity', () => {
@@ -25,25 +29,15 @@ describe('spaModifiers', () => {
     });
 
     it('calculates MekWithArms lift capacity as 5 percent of tonnage per available hand', () => {
-      expect(
-        calculateGroundObjectLiftCapacity({
-          unitTonnage: 80,
-          abilities: [],
-        }),
-      ).toBe(8);
-      expect(
-        calculateGroundObjectLiftCapacity({
-          unitTonnage: 80,
-          abilities: ['hvy_lifter'],
-        }),
-      ).toBe(12);
-      expect(
-        calculateGroundObjectLiftCapacity({
-          unitTonnage: 80,
-          abilities: ['hvy_lifter'],
-          leftHandAvailable: false,
-        }),
-      ).toBe(6);
+      for (const [overrides, capacity] of [
+        [{ abilities: [] }, 8],
+        [{ abilities: ['hvy_lifter'] }, 12],
+        [{ abilities: ['hvy_lifter'], leftHandAvailable: false }, 6],
+      ] as const) {
+        expect(
+          calculateGroundObjectLiftCapacity({ unitTonnage: 80, ...overrides }),
+        ).toBe(capacity);
+      }
     });
 
     it('preserves the MegaMek TSM pickup multiplier after Heavy Lifter', () => {
@@ -137,20 +131,8 @@ describe('spaModifiers', () => {
   });
 
   describe('calculateAttackerSPAModifiers integration', () => {
-    const baseAttacker: IAttackerState = {
-      gunnery: 4,
-      movementType: MovementType.Stationary,
-      heat: 0,
-      damageModifiers: [],
-    };
-
-    const baseTarget: ITargetState = {
-      movementType: MovementType.Stationary,
-      hexesMoved: 0,
-      prone: false,
-      immobile: false,
-      partialCover: false,
-    };
+    const baseAttacker = createTestAttackerState();
+    const baseTarget = createTestTargetState();
 
     it('returns empty array when no abilities', () => {
       const result = calculateAttackerSPAModifiers(
@@ -175,43 +157,31 @@ describe('spaModifiers', () => {
         RangeBracket.Short,
         0,
       );
-      expect(result.some((m) => m.name === 'Weapon Specialist')).toBe(true);
-      expect(result.find((m) => m.name === 'Weapon Specialist')!.value).toBe(
+      expect(result.find((m) => m.name === 'Weapon Specialist')?.value).toBe(
         -2,
       );
     });
 
-    it('includes jumping jack when attacker jumped', () => {
-      const attacker: IAttackerState = {
-        ...baseAttacker,
-        movementType: MovementType.Jump,
-        abilities: ['jumping-jack'],
-      };
-      const result = calculateAttackerSPAModifiers(
-        attacker,
-        baseTarget,
-        RangeBracket.Short,
-        0,
-      );
-      expect(result.some((m) => m.name === 'Jumping Jack')).toBe(true);
-      expect(result.find((m) => m.name === 'Jumping Jack')!.value).toBe(-2);
-    });
-
-    it('includes hopping jack when attacker jumped', () => {
-      const attacker: IAttackerState = {
-        ...baseAttacker,
-        movementType: MovementType.Jump,
-        abilities: ['hopping-jack'],
-      };
-      const result = calculateAttackerSPAModifiers(
-        attacker,
-        baseTarget,
-        RangeBracket.Short,
-        0,
-      );
-      expect(result.some((m) => m.name === 'Hopping Jack')).toBe(true);
-      expect(result.find((m) => m.name === 'Hopping Jack')!.value).toBe(-1);
-    });
+    it.each([
+      ['jumping jack', 'jumping-jack', 'Jumping Jack', -2],
+      ['hopping jack', 'hopping-jack', 'Hopping Jack', -1],
+    ])(
+      'includes %s when attacker jumped',
+      (_label, ability, name, modifier) => {
+        const attacker: IAttackerState = {
+          ...baseAttacker,
+          movementType: MovementType.Jump,
+          abilities: [ability],
+        };
+        const result = calculateAttackerSPAModifiers(
+          attacker,
+          baseTarget,
+          RangeBracket.Short,
+          0,
+        );
+        expect(result.find((m) => m.name === name)?.value).toBe(modifier);
+      },
+    );
 
     it('adds nothing to weapon fire for a dodging target', () => {
       const target: ITargetState = {
@@ -229,35 +199,30 @@ describe('spaModifiers', () => {
     });
 
     it('includes source-backed Terrain Master defender to-hit variants from target abilities and terrain', () => {
-      const forestTarget: ITargetState = {
-        ...baseTarget,
-        abilities: ['tm_forest_ranger'],
-        movementType: MovementType.Walk,
-        terrainFeatures: [{ type: TerrainType.HeavyWoods, level: 1 }],
-      };
-      const swampTarget: ITargetState = {
-        ...baseTarget,
-        abilities: ['tm_swamp_beast'],
-        movementType: MovementType.Run,
-        terrainFeatures: [{ type: TerrainType.Mud, level: 1 }],
-      };
-
-      expect(
-        calculateAttackerSPAModifiers(
-          baseAttacker,
-          forestTarget,
-          RangeBracket.Short,
-          0,
-        ).some((m) => m.name === 'Forest Ranger'),
-      ).toBe(true);
-      expect(
-        calculateAttackerSPAModifiers(
-          baseAttacker,
-          swampTarget,
-          RangeBracket.Short,
-          0,
-        ).some((m) => m.name === 'Swamp Beast'),
-      ).toBe(true);
+      for (const [ability, movementType, type, name] of [
+        [
+          'tm_forest_ranger',
+          MovementType.Walk,
+          TerrainType.HeavyWoods,
+          'Forest Ranger',
+        ],
+        ['tm_swamp_beast', MovementType.Run, TerrainType.Mud, 'Swamp Beast'],
+      ] as const) {
+        const target: ITargetState = {
+          ...baseTarget,
+          abilities: [ability],
+          movementType,
+          terrainFeatures: [{ type, level: 1 }],
+        };
+        expect(
+          calculateAttackerSPAModifiers(
+            baseAttacker,
+            target,
+            RangeBracket.Short,
+            0,
+          ).some((m) => m.name === name),
+        ).toBe(true);
+      }
     });
 
     it('includes source-backed Shaky Stick from airborne target state', () => {
@@ -296,8 +261,7 @@ describe('spaModifiers', () => {
         RangeBracket.Long,
         4,
       );
-      expect(result.some((m) => m.name === 'Sniper')).toBe(true);
-      expect(result.find((m) => m.name === 'Sniper')!.value).toBe(-2);
+      expect(result.find((m) => m.name === 'Sniper')?.value).toBe(-2);
     });
 
     it('prefers range master over sniper when both present', () => {

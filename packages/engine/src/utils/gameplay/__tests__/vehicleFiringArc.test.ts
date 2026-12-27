@@ -1,11 +1,4 @@
-/**
- * Vehicle firing arc tests.
- */
-
-import {
-  VehicleLocation,
-  type VTOLLocation,
-} from '@/types/construction/UnitLocation';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { Facing, FiringArc } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
@@ -21,33 +14,16 @@ import {
 
 describe('vehicleFiringArc', () => {
   describe('getTurretArcs', () => {
-    it('SINGLE turret → the forward arc of its facing', () => {
-      const arcs = getTurretArcs(TurretType.SINGLE, false);
-      expect(arcs).toEqual([FiringArc.Front]);
-    });
-
-    it('DUAL / CHIN same as SINGLE', () => {
-      expect(getTurretArcs(TurretType.DUAL, false)).toEqual([FiringArc.Front]);
-      expect(getTurretArcs(TurretType.CHIN, false)).toEqual([FiringArc.Front]);
-    });
-
-    it('SPONSON_LEFT → [Front, Left]', () => {
-      expect(getTurretArcs(TurretType.SPONSON_LEFT, false)).toEqual([
-        FiringArc.Front,
-        FiringArc.Left,
-      ]);
-    });
-
-    it('SPONSON_RIGHT → [Front, Right]', () => {
-      expect(getTurretArcs(TurretType.SPONSON_RIGHT, false)).toEqual([
-        FiringArc.Front,
-        FiringArc.Right,
-      ]);
-    });
-
-    it('NONE or undefined → []', () => {
-      expect(getTurretArcs(TurretType.NONE, false)).toEqual([]);
-      expect(getTurretArcs(undefined, false)).toEqual([]);
+    it.each([
+      [TurretType.SINGLE, [FiringArc.Front]],
+      [TurretType.DUAL, [FiringArc.Front]],
+      [TurretType.CHIN, [FiringArc.Front]],
+      [TurretType.SPONSON_LEFT, [FiringArc.Front, FiringArc.Left]],
+      [TurretType.SPONSON_RIGHT, [FiringArc.Front, FiringArc.Right]],
+      [TurretType.NONE, []],
+      [undefined, []],
+    ])('%s turret covers %j', (turretType, expected) => {
+      expect(getTurretArcs(turretType, false)).toEqual(expected);
     });
   });
 
@@ -58,66 +34,30 @@ describe('vehicleFiringArc', () => {
       turretLocked: false,
     };
 
-    it('FRONT mount → [Front]', () => {
-      const r = getVehicleWeaponArcs({
-        ...base,
-        mountLocation: VehicleLocation.FRONT,
-      });
-      expect(r).toEqual([FiringArc.Front]);
-    });
-
-    it('LEFT mount → [Left]', () => {
-      const r = getVehicleWeaponArcs({
-        ...base,
-        mountLocation: VehicleLocation.LEFT,
-      });
-      expect(r).toEqual([FiringArc.Left]);
-    });
-
-    it('REAR mount → [Rear]', () => {
-      const r = getVehicleWeaponArcs({
-        ...base,
-        mountLocation: VehicleLocation.REAR,
-      });
-      expect(r).toEqual([FiringArc.Rear]);
-    });
-
-    it('BODY mount -> [Front]', () => {
-      const r = getVehicleWeaponArcs({
-        ...base,
-        mountLocation: VehicleLocation.BODY,
-      });
-      expect(r).toEqual([FiringArc.Front]);
-    });
-
-    it('TURRET location without isTurretMounted → empty', () => {
-      const r = getVehicleWeaponArcs({
-        ...base,
-        mountLocation: VehicleLocation.TURRET,
-      });
-      expect(r).toEqual([]);
+    it.each([
+      [VehicleLocation.FRONT, [FiringArc.Front]],
+      [VehicleLocation.LEFT, [FiringArc.Left]],
+      [VehicleLocation.REAR, [FiringArc.Rear]],
+      [VehicleLocation.BODY, [FiringArc.Front]],
+      // TURRET location without isTurretMounted.
+      [VehicleLocation.TURRET, []],
+    ])('%s mount covers %j', (mountLocation, expected) => {
+      const r = getVehicleWeaponArcs({ ...base, mountLocation });
+      expect(r).toEqual(expected);
     });
   });
 
   describe('getVehicleWeaponArcs — turret-mounted', () => {
-    it('primary SINGLE turret unlocked → forward of the turret', () => {
+    it.each([
+      ['unlocked', false],
+      ['locked', true],
+    ])('primary SINGLE turret %s → Front only', (_state, turretLocked) => {
       const r = getVehicleWeaponArcs({
         mountLocation: VehicleLocation.TURRET,
         isTurretMounted: true,
         isSponsonMounted: false,
         turretType: TurretType.SINGLE,
-        turretLocked: false,
-      });
-      expect(r).toEqual([FiringArc.Front]);
-    });
-
-    it('primary SINGLE turret locked → Front only', () => {
-      const r = getVehicleWeaponArcs({
-        mountLocation: VehicleLocation.TURRET,
-        isTurretMounted: true,
-        isSponsonMounted: false,
-        turretType: TurretType.SINGLE,
-        turretLocked: true,
+        turretLocked,
       });
       expect(r).toEqual([FiringArc.Front]);
     });
@@ -138,24 +78,17 @@ describe('vehicleFiringArc', () => {
   });
 
   describe('getVehicleWeaponArcs — sponson-mounted', () => {
-    it('sponson on LEFT side → [Front, Left]', () => {
+    it.each([
+      [VehicleLocation.LEFT, [FiringArc.Front, FiringArc.Left]],
+      [VehicleLocation.RIGHT, [FiringArc.Front, FiringArc.Right]],
+    ])('sponson on %s side covers %j', (mountLocation, expected) => {
       const r = getVehicleWeaponArcs({
-        mountLocation: VehicleLocation.LEFT,
+        mountLocation,
         isTurretMounted: false,
         isSponsonMounted: true,
         turretLocked: false,
       });
-      expect(r).toEqual([FiringArc.Front, FiringArc.Left]);
-    });
-
-    it('sponson on RIGHT side → [Front, Right]', () => {
-      const r = getVehicleWeaponArcs({
-        mountLocation: VehicleLocation.RIGHT,
-        isTurretMounted: false,
-        isSponsonMounted: true,
-        turretLocked: false,
-      });
-      expect(r).toEqual([FiringArc.Front, FiringArc.Right]);
+      expect(r).toEqual(expected);
     });
   });
 
@@ -193,10 +126,8 @@ describe('vehicleFiringArc', () => {
         unitId: 'tank',
         motionType: GroundMotionType.TRACKED,
         originalCruiseMP: 4,
-        armor: {} as Partial<Record<VehicleLocation | VTOLLocation, number>>,
-        structure: {} as Partial<
-          Record<VehicleLocation | VTOLLocation, number>
-        >,
+        armor: {},
+        structure: {},
       });
       expect(isPrimaryTurretLocked(base)).toBe(false);
       expect(isSecondaryTurretLocked(base)).toBe(false);

@@ -1,9 +1,11 @@
 import type { IMechRecordSheetData } from '@/types/printing';
 
 import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
-import { buildSPASection } from '@/services/printing/recordsheet/spaSection';
 import { SVGRecordSheetRenderer } from '@/services/printing/svgRecordSheetRenderer';
+import { mockTextWidth } from '@/services/printing/svgRecordSheetRenderer/__tests__/canvas.test-helpers';
 import { PaperSize } from '@/types/printing';
+
+import { emptyMechSheet as data, specialist } from './mechAbility.test-helpers';
 
 // Exact v0.3.1 native region attributes; full-template browser proof is separate.
 const papers = [
@@ -24,53 +26,6 @@ const papers = [
     transform: 'translate (226.600,86.359)',
   },
 ];
-const specialist = buildSPASection([
-  {
-    abilityId: 'weapon_specialist',
-    acquiredDate: '2026-01-01',
-    designation: {
-      kind: 'weapon_type',
-      weaponTypeId: 'ppc',
-      displayLabel: 'PPC',
-    },
-  },
-]).entries;
-const data: IMechRecordSheetData = {
-  unitType: 'mech',
-  mechType: 'biped',
-  header: {
-    unitName: 'Atlas AS7-D',
-    chassis: 'Atlas',
-    model: 'AS7-D',
-    tonnage: 100,
-    techBase: 'Inner Sphere',
-    rulesLevel: 'Standard',
-    era: '3025',
-    battleValue: 1897,
-    cost: 9626000,
-  },
-  movement: {
-    walkMP: 3,
-    runMP: 5,
-    jumpMP: 0,
-    hasMASC: false,
-    hasTSM: false,
-    hasSupercharger: false,
-  },
-  armor: { type: 'Standard', totalPoints: 0, locations: [] },
-  structure: { type: 'Standard', totalPoints: 0, locations: [] },
-  heatSinks: {
-    type: 'Single',
-    count: 20,
-    capacity: 20,
-    integrated: 10,
-    external: 10,
-  },
-  equipment: [],
-  criticals: [],
-  specialAbilities: specialist,
-};
-
 const nativeCases = papers.flatMap((paper) =>
   (['biped', 'quad', 'lam'] as const).map((mechType) => ({
     ...paper,
@@ -82,21 +37,7 @@ const nativeCases = papers.flatMap((paper) =>
 describe('single-pilot native Mech SPA output', () => {
   beforeEach(() => {
     resetMmDataAssetService();
-    // Deterministic font boundary for DOM tests; real Chromium metrics are proved separately.
-    const context = {
-      font: '',
-      measureText(text: string) {
-        return {
-          width:
-            (text.length * parseFloat(this.font.replace('italic ', ''))) / 2,
-        };
-      },
-    };
-    jest
-      .spyOn(HTMLCanvasElement.prototype, 'getContext')
-      .mockReturnValue(
-        context as unknown as ReturnType<HTMLCanvasElement['getContext']>,
-      );
+    mockTextWidth();
   });
   afterEach(() => jest.restoreAllMocks());
 

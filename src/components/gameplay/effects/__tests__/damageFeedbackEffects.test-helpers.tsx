@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type {
@@ -8,9 +8,9 @@ import type {
   IDamageAppliedPayload,
   IGameEvent,
   ILocationDestroyedPayload,
+  IMechToken,
   IUnitDestroyedPayload,
   IUnitToken,
-  PipLocationState,
 } from '@/types/gameplay';
 
 import {
@@ -26,6 +26,8 @@ import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { TokenUnitType } from '@/types/gameplay';
 import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+
+import { uniformBipedLocations } from '../../sprites/__tests__/uniformBipedLocations.test-helpers';
 
 interface DamageAppliedPayloadWithTransfer extends IDamageAppliedPayload {
   readonly fromLocation: string;
@@ -93,20 +95,14 @@ function engineCritPayload(
   };
 }
 
-function unitDestroyedPayload(
-  overrides: Partial<IUnitDestroyedPayload> = {},
-): IUnitDestroyedPayload {
+function unitDestroyedPayload(): IUnitDestroyedPayload {
   return {
     unitId: 'u1',
     cause: 'damage',
-    ...overrides,
   };
 }
 
-function token(overrides: Partial<IUnitToken> = {}): IUnitToken {
-  // Default to the Mech variant — discriminated union narrowing is preserved
-  // when overrides supply a different unitType (cast at the boundary because
-  // TS can't statically verify the merged literal matches a single variant).
+function token(overrides: Partial<IMechToken> = {}): IMechToken {
   return {
     unitId: 'u1',
     name: 'Atlas',
@@ -119,21 +115,6 @@ function token(overrides: Partial<IUnitToken> = {}): IUnitToken {
     designation: 'ATL',
     unitType: TokenUnitType.Mech,
     ...overrides,
-  } as IUnitToken;
-}
-
-function uniformBipedLocations(
-  state: PipLocationState,
-): Record<BipedPipLocation, PipLocationState> {
-  return {
-    head: state,
-    centerTorso: state,
-    leftTorso: state,
-    rightTorso: state,
-    leftArm: state,
-    rightArm: state,
-    leftLeg: state,
-    rightLeg: state,
   };
 }
 
@@ -159,44 +140,24 @@ function expectedSmokeTransform(
 export {
   DebrisCloud,
   EngineFire,
-  Facing,
   GameEventType,
-  GamePhase,
   GameSide,
   HexMapDisplay,
   HitLocationFlash,
   PersistentEffectsLayer,
-  React,
   SmokePuff,
-  TokenUnitType,
   act,
   armorStateWithDestroyed,
   buildEvent,
   damagePayload,
-  effectAnchorForLocation,
   engineCritPayload,
   expectedSmokeTransform,
-  hexToPixel,
   locationDestroyedPayload,
   render,
   screen,
   svgRender,
   token,
-  uniformBipedLocations,
   unitDestroyedPayload,
-  within,
 };
 
-export type {
-  ArmorPipState,
-  BipedPipLocation,
-  DamageAppliedPayloadWithTransfer,
-  EffectLocation,
-  ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
-  IGameEvent,
-  ILocationDestroyedPayload,
-  IUnitDestroyedPayload,
-  IUnitToken,
-  PipLocationState,
-};
+export type { DamageAppliedPayloadWithTransfer, IGameEvent };

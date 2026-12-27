@@ -1,13 +1,33 @@
 import { render, screen } from '@testing-library/react';
 
+import type { IDailyBattleAuditEntry } from '@/types/campaign/IDailyBattleAuditEntry';
+
 import { DailyBattleAuditFeed } from '../DailyBattleAuditFeed';
+
+/** A day with nothing on it but what a test sets. */
+function auditDay(
+  set: Partial<IDailyBattleAuditEntry>,
+): IDailyBattleAuditEntry {
+  return {
+    date: '3025-02-03',
+    matches: [],
+    matchesProcessed: 0,
+    totalXpAwarded: 0,
+    pilotsWounded: 0,
+    pilotsKia: 0,
+    pilotsMia: 0,
+    salvageValueSecured: 0,
+    repairTicketsCreated: 0,
+    contractsClosed: [],
+    ...set,
+  };
+}
 
 it('shows an aborted battle with its icon and keeps the word', () => {
   render(
     <DailyBattleAuditFeed
       entries={[
-        {
-          date: '3025-02-03',
+        auditDay({
           matches: [
             {
               matchId: 'match-1',
@@ -16,14 +36,7 @@ it('shows an aborted battle with its icon and keeps the word', () => {
             },
           ],
           matchesProcessed: 1,
-          totalXpAwarded: 0,
-          pilotsWounded: 0,
-          pilotsKia: 0,
-          pilotsMia: 0,
-          salvageValueSecured: 0,
-          repairTicketsCreated: 0,
-          contractsClosed: [],
-        },
+        }),
       ]}
     />,
   );
@@ -46,18 +59,10 @@ it.each([
   render(
     <DailyBattleAuditFeed
       entries={[
-        {
-          date: '3025-02-03',
+        auditDay({
           matches: [{ matchId: 'match-1', contractId: null, summary }],
           matchesProcessed: 1,
-          totalXpAwarded: 0,
-          pilotsWounded: 0,
-          pilotsKia: 0,
-          pilotsMia: 0,
-          salvageValueSecured: 0,
-          repairTicketsCreated: 0,
-          contractsClosed: [],
-        },
+        }),
       ]}
     />,
   );
@@ -73,20 +78,7 @@ it.each([
 it('names a closed contract', () => {
   render(
     <DailyBattleAuditFeed
-      entries={[
-        {
-          date: '3025-02-03',
-          matches: [],
-          matchesProcessed: 0,
-          totalXpAwarded: 0,
-          pilotsWounded: 0,
-          pilotsKia: 0,
-          pilotsMia: 0,
-          salvageValueSecured: 0,
-          repairTicketsCreated: 0,
-          contractsClosed: ['contract-7f3a'],
-        },
-      ]}
+      entries={[auditDay({ contractsClosed: ['contract-7f3a'] })]}
       contracts={new Map([['contract-7f3a', { name: 'Hold the Line' }]])}
     />,
   );
@@ -97,18 +89,7 @@ it('shows the salvage of a day in whole C-bills', () => {
   render(
     <DailyBattleAuditFeed
       entries={[
-        {
-          date: '3025-02-03',
-          matches: [],
-          matchesProcessed: 1,
-          totalXpAwarded: 0,
-          pilotsWounded: 0,
-          pilotsKia: 0,
-          pilotsMia: 0,
-          salvageValueSecured: 1234567.5,
-          repairTicketsCreated: 0,
-          contractsClosed: [],
-        },
+        auditDay({ matchesProcessed: 1, salvageValueSecured: 1234567.5 }),
       ]}
     />,
   );

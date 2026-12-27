@@ -1,10 +1,6 @@
 import type { StoreApi } from 'zustand';
 
-/**
- * Real component/store/SQLite regression through jsdom and fixture HTTP.
- * This is not browser or server-route acceptance. Equipment-ID drift on reopen
- * has separate ownership; selection fields and component contexts are asserted.
- */
+/** Opens, saves and reopens catalog designs through the real components and database. */
 import {
   act,
   cleanup,
@@ -54,8 +50,8 @@ jest.mock('@/components/shared/Toast', () => ({
 }));
 
 const publicRoot = path.resolve(__dirname, '../../../../public');
-// C2 affected-files.csv at ca66910a1: all 16 newly flagged structures + six
-// first-pass controls. Context is explicit fixture evidence, never an ID rule.
+// Catalog designs whose structure belongs to the other side, with that side:
+// explicit test input, never an ID rule.
 const sources = [
   [
     'data/units/battlemechs/3-succession-wars/advanced/Shadow Hawk C.json',

@@ -1,23 +1,8 @@
 /**
  * Per-change smoke tests for `add-minimap-and-camera-controls`.
  *
- * Covers:
- *
- *  - 10.1 Unit: `zoomTo(scale, cursorPoint)` keeps hex under cursor
- *         stable within 1px (via the pure cursor-anchor math)
- *  - 10.2 Unit: `centerOn(hex)` puts the hex at viewport center
- *         (covered via the non-animated path — we assert pan and zoom
- *         land on expected values)
- *  - 10.3 Unit: pan clamps to map bounds
- *  - 10.4 Unit: WASD keybinds each pan by the expected pixel amount
- *  - 10.5 Integration: double-click unit → camera centers on it,
- *         selection updates
- *  - 10.6 Integration: minimap click → camera pans
- *
- * Why a single file: the camera primitives share state and fixtures
- * (radius, hex coords, DOM refs). Splitting would force fresh
- * factories per file; keeping them together lets the same
- * `setupMap()` helper serve every test.
+ * Covers the zoom and pan hook, the minimap geometry, and the callbacks of
+ * unit double-click and minimap click.
  */
 
 import {
@@ -30,13 +15,11 @@ import {
 import React from 'react';
 import '@testing-library/jest-dom';
 import {
+  HINT_STORAGE_KEY,
   HotkeyHelpOverlay,
   HotkeyHintBadge,
 } from '@/components/gameplay/help/HotkeyHelpOverlay';
-import {
-  useMapInteraction,
-  type MapInteractionState,
-} from '@/components/gameplay/HexMapDisplay/useMapInteraction';
+import { useMapInteraction } from '@/components/gameplay/HexMapDisplay/useMapInteraction';
 import { Minimap } from '@/components/gameplay/minimap/Minimap';
 import {
   minimapPixelToWorld,
@@ -54,39 +37,19 @@ import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
 // =============================================================================
 
 /**
- * Mount `useMapInteraction` inside a host component that owns a real
- * SVG ref so `zoomTo` can read a bounding-client-rect. jsdom returns
- * 0x0 by default — we patch getBoundingClientRect on the ref so the
- * cursor-anchor math executes.
+ * Mount `useMapInteraction` and hand its viewport ref an 800 by 800 SVG.
+ * jsdom measures 0x0, which would stop the cursor-anchor math.
  */
-function setupInteraction(radius: number, size = 800) {
+function setupInteraction(radius: number) {
   const result = renderHook(() => useMapInteraction(radius));
-  // Patch the viewport sizer ref (the element the camera measures the
-  // viewport on) so zoomTo's rect check doesn't early-return.
-  // Using Object.defineProperty to shadow getBoundingClientRect only
-  // on the ref target — other DOM nodes keep jsdom defaults.
   if (!result.result.current.viewportSizerRef.current) {
-    // Manually assign a fake SVG element so the hook's ref .current
-    // is a truthy DOMRect-provider. We can do this because the ref
-    // is a RefObject and React never overwrites `.current` once we
-    // set it externally outside of ref-callback lifecycle.
-    const fakeSvg = {
-      getBoundingClientRect: () => ({
-        x: 0,
-        y: 0,
-        left: 0,
-        top: 0,
-        width: size,
-        height: size,
-        right: size,
-        bottom: size,
-        toJSON: () => ({}),
-      }),
-    } as unknown as SVGSVGElement;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
+    // Set after the render, so the hook's observer is not attached to it.
     (
       result.result.current
         .viewportSizerRef as React.MutableRefObject<SVGSVGElement>
-    ).current = fakeSvg;
+    ).current = svg;
   }
   return result;
 }
@@ -232,12 +195,10 @@ describe('centerOn (task 10.2)', () => {
       } as MediaQueryList;
     });
     const interaction = {
-      zoom: 1,
-      pan: { x: 0, y: 0 },
       panBy: jest.fn(),
-      zoomTo: jest.fn(),
+      zoomBy: jest.fn(),
       centerOn: jest.fn(),
-    } as unknown as MapInteractionState;
+    };
 
     let unmount: (() => void) | undefined;
 
@@ -449,18 +410,10 @@ describe('minimapGeometry', () => {
   });
 });
 
-// =============================================================================
-// Extra — HotkeyHintBadge auto-dismiss
-// =============================================================================
-
 describe('HotkeyHintBadge', () => {
   beforeEach(() => {
     // Ensure the "seen" flag is cleared so the badge mounts.
-    try {
-      window.localStorage.clear();
-    } catch {
-      // ignore jsdom edge cases
-    }
+    window.localStorage.removeItem(HINT_STORAGE_KEY);
   });
 
   it('mounts when the user has not seen the hint yet', () => {

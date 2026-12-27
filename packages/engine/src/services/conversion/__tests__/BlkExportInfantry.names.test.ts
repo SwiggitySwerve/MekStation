@@ -99,11 +99,7 @@ it('keeps the weapon name of a loaded file', () => {
 
 it('writes each added field gun as the Inner Sphere gun the editor offers', () => {
   const state = platoon({
-    fieldGuns: FIELD_GUN_CATALOG.map((gun, index) => ({
-      ...buildFieldGun(gun, 0),
-      assignmentId: undefined,
-      id: `gun-${index}`,
-    })) as unknown as InfantryState['fieldGuns'],
+    fieldGuns: FIELD_GUN_CATALOG.map((gun) => buildFieldGun(gun, 0)),
   });
   expect(block(state, 'Field Guns Equipment')).toEqual([
     'IS Machine Gun',

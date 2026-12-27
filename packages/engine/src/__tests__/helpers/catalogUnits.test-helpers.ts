@@ -49,3 +49,10 @@ export function catalogUnitById(
   if (!entry) throw new Error(`No ${unitFamily} unit "${parsed.id}"`);
   return readPublicJson(entry.filePath) as IFullUnit;
 }
+
+/** `catalogUnitById` for a fixture that must hold a document. */
+export function requiredCatalogUnit(reference: string): IFullUnit {
+  const unit = catalogUnitById(reference);
+  if (!unit) throw new Error(`Missing fixture ${reference}`);
+  return unit;
+}

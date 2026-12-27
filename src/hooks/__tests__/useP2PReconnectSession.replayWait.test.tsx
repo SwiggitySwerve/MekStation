@@ -1,7 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 
 import type { IGameSessionChannel } from '@/lib/p2p';
-import type { IGameSession } from '@/types/gameplay';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
@@ -9,52 +8,15 @@ import {
   type IUseP2PReconnectSessionOptions,
 } from '@/hooks/useP2PReconnectSession';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-} from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
+import {
+  makeEvent,
+  makeHydratedSession,
+  metadata,
+} from './p2pReconnect.test-helpers';
+
 const REPLAY_WAIT_MS = 1000;
-
-function makeEvent(sequence: number): IGameEvent {
-  return {
-    id: `event-${sequence}`,
-    gameId: 'match-1',
-    sequence,
-    timestamp: '2026-04-30T00:00:00.000Z',
-    type: GameEventType.GameStarted,
-    turn: 1,
-    phase: GamePhase.Initiative,
-    payload: { firstSide: GameSide.Player },
-  };
-}
-
-function makeSession(): IGameSession {
-  return {
-    id: 'match-1',
-    createdAt: '2026-04-30T00:00:00.000Z',
-    updatedAt: '2026-04-30T00:00:00.000Z',
-    config: {
-      mapRadius: 4,
-      turnLimit: 5,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    },
-    units: [],
-    events: [],
-    currentState: {} as IGameSession['currentState'],
-  };
-}
-
-const metadata = {
-  matchId: 'match-1',
-  hostPeerId: 'host-peer',
-  guestPeerId: 'guest-peer',
-  status: 'active' as const,
-  lastActivity: '2026-04-30T00:00:00.000Z',
-};
 
 function makeChannel() {
   type ReplayCb = Parameters<IGameSessionChannel['onReplayStream']>[0];
@@ -106,7 +68,7 @@ function makeChannel() {
 function setup(overrides: IUseP2PReconnectSessionOptions = {}) {
   const harness = makeChannel();
   const spies = {
-    hydrateFromMatchLog: jest.fn().mockResolvedValue(makeSession()),
+    hydrateFromMatchLog: jest.fn().mockResolvedValue(makeHydratedSession()),
     setHydratedSession: jest.fn(),
     setHostPending: jest.fn(),
     setLive: jest.fn(),

@@ -54,54 +54,41 @@ export function openFromContract(doc: IUnitContract): InfantryState {
   return { ...createDefaultInfantryState(mapped), ...mapped };
 }
 
-export function saveFull(state: InfantryState): IUnitContract {
-  return UnitContract.parse(
-    JSON.parse(
-      JSON.stringify(
-        serializeCustomSmallUnitState(state, {
-          id: `custom-${state.id}`,
-          chassis: state.chassis,
-          variant: state.model,
-          era: getEditorSaveEra(state) ?? Era.LATE_SUCCESSION_WARS,
-        }),
-      ),
-    ),
-  );
-}
-
-export function stripToPortable(saved: IUnitContract): IUnitContract {
-  const raw = JSON.parse(JSON.stringify(saved)) as Record<string, unknown>;
-  delete raw.smallUnitEditor;
-  delete raw.sourceDefinition;
-  delete raw.librarySource;
-  return UnitContract.parse(raw);
-}
-
-export function saveAndStripWrappers(state: InfantryState): IUnitContract {
-  const saved = JSON.parse(
-    JSON.stringify(
-      serializeCustomSmallUnitState(state, {
-        id: `custom-${state.id}`,
-        chassis: state.chassis,
-        variant: state.model,
-        era: getEditorSaveEra(state) ?? Era.LATE_SUCCESSION_WARS,
-      }),
-    ),
-  ) as Record<string, unknown>;
-  delete saved.smallUnitEditor;
-  delete saved.sourceDefinition;
-  delete saved.librarySource;
-  return UnitContract.parse(saved);
-}
-
-export function savePortable(state: InfantryState, id = `custom-${state.id}`) {
+function serializePlain(
+  state: InfantryState,
+  id = `custom-${state.id}`,
+): Record<string, unknown> {
   const saved = serializeCustomSmallUnitState(state, {
     id,
     chassis: state.chassis,
     variant: state.model,
     era: getEditorSaveEra(state) ?? Era.LATE_SUCCESSION_WARS,
   });
-  return UnitContract.parse(JSON.parse(JSON.stringify(saved)));
+  return JSON.parse(JSON.stringify(saved));
+}
+
+/** Drops the editor wrappers from a plain save, then validates it. */
+function withoutWrappers(raw: Record<string, unknown>): IUnitContract {
+  delete raw.smallUnitEditor;
+  delete raw.sourceDefinition;
+  delete raw.librarySource;
+  return UnitContract.parse(raw);
+}
+
+export function savePortable(state: InfantryState, id?: string) {
+  return UnitContract.parse(serializePlain(state, id));
+}
+
+export function saveFull(state: InfantryState): IUnitContract {
+  return savePortable(state);
+}
+
+export function stripToPortable(saved: IUnitContract): IUnitContract {
+  return withoutWrappers(JSON.parse(JSON.stringify(saved)));
+}
+
+export function saveAndStripWrappers(state: InfantryState): IUnitContract {
+  return withoutWrappers(serializePlain(state));
 }
 
 /**

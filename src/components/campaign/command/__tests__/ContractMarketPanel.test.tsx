@@ -1,11 +1,3 @@
-/**
- * Contract Market Panel — render tests
- *
- * Covers the scenarios "Contract Market lists
- * offers", "Declining a contract hides the offer", and "Contract Market
- * empty state".
- */
-
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 

@@ -1,7 +1,4 @@
-/**
- * getDefaultMatchStore unit tests — harden-multiplayer-transport (M2),
- * task 1.5: environment-aware store selection.
- */
+/** The environment picks the match store. */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 

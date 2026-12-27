@@ -12,10 +12,7 @@ import {
   type IGameEvent,
   MovementType,
 } from '@/types/gameplay';
-import {
-  isAlreadyTwisted,
-  torsoTwist,
-} from '@/utils/gameplay/gameSessionTorsoTwist';
+import { isAlreadyTwisted } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
 
 import { runAttackPhase } from '../GameEngine.phases';

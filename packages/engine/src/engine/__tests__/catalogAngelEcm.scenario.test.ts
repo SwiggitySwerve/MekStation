@@ -4,16 +4,8 @@
  * over an enemy carrier (ComputeECM.java:402-455), and the Streak lock an Angel
  * ECM field breaks (StreakHandler.java:68 and 201, CLIATMHandler.java:412-419).
  */
-import type {
-  IAttackResolvedPayload,
-  IGameEvent,
-  IHexCoordinate,
-} from '@/types/gameplay';
+import type { IHexCoordinate } from '@/types/gameplay';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core';
-import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
-import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
 import {
   Facing,
   GameEventType,
@@ -26,14 +18,13 @@ import {
   isLineUnderAngelECM,
 } from '@/utils/gameplay/electronicWarfare';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import {
   availableUnitOrders,
   unitSystemStatus,
 } from '@/utils/gameplay/unitOrders';
 
-import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { damageOf, scriptedShot } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** Guardian ECM, Narc and an SRM 6. */
@@ -82,14 +73,6 @@ function runTo(battle: ICatalogBattle, to: IHexCoordinate): void {
 
 const weapons = (battle: ICatalogBattle, name: RegExp) =>
   battle.attacker.weapons.filter((w) => name.test(w.id)).map((w) => w.id);
-
-const damageOf = (events: readonly IGameEvent[]) =>
-  events
-    .filter((e) => e.type === GameEventType.AttackResolved)
-    .reduce(
-      (sum, e) => sum + ((e.payload as IAttackResolvedPayload).damage ?? 0),
-      0,
-    );
 
 /**
  * One launcher fires and hits, its cluster dice coming to 7: 4 missiles of an
@@ -261,37 +244,11 @@ describe('a Streak launcher under Angel ECM', () => {
 
   it('rolls on the cluster table in the simulator too', () => {
     const simulated = (targetFile: string): number => {
-      const { session, attacker } = catalogBattle(STREAKS, 6, targetFile);
-      const live = session.getSession();
-      const events: IGameEvent[] = [];
-      const launcher = attacker.weapons.find((w) =>
+      const battle = catalogBattle(STREAKS, 6, targetFile);
+      const launcher = battle.attacker.weapons.find((w) =>
         w.id.includes('streak-srm-6'),
       )!;
-      const shooter = new BotPlayer(new SeededRandom(1));
-      shooter.playAttackPhase = () => ({
-        type: GameEventType.AttackDeclared,
-        payload: {
-          attackerId: 'attacker',
-          targetId: 'target',
-          weapons: [launcher.id],
-        },
-      });
-      const dice = [6, 6, 3, 4];
-      runWeaponAttackForUnit({
-        unitId: 'attacker',
-        events,
-        gameId: live.id,
-        grid: createRecoveredGridFromSession(live),
-        currentState: live.currentState,
-        botPlayer: shooter,
-        allAIUnits: [
-          toAIUnitState(live.currentState.units.attacker, attacker.weapons, 4),
-        ],
-        d6Roller: () => dice.shift() ?? 3,
-        weaponsByUnit: new Map([['attacker', attacker.weapons]]),
-        getOrSeedManifest: createWeaponAttackManifestResolver(new Map()),
-      });
-      return damageOf(events);
+      return damageOf(scriptedShot(battle, launcher.id, [6, 6, 3, 4]).events);
     };
     expect(simulated(FOX)).toBe(8);
     expect(simulated(RAVEN)).toBe(12);

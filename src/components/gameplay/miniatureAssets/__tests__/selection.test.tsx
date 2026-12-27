@@ -6,10 +6,6 @@ import {
   act,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-/**
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
- */
 import React from 'react';
 
 import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';

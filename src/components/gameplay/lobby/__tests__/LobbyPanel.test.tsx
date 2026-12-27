@@ -78,7 +78,6 @@ function renderPanel(
   handlers: {
     onLoadoutChange?: jest.Mock;
     onMapConfigChange?: jest.Mock;
-    onReadyChange?: jest.Mock;
     onLaunch?: jest.Mock;
   } = {},
 ): void {
@@ -91,7 +90,7 @@ function renderPanel(
       pilots={[pilot]}
       onLoadoutChange={handlers.onLoadoutChange ?? jest.fn()}
       onMapConfigChange={handlers.onMapConfigChange ?? jest.fn()}
-      onReadyChange={handlers.onReadyChange ?? jest.fn()}
+      onReadyChange={jest.fn()}
       onLaunch={handlers.onLaunch ?? jest.fn()}
       onHostSideChange={jest.fn()}
     />,
@@ -116,12 +115,18 @@ describe('GameplayLobbyPanel', () => {
 
   it('removes the warning when P2P becomes available', () => {
     jest.replaceProperty(modeAvailability.p2p, 'status', 'available');
-    renderPanel(makeLobby({ hostReady: true, guestReady: true }), 'host-peer');
+    const onLaunch = jest.fn();
+    renderPanel(makeLobby({ hostReady: true, guestReady: true }), 'host-peer', {
+      onLaunch,
+    });
     expect(screen.queryByText('Preview')).not.toBeInTheDocument();
     expect(
       screen.queryByText(modeAvailability.p2p.sentence),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Launch Match' })).toBeEnabled();
+    const launch = screen.getByRole('button', { name: 'Launch Match' });
+    expect(launch).toBeEnabled();
+    fireEvent.click(launch);
+    expect(onLaunch).toHaveBeenCalledTimes(1);
   });
   beforeEach(() => {
     Object.defineProperty(navigator, 'clipboard', {
@@ -229,21 +234,6 @@ describe('GameplayLobbyPanel', () => {
       screen.getByText('Both sides must pick the same number of mechs'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ready' })).toBeDisabled();
-  });
-
-  it('lets a ready host launch a valid lobby when available', () => {
-    jest.replaceProperty(modeAvailability.p2p, 'status', 'available');
-    const onLaunch = jest.fn();
-    renderPanel(makeLobby({ hostReady: true, guestReady: true }), 'host-peer', {
-      onLaunch,
-    });
-
-    const launchButton = screen.getByRole('button', { name: 'Launch Match' });
-    expect(launchButton).not.toBeDisabled();
-
-    fireEvent.click(launchButton);
-
-    expect(onLaunch).toHaveBeenCalledTimes(1);
   });
 
   describe('closed lobby', () => {

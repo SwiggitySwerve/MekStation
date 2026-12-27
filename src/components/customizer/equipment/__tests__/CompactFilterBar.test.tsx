@@ -408,10 +408,9 @@ describe('CompactFilterBar', () => {
       const user = userEvent.setup();
       render(<CompactFilterBar {...defaultProps} />);
 
-      const hideButton = screen
-        .getByRole('button', { name: /^Visibility filters/ })
-        .closest('button');
-      await user.click(hideButton!);
+      await user.click(
+        screen.getByRole('button', { name: /^Visibility filters/ }),
+      );
 
       expect(screen.getByText('Prototype')).toBeInTheDocument();
       expect(screen.getByText('One-Shot')).toBeInTheDocument();
@@ -423,10 +422,9 @@ describe('CompactFilterBar', () => {
       const user = userEvent.setup();
       render(<CompactFilterBar {...defaultProps} />);
 
-      const hideButton = screen
-        .getByRole('button', { name: /^Visibility filters/ })
-        .closest('button');
-      await user.click(hideButton!);
+      await user.click(
+        screen.getByRole('button', { name: /^Visibility filters/ }),
+      );
 
       const protoButton = screen.getByText('Prototype');
       await user.click(protoButton);
@@ -438,10 +436,9 @@ describe('CompactFilterBar', () => {
       const user = userEvent.setup();
       render(<CompactFilterBar {...defaultProps} />);
 
-      const hideButton = screen
-        .getByRole('button', { name: /^Visibility filters/ })
-        .closest('button');
-      await user.click(hideButton!);
+      await user.click(
+        screen.getByRole('button', { name: /^Visibility filters/ }),
+      );
 
       const oneShotButton = screen.getByText('One-Shot');
       await user.click(oneShotButton);
@@ -453,10 +450,9 @@ describe('CompactFilterBar', () => {
       const user = userEvent.setup();
       render(<CompactFilterBar {...defaultProps} hidePrototype={true} />);
 
-      const hideButton = screen
-        .getByRole('button', { name: /^Visibility filters/ })
-        .closest('button');
-      await user.click(hideButton!);
+      await user.click(
+        screen.getByRole('button', { name: /^Visibility filters/ }),
+      );
 
       const protoButton = screen.getByText('Prototype').closest('button');
       expect(protoButton).toHaveAttribute('aria-pressed', 'true');

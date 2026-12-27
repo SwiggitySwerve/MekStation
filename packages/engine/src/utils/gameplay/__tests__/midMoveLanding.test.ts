@@ -5,16 +5,12 @@
  */
 import { describe, expect, it } from '@jest/globals';
 
-import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-
 import {
-  AXIAL_DIRECTION_DELTAS,
   GameEventType,
   GamePhase,
   GameSide,
   MovementType,
   type IGameSession,
-  type IGameUnit,
   type IHexCoordinate,
   type IMovementInterruptedPayload,
 } from '@/types/gameplay';
@@ -27,29 +23,20 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
-import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+
+import {
+  routeBoard,
+  walkingUnit,
+  walkThreeHexes,
+} from './midMove.test-helpers';
 
 const feature = (type: TerrainType, level: number): string =>
   JSON.stringify([{ type, level }]);
 const WATER = feature(TerrainType.Water, 1);
 const DEEP = feature(TerrainType.Water, 2);
 const SWAMP = feature(TerrainType.Swamp, 1);
-
-function makeUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-    unitType: 'BattleMech',
-    tonnage: 50,
-  } as IGameUnit;
-}
 
 /**
  * `m1` walks three hexes straight ahead. `friendAt` first puts a friend in
@@ -70,31 +57,14 @@ function walk(options: {
       optionalRules: [],
     },
     [
-      makeUnit('m1', GameSide.Player),
-      makeUnit('friend', GameSide.Player),
-      makeUnit('opp', GameSide.Opponent),
+      walkingUnit('m1', GameSide.Player),
+      walkingUnit('friend', GameSide.Player),
+      walkingUnit('opp', GameSide.Opponent),
     ],
   );
   session = advancePhase(startGame(session, GameSide.Player));
-  const { position, facing } = session.currentState.units.m1;
-  const delta = AXIAL_DIRECTION_DELTAS[facing];
-  const route = [0, 1, 2, 3].map((i) => ({
-    q: position.q + delta.q * i,
-    r: position.r + delta.r * i,
-  }));
-  const hexes = new Map<string, IHex>();
-  for (let q = -12; q <= 12; q++) {
-    for (let r = -12; r <= 12; r++) {
-      const at = route.findIndex((hex) => hex.q === q && hex.r === r);
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: options.terrain[at] ?? TerrainType.Clear,
-        elevation: 0,
-      });
-    }
-  }
-  const grid: IHexGrid = { config: { radius: 12 }, hexes };
+  const board = routeBoard(session, 3, options.terrain);
+  const { facing, route } = board;
   if (options.mineAt !== undefined) {
     session = appendEvent(
       session,
@@ -127,27 +97,8 @@ function walk(options: {
       { hexesMoved: 1 },
     );
   }
-  session = declareMovement(
-    session,
-    'm1',
-    route[0],
-    route[3],
-    facing,
-    MovementType.Walk,
-    3,
-    1,
-    route,
-    { hexesMoved: 3 },
-  );
-  const queue = [...options.dice];
   return {
-    session: appendInteractiveMovementTerrainEffects(session, {
-      grid,
-      unitId: 'm1',
-      fromFacing: facing,
-      capability: { walkMP: 6, runMP: 9, jumpMP: 0 },
-      d6Roller: () => queue.shift() ?? 4,
-    }),
+    session: walkThreeHexes(session, board, options.dice),
     route,
   };
 }

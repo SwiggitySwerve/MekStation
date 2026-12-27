@@ -1,11 +1,11 @@
 /**
  * Phase 6c (Monte Carlo distribution tests, Task 6.15) — empirical hit-
- * location histogram convergence for each of the four firing arcs.
+ * location histogram convergence for the front firing arc. The other tables
+ * are pinned roll by roll in `combat-fidelity-hit-location.test.ts`.
  *
- * For each arc (Front, Left, Right, Rear), call `determineHitLocation`
- * 10000 times against a seed-pinned `SeededD6Roller`, then assert the
- * per-location frequency lies within ±3σ of the analytic 2d6-table
- * probability. The analytic probabilities are the canonical
+ * Call `determineHitLocation` 10000 times against a seed-pinned
+ * `SeededD6Roller`, then assert the per-location frequency lies within ±3σ of
+ * the analytic 2d6-table probability. The analytic probabilities are the canonical
  * 1/36-per-(d1,d2)-pair distribution summed over each location's
  * triangle entries (e.g. front-arc Center Torso = ways(2)/36 + ways(7)/36
  * = (1+6)/36 = 7/36).

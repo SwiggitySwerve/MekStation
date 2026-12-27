@@ -3,9 +3,9 @@
  * MASHCapacity.java and OptimizeInfirmaryAssignments.java at e7adc2c.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IContract } from '@/types/campaign/Mission';
 
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -17,20 +17,15 @@ import { payRent, rentedCapacity, rentFacilities } from '../rentals';
 import { theatreBeds } from '../theatres';
 
 const FIRST = new Date('3025-07-01T00:00:00.000Z');
-const crew = {
-  pilotId: 'ann',
-  status: 'active',
-} as unknown as ICampaignRosterEntry;
+const crew = { pilotId: 'ann', status: CampaignPilotStatus.Active };
 
-const contract = {
-  ...createContract({
-    id: 'job',
-    name: 'Garrison',
-    employerId: 'davion',
-    targetId: 'liao',
-  }),
+const contract = createContract({
+  id: 'job',
+  name: 'Garrison',
+  employerId: 'davion',
+  targetId: 'liao',
   status: MissionStatus.ACTIVE,
-} as IContract;
+});
 
 function campaignWith(
   options: Partial<ICampaign['options']>,

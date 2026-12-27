@@ -1,9 +1,5 @@
 /**
- * Tests for the campaign-linked encounter launch path.
- *
- * Per `add-campaign-combat-loop` task 3.3: launching a generated
- * encounter produces a campaign-linked session; the linkage fields
- * round-trip to the session.
+ * The campaign-linked encounter launch path: reuse, refusal and retry.
  */
 
 import { describe, expect, it } from '@jest/globals';
@@ -62,21 +58,7 @@ function makeCampaignEncounter(overrides?: Partial<IEncounter>): IEncounter {
  * A fake encounter service that records every call so the test can
  * assert linkage threading without standing up the SQLite repository.
  */
-function makeFakeService(): {
-  service: ICampaignEncounterLauncherService;
-  calls: {
-    created: { name: string }[];
-    launched: {
-      id: string;
-      options?: {
-        campaignId?: string | null;
-        contractId?: string | null;
-        scenarioId?: string | null;
-      };
-    }[];
-    playerForceSet: { id: string; forceId: string }[];
-  };
-} {
+function makeFakeService() {
   const calls = {
     created: [] as { name: string }[],
     launched: [] as {

@@ -59,39 +59,26 @@ describe('FixedWingSupport panel', () => {
       screen.getByRole('combobox', { name: 'Engine Tech Rating' }),
     ).toHaveValue('3');
     expect(screen.getByRole('combobox', { name: 'BAR' })).toHaveValue('2');
-    for (const tonnage of [0.001, 4.999, 150, 200]) {
+    const tonnageErrors = (tonnage: number) => {
       const state = store.getState();
-      expect(
-        validateAerospaceUnit({
-          tonnage,
-          isFixedWingSupport: true,
-          subType: state.aerospaceSubType,
-          engineType: state.aerospaceEngineType,
-          safeThrust: 4,
-          structuralIntegrity: 4,
-          fuelTons: state.fuelTons,
-          arcArmor: {},
-          quartersTons: 0,
-          crewCount: 0,
-        }).filter((e) => e.ruleId === 'VAL-AERO-TONNAGE'),
-      ).toEqual([]);
+      return validateAerospaceUnit({
+        tonnage,
+        isFixedWingSupport: true,
+        subType: state.aerospaceSubType,
+        engineType: state.aerospaceEngineType,
+        safeThrust: 4,
+        structuralIntegrity: 4,
+        fuelTons: state.fuelTons,
+        arcArmor: {},
+        quartersTons: 0,
+        crewCount: 0,
+      }).filter((e) => e.ruleId === 'VAL-AERO-TONNAGE');
+    };
+    for (const tonnage of [0.001, 4.999, 150, 200]) {
+      expect(tonnageErrors(tonnage)).toEqual([]);
     }
     for (const tonnage of [0, 201, NaN]) {
-      const state = store.getState();
-      expect(
-        validateAerospaceUnit({
-          tonnage,
-          isFixedWingSupport: true,
-          subType: state.aerospaceSubType,
-          engineType: state.aerospaceEngineType,
-          safeThrust: 4,
-          structuralIntegrity: 4,
-          fuelTons: state.fuelTons,
-          arcArmor: {},
-          quartersTons: 0,
-          crewCount: 0,
-        }).filter((e) => e.ruleId === 'VAL-AERO-TONNAGE'),
-      ).toHaveLength(1);
+      expect(tonnageErrors(tonnage)).toHaveLength(1);
     }
     for (const [name, value] of [
       ['BAR', '3'],

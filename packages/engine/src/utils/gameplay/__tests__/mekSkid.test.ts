@@ -15,7 +15,6 @@ import {
   MovementType,
   PSRTrigger,
   type IGameSession,
-  type IGameUnit,
   type IHexCoordinate,
   type IMovementInterruptedPayload,
   type IPSRResolvedPayload,
@@ -33,18 +32,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
 import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
-const unit = (id: string, side: GameSide): IGameUnit =>
-  ({
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-    unitType: 'BattleMech',
-    tonnage: 50,
-  }) as IGameUnit;
+import { walkingUnit } from './midMove.test-helpers';
 
 const add = (hex: IHexCoordinate, facing: number): IHexCoordinate => {
   const delta = AXIAL_DIRECTION_DELTAS[(facing % 6) as Facing];
@@ -72,7 +60,7 @@ function run({
       victoryConditions: ['elimination'],
       optionalRules: [],
     },
-    [unit('m1', GameSide.Player), unit('opp', GameSide.Opponent)],
+    [walkingUnit('m1', GameSide.Player), walkingUnit('opp', GameSide.Opponent)],
   );
   session = advancePhase(startGame(session, GameSide.Player));
   const { position, facing } = session.currentState.units.m1!;

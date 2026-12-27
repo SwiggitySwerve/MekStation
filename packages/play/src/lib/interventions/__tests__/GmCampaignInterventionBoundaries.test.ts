@@ -82,25 +82,31 @@ function makeCommand(): IInterventionLedgerCommand<DeferredCommandPayload> {
   };
 }
 
+/** A fresh deferred time preview over its own state, ledger and log. */
+function previewDeferredTime(interventionId: string) {
+  const state = makeState();
+  const ledger = new InterventionLedger<CampaignBoundaryState>();
+  const logs: Array<{
+    readonly message: string;
+    readonly entry: IGmDeferredInterventionAttemptLog;
+  }> = [];
+
+  const preview = createGmCascadePreview({
+    ledger,
+    command: makeCommand(),
+    state,
+    authority: gmAuthority,
+    interventionId,
+    emitDeferredLog(message, entry): void {
+      logs.push({ message, entry });
+    },
+  });
+  return { state, ledger, logs, preview };
+}
+
 describe('GM campaign intervention boundaries', () => {
   it('defers time interventions without mutating campaign roots', () => {
-    const state = makeState();
-    const ledger = new InterventionLedger<CampaignBoundaryState>();
-    const logs: Array<{
-      readonly message: string;
-      readonly entry: IGmDeferredInterventionAttemptLog;
-    }> = [];
-
-    const preview = createGmCascadePreview({
-      ledger,
-      command: makeCommand(),
-      state,
-      authority: gmAuthority,
-      interventionId: 'gm-int-time',
-      emitDeferredLog(message, entry): void {
-        logs.push({ message, entry });
-      },
-    });
+    const { state, ledger, logs, preview } = previewDeferredTime('gm-int-time');
     const result = approveGmCascadePreview({
       ledger,
       preview,
@@ -140,23 +146,7 @@ describe('GM campaign intervention boundaries', () => {
   });
 
   it('logs deferred time attempts without exposing hidden scenario notes', () => {
-    const state = makeState();
-    const ledger = new InterventionLedger<CampaignBoundaryState>();
-    const logs: Array<{
-      readonly message: string;
-      readonly entry: IGmDeferredInterventionAttemptLog;
-    }> = [];
-
-    const preview = createGmCascadePreview({
-      ledger,
-      command: makeCommand(),
-      state,
-      authority: gmAuthority,
-      interventionId: 'gm-int-safe-log',
-      emitDeferredLog(message, entry): void {
-        logs.push({ message, entry });
-      },
-    });
+    const { logs, preview } = previewDeferredTime('gm-int-safe-log');
 
     expect(preview.status).toBe('deferred');
     expect(JSON.stringify(preview)).not.toContain('secret merchant');

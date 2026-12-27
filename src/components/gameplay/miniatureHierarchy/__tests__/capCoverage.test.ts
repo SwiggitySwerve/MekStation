@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import type { Uv2 } from '../planarClip';
 
 import { uncappedLength } from '../capCoverage';

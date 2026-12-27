@@ -16,11 +16,10 @@ import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
  * (`ServerMatchHostUnitOwnership`), and pause/resume with no turn
  * sequence (`reconnectionFlow`).
  */
-import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
 import { ALL_AVAILABLE_WEAPONS } from '@/lib/multiplayer/gameIntentMap';
 import {
-  Facing,
   GameEventType,
+  Facing,
   GamePhase,
   GameSide,
   LockState,
@@ -38,14 +37,20 @@ import {
   coldJoin,
   createIntentSender,
   createSequencedHost,
+  driveToPendingChoice,
   errorCodes,
+  expectRecoveredView,
   flushDrop,
   freshReplayIds,
   liveEvents,
+  REJOIN_SIDE as UNIT_SIDE,
+  rejoinUnits,
   replayed,
   SEAT_OF,
   socket as recordedSocket,
   type IRecordedSocket,
+  unitOf,
+  walkOrder,
   type IWireEvent,
 } from './sequencedHost.test-helpers';
 import { heldGeneration } from './viewerHead.test-helpers';
@@ -54,44 +59,15 @@ const MATCH_ID = 'v4-sequenced-rejoin';
 
 type Hex = { readonly q: number; readonly r: number };
 
-const UNIT_SIDE: Readonly<Record<string, GameSide>> = {
-  'unit-A': GameSide.Player,
-  'unit-A2': GameSide.Player,
-  'unit-foe': GameSide.Opponent,
-};
-const DEPLOYED: Readonly<Record<string, Hex>> = {
-  'unit-A': { q: 0, r: 0 },
-  'unit-A2': { q: 2, r: 0 },
-  'unit-foe': { q: 0, r: 3 },
-};
-
 /** `armored` gives full medium-mech locations, so melee damage publishes. */
 const makeHost = (armored = false) =>
   createSequencedHost({
     matchId: MATCH_ID,
     createdAt: '2026-12-16T00:00:00.000Z',
-    units: Object.entries(UNIT_SIDE).map(([id, side]) => ({
-      id,
-      side,
-      position: DEPLOYED[id],
-      weapons: [makeMediumLaser(`${id}-laser`)],
-      armored,
-    })),
+    units: rejoinUnits(armored),
   });
 
 const submit = createIntentSender(MATCH_ID, 'rejoin');
-
-/** Advance until the version-4 initiative winner owes the order choice. */
-async function driveToPendingChoice(host: ServerMatchHost): Promise<GameSide> {
-  for (let step = 0; step < 4; step += 1) {
-    const winner = pendingInitiativeWinner(host.getSessionForTests());
-    if (winner !== null) return winner;
-    expect(
-      errorCodes(await submit(host, 'pA', { kind: 'AdvancePhase' })),
-    ).toEqual([]);
-  }
-  throw new Error('no pending initiative choice');
-}
 
 /**
  * Drop `playerId`'s socket, prove the hold, then cold-rejoin a fresh
@@ -130,45 +106,12 @@ async function dropAndRejoin(
   return { held, rejoined };
 }
 
-/**
- * The rejoin replay must equal a fresh replay for the same seat (nothing
- * missing, nothing extra, nothing twice) and still contain every frame
- * the seat had received live before the drop (nothing retracted).
- */
-async function expectRecoveredView(
-  host: ServerMatchHost,
-  playerId: string,
-  held: readonly IWireEvent[],
-  rejoined: IRecordedSocket,
-): Promise<IWireEvent[]> {
-  const view = replayed(rejoined);
-  const ids = view.map((event) => event.id);
-  expect(ids).toEqual(await freshReplayIds(host, playerId));
-  expect(new Set(ids).size).toBe(ids.length);
-  expect(ids).toEqual(expect.arrayContaining(held.map((event) => event.id)));
-  return view;
-}
-
-function unitOf(event: IWireEvent | IGameEvent): string | undefined {
-  return (event.payload as { readonly unitId?: string } | undefined)?.unitId;
-}
-
-async function moveUnit(
+function moveUnit(
   host: ServerMatchHost,
   playerId: string,
   unitId: string,
 ): Promise<readonly IServerMessage[]> {
-  const position =
-    host.getSessionForTests().currentState.units[unitId]?.position;
-  if (position === undefined) throw new Error(`${unitId} has no position`);
-  const forward = UNIT_SIDE[unitId] === GameSide.Player ? -1 : 1;
-  return submit(host, playerId, {
-    kind: 'Move',
-    unitId,
-    to: { q: position.q, r: position.r + forward },
-    facing: forward < 0 ? Facing.North : Facing.South,
-    movementType: 'walk',
-  });
+  return submit(host, playerId, walkOrder(host, unitId));
 }
 
 describe('version-4 rejoin during a held turn', () => {
@@ -180,7 +123,7 @@ describe('version-4 rejoin during a held turn', () => {
     'the initiative %s drops during the pending first-mover choice and the choice resumes with the winner only',
     async (who) => {
       const { host, sockets } = await makeHost();
-      const winner = await driveToPendingChoice(host);
+      const winner = await driveToPendingChoice(host, submit);
       const loser =
         winner === GameSide.Player ? GameSide.Opponent : GameSide.Player;
       const dropper = SEAT_OF[who === 'winner' ? winner : loser];
@@ -264,7 +207,7 @@ describe('version-4 rejoin during a held turn', () => {
 
   it('the seat owing the next move drops mid-movement and play hands off after rejoin without leaking unmoved units', async () => {
     const { host, sockets } = await makeHost();
-    const winner = await driveToPendingChoice(host);
+    const winner = await driveToPendingChoice(host, submit);
     expect(
       errorCodes(
         await submit(host, SEAT_OF[winner], {
@@ -424,8 +367,7 @@ describe('version-4 rejoin during a held turn', () => {
     const order = fired.events.findLast(
       (event) =>
         event.type === GameEventType.AttackDeclared &&
-        (event.payload as { readonly attackerId?: string }).attackerId ===
-          shooter,
+        declaredBy(event) === shooter,
     )!;
     expect(order).toBeDefined();
     expect(fired.currentState.units[shooter]?.lockState).toBe(LockState.Locked);
@@ -484,7 +426,6 @@ function declaredBy(event: IWireEvent | IGameEvent): string | undefined {
 /** One event frame a socket received, with its viewer delivery stamp. */
 interface IStampedFrame {
   readonly id?: string;
-  readonly type?: string;
   readonly delivery?: number;
   /** A live `Event` frame; false for a frame inside a `ReplayChunk`. */
   readonly live: boolean;
@@ -503,7 +444,6 @@ function stampedFrames(target: IRecordedSocket): IStampedFrame[] {
       return [
         {
           id: frame.event.id,
-          type: frame.event.type,
           delivery: frame.deliverySequence,
           live: true,
         },
@@ -511,7 +451,6 @@ function stampedFrames(target: IRecordedSocket): IStampedFrame[] {
     if (frame.kind === 'ReplayChunk' && Array.isArray(frame.events))
       return frame.events.map((event, index) => ({
         id: event.id,
-        type: event.type,
         delivery: frame.deliverySequences?.[index],
         live: false,
       }));
@@ -609,7 +548,7 @@ describe('version-4 rejoin between the early and ordinary physical windows', () 
         host.releaseConnection(`conn-${playerId}`);
         return submit(host, playerId, action);
       };
-      const winner = await driveToPendingChoice(host);
+      const winner = await driveToPendingChoice(host, submit);
       expect(
         errorCodes(
           await act(SEAT_OF[winner], {

@@ -1,11 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { createSupportRegistryMass } from '@/services/units/handlers/supportRegistryMass';
-import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehicleUnitHandler';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { HEAT_SINK_EQUIPMENT_IDS } from '@/utils/equipment/equipmentConstants';
 import {
@@ -14,7 +11,6 @@ import {
 } from '@/utils/serialization/CustomUnitSerializer';
 
 import { computeVehicleMountedWeightFigures } from '../mountedWeight';
-import { computeSupportVehicleWeight } from '../supportWeight';
 import {
   applyVehicleMountMechanismWeights,
   computeVehiclePintleMechanismWeight,
@@ -22,6 +18,7 @@ import {
   type IVehicleMechanismMount,
 } from '../turret';
 import sources from './supportMechanisms.pinned.json';
+import { weighBlk } from './supportMiscMasses.test.helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -37,19 +34,6 @@ beforeAll(async () => {
   await getEquipmentLookupService().initialize();
 });
 
-const handler = new SupportVehicleUnitHandler();
-const weigh = (content: string) => {
-  const parsed = new BlkParserService().parse(content);
-  if (!parsed.success) throw new Error('fixture parse');
-  const result = handler.parse(parsed.data.document);
-  if (!result.success) throw new Error('handler parse');
-  const unit = result.data.unit;
-  return computeSupportVehicleWeight(
-    unit,
-    createSupportRegistryMass(unit.techBase),
-  );
-};
-
 /**
  * Construction excerpts: mm-data 50f7efef, CC BY-NC-SA 4.0 (prose removed; paths
  * and hashes identify the complete pinned sources). Expected terms are the pinned
@@ -61,7 +45,7 @@ const weigh = (content: string) => {
  * small support vehicle, half ton otherwise).
  */
 it.each(sources)('$path equals the pinned Java mechanism terms', (row) => {
-  const weight = weigh(row.content);
+  const weight = weighBlk(row.content);
   expect(weight.unresolved).toEqual([]);
   expect(weight.weapons).toBeCloseTo(row.java.weapons, 9);
   expect(weight.miscEquipment).toBeCloseTo(row.java.miscEquipment, 9);
@@ -74,7 +58,7 @@ it('keeps an explicit battle-armor ID unresolved along with its pintles', () => 
   const row = sources.find((r) => r.path.includes('Militarized MG'));
   if (!row) throw new Error('fixture');
   const content = row.content.replaceAll('Machine Gun (Light)', 'balightmg');
-  expect(weigh(content).unresolved).toEqual(
+  expect(weighBlk(content).unresolved).toEqual(
     expect.arrayContaining([
       'PintleTurret',
       expect.stringContaining('not a support-vehicle weapon'),
@@ -87,15 +71,17 @@ it('rounds the extra clips on each Limpet mount separately', () => {
   if (!row) throw new Error('fixture');
   // TestSupportVehicle.java:858-866,980-988 and InfantryRifleAutoRifleWeapon.java:80.
   // Two mounts carrying nine extra clips of 0.48 kg each round to 5 kg each.
-  expect(weigh(row.content).ammo).toBe(0.01);
-  expect(weigh(row.content.replaceAll(':SIZE:10.0', ':SIZE:1.0')).ammo).toBe(0);
+  expect(weighBlk(row.content).ammo).toBe(0.01);
+  expect(weighBlk(row.content.replaceAll(':SIZE:10.0', ':SIZE:1.0')).ammo).toBe(
+    0,
+  );
   const mixed = row.content.replace(
     'InfantryStandardSRM:SIZE:1.0',
     'Support Laser:SIZE:2.0',
   );
-  expect(weigh(mixed).ammo).toBeCloseTo(0.013, 12);
+  expect(weighBlk(mixed).ammo).toBeCloseTo(0.013, 12);
   // InfantrySupportSRMStandardWeapon.java: one extra 20 kg clip.
-  const srm = weigh(
+  const srm = weighBlk(
     row.content.replace(
       'InfantryStandardSRM:SIZE:1.0',
       'InfantryStandardSRM:SIZE:2.0',
@@ -171,7 +157,7 @@ it('does not let unidentified ammunition make a pintle unresolved', () => {
     'PintleTurret\nIS Ammo Bogus - Full(PT)\n',
   );
   expect(content).not.toBe(row.content);
-  const unresolved = weigh(content).unresolved;
+  const unresolved = weighBlk(content).unresolved;
   expect(unresolved).toEqual(['IS Ammo Bogus - Full(PT)']);
 });
 
@@ -259,6 +245,8 @@ function mounted(state: ReturnType<typeof editor>) {
 it.each([
   ['Ibex RV (Militarized-Gauss)', 0.064],
   ['Ibex RV (Militarized-MG)', 0.016],
+  // Advanced fire control 0.003 t (SRM only) plus two 0.005 t loads
+  // of extra clips (MegaMek 48fcb2f64, TestSupportVehicle.java:980-988).
   ['Limpet Half-Track', 0.058],
   ['Rock Rover Half-Track RRV', 0.108],
   ['Rock Rover Half-Track RRV (Speed)', 0.088],

@@ -29,20 +29,7 @@ import {
 } from '@/utils/construction/vehicle/supportPatchworkArmor';
 import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/supportWeight';
 
-function makeBlk(fields: Readonly<Record<string, string | undefined>>): string {
-  return Object.entries(fields)
-    .filter((entry): entry is [string, string] => entry[1] !== undefined)
-    .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
-    .join('\n\n');
-}
-
-function parseBlkDoc(fields: Readonly<Record<string, string | undefined>>) {
-  const res = new BlkParserService().parse(makeBlk(fields));
-  if (!res.success) {
-    throw new Error(`BLK parse failed: ${res.error.errors.join('; ')}`);
-  }
-  return res.data.document;
-}
+import { parseBlkDoc } from './supportBlkFields.test-helpers';
 
 const BASE_SUPPORT_TANK = {
   BlockVersion: '1',
@@ -89,6 +76,11 @@ describe('supportPatchworkArmor single owner (MegaMek 48fcb2f64a1b)', () => {
       expect(supportPatchworkPointsPerTon(16, true)).toBe(14); // Ferro-Lamellor
       expect(supportPatchworkPointsPerTon(19, false)).toBe(17.92); // IS FA
       expect(supportPatchworkPointsPerTon(19, true)).toBe(19.2); // Clan FA
+      expect(supportPatchworkPointsPerTon(10, false)).toBe(24); // Commercial
+      expect(supportPatchworkPointsPerTon(20, false)).toBe(19.84);
+      expect(supportPatchworkPointsPerTon(21, false)).toBe(16.96);
+      expect(supportPatchworkPointsPerTon(27, false)).toBe(17.92);
+      expect(supportPatchworkPointsPerTon(39, false)).toBe(10.72);
       expect(supportPatchworkPointsPerTon(23, false)).toBe(12); // APA
       expect(supportPatchworkPointsPerTon(26, false)).toBe(12); // Ballistic-Reinforced
       // BAR 2..10 have pptMultiplier = 1.0 in pinned ArmorType.java:226,1840-2064
@@ -99,6 +91,9 @@ describe('supportPatchworkArmor single owner (MegaMek 48fcb2f64a1b)', () => {
       expect(supportPatchworkPointsPerTon(-1, false)).toBeUndefined();
       expect(supportPatchworkPointsPerTon(28, false)).toBeUndefined();
       expect(supportPatchworkPointsPerTon(99, false)).toBeUndefined();
+      for (const bad of [11, 12, 13, 18, 40, 41, 42]) {
+        expect(supportPatchworkPointsPerTon(bad, false)).toBeUndefined();
+      }
     });
   });
 

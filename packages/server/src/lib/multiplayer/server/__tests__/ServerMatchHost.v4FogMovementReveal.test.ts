@@ -17,11 +17,8 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  LockState,
-  MovementType,
   type IGameCreatedPayload,
   type IGameEvent,
-  type IGameUnit,
 } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -32,6 +29,7 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { adaptedUnit, gameUnit } from './sequencedHost.test-helpers';
 import { quotingHead } from './viewerHead.test-helpers';
 
 const MATCH_ID = 'v4-fog-movement-reveal';
@@ -52,45 +50,10 @@ function socket(): IRecordedSocket {
   } as IRecordedSocket;
 }
 
-function adaptedUnit(
-  id: string,
-  side: GameSide,
-  position: { readonly q: number; readonly r: number },
-): IAdaptedUnit {
-  return {
-    id,
-    side,
-    position,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  } as IAdaptedUnit;
-}
-
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  } as IGameUnit;
+/** A unit with no armor and no weapons, deployed at the center. */
+function bareUnit(id: string, side: GameSide): IAdaptedUnit {
+  const position = { q: 0, r: 0 };
+  return adaptedUnit({ id, side, position, weapons: [], armored: false });
 }
 
 /** What a device is sent: the frames, live or replayed, in order. */
@@ -177,7 +140,7 @@ async function makeHost(
   // MP to reach the other unit on turn two, even after turning around.
   const duel = scenario === 'withdraw';
   const radius = duel ? 14 : 12;
-  const mover = adaptedUnit('unit-one', GameSide.Player, { q: 0, r: 0 });
+  const mover = bareUnit('unit-one', GameSide.Player);
   const legs = { left_leg: 20, right_leg: 20 };
   const playerUnits = [
     duel
@@ -185,7 +148,7 @@ async function makeHost(
       : mover,
   ];
   const opponentUnits = (duel ? ['unit-far'] : ['unit-two', 'unit-far']).map(
-    (id) => adaptedUnit(id, GameSide.Opponent, { q: 0, r: 0 }),
+    (id) => bareUnit(id, GameSide.Opponent),
   );
   const store = new InMemoryMatchStore({ quiet: true });
   const now = '2026-12-16T00:00:00.000Z';
@@ -546,7 +509,6 @@ describe('version-4 fog-on movement reveal through a real host', () => {
       ...playerOne.sent.slice(frameCount),
     ]);
     expect(delivered).not.toContain(hidden);
-    expect(delivered).not.toContain(`${hidden}-pilot`);
     for (const key of ['"armor"', '"structure"', '"heat"', '"ammo"']) {
       expect(delivered).not.toContain(key);
     }

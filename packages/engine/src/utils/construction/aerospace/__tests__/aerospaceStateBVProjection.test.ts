@@ -16,7 +16,7 @@
 
 import { AerospaceCockpitType } from '@/types/unit/AerospaceInterfaces';
 import { getPilotSkillModifier } from '@/types/validation/BattleValue';
-import { loadFixture } from '@/utils/construction/aerospace/__tests__/aerospaceStateBVProjection.test-helpers';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
 import { computeAerospaceBVFromState } from '../aerospaceStateBVProjection';
 
@@ -39,7 +39,7 @@ describe('aerospaceStateBVProjection — single owner for editor BV & record-she
   ] as const)(
     'applies 0.95x cockpit modifier before pilot skill factor for %s',
     (_label, fileName, expectedCockpit, expectedBaseBV, expectedStandardBV) => {
-      const { state } = loadFixture(fileName);
+      const state = loadCatalogState(fileName);
       expect(state.cockpitType).toBe(expectedCockpit);
 
       // Baseline G4/P5 (1.00x)

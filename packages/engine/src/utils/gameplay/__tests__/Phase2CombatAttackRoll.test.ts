@@ -1,6 +1,6 @@
 /**
  * Phase 2.1 independent examples: declared attack number, hit/miss threshold
- * and the front hit-location table, with controlled dice.
+ * and last-bin guidance, with controlled dice.
  *
  * Expected values are worked by hand from the pinned MegaMek reference
  * (config/reference-policy/derivation.json goalPins.megamek =

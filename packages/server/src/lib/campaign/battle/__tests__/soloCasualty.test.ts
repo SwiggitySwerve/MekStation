@@ -17,7 +17,6 @@ import {
   readSoloSource,
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
-import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
@@ -39,32 +38,22 @@ import {
   expectSameSoloPlay,
   soloHeadPosition,
   freshAccess,
-  operationSettings,
   saveProgress,
+  deskRequest,
+  pairPilots,
 } from './soloOperationsFixture';
 import { legacySoloOpening } from './soloPlayFixture';
 
-const settings = {
-  ...operationSettings,
-  radius: 4,
-  turnLimit: 2,
-  opponentRef: 'hunchback-hbk-4g',
-};
-
-function operation(
+const operation = (
   desk: ISoloOperationDesk,
   commandId: string,
   rosterUnitIds: string[],
-) {
-  return {
-    ...settings,
-    commandId,
+) =>
+  deskRequest(desk, commandId, {
     rosterUnitIds,
-    expected: desk.head,
-    offerId: desk.offers[0].id,
-    forceId: desk.forces[0].id,
-  };
-}
+    turnLimit: 2,
+    opponentRef: 'hunchback-hbk-4g',
+  });
 
 /** Launch alpha's Locust and bravo's Atlas, whose head armor is already gone. */
 async function launchPair(mode: SoloMode, rngSeed: number, turnLimit = 2) {
@@ -115,6 +104,32 @@ function onlyBravoLost({ final }: { readonly final: ICampaignBattle }) {
     alpha.pilotState.wounds === 0
   );
 }
+/** Bravo's pilot died in the Atlas; alpha's pilot and Locust survive. */
+function expectOnlyBravoDead(
+  final: ICampaignBattle,
+  alphaPilot: string,
+  bravoPilot: string,
+) {
+  const outcome = campaignOutcome(final);
+  const atlas = outcome.roster.find((row) => row.rosterUnitId === 'bravo')!;
+  const locust = outcome.roster.find((row) => row.rosterUnitId === 'alpha')!;
+  expect(atlas).toMatchObject({
+    destroyed: true,
+    pilotRef: bravoPilot,
+    pilotState: { killed: true, finalStatus: PilotFinalStatus.KIA },
+  });
+  expect(locust).toMatchObject({
+    destroyed: false,
+    pilotRef: alphaPilot,
+    pilotState: {
+      killed: false,
+      wounds: 0,
+      finalStatus: PilotFinalStatus.Active,
+    },
+  });
+  return { atlas, locust };
+}
+
 const casualty =
   "bravo's Atlas losing its head and pilot while alpha's Locust and pilot survive";
 
@@ -135,31 +150,15 @@ it('plays the same casualty battle in both storage modes, credits it once and de
       },
       fits: onlyBravoLost,
     });
-    const assigned = (unitId: string) =>
-      first.units.find((row) => row.unit.unitId === unitId)!.unit.pilotId!;
-    const alphaPilot = assigned('alpha');
-    const bravoPilot = assigned('bravo');
-    const reserve = first.pilots.find((pilot) => !pilot.assignedUnitId)!;
+    const { alphaPilot, bravoPilot, reserve, vault } = pairPilots(first);
     expect(new Set([alphaPilot, bravoPilot, reserve.pilotId]).size).toBe(3);
 
     const { id } = session;
-    const outcome = campaignOutcome(final);
-    const atlas = outcome.roster.find((row) => row.rosterUnitId === 'bravo')!;
-    const locust = outcome.roster.find((row) => row.rosterUnitId === 'alpha')!;
-    expect(atlas).toMatchObject({
-      destroyed: true,
-      pilotRef: bravoPilot,
-      pilotState: { killed: true, finalStatus: PilotFinalStatus.KIA },
-    });
-    expect(locust).toMatchObject({
-      destroyed: false,
-      pilotRef: alphaPilot,
-      pilotState: {
-        killed: false,
-        wounds: 0,
-        finalStatus: PilotFinalStatus.Active,
-      },
-    });
+    const { atlas, locust } = expectOnlyBravoDead(
+      final,
+      alphaPilot,
+      bravoPilot,
+    );
     expect(final.session.events).toContainEqual(
       expect.objectContaining({
         type: GameEventType.UnitDestroyed,
@@ -170,10 +169,6 @@ it('plays the same casualty battle in both storage modes, credits it once and de
     restart();
     expect(loadSoloBattle(access, id)).toEqual(final);
     const source = () => readSoloSource(soloDatabase(), access);
-    const vault = () =>
-      [alphaPilot, bravoPilot, reserve.pilotId].map((pilotId) =>
-        getPilotRepository().getById(pilotId),
-      );
     const before = source();
     const beforeVault = vault();
     soloDatabase()
@@ -315,28 +310,9 @@ it('still reproduces a v3 head-destruction KIA casualty on sequencedTurns=false'
       },
       fits: onlyBravoLost,
     });
-    const assigned = (unitId: string) =>
-      first.units.find((row) => row.unit.unitId === unitId)!.unit.pilotId!;
-    const alphaPilot = assigned('alpha');
-    const bravoPilot = assigned('bravo');
-    const outcome = campaignOutcome(final);
-    const atlas = outcome.roster.find((row) => row.rosterUnitId === 'bravo')!;
-    const locust = outcome.roster.find((row) => row.rosterUnitId === 'alpha')!;
-    expect(atlas).toMatchObject({
-      destroyed: true,
-      pilotRef: bravoPilot,
-      pilotState: { killed: true, finalStatus: PilotFinalStatus.KIA },
-    });
+    const { alphaPilot, bravoPilot } = pairPilots(first);
+    const { atlas } = expectOnlyBravoDead(final, alphaPilot, bravoPilot);
     expect(atlas.destroyedLocations).toContain('head');
-    expect(locust).toMatchObject({
-      destroyed: false,
-      pilotRef: alphaPilot,
-      pilotState: {
-        killed: false,
-        wounds: 0,
-        finalStatus: PilotFinalStatus.Active,
-      },
-    });
     return final;
   });
 }, 60000);

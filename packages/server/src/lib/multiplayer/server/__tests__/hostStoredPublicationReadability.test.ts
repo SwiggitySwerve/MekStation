@@ -1,9 +1,8 @@
-import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
+import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { dropMatchRecord } from '@/lib/multiplayer/server/DurableMatchStore.record';
@@ -19,25 +18,15 @@ import { viewerHeadFromFrames } from '../../../../../../../e2e/helpers/gmTwoPlay
 import { DurableMatchStore } from '../DurableMatchStore';
 import { matchCommandFingerprint } from '../matchCommandBatch';
 import { recoverActiveMatches } from '../MatchRecovery';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { ServerMatchHost } from '../ServerMatchHost';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
+import { RecordingSocket } from './recordingSocket.test-helpers';
 import { installWarmReconnectEnvironment } from './warmReconnectEnvironment.test-helpers';
 
 installWarmReconnectEnvironment();
 
 const AT = '2026-11-11T00:00:00.000Z';
 const ID = 'stored-publication';
-
-class Socket implements IMatchSocket {
-  readonly frames: IServerMessage[] = [];
-  readyState = 1;
-  send(data: string): void {
-    this.frames.push(JSON.parse(data) as IServerMessage);
-  }
-  close(): void {
-    this.readyState = 3;
-  }
-}
 
 function oldPsr(sequence: number): IGameEvent {
   // This is a raw legacy JSON row, deliberately outside the current TS shape.
@@ -86,18 +75,7 @@ describe('pre-upgrade publication rows', () => {
       updatedAt: AT,
       config: { mapRadius: 4, turnLimit: 5 },
     });
-    host = await createPersistedHost(() =>
-      ServerMatchHost.create(ID, store, {
-        mapRadius: 4,
-        turnLimit: 5,
-        random: new SeededRandom(42),
-        diceSeed: 42,
-        grid: createMinimalGrid(4),
-        gameUnits: [],
-        playerUnits: [],
-        opponentUnits: [],
-      }),
-    );
+    host = await openHost(ID);
   });
   afterEach(async () => {
     await host?.closeMatch();
@@ -107,23 +85,34 @@ describe('pre-upgrade publication rows', () => {
     jest.restoreAllMocks();
   });
 
+  const openHost = (matchId: string, journalAuthority?: boolean) =>
+    createPersistedHost(() =>
+      ServerMatchHost.create(matchId, store, {
+        mapRadius: 4,
+        turnLimit: 5,
+        random: new SeededRandom(42),
+        diceSeed: 42,
+        grid: createMinimalGrid(4),
+        gameUnits: [],
+        playerUnits: [],
+        opponentUnits: [],
+        journalAuthority,
+      }),
+    );
+
   // Raw SQL deliberately models data committed by an older writer. There is
   // no production flag or store API that skips the current acceptance guard.
   function insertLegacyOutbox(event: IGameEvent): void {
-    const db = new Database(file);
-    try {
-      db.prepare(
-        'INSERT INTO mp_match_outbox (match_id, sequence, command_id, event_json, created_at) VALUES (?, ?, ?, ?, ?)',
-      ).run(ID, event.sequence, 'old-command', JSON.stringify(event), AT);
-    } finally {
-      db.close();
-    }
+    const db = store.getDatabase();
+    db.prepare(
+      'INSERT INTO mp_match_outbox (match_id, sequence, command_id, event_json, created_at) VALUES (?, ?, ?, ?, ?)',
+    ).run(ID, event.sequence, 'old-command', JSON.stringify(event), AT);
   }
 
   it('refuses before retaining the live command or draining its cursor, then accepts a retry after repair', async () => {
     if (!host) throw new Error('Host missing');
-    const sender = new Socket();
-    const peer = new Socket();
+    const sender = new RecordingSocket();
+    const peer = new RecordingSocket();
     await host.admitSocket(sender, 'p1', 'sender');
     await host.admitSocket(peer, 'p2', 'peer');
     sender.frames.length = peer.frames.length = 0;
@@ -159,12 +148,8 @@ describe('pre-upgrade publication rows', () => {
     expect(append).not.toHaveBeenCalled();
     expect(single).not.toHaveBeenCalled();
     expect(accepted).not.toHaveBeenCalled();
-    const db = new Database(file);
-    try {
-      db.prepare('DELETE FROM mp_match_outbox WHERE match_id = ?').run(ID);
-    } finally {
-      db.close();
-    }
+    const db = store.getDatabase();
+    db.prepare('DELETE FROM mp_match_outbox WHERE match_id = ?').run(ID);
     const retry = await host.handleIntent(envelope, 'sender', 'p1');
     expect(retry.filter((message) => message.kind === 'Error')).toEqual([]);
     expect(accepted).toHaveBeenCalledWith(envelope.intentId);
@@ -192,14 +177,10 @@ describe('pre-upgrade publication rows', () => {
       phase: GamePhase.WeaponAttack,
       payload: invalidPayload,
     };
-    const db = new Database(file);
-    try {
-      db.prepare(
-        'INSERT INTO mp_match_events (match_id, sequence, event_json) VALUES (?, ?, ?)',
-      ).run(ID, declaration.sequence, JSON.stringify(declaration));
-    } finally {
-      db.close();
-    }
+    const db = store.getDatabase();
+    db.prepare(
+      'INSERT INTO mp_match_events (match_id, sequence, event_json) VALUES (?, ?, ?)',
+    ).run(ID, declaration.sequence, JSON.stringify(declaration));
     const reveal: IGameEvent = {
       ...declaration,
       id: 'reveal',
@@ -221,16 +202,12 @@ describe('pre-upgrade publication rows', () => {
     const before = await store.getEvents(ID);
     const legacy = oldPsr(before.length);
     const bytes = JSON.stringify(legacy);
-    const db = new Database(file);
-    try {
-      db.prepare(
-        'INSERT INTO mp_match_events (match_id, sequence, event_json) VALUES (?, ?, ?)',
-      ).run(ID, legacy.sequence, bytes);
-      // Such a row comes from a match older than the signed record.
-      dropMatchRecord(db, ID);
-    } finally {
-      db.close();
-    }
+    const db = store.getDatabase();
+    db.prepare(
+      'INSERT INTO mp_match_events (match_id, sequence, event_json) VALUES (?, ?, ?)',
+    ).run(ID, legacy.sequence, bytes);
+    // Such a row comes from a match older than the signed record.
+    dropMatchRecord(db, ID);
     const result = await recoverActiveMatches(store, undefined, ID);
     expect(result.hosts.has(ID)).toBe(false);
     expect(result.failed).toEqual([ID]);
@@ -244,23 +221,11 @@ describe('pre-upgrade publication rows', () => {
   it('a duplicate receipt resumes existing rows without re-appending legacy bytes', async () => {
     const matchId = 'duplicate-legacy-row';
     await store.createMatch({ ...(await store.getMatchMeta(ID)), matchId });
-    const retryHost = await createPersistedHost(() =>
-      ServerMatchHost.create(matchId, store, {
-        mapRadius: 4,
-        turnLimit: 5,
-        random: new SeededRandom(42),
-        diceSeed: 42,
-        grid: createMinimalGrid(4),
-        gameUnits: [],
-        playerUnits: [],
-        opponentUnits: [],
-        journalAuthority: true,
-      }),
-    );
+    const retryHost = await openHost(matchId, true);
     try {
       expect(retryHost.isJournalAuthorityEnabled()).toBe(true);
-      const sender = new Socket();
-      const peer = new Socket();
+      const sender = new RecordingSocket();
+      const peer = new RecordingSocket();
       await retryHost.admitSocket(sender, 'p1', 'sender');
       await retryHost.admitSocket(peer, 'p2', 'peer');
       await retryHost.handleSessionJoin(
@@ -283,31 +248,27 @@ describe('pre-upgrade publication rows', () => {
         events: [event],
       };
       const bytes = JSON.stringify(event);
-      const db = new Database(file);
-      try {
-        db.transaction(() => {
-          db.prepare(
-            'INSERT INTO mp_match_events (match_id, sequence, event_json) VALUES (?, ?, ?)',
-          ).run(matchId, event.sequence, bytes);
-          db.prepare(
-            'INSERT INTO mp_command_receipts (match_id, command_id, actor_id, first_revision, last_revision, event_count, fingerprint, committed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          ).run(
-            matchId,
-            batch.commandId,
-            batch.actorId,
-            event.sequence,
-            event.sequence,
-            1,
-            matchCommandFingerprint(batch),
-            AT,
-          );
-          db.prepare(
-            'INSERT INTO mp_match_outbox (match_id, sequence, command_id, event_json, created_at) VALUES (?, ?, ?, ?, ?)',
-          ).run(matchId, event.sequence, batch.commandId, bytes, AT);
-        })();
-      } finally {
-        db.close();
-      }
+      const db = store.getDatabase();
+      db.transaction(() => {
+        db.prepare(
+          'INSERT INTO mp_match_events (match_id, sequence, event_json) VALUES (?, ?, ?)',
+        ).run(matchId, event.sequence, bytes);
+        db.prepare(
+          'INSERT INTO mp_command_receipts (match_id, command_id, actor_id, first_revision, last_revision, event_count, fingerprint, committed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        ).run(
+          matchId,
+          batch.commandId,
+          batch.actorId,
+          event.sequence,
+          event.sequence,
+          1,
+          matchCommandFingerprint(batch),
+          AT,
+        );
+        db.prepare(
+          'INSERT INTO mp_match_outbox (match_id, sequence, command_id, event_json, created_at) VALUES (?, ?, ?, ?, ?)',
+        ).run(matchId, event.sequence, batch.commandId, bytes, AT);
+      })();
       const before = await store.getEvents(matchId);
       const append = jest.spyOn(store, 'appendCommandBatch');
       const single = jest.spyOn(store, 'appendEvent');

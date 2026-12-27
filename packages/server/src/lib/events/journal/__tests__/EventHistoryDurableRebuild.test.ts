@@ -88,11 +88,7 @@ describe('readDurableStreamRebuild', () => {
     };
   }
 
-  /**
-   * A live lease planted by INSERT, not acquire. R1 must not depend on
-   * the lease store's own head read: that is R2/R3, and M3 leaves it
-   * unqualified on purpose.
-   */
+  /** Planted by INSERT so R1 stays independent of lease acquisition. */
   function plantLiveLease(): void {
     db.prepare(
       `INSERT INTO event_history_correction_leases (

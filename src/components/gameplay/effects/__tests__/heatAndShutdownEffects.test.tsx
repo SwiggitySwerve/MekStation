@@ -12,10 +12,7 @@ jest.mock('@/hooks/useReducedMotion', () => ({
   usePrefersReducedMotion: jest.fn(),
 }));
 
-const mockUsePrefersReducedMotion =
-  usePrefersReducedMotion as jest.MockedFunction<
-    typeof usePrefersReducedMotion
-  >;
+const mockUsePrefersReducedMotion = jest.mocked(usePrefersReducedMotion);
 
 function renderInSvg(ui: React.ReactElement): SVGSVGElement {
   const { container } = render(<svg>{ui}</svg>);
@@ -30,11 +27,11 @@ function getByTestId(root: ParentNode, testId: string): Element {
   return element;
 }
 
-describe('HeatGlow', () => {
-  beforeEach(() => {
-    mockUsePrefersReducedMotion.mockReturnValue(false);
-  });
+beforeEach(() => {
+  mockUsePrefersReducedMotion.mockReturnValue(false);
+});
 
+describe('HeatGlow', () => {
   it('renders a filtered SVG glow with the 300ms threshold transition contract', () => {
     const svg = renderInSvg(<HeatGlow heat={15} idSuffix="unit-a" />);
 
@@ -101,10 +98,6 @@ describe('HeatGlow', () => {
 });
 
 describe('ShutdownOverlay', () => {
-  beforeEach(() => {
-    mockUsePrefersReducedMotion.mockReturnValue(false);
-  });
-
   it('desaturates the dim disc and labels the powered-down state', () => {
     const svg = renderInSvg(
       <ShutdownOverlay active idSuffix="atlas" unitName="Atlas" />,
@@ -153,10 +146,6 @@ describe('ShutdownOverlay', () => {
 });
 
 describe('StartupPulse', () => {
-  beforeEach(() => {
-    mockUsePrefersReducedMotion.mockReturnValue(false);
-  });
-
   it('plays the success branch once for a restart attempt', () => {
     const svg = renderInSvg(<StartupPulse attemptId="turn-7" success />);
     const root = getByTestId(svg, 'startup-pulse');
@@ -203,10 +192,6 @@ describe('StartupPulse', () => {
 });
 
 describe('AmmoExplosionAura', () => {
-  beforeEach(() => {
-    mockUsePrefersReducedMotion.mockReturnValue(false);
-  });
-
   it('activates in ammo danger heat and renders below HeatGlow by contract', () => {
     const svg = renderInSvg(<AmmoExplosionAura heat={19} idSuffix="risk-a" />);
     const root = getByTestId(svg, 'ammo-explosion-aura');
@@ -252,10 +237,6 @@ describe('AmmoExplosionAura', () => {
 });
 
 describe('heat and shutdown visual indicator lane', () => {
-  beforeEach(() => {
-    mockUsePrefersReducedMotion.mockReturnValue(false);
-  });
-
   function HeatIndicatorLane({ heat }: { readonly heat: number }) {
     return (
       <>
@@ -280,45 +261,22 @@ describe('heat and shutdown visual indicator lane', () => {
       container.querySelector("[data-testid='ammo-explosion-aura']"),
     ).toBeNull();
 
-    rerender(
-      <svg>
-        <HeatIndicatorLane heat={5} />
-      </svg>,
-    );
-    expect(getByTestId(container, 'heat-glow')).toHaveAttribute(
-      'data-heat-threshold',
-      'warm',
-    );
-
-    rerender(
-      <svg>
-        <HeatIndicatorLane heat={10} />
-      </svg>,
-    );
-    expect(getByTestId(container, 'heat-glow')).toHaveAttribute(
-      'data-heat-threshold',
-      'hot',
-    );
-
-    rerender(
-      <svg>
-        <HeatIndicatorLane heat={15} />
-      </svg>,
-    );
-    expect(getByTestId(container, 'heat-glow')).toHaveAttribute(
-      'data-heat-threshold',
-      'overheat',
-    );
-
-    rerender(
-      <svg>
-        <HeatIndicatorLane heat={22} />
-      </svg>,
-    );
-    expect(getByTestId(container, 'heat-glow')).toHaveAttribute(
-      'data-heat-threshold',
-      'critical',
-    );
+    for (const [heat, threshold] of [
+      [5, 'warm'],
+      [10, 'hot'],
+      [15, 'overheat'],
+      [22, 'critical'],
+    ] as const) {
+      rerender(
+        <svg>
+          <HeatIndicatorLane heat={heat} />
+        </svg>,
+      );
+      expect(getByTestId(container, 'heat-glow')).toHaveAttribute(
+        'data-heat-threshold',
+        threshold,
+      );
+    }
     expect(getByTestId(container, 'ammo-explosion-aura')).toBeInTheDocument();
     expect(
       Array.from(container.querySelectorAll('[data-layer-order]')).map((node) =>

@@ -18,27 +18,9 @@ import {
   reconcileAssignedUnitMaxStates,
   unitMaxStateFromAdapted,
 } from '../unitMaxStateResolver';
+import { boundUnit } from './boundUnit.test-helpers';
 
-const design = ares as unknown as IFullUnit;
-const unit = {
-  unitId: 'u1',
-  unitRef: design.id,
-  unitSource: 'canonical' as const,
-};
-const fresh = unitMaxStateFromAdapted(
-  'u1',
-  adaptUnitFromData(design),
-  designFacts(design),
-);
-const load = async (saved: IUnitMaxState) =>
-  (
-    await reconcileAssignedUnitMaxStates([unit], { u1: saved }, async () => ({
-      kind: 'bound',
-      unitSource: 'canonical',
-      digest: 'd'.repeat(64),
-      design,
-    }))
-  ).get('u1');
+const { unit, fresh, load } = boundUnit(ares);
 /** As read from a file: new objects, nothing known of them. */
 const old = (change: Partial<IUnitMaxState> = {}): IUnitMaxState => {
   const { mechCrew: _, ...limits } = fresh;

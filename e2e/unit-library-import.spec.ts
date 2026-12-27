@@ -1,7 +1,26 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 
 import fixtures from './fixtures/unit-library-import.pinned.json';
+
+/** Opens a saved custom design in the customizer through its library dialog. */
+async function openFromLibrary(page: Page, search: string, row: RegExp) {
+  await page.getByRole('link', { name: 'Create Unit' }).first().click();
+  await expect(page).toHaveURL(/\/customizer(?:\/|\?|$)/, {
+    timeout: 60_000,
+  });
+  await page
+    .getByRole('button', { name: 'Load from Library', exact: true })
+    .click();
+  const library = page.getByRole('dialog', { name: 'Add Unit', exact: true });
+  await library.getByLabel('Unit source').selectOption('custom');
+  await library
+    .getByPlaceholder('Search by chassis or variant...')
+    .fill(search);
+  await library.getByRole('row', { name: row }).click();
+  await library.getByRole('button', { name: 'Load Unit', exact: true }).click();
+  await expect(library).toBeHidden();
+}
 
 // The tests share one library and import the same pinned unit, so side by
 // side one of them would be told that the name is taken.
@@ -144,23 +163,7 @@ test('imports pinned MTF and vehicle BLK into the library and reopens after relo
     await expect(
       page.getByRole('row', { name: /Scorpion Light Tank/ }),
     ).toBeVisible();
-    await page.getByRole('link', { name: 'Create Unit' }).first().click();
-    await expect(page).toHaveURL(/\/customizer(?:\/|\?|$)/, {
-      timeout: 60_000,
-    });
-    await page
-      .getByRole('button', { name: 'Load from Library', exact: true })
-      .click();
-    const library = page.getByRole('dialog', { name: 'Add Unit', exact: true });
-    await library.getByLabel('Unit source').selectOption('custom');
-    await library
-      .getByPlaceholder('Search by chassis or variant...')
-      .fill('Locust');
-    await library.getByRole('row', { name: /Locust.*LCT-1V/ }).click();
-    await library
-      .getByRole('button', { name: 'Load Unit', exact: true })
-      .click();
-    await expect(library).toBeHidden();
+    await openFromLibrary(page, 'Locust', /Locust.*LCT-1V/);
     await expect(
       page.getByRole('tab', { name: 'Locust LCT-1V', exact: true }),
     ).toHaveAttribute('aria-selected', 'true');
@@ -229,25 +232,7 @@ test('imports a pinned battle armor BLK and opens it in the editor with its mani
     await expect(dialog.getByRole('status')).toContainText('Imported');
     await dialog.getByRole('button', { name: 'Done', exact: true }).click();
 
-    await page.getByRole('link', { name: 'Create Unit' }).first().click();
-    await expect(page).toHaveURL(/\/customizer(?:\/|\?|$)/, {
-      timeout: 60_000,
-    });
-    await page
-      .getByRole('button', { name: 'Load from Library', exact: true })
-      .click();
-    const library = page.getByRole('dialog', { name: 'Add Unit', exact: true });
-    await library.getByLabel('Unit source').selectOption('custom');
-    await library
-      .getByPlaceholder('Search by chassis or variant...')
-      .fill(source.chassis);
-    await library
-      .getByRole('row', { name: new RegExp(source.chassis) })
-      .click();
-    await library
-      .getByRole('button', { name: 'Load Unit', exact: true })
-      .click();
-    await expect(library).toBeHidden();
+    await openFromLibrary(page, source.chassis, new RegExp(source.chassis));
     const shell = page.getByTestId('battlearmor-customizer');
     await expect(shell).toBeVisible();
     await shell.getByRole('tab', { name: 'Manipulators', exact: true }).click();

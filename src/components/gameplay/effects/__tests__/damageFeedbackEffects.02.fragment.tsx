@@ -1,47 +1,41 @@
-import * as H from './damageFeedbackEffects.test-helpers';
-
-const {
-  DebrisCloud,
-  EngineFire,
-  Facing,
+import {
   GameEventType,
-  GamePhase,
-  GameSide,
-  HexMapDisplay,
-  HitLocationFlash,
   PersistentEffectsLayer,
-  React,
-  SmokePuff,
-  TokenUnitType,
-  act,
   armorStateWithDestroyed,
   buildEvent,
-  damagePayload,
-  effectAnchorForLocation,
   engineCritPayload,
   expectedSmokeTransform,
-  hexToPixel,
   locationDestroyedPayload,
-  render,
   screen,
   svgRender,
   token,
-  uniformBipedLocations,
   unitDestroyedPayload,
-  within,
-} = H;
+  type IGameEvent,
+} from './damageFeedbackEffects.test-helpers';
 
-type ArmorPipState = H.ArmorPipState;
-type BipedPipLocation = H.BipedPipLocation;
-type DamageAppliedPayloadWithTransfer = H.DamageAppliedPayloadWithTransfer;
-type EffectLocation = H.EffectLocation;
-type ICriticalHitResolvedPayload = H.ICriticalHitResolvedPayload;
-type IDamageAppliedPayload = H.IDamageAppliedPayload;
-type IGameEvent = H.IGameEvent;
-type ILocationDestroyedPayload = H.ILocationDestroyedPayload;
-type IUnitDestroyedPayload = H.IUnitDestroyedPayload;
-type IUnitToken = H.IUnitToken;
-type PipLocationState = H.PipLocationState;
+const smokeAndFireLog: readonly IGameEvent[] = [
+  buildEvent(
+    'left-arm-destroyed',
+    GameEventType.LocationDestroyed,
+    locationDestroyedPayload({ location: 'left_arm' }),
+  ),
+  buildEvent(
+    'engine',
+    GameEventType.CriticalHitResolved,
+    engineCritPayload(),
+    2,
+  ),
+];
+
+const renderStaticLayer = () =>
+  svgRender(
+    <PersistentEffectsLayer
+      tokens={[token()]}
+      events={smokeAndFireLog}
+      prefersReducedMotion
+    />,
+  );
+
 describe('PersistentEffectsLayer', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -56,24 +50,10 @@ describe('PersistentEffectsLayer', () => {
       position: { q: 1, r: 0 },
       armorPipState: armorStateWithDestroyed('rightLeg'),
     });
-    const events: readonly IGameEvent[] = [
-      buildEvent(
-        'left-arm-destroyed',
-        GameEventType.LocationDestroyed,
-        locationDestroyedPayload({ location: 'left_arm' }),
-      ),
-      buildEvent(
-        'engine',
-        GameEventType.CriticalHitResolved,
-        engineCritPayload(),
-        2,
-      ),
-    ];
-
     svgRender(
       <PersistentEffectsLayer
         tokens={[mapToken]}
-        events={events}
+        events={smokeAndFireLog}
         prefersReducedMotion={false}
       />,
     );
@@ -92,17 +72,7 @@ describe('PersistentEffectsLayer', () => {
 
   it('renders wreck badge and replaces live smoke/fire with one wreck smoke stream', () => {
     const events: readonly IGameEvent[] = [
-      buildEvent(
-        'left-arm-destroyed',
-        GameEventType.LocationDestroyed,
-        locationDestroyedPayload({ location: 'left_arm' }),
-      ),
-      buildEvent(
-        'engine',
-        GameEventType.CriticalHitResolved,
-        engineCritPayload(),
-        2,
-      ),
+      ...smokeAndFireLog,
       buildEvent(
         'destroyed',
         GameEventType.UnitDestroyed,
@@ -133,53 +103,13 @@ describe('PersistentEffectsLayer', () => {
   });
 
   it('reduced motion removes smoke and fire animation definitions', () => {
-    const events: readonly IGameEvent[] = [
-      buildEvent(
-        'left-arm-destroyed',
-        GameEventType.LocationDestroyed,
-        locationDestroyedPayload({ location: 'left_arm' }),
-      ),
-      buildEvent(
-        'engine',
-        GameEventType.CriticalHitResolved,
-        engineCritPayload(),
-        2,
-      ),
-    ];
-
-    const { container } = svgRender(
-      <PersistentEffectsLayer
-        tokens={[token()]}
-        events={events}
-        prefersReducedMotion
-      />,
-    );
+    const { container } = renderStaticLayer();
 
     expect(container.querySelector('animate, [class]')).toBeNull();
   });
 
   it('smoke and fire titles are available inside the layer', () => {
-    const events: readonly IGameEvent[] = [
-      buildEvent(
-        'left-arm-destroyed',
-        GameEventType.LocationDestroyed,
-        locationDestroyedPayload({ location: 'left_arm' }),
-      ),
-      buildEvent(
-        'engine',
-        GameEventType.CriticalHitResolved,
-        engineCritPayload(),
-        2,
-      ),
-    ];
-
-    const { container } = svgRender(
-      <PersistentEffectsLayer
-        tokens={[token()]}
-        events={events}
-        prefersReducedMotion
-      />,
-    );
+    const { container } = renderStaticLayer();
     const titles = Array.from(container.querySelectorAll('title')).map(
       (title) => title.textContent,
     );

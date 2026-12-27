@@ -1,8 +1,4 @@
-/**
- * Room-code guest path: grant resolve-or-issue, genesis-seeded
- * baseline and scope filter (task 3.5); rejoins are in
- * handleRoomCodeGuestJoin.rejoin.test.ts. Intent/veto/arbitration still uses CampaignProposal.
- */
+/** The room-code guest join path; rejoins are in handleRoomCodeGuestJoin.rejoin.test.ts. */
 
 import type { ICampaignSessionMembershipPort } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
@@ -31,20 +27,16 @@ import {
   bindGuest,
   joinGuest,
   joinEnvelope,
+  advanceDay,
   appendGmFunds,
   appendWithheldRulesSave,
   guestSnapshotState,
 } from './handleRoomCodeGuestJoin.test-helpers';
 
 describe('roomCodeAdmitsGuest', () => {
-  // Directly on the admission predicate: the heavy harness below can
-  // only reach it through a live session, and the case that matters is
-  // the one where the session's invite is GONE but the entry still
-  // remembers the code it opened with.
   function entry(live: string | null) {
-    // `roomCode` is the code the entry OPENED with and never changes;
-    // `getRoomCode()` is the live invite. The gap between the two is
-    // the whole case under test, so the stub has to carry both.
+    // `roomCode`, the opening code, never changes; the live invite from
+    // `getRoomCode()` can expire, and then the opening code must not admit.
     return {
       roomCode: ROOM_CODE,
       syncSession: { getRoomCode: () => live },
@@ -52,9 +44,6 @@ describe('roomCodeAdmitsGuest', () => {
   }
 
   it('refuses the original code once the invite expired', () => {
-    // Was admitted before: the predicate fell back to `entry.roomCode`,
-    // which never changes, so an expired invite kept letting newcomers
-    // in even though the session had stopped resolving the code.
     expect(roomCodeAdmitsGuest(entry(null), ROOM_CODE)).toBe(false);
   });
 
@@ -73,15 +62,7 @@ describe('room-code guest grant path', () => {
   });
 
   it('hydrates pre-join history into the guest snapshot (empty-state trap)', async () => {
-    const entry = registry.get(MATCH_ID);
-    expect(entry).not.toBeNull();
-    const advanced = await entry!.host.applyHostIntent({
-      kind: 'AdvanceDay',
-      campaignId: CAMPAIGN_ID,
-      intentId: 'pre-join-day',
-      payload: { days: 3 },
-    });
-    expect(advanced.ok).toBe(true);
+    await advanceDay('pre-join-day', 3);
 
     const socket = await joinGuest();
     const snapshot = guestSnapshotState(socket);
@@ -112,12 +93,7 @@ describe('room-code guest grant path', () => {
 
     const beforeLive = socket.sent.length;
     await appendGmFunds(entry!.host, `${GM_MARKER}-LIVE`, 7);
-    await entry!.host.applyHostIntent({
-      kind: 'AdvanceDay',
-      campaignId: CAMPAIGN_ID,
-      intentId: 'post-join-day',
-      payload: { days: 1 },
-    });
+    await advanceDay('post-join-day');
     await drain(function () {
       return socket.sent.length > beforeLive;
     });
@@ -184,12 +160,7 @@ describe('room-code guest grant path', () => {
     expect(entry).not.toBeNull();
     await appendGmFunds(entry!.host, GM_MARKER, 42);
     await appendWithheldRulesSave(entry!.host, COMMITTED_RULES);
-    await entry!.host.applyHostIntent({
-      kind: 'AdvanceDay',
-      campaignId: CAMPAIGN_ID,
-      intentId: 'after-rules-day',
-      payload: { days: 2 },
-    });
+    await advanceDay('after-rules-day', 2);
 
     const first = await joinGuest();
     const joined = guestSnapshotState(first);
@@ -201,12 +172,7 @@ describe('room-code guest grant path', () => {
     expect(JSON.stringify(first.sent)).not.toContain(SAVE_SECRET_PILOT);
     first.close();
 
-    const second = new MockWireSocket();
-    await bindGuest(second);
-    second.inbound(joinEnvelope());
-    await drain(function () {
-      return framesOf(second, 'CampaignSnapshot').length > 0;
-    });
+    const second = await joinGuest();
     const rejoined = guestSnapshotState(second);
     expect(rejoined.houseRules).toEqual(COMMITTED_RULES);
     expect(rejoined).toEqual(joined);
@@ -263,17 +229,11 @@ describe('room-code guest grant path', () => {
     ]);
 
     first.close();
-    const rejoin = new MockWireSocket();
-    await bindGuest(rejoin, 'pid_first', membership);
-    rejoin.inbound(joinEnvelope('pid_first'));
-    await drain(function () {
-      return framesOf(rejoin, 'CampaignSnapshot').length > 0;
-    });
+    const rejoin = await joinGuest('pid_first', membership);
     expect(framesOf(rejoin, 'CampaignSnapshot')).toHaveLength(1);
   });
 
   it('serves a room-code guest when the durable bind reports already-bound', async () => {
-    const socket = new MockWireSocket();
     const bind = jest.fn(() => ({ kind: 'already-bound' as const }));
     const membership: ICampaignSessionMembershipPort = {
       isActive: () => false,
@@ -282,11 +242,7 @@ describe('room-code guest grant path', () => {
       revoke: () => false,
     };
 
-    await bindGuest(socket, GUEST_ID, membership);
-    socket.inbound(joinEnvelope());
-    await drain(function () {
-      return framesOf(socket, 'CampaignSnapshot').length > 0;
-    });
+    const socket = await joinGuest(GUEST_ID, membership);
 
     expect(framesOf(socket, 'CampaignSnapshot')).toHaveLength(1);
     expect(bind).toHaveBeenCalledWith({

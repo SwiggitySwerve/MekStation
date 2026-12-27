@@ -5,10 +5,6 @@
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 
-import {
-  readSoloSource,
-  soloDatabase,
-} from '@/lib/campaign/authority/soloAuthority';
 import { withSoloDatabase } from '@/lib/campaign/battle/__tests__/soloFixture';
 import {
   enrollSeededCompany,
@@ -23,6 +19,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 
 import { recoverSoloCampaign } from '../../authority/soloRecovery';
+import { body } from './soloDayReads';
 
 withSoloDatabase();
 
@@ -76,9 +73,6 @@ function enroll(
   });
   return access;
 }
-
-const body = (access: Access) =>
-  readSoloSource(soloDatabase(), access).record.body;
 
 function restAWeek(access: Access) {
   const desk = soloOperationDesk(access);

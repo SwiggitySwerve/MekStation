@@ -18,7 +18,6 @@ describe('Canonical vehicles (pinned MegaMek BV)', () => {
     ['lrm-carrier', 833],
   ] as const)('%s matches its pinned reference BV', (id, expectedBV) => {
     const unit = catalogUnitById(id, 'vehicles');
-    if (!unit) throw new Error(`Missing canonical vehicle ${id}`);
     expect(calculateUnitBV(unit)).toBe(expectedBV);
   });
 });

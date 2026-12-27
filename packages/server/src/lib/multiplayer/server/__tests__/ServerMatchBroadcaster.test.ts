@@ -157,9 +157,7 @@ describe('ServerMatchBroadcaster backpressure', () => {
   });
 
   it('treats a socket with no backpressure signal as healthy', () => {
-    // Every test double in the suite lacks `bufferedAmount`. Reading
-    // absent as saturated would disconnect all of them; reading it as
-    // zero would be a lie. It is read as "no signal", i.e. healthy.
+    // Absent `bufferedAmount` means "no signal", so the socket is healthy.
     const broadcaster = new ServerMatchBroadcaster();
     const socket = {
       sent: [] as string[],

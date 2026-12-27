@@ -253,9 +253,7 @@ describe('a probe in the simulator', () => {
     const dice = [5, 5];
     searchRunnerMines(
       { ...currentState, ...weather },
-      { events: written, gameId: id } as unknown as Parameters<
-        typeof searchRunnerMines
-      >[1],
+      { events: written, gameId: id },
       () => dice.shift() ?? 3,
     );
     return found(written).length;

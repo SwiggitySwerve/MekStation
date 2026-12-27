@@ -1,6 +1,5 @@
 /**
  * Tests for shared surface merging and SHA-256 surface digesting.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { createHash } from 'node:crypto';
 

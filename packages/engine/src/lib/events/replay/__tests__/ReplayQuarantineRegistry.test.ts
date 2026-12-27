@@ -9,10 +9,7 @@
  * action; and the failure classifier is total over the replay
  * error-code union.
  *
- * Branch parent/base/supersession lineage checks stay deferred to
- * `add-authoritative-history-branches` (verified: its proposal owns
- * immutable branch records, activation CAS, and correction leases) -
- * `broken-root-continuity` remains a first-class reason today.
+ * `broken-root-continuity` remains a first-class reason.
  */
 
 import {

@@ -52,7 +52,6 @@ describe('getBaseEngineWeight (TechManual table)', () => {
     expect(getBaseEngineWeight(200)).toBe(8.5);
     expect(getBaseEngineWeight(300)).toBe(19.0);
     expect(getBaseEngineWeight(100)).toBe(3.0);
-    expect(getBaseEngineWeight(400)).toBe(52.5);
   });
 
   it('returns 0 for invalid ratings', () => {

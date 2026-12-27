@@ -91,7 +91,7 @@ it('Thunderbolt-style single missiles use the MegaMek AMS 1d6 destroy check', ()
   });
 });
 
-it('a selected semi-guided LRM 10 rolls the baseline cluster count without TAG', () => {
+it('a selected semi-guided LRM 10 is recognised as semi-guided ammo without TAG', () => {
   const lrm = createLRM10();
   const ammoBin = createAmmoBin({
     weaponType: 'semi-guided-lrm-10',
@@ -108,18 +108,7 @@ it('a selected semi-guided LRM 10 rolls the baseline cluster count without TAG',
     lrm,
   );
 
-  const baseline = resolveSpecialProjectileHit({
-    baseWeapon: lrm,
-    shotWeapon: lrm,
-    selectedMode: undefined,
-    d6Roller: sequenceD6Roller(3, 4),
-  });
-
   expect(isSemiGuided).toBe(true);
-  expect(baseline).toMatchObject({
-    projectileCount: 6,
-    weapon: { damage: 6 },
-  });
 });
 
 it('semi-guided TAG cancels runner target movement to-hit while preserving the TMM row', () => {

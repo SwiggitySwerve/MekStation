@@ -36,6 +36,7 @@ import {
 } from '../gameSessionAttackResolution.ammoExplosions';
 import { createD6RollerFromDiceRoller } from '../gameSessionHeat.helpers';
 import { createDiceRoll } from '../hitLocation';
+import { d6Stream } from './d6Stream.test-helpers';
 
 const BIN = 'bin-1';
 
@@ -166,12 +167,6 @@ function weaponsFor(scenario: IScenario): readonly IWeapon[] {
 
 const manifestsFor = (state: IGameState): Map<string, CriticalSlotManifest> =>
   new Map([['target', state.units.target.criticalSlotManifest!]]);
-
-/** The listed dice, then ones. */
-function d6Stream(dice: readonly number[]): () => number {
-  let index = 0;
-  return () => dice[index++] ?? 1;
-}
 
 const binHit = (location: string): CriticalHitEvent => ({
   type: 'critical_hit_resolved',

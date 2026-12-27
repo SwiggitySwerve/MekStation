@@ -13,6 +13,7 @@ import { type ISwarmFacts } from '@/utils/gameplay/physicalAttacks/swarmAttack';
 import { chooseAntiMekOrder } from '../aiLegAttack';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 import { expectReloads } from './expectReloads';
+import { swarm } from './swarmBattle.test-helpers';
 
 const PLATOON = 'infantry/clan-foot-point-anti-mech-flamer';
 
@@ -22,14 +23,7 @@ const men = (log: IGameSession): number =>
   log.currentState.units.attacker.structure.platoon ?? 0;
 
 /** A battle in which the platoon has just attached to the Atlas. */
-function attached(): ICatalogBattle {
-  const battle = catalogBattle(PLATOON, 0);
-  battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
-  // An attack roll of 12; each die is the first of a pair.
-  battle.load([6, 3, 6, 3]);
-  battle.session.advancePhase();
-  return battle;
-}
+const attached = (): ICatalogBattle => swarm(catalogBattle(PLATOON, 0));
 
 const facts: ISwarmFacts = {
   platoon: true,

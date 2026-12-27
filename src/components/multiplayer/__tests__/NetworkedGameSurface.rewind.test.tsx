@@ -1,17 +1,7 @@
 /**
- * The GM rewind preview flow on the networked lobby surface (umbrella 19.3).
- *
- * The lobby route is the only mount for the host-GM controls, so these rows
- * cover who gets them (the #21-class relationship: the control follows the
- * authority projection's `viewerRole`, not the raw player id) and what the
- * flow does with a producer's answer.
- *
- * REPLACED-WHEN-EMITTED: the preview producer is injected. The route that
- * will supply it, `POST /api/matches/[id]/rewind-preview`, is task 3b-iii
- * and does not exist yet; it will return the `GmCombatRewindPreviewResult`
- * union verbatim (200 preview / 403 / 404 / 409 refusals), with transport
- * failures carrying no `kind` at all - which is why a producer that throws
- * lands here as `unavailable` rather than as a domain refusal.
+ * The GM rewind preview flow on the networked surface. The control follows the
+ * authority projection's `viewerRole`, not the raw player id, and a preview
+ * request that throws reads as unavailable.
  */
 
 import '@testing-library/jest-dom';

@@ -1,9 +1,4 @@
-import {
-  mapAerospaceDefinitionToState,
-  type AerospaceDefinition,
-} from '../aerospaceDefinitionMapper';
-import { isDefinitionForFamily } from '../definitionTypes';
-import { loadUnitDefinition } from '../loadUnitDefinition';
+import { definitionLoaders } from './aerospaceDefinitionMapper.test-helpers';
 
 const QUARTERS = [
   '2ndclassquarters:0.0:0:-1::-1:0',
@@ -182,19 +177,4 @@ const fixtures = [
 
 export const session = { id: 'ul-12b', createdAt: 1 };
 
-export async function load(id: string): Promise<AerospaceDefinition> {
-  const payload = fixtures.find((unit) => unit.id === id);
-  const result = await loadUnitDefinition(
-    { read: async () => payload ?? null },
-    { source: 'canonical', id, family: 'aerospace' },
-  );
-  if (!result.success) throw new Error(result.error);
-  if (!isDefinitionForFamily('aerospace', result.definition)) {
-    throw new Error(`${id} is not an aerospace definition`);
-  }
-  return result.definition;
-}
-
-export async function mapped(id: string) {
-  return mapAerospaceDefinitionToState(await load(id), session);
-}
+export const { load, mapped } = definitionLoaders(fixtures, session);

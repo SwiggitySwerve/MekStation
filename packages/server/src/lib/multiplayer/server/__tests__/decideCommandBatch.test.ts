@@ -1,11 +1,8 @@
 /**
- * Decision seam: an ordered event batch without advancing the live
- * engine (adopt-combat-event-journal-authority task 2.2).
- *
- * The 2.1 digest lock is the equality anchor: same seeded host, three
- * AdvancePhase commands, same `sequence:type` signature and post-state
- * digest. This file must not edit that lock. A producer 3 launch reaches
- * it through the producer 2 control in `commandDigestLock.test-helpers`.
+ * A decided command batch matches the live path and leaves the live session
+ * alone. Same seeded host and commands as the digest lock, which this file
+ * must not edit: a producer 3 launch reaches it through the producer 2
+ * control in `commandDigestLock.test-helpers`.
  */
 
 import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
@@ -42,9 +39,6 @@ const DEPS: IDecideCommandBatchDeps = {
   diceSeed: 42,
 };
 
-/** Same two-sided roster the 2.1 digest lock uses. */
-const twoSidedRoster = digestLockRoster;
-
 function makeLive() {
   return buildHostSession({
     mapRadius: 4,
@@ -53,7 +47,7 @@ function makeLive() {
     grid: createMinimalGrid(4),
     playerUnits: [],
     opponentUnits: [],
-    gameUnits: twoSidedRoster(),
+    gameUnits: digestLockRoster(),
     diceSeed: 42,
   });
 }

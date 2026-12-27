@@ -54,6 +54,44 @@ async function dragMouseOnLocator(
   });
 }
 
+async function dispatchTouches(
+  locator: Locator,
+  type: 'touchstart' | 'touchmove' | 'touchend',
+  points: readonly { id: number; x: number; y: number }[],
+): Promise<void> {
+  await locator.evaluate(
+    (node, { type, points }) => {
+      const touches = points.map(
+        (point) =>
+          new Touch({
+            identifier: point.id,
+            target: node,
+            clientX: point.x,
+            clientY: point.y,
+            screenX: point.x,
+            screenY: point.y,
+            pageX: point.x,
+            pageY: point.y,
+            radiusX: 4,
+            radiusY: 4,
+            force: 0.5,
+          }),
+      );
+
+      node.dispatchEvent(
+        new TouchEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          touches: type === 'touchend' ? [] : touches,
+          targetTouches: type === 'touchend' ? [] : touches,
+          changedTouches: touches,
+        }),
+      );
+    },
+    { type, points },
+  );
+}
+
 async function dragTouchOnLocator(
   page: Page,
   locator: Locator,
@@ -66,48 +104,13 @@ async function dragTouchOnLocator(
 
   const startX = Math.round(box.x + box.width / 2);
   const startY = Math.round(box.y + box.height / 2);
-  const dispatchTouch = async (
-    type: 'touchstart' | 'touchmove' | 'touchend',
-    x: number,
-    y: number,
-  ): Promise<void> => {
-    await locator.evaluate(
-      (node, { type, x, y }) => {
-        const makeTouch = (x: number, y: number): Touch =>
-          new Touch({
-            identifier: 1,
-            target: node,
-            clientX: x,
-            clientY: y,
-            screenX: x,
-            screenY: y,
-            pageX: x,
-            pageY: y,
-            radiusX: 4,
-            radiusY: 4,
-            force: 0.5,
-          });
+  const at = (x: number, y: number) => [{ id: 1, x, y }];
 
-        const touch = makeTouch(x, y);
-        node.dispatchEvent(
-          new TouchEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            touches: type === 'touchend' ? [] : [touch],
-            targetTouches: type === 'touchend' ? [] : [touch],
-            changedTouches: [touch],
-          }),
-        );
-      },
-      { type, x, y },
-    );
-  };
-
-  await dispatchTouch('touchstart', startX, startY);
+  await dispatchTouches(locator, 'touchstart', at(startX, startY));
   await page.waitForTimeout(25);
-  await dispatchTouch('touchmove', startX + dx, startY + dy);
+  await dispatchTouches(locator, 'touchmove', at(startX + dx, startY + dy));
   await page.waitForTimeout(25);
-  await dispatchTouch('touchend', startX + dx, startY + dy);
+  await dispatchTouches(locator, 'touchend', at(startX + dx, startY + dy));
 }
 
 async function pinchZoomOnLocator(
@@ -127,48 +130,11 @@ async function pinchZoomOnLocator(
     { id: 2, x: centerX + distance / 2, y: centerY },
   ];
 
-  const dispatchPinch = async (
-    type: 'touchstart' | 'touchmove' | 'touchend',
-    distance: number,
-  ): Promise<void> => {
-    await locator.evaluate(
-      (node, { type, points }) => {
-        const touches = points.map(
-          (point) =>
-            new Touch({
-              identifier: point.id,
-              target: node,
-              clientX: point.x,
-              clientY: point.y,
-              screenX: point.x,
-              screenY: point.y,
-              pageX: point.x,
-              pageY: point.y,
-              radiusX: 4,
-              radiusY: 4,
-              force: 0.5,
-            }),
-        );
-
-        node.dispatchEvent(
-          new TouchEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            touches: type === 'touchend' ? [] : touches,
-            targetTouches: type === 'touchend' ? [] : touches,
-            changedTouches: touches,
-          }),
-        );
-      },
-      { type, points: touchPair(distance) },
-    );
-  };
-
-  await dispatchPinch('touchstart', startDistance);
+  await dispatchTouches(locator, 'touchstart', touchPair(startDistance));
   await page.waitForTimeout(25);
-  await dispatchPinch('touchmove', endDistance);
+  await dispatchTouches(locator, 'touchmove', touchPair(endDistance));
   await page.waitForTimeout(25);
-  await dispatchPinch('touchend', endDistance);
+  await dispatchTouches(locator, 'touchend', touchPair(endDistance));
 }
 
 /**
@@ -206,6 +172,209 @@ async function hoverExposedHex(hex: Locator): Promise<void> {
     );
   });
   await hex.hover({ position });
+}
+
+/** A short-range shot that blocking terrain forbids, with both LOS badges. */
+async function expectLosBlockedAttack(
+  page: Page,
+  shot: {
+    readonly target: string;
+    readonly targetCoord: string;
+    readonly targetId: string;
+    readonly distance: string;
+    readonly blocker: string;
+    readonly blockerCoord: string;
+    readonly terrain: string;
+    readonly reason: string;
+    readonly blockerBadge: string;
+  },
+): Promise<void> {
+  const targetHex = page.getByTestId(`hex-${shot.target}`);
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-target-ids',
+    shot.targetId,
+  );
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-distance',
+    shot.distance,
+  );
+  await expect(targetHex).toHaveAttribute('data-combat-range-bracket', 'short');
+  await expect(targetHex).toHaveAttribute('data-combat-valid-target', 'false');
+  await expect(targetHex).toHaveAttribute('data-combat-los-state', 'blocked');
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-invalid-reason',
+    'NoLineOfSight',
+  );
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-invalid-details',
+    shot.reason,
+  );
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-los-blocker-hex',
+    shot.blockerCoord,
+  );
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-los-blocker-kind',
+    'terrain',
+  );
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-los-blocker-terrain',
+    shot.terrain,
+  );
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-los-blocker-reason',
+    shot.reason,
+  );
+
+  const invalidBadge = page.getByTestId(
+    `hex-combat-invalid-badge-${shot.target}`,
+  );
+  await expect(invalidBadge.locator('text')).toHaveText('WOOD');
+  await expect(invalidBadge).toHaveAttribute(
+    'data-invalid-badge-code',
+    'NoLineOfSight',
+  );
+  await expect(invalidBadge).toHaveAttribute(
+    'data-invalid-badge-reason',
+    shot.reason,
+  );
+
+  const losBlockerBadge = page.getByTestId(
+    `hex-combat-los-blocker-badge-${shot.blocker}`,
+  );
+  await expect(losBlockerBadge.locator('text')).toHaveText(shot.blockerBadge);
+  await expect(losBlockerBadge).toHaveAttribute(
+    'data-combat-los-blocker-target-hexes',
+    shot.targetCoord,
+  );
+  await expect(losBlockerBadge).toHaveAttribute(
+    'data-combat-los-blocker-target-ids',
+    shot.targetId,
+  );
+  await expect(losBlockerBadge).toHaveAttribute(
+    'data-combat-los-blocker-state',
+    'blocked',
+  );
+  await expect(losBlockerBadge).toHaveAttribute(
+    'data-combat-los-blocker-kind',
+    'terrain',
+  );
+  await expect(losBlockerBadge).toHaveAttribute(
+    'data-combat-los-blocker-terrain',
+    shot.terrain,
+  );
+  await expect(losBlockerBadge).toHaveAttribute(
+    'data-combat-los-blocker-reason',
+    shot.reason,
+  );
+}
+
+/** The movement badge and the step-cost badge on hex 1,0. */
+async function expectMovementBadges(
+  page: Page,
+  expected: {
+    readonly badge: string;
+    readonly type: string;
+    readonly mode: string;
+    readonly mpCost: string;
+    readonly heat: string;
+    readonly cost: string;
+    readonly terrainCost: string;
+    readonly delta: string;
+    readonly label: string;
+  },
+): Promise<void> {
+  const movementBadge = page.getByTestId('hex-movement-badge-1-0');
+  await expect(movementBadge.locator('text')).toHaveText(expected.badge);
+  await expect(movementBadge).toHaveAttribute(
+    'data-movement-badge-type',
+    expected.type,
+  );
+  await expect(movementBadge).toHaveAttribute(
+    'data-movement-badge-mode',
+    expected.mode,
+  );
+  await expect(movementBadge).toHaveAttribute(
+    'data-movement-badge-mp-cost',
+    expected.mpCost,
+  );
+  await expect(movementBadge).toHaveAttribute(
+    'data-movement-badge-heat-generated',
+    expected.heat,
+  );
+
+  const costBadge = page.getByTestId('hex-movement-cost-badge-1-0');
+  await expect(costBadge.locator('text')).toHaveText(expected.cost);
+  await expect(costBadge).toHaveAttribute(
+    'data-movement-step-terrain-cost',
+    expected.terrainCost,
+  );
+  await expect(costBadge).toHaveAttribute(
+    'data-movement-step-elevation-cost',
+    '0',
+  );
+  await expect(costBadge).toHaveAttribute(
+    'data-movement-step-elevation-delta',
+    expected.delta,
+  );
+  await expect(costBadge).toHaveAttribute('aria-label', expected.label);
+}
+
+/** A short-range laser shot at hex 2,0: its to-hit evidence, then a hover. */
+async function expectMovingTargetShot(
+  page: Page,
+  shot: {
+    readonly targetId: string;
+    readonly toHit: string;
+    readonly attackerModifier: RegExp;
+    readonly targetModifier: RegExp;
+    readonly attackerReason: RegExp;
+    readonly targetReason: RegExp;
+  },
+): Promise<void> {
+  const targetHex = page.getByTestId('hex-2-0');
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-target-ids',
+    shot.targetId,
+  );
+  await expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
+  await expect(targetHex).toHaveAttribute('data-combat-range-bracket', 'short');
+  await expect(targetHex).toHaveAttribute('data-combat-distance', '2');
+  await expect(targetHex).toHaveAttribute(
+    'data-weapons-available',
+    'medium-laser',
+  );
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-to-hit-number',
+    shot.toHit,
+  );
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-to-hit-modifiers',
+    shot.attackerModifier,
+  );
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-to-hit-modifiers',
+    shot.targetModifier,
+  );
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-to-hit-reason',
+    shot.attackerReason,
+  );
+  await expect(targetHex).toHaveAttribute(
+    'data-combat-to-hit-reason',
+    shot.targetReason,
+  );
+
+  const toHitBadge = page.getByTestId('hex-to-hit-badge-2-0');
+  await expect(toHitBadge).toContainText(`TN${shot.toHit}`);
+  await expect(toHitBadge).toHaveAttribute(
+    'data-combat-to-hit-badge-number',
+    shot.toHit,
+  );
+
+  await targetHex.locator('path[data-terrain="clear"]').hover({
+    position: { x: 72, y: 34 },
+  });
 }
 
 test.describe('Tactical map visual smoke @smoke @game', () => {
@@ -1737,85 +1906,17 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'heavy_woods:2',
     );
 
-    const targetHex = page.getByTestId('hex-3-0');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-target-ids',
-      'woods-blocked-target',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-distance', '3');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-range-bracket',
-      'short',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-valid-target',
-      'false',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-los-state', 'blocked');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-invalid-reason',
-      'NoLineOfSight',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-invalid-details',
-      'Blocked by heavy woods at (2, 0)',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-los-blocker-hex',
-      '2,0',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-los-blocker-kind',
-      'terrain',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-los-blocker-terrain',
-      'heavy_woods',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-los-blocker-reason',
-      'Blocked by heavy woods at (2, 0)',
-    );
-
-    const invalidBadge = page.getByTestId('hex-combat-invalid-badge-3-0');
-    await expect(invalidBadge.locator('text')).toHaveText('WOOD');
-    await expect(invalidBadge).toHaveAttribute(
-      'data-invalid-badge-code',
-      'NoLineOfSight',
-    );
-    await expect(invalidBadge).toHaveAttribute(
-      'data-invalid-badge-reason',
-      'Blocked by heavy woods at (2, 0)',
-    );
-
-    const losBlockerBadge = page.getByTestId(
-      'hex-combat-los-blocker-badge-2-0',
-    );
-    await expect(losBlockerBadge.locator('text')).toHaveText('LOS WDS');
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-target-hexes',
-      '3,0',
-    );
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-target-ids',
-      'woods-blocked-target',
-    );
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-state',
-      'blocked',
-    );
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-kind',
-      'terrain',
-    );
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-terrain',
-      'heavy_woods',
-    );
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-reason',
-      'Blocked by heavy woods at (2, 0)',
-    );
+    await expectLosBlockedAttack(page, {
+      target: '3-0',
+      targetCoord: '3,0',
+      targetId: 'woods-blocked-target',
+      distance: '3',
+      blocker: '2-0',
+      blockerCoord: '2,0',
+      terrain: 'heavy_woods',
+      reason: 'Blocked by heavy woods at (2, 0)',
+      blockerBadge: 'LOS WDS',
+    });
   });
 
   test('shows stacked smoke and woods LOS blockers as shared terrain evidence', async ({
@@ -1840,85 +1941,17 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'smoke:1|heavy_woods:2',
     );
 
-    const targetHex = page.getByTestId('hex-2-0');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-target-ids',
-      'stacked-los-target',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-distance', '2');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-range-bracket',
-      'short',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-valid-target',
-      'false',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-los-state', 'blocked');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-invalid-reason',
-      'NoLineOfSight',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-invalid-details',
-      'Blocked by heavy woods and smoke at (1, 0)',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-los-blocker-hex',
-      '1,0',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-los-blocker-kind',
-      'terrain',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-los-blocker-terrain',
-      'smoke',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-los-blocker-reason',
-      'Blocked by heavy woods and smoke at (1, 0)',
-    );
-
-    const invalidBadge = page.getByTestId('hex-combat-invalid-badge-2-0');
-    await expect(invalidBadge.locator('text')).toHaveText('WOOD');
-    await expect(invalidBadge).toHaveAttribute(
-      'data-invalid-badge-code',
-      'NoLineOfSight',
-    );
-    await expect(invalidBadge).toHaveAttribute(
-      'data-invalid-badge-reason',
-      'Blocked by heavy woods and smoke at (1, 0)',
-    );
-
-    const losBlockerBadge = page.getByTestId(
-      'hex-combat-los-blocker-badge-1-0',
-    );
-    await expect(losBlockerBadge.locator('text')).toHaveText('LOS SMK');
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-target-hexes',
-      '2,0',
-    );
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-target-ids',
-      'stacked-los-target',
-    );
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-state',
-      'blocked',
-    );
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-kind',
-      'terrain',
-    );
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-terrain',
-      'smoke',
-    );
-    await expect(losBlockerBadge).toHaveAttribute(
-      'data-combat-los-blocker-reason',
-      'Blocked by heavy woods and smoke at (1, 0)',
-    );
+    await expectLosBlockedAttack(page, {
+      target: '2-0',
+      targetCoord: '2,0',
+      targetId: 'stacked-los-target',
+      distance: '2',
+      blocker: '1-0',
+      blockerCoord: '1,0',
+      terrain: 'smoke',
+      reason: 'Blocked by heavy woods and smoke at (1, 0)',
+      blockerBadge: 'LOS SMK',
+    });
   });
 
   test('shows jump elevation delta with zero elevation MP cost in browser', async ({
@@ -2140,43 +2173,17 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     await expect(vtolHex).toHaveAttribute('data-elevation-cost', '0');
     await expect(vtolHex).toHaveAttribute('data-heat-generated', '0');
 
-    const movementBadge = page.getByTestId('hex-movement-badge-1-0');
-    await expect(movementBadge.locator('text')).toHaveText('R/VTOL 2MP');
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-type',
-      'run',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-mode',
-      'vtol',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-mp-cost',
-      '2',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-heat-generated',
-      '0',
-    );
-
-    const costBadge = page.getByTestId('hex-movement-cost-badge-1-0');
-    await expect(costBadge.locator('text')).toHaveText('E+0 UP4');
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-terrain-cost',
-      '0',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-elevation-cost',
-      '0',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-elevation-delta',
-      '4',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'aria-label',
-      'Movement step cost: elevation cost +0; elevation delta +4',
-    );
+    await expectMovementBadges(page, {
+      badge: 'R/VTOL 2MP',
+      type: 'run',
+      mode: 'vtol',
+      mpCost: '2',
+      heat: '0',
+      cost: 'E+0 UP4',
+      terrainCost: '0',
+      delta: '4',
+      label: 'Movement step cost: elevation cost +0; elevation delta +4',
+    });
 
     const projectionLayer = page.getByTestId('map-projection-layer');
     await switchToIsometric(page, projectionLayer);
@@ -2284,43 +2291,17 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       '+3',
     );
 
-    const movementBadge = page.getByTestId('hex-movement-badge-1-0');
-    await expect(movementBadge.locator('text')).toHaveText('W/BSW 1MP');
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-type',
-      'walk',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-mode',
-      'biped_swim',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-mp-cost',
-      '1',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-heat-generated',
-      '1',
-    );
-
-    const costBadge = page.getByTestId('hex-movement-cost-badge-1-0');
-    await expect(costBadge.locator('text')).toHaveText('E+0 UP3');
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-terrain-cost',
-      '0',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-elevation-cost',
-      '0',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-elevation-delta',
-      '3',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'aria-label',
-      'Movement step cost: elevation cost +0; elevation delta +3',
-    );
+    await expectMovementBadges(page, {
+      badge: 'W/BSW 1MP',
+      type: 'walk',
+      mode: 'biped_swim',
+      mpCost: '1',
+      heat: '1',
+      cost: 'E+0 UP3',
+      terrainCost: '0',
+      delta: '3',
+      label: 'Movement step cost: elevation cost +0; elevation delta +3',
+    });
   });
 
   test('shows Frogman deep-water movement at reduced terrain cost in browser', async ({
@@ -2345,43 +2326,17 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'water:2',
     );
 
-    const movementBadge = page.getByTestId('hex-movement-badge-1-0');
-    await expect(movementBadge.locator('text')).toHaveText('W 3MP');
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-type',
-      'walk',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-mode',
-      'walk',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-mp-cost',
-      '3',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-heat-generated',
-      '1',
-    );
-
-    const costBadge = page.getByTestId('hex-movement-cost-badge-1-0');
-    await expect(costBadge.locator('text')).toHaveText('T+2');
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-terrain-cost',
-      '2',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-elevation-cost',
-      '0',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-elevation-delta',
-      '0',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'aria-label',
-      'Movement step cost: terrain +2',
-    );
+    await expectMovementBadges(page, {
+      badge: 'W 3MP',
+      type: 'walk',
+      mode: 'walk',
+      mpCost: '3',
+      heat: '1',
+      cost: 'T+2',
+      terrainCost: '2',
+      delta: '0',
+      label: 'Movement step cost: terrain +2',
+    });
   });
 
   test('shows TacOps battlefield wreck rough terrain as movement cost in browser', async ({
@@ -2406,43 +2361,17 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     await expect(wreckHex).toHaveAttribute('data-elevation-cost', '0');
     await expect(wreckHex).toHaveAttribute('data-heat-generated', '1');
 
-    const movementBadge = page.getByTestId('hex-movement-badge-1-0');
-    await expect(movementBadge.locator('text')).toHaveText('W 2MP');
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-type',
-      'walk',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-mode',
-      'walk',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-mp-cost',
-      '2',
-    );
-    await expect(movementBadge).toHaveAttribute(
-      'data-movement-badge-heat-generated',
-      '1',
-    );
-
-    const costBadge = page.getByTestId('hex-movement-cost-badge-1-0');
-    await expect(costBadge.locator('text')).toHaveText('T+1');
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-terrain-cost',
-      '1',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-elevation-cost',
-      '0',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'data-movement-step-elevation-delta',
-      '0',
-    );
-    await expect(costBadge).toHaveAttribute(
-      'aria-label',
-      'Movement step cost: terrain +1',
-    );
+    await expectMovementBadges(page, {
+      badge: 'W 2MP',
+      type: 'walk',
+      mode: 'walk',
+      mpCost: '2',
+      heat: '1',
+      cost: 'T+1',
+      terrainCost: '1',
+      delta: '0',
+      label: 'Movement step cost: terrain +1',
+    });
   });
 
   test('shows prone stand-up movement cost and PSR metadata in browser', async ({
@@ -3831,138 +3760,104 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     await expect(combatBadge).toHaveAttribute('data-combat-badge-label', 'M3');
   });
 
-  test('shows NARC beacon indirect fire in browser', async ({ page }) => {
-    await page.goto('/e2e/tactical-map?scenario=narc-beacon-indirect-fire');
+  for (const beacon of [
+    {
+      name: 'NARC',
+      scenario: 'narc-beacon-indirect-fire',
+      basis: 'narc',
+      reason: 'Indirect fire via NARC beacon (+1)',
+      label: /Indirect fire via NARC beacon \(\+1\)/,
+      toHit: '7',
+    },
+    {
+      name: 'iNarc',
+      scenario: 'inarc-beacon-indirect-fire',
+      basis: 'inarc',
+      reason: 'Indirect fire via INARC beacon (+1)',
+      label: /Indirect fire via INARC beacon \(\+1\)/,
+      // Gunnery 4, medium range +2, indirect +1, homing on the iNarc pod -1.
+      toHit: '6',
+    },
+  ]) {
+    test(`shows ${beacon.name} beacon indirect fire in browser`, async ({
+      page,
+    }) => {
+      await page.goto(`/e2e/tactical-map?scenario=${beacon.scenario}`);
 
-    await expect(page.getByTestId('unit-token-indirect-target')).toContainText(
-      'LCT',
-    );
-    await expect(page.getByTestId('unit-token-indirect-spotter')).toHaveCount(
-      0,
-    );
+      await expect(
+        page.getByTestId('unit-token-indirect-target'),
+      ).toContainText('LCT');
+      await expect(page.getByTestId('unit-token-indirect-spotter')).toHaveCount(
+        0,
+      );
 
-    const targetHex = page.getByTestId('hex-3-0');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-target-ids',
-      'indirect-target',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-los-state', 'blocked');
-    await expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-available',
-      'minimum-lrm',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-indirect-fire',
-      'true',
-    );
-    await expect(targetHex).not.toHaveAttribute('data-combat-indirect-spotter');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-indirect-basis',
-      'narc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-indirect-penalty',
-      '1',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-indirect-reason',
-      'Indirect fire via NARC beacon (+1)',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '7');
-    await expect(targetHex).toHaveAttribute(
-      'aria-label',
-      /Indirect fire via NARC beacon \(\+1\)/,
-    );
+      const targetHex = page.getByTestId('hex-3-0');
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-target-ids',
+        'indirect-target',
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-los-state',
+        'blocked',
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-valid-target',
+        'true',
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-weapons-available',
+        'minimum-lrm',
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-indirect-fire',
+        'true',
+      );
+      await expect(targetHex).not.toHaveAttribute(
+        'data-combat-indirect-spotter',
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-indirect-basis',
+        beacon.basis,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-indirect-penalty',
+        '1',
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-indirect-reason',
+        beacon.reason,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-to-hit-number',
+        beacon.toHit,
+      );
+      await expect(targetHex).toHaveAttribute('aria-label', beacon.label);
 
-    const indirectBadge = page.getByTestId('hex-indirect-fire-badge-3-0');
-    await expect(indirectBadge).toContainText('IND');
-    await expect(indirectBadge).toHaveAttribute(
-      'data-combat-indirect-badge-basis',
-      'narc',
-    );
-    await expect(indirectBadge).not.toHaveAttribute(
-      'data-combat-indirect-badge-spotter',
-    );
-    await expect(indirectBadge).toHaveAttribute(
-      'data-combat-indirect-badge-penalty',
-      '1',
-    );
+      const indirectBadge = page.getByTestId('hex-indirect-fire-badge-3-0');
+      await expect(indirectBadge).toContainText('IND');
+      await expect(indirectBadge).toHaveAttribute(
+        'data-combat-indirect-badge-basis',
+        beacon.basis,
+      );
+      await expect(indirectBadge).not.toHaveAttribute(
+        'data-combat-indirect-badge-spotter',
+      );
+      await expect(indirectBadge).toHaveAttribute(
+        'data-combat-indirect-badge-penalty',
+        '1',
+      );
 
-    const combatBadge = page.getByTestId('hex-combat-badge-3-0');
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-range',
-      'medium',
-    );
-    await expect(combatBadge).toHaveAttribute('data-combat-badge-label', 'M3');
-  });
-
-  test('shows iNarc beacon indirect fire in browser', async ({ page }) => {
-    await page.goto('/e2e/tactical-map?scenario=inarc-beacon-indirect-fire');
-
-    await expect(page.getByTestId('unit-token-indirect-target')).toContainText(
-      'LCT',
-    );
-    await expect(page.getByTestId('unit-token-indirect-spotter')).toHaveCount(
-      0,
-    );
-
-    const targetHex = page.getByTestId('hex-3-0');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-target-ids',
-      'indirect-target',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-los-state', 'blocked');
-    await expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-available',
-      'minimum-lrm',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-indirect-fire',
-      'true',
-    );
-    await expect(targetHex).not.toHaveAttribute('data-combat-indirect-spotter');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-indirect-basis',
-      'inarc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-indirect-penalty',
-      '1',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-indirect-reason',
-      'Indirect fire via INARC beacon (+1)',
-    );
-    // Gunnery 4, medium range +2, indirect +1, homing on the iNarc pod -1.
-    await expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '6');
-    await expect(targetHex).toHaveAttribute(
-      'aria-label',
-      /Indirect fire via INARC beacon \(\+1\)/,
-    );
-
-    const indirectBadge = page.getByTestId('hex-indirect-fire-badge-3-0');
-    await expect(indirectBadge).toContainText('IND');
-    await expect(indirectBadge).toHaveAttribute(
-      'data-combat-indirect-badge-basis',
-      'inarc',
-    );
-    await expect(indirectBadge).not.toHaveAttribute(
-      'data-combat-indirect-badge-spotter',
-    );
-    await expect(indirectBadge).toHaveAttribute(
-      'data-combat-indirect-badge-penalty',
-      '1',
-    );
-
-    const combatBadge = page.getByTestId('hex-combat-badge-3-0');
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-range',
-      'medium',
-    );
-    await expect(combatBadge).toHaveAttribute('data-combat-badge-label', 'M3');
-  });
+      const combatBadge = page.getByTestId('hex-combat-badge-3-0');
+      await expect(combatBadge).toHaveAttribute(
+        'data-combat-badge-range',
+        'medium',
+      );
+      await expect(combatBadge).toHaveAttribute(
+        'data-combat-badge-label',
+        'M3',
+      );
+    });
+  }
 
   test('shows semi-guided TAG indirect fire in browser', async ({ page }) => {
     await page.goto('/e2e/tactical-map?scenario=semi-guided-tag-indirect-fire');
@@ -4308,49 +4203,15 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'TMM',
     );
 
-    const targetHex = page.getByTestId('hex-2-0');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-target-ids',
-      'moving-target',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-range-bracket',
-      'short',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-distance', '2');
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-available',
-      'medium-laser',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '8');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-modifiers',
-      /Attacker Movement:2/,
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-modifiers',
-      /Target Movement \(TMM\):2/,
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-reason',
-      /Attacker Movement \+2/,
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-reason',
-      /Target Movement \(TMM\) \+2/,
-    );
-
-    const toHitBadge = page.getByTestId('hex-to-hit-badge-2-0');
-    await expect(toHitBadge).toContainText('TN8');
-    await expect(toHitBadge).toHaveAttribute(
-      'data-combat-to-hit-badge-number',
-      '8',
-    );
-
-    await targetHex.locator('path[data-terrain="clear"]').hover({
-      position: { x: 72, y: 34 },
+    await expectMovingTargetShot(page, {
+      targetId: 'moving-target',
+      toHit: '8',
+      attackerModifier: /Attacker Movement:2/,
+      targetModifier: /Target Movement \(TMM\):2/,
+      attackerReason: /Attacker Movement \+2/,
+      targetReason: /Target Movement \(TMM\) \+2/,
     });
+
     const toHitRows = page.getByTestId('hex-combat-tooltip-to-hit-modifiers');
     await expect(toHitRows).toHaveAttribute(
       'data-combat-to-hit-modifier-names',
@@ -4384,49 +4245,15 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'W-TMM',
     );
 
-    const targetHex = page.getByTestId('hex-2-0');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-target-ids',
-      'walking-target',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-range-bracket',
-      'short',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-distance', '2');
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-available',
-      'medium-laser',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '6');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-modifiers',
-      /Attacker Movement:1/,
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-modifiers',
-      /Target Movement \(TMM\):1/,
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-reason',
-      /Attacker Movement \+1/,
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-reason',
-      /Target Movement \(TMM\) \+1/,
-    );
-
-    const toHitBadge = page.getByTestId('hex-to-hit-badge-2-0');
-    await expect(toHitBadge).toContainText('TN6');
-    await expect(toHitBadge).toHaveAttribute(
-      'data-combat-to-hit-badge-number',
-      '6',
-    );
-
-    await targetHex.locator('path[data-terrain="clear"]').hover({
-      position: { x: 72, y: 34 },
+    await expectMovingTargetShot(page, {
+      targetId: 'walking-target',
+      toHit: '6',
+      attackerModifier: /Attacker Movement:1/,
+      targetModifier: /Target Movement \(TMM\):1/,
+      attackerReason: /Attacker Movement \+1/,
+      targetReason: /Target Movement \(TMM\) \+1/,
     });
+
     const toHitRows = page.getByTestId('hex-combat-tooltip-to-hit-modifiers');
     await expect(toHitRows).toHaveAttribute(
       'data-combat-to-hit-modifier-names',
@@ -4460,49 +4287,15 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'J-TMM',
     );
 
-    const targetHex = page.getByTestId('hex-2-0');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-target-ids',
-      'jumping-target',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-range-bracket',
-      'short',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-distance', '2');
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-available',
-      'medium-laser',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '11');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-modifiers',
-      /Attacker Movement:3/,
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-modifiers',
-      /Target Movement \(TMM\):4/,
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-reason',
-      /Attacker Movement \+3/,
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-to-hit-reason',
-      /Target Movement \(TMM\) \+4/,
-    );
-
-    const toHitBadge = page.getByTestId('hex-to-hit-badge-2-0');
-    await expect(toHitBadge).toContainText('TN11');
-    await expect(toHitBadge).toHaveAttribute(
-      'data-combat-to-hit-badge-number',
-      '11',
-    );
-
-    await targetHex.locator('path[data-terrain="clear"]').hover({
-      position: { x: 72, y: 34 },
+    await expectMovingTargetShot(page, {
+      targetId: 'jumping-target',
+      toHit: '11',
+      attackerModifier: /Attacker Movement:3/,
+      targetModifier: /Target Movement \(TMM\):4/,
+      attackerReason: /Attacker Movement \+3/,
+      targetReason: /Target Movement \(TMM\) \+4/,
     });
+
     const toHitRows = page.getByTestId('hex-combat-tooltip-to-hit-modifiers');
     await expect(toHitRows).toHaveAttribute(
       'data-combat-to-hit-modifier-names',
@@ -4813,239 +4606,232 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     );
   });
 
-  test('shows selected weapon out of arc as blocked in browser', async ({
-    page,
-  }) => {
-    await page.goto('/e2e/tactical-map?scenario=selected-weapon-out-of-arc');
+  for (const rejected of [
+    {
+      title: 'shows selected weapon out of arc as blocked in browser',
+      scenario: 'selected-weapon-out-of-arc',
+      hex: '0-1',
+      targetId: 'rear-arc-target',
+      distance: '1',
+      arc: 'rear',
+      weapon: 'front-arc-laser',
+      details: 'No selected weapons can fire into the rear arc',
+      blocked: 'No weapons cover rear arc',
+      arcText: 'REAR',
+    },
+    {
+      title: 'shows locked vehicle turret side target as out of arc in browser',
+      scenario: 'vehicle-locked-turret-out-of-arc',
+      hex: '-2-2',
+      targetId: 'locked-turret-side-target',
+      distance: '2',
+      arc: 'left-side',
+      weapon: 'locked-turret-ppc',
+      details: 'No selected weapons can fire into the left-side arc',
+      blocked: 'No weapons cover left-side arc',
+      arcText: 'L ARC',
+    },
+  ]) {
+    test(rejected.title, async ({ page }) => {
+      await page.goto(`/e2e/tactical-map?scenario=${rejected.scenario}`);
 
-    const targetHex = page.getByTestId('hex-0-1');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-target-ids',
-      'rear-arc-target',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-distance', '1');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-range-bracket',
-      'short',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-firing-arc', 'rear');
-    await expect(targetHex).toHaveAttribute('data-combat-in-arc', 'false');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-valid-target',
-      'false',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-invalid-reason',
-      'OutOfArc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-invalid-details',
-      'No selected weapons can fire into the rear arc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-blocked-reason',
-      'No weapons cover rear arc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-in-range',
-      'front-arc-laser',
-    );
-    await expect(targetHex).toHaveAttribute('data-weapons-in-arc', '');
-    await expect(targetHex).toHaveAttribute('data-weapons-available', '');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-ranges',
-      'front-arc-laser:short',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-arc-states',
-      'front-arc-laser:out-of-arc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-availability',
-      'front-arc-laser:blocked',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-blocked-reasons',
-      'front-arc-laser:out of rear arc',
-    );
+      const targetHex = page.getByTestId(`hex-${rejected.hex}`);
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-target-ids',
+        rejected.targetId,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-distance',
+        rejected.distance,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-range-bracket',
+        'short',
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-firing-arc',
+        rejected.arc,
+      );
+      await expect(targetHex).toHaveAttribute('data-combat-in-arc', 'false');
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-valid-target',
+        'false',
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-invalid-reason',
+        'OutOfArc',
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-invalid-details',
+        rejected.details,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-blocked-reason',
+        rejected.blocked,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-weapons-in-range',
+        rejected.weapon,
+      );
+      await expect(targetHex).toHaveAttribute('data-weapons-in-arc', '');
+      await expect(targetHex).toHaveAttribute('data-weapons-available', '');
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-weapon-option-ranges',
+        `${rejected.weapon}:short`,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-weapon-option-arc-states',
+        `${rejected.weapon}:out-of-arc`,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-weapon-option-availability',
+        `${rejected.weapon}:blocked`,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-weapon-option-blocked-reasons',
+        `${rejected.weapon}:out of ${rejected.arc} arc`,
+      );
 
-    const combatBadge = page.getByTestId('hex-combat-badge-0-1');
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-attackable',
-      'false',
-    );
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-weapon-option-arc-states',
-      'front-arc-laser:out-of-arc',
-    );
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-weapon-option-blocked-reasons',
-      'front-arc-laser:out of rear arc',
-    );
+      const combatBadge = page.getByTestId(`hex-combat-badge-${rejected.hex}`);
+      await expect(combatBadge).toHaveAttribute(
+        'data-combat-badge-attackable',
+        'false',
+      );
+      await expect(combatBadge).toHaveAttribute(
+        'data-combat-badge-weapon-option-arc-states',
+        `${rejected.weapon}:out-of-arc`,
+      );
+      await expect(combatBadge).toHaveAttribute(
+        'data-combat-badge-weapon-option-blocked-reasons',
+        `${rejected.weapon}:out of ${rejected.arc} arc`,
+      );
 
-    const invalidBadge = page.getByTestId('hex-combat-invalid-badge-0-1');
-    await expect(invalidBadge.locator('text')).toHaveText('ARC');
-    await expect(invalidBadge).toHaveAttribute(
-      'data-invalid-badge-code',
-      'OutOfArc',
-    );
-    await expect(invalidBadge).toHaveAttribute(
-      'data-invalid-badge-reason',
-      'No selected weapons can fire into the rear arc',
-    );
+      const invalidBadge = page.getByTestId(
+        `hex-combat-invalid-badge-${rejected.hex}`,
+      );
+      await expect(invalidBadge.locator('text')).toHaveText('ARC');
+      await expect(invalidBadge).toHaveAttribute(
+        'data-invalid-badge-code',
+        'OutOfArc',
+      );
+      await expect(invalidBadge).toHaveAttribute(
+        'data-invalid-badge-reason',
+        rejected.details,
+      );
 
-    const arcBadge = page.getByTestId('hex-combat-arc-badge-0-1');
-    await expect(arcBadge.locator('text')).toHaveText('REAR');
-    await expect(arcBadge).toHaveAttribute('data-combat-arc-badge-arc', 'rear');
-    await expect(arcBadge).toHaveAttribute(
-      'data-combat-arc-badge-in-arc',
-      'false',
-    );
-  });
+      const arcBadge = page.getByTestId(`hex-combat-arc-badge-${rejected.hex}`);
+      await expect(arcBadge.locator('text')).toHaveText(rejected.arcText);
+      await expect(arcBadge).toHaveAttribute(
+        'data-combat-arc-badge-arc',
+        rejected.arc,
+      );
+      await expect(arcBadge).toHaveAttribute(
+        'data-combat-arc-badge-in-arc',
+        'false',
+      );
+    });
+  }
 
-  test('shows vehicle sponson multi-arc weapon as available in browser', async ({
-    page,
-  }) => {
-    await page.goto('/e2e/tactical-map?scenario=vehicle-sponson-in-arc');
+  for (const sponson of [
+    {
+      name: 'vehicle sponson',
+      scenario: 'vehicle-sponson-in-arc',
+      hex: '-2-2',
+      targetId: 'left-arc-target',
+      distance: '2',
+      arc: 'left-side',
+      weapon: 'left-sponson-laser',
+      arcText: 'L ARC',
+    },
+    {
+      name: 'right vehicle sponson',
+      scenario: 'vehicle-right-sponson-in-arc',
+      hex: '3--2',
+      targetId: 'right-arc-target',
+      distance: '3',
+      arc: 'right-side',
+      weapon: 'right-sponson-laser',
+      arcText: 'R ARC',
+    },
+  ]) {
+    test(`shows ${sponson.name} multi-arc weapon as available in browser`, async ({
+      page,
+    }) => {
+      await page.goto(`/e2e/tactical-map?scenario=${sponson.scenario}`);
 
-    const targetHex = page.getByTestId('hex--2-2');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-target-ids',
-      'left-arc-target',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-distance', '2');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-range-bracket',
-      'short',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-firing-arc',
-      'left-side',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-in-arc', 'true');
-    await expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-in-range',
-      'left-sponson-laser',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-in-arc',
-      'left-sponson-laser',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-available',
-      'left-sponson-laser',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-ranges',
-      'left-sponson-laser:short',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-arc-states',
-      'left-sponson-laser:in-arc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-availability',
-      'left-sponson-laser:available',
-    );
+      const targetHex = page.getByTestId(`hex-${sponson.hex}`);
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-target-ids',
+        sponson.targetId,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-distance',
+        sponson.distance,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-range-bracket',
+        'short',
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-firing-arc',
+        sponson.arc,
+      );
+      await expect(targetHex).toHaveAttribute('data-combat-in-arc', 'true');
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-valid-target',
+        'true',
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-weapons-in-range',
+        sponson.weapon,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-weapons-in-arc',
+        sponson.weapon,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-weapons-available',
+        sponson.weapon,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-weapon-option-ranges',
+        `${sponson.weapon}:short`,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-weapon-option-arc-states',
+        `${sponson.weapon}:in-arc`,
+      );
+      await expect(targetHex).toHaveAttribute(
+        'data-combat-weapon-option-availability',
+        `${sponson.weapon}:available`,
+      );
 
-    const combatBadge = page.getByTestId('hex-combat-badge--2-2');
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-attackable',
-      'true',
-    );
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-weapon-option-arc-states',
-      'left-sponson-laser:in-arc',
-    );
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-weapon-option-availability',
-      'left-sponson-laser:available',
-    );
+      const combatBadge = page.getByTestId(`hex-combat-badge-${sponson.hex}`);
+      await expect(combatBadge).toHaveAttribute(
+        'data-combat-badge-attackable',
+        'true',
+      );
+      await expect(combatBadge).toHaveAttribute(
+        'data-combat-badge-weapon-option-arc-states',
+        `${sponson.weapon}:in-arc`,
+      );
+      await expect(combatBadge).toHaveAttribute(
+        'data-combat-badge-weapon-option-availability',
+        `${sponson.weapon}:available`,
+      );
 
-    const arcBadge = page.getByTestId('hex-combat-arc-badge--2-2');
-    await expect(arcBadge.locator('text')).toHaveText('L ARC');
-    await expect(arcBadge).toHaveAttribute(
-      'data-combat-arc-badge-arc',
-      'left-side',
-    );
-    await expect(arcBadge).toHaveAttribute(
-      'data-combat-arc-badge-in-arc',
-      'true',
-    );
-  });
-
-  test('shows right vehicle sponson multi-arc weapon as available in browser', async ({
-    page,
-  }) => {
-    await page.goto('/e2e/tactical-map?scenario=vehicle-right-sponson-in-arc');
-
-    const targetHex = page.getByTestId('hex-3--2');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-target-ids',
-      'right-arc-target',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-distance', '3');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-range-bracket',
-      'short',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-firing-arc',
-      'right-side',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-in-arc', 'true');
-    await expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-in-range',
-      'right-sponson-laser',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-in-arc',
-      'right-sponson-laser',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-available',
-      'right-sponson-laser',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-ranges',
-      'right-sponson-laser:short',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-arc-states',
-      'right-sponson-laser:in-arc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-availability',
-      'right-sponson-laser:available',
-    );
-
-    const combatBadge = page.getByTestId('hex-combat-badge-3--2');
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-attackable',
-      'true',
-    );
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-weapon-option-arc-states',
-      'right-sponson-laser:in-arc',
-    );
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-weapon-option-availability',
-      'right-sponson-laser:available',
-    );
-
-    const arcBadge = page.getByTestId('hex-combat-arc-badge-3--2');
-    await expect(arcBadge.locator('text')).toHaveText('R ARC');
-    await expect(arcBadge).toHaveAttribute(
-      'data-combat-arc-badge-arc',
-      'right-side',
-    );
-    await expect(arcBadge).toHaveAttribute(
-      'data-combat-arc-badge-in-arc',
-      'true',
-    );
-  });
+      const arcBadge = page.getByTestId(`hex-combat-arc-badge-${sponson.hex}`);
+      await expect(arcBadge.locator('text')).toHaveText(sponson.arcText);
+      await expect(arcBadge).toHaveAttribute(
+        'data-combat-arc-badge-arc',
+        sponson.arc,
+      );
+      await expect(arcBadge).toHaveAttribute(
+        'data-combat-arc-badge-in-arc',
+        'true',
+      );
+    });
+  }
 
   test('shows chin turret pivot to-hit penalty in browser', async ({
     page,
@@ -5134,104 +4920,6 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     );
     await expect(weaponOptions).toContainText(
       'left-body-laser: short range, in arc; TN 4; expected 4.6 damage; available',
-    );
-  });
-
-  test('shows locked vehicle turret side target as out of arc in browser', async ({
-    page,
-  }) => {
-    await page.goto(
-      '/e2e/tactical-map?scenario=vehicle-locked-turret-out-of-arc',
-    );
-
-    const targetHex = page.getByTestId('hex--2-2');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-target-ids',
-      'locked-turret-side-target',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-distance', '2');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-range-bracket',
-      'short',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-firing-arc',
-      'left-side',
-    );
-    await expect(targetHex).toHaveAttribute('data-combat-in-arc', 'false');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-valid-target',
-      'false',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-invalid-reason',
-      'OutOfArc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-invalid-details',
-      'No selected weapons can fire into the left-side arc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-blocked-reason',
-      'No weapons cover left-side arc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-weapons-in-range',
-      'locked-turret-ppc',
-    );
-    await expect(targetHex).toHaveAttribute('data-weapons-in-arc', '');
-    await expect(targetHex).toHaveAttribute('data-weapons-available', '');
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-ranges',
-      'locked-turret-ppc:short',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-arc-states',
-      'locked-turret-ppc:out-of-arc',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-availability',
-      'locked-turret-ppc:blocked',
-    );
-    await expect(targetHex).toHaveAttribute(
-      'data-combat-weapon-option-blocked-reasons',
-      'locked-turret-ppc:out of left-side arc',
-    );
-
-    const combatBadge = page.getByTestId('hex-combat-badge--2-2');
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-attackable',
-      'false',
-    );
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-weapon-option-arc-states',
-      'locked-turret-ppc:out-of-arc',
-    );
-    await expect(combatBadge).toHaveAttribute(
-      'data-combat-badge-weapon-option-blocked-reasons',
-      'locked-turret-ppc:out of left-side arc',
-    );
-
-    const invalidBadge = page.getByTestId('hex-combat-invalid-badge--2-2');
-    await expect(invalidBadge.locator('text')).toHaveText('ARC');
-    await expect(invalidBadge).toHaveAttribute(
-      'data-invalid-badge-code',
-      'OutOfArc',
-    );
-    await expect(invalidBadge).toHaveAttribute(
-      'data-invalid-badge-reason',
-      'No selected weapons can fire into the left-side arc',
-    );
-
-    const arcBadge = page.getByTestId('hex-combat-arc-badge--2-2');
-    await expect(arcBadge.locator('text')).toHaveText('L ARC');
-    await expect(arcBadge).toHaveAttribute(
-      'data-combat-arc-badge-arc',
-      'left-side',
-    );
-    await expect(arcBadge).toHaveAttribute(
-      'data-combat-arc-badge-in-arc',
-      'false',
     );
   });
 

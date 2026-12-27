@@ -4,19 +4,16 @@
  * Three things this file owns, and why each one is here rather than
  * inlined in the spec:
  *
- * 1. **Finding the database the e2e server is actually using.** The
- *    Playwright webServer's `DATABASE_PATH` is a RELATIVE path baked
- *    into `playwright.config.ts`, and `server.js` does
- *    `process.chdir(__dirname)` when it is running the standalone
- *    layout - so the same env value resolves under `.next/standalone/`
- *    for a packaged run and under the repo root for a dev run. Guessing
- *    one of those would silently open an EMPTY database and every
+ * 1. **Finding the database the e2e server is actually using.**
+ *    `playwright.config.ts` passes an absolute `DATABASE_PATH` under the
+ *    repo root. The resolver also looks under `.next/standalone/`, where a
+ *    relative path lands once `server.js` has changed into that folder.
+ *    Guessing wrong would silently open an EMPTY database and every
  *    assertion built on it would pass for the wrong reason, which is the
  *    failure mode `sqliteEvidenceReader`'s `fileMustExist` exists to
- *    stop. So the path is RESOLVED, not assumed: the candidate that
- *    actually holds the campaign the drive just created THROUGH the
- *    server is the server's database, and anything but exactly one
- *    qualifying candidate is a loud failure.
+ *    stop. So the path is RESOLVED: the candidate that holds the campaign
+ *    the drive just created THROUGH the server is the server's database,
+ *    and anything but exactly one qualifying candidate is a loud failure.
  *
  * 2. **Reading the flags, the marker and the journal out of process.**
  *    Playwright transpiles e2e files with babel, which refuses the
@@ -288,6 +285,7 @@ export async function waitForServer(
   request: APIRequestContext,
   origin: string,
   timeoutMs = 120_000,
+  label = 'source server',
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   let lastError = 'no attempt made';
@@ -303,7 +301,7 @@ export async function waitForServer(
     }
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
-  throw new Error(`source server never became ready: ${lastError}`);
+  throw new Error(`${label} never became ready: ${lastError}`);
 }
 
 /**

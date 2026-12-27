@@ -46,7 +46,6 @@ interface IPilotStoreState {
   readonly pilots: ReadonlyArray<{
     readonly id: string;
     readonly career?: { readonly xp: number };
-    readonly abilities?: ReadonlyArray<{ readonly abilityId: string }>;
   }>;
 }
 

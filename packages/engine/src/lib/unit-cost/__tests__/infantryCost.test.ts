@@ -3,19 +3,12 @@
  * catalog. Every total is worked by hand from the pinned MegaMek rule
  * (48fcb2f64, cost/InfantryCostCalculator.java).
  */
-import fs from 'node:fs';
-import path from 'node:path';
 
 import { catalogPrice } from '../catalogPrice';
 import { calculateUnitCost } from '../unitCost';
+import { unitFile } from './unitFile.test-support';
 
-const unit = (name: string): object =>
-  JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/infantry', `${name}.json`),
-      'utf8',
-    ),
-  ) as object;
+const unit = (name: string) => unitFile(`infantry/${name}`);
 
 describe('conventional infantry price', () => {
   it('splits the troopers between two weapons and applies the jump multiplier', () => {

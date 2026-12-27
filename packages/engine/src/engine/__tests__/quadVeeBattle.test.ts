@@ -142,7 +142,7 @@ it('turns its torso all the way round, on its legs until the gyro is hit', () =>
 
 it('fires behind itself with the turret turned', () => {
   const battle = catalogBattle(HARPAGOS, 3);
-  const { session, target } = battle;
+  const { session } = battle;
   while (session.getSession().currentState.phase !== GamePhase.Movement)
     session.advancePhase();
   const { position } = quadVee(battle);
@@ -156,7 +156,6 @@ it('fires behind itself with the turret turned', () => {
   expect(events.map(({ type }) => type)).toContain(
     GameEventType.AttackResolved,
   );
-  expect(target.id).toBe('target');
 });
 
 it('adds 3 to its shots in the turn it converts, and not after', () => {

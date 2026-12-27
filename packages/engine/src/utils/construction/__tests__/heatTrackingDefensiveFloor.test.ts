@@ -80,14 +80,15 @@ describe('HeatTrackingBVCalculator defensive floor (MegaMek 48fcb2f64)', () => {
   describe('BattleMech (MekBVCalculator.java:269 -> HeatTrackingBVCalculator.java:65-70)', () => {
     it('floors post-explosive defensive BV to 1 before TMM/stealth defensiveFactor', () => {
       // 20t, 33 IS, 0 armor => structureBV=49.5, gyroBV=10, pool=59.5; penalty=75 => -15.5 -> 1
-      const slow = calculateDefensiveBV({
+      const base = {
         totalArmorPoints: 0,
         totalStructurePoints: 33,
         tonnage: 20,
         runMP: 2,
         jumpMP: 0,
         explosivePenalties: 75,
-      });
+      };
+      const slow = calculateDefensiveBV({ ...base });
       expect(slow.armorBV).toBe(0);
       expect(slow.structureBV).toBe(49.5);
       expect(slow.gyroBV).toBe(10);
@@ -96,24 +97,16 @@ describe('HeatTrackingBVCalculator defensive floor (MegaMek 48fcb2f64)', () => {
 
       // Floor must precede TMM scaling (runMP 6 => TMM 2 => factor 1.2)
       const fast = calculateDefensiveBV({
-        totalArmorPoints: 0,
-        totalStructurePoints: 33,
-        tonnage: 20,
+        ...base,
         runMP: 6,
-        jumpMP: 0,
-        explosivePenalties: 75,
       });
       expect(fast.defensiveFactor).toBe(1.2);
       expect(fast.totalDefensiveBV).toBeCloseTo(1.2, 10);
 
       // Floor must precede stealth TMM bonus (runMP 6 + stealth => TMM 4 => factor 1.4)
       const stealth = calculateDefensiveBV({
-        totalArmorPoints: 0,
-        totalStructurePoints: 33,
-        tonnage: 20,
+        ...base,
         runMP: 6,
-        jumpMP: 0,
-        explosivePenalties: 75,
         hasStealthArmor: true,
       });
       expect(stealth.defensiveFactor).toBe(1.4);
@@ -166,21 +159,6 @@ describe('HeatTrackingBVCalculator defensive floor (MegaMek 48fcb2f64)', () => {
       expect(direct.breakdown?.defensiveBV).toBe(1);
       expect(direct.bv).toBe(14);
       expect(calculateUnitBV(ammoBombMech)).toBe(14);
-    });
-
-    it('floors the defensive BV of a fully penalised pool at 1', () => {
-      const cfg = {
-        totalArmorPoints: 0,
-        totalStructurePoints: 33,
-        tonnage: 20,
-        heatSinkCapacity: 10,
-        walkMP: 1,
-        runMP: 2,
-        jumpMP: 0,
-        weapons: [],
-        explosivePenalties: 75,
-      };
-      expect(calculateDefensiveBV(cfg).totalDefensiveBV).toBe(1);
     });
 
     it('no-penalty controls: preserves above-floor pools and floors positive sub-1 pools before TMM', () => {

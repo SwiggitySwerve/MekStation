@@ -1,9 +1,7 @@
 /**
  * Aerospace definition to AerospaceState (UL-12a).
  *
- * Fixtures are the repo converter's output for five pinned mm-data sources
- * (50f7efef0c9f775b0258f8283525ed4f906e1985). Their structuralIntegrity is
- * the pinned MegaMek value (48fcb2f64a1b3f2d575707ce5653dad64927b587):
+ * The shared historical fixtures' structuralIntegrity is the pinned MegaMek value (48fcb2f64a1b3f2d575707ce5653dad64927b587):
  * - Aero.java:804-808: ASF and ConvFighter SI = max(floor(t / 10), safe thrust)
  * - FixedWingSupport.java:135-138: FixedWingSupport SI = safe thrust
  */

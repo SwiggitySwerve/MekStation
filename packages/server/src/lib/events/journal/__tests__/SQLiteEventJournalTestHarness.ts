@@ -125,6 +125,3 @@ function fixture(directory: string, databasePath: string) {
   };
   return { harness, open };
 }
-
-export const createSQLiteEventJournalTestHarness = () =>
-  SQLiteEventJournalTestHarness.create();

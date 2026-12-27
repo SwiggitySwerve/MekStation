@@ -73,20 +73,6 @@ jest.mock('../coopMissionOutcome', () => {
   };
 });
 
-// The campaign id seeds the enemy of every mission, so it is fixed here.
-jest.mock('./coopMissionCreate.fixture', () => {
-  const actual = jest.requireActual<
-    typeof import('./coopMissionCreate.fixture')
-  >('./coopMissionCreate.fixture');
-  return {
-    ...actual,
-    seedCoopCampaign: (
-      _id: string,
-      options: Parameters<typeof actual.seedCoopCampaign>[1],
-    ) => actual.seedCoopCampaign('coop-ten-missions', options),
-  };
-});
-
 const mockDice = { seed: 1 };
 const SESSION_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -573,10 +559,7 @@ async function restAndRepair(): Promise<void> {
 }
 
 /** Plays one mission from its launch to its count; returns its match id. */
-async function playMission(
-  mission: IMission,
-  stale: ReturnType<typeof launchBody> | undefined,
-) {
+async function playMission(mission: IMission) {
   mockDice.seed = mission.fight?.dice ?? 1;
   if (mission.campaignRestart) await restartCampaignHost();
   if (mission.staleLaunch) {
@@ -697,7 +680,11 @@ async function playMission(
 }
 
 beforeAll(async () => {
-  fixture = await openRouteFixture({ ally: true });
+  // The campaign id seeds the enemy of every mission, so it is fixed here.
+  fixture = await openRouteFixture({
+    ally: true,
+    campaignId: 'coop-ten-missions',
+  });
   expect(fixture.entry.matchId).toBe(SESSION_ID);
   await saveContract();
   const insert = getSQLiteService()
@@ -725,7 +712,7 @@ it.each(MISSIONS.map((mission, index) => ({ ...mission, number: index + 1 })))(
       number - 1,
       'an earlier mission was not counted',
     );
-    const { matchId, request } = await playMission(mission, stale);
+    const { matchId, request } = await playMission(mission);
     stale = request;
     played.push(matchId);
     if (mission.fight) await restAndRepair();

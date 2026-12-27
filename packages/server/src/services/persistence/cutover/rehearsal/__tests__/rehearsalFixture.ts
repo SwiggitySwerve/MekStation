@@ -11,6 +11,9 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
+import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
+import { twoUnitCompany } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import {
   captureBrowserStores,
   serializeBrowserSnapshot,
@@ -109,4 +112,18 @@ export async function makeCopies(company?: string) {
       rmSync(base, { recursive: true, force: true });
     },
   };
+}
+
+/** Opens `database` with an ordinary campaign saved in it; the caller closes it. */
+export function ordinarySnapshot(database: string, id = 'ordinary') {
+  const db = openArchive(database);
+  const saved = db
+    .transaction(() =>
+      saveOrdinaryCampaign(buildSoloEnrollment(id, twoUnitCompany()), 0),
+    )
+    .immediate();
+  if (saved.kind !== 'ok')
+    throw new Error('Could not create an ordinary campaign');
+  expect(saved.record.body.houseRules?.revision).toBe(1);
+  return { db, rules: saved.record.body.houseRules };
 }

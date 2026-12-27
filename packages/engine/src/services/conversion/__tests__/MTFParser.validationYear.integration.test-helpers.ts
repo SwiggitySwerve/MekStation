@@ -53,7 +53,6 @@ export async function importLoadAndValidate(
     .flatMap((rule) => rule.errors);
   return {
     parsed: parsed.unit,
-    definition: imported.data.definition,
     state,
     projected,
     validation,

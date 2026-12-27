@@ -69,7 +69,6 @@ function blow(battle: ICatalogBattle, dice: readonly number[] = []) {
   const events = after.events.slice(log.events.length + 1);
   return {
     events,
-    types: events.map(({ type }) => type),
     before: units.attacker,
     unit: after.currentState.units.attacker,
   };

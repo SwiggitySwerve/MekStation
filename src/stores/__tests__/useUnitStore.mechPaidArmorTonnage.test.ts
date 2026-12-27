@@ -40,6 +40,7 @@ import {
   getEditorSaveEra,
   serializeCustomUnitState,
 } from '@/utils/serialization/CustomUnitSerializer';
+import { buildArmorByLocation } from '@/utils/validation/armorValidationUtils';
 import { validateBattleMechArmorLimits } from '@/utils/validation/mechArmorValidation';
 import {
   getMechConstructionSelections,
@@ -48,13 +49,9 @@ import {
 } from '@/utils/validation/mechValidationProjection';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 type SerializedWithPaidArmor = ReturnType<typeof serializeCustomUnitState> & {
@@ -233,7 +230,11 @@ describe('BattleMech portable uniform armor.paidTonnage', () => {
     const armorIssues = validateBattleMechArmorLimits({
       tonnage: reopened.tonnage,
       configuration: reopened.configuration,
-      armorAllocation: reopened.armorAllocation,
+      armorByLocation: buildArmorByLocation(
+        reopened.armorAllocation,
+        reopened.tonnage,
+        reopened.configuration,
+      ),
       armorTonnage: reopened.armorTonnage,
       armorType: reopened.armorType,
     });
@@ -286,7 +287,11 @@ describe('BattleMech portable uniform armor.paidTonnage', () => {
     const issues = validateBattleMechArmorLimits({
       tonnage: reopenedOver.tonnage,
       configuration: reopenedOver.configuration,
-      armorAllocation: reopenedOver.armorAllocation,
+      armorByLocation: buildArmorByLocation(
+        reopenedOver.armorAllocation,
+        reopenedOver.tonnage,
+        reopenedOver.configuration,
+      ),
       armorTonnage: reopenedOver.armorTonnage,
       armorType: reopenedOver.armorType,
     });

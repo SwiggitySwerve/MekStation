@@ -3,26 +3,23 @@
  * asked for it was cancelled. Such a frame must not move a paused, sought,
  * restarted or unmounted playback.
  */
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
-
-import type { IDemoPlayback } from '../types';
 
 import { useDemoPlayback } from '../useDemoPlayback';
 import {
   type IFrameDriver,
   installFrameDriver,
-  THREE_STEPS,
+  mount,
+  progressOf,
 } from './useDemoPlayback.harness';
 
 jest.mock('@/hooks/useReducedMotion', () => ({
   usePrefersReducedMotion: jest.fn(),
 }));
 
-const mockReducedMotion = usePrefersReducedMotion as jest.MockedFunction<
-  typeof usePrefersReducedMotion
->;
+const mockReducedMotion = jest.mocked(usePrefersReducedMotion);
 
 let driver: IFrameDriver;
 
@@ -34,14 +31,6 @@ beforeEach(() => {
 afterEach(() => {
   driver.restore();
 });
-
-function mount() {
-  return renderHook(() => useDemoPlayback(THREE_STEPS));
-}
-
-function progressOf(playback: IDemoPlayback): number {
-  return playback.clock.getSnapshot();
-}
 
 /** Autoplay, anchor the frame clock, then play 10% of the first step. */
 function mountPlaying() {

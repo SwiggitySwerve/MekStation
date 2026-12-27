@@ -13,6 +13,7 @@ import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import handler from '@/pages/api/vault/sign';
 
 import { parseApiResponse, parseErrorResponse } from '../apiTestHelpers';
+import { mockStoredIdentity } from './storedIdentity.test-helpers';
 
 // =============================================================================
 // Mocks
@@ -26,7 +27,6 @@ const mockGetPublicIdentity = jest.fn<unknown, unknown[]>();
 jest.mock('@/services/vault/IdentityRepository', () => ({
   getIdentityRepository: () => ({
     getActive: mockGetActive,
-    initialize: jest.fn().mockResolvedValue(undefined),
   }),
 }));
 
@@ -43,20 +43,6 @@ jest.mock('@/services/vault/IdentityService', () => ({
 // =============================================================================
 // Test Data
 // =============================================================================
-
-const mockStoredIdentity = {
-  id: 'test-id-123',
-  displayName: 'TestUser',
-  publicKey: 'dGVzdC1wdWJsaWMta2V5',
-  friendCode: 'ABCD-EFGH-JKLM-NPQR',
-  encryptedPrivateKey: {
-    ciphertext: 'encrypted',
-    iv: 'iv',
-    salt: 'salt',
-    algorithm: 'AES-GCM-256' as const,
-  },
-  createdAt: '2024-01-01T00:00:00.000Z',
-};
 
 const mockUnlockedIdentity = {
   ...mockStoredIdentity,
@@ -379,7 +365,8 @@ describe('/api/vault/sign', () => {
       expect(data.suggestedFilename).toMatch(/^atlas-as7-d-\d{8}\.mekbundle$/);
     });
 
-    it('should generate filename with count for multiple items', async () => {
+    /** Signs both mock units with no description or tags; returns the 200 response. */
+    async function signTwoUnits() {
       mockGetActive.mockResolvedValue(mockStoredIdentity);
       mockUnlockIdentity.mockResolvedValue(mockUnlockedIdentity);
 
@@ -396,27 +383,17 @@ describe('/api/vault/sign', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(200);
+      return res;
+    }
+
+    it('should generate filename with count for multiple items', async () => {
+      const res = await signTwoUnits();
       const data = parseApiResponse<{ suggestedFilename: string }>(res);
       expect(data.suggestedFilename).toMatch(/^units-2-\d{8}\.mekbundle$/);
     });
 
     it('should include payload with items', async () => {
-      mockGetActive.mockResolvedValue(mockStoredIdentity);
-      mockUnlockIdentity.mockResolvedValue(mockUnlockedIdentity);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        headers: { host: 'localhost:3000', origin: 'http://localhost:3000' },
-        body: {
-          password: 'password',
-          contentType: 'unit',
-          items: mockUnits,
-        },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
+      const res = await signTwoUnits();
       const data = parseApiResponse<{ bundle: { payload: string } }>(res);
 
       const payload = JSON.parse(data.bundle.payload) as typeof mockUnits;
@@ -448,23 +425,7 @@ describe('/api/vault/sign', () => {
     });
 
     it('should allow optional description and tags', async () => {
-      mockGetActive.mockResolvedValue(mockStoredIdentity);
-      mockUnlockIdentity.mockResolvedValue(mockUnlockedIdentity);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        headers: { host: 'localhost:3000', origin: 'http://localhost:3000' },
-        body: {
-          password: 'password',
-          contentType: 'unit',
-          items: mockUnits,
-          // No description or tags
-        },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
+      const res = await signTwoUnits();
       const data = parseApiResponse<{
         bundle: { metadata: { description?: string; tags?: string[] } };
       }>(res);

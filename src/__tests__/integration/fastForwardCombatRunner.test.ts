@@ -33,9 +33,12 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import type { IAdaptedUnit } from '@/engine/types';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
-import type { IWeapon } from '@/simulation/ai/types';
 
 import { liveCampaignStores } from '@/__tests__/integration/fastForwardCampaignStores';
+import {
+  CANONICAL_COMBAT_SHEETS,
+  makeAdaptedUnit as buildAdaptedUnit,
+} from '@/__tests__/integration/fastForwardTestSupport';
 import {
   adaptUnit,
   adaptUnitFromData,
@@ -108,39 +111,6 @@ jest.mock('@/engine/adapters/CompendiumAdapter', () => {
 
 const adaptUnitMock = adaptUnit as jest.MockedFunction<typeof adaptUnit>;
 
-// Same representative refs + canonical combat sheets as
-// `campaignMissionEncounterLaunchIntegrity.test.ts` — the fast-forward
-// fixture (`fastForwardFixture.ts`) deploys exactly these four refs.
-const CANONICAL_COMBAT_SHEETS: Record<
-  string,
-  {
-    readonly armor: Record<string, number>;
-    readonly structure: Record<string, number>;
-    readonly tonnage: number;
-  }
-> = {
-  'locust-lct-1v': {
-    armor: { head: 9, center_torso: 20, left_torso: 10, right_torso: 10 },
-    structure: { head: 3, center_torso: 10, left_torso: 5, right_torso: 5 },
-    tonnage: 20,
-  },
-  'hunchback-hbk-4g': {
-    armor: { head: 9, center_torso: 30, left_torso: 22, right_torso: 22 },
-    structure: { head: 3, center_torso: 21, left_torso: 15, right_torso: 15 },
-    tonnage: 50,
-  },
-  'marauder-mad-3r': {
-    armor: { head: 9, center_torso: 36, left_torso: 26, right_torso: 26 },
-    structure: { head: 3, center_torso: 23, left_torso: 16, right_torso: 16 },
-    tonnage: 75,
-  },
-  'atlas-as7-d': {
-    armor: { head: 9, center_torso: 47, left_torso: 32, right_torso: 32 },
-    structure: { head: 3, center_torso: 31, left_torso: 21, right_torso: 21 },
-    tonnage: 100,
-  },
-};
-
 // Real weapon data so `runToCompletion` can actually inflict damage —
 // the sibling precedent (`campaignMissionEncounterLaunchIntegrity
 // .test.ts`) leaves `weapons: []` because it never advances past
@@ -151,61 +121,12 @@ const CANONICAL_COMBAT_SHEETS: Record<
 // harder than a medium laser and they end sooner.
 const SHORT_BATTLE_DAMAGE = 25;
 const MEDIUM_LASER_DAMAGE = 5;
-function createTestWeapon(id: string, damage: number): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-  };
-}
-
 function makeAdaptedUnit(
   unitRef: string,
   side: GameSide,
   damage = SHORT_BATTLE_DAMAGE,
 ): IAdaptedUnit | null {
-  // A drawn opponent can be any design; it fights with the Locust's sheet.
-  const sheet =
-    CANONICAL_COMBAT_SHEETS[unitRef] ??
-    (side === GameSide.Opponent
-      ? CANONICAL_COMBAT_SHEETS['locust-lct-1v']
-      : undefined);
-  if (!sheet) return null;
-  return {
-    id: unitRef,
-    side,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    heatSinks: 10,
-    heatSinkType: 'single',
-    armor: { ...sheet.armor },
-    structure: { ...sheet.structure },
-    startingInternalStructure: { ...sheet.structure },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    hasRetreated: false,
-    hasEjected: false,
-    tonnage: sheet.tonnage,
-    weapons: [createTestWeapon(`${unitRef}-ml-1`, damage)],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  };
+  return buildAdaptedUnit(unitRef, side, damage);
 }
 
 function resetDatabaseState(): void {
@@ -538,25 +459,8 @@ describe('runFastForwardBattle', () => {
   });
 
   it('returns null without throwing for a Draft-status bridged encounter (no resolvable player force)', async () => {
-    const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
-    const store = useCampaignStore();
-    store.getState().switchCampaign(fixture.campaign);
-
-    const dayOneReport = await store.getState().advanceDay();
-    if (!dayOneReport) {
-      throw new Error('day 1 advanceDay() returned null');
-    }
-    const afterDayOne = dayOneReport.campaign as ICampaignWithBridgeState;
-    const scenarioId = afterDayOne.bridgedScenarioIds?.[0];
-    if (!scenarioId) {
-      throw new Error('no scenario bridged on the fixture Monday');
-    }
-    const bridgedEncounter = afterDayOne.bridgedEncounters?.[scenarioId];
-    if (!bridgedEncounter?.campaignMeta) {
-      throw new Error(
-        `bridged encounter for ${scenarioId} has no campaignMeta`,
-      );
-    }
+    const { scenarioId, bridgedEncounter, campaignMeta, store, afterDayOne } =
+      await bridgeOneScenario({ establish: false });
 
     // Force a Draft shape by pointing the runner at an encounter whose
     // playerForce is undefined — mirrors what the bridge itself would
@@ -572,7 +476,7 @@ describe('runFastForwardBattle', () => {
 
     const result = await runFastForwardBattle({
       scenarioId,
-      contractId: bridgedEncounter.campaignMeta.contractId,
+      contractId: campaignMeta.contractId,
       encounterId: bridgedEncounter.id,
     });
     expect(result).toBeNull();
@@ -599,7 +503,9 @@ describe('runFastForwardBattle', () => {
       throw new Error('no scenario bridged on the fixture Monday');
     const bridgedEncounter = afterDayOne.bridgedEncounters?.[scenarioId];
     if (!bridgedEncounter?.campaignMeta) {
-      throw new Error(`bridged encounter ${scenarioId} has no campaignMeta`);
+      throw new Error(
+        `bridged encounter for ${scenarioId} has no campaignMeta`,
+      );
     }
     return {
       scenarioId,
@@ -607,6 +513,8 @@ describe('runFastForwardBattle', () => {
       campaignMeta: bridgedEncounter.campaignMeta,
       campaign: fixture.campaign,
       rules,
+      store,
+      afterDayOne,
     };
   }
 

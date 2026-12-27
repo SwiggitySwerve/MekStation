@@ -23,36 +23,22 @@ describe('partialWingJumpBonus (ProtoMek.java:470-487)', () => {
     expect(partialWingJumpBonus(atmosphere, working)).toBe(bonus);
   });
 
-  it.each<PartialWingAtmosphere>([
+  const atmospheres: PartialWingAtmosphere[] = [
     'very_high',
     'high',
     'standard',
     'thin',
     'trace',
     'vacuum',
-  ])('gives 0 in %s atmosphere when the wing is not working', (atmosphere) => {
-    expect(
-      partialWingJumpBonus(atmosphere, {
-        wingWorking: false,
-        ignoreWeather: false,
-      }),
-    ).toBe(0);
-  });
+  ];
 
-  it.each<PartialWingAtmosphere>([
-    'very_high',
-    'high',
-    'standard',
-    'thin',
-    'trace',
-    'vacuum',
-  ])('gives 0 in %s atmosphere when weather is ignored', (atmosphere) => {
-    expect(
-      partialWingJumpBonus(atmosphere, {
-        wingWorking: true,
-        ignoreWeather: true,
-      }),
-    ).toBe(0);
+  it.each([
+    ['the wing is not working', { wingWorking: false, ignoreWeather: false }],
+    ['weather is ignored', { wingWorking: true, ignoreWeather: true }],
+  ])('gives 0 in every atmosphere when %s', (_reason, context) => {
+    for (const atmosphere of atmospheres) {
+      expect(partialWingJumpBonus(atmosphere, context)).toBe(0);
+    }
   });
 
   it('gives 0 when the wing is not working and weather is ignored', () => {

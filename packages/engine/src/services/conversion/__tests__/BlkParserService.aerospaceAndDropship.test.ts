@@ -1,9 +1,3 @@
-/**
- * BLK Parser Service Tests
- *
- * Tests parsing of BLK files for various unit types.
- */
-
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { BlkParserService } from '../BlkParserService';

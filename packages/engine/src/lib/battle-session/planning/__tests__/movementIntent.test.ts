@@ -26,25 +26,18 @@ import {
   Facing,
   MovementType,
   type IIntentItem,
-  type ILocomotionLeg,
   type IMovementCapability,
   type IMovementIntentState,
 } from '@/types/gameplay';
 
-function leg(
-  fromHex: { q: number; r: number },
-  toHex: { q: number; r: number },
-  path: readonly { q: number; r: number }[],
-  mpCost: number,
-  facingChange = 0,
-): ILocomotionLeg {
-  return {
-    from: { hex: fromHex, facingChange: 0 },
-    to: { hex: toHex, facingChange },
-    path,
-    mpCost,
-  };
-}
+import { groundLeg } from './movementIntent.test-helpers';
+
+const eastDraft = () =>
+  appendWaypointReducer(
+    INITIAL_MOVEMENT_INTENT_STATE,
+    groundLeg({ q: 0, r: 0 }, [{ q: 1, r: 0 }], 1),
+    Facing.North,
+  );
 
 describe('movementIntent reducers', () => {
   it('addPostureActionReducer appends a posture item with its supplied cost', () => {
@@ -83,17 +76,13 @@ describe('movementIntent reducers', () => {
   });
 
   it('appendWaypointReducer creates then extends a single locomotion item', () => {
-    const first = appendWaypointReducer(
-      INITIAL_MOVEMENT_INTENT_STATE,
-      leg({ q: 0, r: 0 }, { q: 1, r: 0 }, [{ q: 1, r: 0 }], 1),
-      Facing.North,
-    );
+    const first = eastDraft();
     expect(first.items).toHaveLength(1);
     expect(first.items[0].kind).toBe('locomotion');
 
     const second = appendWaypointReducer(
       first,
-      leg({ q: 1, r: 0 }, { q: 2, r: 0 }, [{ q: 2, r: 0 }], 1),
+      groundLeg({ q: 1, r: 0 }, [{ q: 2, r: 0 }], 1),
       Facing.Southeast,
     );
     const locomotion = second.items[0] as Extract<
@@ -107,12 +96,8 @@ describe('movementIntent reducers', () => {
 
   it('popWaypointReducer removes the last leg exactly, restoring prior state', () => {
     const composed = appendWaypointReducer(
-      appendWaypointReducer(
-        INITIAL_MOVEMENT_INTENT_STATE,
-        leg({ q: 0, r: 0 }, { q: 1, r: 0 }, [{ q: 1, r: 0 }], 1),
-        Facing.North,
-      ),
-      leg({ q: 1, r: 0 }, { q: 2, r: 0 }, [{ q: 2, r: 0 }], 1),
+      eastDraft(),
+      groundLeg({ q: 1, r: 0 }, [{ q: 2, r: 0 }], 1),
       Facing.Southeast,
     );
 
@@ -127,21 +112,13 @@ describe('movementIntent reducers', () => {
   });
 
   it('popWaypointReducer removes the whole locomotion item on the last leg', () => {
-    const composed = appendWaypointReducer(
-      INITIAL_MOVEMENT_INTENT_STATE,
-      leg({ q: 0, r: 0 }, { q: 1, r: 0 }, [{ q: 1, r: 0 }], 1),
-      Facing.North,
-    );
+    const composed = eastDraft();
     const popped = popWaypointReducer(composed, Facing.North);
     expect(popped.items).toHaveLength(0);
   });
 
   it('setFinalFacingReducer updates the locomotion final facing only', () => {
-    const composed = appendWaypointReducer(
-      INITIAL_MOVEMENT_INTENT_STATE,
-      leg({ q: 0, r: 0 }, { q: 1, r: 0 }, [{ q: 1, r: 0 }], 1),
-      Facing.North,
-    );
+    const composed = eastDraft();
     const next = setFinalFacingReducer(composed, Facing.South, 0);
     const locomotion = next.items[0] as Extract<
       IIntentItem,
@@ -155,9 +132,8 @@ describe('movementIntent reducers', () => {
     const capability: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
     const straight = appendWaypointReducer(
       INITIAL_MOVEMENT_INTENT_STATE,
-      leg(
+      groundLeg(
         { q: 0, r: 0 },
-        { q: 0, r: -4 },
         [
           { q: 0, r: -1 },
           { q: 0, r: -2 },
@@ -181,7 +157,7 @@ describe('movementIntent reducers', () => {
   });
 
   it('drops the final-facing price when a waypoint is appended or popped', () => {
-    const first = leg({ q: 0, r: 0 }, { q: 1, r: 0 }, [{ q: 1, r: 0 }], 1);
+    const first = groundLeg({ q: 0, r: 0 }, [{ q: 1, r: 0 }], 1);
     const faced = setFinalFacingReducer(
       appendWaypointReducer(
         INITIAL_MOVEMENT_INTENT_STATE,
@@ -195,7 +171,7 @@ describe('movementIntent reducers', () => {
 
     const appended = appendWaypointReducer(
       faced,
-      leg({ q: 1, r: 0 }, { q: 2, r: 0 }, [{ q: 2, r: 0 }], 1),
+      groundLeg({ q: 1, r: 0 }, [{ q: 2, r: 0 }], 1),
       Facing.Southeast,
     );
     expect(selectLedgerTotalMp(appended)).toBe(2);
@@ -225,10 +201,9 @@ describe('movementIntent derived selectors', () => {
           kind: 'locomotion',
           finalFacing: Facing.North,
           legs: [
-            leg({ q: 0, r: 0 }, { q: 1, r: 0 }, [{ q: 1, r: 0 }], 1),
-            leg(
+            groundLeg({ q: 0, r: 0 }, [{ q: 1, r: 0 }], 1),
+            groundLeg(
               { q: 1, r: 0 },
-              { q: 3, r: 0 },
               [
                 { q: 2, r: 0 },
                 { q: 3, r: 0 },
@@ -279,11 +254,7 @@ describe('movementIntent derived selectors', () => {
     expect(run?.heatGenerated).toBe(2);
     expect(run?.attackerToHitModifier).toBe(2);
 
-    expect(
-      selectBudgetOptions(composed, { capability, currentHeat: 0 }).filter(
-        (budget) => budget.affordable,
-      ),
-    ).toHaveLength(2);
+    expect(budgets.filter((budget) => budget.affordable)).toHaveLength(2);
   });
 });
 
@@ -293,7 +264,7 @@ describe('intentToMovementDeclaration (task 1.4)', () => {
     // two-hex path. The legacy IPlannedMovement.path is [start, ...legPath].
     const composed = appendWaypointReducer(
       INITIAL_MOVEMENT_INTENT_STATE,
-      leg({ q: 0, r: 0 }, { q: 3, r: -1 }, [{ q: 3, r: -1 }], 3),
+      groundLeg({ q: 0, r: 0 }, [{ q: 3, r: -1 }], 3),
       Facing.Southeast,
     );
 

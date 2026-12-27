@@ -1,18 +1,12 @@
 /**
  * Campaign creation must not acknowledge before its authority commits.
  *
- * Co-op host creation already persists the campaign server-side before
- * the match POST (#1254) and the PUT route already awaits the genesis
- * hook before the create ack (#1263). What it does NOT do is commit the
- * GM's seat, the two tactical player-slot placeholders, or force
- * ownership - those are written when a socket connects, which is after
- * the lobby has already told the GM the campaign exists. A restart
- * between the 201 and the first socket leaves a campaign nobody is
- * durably the GM of.
+ * The GM's seat, the two tactical player-slot placeholders and force ownership
+ * are committed with creation. They were once written when the first socket
+ * connected (#1254, #1263), so a restart before that left a campaign nobody
+ * was durably the GM of.
  *
- * These rows read the durable stores directly after the create call
- * returns, so they can only pass if the commit happened BEFORE the
- * acknowledgement.
+ * These rows read the durable stores after the create handler returns.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -43,7 +37,8 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+
+import { coopCreateBody } from './multiplayerCoopHosting.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: jest.fn().mockResolvedValue({
@@ -167,27 +162,13 @@ async function persistHostCampaign(
   };
 }
 
-function coopCreateBody(campaignId: string): unknown {
-  return {
-    config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
-    layout: '1v1',
-    hostSeatKind: 'spectator',
-    displayName: 'Host',
-    coopCampaign: {
-      campaignId,
-      state: createEmptyCampaignState(campaignId),
-      arbitrationMode: 'host-review',
-    },
-  };
-}
-
-function createdMatchId(harness: IHarness): string {
+function createdMatch(harness: IHarness) {
   expect(harness.result.statusCode).toBe(201);
   const body = harness.result.body;
   if (!body || 'error' in body) {
     throw new Error(`Expected a created match, got ${JSON.stringify(body)}`);
   }
-  return body.matchId;
+  return body;
 }
 
 describe('co-op campaign creation authority checkpoint', () => {
@@ -214,7 +195,7 @@ describe('co-op campaign creation authority checkpoint', () => {
     const harness = mockReqRes(coopCreateBody(campaignId));
 
     await handler(harness.req, harness.res);
-    const matchId = createdMatchId(harness);
+    const { matchId } = createdMatch(harness);
 
     const membership = activeCampaignSessionMembership(
       campaignId,
@@ -230,7 +211,7 @@ describe('co-op campaign creation authority checkpoint', () => {
     const harness = mockReqRes(coopCreateBody(campaignId));
 
     await handler(harness.req, harness.res);
-    const matchId = createdMatchId(harness);
+    const { matchId } = createdMatch(harness);
 
     const slotOneHolder = readCampaignSessionForceHolder({
       campaignId,
@@ -253,11 +234,7 @@ describe('co-op campaign creation authority checkpoint', () => {
     const harness = mockReqRes(coopCreateBody(campaignId));
 
     await handler(harness.req, harness.res);
-    expect(harness.result.statusCode).toBe(201);
-    const body = harness.result.body;
-    if (!body || 'error' in body) {
-      throw new Error(`Expected a created match, got ${JSON.stringify(body)}`);
-    }
+    const body = createdMatch(harness);
 
     const seats = body.meta.seats ?? [];
     const humans = seats.filter((seat) => seat.kind === 'human');
@@ -283,13 +260,7 @@ describe('co-op campaign creation authority checkpoint', () => {
     const harness = mockReqRes(body);
 
     await handler(harness.req, harness.res);
-    expect(harness.result.statusCode).toBe(201);
-    const created = harness.result.body;
-    if (!created || 'error' in created) {
-      throw new Error(
-        `Expected a created match, got ${JSON.stringify(created)}`,
-      );
-    }
+    const created = createdMatch(harness);
 
     const seats = created.meta.seats ?? [];
     const humans = seats.filter((seat) => seat.kind === 'human');

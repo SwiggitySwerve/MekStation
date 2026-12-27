@@ -1,12 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import supportLocationFixtures from '@/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
 import supportValidityFixtures from '@/services/units/handlers/__tests__/fixtures/support-handler-validity.pinned-sources.json';
-import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehicleUnitHandler';
 import vehicleSources from '@/services/units/unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -14,7 +12,6 @@ import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { projectEditorVehicleSourceRuleInput } from '../editorSourceRules';
@@ -35,10 +32,12 @@ import { projectEditorVehicleSourceRuleInput } from '../editorSourceRules';
  * - `mm-data`: `50f7efef0c9f775b0258f8283525ed4f906e1985`
  */
 import { isSmallSupportVehicle } from '../engine';
+import { validateVehicleSourceRules } from '../sourceRules';
 import {
-  validateVehicleSourceRules,
-  type VehicleSourceRuleInput,
-} from '../sourceRules';
+  parseSupportBlk,
+  supportHandler,
+  supportSourceInput,
+} from './supportFuelRules.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -55,17 +54,6 @@ beforeAll(async () => {
   await getEquipmentRegistry().initialize();
 });
 
-const blkParser = new BlkParserService();
-const supportHandler = new SupportVehicleUnitHandler();
-
-function parseSupportBlk(content: string) {
-  const parsed = blkParser.parse(content);
-  if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
-  const res = supportHandler.parse(parsed.data.document);
-  if (!res.success) throw new Error(JSON.stringify(res.error));
-  return res.data.unit;
-}
-
 function loadCanonicalVehicleJson(file: string) {
   return JSON.parse(
     fs.readFileSync(
@@ -73,38 +61,6 @@ function loadCanonicalVehicleJson(file: string) {
       'utf8',
     ),
   );
-}
-
-function sparseSupportInput(
-  overrides: Partial<
-    Extract<
-      VehicleSourceRuleInput,
-      { readonly unitType: UnitType.SUPPORT_VEHICLE }
-    >
-  > = {},
-): Extract<
-  VehicleSourceRuleInput,
-  { readonly unitType: UnitType.SUPPORT_VEHICLE }
-> {
-  return {
-    unitType: UnitType.SUPPORT_VEHICLE,
-    sizeClass: SupportVehicleSizeClass.MEDIUM,
-    barRating: 7,
-    armorTechRating: 3,
-    tonnage: 40,
-    motionType: GroundMotionType.WHEELED,
-    movement: { cruiseMP: 4, jumpMP: 0 },
-    engineType: 1,
-    engineRating: 160,
-    armorType: 48,
-    equipment: [],
-    techBase: TechBase.INNER_SPHERE,
-    metadata: { year: 3050 },
-    totalArmorPoints: 20,
-    maxArmorPoints: 88,
-    armorByLocation: { Front: 8, Left: 4, Right: 4, Rear: 4 },
-    ...overrides,
-  };
 }
 
 /**
@@ -643,7 +599,7 @@ describe('BAR range (2..10) and armor tech-rating maximum (TestSupportVehicle.ja
     'rejects out-of-range BAR %d on BAR armor in both native and live editor projections',
     (bar) => {
       // Native BAR armor code with out-of-range BAR rating
-      const nativeLike = sparseSupportInput({
+      const nativeLike = supportSourceInput({
         armorType: 46,
         barRating: bar,
         armorTechRating: 3,
@@ -681,7 +637,7 @@ describe('BAR range (2..10) and armor tech-rating maximum (TestSupportVehicle.ja
   ])(
     'accepts legal BAR %d at armor tech rating %d (requiresArmoredChassis=%s)',
     (bar, armorTechRating, requiresArmoredChassis) => {
-      const unit = sparseSupportInput({
+      const unit = supportSourceInput({
         armorType: 41 + bar,
         barRating: bar,
         armorTechRating,
@@ -702,7 +658,7 @@ describe('BAR range (2..10) and armor tech-rating maximum (TestSupportVehicle.ja
   ])(
     'rejects BAR %d when unavailable at armor tech rating %d',
     (bar, armorTechRating, expectedMessage) => {
-      const zeroArmor = sparseSupportInput({
+      const zeroArmor = supportSourceInput({
         armorType: 41 + bar,
         barRating: bar,
         armorTechRating,
@@ -793,7 +749,7 @@ describe('Advanced armor Armored Chassis requirement, aliases, sparse projection
 
   it('handles sparse projections cleanly (omitted barRating/armorTechRating and default editor state)', () => {
     // Sparse native BAR code without barRating or armorTechRating derives BAR from code and abstains on tech-rating max
-    const sparseBar = sparseSupportInput({
+    const sparseBar = supportSourceInput({
       armorType: 48,
       barRating: undefined,
       armorTechRating: undefined,
@@ -801,7 +757,7 @@ describe('Advanced armor Armored Chassis requirement, aliases, sparse projection
     expect(validateVehicleSourceRules(sparseBar).errors).toEqual([]);
 
     // Out-of-range mock armorTechRating (e.g. 6) abstains rather than printing "undefined"
-    const outOfRangeTechRating = sparseSupportInput({
+    const outOfRangeTechRating = supportSourceInput({
       armorType: 48,
       barRating: 7,
       armorTechRating: 6,
@@ -826,7 +782,7 @@ describe('Advanced armor Armored Chassis requirement, aliases, sparse projection
 
   it('matches pinned Java patchwork firstArmorIndex() semantics (TestSupportVehicle.java:1057,1291-1297)', () => {
     // Front = APA (23, non-BAR) -> requires Armored Chassis Mod; adding Armored Chassis clears it
-    const frontNonBar = sparseSupportInput({
+    const frontNonBar = supportSourceInput({
       armorType: 7,
       barRating: 5,
       metadata: { year: 3145 },
@@ -848,7 +804,7 @@ describe('Advanced armor Armored Chassis requirement, aliases, sparse projection
     ).toEqual([]);
 
     // Front = BAR 2 (43) + Right = Hardened (4): Java checks firstArmorIndex() (Front = BAR 2)
-    const frontBar = sparseSupportInput({
+    const frontBar = supportSourceInput({
       armorType: 7,
       barRating: 5,
       armorTechRating: 3,
@@ -863,7 +819,7 @@ describe('Advanced armor Armored Chassis requirement, aliases, sparse projection
     expect(validateVehicleSourceRules(frontBar).errors).toEqual([]);
 
     // Front = BAR 10 (51) at Tech C -> BAR tech-rating max error via firstArmorIndex()
-    const frontBar10TechC = sparseSupportInput({
+    const frontBar10TechC = supportSourceInput({
       armorType: 7,
       barRating: 5,
       armorTechRating: 2,
@@ -875,7 +831,7 @@ describe('Advanced armor Armored Chassis requirement, aliases, sparse projection
     ]);
 
     // Incomplete patchwork (armorType 7 with no patchworkArmors) is non-BAR -> requires Armored Chassis
-    const emptyPatchwork = sparseSupportInput({
+    const emptyPatchwork = supportSourceInput({
       armorType: 7,
       barRating: 5,
       metadata: { year: 3145 },
@@ -890,7 +846,7 @@ describe('Advanced armor Armored Chassis requirement, aliases, sparse projection
 it.each([0, -1, NaN, Infinity, -Infinity])(
   'rejects invalid design mass %s at the source and size boundaries',
   (tonnage) => {
-    const result = validateVehicleSourceRules(sparseSupportInput({ tonnage }));
+    const result = validateVehicleSourceRules(supportSourceInput({ tonnage }));
     expect(result.errors).toContain('Tonnage must be greater than 0');
     expect(isSmallSupportVehicle(tonnage)).toBe(false);
   },
@@ -916,19 +872,15 @@ describe('Whole ground Support Vehicle corpus control check (227 canonical JSONs
     const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
 
     let supportCount = 0;
-    const legacyBarErrors: string[] = [];
     const barRangeErrors: string[] = [];
     const barTechErrors: string[] = [];
     const armoredChassisErrors: string[] = [];
     const heavyArmorErrors: string[] = [];
+    const fuelErrors: Array<[string, string[]]> = [];
 
     for (const file of files) {
       const raw = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
-      if (
-        raw.unitType !== 'Support Vehicle' &&
-        raw.unitType !== 'SupportVehicle' &&
-        raw.unitType !== 'SUPPORT_VEHICLE'
-      ) {
+      if (raw.unitType !== UnitType.SUPPORT_VEHICLE) {
         continue;
       }
       supportCount += 1;
@@ -936,9 +888,9 @@ describe('Whole ground Support Vehicle corpus control check (227 canonical JSONs
       const errors = validateVehicleSourceRules(
         projectEditorVehicleSourceRuleInput(state),
       ).errors;
+      const fuel = errors.filter((e) => e.includes('weight for fuel'));
+      if (fuel.length > 0) fuelErrors.push([file, fuel]);
 
-      if (errors.some((e) => e.includes('BAR rating must be between 1 and 10')))
-        legacyBarErrors.push(file);
       if (errors.some((e) => e.includes('Armor must have a BAR between')))
         barRangeErrors.push(file);
       if (
@@ -962,7 +914,6 @@ describe('Whole ground Support Vehicle corpus control check (227 canonical JSONs
     }
 
     expect(supportCount).toBe(227);
-    expect(legacyBarErrors).toEqual([]);
     expect(barRangeErrors).toEqual([]);
     expect(barTechErrors).toEqual(['Trireme Infantry Transport (CS).json']);
     expect(armoredChassisErrors.sort()).toEqual([
@@ -972,5 +923,13 @@ describe('Whole ground Support Vehicle corpus control check (227 canonical JSONs
       'HMRV (Hazardous Materials Recovery Vehicle) Salvage Bed.json',
     ]);
     expect(heavyArmorErrors).toEqual([]);
+    expect(fuelErrors).toEqual([
+      [
+        'Air Car.json',
+        [
+          'Support vehicles with ICE engine must allocate some weight for fuel.',
+        ],
+      ],
+    ]);
   });
 });

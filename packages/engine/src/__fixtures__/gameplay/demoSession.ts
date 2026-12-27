@@ -173,12 +173,9 @@ export function createDemoSession(): IGameSession {
 
   // Create demo events.
   //
-  // The log MUST open with the GameCreated + GameStarted genesis pair: the
-  // store's `undo` action pops the last event and re-derives state from the
-  // remaining prefix via `replayToSequence` (`useGameplayStore.helpers.ts`).
-  // Without genesis events the replayed prefix never passes through
-  // `applyGameStarted`, so an undo collapsed the session status from
-  // Active back to Setup and broke the session (e2e triage RC13).
+  // The log MUST open with the GameCreated + GameStarted genesis pair: state
+  // replayed from a log without them never passes through `applyGameStarted`,
+  // so the session status reads Setup, not Active.
   const events: IGameEvent[] = [
     {
       id: 'evt-0',

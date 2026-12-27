@@ -2,6 +2,7 @@ import type { IFogContact } from '@/types/gameplay/FogView';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { fogViewOf } from '@/testing/fogViewOf';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
   Facing,
   GameEventType,
@@ -9,13 +10,10 @@ import {
   GameSide,
   GameStatus,
   type IHexCoordinate,
-  LockState,
-  MovementType,
   TerrainType,
   type IGameSession,
   type IGameState,
   type IHexGrid,
-  type IUnitGameState,
 } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
@@ -43,37 +41,6 @@ function setHexTerrain(
   return { ...grid, hexes };
 }
 
-function makeUnitState({
-  id,
-  side,
-  position,
-  facing = Facing.Southeast,
-}: {
-  readonly id: string;
-  readonly side: GameSide;
-  readonly position: { readonly q: number; readonly r: number };
-  readonly facing?: Facing;
-}): IUnitGameState {
-  return {
-    id,
-    side,
-    position,
-    facing,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-  };
-}
-
 function makeState(): IGameState {
   return {
     gameId: 'visibility-map',
@@ -82,15 +49,17 @@ function makeState(): IGameState {
     phase: GamePhase.WeaponAttack,
     activationIndex: 0,
     units: {
-      attacker: makeUnitState({
+      attacker: createTacticalMapUnitState({
         id: 'attacker',
         side: GameSide.Player,
         position: { q: 0, r: 0 },
+        facing: Facing.Southeast,
       }),
-      target: makeUnitState({
+      target: createTacticalMapUnitState({
         id: 'target',
         side: GameSide.Opponent,
         position: { q: 3, r: 0 },
+        facing: Facing.Southeast,
       }),
     },
     turnEvents: [],
@@ -115,7 +84,6 @@ const GAME_CREATED_EVENT = {
 function makeSession(
   currentState: IGameState,
   grid: IHexGrid,
-  events: readonly unknown[] = [GAME_CREATED_EVENT],
 ): {
   readonly session: IGameSession;
   readonly visibilityState: IGameState & {
@@ -136,7 +104,7 @@ function makeSession(
     config,
     currentState,
     units: [],
-    events,
+    events: [GAME_CREATED_EVENT],
     sideOwners,
   } as unknown as IGameSession;
 
@@ -150,6 +118,26 @@ function makeSession(
   };
 }
 
+/** Tokens as player-1 sees them, the attacker selected and the target aimed at. */
+function attackerViewTokens(currentState: IGameState, grid: IHexGrid) {
+  const { session, visibilityState } = makeSession(currentState, grid);
+  return buildGameplayTokens({
+    currentState,
+    config: session.config,
+    session,
+    unitInfoLookup: {
+      attacker: { name: 'Attacker', side: GameSide.Player },
+      target: { name: 'Target', side: GameSide.Opponent },
+    },
+    selectedUnitId: 'attacker',
+    validTargetIds: ['target'],
+    activeTargetId: 'target',
+    playerSide: GameSide.Player,
+    localFogPlayerId: 'player-1',
+    visibilityState,
+  });
+}
+
 describe('buildGameplayTokens under fog', () => {
   /** Woods hide the target, three hexes away, from the attacker. */
   function hiddenTarget(fogView?: IGameState['fogView']) {
@@ -157,22 +145,7 @@ describe('buildGameplayTokens under fog', () => {
     let grid = createMinimalGrid(4);
     grid = setHexTerrain(grid, { q: 1, r: 0 }, TerrainType.HeavyWoods);
     grid = setHexTerrain(grid, { q: 2, r: 0 }, TerrainType.LightWoods);
-    const { session, visibilityState } = makeSession(currentState, grid);
-    return buildGameplayTokens({
-      currentState,
-      config: session.config,
-      session,
-      unitInfoLookup: {
-        attacker: { name: 'Attacker', side: GameSide.Player },
-        target: { name: 'Target', side: GameSide.Opponent },
-      },
-      selectedUnitId: 'attacker',
-      validTargetIds: ['target'],
-      activeTargetId: 'target',
-      playerSide: GameSide.Player,
-      localFogPlayerId: 'player-1',
-      visibilityState,
-    });
+    return attackerViewTokens(currentState, grid);
   }
   const contact = (lastKnown?: IFogContact['lastKnown']) =>
     fogViewOf({ target: { seen: false, lastKnown } });
@@ -204,25 +177,7 @@ describe('buildGameplayTokens under fog', () => {
 
 describe('buildGameplayTokens', () => {
   it('keeps clear-LOS fog targets visible and targetable', () => {
-    const currentState = makeState();
-    const grid = createMinimalGrid(4);
-    const { session, visibilityState } = makeSession(currentState, grid);
-
-    const tokens = buildGameplayTokens({
-      currentState,
-      config: session.config,
-      session,
-      unitInfoLookup: {
-        attacker: { name: 'Attacker', side: GameSide.Player },
-        target: { name: 'Target', side: GameSide.Opponent },
-      },
-      selectedUnitId: 'attacker',
-      validTargetIds: ['target'],
-      activeTargetId: 'target',
-      playerSide: GameSide.Player,
-      localFogPlayerId: 'player-1',
-      visibilityState,
-    });
+    const tokens = attackerViewTokens(makeState(), createMinimalGrid(4));
 
     const target = tokens.find((token) => token.unitId === 'target');
     expect(target).toMatchObject({

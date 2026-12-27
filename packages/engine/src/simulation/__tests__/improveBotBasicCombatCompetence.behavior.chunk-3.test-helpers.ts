@@ -1,86 +1,23 @@
 /**
- * Behavior tests for improve-bot-basic-combat-competence.
- *
- * Covers tasks:
- *   - 1.3 BotPlayer honors overridden safeHeatThreshold
- *   - 2.4 Scoring: assault intact > crippled light; +4 TN < +2 TN
- *   - 3.3 Firing-arc filtering: rear vs front-mounted weapons, torso twist
- *   - 4.4 Weapon ordering: PPC+ML heat pressure drops PPC; LRM min range
- *   - 6.5 Move scoring: LoS bonus, forward-arc bonus
- *   - 7.4 Two-bot skirmish: fixed-seed determinism
- *   - 8.1-8.4 Edge cases (no in-arc weapons, above-threshold single weapon,
- *             all out of range, all destroyed)
+ * Behavior tests for improve-bot-basic-combat-competence: the edge cases
+ * 8.1-8.4 (no in-arc weapons, above-threshold single weapon, all out of range,
+ * all destroyed).
  */
 
 import { describe, it, expect } from '@jest/globals';
 
-import type { IHex, IHexGrid, IMovementCapability } from '@/types/gameplay';
+import type { IMovementCapability } from '@/types/gameplay';
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import {
-  DEFAULT_BEHAVIOR,
-  type IAIUnitState,
-  type IBotBehavior,
-  type IWeapon,
-} from '@/simulation/ai/types';
+import { DEFAULT_BEHAVIOR, type IBotBehavior } from '@/simulation/ai/types';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { Facing, FiringArc, MovementType } from '@/types/gameplay';
+import { Facing, FiringArc } from '@/types/gameplay';
 
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function makeWeapon(overrides: Partial<IWeapon> & { id: string }): IWeapon {
-  return {
-    name: overrides.id,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    ammoPerTon: 0,
-    destroyed: false,
-    ...overrides,
-  };
-}
-
-function makeUnit(
-  overrides: Partial<IAIUnitState> & { unitId: string },
-): IAIUnitState {
-  return {
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    weapons: [],
-    ammo: {},
-    destroyed: false,
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    ...overrides,
-  };
-}
-
-function makeGrid(
-  radius: number,
-  terrainOverrides: Map<string, string> = new Map(),
-): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: terrainOverrides.get(key) ?? 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
+import {
+  makeGrid,
+  makeUnit,
+  makeWeapon,
+} from './botCombatFixtures.test-helpers';
 
 // =============================================================================
 // Task 8.1-8.4 — Edge cases
@@ -197,16 +134,9 @@ describe('Tasks 8.1-8.4 — edge cases', () => {
     const attack = bot.playAttackPhase(attacker, [attacker, deadFoe]);
     expect(attack).toBeNull();
 
-    // Movement phase: with allUnits list but no living enemies, should not
-    // crash even when the ctx is skipped in BotPlayer.
+    // Movement phase: with no living enemies it must not throw.
     const grid = makeGrid(3);
     const capability: IMovementCapability = { walkMP: 2, runMP: 3, jumpMP: 0 };
-    const move = bot.playMovementPhase(attacker, grid, capability, [
-      attacker,
-      deadFoe,
-    ]);
-    // Move MAY be null (if legacy selector picks stationary) or non-null
-    // depending on RNG. Either way, no crash.
-    expect(move === null || typeof move === 'object').toBe(true);
+    bot.playMovementPhase(attacker, grid, capability, [attacker, deadFoe]);
   });
 });

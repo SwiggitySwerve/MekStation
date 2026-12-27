@@ -10,12 +10,9 @@ import type {
   ICombatOutcome,
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
-import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
@@ -43,6 +40,10 @@ import {
   createPostBattleProcessor,
   type ICampaignWithBattleState,
 } from '../postBattleProcessor';
+import {
+  battleReportRow,
+  newRosterEntry,
+} from './postBattleFixtures.test-helpers';
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
@@ -104,20 +105,6 @@ function delta(
   };
 }
 
-function report(unitId: string, kills: number): IUnitReport {
-  return {
-    unitId,
-    side: GameSide.Player,
-    designation: unitId,
-    damageDealt: 10,
-    damageReceived: 5,
-    kills,
-    heatProblems: 0,
-    physicalAttacks: 0,
-    xpPending: true,
-  };
-}
-
 function outcome(deltas: readonly IUnitCombatDelta[]): ICombatOutcome {
   return {
     version: COMBAT_OUTCOME_VERSION,
@@ -131,13 +118,42 @@ function outcome(deltas: readonly IUnitCombatDelta[]): ICombatOutcome {
       winner: GameSide.Player,
       reason: 'destruction',
       turnCount: 5,
-      units: [report(PLAYER_SESSION_ID, 2)],
+      units: [battleReportRow(PLAYER_SESSION_ID, GameSide.Player, 2, 10, 5)],
       mvpUnitId: null,
       log: [],
     },
     unitDeltas: deltas,
     capturedAt: '3025-06-15T12:00:00Z',
   };
+}
+
+function teamCampaign(unitIds: readonly string[]): ICampaignWithBattleState {
+  return campaignWith({
+    forces: new Map([
+      [
+        'team-force-1',
+        {
+          id: 'team-force-1',
+          name: 'Team One',
+          subForceIds: [],
+          unitIds: [...unitIds],
+        } as never,
+      ],
+    ]),
+  });
+}
+
+function seedRosterUnits(
+  units: readonly {
+    unitId: string;
+    unitRef: string;
+    unitName?: string;
+    pilotId?: string;
+  }[],
+): void {
+  useCampaignRosterStore.setState({
+    units: units.map((unit) => ({ unitName: unit.unitId, ...unit })) as never,
+  });
 }
 
 /** The battle with a log in which the opponent retreats. */
@@ -155,23 +171,8 @@ function withExitLog(battle: ICombatOutcome): ICombatOutcome {
   return { ...battle, report: { ...battle.report, log: [retreat] } };
 }
 
-function rosterEntry(): ICampaignRosterEntry {
-  return {
-    pilotId: PILOT_ID,
-    pilotName: 'Pilot Seven',
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    hireDate: new Date('3025-01-01'),
-    injuries: [],
-  };
-}
+const rosterEntry = () =>
+  newRosterEntry(PILOT_ID, { pilotName: 'Pilot Seven' });
 
 function seedPilot(): void {
   useCampaignRosterStore.setState({
@@ -441,41 +442,14 @@ describe('postBattleProcessor legacy battles without a launch manifest (T1)', ()
   const TEAM_FORCE = 'team-force-1';
   const LEGACY_SCENARIO = `scn-contract-1-3025-06-14-${TEAM_FORCE}`;
 
-  function legacyOutcome(pilotRef?: string): ICombatOutcome {
+  function legacyOutcome(): ICombatOutcome {
     return {
       ...outcome([
-        delta(PLAYER_SESSION_ID, GameSide.Player, {
-          unitRef: 'atlas-as7-d',
-          ...(pilotRef ? { pilotRef } : {}),
-        }),
+        delta(PLAYER_SESSION_ID, GameSide.Player, { unitRef: 'atlas-as7-d' }),
         delta(OPPONENT_SESSION_ID, GameSide.Opponent),
       ]),
       scenarioId: LEGACY_SCENARIO,
     };
-  }
-
-  function teamCampaign(unitIds: readonly string[]): ICampaignWithBattleState {
-    return campaignWith({
-      forces: new Map([
-        [
-          TEAM_FORCE,
-          {
-            id: TEAM_FORCE,
-            name: 'Team One',
-            subForceIds: [],
-            unitIds: [...unitIds],
-          } as never,
-        ],
-      ]),
-    });
-  }
-
-  function seedRosterUnits(
-    units: readonly { unitId: string; unitRef: string; pilotId?: string }[],
-  ): void {
-    useCampaignRosterStore.setState({
-      units: units.map((unit) => ({ ...unit, unitName: unit.unitId })) as never,
-    });
   }
 
   afterEach(() => {
@@ -679,11 +653,9 @@ describe('postBattleProcessor prunes abandoned launch manifests (T1)', () => {
 
 describe('postBattleProcessor legacy force evidence (review round 4)', () => {
   it('flags, and does not write, a no-pilotRef delta whose force still lists a unit removed from the roster', () => {
-    useCampaignRosterStore.setState({
-      units: [
-        { unitId: 'roster-a', unitName: 'Atlas A', unitRef: 'atlas-as7-d' },
-      ] as never,
-    });
+    seedRosterUnits([
+      { unitId: 'roster-a', unitName: 'Atlas A', unitRef: 'atlas-as7-d' },
+    ]);
     const battle: ICombatOutcome = {
       ...outcome([
         delta(PLAYER_SESSION_ID, GameSide.Player, { unitRef: 'atlas-as7-d' }),
@@ -691,20 +663,10 @@ describe('postBattleProcessor legacy force evidence (review round 4)', () => {
       scenarioId: 'scn-contract-1-3025-06-14-team-force-1',
     };
     const result = postBattleProcessor.process(
-      campaignWith({
+      {
+        ...teamCampaign(['roster-a', 'roster-b']),
         pendingBattleOutcomes: [battle],
-        forces: new Map([
-          [
-            'team-force-1',
-            {
-              id: 'team-force-1',
-              name: 'Team One',
-              subForceIds: [],
-              unitIds: ['roster-a', 'roster-b'],
-            } as never,
-          ],
-        ]),
-      }),
+      },
       new Date('3025-06-15T00:00:00Z'),
     );
     const applied = result.campaign as ICampaignWithBattleState;
@@ -722,11 +684,9 @@ describe('postBattleProcessor legacy force evidence (review round 4)', () => {
 
 describe('postBattleProcessor closed legacy rule (review round 5)', () => {
   it('X1 at apply: a pilot delta whose pilot is on no roster unit writes nothing, though one Atlas is left in the force', () => {
-    useCampaignRosterStore.setState({
-      units: [
-        { unitId: 'roster-a', unitName: 'Atlas A', unitRef: 'atlas-as7-d' },
-      ] as never,
-    });
+    seedRosterUnits([
+      { unitId: 'roster-a', unitName: 'Atlas A', unitRef: 'atlas-as7-d' },
+    ]);
     const battle: ICombatOutcome = {
       ...outcome([
         delta(PLAYER_SESSION_ID, GameSide.Player, {
@@ -737,20 +697,10 @@ describe('postBattleProcessor closed legacy rule (review round 5)', () => {
       scenarioId: 'scn-contract-1-3025-06-14-team-force-1',
     };
     const result = postBattleProcessor.process(
-      campaignWith({
+      {
+        ...teamCampaign(['roster-a', 'roster-b']),
         pendingBattleOutcomes: [battle],
-        forces: new Map([
-          [
-            'team-force-1',
-            {
-              id: 'team-force-1',
-              name: 'Team One',
-              subForceIds: [],
-              unitIds: ['roster-a', 'roster-b'],
-            } as never,
-          ],
-        ]),
-      }),
+      },
       new Date('3025-06-15T00:00:00Z'),
     );
     const applied = result.campaign as ICampaignWithBattleState;

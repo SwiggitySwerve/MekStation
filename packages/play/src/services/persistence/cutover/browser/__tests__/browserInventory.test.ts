@@ -20,10 +20,7 @@ import {
   STORES,
 } from '@/services/persistence/IndexedDBService';
 import { createIndexedDbLegacyCombatStateQuarantineStore } from '@/services/persistence/legacyCombatStateQuarantineStore';
-import {
-  getCustomUnitService,
-  resetCustomUnitService,
-} from '@/services/units/CustomUnitService';
+import { resetCustomUnitService } from '@/services/units/CustomUnitService';
 import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 import {
   GameSide,
@@ -220,14 +217,9 @@ async function populate(factory: IDBFactory): Promise<void> {
     writable: true,
   });
   resetIndexedDBService();
-  resetCustomUnitService();
-  await getCustomUnitService().create(
-    design as unknown as Parameters<
-      ReturnType<typeof getCustomUnitService>['create']
-    >[0],
-    DESIGN,
-  );
   const service = getIndexedDBService();
+  await service.initialize();
+  await service.put(STORES.CUSTOM_UNITS, DESIGN, { ...design, id: DESIGN });
   await service.put(STORES.UNIT_METADATA, DESIGN, { tags: ['scout'] });
   await service.put(STORES.CUSTOM_FORMULAS, 'eq-var', {
     equipmentId: 'eq-var',

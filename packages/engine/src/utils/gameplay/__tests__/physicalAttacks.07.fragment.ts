@@ -107,20 +107,19 @@ describe('physicalAttacks', () => {
       });
     });
 
+    const swarmingBrushOff = () =>
+      makeInput({
+        attackType: 'brush-off',
+        arm: 'right',
+        limb: 'rightArm',
+        targetIsSwarming: true,
+        targetIsSwarmingInfantryOnAttacker: true,
+        targetUnitType: 'Infantry',
+        targetDistance: 1,
+      });
+
     it('calculates runtime brush-off to-hit for swarming infantry and rejects normal targets', () => {
-      expect(
-        calculatePhysicalToHit(
-          makeInput({
-            attackType: 'brush-off',
-            arm: 'right',
-            limb: 'rightArm',
-            targetIsSwarming: true,
-            targetIsSwarmingInfantryOnAttacker: true,
-            targetUnitType: 'Infantry',
-            targetDistance: 1,
-          }),
-        ),
-      ).toMatchObject({
+      expect(calculatePhysicalToHit(swarmingBrushOff())).toMatchObject({
         allowed: true,
         baseToHit: 5,
         finalToHit: 9,
@@ -202,15 +201,7 @@ describe('physicalAttacks', () => {
 
     it('resolves runtime brush-off miss as punch-equivalent self-damage', () => {
       const result = resolvePhysicalAttack(
-        makeInput({
-          attackType: 'brush-off',
-          arm: 'right',
-          limb: 'rightArm',
-          targetIsSwarming: true,
-          targetIsSwarmingInfantryOnAttacker: true,
-          targetUnitType: 'Infantry',
-          targetDistance: 1,
-        }),
+        swarmingBrushOff(),
         makeDiceSequence([1, 1, 3]),
       );
 

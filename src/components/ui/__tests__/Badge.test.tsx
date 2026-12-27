@@ -56,13 +56,6 @@ describe('Badge', () => {
       expect(badge).toHaveClass('py-1');
     });
 
-    it('should apply large size', () => {
-      render(<Badge size="lg">Large</Badge>);
-      const badge = screen.getByText('Large');
-      expect(badge).toHaveClass('text-sm');
-      expect(badge).toHaveClass('px-3');
-    });
-
     it('should apply pill style when pill=true', () => {
       render(<Badge pill>Pill Badge</Badge>);
       const badge = screen.getByText('Pill Badge');

@@ -11,28 +11,10 @@ import {
 } from '@/components/units/folders/__tests__/folderServer.test-helpers';
 import ForceRosterPage from '@/pages/gameplay/forces/index';
 import { useForceStore } from '@/stores/useForceStore';
-import { ForceStatus, ForceType } from '@/types/force';
+
+import { force } from './list.test-helpers';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
-
-function force(id: string, name: string, parentId?: string): IForce {
-  return {
-    id,
-    name,
-    parentId,
-    forceType: ForceType.Lance,
-    status: ForceStatus.Active,
-    childIds: [],
-    assignments: [],
-    stats: {
-      totalBV: 0,
-      totalTonnage: 0,
-      assignedPilots: 0,
-      assignedUnits: 0,
-      emptySlots: 4,
-    },
-  } as unknown as IForce;
-}
 
 const FORCES = [
   force('a', 'Red Lance'),

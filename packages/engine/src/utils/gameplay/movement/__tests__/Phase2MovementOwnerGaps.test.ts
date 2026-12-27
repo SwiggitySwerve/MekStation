@@ -1,8 +1,6 @@
 /**
- * Phase 2.1 movement gaps at their owners. Each expectation is the
- * hand-worked rule value; at d5b4184e8 plus the uncommitted Phase 1 tree
- * every case here fails. Keep them failing until the owner is corrected;
- * never change an expectation to match the current result.
+ * Movement pricing at its owners. Each expectation is the hand-worked rule
+ * value; never change one to match the current result.
  *
  * Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
  * (`goalPins.megamek`, config/reference-policy/derivation.json), paths under
@@ -26,27 +24,14 @@ import {
   validateMovement,
   type IHexCoordinate,
   type IHexGrid,
+  N,
+  STRAIGHT_NORTH_4,
+  hillGrid,
 } from './reachable.test-helpers';
 
-const N = (n: number): IHexCoordinate => ({ q: 0, r: n === 0 ? 0 : -n });
-const STRAIGHT_NORTH_4: readonly IHexCoordinate[] = [
-  N(0),
-  N(1),
-  N(2),
-  N(3),
-  N(4),
-];
 const MEK_5_8 = { walkMP: 5, runMP: 8, jumpMP: 0 };
 
-/** Level 1 at N2 and N3, level 0 elsewhere: straight to N4 is 1+2+1+2 = 6 MP. */
-function hillGrid(): IHexGrid {
-  return setHex(setHex(createHexGrid({ radius: 8 }), N(2), '', 1), N(3), '', 1);
-}
-
-describe('GAP a move submitted without a path omits the final turn', () => {
-  // Owner: packages/engine/src/utils/gameplay/movement/commitValidation.ts:207-208 takes the
-  // projection's MP to the destination hex, which excludes the turn to the
-  // declared final facing; only a supplied path replaces it (:228-231).
+describe('a move submitted without a path omits the final turn', () => {
   it('4 hexes then North -> Northwest costs 5 MP with or without a path', () => {
     const input = {
       grid: createHexGrid({ radius: 8 }),
@@ -86,8 +71,8 @@ describe('GAP a move submitted without a path omits the final turn', () => {
   });
 });
 
-describe('GAP up one level and down again is priced above 6 MP', () => {
-  it('projection finds the 6 MP straight path (reachableDestination.ts:86)', () => {
+describe('up one level and down again is priced above 6 MP', () => {
+  it('projection finds the 6 MP straight path', () => {
     const projection = deriveMovementRangeHexForDestination(
       makeUnitAtOrigin(),
       MovementType.Run,
@@ -103,7 +88,7 @@ describe('GAP up one level and down again is priced above 6 MP', () => {
     });
   });
 
-  it('a 6-walk Mek may walk the 6 MP explicit path (commitValidation.ts:118-131 refuses first)', () => {
+  it('a 6-walk Mek may walk the 6 MP explicit path', () => {
     expect(
       validateCommittedMovement({
         grid: hillGrid(),
@@ -117,7 +102,7 @@ describe('GAP up one level and down again is priced above 6 MP', () => {
     ).toMatchObject({ valid: true, mpCost: 6 });
   });
 
-  it('validateMovement, used by both AI paths, accepts it at 6 MP (validation.ts:77-102)', () => {
+  it('validateMovement, used by both AI paths, accepts it at 6 MP', () => {
     expect(
       validateMovement({
         grid: hillGrid(),

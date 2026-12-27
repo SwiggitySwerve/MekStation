@@ -1,14 +1,6 @@
 /**
- * Compile-time + runtime assertions for the replay-library type primitives.
- * Per add-replay-library PR 1 — proves the enum has exactly the five expected
- * variants and the discriminated union narrows correctly on `replaySource`.
- *
- * `link-encounters-to-replays` PR 1 grew the enum from 4 → 5 by adding
- * `ReplaySource.Encounter` so encounter sessions can persist into the
- * Replay Library alongside swarm / quick / pvp / campaign rows. The
- * narrowing tests double as a regression guard: if a future PR adds a
- * sixth variant to `ReplaySource` without updating `IReplayManifestEntry`,
- * the exhaustiveness check below fails compilation immediately.
+ * Runtime check of the `ReplaySource` values, and a check that
+ * `IReplayManifestEntry` narrows on `replaySource`.
  */
 
 import { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
@@ -25,7 +17,6 @@ import type {
 
 describe('ReplaySource enum', () => {
   it('has exactly five variants', () => {
-    // Object.values on a string-valued enum returns the value strings.
     const values = Object.values(ReplaySource).sort();
     expect(values).toEqual(['campaign', 'encounter', 'pvp', 'quick', 'swarm']);
   });

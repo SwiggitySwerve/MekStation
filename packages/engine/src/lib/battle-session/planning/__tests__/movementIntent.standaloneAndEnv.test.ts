@@ -49,6 +49,8 @@ import {
   createUnitStoodEvent,
 } from '@/utils/gameplay/gameEvents';
 
+import { stationaryUnit as makeUnit } from './movementIntent.test-helpers';
+
 const ORIGIN = { q: 0, r: 0 };
 
 function leg(hexCount: number, mpCost = hexCount): ILocomotionLeg {
@@ -64,29 +66,8 @@ function leg(hexCount: number, mpCost = hexCount): ILocomotionLeg {
   };
 }
 
-function makeUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
-    id: 'unit-a',
-    side: GameSide.Player,
-    position: ORIGIN,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    prone: false,
-    hullDown: false,
-    lockState: LockState.Pending,
-    ...overrides,
-  };
-}
+const northThree = () =>
+  appendWaypointReducer(INITIAL_MOVEMENT_INTENT_STATE, leg(3, 3), Facing.North);
 
 function buildSession(params: {
   readonly unit?: IUnitGameState;
@@ -162,11 +143,7 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
       leg(4, 4),
       Facing.North,
     );
-    const threeHexMove = appendWaypointReducer(
-      INITIAL_MOVEMENT_INTENT_STATE,
-      leg(3, 3),
-      Facing.North,
-    );
+    const threeHexMove = northThree();
 
     // High gravity 1.5g scales jumpMP 5 -> 3: 3-hex Jump fits, 4-hex Jump is unaffordable.
     const highGrav = createEnvironmentalConditions({ gravity: 1.5 });
@@ -192,13 +169,7 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
       affordable: false,
     });
     expect(
-      selectBudgetOptions(fourHexMove, {
-        capability: jumperCap,
-        currentHeat: 0,
-        environmentalConditions: highGrav,
-      })
-        .filter((budget) => budget.affordable)
-        .map((b) => b.mode),
+      highGrav4.filter((budget) => budget.affordable).map((b) => b.mode),
     ).toEqual([MovementType.Run]);
 
     // The same gravity via session.config.environmentalConditions fallback.
@@ -266,11 +237,7 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
       turn: 1,
       events: [stoodEvent(1)],
     });
-    const threeHexNorth = appendWaypointReducer(
-      INITIAL_MOVEMENT_INTENT_STATE,
-      leg(3, 3),
-      Facing.North,
-    );
+    const threeHexNorth = northThree();
 
     const budgets = selectBudgetOptions(threeHexNorth, {
       capability: jumperCap,
@@ -293,14 +260,7 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
     expect(budgets.find((b) => b.mode === MovementType.Jump)).toBeUndefined();
 
     expect(
-      selectBudgetOptions(threeHexNorth, {
-        capability: jumperCap,
-        currentHeat: 0,
-        session,
-        unitId: 'unit-a',
-      })
-        .filter((budget) => budget.affordable)
-        .map((b) => b.mode),
+      budgets.filter((budget) => budget.affordable).map((b) => b.mode),
     ).toEqual([MovementType.Run]);
 
     // 5-hex leg (2 + 5 = 7 > Run 6) -> no budget affords the overspent composition.
@@ -357,11 +317,7 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
   });
 
   it('does not treat already-consumed stands (MovementDeclared, MovementLocked, UnitFell, prior turn, or stale flag) as available', () => {
-    const threeHexNorth = appendWaypointReducer(
-      INITIAL_MOVEMENT_INTENT_STATE,
-      leg(3, 3),
-      Facing.North,
-    );
+    const threeHexNorth = northThree();
 
     // 1. Prior-turn UnitStood + stale hasJustStood: true must be ignored because session is authoritative.
     const turn2Session = buildSession({

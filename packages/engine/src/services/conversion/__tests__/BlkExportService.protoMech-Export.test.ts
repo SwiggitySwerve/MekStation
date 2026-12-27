@@ -1,10 +1,3 @@
-/**
- * BLK Export Service Tests
- *
- * Tests for exporting unit state objects to BLK (Building Block) format strings.
- * Covers vehicles, aerospace, battle armor, infantry, and protomechs.
- */
-
 import {
   type BlkExportService,
   getBlkExportService,
@@ -20,8 +13,6 @@ describe('BlkExportService', () => {
     service = getBlkExportService();
   });
 
-  // ============================================================================
-
   describe('ProtoMech Export', () => {
     it('should successfully export a basic protomech', () => {
       const proto = createMockProtoMechState();
@@ -36,7 +27,6 @@ describe('BlkExportService', () => {
       const proto = createMockProtoMechState();
       const result = service.export(proto);
 
-      expect(result.content).toContain('<UnitType>');
       expect(result.content).toContain('<UnitType>\nProtoMek\n</UnitType>');
     });
 

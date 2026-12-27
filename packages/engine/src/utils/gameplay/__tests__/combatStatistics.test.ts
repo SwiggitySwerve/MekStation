@@ -1,7 +1,3 @@
-/**
- * Tests for Combat Statistics Projection Functions
- */
-
 import { type IGameEvent, GameEventType, GamePhase } from '@/types/gameplay';
 
 import {
@@ -12,10 +8,6 @@ import {
   projectUnitPerformance,
   UNATTRIBUTED_DAMAGE_SOURCE,
 } from '../combatStatistics';
-
-// =============================================================================
-// Test Helpers
-// =============================================================================
 
 function createDamageEvent(
   sequence: number,
@@ -66,10 +58,6 @@ function createKillEvent(
   };
 }
 
-// =============================================================================
-// projectDamageMatrix Tests
-// =============================================================================
-
 describe('projectDamageMatrix', () => {
   it('returns empty matrix for empty events array', () => {
     const result = projectDamageMatrix([]);
@@ -90,14 +78,11 @@ describe('projectDamageMatrix', () => {
 
     // unit-a dealt 15 total to unit-b
     expect(result.matrix.get('unit-a')?.get('unit-b')).toBe(15);
-    // unit-b dealt 8 total to unit-a
     expect(result.matrix.get('unit-b')?.get('unit-a')).toBe(8);
 
-    // Total dealt
     expect(result.totalDealt.get('unit-a')).toBe(15);
     expect(result.totalDealt.get('unit-b')).toBe(8);
 
-    // Total received
     expect(result.totalReceived.get('unit-a')).toBe(8);
     expect(result.totalReceived.get('unit-b')).toBe(15);
   });
@@ -110,12 +95,9 @@ describe('projectDamageMatrix', () => {
 
     const result = projectDamageMatrix(events);
 
-    // Self/Environment dealt 10 to unit-a
     expect(result.matrix.get('Self/Environment')?.get('unit-a')).toBe(10);
-    // unit-b dealt 5 to unit-a
     expect(result.matrix.get('unit-b')?.get('unit-a')).toBe(5);
 
-    // Total received by unit-a
     expect(result.totalReceived.get('unit-a')).toBe(15);
   });
 
@@ -127,15 +109,10 @@ describe('projectDamageMatrix', () => {
 
     const result = projectDamageMatrix(events);
 
-    // Only damage event should be counted
     expect(result.matrix.get('unit-a')?.get('unit-b')).toBe(10);
     expect(result.totalDealt.get('unit-a')).toBe(10);
   });
 });
-
-// =============================================================================
-// projectKillCredits Tests
-// =============================================================================
 
 describe('projectKillCredits', () => {
   it('returns empty array for empty events array', () => {
@@ -213,10 +190,6 @@ describe('projectKillCredits', () => {
     expect(result[0].victimId).toBe('unit-b');
   });
 });
-
-// =============================================================================
-// projectUnitPerformance Tests
-// =============================================================================
 
 describe('projectUnitPerformance', () => {
   it('returns zero stats for empty events array', () => {

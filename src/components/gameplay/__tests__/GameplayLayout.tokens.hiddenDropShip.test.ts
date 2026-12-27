@@ -13,19 +13,13 @@
  */
 import type {
   IGameSession,
-  IHex,
   IHexCoordinate,
   IHexGrid,
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import {
-  Facing,
-  GamePhase,
-  GameSide,
-  MovementType,
-  TerrainType,
-} from '@/types/gameplay';
+import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   createMovementDeclaredEvent,
@@ -39,7 +33,6 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
-import { coordToKey, hexesInRange } from '@/utils/gameplay/hexMath';
 import { buildViewerVisibility } from '@/utils/gameplay/viewerVisibility';
 
 import { buildGameplayTokenProjection } from '../GameplayLayout.tokens';
@@ -69,19 +62,6 @@ const LONG_GUN = {
   firedThisTurn: false,
   ranges: { short: 7, medium: 15, long: 22 },
 } satisfies IWeaponStatus;
-
-function clearGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (const coord of hexesInRange({ q: 0, r: 0 }, MAP_RADIUS)) {
-    hexes.set(coordToKey(coord), {
-      coord,
-      occupantId: null,
-      terrain: TerrainType.Clear,
-      elevation: 0,
-    });
-  }
-  return { config: { radius: MAP_RADIUS }, hexes };
-}
 
 function encounter(withShip: boolean): IGameSession {
   const units = [
@@ -169,7 +149,7 @@ function project(session: IGameSession, grid: IHexGrid) {
 }
 
 describe('layout weapon-target marks ignore a hidden grounded DropShip', () => {
-  const grid = clearGrid();
+  const grid = createMinimalGrid(MAP_RADIUS);
 
   it('marks the visible target exactly as if the hidden ship were absent', () => {
     const oracle = project(encounter(false), grid);

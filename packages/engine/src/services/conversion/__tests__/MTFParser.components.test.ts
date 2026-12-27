@@ -1,14 +1,6 @@
 /**
- * MTFParser.components Tests
- *
- * Tier 1 invariant tests for the engine / heat-sink / armor block parsers.
- * These functions read raw MTF lines and produce structured component data;
- * the round-trip pipeline relies on them to extract values that downstream
- * BV calculations and validators consume.
- *
- * Tests assert the literal contract: numeric ratings, type tokens, and the
- * front/rear vs simple-number armor allocation shape (front/rear pairs only
- * for the three torso locations).
+ * Armor allocation is a front/rear pair only for the three torso locations and
+ * a plain number elsewhere.
  */
 
 import {
@@ -19,28 +11,14 @@ import {
 
 describe('MTFParser.components', () => {
   describe('parseEngine()', () => {
-    it('extracts rating and type from a standard engine line', () => {
-      const lines = ['engine:300 Fusion Engine'];
-      expect(parseEngine(lines)).toEqual({
-        rating: 300,
-        type: 'Fusion Engine',
-      });
-    });
-
-    it('handles XL engines', () => {
-      const lines = ['engine:280 XL Fusion Engine'];
-      expect(parseEngine(lines)).toEqual({
-        rating: 280,
-        type: 'XL Fusion Engine',
-      });
-    });
-
-    it('handles Clan XL engines with parenthetical', () => {
-      const lines = ['engine:300 XL Fusion Engine (Clan)'];
-      expect(parseEngine(lines)).toEqual({
-        rating: 300,
-        type: 'XL Fusion Engine (Clan)',
-      });
+    it.each([
+      ['engine:300 Fusion Engine', 300, 'Fusion Engine'],
+      ['engine:280 XL Fusion Engine', 280, 'XL Fusion Engine'],
+      ['engine:300 XL Fusion Engine (Clan)', 300, 'XL Fusion Engine (Clan)'],
+      // Whitespace around the type token is trimmed.
+      ['engine:255   Light Fusion Engine', 255, 'Light Fusion Engine'],
+    ])('reads %s', (line, rating, type) => {
+      expect(parseEngine([line])).toEqual({ rating, type });
     });
 
     it('refuses a missing engine line (MtfFile.java:399)', () => {
@@ -55,14 +33,6 @@ describe('MTFParser.components', () => {
       expect(() => parseEngine(lines)).toThrow(
         'line 1 "engine:Fusion Engine": engine rating must be a whole number followed by a space and the engine type',
       );
-    });
-
-    it('trims whitespace around type token', () => {
-      const lines = ['engine:255   Light Fusion Engine'];
-      expect(parseEngine(lines)).toEqual({
-        rating: 255,
-        type: 'Light Fusion Engine',
-      });
     });
   });
 

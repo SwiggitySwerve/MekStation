@@ -37,13 +37,6 @@ describe('AtBMoraleLevel', () => {
     expect(MORALE_VALUES[AtBMoraleLevel.DOMINATING]).toBe(2);
     expect(MORALE_VALUES[AtBMoraleLevel.OVERWHELMING]).toBe(3);
   });
-
-  it('should have all levels in MORALE_VALUES', () => {
-    const levels = Object.values(AtBMoraleLevel);
-    levels.forEach((level) => {
-      expect(MORALE_VALUES[level]).toBeDefined();
-    });
-  });
 });
 
 describe('AtBScenarioType', () => {

@@ -5,6 +5,15 @@
  */
 import { getEquipmentEntry } from '../equipmentBVResolver';
 
+function itResolvesEachName(cases: ReadonlyArray<readonly [string, string[]]>) {
+  it.each(cases.flatMap(([id, names]) => names.map((name) => [name, id])))(
+    '%s resolves to %s',
+    (name, id) => {
+      expect(getEquipmentEntry(name)?.id).toBe(id);
+    },
+  );
+}
+
 describe('native equipment names follow their Java identity', () => {
   it.each([
     // weapons/battleArmor/innerSphere/ISBAMGHeavy.java:55
@@ -21,9 +30,6 @@ describe('native equipment names follow their Java identity', () => {
 
   it('keeps names outside the routes on their existing records', () => {
     expect(getEquipmentEntry('SRM 4')?.id).toBe('srm-4');
-    expect(getEquipmentEntry('Clan SRM 4 (OS)')?.id).not.toBe(
-      'issrm4os-registry',
-    );
   });
 });
 
@@ -82,12 +88,7 @@ describe('IS BattleArmor LRM/SRM names follow their Java identity (follow-up 92)
     // weapons/battleArmor/innerSphere/srm/ISBASRM5OS.java
     ['isbasrm5os-registry', ['IS BA SRM5 OS', 'ISBASRM5OS']],
   ];
-  it.each(cases.flatMap(([id, names]) => names.map((name) => [name, id])))(
-    '%s resolves to %s',
-    (name, id) => {
-      expect(getEquipmentEntry(name)?.id).toBe(id);
-    },
-  );
+  itResolvesEachName(cases);
 });
 
 describe('IS torpedo names follow their Java identity (follow-up 92)', () => {
@@ -121,12 +122,7 @@ describe('IS torpedo names follow their Java identity (follow-up 92)', () => {
     // weapons/srms/innerSphere/torpedo/oneShot/ISSRT6IOS.java
     ['issrt6ios-registry', ['SRT 6 (I-OS)']],
   ];
-  it.each(cases.flatMap(([id, names]) => names.map((name) => [name, id])))(
-    '%s resolves to %s',
-    (name, id) => {
-      expect(getEquipmentEntry(name)?.id).toBe(id);
-    },
-  );
+  itResolvesEachName(cases);
 
   // Java's CLAN lookup owns a different item for these names (follow-up 93).
   it.each([
@@ -171,12 +167,7 @@ describe('MRM names follow their Java identity (follow-up 92)', () => {
     // weapons/unofficial/innerSphere/mrm/oneShot/ISMRM5OS.java
     ['mrm-5-os-registry', ['MRM 5 (OS)']],
   ];
-  it.each(cases.flatMap(([id, names]) => names.map((name) => [name, id])))(
-    '%s resolves to %s',
-    (name, id) => {
-      expect(getEquipmentEntry(name)?.id).toBe(id);
-    },
-  );
+  itResolvesEachName(cases);
 
   // Exact catalog ids win: mrm-1..5 are the MRM ammo records, although Java's
   // weapon lookup names MRM-1..5 match them case-insensitively.
@@ -193,12 +184,7 @@ describe('Narc one-shot names follow their Java identity (follow-up 92)', () => 
     // weapons/other/innerSphere/ISNarcOS.java
     ['isnarcbeacon-os-registry', ['Narc (OS)']],
   ];
-  it.each(cases.flatMap(([id, names]) => names.map((name) => [name, id])))(
-    '%s resolves to %s',
-    (name, id) => {
-      expect(getEquipmentEntry(name)?.id).toBe(id);
-    },
-  );
+  itResolvesEachName(cases);
 
   // Left for follow-up 93 (tech-aware routing): Java's CLAN lookup owns a
   // different item, or an MTF pairs the name with such a display name.
@@ -255,12 +241,7 @@ describe('One-shot launchers and one-off names follow their Java identity (follo
     // weapons/c3/ISC3RemoteSensorLauncher.java
     ['isc3remotesensorlauncher-registry', ['ISC3RemoteSensorLauncher']],
   ];
-  it.each(cases.flatMap(([id, names]) => names.map((name) => [name, id])))(
-    '%s resolves to %s',
-    (name, id) => {
-      expect(getEquipmentEntry(name)?.id).toBe(id);
-    },
-  );
+  itResolvesEachName(cases);
 
   // InfantrySupportMGLightWeapon.java:64-66 registers this as its internal name;
   // CLBAMGLight.java:56-57 only displays it.

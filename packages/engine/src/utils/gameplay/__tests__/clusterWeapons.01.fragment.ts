@@ -1,9 +1,3 @@
-/**
- * Cluster Weapons Tests
- *
- * Tests for BattleTech cluster hit table and cluster damage resolution.
- */
-
 import {
   CLUSTER_HIT_TABLE,
   CLUSTER_SIZES,
@@ -11,10 +5,6 @@ import {
   CLUSTER_WEAPON_SIZES,
   getClusterSizeForWeapon,
 } from '../clusterWeapons';
-
-// =============================================================================
-// Cluster Hit Table Tests
-// =============================================================================
 
 describe('CLUSTER_HIT_TABLE', () => {
   it('should have entries for all valid 2d6 rolls (2-12)', () => {
@@ -48,10 +38,6 @@ describe('CLUSTER_SIZES', () => {
   });
 });
 
-// =============================================================================
-// Cluster Size Lookup Tests
-// =============================================================================
-
 describe('getNearestClusterSize', () => {
   it('should return the tabulated 21-30 and 40 columns exactly', () => {
     expect(getNearestClusterSize(25)).toBe(25);
@@ -66,10 +52,6 @@ describe('getNearestClusterSize', () => {
     expect(getNearestClusterSize(100)).toBe(20);
   });
 });
-
-// =============================================================================
-// Cluster Weapon Definitions Tests
-// =============================================================================
 
 describe('CLUSTER_WEAPON_SIZES', () => {
   it('should have correct LRM sizes', () => {
@@ -100,7 +82,6 @@ describe('getClusterSizeForWeapon', () => {
   });
 
   it('should be case-insensitive', () => {
-    expect(getClusterSizeForWeapon('LRM-10')).toBe(10);
     expect(getClusterSizeForWeapon('LRM-10')).toBe(10);
   });
 

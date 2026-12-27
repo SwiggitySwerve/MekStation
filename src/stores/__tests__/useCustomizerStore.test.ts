@@ -66,21 +66,6 @@ describe('useCustomizerStore', () => {
       expect(result.current.autoModeSettings.autoCompact).toBe(false);
       expect(result.current.autoModeSettings.autoSort).toBe(false);
     });
-
-    it('should enable autoCompact when autoSort is enabled', () => {
-      const { result } = renderHook(() => useCustomizerStore());
-
-      expect(result.current.autoModeSettings.autoCompact).toBe(false);
-      expect(result.current.autoModeSettings.autoSort).toBe(false);
-
-      act(() => {
-        result.current.toggleAutoSort();
-      });
-
-      // Sort implies compact
-      expect(result.current.autoModeSettings.autoSort).toBe(true);
-      expect(result.current.autoModeSettings.autoCompact).toBe(true);
-    });
   });
 
   describe('Reset Settings', () => {

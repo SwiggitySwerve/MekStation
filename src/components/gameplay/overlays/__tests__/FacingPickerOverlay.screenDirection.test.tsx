@@ -27,27 +27,17 @@ import { FacingPickerOverlay } from '@/components/gameplay/overlays/FacingPicker
 import { Facing } from '@/types/gameplay';
 import { hexNeighbors } from '@/utils/gameplay/hexMath';
 
+import {
+  ALL_FACINGS,
+  angleGap,
+  bearing,
+  LABELS,
+  pressed,
+} from './facingPicker.test-helpers';
+
 const DESKTOP = { desktop: true } as unknown as React.ContextType<
   typeof BattleSurface
 >;
-
-const ALL_FACINGS = [
-  Facing.North,
-  Facing.Northeast,
-  Facing.Southeast,
-  Facing.South,
-  Facing.Southwest,
-  Facing.Northwest,
-] as const;
-
-const LABELS: Record<Facing, string> = {
-  [Facing.North]: 'N',
-  [Facing.Northeast]: 'NE',
-  [Facing.Southeast]: 'SE',
-  [Facing.South]: 'S',
-  [Facing.Southwest]: 'SW',
-  [Facing.Northwest]: 'NW',
-};
 
 const ROTATIONS = [0, 1, 2, 3, 4, 5] as const;
 const HEX: IHexCoordinate = { q: 2, r: -1 };
@@ -57,16 +47,6 @@ function projectionFor(
   rotationStep: MapIsometricRotationStep,
 ): ITabletopProjection {
   return createTabletopProjection(BOARD, new Map(), rotationStep);
-}
-
-/** Degrees clockwise from screen up, in [0, 360). */
-function bearing(dx: number, dy: number): number {
-  return ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
-}
-
-function angleGap(a: number, b: number): number {
-  const d = Math.abs(a - b) % 360;
-  return Math.min(d, 360 - d);
 }
 
 /** Where the facing's neighbour hex lands on screen, seen from HEX. */
@@ -91,13 +71,6 @@ function arrowRotation(button: HTMLElement): number {
   const match = /rotate\((-?[\d.]+)deg\)/.exec(arrow?.style.transform ?? '');
   if (!match) throw new Error('facing arrow has no rotation');
   return Number(match[1]);
-}
-
-function pressed(): Facing[] {
-  return ALL_FACINGS.filter(
-    (f) =>
-      screen.getByTestId(`facing-${f}`).getAttribute('aria-pressed') === 'true',
-  );
 }
 
 function nearestButton(target: number): HTMLElement {

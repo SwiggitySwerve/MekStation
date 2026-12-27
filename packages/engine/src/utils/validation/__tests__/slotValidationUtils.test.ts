@@ -4,10 +4,7 @@
 
 import type { IEquipmentSlotAllocation } from '@/types/equipment/MountedEquipment';
 
-import {
-  MechLocation,
-  LOCATION_SLOT_COUNTS,
-} from '@/types/construction/CriticalSlotAllocation';
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { buildSlotsByLocation } from '@/utils/validation/slotValidationUtils';
 
@@ -39,21 +36,13 @@ describe('Slot Validation Utilities', () => {
       );
     });
 
-    it('should use correct max slots from LOCATION_SLOT_COUNTS', () => {
+    it('should use the rule slot count of each location', () => {
       const result = buildSlotsByLocation([], MechConfiguration.BIPED);
 
-      expect(result[MechLocation.HEAD]?.max).toBe(
-        LOCATION_SLOT_COUNTS[MechLocation.HEAD],
-      );
-      expect(result[MechLocation.CENTER_TORSO]?.max).toBe(
-        LOCATION_SLOT_COUNTS[MechLocation.CENTER_TORSO],
-      );
-      expect(result[MechLocation.LEFT_ARM]?.max).toBe(
-        LOCATION_SLOT_COUNTS[MechLocation.LEFT_ARM],
-      );
-      expect(result[MechLocation.LEFT_LEG]?.max).toBe(
-        LOCATION_SLOT_COUNTS[MechLocation.LEFT_LEG],
-      );
+      expect(result[MechLocation.HEAD]?.max).toBe(6);
+      expect(result[MechLocation.CENTER_TORSO]?.max).toBe(12);
+      expect(result[MechLocation.LEFT_ARM]?.max).toBe(12);
+      expect(result[MechLocation.LEFT_LEG]?.max).toBe(6);
     });
 
     it('should count equipment slots correctly', () => {

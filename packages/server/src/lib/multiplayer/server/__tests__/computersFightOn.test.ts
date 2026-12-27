@@ -2,7 +2,6 @@
  * One person against several computers: the battle needs nobody else, and once
  * the person is out of it the server plays it to its end.
  */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import {
   GameEventType,
   GameSide,

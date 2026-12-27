@@ -1,12 +1,6 @@
 /**
- * C7 PR3: a heat-shutdown PSR queued in the runner's Heat phase is rolled, not
- * dropped.
- *
- * MegaMek 48fcb2f64 resolves the shutdown PSR in the phase it is queued; the
- * interactive path rolls it in the End phase (gameSessionHeat.effects.ts +
- * resolvePendingPSRs). The runner queued it in `runHeatPhase`, but its turn
- * loop had no PSR phase after Heat, so the next `resetTurnState` cleared the
- * queue unrolled and no `PSRResolved` was ever emitted.
+ * A heat-shutdown PSR queued in the runner's Heat phase is rolled before the
+ * next turn: MegaMek 48fcb2f64 resolves it in the phase that queues it.
  *
  * `runHeatPhase` is wrapped to force a shutdown-level heat so the loop-level
  * behaviour is observable without a heat-engineered scenario.

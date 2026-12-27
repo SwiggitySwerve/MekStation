@@ -186,26 +186,27 @@ describe('canonical catalog admission with custom combat refs', () => {
   });
 
   it('refuses a mixed launch before later work when a custom row is not in the authority catalog', () => {
+    const selectedUnits = [
+      {
+        unitId: 'u-canonical',
+        unitName: 'Atlas',
+        unitRef: CANONICAL_ID,
+        unitSource: 'canonical',
+      },
+      {
+        unitId: 'u-custom',
+        unitName: 'Custom Atlas',
+        unitRef: CUSTOM_ID,
+        unitSource: 'custom',
+      },
+    ];
     const denied = admitCampaignLaunch({
       snapshot: {
         campaignId: 'c1',
         catalog: readyCanonicalCatalog([CANONICAL_ID]),
       },
       expected: { campaignId: 'c1' },
-      selectedUnits: [
-        {
-          unitId: 'u-canonical',
-          unitName: 'Atlas',
-          unitRef: CANONICAL_ID,
-          unitSource: 'canonical',
-        },
-        {
-          unitId: 'u-custom',
-          unitName: 'Custom Atlas',
-          unitRef: CUSTOM_ID,
-          unitSource: 'custom',
-        },
-      ],
+      selectedUnits,
     });
     expect(denied).toMatchObject({
       admitted: false,
@@ -215,20 +216,7 @@ describe('canonical catalog admission with custom combat refs', () => {
     const admitted = admitCampaignLaunch({
       snapshot: { campaignId: 'c1', catalog: readyCatalog },
       expected: { campaignId: 'c1' },
-      selectedUnits: [
-        {
-          unitId: 'u-canonical',
-          unitName: 'Atlas',
-          unitRef: CANONICAL_ID,
-          unitSource: 'canonical',
-        },
-        {
-          unitId: 'u-custom',
-          unitName: 'Custom Atlas',
-          unitRef: CUSTOM_ID,
-          unitSource: 'custom',
-        },
-      ],
+      selectedUnits,
     });
     expect(admitted).toEqual({ admitted: true });
   });

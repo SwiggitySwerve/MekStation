@@ -2,7 +2,6 @@ import { GameEventType, GamePhase } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { hydrateGameSessionFromEvents } from '../gameSessionCore';
-import { replayToSequence } from '../gameSessionReplay';
 import { applyEvent } from '../gameState';
 import {
   getWeakLegsCriticalLocations,
@@ -19,6 +18,7 @@ import {
   weakLegsDice,
   weakLegsManifest,
 } from './quirkModifiers.weakLegs.fixtures';
+import { replayForms } from './replayForms.test-helpers';
 
 // MegaMek48fcb2f64 TWGameManager.java:12869-12872,17207-17217.
 describe('native Weak Legs physical critical checks', () => {
@@ -113,20 +113,10 @@ describe('native Weak Legs physical critical checks', () => {
   it('retains actual Firebee source metadata and critical damage through serialized replay', () => {
     expect(sourceWeakLegsQuirks).toContain('weak_legs');
     const c = weakLegsCase({ quirks: sourceWeakLegsQuirks });
-    const last = c.session.events.at(-1);
-    if (!last) throw new Error('Expected GameCreated-backed log');
-    const serialized = hydrateGameSessionFromEvents(
-      c.session.id,
-      JSON.parse(JSON.stringify(c.session.events)),
-    );
-    for (const session of [
+    for (const session of replayForms(
       c.session,
-      serialized,
-      {
-        ...c.session,
-        currentState: replayToSequence(c.session, last.sequence),
-      },
-    ]) {
+      'Expected GameCreated-backed log',
+    )) {
       const resolved = sessionWeakLegsEffects({ ...c, session });
       const replayed = hydrateGameSessionFromEvents(
         resolved.id,
@@ -166,20 +156,10 @@ describe('native Weak Legs physical critical checks', () => {
         isQuad,
         quirks: sourceWeakLegsQuirks,
       });
-      const last = c.session.events.at(-1);
-      if (!last) throw new Error('Expected GameCreated-backed log');
-      const hydrated = hydrateGameSessionFromEvents(
-        c.session.id,
-        JSON.parse(JSON.stringify(c.session.events)),
-      );
-      for (const session of [
+      for (const session of replayForms(
         c.session,
-        hydrated,
-        {
-          ...c.session,
-          currentState: replayToSequence(c.session, last.sequence),
-        },
-      ]) {
+        'Expected GameCreated-backed log',
+      )) {
         const candidate = { ...c, session };
         const resolved = sessionWeakLegsEffects(candidate);
         const runner = runnerWeakLegsEffects(candidate);

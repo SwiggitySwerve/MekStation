@@ -19,8 +19,6 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
   _branchCreationSeamForTests,
@@ -41,14 +39,18 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { type IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
+import { type IIntent } from '@/types/multiplayer/Protocol';
 
 import { DurableMatchStore } from '../DurableMatchStore';
+import { matchStreamRef } from '../history/GmCombatRewindPreview';
 import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
+import {
+  envelope,
+  errorOf,
+  meta,
+} from './ServerMatchHostBranchAdmission.test-helpers';
 
 const AT = '2026-09-15T00:00:00.000Z';
 const CANDIDATE = 'candidate-1';
@@ -57,10 +59,6 @@ let dir = '';
 let matchDbPath = '';
 let db: Database.Database;
 let store: DurableMatchStore;
-
-function streamOf(matchId: string) {
-  return { streamType: 'match' as const, streamId: matchId };
-}
 
 function openCampaign(): void {
   getSQLiteService({ path: path.join(dir, 'mekstation.db') }).initialize();
@@ -74,36 +72,6 @@ function openStore(): DurableMatchStore {
   });
 }
 
-function meta(matchId: string): IMatchMeta {
-  const now = new Date().toISOString();
-  return {
-    matchId,
-    hostPlayerId: 'pid_host',
-    playerIds: ['pid_host', 'pid_opp'],
-    sideAssignments: [
-      { playerId: 'pid_host', side: 'player' },
-      { playerId: 'pid_opp', side: 'opponent' },
-    ],
-    status: 'active',
-    createdAt: now,
-    updatedAt: now,
-    config: { mapRadius: 4, turnLimit: 5 },
-    layout: '1v1',
-    seats: defaultSeats('1v1').map((seat) =>
-      seat.slotId === 'alpha-1' || seat.slotId === 'bravo-1'
-        ? {
-            ...seat,
-            occupant: {
-              playerId: seat.slotId === 'alpha-1' ? 'pid_host' : 'pid_opp',
-              displayName: seat.slotId === 'alpha-1' ? 'Host' : 'Opp',
-            },
-            ready: true,
-          }
-        : seat,
-    ),
-  };
-}
-
 /** Build a host over the current store; the match row may already exist. */
 async function openHost(matchId: string): Promise<ServerMatchHost> {
   return createPersistedHost(() =>
@@ -114,7 +82,7 @@ async function openHost(matchId: string): Promise<ServerMatchHost> {
       grid: createMinimalGrid(4),
       playerUnits: [],
       opponentUnits: [],
-      gameUnits: [] as readonly IGameUnit[],
+      gameUnits: [],
     }),
   );
 }
@@ -137,29 +105,13 @@ async function makeSeededMatch(matchId: string): Promise<{
   const opening = (await store.getEvents(matchId)).length;
   expect(opening).toBeGreaterThan(0);
   expect(journalCount(matchId)).toBe(opening);
-  const head = store.readEffectiveHead(streamOf(matchId));
+  const head = store.readEffectiveHead(matchStreamRef(matchId));
   expect(head).not.toBeNull();
   return { host, head: head! };
 }
 
-function envelope(
-  matchId: string,
-  playerId: string,
-  intent: IIntent['intent'],
-  intentId: string,
-): IIntent {
-  return { kind: 'Intent', matchId, ts: nowIso(), playerId, intent, intentId };
-}
-
 function advance(matchId: string, intentId: string, playerId = 'pid_opp') {
   return envelope(matchId, playerId, { kind: 'AdvancePhase' }, intentId);
-}
-
-function errorOf(
-  frames: readonly { kind: string; code?: string }[],
-  code: string,
-) {
-  return frames.find((frame) => frame.kind === 'Error' && frame.code === code);
 }
 
 function journalCount(matchId: string): number {
@@ -181,7 +133,7 @@ function journalCount(matchId: string): number {
  * hand-built is the head being moved: the mirror installed it.
  */
 function activateReplacement(matchId: string, genesisBranchId: string): void {
-  const stream = streamOf(matchId);
+  const stream = matchStreamRef(matchId);
   const branches = new SQLiteEventHistoryBranchStore(
     db,
     _branchCreationSeamForTests(),
@@ -279,7 +231,7 @@ describe('live branch admission against a mirror-installed journal head', () => 
     // consult runs first and is where the throw surfaces, the branch
     // consult's guard is the backstop. This row fails only if both go.
     new SQLiteEventHistoryBranchStore(db).transitionBranchStatus(
-      streamOf(matchId),
+      matchStreamRef(matchId),
       head.branchId,
       'superseded',
     );
@@ -386,7 +338,7 @@ describe('live branch admission against a mirror-installed journal head', () => 
       { recovered: true, rollbackReader: { kind: 'legacy-compatible' } },
     );
 
-    expect(store.readEffectiveHead(streamOf(matchId))?.branchId).toBe(
+    expect(store.readEffectiveHead(matchStreamRef(matchId))?.branchId).toBe(
       CANDIDATE,
     );
     const before = (await store.getEvents(matchId)).length;
@@ -415,7 +367,9 @@ describe('the shipped cutover mode', () => {
 
     const frames = await host.handleIntent(advance(matchId, 'shipped-1'));
 
-    expect(store.readEffectiveHead(streamOf(matchId))?.branchId).toBeDefined();
+    expect(
+      store.readEffectiveHead(matchStreamRef(matchId))?.branchId,
+    ).toBeDefined();
     expect(journalCount(matchId)).toBeGreaterThan(0);
     expect(errorOf(frames, 'STALE_BRANCH')).toBeUndefined();
     expect(errorOf(frames, 'MATCH_QUARANTINED')).toBeUndefined();
@@ -430,7 +384,7 @@ describe('the shipped cutover mode', () => {
 
     const frames = await host.handleIntent(advance(matchId, 'off-1'));
 
-    expect(store.readEffectiveHead(streamOf(matchId))).toBeNull();
+    expect(store.readEffectiveHead(matchStreamRef(matchId))).toBeNull();
     expect(journalCount(matchId)).toBe(0);
     expect(errorOf(frames, 'STALE_BRANCH')).toBeUndefined();
     expect(errorOf(frames, 'MATCH_QUARANTINED')).toBeUndefined();

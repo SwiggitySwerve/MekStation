@@ -2,7 +2,8 @@
  * Identity Service Tests
  *
  * Tests for cryptographic identity management including keypair generation,
- * friend codes, encryption, and signing.
+ * friend codes and encryption. VaultIdentityFlow.test.ts covers the identity
+ * lifecycle and signing.
  */
 
 import {
@@ -194,100 +195,9 @@ describe('Cryptographic Operations', () => {
       expect(keyPair.privateKey).toBeInstanceOf(Uint8Array);
       expect(keyPair.publicKey.length).toBe(32); // Ed25519 public key is 32 bytes
     });
-
-    it('should generate unique keypairs', async () => {
-      const { generateKeyPair } =
-        await import('@/services/vault/IdentityService');
-      const keyPair1 = await generateKeyPair();
-      const keyPair2 = await generateKeyPair();
-
-      expect(toBase64(keyPair1.publicKey)).not.toBe(
-        toBase64(keyPair2.publicKey),
-      );
-    });
   });
 
-  describe('signData / verifySignature', () => {
-    it('should sign and verify data', async () => {
-      const { generateKeyPair, signData, verifySignature } =
-        await import('@/services/vault/IdentityService');
-
-      const keyPair = await generateKeyPair();
-      const message = new TextEncoder().encode('Hello, World!');
-
-      const signature = await signData(message, keyPair.privateKey);
-      const isValid = await verifySignature(
-        message,
-        signature,
-        keyPair.publicKey,
-      );
-
-      expect(isValid).toBe(true);
-    });
-
-    it('should reject tampered data', async () => {
-      const { generateKeyPair, signData, verifySignature } =
-        await import('@/services/vault/IdentityService');
-
-      const keyPair = await generateKeyPair();
-      const message = new TextEncoder().encode('Hello, World!');
-      const tampered = new TextEncoder().encode('Hello, World?');
-
-      const signature = await signData(message, keyPair.privateKey);
-      const isValid = await verifySignature(
-        tampered,
-        signature,
-        keyPair.publicKey,
-      );
-
-      expect(isValid).toBe(false);
-    });
-
-    it('should reject signature from different key', async () => {
-      const { generateKeyPair, signData, verifySignature } =
-        await import('@/services/vault/IdentityService');
-
-      const keyPair1 = await generateKeyPair();
-      const keyPair2 = await generateKeyPair();
-      const message = new TextEncoder().encode('Hello, World!');
-
-      const signature = await signData(message, keyPair1.privateKey);
-      const isValid = await verifySignature(
-        message,
-        signature,
-        keyPair2.publicKey,
-      );
-
-      expect(isValid).toBe(false);
-    });
-  });
-
-  describe('encryptWithPassword / decryptWithPassword', () => {
-    it('should encrypt and decrypt data', async () => {
-      const { encryptWithPassword, decryptWithPassword } =
-        await import('@/services/vault/IdentityService');
-
-      const data = new TextEncoder().encode('Secret message');
-      const password = 'testpassword123';
-
-      const encrypted = await encryptWithPassword(data, password);
-      const decrypted = await decryptWithPassword(encrypted, password);
-
-      expect(new TextDecoder().decode(decrypted)).toBe('Secret message');
-    });
-
-    it('should fail with wrong password', async () => {
-      const { encryptWithPassword, decryptWithPassword } =
-        await import('@/services/vault/IdentityService');
-
-      const data = new TextEncoder().encode('Secret message');
-      const encrypted = await encryptWithPassword(data, 'correctpassword');
-
-      await expect(
-        decryptWithPassword(encrypted, 'wrongpassword'),
-      ).rejects.toThrow();
-    });
-
+  describe('encryptWithPassword', () => {
     it('should produce different ciphertext each time', async () => {
       const { encryptWithPassword } =
         await import('@/services/vault/IdentityService');
@@ -300,69 +210,6 @@ describe('Cryptographic Operations', () => {
 
       // Different IV/salt means different ciphertext
       expect(encrypted1.ciphertext).not.toBe(encrypted2.ciphertext);
-    });
-  });
-
-  describe('createIdentity', () => {
-    it('should create a complete identity', async () => {
-      const { createIdentity } =
-        await import('@/services/vault/IdentityService');
-
-      const stored = await createIdentity('TestUser', 'password123');
-
-      expect(stored.id).toBeDefined();
-      expect(stored.displayName).toBe('TestUser');
-      expect(stored.publicKey).toBeDefined();
-      expect(stored.encryptedPrivateKey).toBeDefined();
-      expect(stored.friendCode).toMatch(
-        /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/,
-      );
-      expect(stored.createdAt).toBeDefined();
-    });
-  });
-
-  describe('unlockIdentity', () => {
-    it('should unlock with correct password', async () => {
-      const { createIdentity, unlockIdentity } =
-        await import('@/services/vault/IdentityService');
-
-      const stored = await createIdentity('TestUser', 'password123');
-      const identity = await unlockIdentity(stored, 'password123');
-
-      expect(identity.displayName).toBe('TestUser');
-      expect(identity.privateKey).toBeDefined();
-      expect(identity.publicKey).toBe(stored.publicKey);
-    });
-
-    it('should fail with wrong password', async () => {
-      const { createIdentity, unlockIdentity } =
-        await import('@/services/vault/IdentityService');
-
-      const stored = await createIdentity('TestUser', 'password123');
-
-      await expect(unlockIdentity(stored, 'wrongpassword')).rejects.toThrow();
-    });
-  });
-
-  describe('signMessage / verifyMessage', () => {
-    it('should sign and verify string messages', async () => {
-      const {
-        createIdentity,
-        unlockIdentity,
-        signMessage,
-        verifyMessage,
-        getPublicIdentity,
-      } = await import('@/services/vault/IdentityService');
-
-      const stored = await createIdentity('TestUser', 'password123');
-      const identity = await unlockIdentity(stored, 'password123');
-      const publicIdentity = getPublicIdentity(identity);
-
-      const message = 'This is a test message';
-      const signature = await signMessage(message, identity);
-      const isValid = await verifyMessage(message, signature, publicIdentity);
-
-      expect(isValid).toBe(true);
     });
   });
 });

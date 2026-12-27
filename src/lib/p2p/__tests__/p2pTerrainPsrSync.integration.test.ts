@@ -15,8 +15,6 @@ import {
   GameSide,
   PSRTrigger,
   type IGameEvent,
-  type IGameSession,
-  type IGameUnit,
   type IPSRTriggeredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -36,51 +34,25 @@ import {
   createGameSessionChannel,
 } from '../gameSessionChannel';
 import { linkPeers } from './linkedDocs.test-helpers';
+import {
+  compareSessionsConverged,
+  FIXED_TIMESTAMP,
+  fixtureConfig,
+  fixtureSideOwners,
+  fixtureUnits,
+  GUEST_PEER,
+  HOST_PEER,
+} from './sessionSync.test-helpers';
 
-const FIXED_TIMESTAMP = '2026-04-30T00:00:00.000Z';
-const HOST_PEER = 'host-peer';
-const GUEST_PEER = 'guest-peer';
-
-const UNITS: readonly IGameUnit[] = [
-  {
-    id: 'host-0',
-    name: 'Wasp',
-    side: GameSide.Player,
-    unitRef: 'wsp-1a',
-    pilotRef: 'p-host',
-    gunnery: 4,
-    piloting: 5,
-  },
-  {
-    id: 'guest-0',
-    name: 'Cicada',
-    side: GameSide.Opponent,
-    unitRef: 'cda-2a',
-    pilotRef: 'p-guest',
-    gunnery: 4,
-    piloting: 5,
-  },
-];
-const CONFIG = {
-  mapRadius: 8,
-  turnLimit: 30,
-  victoryConditions: ['destroy_all'],
-  optionalRules: [],
-};
+const UNITS = fixtureUnits();
+const CONFIG = fixtureConfig();
 const OPTIONS = {
   id: 'match-terrain-psr',
   createdAt: FIXED_TIMESTAMP,
   hostPeerId: HOST_PEER,
   guestPeerId: GUEST_PEER,
-  sideOwners: { [GameSide.Player]: HOST_PEER, [GameSide.Opponent]: GUEST_PEER },
+  sideOwners: fixtureSideOwners(),
 };
-
-function expectConverged(host: IGameSession, guest: IGameSession): void {
-  expect(JSON.stringify(guest.currentState)).toBe(
-    JSON.stringify(host.currentState),
-  );
-  expect(guest.events.slice(1)).toEqual(host.events.slice(1));
-}
 
 describe('P2P sync of interactive terrain PSRs', () => {
   let hostDoc: Y.Doc;
@@ -188,7 +160,7 @@ describe('P2P sync of interactive terrain PSRs', () => {
     );
 
     // Live guest mirror converges with the host, PSR rolled once.
-    expectConverged(hostSession, guestSession);
+    compareSessionsConverged(hostSession, guestSession);
     expect(guestSession.currentState.units['guest-0'].pendingPSRs).toEqual([]);
 
     // Reconnect: a fresh mirror rebuilt from the replay stream converges too,
@@ -202,6 +174,6 @@ describe('P2P sync of interactive terrain PSRs', () => {
     applyReplayStreamEvents([...envelopes].reverse(), (event) => {
       rebuilt = appendEvent(rebuilt, event);
     });
-    expectConverged(hostSession, rebuilt);
+    compareSessionsConverged(hostSession, rebuilt);
   });
 });

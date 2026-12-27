@@ -1,10 +1,3 @@
-/**
- * Aerospace / conventional-fighter family adapter — unit tests.
- *
- * Covers `selectAerospaceTemplate` (both keys) and `bindAerospace`
- * (`PipCounts` for the 4 arcs).
- */
-
 import type {
   IAerospaceRecordSheetData,
   IRecordSheetHeader,

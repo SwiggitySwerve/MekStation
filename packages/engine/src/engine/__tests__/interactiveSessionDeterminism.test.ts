@@ -1,58 +1,14 @@
 /**
- * `add-sp-combat-determinism` task 3.1 — fresh-session determinism proof
- * for design D6 (same-seed invariant, no golden traces) and D7 (MaxTech
- * heat-scale coverage extension).
+ * `add-sp-combat-determinism` task 3.1 — two fresh sessions of the same seed
+ * and inputs must record deep-equal normalized event streams (design D6).
+ * No golden sequences are asserted, only run-to-run equality.
  *
- * D6's contract: two engines built from the SAME seed and IDENTICAL unit
- * inputs, driven through identical `advancePhase` loops to completion,
- * MUST produce deep-equal **normalized** event streams (wall-clock
- * timestamps and generated ids stripped — R3 — everything else,
- * including every roll-bearing payload, stays in scope). A same-seed
- * divergence is the R4 detector firing: some resolver still reaches
- * `Math.random` instead of the injected roller. No golden sequences are
- * asserted anywhere in this file (design D6) — only run-to-run equality.
- *
- * D7's coverage extension: a default-rules-only proof cannot see a leak
- * in code the optional MaxTech heat-scale rule gates off (the
- * `maxTechCriticalLocationRoller` draw only reaches
- * `resolveMaxTechHeatCriticalDamage`'s dice reads when
- * `hasMaxTechHeatScaleRule` is true), so this suite runs the same-seed
- * pair TWICE — once with default rules, once with
- * `optionalRules: ['maxtech-heat-scale']`.
- *
- * Verified-not-inferred finding that shaped the second fixture: the bot
- * AI's own heat-budget management (`AttackAI.applyHeatBudget`,
- * `behaviorVariants.ts`'s `safeHeatThreshold` — 13 default, 18 even for
- * the `aggressive` tier) actively trims a unit's fire list so
- * `currentHeat + movementHeat + firedWeaponHeat` never exceeds the
- * threshold. That self-limiting behavior caps achievable combat heat
- * around ~13–18 under bot-vs-bot play regardless of weapon loadout —
- * nowhere near the MaxTech heat-scale thresholds (pilot-damage avoid
- * roll at heat 32+, `constants/heat.ts`'s
- * `getMaxTechPilotHeatDamageAvoidTN`; critical-location roll at heat
- * 36+, `getMaxTechHeatCriticalDamageAvoidTN`). Reaching those thresholds
- * through weapon fire alone is therefore not just unlikely but
- * structurally blocked by the AI's own logic (which this change's
- * non-goals forbid touching).
- *
- * The heat-variant fixture works around that WITHOUT touching any
- * production/AI code: every hex is tagged `'fire'` terrain
- * (`TerrainType.Fire`, `heatEffect: 5` — see
- * `TerrainProperties.ts`), and both units carry `heatSinks: 0`. Per
- * `gameSessionHeat.sources.ts`'s `collectHeatSourceTotals`,
- * `heatFromEnvironment` is added UNCONDITIONALLY every Heat phase — it
- * is not part of the AI's fire-list heat budget and is not reduced by
- * heat sinks the unit doesn't have — so heat climbs ~5/turn regardless
- * of what the bot chooses to fire, reliably crossing both MaxTech
- * thresholds inside the fixture's turn limit. `TerrainType.Fire`'s
- * other properties (`movementCostModifier` all-zero, no to-hit
- * modifiers, `blocksLOS: false`, `requiresPSR: false`) are otherwise
- * inert, so this is a clean heat-only fixture, not a combat-mechanics
- * change in disguise. A sanity assertion below confirms the heat-crit
- * dice path genuinely fired in this fixture (not vacuous coverage).
+ * D7: the optional MaxTech heat-scale rule gates dice the default rules never
+ * roll, so the pair also runs with it. The bot trims its fire to a heat budget,
+ * so that fixture heats the units another way: every hex is fire terrain, whose
+ * 5 heat a turn counts whatever the bot fires, and the units have no heat
+ * sinks. Its heat-critical assertion keeps the coverage from being vacuous.
  */
-
-import type { IWeapon } from '@/simulation/ai/types';
 
 import {
   GameEventType,
@@ -70,10 +26,11 @@ import {
 } from '@/types/gameplay/HexGridInterfaces';
 
 import type { InteractiveSession } from '../InteractiveSession';
-import type { IAdaptedUnit } from '../types';
+import type { IAdaptedUnit, IGameEngineConfig } from '../types';
 
 import { GameEngine } from '../GameEngine';
 import { createMinimalGrid } from '../GameEngine.helpers';
+import { makeUnmountedLaser } from './attackSessionFixtures';
 
 const DEFAULT_MAP_RADIUS = 6;
 const DEFAULT_TURN_LIMIT = 8;
@@ -88,26 +45,7 @@ const HEAT_SAFETY_BOUND = 120;
 const DEFAULT_SEED = 704511;
 const HEAT_SEED = 552019;
 
-function makeWeapon(id: string): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-  };
-}
-
-function makeAdaptedUnit(
-  id: string,
-  side: GameSide,
-  overrides: Partial<IAdaptedUnit> = {},
-): IAdaptedUnit {
+function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   return {
     id,
     side,
@@ -143,11 +81,10 @@ function makeAdaptedUnit(
     pilotConscious: true,
     destroyed: false,
     lockState: LockState.Pending,
-    weapons: [makeWeapon(`${id}-medium-laser`)],
+    weapons: [makeUnmountedLaser(`${id}-medium-laser`)],
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
-    ...overrides,
   };
 }
 
@@ -178,14 +115,6 @@ function makeGameUnits(
   ];
 }
 
-/**
- * Every hex tagged `'fire'` terrain (`TerrainType.Fire` — `heatEffect:
- * 5`, otherwise inert: zero movement-cost modifiers, zero to-hit
- * modifiers, `blocksLOS: false`, `requiresPSR: false`). Test-only fixture
- * technique (no production/AI code touched) that gives the
- * maxtech-heat-scale variant a reliable, AI-budget-independent heat
- * source — see the file-level doc comment for why this is necessary.
- */
 function createFireGrid(radius: number): IHexGrid {
   const base = createMinimalGrid(radius);
   const hexes = new Map<string, IHex>();
@@ -224,16 +153,10 @@ function driveSpectatorSessionToCompletion(
 /**
  * Strip the non-deterministic generated-id / wall-clock event fields
  * before comparison (R3): `id` (uuidv4, per-run random), `timestamp`
- * (wall-clock), and `gameId` (uuidv4, `createGameSession` —
- * `gameSessionCore.ts:103` — stamps a fresh random session id on every
- * event unless `options.id` is supplied, which `createInteractiveSession`
- * never does; this fixture drives TWO independently-created sessions per
- * pair, so `gameId` legitimately differs between them even though
- * gameplay content is identical). Every other field — sequence, turn,
- * phase, type, actorId, visibility, side, and every roll-bearing payload
- * — stays in scope, matching R3's "generated-id fields ONLY" scope; this
- * is a peer of the already-stripped event `id`, not a new category.
- * Two independent sessions differ in it.
+ * (wall-clock), and `gameId`: the two launches compared here pass no
+ * session id, so their generated ids differ. Every other field — sequence,
+ * turn, phase, type, actorId, visibility, side, and every roll-bearing
+ * payload — stays in scope.
  */
 function normalizeEventsForComparison(
   events: readonly IGameEvent[],
@@ -256,88 +179,66 @@ function countHeatCriticalHits(normalizedEvents: readonly unknown[]): number {
   ).length;
 }
 
+/**
+ * Run two engines of one config to the end, each on its own session and units:
+ * both must finish and record the same normalized stream, which is returned.
+ */
+function expectSameRuns(
+  config: IGameEngineConfig,
+  safetyBound: number,
+  overrides: Partial<IGameUnit> = {},
+): readonly unknown[] {
+  const engineA = new GameEngine(config);
+  const engineB = new GameEngine(config);
+  const launch = (engine: GameEngine) =>
+    engine.createInteractiveSession(
+      [makeAdaptedUnit('player-1', GameSide.Player)],
+      [makeAdaptedUnit('opponent-1', GameSide.Opponent)],
+      makeGameUnits(overrides),
+    );
+  const sessionA = launch(engineA);
+  const sessionB = launch(engineB);
+
+  driveSpectatorSessionToCompletion(sessionA, safetyBound);
+  driveSpectatorSessionToCompletion(sessionB, safetyBound);
+
+  expect(sessionA.isGameOver()).toBe(true);
+  expect(sessionB.isGameOver()).toBe(true);
+
+  const normA = normalizeEventsForComparison(sessionA.getSession().events);
+  const normB = normalizeEventsForComparison(sessionB.getSession().events);
+
+  // No golden values (design D6) — run-to-run equality only.
+  expect(normA.length).toBeGreaterThan(0);
+  expect(normA).toEqual(normB);
+  return normA;
+}
+
 describe('InteractiveSession fresh-session determinism (add-sp-combat-determinism D6/D7, task 3.1)', () => {
   it('same seed, default rules: two fresh spectator sessions produce identical normalized event streams', () => {
-    const grid = createMinimalGrid(DEFAULT_MAP_RADIUS);
-    const engineA = new GameEngine({
-      seed: DEFAULT_SEED,
-      mapRadius: DEFAULT_MAP_RADIUS,
-      turnLimit: DEFAULT_TURN_LIMIT,
-      grid,
-    });
-    const engineB = new GameEngine({
-      seed: DEFAULT_SEED,
-      mapRadius: DEFAULT_MAP_RADIUS,
-      turnLimit: DEFAULT_TURN_LIMIT,
-      grid,
-    });
-
-    const sessionA = engineA.createInteractiveSession(
-      [makeAdaptedUnit('player-1', GameSide.Player)],
-      [makeAdaptedUnit('opponent-1', GameSide.Opponent)],
-      makeGameUnits(),
+    expectSameRuns(
+      {
+        seed: DEFAULT_SEED,
+        mapRadius: DEFAULT_MAP_RADIUS,
+        turnLimit: DEFAULT_TURN_LIMIT,
+        grid: createMinimalGrid(DEFAULT_MAP_RADIUS),
+      },
+      DEFAULT_SAFETY_BOUND,
     );
-    const sessionB = engineB.createInteractiveSession(
-      [makeAdaptedUnit('player-1', GameSide.Player)],
-      [makeAdaptedUnit('opponent-1', GameSide.Opponent)],
-      makeGameUnits(),
-    );
-
-    driveSpectatorSessionToCompletion(sessionA, DEFAULT_SAFETY_BOUND);
-    driveSpectatorSessionToCompletion(sessionB, DEFAULT_SAFETY_BOUND);
-
-    expect(sessionA.isGameOver()).toBe(true);
-    expect(sessionB.isGameOver()).toBe(true);
-
-    const normA = normalizeEventsForComparison(sessionA.getSession().events);
-    const normB = normalizeEventsForComparison(sessionB.getSession().events);
-
-    // No golden values (design D6) — run-to-run equality only.
-    expect(normA.length).toBeGreaterThan(0);
-    expect(normA).toEqual(normB);
   });
 
   it('same seed, maxtech-heat-scale rule: two fresh spectator sessions produce identical normalized event streams, including the heat-crit dice path', () => {
-    const grid = createFireGrid(HEAT_MAP_RADIUS);
-    const heatSinkOverride: Partial<IGameUnit> = { heatSinks: 0 };
-    const engineA = new GameEngine({
-      seed: HEAT_SEED,
-      mapRadius: HEAT_MAP_RADIUS,
-      turnLimit: HEAT_TURN_LIMIT,
-      grid,
-      optionalRules: ['maxtech-heat-scale'],
-    });
-    const engineB = new GameEngine({
-      seed: HEAT_SEED,
-      mapRadius: HEAT_MAP_RADIUS,
-      turnLimit: HEAT_TURN_LIMIT,
-      grid,
-      optionalRules: ['maxtech-heat-scale'],
-    });
-
-    const sessionA = engineA.createInteractiveSession(
-      [makeAdaptedUnit('player-1', GameSide.Player)],
-      [makeAdaptedUnit('opponent-1', GameSide.Opponent)],
-      makeGameUnits(heatSinkOverride),
+    const normA = expectSameRuns(
+      {
+        seed: HEAT_SEED,
+        mapRadius: HEAT_MAP_RADIUS,
+        turnLimit: HEAT_TURN_LIMIT,
+        grid: createFireGrid(HEAT_MAP_RADIUS),
+        optionalRules: ['maxtech-heat-scale'],
+      },
+      HEAT_SAFETY_BOUND,
+      { heatSinks: 0 },
     );
-    const sessionB = engineB.createInteractiveSession(
-      [makeAdaptedUnit('player-1', GameSide.Player)],
-      [makeAdaptedUnit('opponent-1', GameSide.Opponent)],
-      makeGameUnits(heatSinkOverride),
-    );
-
-    driveSpectatorSessionToCompletion(sessionA, HEAT_SAFETY_BOUND);
-    driveSpectatorSessionToCompletion(sessionB, HEAT_SAFETY_BOUND);
-
-    expect(sessionA.isGameOver()).toBe(true);
-    expect(sessionB.isGameOver()).toBe(true);
-
-    const normA = normalizeEventsForComparison(sessionA.getSession().events);
-    const normB = normalizeEventsForComparison(sessionB.getSession().events);
-
-    // No golden values (design D6) — run-to-run equality only.
-    expect(normA.length).toBeGreaterThan(0);
-    expect(normA).toEqual(normB);
 
     // Coverage sanity (not vacuous): the fire-terrain fixture must have
     // actually pushed heat past the MaxTech critical-location threshold

@@ -130,7 +130,6 @@ describe('computeSerializedMechBV', () => {
 
       const bv = computeSerializedMechBV(unit);
       expect(Number.isNaN(bv)).toBe(true);
-      expect(bv).not.toBe(0);
     });
 
     it('returns NaN (not 0) on unknown equipment token in criticalSlots', () => {

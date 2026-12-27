@@ -1,7 +1,6 @@
 /**
  * Coverage, geometry-preservation, hardpoint-stamping, and location-loss
  * controls for section-tagged procedural miniatures.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

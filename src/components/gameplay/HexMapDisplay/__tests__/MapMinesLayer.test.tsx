@@ -1,4 +1,4 @@
-/** Only a field that went off reaches the map; the rest stays unknown. */
+/** The map draws live fields that are open or that the viewer's side found. */
 import { render, screen } from '@testing-library/react';
 
 import { GameSide, type IGameState } from '@/types/gameplay';

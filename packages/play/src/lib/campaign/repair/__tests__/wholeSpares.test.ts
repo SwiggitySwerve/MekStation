@@ -16,26 +16,14 @@ import { consumeRequiredParts, hasRequiredParts } from '../../partsInventory';
 import { soloWorkshopOrders } from '../../recovery/soloWorkshop';
 import { partsNeeded } from '../partsNeeded';
 import { buildTicketsFromUnitState } from '../repairQueueBuilder';
+import { fiftyTonMek } from './mekDesign.test-helpers';
 
-const design = {
-  engine: { type: 'FUSION', rating: 200 },
-  tonnage: 50,
-  techBase: 'INNER_SPHERE',
-  unitType: 'BattleMech',
-  structure: { type: 'STANDARD' },
-  gyro: { type: 'STANDARD' },
-  cockpit: 'STANDARD',
-  movement: { walk: 4, jump: 0 },
-  armor: { type: 'STANDARD', allocation: {} },
-  criticalSlots: {},
-  equipment: [],
-};
 const maxState = {
   unitId: 'u1',
   maxArmorPerLocation: {},
   maxStructurePerLocation: { center_torso: 16, left_arm: 8 },
   maxAmmoPerBin: {},
-  newPrice: unitNewPrice(design)!,
+  newPrice: unitNewPrice(fiftyTonMek)!,
 };
 const GYRO = 'Standard Gyro (2 Tons)';
 const ARM = 'Left Arm Frame (50 Tons, Standard)';
@@ -92,7 +80,7 @@ const STEALTH = 'Stealth Armor Points';
 
 it('uses armor points of the unit’s own type first, if there are enough', () => {
   const stealthy = unitNewPrice({
-    ...design,
+    ...fiftyTonMek,
     armor: { type: 'STEALTH', allocation: {} },
   })!;
   const hit = { ...damaged(8), currentArmorPerLocation: { left_arm: 4 } };
@@ -208,7 +196,7 @@ it('keeps a needed spare off the sale list and fits it in the workshop', () => {
   const [service] = soloWorkshopOrders(
     campaign,
     [{ unitId: 'u1', unitName: 'Test' } as IRosterUnitProjection],
-    new Map([['u1', design]]),
+    new Map([['u1', fiftyTonMek]]),
   );
   expect(service).toMatchObject({
     cost: 0,

@@ -14,7 +14,6 @@ import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 import type {
   IGmCampaignProjectedEffect,
   IGmTimeCascadeProjectedEffect,
-  IInterventionConflict,
 } from '@/types/interventions';
 
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -31,6 +30,73 @@ import { previewCorrection, withCharge } from './gmLedger.test-support';
 
 function fixedNow(): string {
   return '3025-01-01T00:00:00.000Z';
+}
+
+/** A saved funds correction and time jump of the campaign `campaignId`. */
+function savedEffects(campaignId: string) {
+  return {
+    gmInterventionEvents: [
+      {
+        type: 'gm.campaign.funds_transaction_corrected',
+        domain: 'economy',
+        family: 'funds-transaction',
+        interventionId: 'gm-ledger-merchant-reversal',
+        transactionId: 'gm-ledger-merchant-reversal',
+        changedStateRefs: [`campaign:${campaignId}:finances`],
+        publicSummary: 'Merchant charge corrected by +2,500 C-bills.',
+        before: {
+          balanceCents: 100_000_000,
+          transactionIds: [],
+        },
+        after: {
+          balanceCents: 99_750_000,
+          transaction: {
+            id: 'gm-ledger-merchant-reversal',
+            type: TransactionType.PartPurchase,
+            amountCents: 250_000,
+            date: '3025-01-03T00:00:00.000Z',
+            description: 'GM merchant charge reversal',
+          },
+        },
+      } satisfies IGmCampaignProjectedEffect,
+    ],
+    timeCascadeEvents: [
+      {
+        type: 'gm.campaign.time_cascade_applied',
+        domain: 'time',
+        family: 'time-advance',
+        interventionId: 'gm-ledger-time-cascade',
+        days: 2,
+        before: {
+          currentDate: '3025-01-03T00:00:00.000Z',
+          updatedAt: '3025-01-03T00:00:00.000Z',
+          currentSystemId: 'terra',
+        },
+        after: {
+          currentDate: '3025-01-05T00:00:00.000Z',
+          updatedAt: '3025-01-05T00:00:00.000Z',
+          currentSystemId: 'terra',
+        },
+        afterCampaign: {
+          ...createCampaign('GM Ledger Saved Effects', 'mercenary', {
+            startingFunds: 1_000_000,
+          }),
+          id: campaignId,
+          currentDate: new Date('3025-01-05T00:00:00.000Z'),
+          updatedAt: '3025-01-05T00:00:00.000Z',
+          currentSystemId: 'terra',
+        },
+        daySummaries: [],
+        generatedEvents: [],
+        changedStateRefs: [
+          `campaign:${campaignId}:currentDate`,
+          `campaign:${campaignId}:repairQueue`,
+        ],
+        externalEffects: [],
+        publicSummary: 'Campaign time corrected by 2 days.',
+      } satisfies IGmTimeCascadeProjectedEffect,
+    ],
+  };
 }
 
 describe('GmCampaignInterventionControlPlane', () => {
@@ -52,67 +118,7 @@ describe('GmCampaignInterventionControlPlane', () => {
       id: 'campaign-gm-reload',
       currentDate: new Date('3025-01-03T00:00:00.000Z'),
       updatedAt: '3025-01-03T00:00:00.000Z',
-      gmInterventionEvents: [
-        {
-          type: 'gm.campaign.funds_transaction_corrected',
-          domain: 'economy',
-          family: 'funds-transaction',
-          interventionId: 'gm-ledger-merchant-reversal',
-          transactionId: 'gm-ledger-merchant-reversal',
-          changedStateRefs: ['campaign:campaign-gm-reload:finances'],
-          publicSummary: 'Merchant charge corrected by +2,500 C-bills.',
-          before: {
-            balanceCents: 100_000_000,
-            transactionIds: [],
-          },
-          after: {
-            balanceCents: 99_750_000,
-            transaction: {
-              id: 'gm-ledger-merchant-reversal',
-              type: TransactionType.PartPurchase,
-              amountCents: 250_000,
-              date: '3025-01-03T00:00:00.000Z',
-              description: 'GM merchant charge reversal',
-            },
-          },
-        } satisfies IGmCampaignProjectedEffect,
-      ],
-      timeCascadeEvents: [
-        {
-          type: 'gm.campaign.time_cascade_applied',
-          domain: 'time',
-          family: 'time-advance',
-          interventionId: 'gm-ledger-time-cascade',
-          days: 2,
-          before: {
-            currentDate: '3025-01-03T00:00:00.000Z',
-            updatedAt: '3025-01-03T00:00:00.000Z',
-            currentSystemId: 'terra',
-          },
-          after: {
-            currentDate: '3025-01-05T00:00:00.000Z',
-            updatedAt: '3025-01-05T00:00:00.000Z',
-            currentSystemId: 'terra',
-          },
-          afterCampaign: {
-            ...createCampaign('GM Ledger Reload Test', 'mercenary', {
-              startingFunds: 1_000_000,
-            }),
-            id: 'campaign-gm-reload',
-            currentDate: new Date('3025-01-05T00:00:00.000Z'),
-            updatedAt: '3025-01-05T00:00:00.000Z',
-            currentSystemId: 'terra',
-          },
-          daySummaries: [],
-          generatedEvents: [],
-          changedStateRefs: [
-            'campaign:campaign-gm-reload:currentDate',
-            'campaign:campaign-gm-reload:repairQueue',
-          ],
-          externalEffects: [],
-          publicSummary: 'Campaign time corrected by 2 days.',
-        } satisfies IGmTimeCascadeProjectedEffect,
-      ],
+      ...savedEffects('campaign-gm-reload'),
     };
 
     render(
@@ -853,67 +859,7 @@ describe('GmCampaignPlayerLedgerView', () => {
       }),
       id: 'campaign-gm-guest',
       updatedAt: '3025-01-03T00:00:00.000Z',
-      gmInterventionEvents: [
-        {
-          type: 'gm.campaign.funds_transaction_corrected',
-          domain: 'economy',
-          family: 'funds-transaction',
-          interventionId: 'gm-ledger-merchant-reversal',
-          transactionId: 'gm-ledger-merchant-reversal',
-          changedStateRefs: ['campaign:campaign-gm-guest:finances'],
-          publicSummary: 'Merchant charge corrected by +2,500 C-bills.',
-          before: {
-            balanceCents: 100_000_000,
-            transactionIds: [],
-          },
-          after: {
-            balanceCents: 99_750_000,
-            transaction: {
-              id: 'gm-ledger-merchant-reversal',
-              type: TransactionType.PartPurchase,
-              amountCents: 250_000,
-              date: '3025-01-03T00:00:00.000Z',
-              description: 'GM merchant charge reversal',
-            },
-          },
-        } satisfies IGmCampaignProjectedEffect,
-      ],
-      timeCascadeEvents: [
-        {
-          type: 'gm.campaign.time_cascade_applied',
-          domain: 'time',
-          family: 'time-advance',
-          interventionId: 'gm-ledger-time-cascade',
-          days: 2,
-          before: {
-            currentDate: '3025-01-03T00:00:00.000Z',
-            updatedAt: '3025-01-03T00:00:00.000Z',
-            currentSystemId: 'terra',
-          },
-          after: {
-            currentDate: '3025-01-05T00:00:00.000Z',
-            updatedAt: '3025-01-05T00:00:00.000Z',
-            currentSystemId: 'terra',
-          },
-          afterCampaign: {
-            ...createCampaign('GM Ledger Guest Mirror Test', 'mercenary', {
-              startingFunds: 1_000_000,
-            }),
-            id: 'campaign-gm-guest',
-            currentDate: new Date('3025-01-05T00:00:00.000Z'),
-            updatedAt: '3025-01-05T00:00:00.000Z',
-            currentSystemId: 'terra',
-          },
-          daySummaries: [],
-          generatedEvents: [],
-          changedStateRefs: [
-            'campaign:campaign-gm-guest:currentDate',
-            'campaign:campaign-gm-guest:repairQueue',
-          ],
-          externalEffects: [],
-          publicSummary: 'Campaign time corrected by 2 days.',
-        } satisfies IGmTimeCascadeProjectedEffect,
-      ],
+      ...savedEffects('campaign-gm-guest'),
     };
 
     render(<GmCampaignPlayerLedgerView campaign={campaign} />);

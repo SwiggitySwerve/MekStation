@@ -46,6 +46,7 @@ import {
   sendOrder,
   type IOrderingPlayer,
 } from './helpers/gmTwoPlayerOrders';
+import { unitIdOnSide } from './helpers/gmTwoPlayerRewind';
 import { battleAdvance } from './helpers/sharedBattle';
 
 const HOST_PASSWORD = 'CombatPack1Host123!';
@@ -116,27 +117,6 @@ function readStore(matchId: string): IStoreSnapshot {
   } finally {
     reader.close();
   }
-}
-
-/** WHAT: token id on an absolute side. WHY: host force is `player`, guest is `opponent`. */
-async function unitIdOnSide(
-  page: Page,
-  side: 'player' | 'opponent',
-): Promise<string> {
-  const tokens = page.locator('[data-testid^="unit-token-"]');
-  await expect
-    .poll(() => tokens.count(), { timeout: 30_000 })
-    .toBeGreaterThan(0);
-  const total = await tokens.count();
-  for (let index = 0; index < total; index += 1) {
-    const token = tokens.nth(index);
-    const label = (await token.getAttribute('aria-label')) ?? '';
-    if (!label.includes(`side ${side}`)) continue;
-    const testId = (await token.getAttribute('data-testid')) ?? '';
-    if (testId.startsWith('unit-token-'))
-      return testId.slice('unit-token-'.length);
-  }
-  throw new Error(`No rendered token on side ${side}`);
 }
 
 function player(
@@ -226,7 +206,6 @@ function hasReceipt(matchId: string, commandId: string): boolean {
 
 /** WHAT: 1v1 with both sockets tapped. WHY: inject and observe must share the product sockets. */
 async function launchTappedMatch(
-  browser: Browser,
   request: APIRequestContext,
   hostPage: Page,
   guestPage: Page,
@@ -236,7 +215,6 @@ async function launchTappedMatch(
   await hostTap.install();
   await guestTap.install();
   const opened = await launchOneVersusOne({
-    browser,
     request,
     hostPage,
     guestPage,
@@ -272,12 +250,7 @@ async function withMatch(
   const guestPage = await openContextPage(browser);
   let identityIds: readonly string[] = [];
   try {
-    const opened = await launchTappedMatch(
-      browser,
-      request,
-      hostPage,
-      guestPage,
-    );
+    const opened = await launchTappedMatch(request, hostPage, guestPage);
     identityIds = opened.identityIds;
     await body(opened.launched);
   } finally {

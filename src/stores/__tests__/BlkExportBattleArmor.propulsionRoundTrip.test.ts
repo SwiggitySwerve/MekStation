@@ -22,7 +22,10 @@ import { createUMUBADocument } from '@/services/units/handlers/__tests__/BattleA
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
+import {
+  createBattleArmorStore,
+  type BattleArmorStore,
+} from '@/stores/useBattleArmorStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -179,103 +182,92 @@ describe('Battle Armor BLK propulsion export & reload round-trip', () => {
     expect(second.reopenedStore.getState().bvBreakdown?.final).toBe(liveBV);
   });
 
-  it('round-trips Achileus across JUMP, VTOL, FOOT, and UMU 0 with exact mass, BV, and motive equipment', async () => {
-    // 1. JUMP 3 (unedited Achileus -> 705 kg)
-    const jumpStore = loadCatalogStore(
-      'Achileus Light Battle Armor (WoB)(Sqd4).json',
-    );
-    const jumpBlk = exportBlkOrThrow(jumpStore.getState());
-    expect(jumpBlk).toContain('<motion_type>\nJump\n</motion_type>');
-    expect(jumpBlk).toContain('<jumpingMP>\n3\n</jumpingMP>');
-    expect(jumpBlk).toContain(
-      '<slotless_equipment>\nBAJumpJet\n</slotless_equipment>',
-    );
-    const jumpReload = await reloadViaBlk(jumpBlk);
-    expect(jumpReload.reopenedState.motionType).toBe(SquadMotionType.JUMP);
-    expect(jumpReload.reopenedState.jumpMP).toBe(3);
-    expect(jumpReload.reopenedState.umuMP).toBe(0);
-    expect(jumpReload.reopenedState.weightPerTrooper).toBe(705);
-    expect(
-      jumpReload.reopenedState.equipment.filter((m) => m.name === 'BAJumpJet'),
-    ).toHaveLength(1);
-    expect(jumpReload.reopenedStore.getState().bvBreakdown?.final).toBe(
-      jumpStore.getState().bvBreakdown?.final,
-    );
+  it.each<{
+    mode: string;
+    edit: (state: BattleArmorStore) => void;
+    motion: SquadMotionType;
+    tag: string;
+    jumpMP: number;
+    weight: number;
+    mount?: string;
+  }>([
+    {
+      mode: 'JUMP 3',
+      edit: () => undefined,
+      motion: SquadMotionType.JUMP,
+      tag: 'Jump',
+      jumpMP: 3,
+      weight: 705,
+      mount: 'BAJumpJet',
+    },
+    {
+      mode: 'VTOL 2',
+      edit: (state) => {
+        state.setMotionType(SquadMotionType.VTOL);
+        state.setJumpMP(2);
+      },
+      motion: SquadMotionType.VTOL,
+      tag: 'VTOL',
+      jumpMP: 2,
+      weight: 710,
+      mount: 'BAVTOL',
+    },
+    {
+      mode: 'FOOT',
+      edit: (state) => state.setMotionType(SquadMotionType.FOOT),
+      motion: SquadMotionType.FOOT,
+      tag: 'Leg',
+      jumpMP: 0,
+      weight: 630,
+    },
+    {
+      mode: 'UMU 0',
+      edit: (state) => {
+        state.setMotionType(SquadMotionType.UMU);
+        state.setUmuMP(0);
+      },
+      motion: SquadMotionType.UMU,
+      tag: 'UMU',
+      jumpMP: 0,
+      weight: 630,
+    },
+  ])(
+    'round-trips Achileus on $mode with exact mass, BV, and motive equipment',
+    async ({ edit, motion, tag, jumpMP, weight, mount }) => {
+      const store = loadCatalogStore(
+        'Achileus Light Battle Armor (WoB)(Sqd4).json',
+      );
+      edit(store.getState());
+      const blk = exportBlkOrThrow(store.getState());
+      expect(blk).toContain(`<motion_type>\n${tag}\n</motion_type>`);
+      expect(blk).not.toContain('<umump>');
+      if (jumpMP) expect(blk).toContain(`<jumpingMP>\n${jumpMP}\n</jumpingMP>`);
+      else expect(blk).not.toContain('<jumpingMP>');
+      if (mount)
+        expect(blk).toContain(
+          `<slotless_equipment>\n${mount}\n</slotless_equipment>`,
+        );
+      else expect(blk).not.toContain('<slotless_equipment>');
+      if (mount !== 'BAJumpJet') expect(blk).not.toContain('BAJumpJet');
 
-    // 2. VTOL 2 (630 + 2*40 = 710 kg)
-    const vtolStore = loadCatalogStore(
-      'Achileus Light Battle Armor (WoB)(Sqd4).json',
-    );
-    vtolStore.getState().setMotionType(SquadMotionType.VTOL);
-    vtolStore.getState().setJumpMP(2);
-    const vtolBlk = exportBlkOrThrow(vtolStore.getState());
-    expect(vtolBlk).toContain('<motion_type>\nVTOL\n</motion_type>');
-    expect(vtolBlk).toContain('<jumpingMP>\n2\n</jumpingMP>');
-    expect(vtolBlk).not.toContain('<umump>');
-    expect(vtolBlk).toContain(
-      '<slotless_equipment>\nBAVTOL\n</slotless_equipment>',
-    );
-    expect(vtolBlk).not.toContain('BAJumpJet');
-    const vtolReload = await reloadViaBlk(vtolBlk);
-    expect(vtolReload.handlerUnit.motionType).toBe(SquadMotionType.VTOL);
-    expect(vtolReload.handlerUnit.jumpMP).toBe(2);
-    expect(vtolReload.handlerUnit.umuMP).toBe(0);
-    expect(vtolReload.reopenedState.motionType).toBe(SquadMotionType.VTOL);
-    expect(vtolReload.reopenedState.jumpMP).toBe(2);
-    expect(vtolReload.reopenedState.umuMP).toBe(0);
-    expect(vtolReload.reopenedState.weightPerTrooper).toBe(710);
-    expect(
-      vtolReload.reopenedState.equipment.filter(isBattleArmorMotiveMount),
-    ).toHaveLength(1);
-    expect(
-      vtolReload.reopenedState.equipment.filter((m) => m.name === 'BAVTOL'),
-    ).toHaveLength(1);
-    expect(vtolReload.reopenedStore.getState().bvBreakdown?.final).toBe(
-      vtolStore.getState().bvBreakdown?.final,
-    );
-
-    // 3. FOOT (630 kg, no jumpingMP, no slotless motive equipment)
-    const footStore = loadCatalogStore(
-      'Achileus Light Battle Armor (WoB)(Sqd4).json',
-    );
-    footStore.getState().setMotionType(SquadMotionType.FOOT);
-    const footBlk = exportBlkOrThrow(footStore.getState());
-    expect(footBlk).toContain('<motion_type>\nLeg\n</motion_type>');
-    expect(footBlk).not.toContain('<jumpingMP>');
-    expect(footBlk).not.toContain('<umump>');
-    expect(footBlk).not.toContain('<slotless_equipment>');
-    const footReload = await reloadViaBlk(footBlk);
-    expect(footReload.reopenedState.motionType).toBe(SquadMotionType.FOOT);
-    expect(footReload.reopenedState.jumpMP).toBe(0);
-    expect(footReload.reopenedState.umuMP).toBe(0);
-    expect(footReload.reopenedState.weightPerTrooper).toBe(630);
-    expect(
-      footReload.reopenedState.equipment.filter(isBattleArmorMotiveMount),
-    ).toHaveLength(0);
-    expect(footReload.reopenedStore.getState().bvBreakdown?.final).toBe(
-      footStore.getState().bvBreakdown?.final,
-    );
-
-    // 4. UMU 0 (630 kg, no jumpingMP, no BAUMU)
-    const umuZeroStore = loadCatalogStore(
-      'Achileus Light Battle Armor (WoB)(Sqd4).json',
-    );
-    umuZeroStore.getState().setMotionType(SquadMotionType.UMU);
-    umuZeroStore.getState().setUmuMP(0);
-    const umuZeroBlk = exportBlkOrThrow(umuZeroStore.getState());
-    expect(umuZeroBlk).toContain('<motion_type>\nUMU\n</motion_type>');
-    expect(umuZeroBlk).not.toContain('<jumpingMP>');
-    expect(umuZeroBlk).not.toContain('<umump>');
-    expect(umuZeroBlk).not.toContain('<slotless_equipment>');
-    const umuZeroReload = await reloadViaBlk(umuZeroBlk);
-    expect(umuZeroReload.reopenedState.motionType).toBe(SquadMotionType.UMU);
-    expect(umuZeroReload.reopenedState.jumpMP).toBe(0);
-    expect(umuZeroReload.reopenedState.umuMP).toBe(0);
-    expect(umuZeroReload.reopenedState.weightPerTrooper).toBe(630);
-    expect(umuZeroReload.reopenedStore.getState().bvBreakdown?.final).toBe(
-      umuZeroStore.getState().bvBreakdown?.final,
-    );
-  });
+      const reload = await reloadViaBlk(blk);
+      expect(reload.handlerUnit.motionType).toBe(motion);
+      expect(reload.handlerUnit.jumpMP).toBe(jumpMP);
+      expect(reload.handlerUnit.umuMP).toBe(0);
+      expect(reload.reopenedState.motionType).toBe(motion);
+      expect(reload.reopenedState.jumpMP).toBe(jumpMP);
+      expect(reload.reopenedState.umuMP).toBe(0);
+      expect(reload.reopenedState.weightPerTrooper).toBe(weight);
+      expect(
+        reload.reopenedState.equipment
+          .filter(isBattleArmorMotiveMount)
+          .map((m) => m.name),
+      ).toEqual(mount ? [mount] : []);
+      expect(reload.reopenedStore.getState().bvBreakdown?.final).toBe(
+        store.getState().bvBreakdown?.final,
+      );
+    },
+  );
 
   it('deduplicates Mechanical Jump Boosters and slotless motive equipment across export, handler reload, and propulsion sync', async () => {
     // 1. Store-edited Achileus UMU 2 + Mechanical Jump Boosters (+50 kg -> 770 kg)

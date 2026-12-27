@@ -1,12 +1,7 @@
 import type { ISimulationConfig } from '../core/types';
 import type { ISimulationRunResult } from '../runner/types';
 
-import {
-  checkUnitPositionUniqueness,
-  checkHeatNonNegative,
-  checkArmorBounds,
-} from '../invariants/checkers';
-import { InvariantRunner } from '../invariants/InvariantRunner';
+import { createDefaultInvariantRunner as createInvariantRunner } from '../invariants/createDefaultInvariantRunner';
 import { BatchRunner } from '../runner/BatchRunner';
 import { SimulationRunner } from '../runner/SimulationRunner';
 
@@ -46,29 +41,6 @@ function createTestConfig(
     mapRadius: 5,
     ...overrides,
   };
-}
-
-function createInvariantRunner(): InvariantRunner {
-  const runner = new InvariantRunner();
-  runner.register({
-    name: 'unit_position_uniqueness',
-    description: 'Each hex can only have one unit',
-    severity: 'critical',
-    check: checkUnitPositionUniqueness,
-  });
-  runner.register({
-    name: 'heat_non_negative',
-    description: 'Heat cannot be negative',
-    severity: 'critical',
-    check: checkHeatNonNegative,
-  });
-  runner.register({
-    name: 'armor_bounds',
-    description: 'Armor/structure cannot be negative',
-    severity: 'critical',
-    check: checkArmorBounds,
-  });
-  return runner;
 }
 
 describe('Simulation Integration Tests', () => {
@@ -129,34 +101,19 @@ describe('Simulation Integration Tests', () => {
     });
   });
 
-  const seedTestCases = [
-    { seed: 1, expected: { minTurns: 1, maxTurns: 10 } },
-    { seed: 100, expected: { minTurns: 1, maxTurns: 10 } },
-    { seed: 9999, expected: { minTurns: 1, maxTurns: 10 } },
-    { seed: 123456789, expected: { minTurns: 1, maxTurns: 10 } },
-  ];
+  const seeds = [1, 100, 9999, 123456789];
 
-  describe.each(seedTestCases)(
-    'Seed Parameterized Tests',
-    ({ seed, expected }) => {
-      it(`should handle seed ${seed} within turn bounds`, () => {
-        const runner = new SimulationRunner(seed);
-        const config = createTestConfig({ seed, turnLimit: 10 });
+  describe.each(seeds)('Seed Parameterized Tests', (seed) => {
+    it(`should handle seed ${seed} within turn bounds`, () => {
+      const runner = new SimulationRunner(seed);
+      const config = createTestConfig({ seed, turnLimit: 10 });
 
-        const result = runner.run(config);
+      const result = runner.run(config);
 
-        expect(result.turns).toBeGreaterThanOrEqual(expected.minTurns);
-        expect(result.turns).toBeLessThanOrEqual(expected.maxTurns);
-      });
-    },
-  );
-
-  const unitCountTestCases = [
-    { player: 1, opponent: 1 },
-    { player: 3, opponent: 3 },
-    { player: 2, opponent: 4 },
-    { player: 4, opponent: 2 },
-  ];
+      expect(result.turns).toBeGreaterThanOrEqual(1);
+      expect(result.turns).toBeLessThanOrEqual(10);
+    });
+  });
 
   describe('Timeout Prevention', () => {
     it('should not hang on turn limit 0 (no limit)', () => {

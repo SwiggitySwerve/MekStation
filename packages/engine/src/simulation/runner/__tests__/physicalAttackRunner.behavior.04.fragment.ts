@@ -3,6 +3,8 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
+
 import { Facing, MovementType, PSRTrigger } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -12,6 +14,7 @@ import {
   runPhase,
   damageEventsFor,
   resolvedPayload,
+  expectRefused,
   expectUnmoved,
 } from './physicalAttackRunner.behavior.test-helpers';
 
@@ -186,59 +189,32 @@ it('allows injected push declarations after hydrated torso-mounted weapon fire',
   ]);
 });
 
-it('rejects injected push declarations when either attacker arm is missing', () => {
-  const { events, result } = runPhase('push', {
-    attacker: {
-      facing: Facing.Southeast,
-      destroyedLocations: ['left_arm'],
-    },
-  });
-
-  const resolved = resolvedPayload(events);
-  expect(resolved).toMatchObject({
+it.each<{
+  name: string;
+  attackType: PhysicalAttackType;
+  location: string;
+  options: Parameters<typeof runPhase>[1];
+}>([
+  {
+    name: 'rejects injected push declarations when either attacker arm is missing',
     attackType: 'push',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
     location: 'LimbMissing',
-  });
-  expect(resolved.displacements).toBeUndefined();
-  expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(result);
-});
-
-it('rejects injected punch and kick declarations when source-required limbs are missing', () => {
-  const missingPunchArm = runPhase('punch', {
-    attacker: {
-      destroyedLocations: ['right_arm'],
+    options: {
+      attacker: { facing: Facing.Southeast, destroyedLocations: ['left_arm'] },
     },
-  });
-
-  expect(resolvedPayload(missingPunchArm.events)).toMatchObject({
+  },
+  {
+    name: 'rejects injected punch declarations when the punching arm is missing',
     attackType: 'punch',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
     location: 'LimbMissing',
-  });
-  expect(damageEventsFor(missingPunchArm.events, 'opponent-1')).toHaveLength(0);
-
-  const missingKickLeg = runPhase('kick', {
-    attacker: {
-      destroyedLocations: ['left_leg'],
-    },
-  });
-
-  expect(resolvedPayload(missingKickLeg.events)).toMatchObject({
+    options: { attacker: { destroyedLocations: ['right_arm'] } },
+  },
+  {
+    name: 'rejects injected kick declarations when a leg is missing',
     attackType: 'kick',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
     location: 'LimbMissing',
-  });
-  expect(damageEventsFor(missingKickLeg.events, 'opponent-1')).toHaveLength(0);
-  expect(missingKickLeg.result.units['player-1'].pendingPSRs).toHaveLength(0);
+    options: { attacker: { destroyedLocations: ['left_leg'] } },
+  },
+])('$name', ({ attackType, location, options }) => {
+  expectRefused(runPhase(attackType, options), attackType, location);
 });

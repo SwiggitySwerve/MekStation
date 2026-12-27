@@ -20,16 +20,13 @@ import {
   UnsupportedVehicleConfigurationError,
 } from '../vehicleMapping';
 import fixtures from './fixtures/vehicles.pinned.json';
+import { readCanonicalVehicle } from './vehicleCatalog.test-helpers';
 import { supported } from './vehicleMapping.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 it.each([
@@ -607,29 +604,11 @@ describe('Mixed Tech armor side', () => {
   ] as const)(
     'loads catalog %s with %s armor of %s tons',
     (name, armorType, tons) => {
-      const definition: unknown = JSON.parse(
-        fs.readFileSync(
-          path.join(
-            process.cwd(),
-            'public/data/units/vehicles',
-            `${name}.json`,
-          ),
-          'utf8',
-        ),
-      );
-      const state = mapToVehicleState(definition);
+      const state = mapToVehicleState(readCanonicalVehicle(`${name}.json`));
       expect([state.armorType, state.armorTonnage]).toEqual([armorType, tons]);
     },
   );
 });
-
-const catalogVehicle = (file: string): unknown =>
-  JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/vehicles', file),
-      'utf8',
-    ),
-  );
 
 // 3.2-vd 4a: crew is derived from the design on load (M01). Expected integers are
 // the pinned oracle's Compute.getFullCrewSize (MegaMek 48fcb2f64, crew-oracle.jsonl
@@ -650,14 +629,14 @@ describe('derived crew on load (4a-1)', () => {
     ['AC-2 Carrier (Primitive).json', 10],
     ['Mobile Long Tom Artillery LT-MOB-25 (Support Carriage).json', 5],
   ])('derives the required crew of %s on load (%i)', (file, crew) => {
-    expect(mapToVehicleState(catalogVehicle(file)).crewSize).toBe(crew);
+    expect(mapToVehicleState(readCanonicalVehicle(file)).crewSize).toBe(crew);
   });
 
   // 4a-1 review: an unresolved mount leaves crew unknown (null). The save omits it
   // (the saved form keeps no invented count) and the reopened design reads unknown.
   it('saves unknown crew by omitting it, and the save reopens as unknown', () => {
     const state = mapToVehicleState({
-      ...(catalogVehicle('Scorpion Light Tank.json') as object),
+      ...(readCanonicalVehicle('Scorpion Light Tank.json') as object),
       equipment: [
         { id: 'unavailable-source-weapon:size:1.0', location: 'FRONT' },
       ],

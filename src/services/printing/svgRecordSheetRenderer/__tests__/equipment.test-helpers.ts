@@ -8,7 +8,6 @@
 import { IRecordSheetEquipment } from '@/types/printing';
 
 import { ELEMENT_IDS, SVG_NS } from '../constants';
-import { renderEquipmentTable } from '../equipment';
 
 // Helper to create a mock SVG document
 export function createMockSvgDocument(): Document {
@@ -50,4 +49,12 @@ export function createEquipment(
     isAmmo: false,
     ...overrides,
   };
+}
+
+/** Every text in the equipment rows, headers included, in document order. */
+export function equipmentTextContents(doc: Document): string[] {
+  const texts = doc
+    .getElementById('equipment-rows')
+    ?.getElementsByTagNameNS(SVG_NS, 'text');
+  return Array.from(texts ?? [], (text) => text.textContent || '');
 }

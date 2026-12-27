@@ -29,9 +29,12 @@ import {
   canAdvancePhase,
   getActivePhaseUnitId,
   getPhaseActivationOrder,
-  hydrateGameSessionFromEvents,
 } from '@/utils/gameplay/gameSessionCore';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+
+import { rebuild } from './replayForms.test-helpers';
+
+export { rebuild };
 
 export type MeleeKind = 'punch' | 'kick' | 'charge' | 'dfa';
 export type StreetFighterSeats = 'none' | 'p' | 'both';
@@ -185,13 +188,6 @@ function alternatesFrom(sides: readonly Side[], first: Side): boolean {
 }
 
 // ---------------------------------------------------------------- rebuild
-
-export function rebuild(session: IGameSession, events = session.events) {
-  return hydrateGameSessionFromEvents(
-    session.id,
-    JSON.parse(JSON.stringify(events)) as IGameEvent[],
-  );
-}
 
 /** Equal once serialized; the slower deep look only forgives key order. */
 function samePlainData(a: unknown, b: unknown): boolean {

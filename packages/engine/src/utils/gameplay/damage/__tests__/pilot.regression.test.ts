@@ -1,11 +1,6 @@
 /**
- * Regression guard — consciousness check boundary.
- *
- * Bug #4 from `fix-combat-rule-accuracy`: the consciousness comparison was
- * originally `>` (strictly greater than TN) which failed the boundary case:
- * a pilot rolling EXACTLY the target number should remain conscious per
- * TechManual p.87. The fix changed this to `>=`. This suite mocks the
- * dice roll to deterministically assert the boundary behavior.
+ * The consciousness check is inclusive: a pilot who rolls exactly the target
+ * number stays conscious (TechManual p.87).
  *
  * Targets by total hits, including the new one: 3, 5, 7, 10, 11
  * (MegaMek RulesCharts.java:53 escalatingFailure).

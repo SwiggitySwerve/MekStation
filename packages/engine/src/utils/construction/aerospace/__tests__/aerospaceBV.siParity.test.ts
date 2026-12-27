@@ -61,9 +61,8 @@ describe('aerospace structural integrity BV parity', () => {
           equipment: [],
         }),
       );
-      expect(result?.kind).toBe('aerospace');
       if (result?.kind !== 'aerospace')
-        throw new Error('Expected aerospace BV');
+        throw new Error(`Expected aerospace BV, got ${result?.kind}`);
       expect(result.breakdown.siBV).toBe(siBV);
     },
   );

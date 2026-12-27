@@ -17,9 +17,12 @@ import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { PaperSize } from '@/types/printing';
 
 import { renderTemplated } from '../renderTemplated';
-
-const mockFetch = jest.fn();
-global.fetch = mockFetch;
+import {
+  header,
+  mockFetch,
+  mockTemplateFail,
+  mockTemplateOk,
+} from './templated.test-helpers';
 
 /** A minimal canonical-shaped template exposing the given pip groups. */
 function buildTemplate(groupIds: readonly string[]): string {
@@ -35,35 +38,6 @@ function buildTemplate(groupIds: readonly string[]): string {
   <text id="bv"></text>
   ${groups}
 </svg>`;
-}
-
-/** Mock a successful template fetch returning `svg`. */
-function mockTemplateOk(svg: string) {
-  mockFetch.mockResolvedValue({
-    ok: true,
-    text: () => Promise.resolve(svg),
-    headers: new Headers({ 'content-type': 'image/svg+xml' }),
-  });
-}
-
-/** Mock a hard asset failure — every source returns 404. */
-function mockTemplateFail() {
-  mockFetch.mockResolvedValue({ ok: false, status: 404 });
-}
-
-function header(tonnage: number): IRecordSheetHeader {
-  return {
-    unitName: 'Fixture',
-    chassis: 'Fixture',
-    model: 'FX-1',
-    tonnage,
-    techBase: 'Inner Sphere',
-    rulesLevel: 'Standard',
-    era: 'Test',
-    role: 'Striker',
-    battleValue: 1000,
-    cost: 1_000_000,
-  };
 }
 
 const VEHICLE_FIXTURE: IVehicleRecordSheetData = {
@@ -129,16 +103,16 @@ const PROTOMECH_FIXTURE: IProtoMechRecordSheetData = {
   equipment: [],
 };
 
-describe('renderTemplated — template path', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockFetch.mockReset();
-    // Reset the shared MmDataAssetService singleton so its template
-    // cache does not leak between tests / suites.
-    resetMmDataAssetService();
-    document.body.innerHTML = '';
-  });
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockFetch.mockReset();
+  // Reset the shared MmDataAssetService singleton so its template
+  // cache does not leak between tests / suites.
+  resetMmDataAssetService();
+  document.body.innerHTML = '';
+});
 
+describe('renderTemplated — template path', () => {
   it('renders a vehicle through the canonical template path', async () => {
     mockTemplateOk(buildTemplate(['armorPipsFR', 'armorPipsTU']));
     const svg = await renderTemplated(VEHICLE_FIXTURE, PaperSize.LETTER);
@@ -186,15 +160,6 @@ describe('renderTemplated — template path', () => {
 });
 
 describe('renderTemplated — skeleton fallback', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockFetch.mockReset();
-    // Reset the shared MmDataAssetService singleton so its template
-    // cache does not leak between tests / suites.
-    resetMmDataAssetService();
-    document.body.innerHTML = '';
-  });
-
   it('falls back to the aerospace skeleton renderer on asset-load failure', async () => {
     mockTemplateFail();
     const svg = await renderTemplated(AEROSPACE_FIXTURE, PaperSize.LETTER);

@@ -9,7 +9,7 @@ import type {
 import type { MapMovementPointLegendState } from '@/types/gameplay/MapMovementLegend';
 import type { ICommittedMovementValidationInput } from '@/utils/gameplay/movement/commitValidation';
 
-import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
+import { Facing, GameSide, MovementType } from '@/types/gameplay';
 import { deriveMovementRangeHexForDestination } from '@/utils/gameplay/movement/reachable';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 
@@ -20,7 +20,10 @@ import {
   facingForTacticalMapProjection,
   requireTacticalMapMovementProjection,
 } from './tactical-map.fixture-helpers';
-import { tacticalMapHexTerrain } from './tactical-map.fixtures';
+import {
+  tacticalMapClearClimbTerrain,
+  tacticalMapWalkLegend,
+} from './tactical-map.scenario-helpers';
 
 const tacticalMapQuadveeConversionOrigin = { q: 0, r: 0 } as const;
 const tacticalMapQuadveeConversionClimb = { q: 1, r: 0 } as const;
@@ -47,31 +50,11 @@ const tacticalMapQuadveeVehicleUnit: IUnitGameState = {
   conversionMode: 'tracked',
 };
 
-function isQuadveeConversionTerrainOverride(terrain: IHexTerrain): boolean {
-  const { q, r } = terrain.coordinate;
-  return (
-    (q === tacticalMapQuadveeConversionOrigin.q &&
-      r === tacticalMapQuadveeConversionOrigin.r) ||
-    (q === tacticalMapQuadveeConversionClimb.q &&
-      r === tacticalMapQuadveeConversionClimb.r)
+export const tacticalMapQuadveeConversionHexTerrain: readonly IHexTerrain[] =
+  tacticalMapClearClimbTerrain(
+    tacticalMapQuadveeConversionOrigin,
+    tacticalMapQuadveeConversionClimb,
   );
-}
-
-export const tacticalMapQuadveeConversionHexTerrain: readonly IHexTerrain[] = [
-  ...tacticalMapHexTerrain.filter(
-    (terrain) => !isQuadveeConversionTerrainOverride(terrain),
-  ),
-  {
-    coordinate: tacticalMapQuadveeConversionOrigin,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-  {
-    coordinate: tacticalMapQuadveeConversionClimb,
-    elevation: 2,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-];
 
 function tacticalMapQuadveeConversionGrid(): IHexGrid {
   return createTacticalMapTerrainGrid(tacticalMapQuadveeConversionHexTerrain);
@@ -140,23 +123,11 @@ const tacticalMapQuadveeVehicleResolvedCapability =
     tacticalMapQuadveeCapability,
   ) ?? tacticalMapQuadveeCapability;
 
-export const tacticalMapQuadveeMekMpLegend: MapMovementPointLegendState = {
-  active: 'walk',
-  movementMode: tacticalMapQuadveeMekResolvedCapability.movementMode,
-  walkMP: tacticalMapQuadveeMekResolvedCapability.walkMP,
-  runMP: tacticalMapQuadveeMekResolvedCapability.runMP,
-  jumpMP: tacticalMapQuadveeMekResolvedCapability.jumpMP,
-  jumpAvailable: tacticalMapQuadveeMekResolvedCapability.jumpMP > 0,
-};
+export const tacticalMapQuadveeMekMpLegend: MapMovementPointLegendState =
+  tacticalMapWalkLegend(tacticalMapQuadveeMekResolvedCapability);
 
-export const tacticalMapQuadveeVehicleMpLegend: MapMovementPointLegendState = {
-  active: 'walk',
-  movementMode: tacticalMapQuadveeVehicleResolvedCapability.movementMode,
-  walkMP: tacticalMapQuadveeVehicleResolvedCapability.walkMP,
-  runMP: tacticalMapQuadveeVehicleResolvedCapability.runMP,
-  jumpMP: tacticalMapQuadveeVehicleResolvedCapability.jumpMP,
-  jumpAvailable: tacticalMapQuadveeVehicleResolvedCapability.jumpMP > 0,
-};
+export const tacticalMapQuadveeVehicleMpLegend: MapMovementPointLegendState =
+  tacticalMapWalkLegend(tacticalMapQuadveeVehicleResolvedCapability);
 
 export function tacticalMapQuadveeMekCommitInput(): ICommittedMovementValidationInput {
   return {

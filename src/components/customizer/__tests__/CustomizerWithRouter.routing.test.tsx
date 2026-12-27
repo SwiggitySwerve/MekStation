@@ -16,6 +16,8 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 
+import { dialogElementStub } from './dialogElement.test-helpers';
+
 const UNIT_ID = '1d1f3290-748c-469c-a534-79e9dd09a115';
 const mockRoutingConfirm = jest.fn();
 
@@ -228,26 +230,8 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
   );
 
   it('uses rendered unit scope and remounts the editor subtree on a unit switch', async () => {
-    const show = Object.getOwnPropertyDescriptor(
-      HTMLDialogElement.prototype,
-      'showModal',
-    );
-    const close = Object.getOwnPropertyDescriptor(
-      HTMLDialogElement.prototype,
-      'close',
-    );
-    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      },
-    });
-    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-      },
-    });
+    const dialog = dialogElementStub();
+    dialog.install();
     const router = mockCustomizerRoute([UNIT_ID, 'structure']);
     const view = render(<CustomizerWithRouter />);
     try {
@@ -286,14 +270,7 @@ describe('CustomizerWithRouter route and persisted-tab composition', () => {
       expect(mockRoutingConfirm).not.toHaveBeenCalled();
     } finally {
       view.unmount();
-      for (const [key, descriptor] of [
-        ['showModal', show],
-        ['close', close],
-      ] as const) {
-        if (descriptor)
-          Object.defineProperty(HTMLDialogElement.prototype, key, descriptor);
-        else Reflect.deleteProperty(HTMLDialogElement.prototype, key);
-      }
+      dialog.restore();
     }
   });
 

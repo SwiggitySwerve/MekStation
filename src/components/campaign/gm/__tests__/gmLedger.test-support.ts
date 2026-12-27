@@ -3,6 +3,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { Money } from '@/types/campaign/Money';
 import { TransactionType } from '@/types/campaign/Transaction';
@@ -44,4 +45,30 @@ export function previewCorrection(type: string = 'funds'): void {
     target: { value: 'Table ruling' },
   });
   fireEvent.click(screen.getByTestId('gm-ledger-preview-btn'));
+}
+
+/** The live host's FundsChanged answer to an ApplyGmIntervention intent. */
+export function fundsChangedAnswer(
+  intent: Record<string, unknown>,
+  { campaignId, matchId }: { campaignId: string; matchId: string },
+): IServerMessage {
+  const payload = intent.payload as { deltaCBills: number; summary: string };
+  return {
+    kind: 'CampaignEvent',
+    matchId,
+    ts: '2026-09-26T00:00:00.000Z',
+    event: {
+      type: 'FundsChanged',
+      sequence: 1,
+      campaignId,
+      ts: '2026-09-26T00:00:00.000Z',
+      authorPlayerId: 'pid_host',
+      scope: 'campaign',
+      payload: {
+        delta: payload.deltaCBills,
+        reason: payload.summary,
+        balance: 380_000 + payload.deltaCBills,
+      },
+    },
+  } as unknown as IServerMessage;
 }

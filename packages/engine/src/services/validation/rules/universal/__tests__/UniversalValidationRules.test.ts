@@ -17,14 +17,11 @@ import { WeightOverflowValidation } from '@/services/validation/rules/universal/
 import { RulesLevel, Era } from '@/types/enums';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  type IUnitValidationContext,
-  UnitCategory,
-  type IValidatableUnit,
-} from '@/types/validation/UnitValidationInterfaces';
+import { type IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
 import { buildArmorByLocation } from '@/utils/validation/armorValidationUtils';
 
 import locust from '../../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/Locust LCT-1P.json';
+import { createContext } from '../../mech/__tests__/mechContext.test-helpers';
 
 describe('UniversalValidationRules', () => {
   const createBaseUnit = (
@@ -41,15 +38,6 @@ describe('UniversalValidationRules', () => {
     cost: 1000000,
     battleValue: 1000,
     ...overrides,
-  });
-
-  const createContext = (unit: IValidatableUnit): IUnitValidationContext => ({
-    unit,
-    unitType: unit.unitType,
-    unitCategory: UnitCategory.MECH,
-    techBase: unit.techBase,
-    options: {},
-    cache: new Map(),
   });
 
   describe('VAL-UNIV-001: Entity ID Required', () => {

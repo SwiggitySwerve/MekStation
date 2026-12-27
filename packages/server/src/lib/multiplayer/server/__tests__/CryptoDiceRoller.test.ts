@@ -1,14 +1,6 @@
 /**
- * CryptoDiceRoller distribution + range tests.
- *
- * Two assertions matter:
- *   1. Range: every roll lands in [1, 6]. Anything else means the
- *      rejection-sampling cutoff is wrong.
- *   2. Distribution: across 100k rolls, each face is within 3% of the
- *      expected 1/6 frequency (~4.2σ). The rejection-sampling path
- *      eliminates modulo bias; the 3% tolerance is wide enough to be
- *      effectively flake-free in CI while still catching a broken
- *      sampler (which would skew at least one face by 16%+).
+ * CryptoDiceRoller smoke checks: each roll lands in [1, 6] and, across 100k
+ * rolls, each face is within 3% of 1/6. Neither proves the rejection cutoff.
  */
 
 import { CryptoDiceRoller } from '../CryptoDiceRoller';

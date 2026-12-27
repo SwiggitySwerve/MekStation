@@ -6,11 +6,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type { IUnitToken, MapLayerId } from '@/types/gameplay';
+import type { MapLayerId } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
@@ -21,6 +21,7 @@ import {
   LayerToggle,
 } from '../HexMapDisplay.layerToggles';
 import { overlayLayerAvailability } from '../HexMapDisplay.optionalLayers';
+import { makeMapToken as token } from './mapTokens.test-helpers';
 
 const mockMapControls = jest.fn<null, [Record<string, unknown>]>(() => null);
 jest.mock('../HexMapDisplay.controls', () => ({
@@ -65,22 +66,6 @@ const BASE_TEST_IDS = [
   'overlay-toggle-arcs',
   'overlay-toggle-los',
 ];
-
-function token(overrides: Partial<IUnitToken>): IUnitToken {
-  return {
-    unitId: 'unit',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'UNT',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
 
 const OBJECTIVE: IObjectiveMarker = {
   id: 'objective-1',

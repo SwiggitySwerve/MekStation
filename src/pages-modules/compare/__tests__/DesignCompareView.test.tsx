@@ -35,6 +35,43 @@ const library = {
   ],
 };
 
+function routeFetch(
+  routes: Record<string, unknown | Promise<unknown>>,
+  calls: string[] = [],
+): CompareFetch {
+  return (url) => {
+    calls.push(url);
+    const body = routes[url];
+    if (body === undefined) {
+      return Promise.resolve({
+        ok: false,
+        status: 404,
+        json: () => Promise.resolve({ success: false }),
+      });
+    }
+    return Promise.resolve(body).then((value) => ({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(value),
+    }));
+  };
+}
+
+/** Types a stock search and runs out its debounce. */
+async function searchFor(term: string): Promise<void> {
+  jest.useFakeTimers();
+  try {
+    fireEvent.change(screen.getByLabelText('Search Stock Units'), {
+      target: { value: term },
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(250);
+    });
+  } finally {
+    jest.useRealTimers();
+  }
+}
+
 function makeFetch(parsedData: Record<string, unknown>) {
   const routes: Record<string, unknown> = {
     '/api/units/custom': library,
@@ -70,19 +107,7 @@ function makeFetch(parsedData: Record<string, unknown>) {
       ],
     },
   };
-  const fetchImpl: CompareFetch = (url) =>
-    routes[url] === undefined
-      ? Promise.resolve({
-          ok: false,
-          status: 404,
-          json: () => Promise.resolve({}),
-        })
-      : Promise.resolve({
-          ok: true,
-          status: 200,
-          json: () => Promise.resolve(routes[url]),
-        });
-  return fetchImpl;
+  return routeFetch(routes);
 }
 
 describe('DesignCompareView', () => {
@@ -122,14 +147,7 @@ describe('DesignCompareView', () => {
     expect(await screen.findByText('No Original Recorded')).toBeInTheDocument();
     expect(screen.queryByTestId('design-comparison')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Stock' }));
-    jest.useFakeTimers();
-    fireEvent.change(screen.getByLabelText('Search Stock Units'), {
-      target: { value: 'atl' },
-    });
-    await act(async () => {
-      jest.advanceTimersByTime(250);
-    });
-    jest.useRealTimers();
+    await searchFor('atl');
     fireEvent.click(await screen.findByRole('button', { name: /Atlas AS7-K/ }));
     expect(onNavigate).toHaveBeenCalledWith(
       '/compare?design=custom-1&base=stock%3AAtlas%20AS7-K',
@@ -339,28 +357,6 @@ describe('DesignCompareView', () => {
   });
 
   describe('with a stock base chosen before any saved design', () => {
-    function routeFetch(
-      routes: Record<string, unknown | Promise<unknown>>,
-      calls: string[] = [],
-    ): CompareFetch {
-      return (url) => {
-        calls.push(url);
-        const body = routes[url];
-        if (body === undefined) {
-          return Promise.resolve({
-            ok: false,
-            status: 404,
-            json: () => Promise.resolve({ success: false }),
-          });
-        }
-        return Promise.resolve(body).then((value) => ({
-          ok: true,
-          status: 200,
-          json: () => Promise.resolve(value),
-        }));
-      };
-    }
-
     const ontos = {
       success: true,
       data: {
@@ -538,14 +534,7 @@ describe('DesignCompareView', () => {
         'ProtoMechs',
       ]);
       fireEvent.change(family, { target: { value: 'aerospace' } });
-      jest.useFakeTimers();
-      fireEvent.change(screen.getByLabelText('Search Stock Units'), {
-        target: { value: 'spr' },
-      });
-      await act(async () => {
-        jest.advanceTimersByTime(250);
-      });
-      jest.useRealTimers();
+      await searchFor('spr');
       fireEvent.click(
         await screen.findByRole('button', { name: /Sparrowhawk SPR-H5/ }),
       );

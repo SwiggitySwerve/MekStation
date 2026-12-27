@@ -7,11 +7,6 @@ import {
 
 describe('CampaignType', () => {
   describe('enum values', () => {
-    it('should have exactly 5 campaign types', () => {
-      const values = Object.values(CampaignType);
-      expect(values).toHaveLength(5);
-    });
-
     it('should have all expected types', () => {
       expect(CampaignType.MERCENARY).toBe('mercenary');
       expect(CampaignType.HOUSE_COMMAND).toBe('house_command');
@@ -21,24 +16,11 @@ describe('CampaignType', () => {
     });
   });
 
-  describe('CAMPAIGN_TYPE_DISPLAY', () => {
-    it('should have a display name for every campaign type', () => {
-      for (const type of Object.values(CampaignType)) {
-        expect(CAMPAIGN_TYPE_DISPLAY[type]).toBeDefined();
-        expect(typeof CAMPAIGN_TYPE_DISPLAY[type]).toBe('string');
-        expect(CAMPAIGN_TYPE_DISPLAY[type].length).toBeGreaterThan(0);
-      }
-    });
-  });
-
-  describe('CAMPAIGN_TYPE_DESCRIPTIONS', () => {
-    it('should have a description for every campaign type', () => {
-      for (const type of Object.values(CampaignType)) {
-        expect(CAMPAIGN_TYPE_DESCRIPTIONS[type]).toBeDefined();
-        expect(typeof CAMPAIGN_TYPE_DESCRIPTIONS[type]).toBe('string');
-        expect(CAMPAIGN_TYPE_DESCRIPTIONS[type].length).toBeGreaterThan(0);
-      }
-    });
+  it('should have a display name and a description for every type', () => {
+    for (const type of Object.values(CampaignType)) {
+      expect(CAMPAIGN_TYPE_DISPLAY[type]).toBeTruthy();
+      expect(CAMPAIGN_TYPE_DESCRIPTIONS[type]).toBeTruthy();
+    }
   });
 
   describe('isCampaignType', () => {

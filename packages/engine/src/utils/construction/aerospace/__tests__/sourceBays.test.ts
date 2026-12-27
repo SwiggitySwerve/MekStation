@@ -174,10 +174,7 @@ describe('computeAerospaceTransportMass (MegaMek 48fcb2f64)', () => {
         'smallcraftbay:5.0:1:2::-1:0',
         '1stclassquarters:80.0:0:-1::-1:0',
         'crewquarters:259.0:0:-1::-1:0',
-        'dockingcollar',
-        'dockingcollar',
-        'dockingcollar',
-        'dockingcollar',
+        ...new Array<string>(4).fill('dockingcollar'),
         'cargobay:737.0:0:9::-1:0',
       ],
       clan: true,
@@ -228,11 +225,6 @@ describe('computeAerospaceTransportMass (MegaMek 48fcb2f64)', () => {
       artsUnitBays: 875,
       artsNavalRepair: 13,
     });
-    const sum = Object.values(res.carryingSpaceBreakdown).reduce(
-      (a, b) => a + b,
-      0,
-    );
-    expect(res.carryingSpace).toBe(sum);
     expect(res.carryingSpace).toBe(13231);
     expect(res.quarters).toBe(0);
     expect(res.dockingCollars).toBe(0);

@@ -160,20 +160,6 @@ export async function openCampaignSyncSocket(input: {
     );
   };
 
-  socket.on('message', (data: unknown) => {
-    const frame = parseFrame(String(data));
-    if (!frame) return;
-    if (input.answerHeartbeats && frame.kind === 'Heartbeat') {
-      sendFrame({ kind: 'Heartbeat' });
-    }
-    frames.push(frame);
-    for (let index = waiters.length - 1; index >= 0; index -= 1) {
-      if (waiters[index].predicate(frame)) {
-        waiters[index].resolve(frame);
-        waiters.splice(index, 1);
-      }
-    }
-  });
   // Drained rather than thrown: a socket the server closes on purpose
   // (a revoked member's) is an OUTCOME this drive asserts on, not a
   // failure of the harness.
@@ -191,6 +177,26 @@ export async function openCampaignSyncSocket(input: {
       () => finish('timeout'),
       input.timeoutMs ?? 20_000,
     );
+    socket.on('message', (data: unknown) => {
+      const frame = parseFrame(String(data));
+      if (!frame) return;
+      if (input.answerHeartbeats && frame.kind === 'Heartbeat') {
+        sendFrame({ kind: 'Heartbeat' });
+      }
+      frames.push(frame);
+      for (let index = waiters.length - 1; index >= 0; index -= 1) {
+        if (waiters[index].predicate(frame)) {
+          waiters[index].resolve(frame);
+          waiters.splice(index, 1);
+        }
+      }
+      if (frame.kind === 'CampaignSnapshot') finish('snapshot');
+      // A rejoin from a cursor gets the later events and no snapshot.
+      if (input.lastSeq !== undefined && frame.kind === 'CampaignEvent') {
+        finish('snapshot');
+      }
+      if (frame.kind === 'Error') finish('refusal');
+    });
     socket.on('open', () => {
       socket.send(
         JSON.stringify({
@@ -204,16 +210,6 @@ export async function openCampaignSyncSocket(input: {
           ...(input.lastSeq === undefined ? {} : { lastSeq: input.lastSeq }),
         }),
       );
-    });
-    socket.on('message', (data: unknown) => {
-      const frame = parseFrame(String(data));
-      if (!frame) return;
-      if (frame.kind === 'CampaignSnapshot') finish('snapshot');
-      // A rejoin from a cursor gets the later events and no snapshot.
-      if (input.lastSeq !== undefined && frame.kind === 'CampaignEvent') {
-        finish('snapshot');
-      }
-      if (frame.kind === 'Error') finish('refusal');
     });
     socket.on('close', () => finish('closed'));
   });
@@ -231,15 +227,7 @@ export async function openCampaignSyncSocket(input: {
     },
     sendHostIntent(kind, intentId, payload, campaignId): void {
       const intent = { campaignId, intentId, kind, payload } as ICampaignIntent;
-      socket.send(
-        JSON.stringify({
-          kind: 'CampaignHostIntent',
-          matchId: input.matchId,
-          ts: new Date().toISOString(),
-          playerId: input.playerId,
-          intent,
-        }),
-      );
+      sendFrame({ kind: 'CampaignHostIntent', intent });
     },
     async waitForFrame(
       predicate,

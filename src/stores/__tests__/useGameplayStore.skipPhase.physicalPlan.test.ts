@@ -1,19 +1,13 @@
 /**
- * Leaving a phase or changing the acting unit must clear the physical draft.
- *
- * The weapon composer (`attackPlan` / `attackIntent`) is cleared by the
- * store's phase-change boundary, but the physical-attack plan lives in its
- * own `usePhysicalAttackPlanStore`. Before this fix a phase Skip out of
- * PhysicalAttack kept the staged target and attack, so the map kept
- * highlighting the old target and the next PhysicalAttack panel mount
- * showed the stale forecast. A rejected skip must keep every draft.
+ * A phase change or a change of acting unit clears the physical-attack draft.
+ * A refused skip keeps every draft.
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';
 
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import {
   Facing,
   GamePhase,
@@ -93,11 +87,11 @@ function installSession(options: { readonly reject?: boolean } = {}): void {
 
 function stageDrafts(): void {
   useGameplayStore.getState().selectUnit(ATTACKER);
-  useGameplayStore.getState().setAttackTarget(TARGET);
   useGameplayStore.getState().togglePlannedWeapon('laser');
-  useGameplayStore.setState({
-    weaponModesByUnitId: { [ATTACKER]: { laser: 'Direct' } },
-  });
+  useGameplayStore.setState((state) => ({
+    attackPlan: { ...state.attackPlan, targetUnitId: TARGET },
+    ui: { ...state.ui, targetUnitId: TARGET },
+  }));
   usePhysicalAttackPlanStore
     .getState()
     .stagePhysicalAttackCommand(TARGET, 'punch', 'rightArm');
@@ -147,10 +141,6 @@ describe('useGameplayStore skipPhase physical-attack plan', () => {
         weaponModeError: null,
       });
       expect(useGameplayStore.getState().ui.targetUnitId).toBeNull();
-      // Per-unit weapon fire modes persist across phases on purpose.
-      expect(useGameplayStore.getState().weaponModesByUnitId).toEqual({
-        [ATTACKER]: { laser: 'Direct' },
-      });
     },
   );
 
@@ -190,7 +180,6 @@ describe('useGameplayStore skipPhase physical-attack plan', () => {
       );
       expect(after.attackPlan).toBe(before.attackPlan);
       expect(after.ui).toBe(before.ui);
-      expect(after.weaponModesByUnitId).toBe(before.weaponModesByUnitId);
     },
   );
 });

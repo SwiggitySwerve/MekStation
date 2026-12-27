@@ -2,48 +2,42 @@
  * Which guns of a spheroid reach what (MegaMek 48fcb2f64,
  * ComputeToHitIsImpossible.java:866-938). Its place is the origin.
  */
-import type { IUnitGameState } from '@/types/gameplay';
-
-import { Facing } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { spheroidGunBlockedReason } from '../spheroidGuns';
 import { createAerospaceCombatState } from '../state';
 
-function craft(altitude: number, hexes = 0, spheroid = true): IUnitGameState {
+type Aloft = NonNullable<Parameters<typeof spheroidGunBlockedReason>[0]>;
+
+function craft(altitude: number, hexes = 0, spheroid = true): Aloft {
   return {
-    id: `craft-${altitude}`,
     unitType: UnitType.SMALL_CRAFT,
     position: { q: 0, r: -hexes },
-    facing: Facing.North,
     combatState: {
       kind: 'aero',
-      state: {
-        ...createAerospaceCombatState({
-          maxSI: 8,
-          armorByArc: { nose: 20, leftWing: 20, rightWing: 20, aft: 20 },
-          heatSinks: 10,
-          fuelPoints: 40,
-          safeThrust: 4,
-          maxThrust: 6,
-          altitude,
-          airborneState: altitude > 0 ? 'airborne' : 'grounded',
-        }),
-        ...(spheroid ? { spheroid: true as const } : {}),
-      },
+      state: createAerospaceCombatState({
+        maxSI: 8,
+        armorByArc: { nose: 20, leftSide: 20, rightSide: 20, aft: 20 },
+        heatSinks: 10,
+        fuelPoints: 40,
+        safeThrust: 4,
+        maxThrust: 6,
+        altitude,
+        spheroid: spheroid ? true : undefined,
+      }),
     },
-  } as unknown as IUnitGameState;
+  };
 }
 
-const mech = {
-  id: 'mech',
+const mech: Aloft = {
   unitType: UnitType.BATTLEMECH,
   position: { q: 0, r: -4 },
-} as unknown as IUnitGameState;
+  combatState: undefined,
+};
 
 const GUNS = ['NOSE', 'LEFT_SIDE', 'RIGHT_SIDE', 'HULL', 'AFT'];
 
-const bearing = (attacker: IUnitGameState, target: IUnitGameState) =>
+const bearing = (attacker: Aloft, target: Aloft) =>
   GUNS.filter(
     (location) =>
       spheroidGunBlockedReason(attacker, target, { location }) === undefined,

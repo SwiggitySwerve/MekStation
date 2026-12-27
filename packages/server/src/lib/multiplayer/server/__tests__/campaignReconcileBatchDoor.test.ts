@@ -30,18 +30,12 @@
  * untouched.
  */
 
-import { EventEmitter } from 'node:events';
-
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
   ICampaignIntent,
 } from '@/types/campaign/CampaignSync';
 import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
-import type {
-  IClientMessage,
-  IServerMessage,
-} from '@/types/multiplayer/Protocol';
 
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
@@ -49,35 +43,17 @@ import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
-
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
+import {
+  MockWireSocket,
+  quietLogger,
+} from './campaignGrantChannel.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-1';
 const HOST_ID = 'host-player-1';
 const MATCH_ID = 'campaign-sync-match-1';
 const BATTLE_ID = 'combat-match-1';
-
-class MockWireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(): void {
-    this.readyState = 3;
-    this.emit('close');
-  }
-
-  inbound(message: IClientMessage | Record<string, unknown>): void {
-    this.emit('message', JSON.stringify(message));
-  }
-}
-
-const quietLogger = { error: jest.fn(), log: jest.fn(), warn: jest.fn() };
 
 /**
  * Drain the microtask queue. Sized like the sibling reconcile suite: one
@@ -164,19 +140,10 @@ async function makeHost(): Promise<{
   return { host, received };
 }
 
-/** A registry + a bound, joined host socket, with the host's own buffer. */
-async function makeBoundHostSocket(): Promise<{
-  registry: CampaignHostRegistry;
-  socket: MockWireSocket;
-  received: ICampaignEvent[];
-}> {
-  const registry = new CampaignHostRegistry();
-  await registry.register(MATCH_ID, {
-    campaignId: CAMPAIGN_ID,
-    hostPlayerId: HOST_ID,
-    roomCode: 'ABC234',
-    state: stateWith(1_000_000),
-  });
+/** Binds a new socket for the host and waits for its join. */
+async function joinHost(
+  registry: CampaignHostRegistry,
+): Promise<MockWireSocket> {
   const socket = new MockWireSocket();
   await bindCampaignSyncConnection({
     socket,
@@ -195,6 +162,23 @@ async function makeBoundHostSocket(): Promise<{
     roomCode: 'ABC234',
   });
   await flushAsyncHandlers();
+  return socket;
+}
+
+/** A registry + a bound, joined host socket, with the host's own buffer. */
+async function makeBoundHostSocket(): Promise<{
+  registry: CampaignHostRegistry;
+  socket: MockWireSocket;
+  received: ICampaignEvent[];
+}> {
+  const registry = new CampaignHostRegistry();
+  await registry.register(MATCH_ID, {
+    campaignId: CAMPAIGN_ID,
+    hostPlayerId: HOST_ID,
+    roomCode: 'ABC234',
+    state: stateWith(1_000_000),
+  });
+  const socket = await joinHost(registry);
   const received: ICampaignEvent[] = [];
   registry.get(MATCH_ID)!.host.subscribe((event) => received.push(event));
   return { registry, socket, received };
@@ -293,24 +277,7 @@ describe('reconcile batch door — finding #78', () => {
 
     // Dispatch-failed closed the first socket. The retry is a new
     // connection to the same host entry - the production reconnect.
-    const retry = new MockWireSocket();
-    await bindCampaignSyncConnection({
-      socket: retry,
-      registry,
-      matchId: MATCH_ID,
-      verifiedPlayerId: HOST_ID,
-      logger: quietLogger,
-      grantChannel: null,
-    });
-    retry.inbound({
-      kind: 'CampaignJoin',
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId: HOST_ID,
-      role: 'host',
-      roomCode: 'ABC234',
-    });
-    await flushAsyncHandlers();
+    const retry = await joinHost(registry);
 
     retry.inbound(reconcileFrame(BATTLE_ID, -25_000));
     await flushAsyncHandlers();

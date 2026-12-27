@@ -5,27 +5,22 @@
  *
  * Before the owner, PreviewTab dropped `bvContext` and printed Masakari L at 2467 against 3695.
  */
-import { act, render, renderHook } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 
 import { RecordSheetPreview } from '@/components/customizer/preview/RecordSheetPreview';
 import { PreviewTab } from '@/components/customizer/tabs/PreviewTab';
-import { useUnitEditorRoutingStats } from '@/components/customizer/UnitEditorWithRoutingStats';
 import {
   buildEditableMechProjectionInput,
   type IEditableMechProjectionInput,
 } from '@/services/construction/editableMechProjection';
 import { initializeEquipment } from '@/services/printing/__tests__/catalogRecordSheets.helpers';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
-import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
-import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
-import { UnitStoreContext, createUnitStore } from '@/stores/unit/useUnitStore';
 
-let sheetConfig: IUnitConfig | undefined;
+import { editorSheetHarness, statusBV } from './editorBV.test-support';
+
+const { capture, openUnit, renderSheet } = editorSheetHarness('');
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({ isReady: true }),
@@ -40,7 +35,7 @@ jest.mock('@/components/customizer/preview/RecordSheetCanvasPreview', () => ({
   }: {
     unitObject: IUnitConfig;
   }) => {
-    sheetConfig = unitObject;
+    capture(unitObject);
     return { current: null };
   },
   useRecordSheetToolbarActions: () => ({}),
@@ -63,45 +58,6 @@ const UNITS = [
     2737,
   ],
 ] as const;
-
-function openUnit(file: string) {
-  const raw: unknown = JSON.parse(
-    fs.readFileSync(path.join(process.cwd(), file), 'utf8'),
-  );
-  const state = unitLoaderService.mapToUnitState(
-    parseUnit(raw as Parameters<typeof parseUnit>[0]),
-    true,
-  );
-  return createUnitStore(state);
-}
-
-const statusBV = (store: ReturnType<typeof openUnit>) => {
-  const state = store.getState();
-  const { result } = renderHook(() =>
-    useUnitEditorRoutingStats({
-      ...state,
-      unitName: state.name,
-      validation: { status: 'valid', errorCount: 0, warningCount: 0 },
-    }),
-  );
-  return result.current.unitStats.battleValue;
-};
-
-async function renderSheet(
-  store: ReturnType<typeof openUnit>,
-  element: React.ReactElement,
-): Promise<IUnitConfig> {
-  sheetConfig = undefined;
-  await act(async () => {
-    render(
-      <UnitStoreContext.Provider value={store}>
-        {element}
-      </UnitStoreContext.Provider>,
-    );
-  });
-  if (!sheetConfig) throw new Error('the sheet was not projected');
-  return sheetConfig;
-}
 
 beforeAll(initializeEquipment);
 

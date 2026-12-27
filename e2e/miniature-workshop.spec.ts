@@ -1,5 +1,3 @@
-/** @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md */
-/** @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md */
 import { expect, test } from '@playwright/test';
 
 test('compares both models, rotates them together and filters the catalog @game', async ({

@@ -231,13 +231,7 @@ describe('ground support vehicle BAR protection vs material editing', () => {
   });
 
   it('keeps BAR 10 auto-allocation intact after a protection-only edit', () => {
-    const store = makeSupportStore({
-      usesBarArmor: true,
-      barRating: 10,
-      barMaterialRating: undefined,
-      armorTechRating: 5,
-      armorTonnage: 1,
-    });
+    const store = makeSupportStore();
     store.getState().setBarRating(5);
     expect(store.getState()).toMatchObject({
       usesBarArmor: true,

@@ -1,16 +1,4 @@
-/**
- * Environment-aware campaign event-store selection (umbrella task 8.1).
- *
- * Pins the four answers the selection owes a caller: an initialized
- * SQLite process gets the durable journal; a process that promised
- * durability and does not have it FAILS rather than substituting memory
- * (the design's "do not accept in-memory substitutes as durability
- * evidence"); a dev/test process keeps the ephemeral adapter but is told
- * out loud that it has one; and the rollback lever still forces memory.
- *
- * Real SQLite through the shipped service - an in-memory mock of the
- * journal would prove nothing about which store the registry picked.
- */
+/** Which campaign event store each environment gets, against real SQLite. */
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

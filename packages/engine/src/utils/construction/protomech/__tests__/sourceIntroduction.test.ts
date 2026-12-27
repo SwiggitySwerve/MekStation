@@ -7,6 +7,7 @@
 import type { IProtoMech } from '@/types/unit/PersonnelInterfaces';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
+import sources from '@/services/units/handlers/__tests__/fixtures/source-load-legality.json';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -33,83 +34,10 @@ function parseProtoBlk(blkText: string): IProtoMech {
   return unitResult.data.unit;
 }
 
-const SATYR_3_BLK = `
-<blockversion>
-1
-</blockversion>
-<Version>
-MAM0
-</Version>
-<UnitType>
-ProtoMek
-</UnitType>
-<Name>
-Satyr
-</Name>
-<Model>
-3
-</Model>
-<year>
-3065
-</year>
-<type>
-Clan Level 2
-</type>
-<motion_type>
-Biped
-</motion_type>
-<cruiseMP>
-7
-</cruiseMP>
-<jumpingMP>
-5
-</jumpingMP>
-<interface_cockpit>
-false
-</interface_cockpit>
-<engine_type>
-0
-</engine_type>
-<clan_engine>
-false
-</clan_engine>
-<armor_type>
-42
-</armor_type>
-<armor_tech_level>
-2
-</armor_tech_level>
-<armor>
-2
-5
-1
-1
-4
-</armor>
-<tonnage>
-4.0
-</tonnage>
-<Body Equipment>
-Clan Streak SRM 2 Ammo (10)
-ProtoMechJumpJet
-ProtoMechJumpJet
-ProtoMechJumpJet
-ProtoMechJumpJet
-ProtoMechJumpJet
-EIInterface
-</Body Equipment>
-<Head Equipment>
-</Head Equipment>
-<Torso Equipment>
-CLStreakSRM2
-</Torso Equipment>
-<Right Arm Equipment>
-</Right Arm Equipment>
-<Left Arm Equipment>
-</Left Arm Equipment>
-<Legs Equipment>
-</Legs Equipment>
-`;
+const SATYR_3_BLK =
+  sources.nativeValidity.rows.find(
+    (row) => row.path === 'protomeks/3060/Satyr 3.blk',
+  )?.content ?? '';
 
 const BASILISK_EDP_BLK = `
 <blockversion>

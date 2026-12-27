@@ -152,81 +152,20 @@ it('suppresses Artemis IV cluster bonus during indirect LRM fire', () => {
   ).toMatchObject({ value: 1 });
 });
 
-it('suppresses Artemis IV cluster bonus when target ECM covers direct fire', () => {
-  const artemisLRM: IWeapon = {
-    ...makeLRM15(),
-    damage: 15,
-    hasArtemisIV: true,
-  };
-  const noEcmScenario = buildScenario({
-    includeSpotter: false,
-    attackerWeapon: artemisLRM,
-    attackerOverrides: { gunnery: 0 },
-  });
-  const ecmScenario = buildScenario({
-    includeSpotter: false,
-    attackerWeapon: artemisLRM,
-    attackerOverrides: { gunnery: 0 },
-  });
-
-  const noEcmEvents = runPhase({
-    ...noEcmScenario,
-    grid: makeClearGrid(),
-    random: new SequenceRandom([6, 6, 1, 2, 1, 1]),
-    botPlayer: new ScriptedAttackAI(artemisLRM.id),
-  });
-  const ecmEvents = runPhase({
-    ...ecmScenario,
-    state: {
-      ...ecmScenario.state,
-      units: {
-        ...ecmScenario.state.units,
-        'opponent-1': {
-          ...ecmScenario.state.units['opponent-1'],
-          ecmSuites: [
-            {
-              type: 'guardian' as const,
-              sourceEquipmentId: 'ISGuardianECMSuite',
-            },
-          ],
-        },
-      },
-    },
-    grid: makeClearGrid(),
-    random: new SequenceRandom([6, 6, 1, 2, 1, 1]),
-    botPlayer: new ScriptedAttackAI(artemisLRM.id),
-  });
-
-  const noEcmResolved = noEcmEvents.find(
-    (event) =>
-      event.type === GameEventType.AttackResolved &&
-      (event.payload as IAttackResolvedPayload).attackerId === 'player-1',
-  ) as IGameEvent & { payload: IAttackResolvedPayload };
-  const ecmResolved = ecmEvents.find(
-    (event) =>
-      event.type === GameEventType.AttackResolved &&
-      (event.payload as IAttackResolvedPayload).attackerId === 'player-1',
-  ) as IGameEvent & { payload: IAttackResolvedPayload };
-
-  expect(noEcmResolved.payload).toMatchObject({
-    hit: true,
-    projectileCount: 9,
-    damage: 9,
-  });
-  expect(ecmResolved.payload).toMatchObject({
-    hit: true,
-    projectileCount: 5,
-    damage: 5,
-  });
-});
+const GUARDIAN = {
+  type: 'guardian' as const,
+  sourceEquipmentId: 'ISGuardianECMSuite',
+};
 
 it.each([
-  ['ecm', 5],
-  ['eccm', 9],
-  ['off', 9],
-] as const)(
-  'uses target ECM suite %s mode when applying Artemis IV suppression',
-  (mode, expectedProjectileCount) => {
+  ['no suite', [], 9],
+  ['a suite without a mode', [GUARDIAN], 5],
+  ['a suite in ecm mode', [{ ...GUARDIAN, mode: 'ecm' as const }], 5],
+  ['a suite in eccm mode', [{ ...GUARDIAN, mode: 'eccm' as const }], 9],
+  ['a suite that is off', [{ ...GUARDIAN, mode: 'off' as const }], 9],
+])(
+  'applies Artemis IV suppression to direct fire at a target with %s',
+  (_suite, ecmSuites, expectedProjectileCount) => {
     const artemisLRM: IWeapon = {
       ...makeLRM15(),
       damage: 15,
@@ -246,13 +185,7 @@ it.each([
           ...scenario.state.units,
           'opponent-1': {
             ...scenario.state.units['opponent-1'],
-            ecmSuites: [
-              {
-                type: 'guardian' as const,
-                sourceEquipmentId: 'ISGuardianECMSuite',
-                mode,
-              },
-            ],
+            ecmSuites,
           },
         },
       },

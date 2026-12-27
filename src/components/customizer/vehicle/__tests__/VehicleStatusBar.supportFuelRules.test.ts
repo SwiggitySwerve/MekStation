@@ -4,9 +4,6 @@
  * lists the pinned upstream rules.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import {
   calculateWeightBreakdown,
   validateStatusBarState,
@@ -15,7 +12,6 @@ import { blkEngineCode } from '@/services/conversion/blkEngineIdentity';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import supportLocationFixtures from '@/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
-import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -32,29 +28,18 @@ import {
   VehicleSourceField,
 } from '@/utils/construction/vehicle/sourceRules';
 
+import { loadCanonicalVehicle } from './vehicleFixtures.test-support';
+
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
   await getEquipmentLookupService().initialize();
   await getEquipmentRegistry().initialize();
 });
-
-function loadCanonicalVehicleJson(file: string) {
-  return JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/vehicles', file),
-      'utf8',
-    ),
-  );
-}
 
 describe('Pinned Air Car fuel requirement parity (native BLK + live editor + status bar)', () => {
   const airCarBlk =
@@ -73,9 +58,7 @@ describe('Pinned Air Car fuel requirement parity (native BLK + live editor + sta
     );
     expect(supportHandler.validate(nativeUnit).errors).toContain(expectedFuel);
 
-    const editorState = mapToVehicleState(
-      loadCanonicalVehicleJson('Air Car.json'),
-    );
+    const editorState = loadCanonicalVehicle('Air Car.json');
     expect(editorState.fuelTonnage).toBe(0);
     expect(
       validateVehicleSourceRules(

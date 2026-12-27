@@ -109,7 +109,6 @@ export async function buildRepresentativeStores(
   await match.appendEvent('match-suspended', phaseEvent('match-suspended', 2));
   await match.appendEvent('match-suspended', phaseEvent('match-suspended', 3));
 
-  let closed = false;
   return {
     campaignPath,
     matchPath,
@@ -117,8 +116,6 @@ export async function buildRepresentativeStores(
     matchDb: () => match.getDatabase(),
     writeAnotherDesign: (id) => insertDesign(campaignDb, id, 1),
     close: () => {
-      if (closed) return;
-      closed = true;
       // Copies are taken while both handles are open. Closing the last
       // connection lets SQLite fold the WAL back into the main file.
       match.getDatabase().close();

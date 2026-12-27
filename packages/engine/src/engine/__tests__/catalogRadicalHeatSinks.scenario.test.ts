@@ -52,7 +52,6 @@ function volley(battle: ICatalogBattle, heatDice: readonly number[]) {
   battle.load(heatDice);
   battle.nextWeaponPhase();
   return {
-    turn,
     checks: payloads<{ uses: number; targetNumber: number; failed: boolean }>(
       battle,
       turn,

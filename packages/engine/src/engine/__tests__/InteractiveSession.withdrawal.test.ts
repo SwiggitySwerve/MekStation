@@ -1,6 +1,8 @@
 import { describe, it, expect } from '@jest/globals';
 
 import type { IWeapon } from '@/simulation/ai/types';
+
+import { makeGameUnits } from '@/__tests__/helpers/roster';
 /**
  * Integration test — player withdrawal through `InteractiveSession`.
  *
@@ -10,7 +12,6 @@ import type { IWeapon } from '@/simulation/ai/types';
  * `UnitRetreated` machinery when it reaches its edge during a phase
  * advance.
  */
-
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -18,7 +19,6 @@ import {
   GameSide,
   LockState,
   MovementType,
-  type IGameUnit,
 } from '@/types/gameplay';
 import { createPhysicalAttackResolvedEvent } from '@/utils/gameplay/gameEvents/statusPhysical';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
@@ -82,29 +82,6 @@ function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
     runMP: 6,
     jumpMP: 0,
   };
-}
-
-function makeGameUnits(): IGameUnit[] {
-  return [
-    {
-      id: 'unit-player',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-player',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'unit-opponent',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-opponent',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
 }
 
 function makeSession(): InteractiveSession {

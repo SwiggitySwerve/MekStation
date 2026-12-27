@@ -21,6 +21,7 @@ import React, { Profiler } from 'react';
 
 import type { IAdaptedUnit } from '@/engine/types';
 
+import { gameUnit } from '@/__tests__/helpers/roster';
 import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import {
   ESTIMATED_ROW_HEIGHT,
@@ -28,10 +29,7 @@ import {
   OVERSCAN_ROWS,
 } from '@/components/gameplay/useEventLogWindow';
 import { GameEngine } from '@/engine/GameEngine';
-import {
-  flushMatchLogWrites,
-  matchLogStorage,
-} from '@/lib/p2p/matchLogStorage';
+import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import GameSessionPage from '@/pages-modules/gameplay/games/GameSessionPage';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -42,7 +40,6 @@ import {
   LockState,
   MovementType,
   type IGameEvent,
-  type IGameUnit,
 } from '@/types/gameplay';
 
 import {
@@ -160,18 +157,6 @@ function adaptedUnit(
   };
 }
 
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
 /** A real battle in Movement where the local player moves first. */
 function createBattle(): ReturnType<GameEngine['createInteractiveSession']> {
   for (let seed = 1; seed < 50; seed++) {
@@ -280,7 +265,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup();
-  await flushMatchLogWrites();
+  await matchLogStorage.flushPendingWrites();
   useGameplayStore.getState().reset();
   useAnimationQueue.getState().reset();
   matchLogStorage.close();
@@ -348,7 +333,6 @@ describe('play page renders per event and per hover (perf P2)', () => {
       const append = snapshot();
       const hover = await hoverHex(hexAheadOfPlayer());
       const row = {
-        events: total,
         domRows,
         appendRowRenders: append.eventRow,
         appendCommits: append.commits,
@@ -366,7 +350,6 @@ describe('play page renders per event and per hover (perf P2)', () => {
           ? logRows
           : Math.ceil(estimatedViewport / ESTIMATED_ROW_HEIGHT) + OVERSCAN_ROWS;
       expect(row).toEqual({
-        events: total,
         domRows: windowRows,
         appendRowRenders: 1,
         appendCommits: 1,

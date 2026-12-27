@@ -5,8 +5,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import type { TabInfo } from '@/stores/useTabManagerStore';
 
@@ -47,13 +45,9 @@ jest.mock('@/services/units/CanonicalUnitService', () => ({
   }),
 }));
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 jest.mock('@/hooks/useUnitValidation', () => ({
   useUnitValidation: () => ({
@@ -106,8 +100,9 @@ beforeEach(() => {
 });
 afterEach(() => clearAllStores());
 
-it('waits for the one catalog refresh before saving and ignores its result after unmount', async () => {
+function openScarecrowDraft() {
   const sample = fixture.cases[0];
+  // Change only the source pointer of the existing literal, never regenerate it.
   const raw = sample.rawDraft.replaceAll('fixture-source', 'scarecrow-ucu-f4');
   const envelope = JSON.parse(raw) as { state: { id: string } };
   localStorage.setItem(`megamek-unit-${envelope.state.id}`, raw);
@@ -116,6 +111,37 @@ it('waits for the one catalog refresh before saving and ignores its result after
     tonnage: 50,
     techBase: TechBase.INNER_SPHERE,
   });
+  return { store, id: envelope.state.id };
+}
+
+// Mounts the diagnostics beside the save dialog and waits for the one catalog
+// read; the caller decides what that read returns.
+async function mountLoadingDesign(
+  store: ReturnType<typeof hydrateOrCreateUnit>,
+  id: string,
+) {
+  const save = jest.fn();
+  const view = render(
+    <>
+      <UnitStoreContext.Provider value={store}>
+        <EditorLoadDiagnostics />
+      </UnitStoreContext.Provider>
+      <TargetedSaveUnitDialog
+        isOpen
+        currentUnitId={id}
+        initialChassis="Old"
+        initialVariant="X"
+        onSave={save}
+        onCancel={jest.fn()}
+      />
+    </>,
+  );
+  await waitFor(() => expect(mockReadCanonical).toHaveBeenCalledTimes(1));
+  return { view, save };
+}
+
+it('waits for the one catalog refresh before saving and ignores its result after unmount', async () => {
+  const { store, id } = openScarecrowDraft();
   let finish: (value: typeof scarecrow) => void = () => {
     throw new Error('Missing source request');
   };
@@ -125,23 +151,7 @@ it('waits for the one catalog refresh before saving and ignores its result after
         finish = resolve;
       }),
   );
-  const save = jest.fn();
-  const view = render(
-    <>
-      <UnitStoreContext.Provider value={store}>
-        <EditorLoadDiagnostics />
-      </UnitStoreContext.Provider>
-      <TargetedSaveUnitDialog
-        isOpen
-        currentUnitId={envelope.state.id}
-        initialChassis="Old"
-        initialVariant="X"
-        onSave={save}
-        onCancel={jest.fn()}
-      />
-    </>,
-  );
-  await waitFor(() => expect(mockReadCanonical).toHaveBeenCalledTimes(1));
+  const { view, save } = await mountLoadingDesign(store, id);
   // The refresh never disables Save: the click waits for it, visibly.
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(
@@ -159,33 +169,9 @@ it('waits for the one catalog refresh before saving and ignores its result after
 });
 
 it('ends a save that waits on a source that never loads with a visible error', async () => {
-  const sample = fixture.cases[0];
-  const raw = sample.rawDraft.replaceAll('fixture-source', 'scarecrow-ucu-f4');
-  const envelope = JSON.parse(raw) as { state: { id: string } };
-  localStorage.setItem(`megamek-unit-${envelope.state.id}`, raw);
-  const store = hydrateOrCreateUnit(envelope.state.id, {
-    name: 'Fallback',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-  });
+  const { store, id } = openScarecrowDraft();
   mockReadCanonical.mockImplementation(() => new Promise(() => undefined));
-  const save = jest.fn();
-  render(
-    <>
-      <UnitStoreContext.Provider value={store}>
-        <EditorLoadDiagnostics />
-      </UnitStoreContext.Provider>
-      <TargetedSaveUnitDialog
-        isOpen
-        currentUnitId={envelope.state.id}
-        initialChassis="Old"
-        initialVariant="X"
-        onSave={save}
-        onCancel={jest.fn()}
-      />
-    </>,
-  );
-  await waitFor(() => expect(mockReadCanonical).toHaveBeenCalledTimes(1));
+  const { save } = await mountLoadingDesign(store, id);
   jest.useFakeTimers();
   try {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -209,16 +195,7 @@ it('ends a save that waits on a source that never loads with a visible error', a
 });
 
 it('hydrates a literal U3 pre-PR draft and recomputes an absent list from its catalog id through the real loader', async () => {
-  const sample = fixture.cases[0];
-  // Change only the source pointer of the existing literal, never regenerate it.
-  const raw = sample.rawDraft.replaceAll('fixture-source', 'scarecrow-ucu-f4');
-  const envelope = JSON.parse(raw) as { state: { id: string } };
-  localStorage.setItem(`megamek-unit-${envelope.state.id}`, raw);
-  const store = hydrateOrCreateUnit(envelope.state.id, {
-    name: 'Fallback',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-  });
+  const { store } = openScarecrowDraft();
   expect(store.getState().unrecoveredCriticalSlots).toBeUndefined();
   const before = getUnitDraftFingerprint(store.getState());
   mockReadCanonical.mockResolvedValue(scarecrow);

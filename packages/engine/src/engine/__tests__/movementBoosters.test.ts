@@ -30,6 +30,7 @@ import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProj
 import { catalogTurnUnit } from '../adapters/__tests__/catalogTurnUnit.test-support';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
+import { pilot as crew } from './catalogBattle';
 
 const MECHS = 'battlemechs/';
 /** Walk 8, MASC. */
@@ -71,13 +72,7 @@ function battle(
     [player],
     [opponent],
     [player, opponent].map(({ id, side }) => ({
-      id,
-      name: id,
-      side,
-      unitRef: id,
-      pilotRef: id,
-      gunnery: 4,
-      piloting: 5,
+      ...crew(id, side),
       ...(id === 'p' ? pilot : {}),
     })),
     {},

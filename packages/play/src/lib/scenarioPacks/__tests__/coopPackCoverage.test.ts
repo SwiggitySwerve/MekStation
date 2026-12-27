@@ -1,30 +1,7 @@
 /**
- * The co-op lifecycle surfaces need a pack before they can be swept
- * (umbrella 19.4, finding #32).
- *
- * `CampaignCoopRouteSurface` renders `null` unless the campaign carries a
- * `coopSession`, so `host-gm-review-surface`, `guest-proposal-surface`
- * and `campaign-sync-state` are unreachable on every route the layout
- * sweep visits. The campaign-detail route IS swept, which is what makes
- * the gap invisible: the route passes while every surface the lifecycle
- * work built goes unexercised.
- *
- * This guard is deliberately a JEST test reading the pack payloads off
- * disk, not a Playwright spec. The Playwright suites need a dev server
- * this worktree cannot start, so a red-first proof written there could
- * not be watched failing before the fix - and an unwatched red is not a
- * red.
- *
- * Reading the JSON off disk is NOT, however, enough on its own - that
- * belief is what let two wiring mutants through, and the second describe
- * block below exists because of it. Disk rows prove the fixtures exist;
- * manifest rows prove the sweep will actually load them.
- *
- * TWO packs are required, not one. `coopSession.mode` is a single value
- * per campaign, and the surfaces split on it: `host` mounts the GM
- * review surface on the campaign dashboard, `guest` mounts the proposal
- * surface on the mutation sub-routes and the sync banner with it. One
- * campaign cannot be both, so one pack cannot cover both surfaces.
+ * The co-op lifecycle surfaces render only with a `coopSession`, so the
+ * layout sweep needs co-op packs. TWO are required: `coopSession.mode` is one
+ * value per campaign, and `host` and `guest` mount different surfaces.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -95,20 +72,8 @@ describe('co-op scenario pack coverage', () => {
 });
 
 /**
- * The rows above read the pack files straight off disk, which proves the
- * FILES exist and says nothing about whether the MANIFEST wires them - and
- * the manifest is what the sweep actually loads. Two mutants walked
- * through that gap untouched: pointing the guest entry's `payloadPath` at
- * the HOST payload, and changing the guest entry's `pins.schemaVersion` to
- * a value the payload does not carry. Both left the whole jest tree green,
- * and only the Playwright manifest guard - which cannot run in this
- * worktree - would ever have caught them. A guest entry seeding the host
- * payload would have swept the wrong surface while reporting success.
- *
- * So these rows resolve each co-op entry THROUGH the manifest: they load
- * the payload the entry actually points at, and check it is the one the
- * entry claims. That is the difference between "the fixture exists" and
- * "the fixture is wired to the thing that will load it".
+ * The sweep loads what the MANIFEST points at, so each co-op entry is resolved
+ * through it: its payload must be the one the entry claims.
  */
 describe('co-op manifest wiring', () => {
   /** The manifest entry for a co-op pack id, or undefined. */

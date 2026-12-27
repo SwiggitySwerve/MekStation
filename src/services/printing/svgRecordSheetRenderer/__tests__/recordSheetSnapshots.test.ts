@@ -1,16 +1,4 @@
-/**
- * Per-Type Record Sheet SVG Snapshot Tests
- *
- * One representative fixture per non-mech unit type. Snapshots lock the
- * SVG output for the new vehicle / aerospace / battlearmor / infantry /
- * protomech renderers so future refactors can't silently shift layout
- * coordinates or strip elements.
- *
- * Fixtures are intentionally minimal — just enough to exercise each
- * renderer's primary code paths (armor diagrams, equipment tables,
- * crew/pilot blocks). Storing them inline keeps the snapshot diff
- * focused; richer corpus-level coverage lives in the contract tests.
- */
+/** Snapshots pin the fallback SVG drawing of each non-mech family. */
 
 import type {
   IAerospaceRecordSheetData,

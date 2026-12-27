@@ -14,6 +14,7 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { snapshotIds, unitFieldIds } from './constructionScanners.test-helpers';
 
 function makeSocket(): IMatchSocket & { sent: IServerMessage[] } {
   const sent: IServerMessage[] = [];
@@ -27,46 +28,24 @@ function makeSocket(): IMatchSocket & { sent: IServerMessage[] } {
   };
 }
 
-function snapshotIds(value: unknown): string[] {
-  if (Array.isArray(value)) return value.flatMap(snapshotIds);
-  if (!value || typeof value !== 'object') return [];
-  const record = value as Record<string, unknown>;
-  const snapshot = record.customUnitDefinition as { id?: string } | undefined;
-  return [
-    ...(snapshot?.id ? [snapshot.id] : []),
-    ...Object.entries(record)
-      .filter(([key]) => key !== 'customUnitDefinition')
-      .flatMap(([, child]) => snapshotIds(child)),
-  ];
-}
-
-function unitFieldKeys(
-  value: unknown,
-  field: 'weaponLocationById' | 'ammoConstruction' | 'criticalSlotManifest',
-): string[] {
-  if (Array.isArray(value)) {
-    return value.flatMap((item) => unitFieldKeys(item, field));
-  }
-  if (!value || typeof value !== 'object') return [];
-  const record = value as Record<string, unknown>;
-  const unitId = typeof record.id === 'string' ? record.id : undefined;
-  const present =
-    unitId !== undefined && record[field] !== undefined ? [unitId] : [];
-  // A view names an own unit twice: in its roster and in its state.
-  return [
-    ...new Set([
-      ...present,
-      ...Object.entries(record)
-        .filter(
-          ([key]) =>
-            key !== 'customUnitDefinition' &&
-            key !== 'weaponLocationById' &&
-            key !== 'ammoConstruction' &&
-            key !== 'criticalSlotManifest',
-        )
-        .flatMap(([, child]) => unitFieldKeys(child, field)),
-    ]),
-  ];
+/** The socket holds this viewer's own construction and nobody else's. */
+function expectOnlyOwnConstruction(
+  socket: ReturnType<typeof makeSocket>,
+  viewer: string,
+): void {
+  const expected = viewer === 'watcher' ? [] : [`custom-${viewer}`];
+  const expectedUnits =
+    viewer === 'watcher'
+      ? []
+      : [viewer === 'owner' ? 'instance-0' : 'instance-1'];
+  expect(snapshotIds(socket.sent)).toEqual(expected);
+  expect(unitFieldIds(socket.sent, 'weaponLocationById')).toEqual(
+    expectedUnits,
+  );
+  expect(unitFieldIds(socket.sent, 'ammoConstruction')).toEqual(expectedUnits);
+  expect(unitFieldIds(socket.sent, 'criticalSlotManifest')).toEqual(
+    expectedUnits,
+  );
 }
 
 it('keeps custom construction private through live, replay, and reconnect publication', async () => {
@@ -127,22 +106,21 @@ it('keeps custom construction private through live, replay, and reconnect public
     opponentUnits: [adapted[1]],
     gameUnits: units,
   });
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
   const created = (await store.getEvents(matchId)).find(
     (event) => event.type === GameEventType.GameCreated,
   );
   expect(created).toBeDefined();
   expect(snapshotIds(created)).toEqual(references);
-  expect(unitFieldKeys(created, 'weaponLocationById')).toEqual([
+  expect(unitFieldIds(created, 'weaponLocationById')).toEqual([
     'instance-0',
     'instance-1',
   ]);
-  expect(unitFieldKeys(created, 'ammoConstruction')).toEqual([
+  expect(unitFieldIds(created, 'ammoConstruction')).toEqual([
     'instance-0',
     'instance-1',
   ]);
-  expect(unitFieldKeys(created, 'criticalSlotManifest')).toEqual([
+  expect(unitFieldIds(created, 'criticalSlotManifest')).toEqual([
     'instance-0',
     'instance-1',
   ]);
@@ -161,11 +139,6 @@ it('keeps custom construction private through live, replay, and reconnect public
     event: created!,
   });
   for (const [viewer, socket] of Array.from(sockets.entries())) {
-    const expected = viewer === 'watcher' ? [] : [`custom-${viewer}`];
-    const expectedUnits =
-      viewer === 'watcher'
-        ? []
-        : [viewer === 'owner' ? 'instance-0' : 'instance-1'];
     expect(
       socket.sent.flatMap((message) =>
         message.kind === 'Event'
@@ -173,31 +146,13 @@ it('keeps custom construction private through live, replay, and reconnect public
           : [],
       ),
     ).toEqual(['fog_view_updated']);
-    expect(snapshotIds(socket.sent)).toEqual(expected);
-    expect(unitFieldKeys(socket.sent, 'weaponLocationById')).toEqual(
-      expectedUnits,
-    );
-    expect(unitFieldKeys(socket.sent, 'ammoConstruction')).toEqual(
-      expectedUnits,
-    );
-    expect(unitFieldKeys(socket.sent, 'criticalSlotManifest')).toEqual(
-      expectedUnits,
-    );
+    expectOnlyOwnConstruction(socket, viewer);
     socket.sent.length = 0;
     await host.sendReplay(socket, 0, viewer);
     expect(socket.sent.some((message) => message.kind === 'ReplayEnd')).toBe(
       true,
     );
-    expect(snapshotIds(socket.sent)).toEqual(expected);
-    expect(unitFieldKeys(socket.sent, 'weaponLocationById')).toEqual(
-      expectedUnits,
-    );
-    expect(unitFieldKeys(socket.sent, 'ammoConstruction')).toEqual(
-      expectedUnits,
-    );
-    expect(unitFieldKeys(socket.sent, 'criticalSlotManifest')).toEqual(
-      expectedUnits,
-    );
+    expectOnlyOwnConstruction(socket, viewer);
     socket.sent.length = 0;
     await host.handleSessionJoin(
       socket,
@@ -210,22 +165,13 @@ it('keeps custom construction private through live, replay, and reconnect public
     expect(socket.sent.some((message) => message.kind === 'ReplayEnd')).toBe(
       true,
     );
-    expect(snapshotIds(socket.sent)).toEqual(expected);
-    expect(unitFieldKeys(socket.sent, 'weaponLocationById')).toEqual(
-      expectedUnits,
-    );
-    expect(unitFieldKeys(socket.sent, 'ammoConstruction')).toEqual(
-      expectedUnits,
-    );
-    expect(unitFieldKeys(socket.sent, 'criticalSlotManifest')).toEqual(
-      expectedUnits,
-    );
+    expectOnlyOwnConstruction(socket, viewer);
   }
   expect(snapshotIds((await store.getEvents(matchId))[0])).toEqual(references);
   expect(
-    unitFieldKeys((await store.getEvents(matchId))[0], 'weaponLocationById'),
+    unitFieldIds((await store.getEvents(matchId))[0], 'weaponLocationById'),
   ).toEqual(['instance-0', 'instance-1']);
   expect(
-    unitFieldKeys((await store.getEvents(matchId))[0], 'ammoConstruction'),
+    unitFieldIds((await store.getEvents(matchId))[0], 'ammoConstruction'),
   ).toEqual(['instance-0', 'instance-1']);
 });

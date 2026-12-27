@@ -67,13 +67,23 @@ const baseUnit: IUnitGameState = {
   lockState: LockState.Pending,
 };
 
+/** A turn-one stand-up; each call makes a new event. */
+const stoodOnTurnOne = () =>
+  createUnitStoodEvent(
+    'test-game',
+    1,
+    1,
+    GamePhase.Movement,
+    baseUnit.id,
+    8,
+    5,
+  );
+
 function buildSession(params: {
-  readonly unitState?: IUnitGameState;
   readonly events?: readonly IGameEvent[];
   readonly turn?: number;
   readonly environmentalConditions?: IEnvironmentalConditions;
 }): IGameSession {
-  const unitState = params.unitState ?? baseUnit;
   const turn = params.turn ?? 1;
   return {
     id: 'test-game',
@@ -90,7 +100,7 @@ function buildSession(params: {
     },
     units: [
       {
-        id: unitState.id,
+        id: baseUnit.id,
         name: 'Marauder',
         side: GameSide.Player,
         unitRef: 'marauder',
@@ -108,7 +118,7 @@ function buildSession(params: {
       initiativeWinner: GameSide.Player,
       firstMover: GameSide.Player,
       activationIndex: 0,
-      units: { [unitState.id]: unitState },
+      units: { [baseUnit.id]: baseUnit },
       turnEvents: params.events ?? [],
     },
   };
@@ -132,16 +142,7 @@ describe('F2: useGameMovementPlanning standalone UnitStood preview & intent comp
   });
 
   it('projects free pre-step turns, retained 2 MP stand cost, Jump block, and post-first-step turns after standalone UnitStood', () => {
-    const stoodEvent = createUnitStoodEvent(
-      'test-game',
-      1,
-      1,
-      GamePhase.Movement,
-      baseUnit.id,
-      8,
-      5,
-    );
-    const session = buildSession({ events: [stoodEvent] });
+    const session = buildSession({ events: [stoodOnTurnOne()] });
     const interactiveSession = {
       getMovementCapability: () => capability,
       getGrid: () => clearGrid,
@@ -195,18 +196,9 @@ describe('F2: useGameMovementPlanning standalone UnitStood preview & intent comp
   });
 
   it('does NOT grant free turns or reserve stand MP once UnitStood is from a prior turn or consumed by MovementDeclared', () => {
-    const prevTurnStand = createUnitStoodEvent(
-      'test-game',
-      1,
-      1,
-      GamePhase.Movement,
-      baseUnit.id,
-      8,
-      5,
-    );
     const turn2Session = buildSession({
       turn: 2,
-      events: [prevTurnStand],
+      events: [stoodOnTurnOne()],
     });
     const interactiveSession = {
       getMovementCapability: () => ({
@@ -234,7 +226,7 @@ describe('F2: useGameMovementPlanning standalone UnitStood preview & intent comp
     const sameTurnConsumed = buildSession({
       turn: 1,
       events: [
-        prevTurnStand,
+        stoodOnTurnOne(),
         createMovementDeclaredEvent(
           'test-game',
           2,

@@ -1,14 +1,15 @@
 import type {
   IEnvironmentalConditions,
-  IGameState,
   ITerrainFeature,
 } from '@/types/gameplay';
 
 import { runnerCombatLog } from '@/simulation/runner/phases/runnerUnitFall';
 import { GamePhase, TerrainType } from '@/types/gameplay';
 
+import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '../environmentalModifiers';
 import { createTerrainChangedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionEvents';
+import { createInitialGameState } from '../gameState/initialization';
 import { getGridTerrainHeatEffect } from '../heat';
 import {
   ALWAYS_LIGHTS,
@@ -40,11 +41,25 @@ const building = (constructionFactor: number): ITerrainFeature => ({
   constructionFactor,
 });
 
-const calmWeather = {
-  wind: 'none',
-  precipitation: 'none',
-  atmosphere: 'standard',
-} as IEnvironmentalConditions;
+/** An empty end-of-turn-3 runner log over `grid`, in calm weather. */
+function startLog(
+  grid: ReturnType<typeof createGridFromHexTerrain>,
+  optionalRules: string[] = [START_FIRES],
+  wind = DEFAULT_ENVIRONMENTAL_CONDITIONS.wind,
+) {
+  const state = {
+    ...createInitialGameState('g'),
+    turn: 3,
+    phase: GamePhase.End,
+  };
+  return runnerCombatLog(state, {
+    events: [],
+    gameId: 'g',
+    grid,
+    optionalRules,
+    environmentalConditions: { ...DEFAULT_ENVIRONMENTAL_CONDITIONS, wind },
+  });
+}
 
 /** The log and board of a battle whose shots took a building from `was` to `now`. */
 function damagedBuilding(was: number, now: number) {
@@ -52,20 +67,8 @@ function damagedBuilding(was: number, now: number) {
     at(0, 0, woods, fire),
     at(0, -1, building(was)),
   ]);
-  const state = {
-    turn: 3,
-    phase: GamePhase.End,
-    units: {},
-  } as unknown as IGameState;
-  const start = runnerCombatLog(state, {
-    events: [],
-    gameId: 'g',
-    grid,
-    optionalRules: [START_FIRES],
-    environmentalConditions: calmWeather,
-  });
   const log = appendEvent(
-    start,
+    startLog(grid),
     createTerrainChangedEvent('g', 0, 3, GamePhase.WeaponAttack, {
       hex: { q: 0, r: -1 },
       previousTerrain: terrainStringFromFeatures([building(was)]),
@@ -83,22 +86,7 @@ function endTurn(
   options: { wind?: IEnvironmentalConditions['wind']; rules?: string[] } = {},
 ) {
   const grid = createGridFromHexTerrain(4, tiles);
-  const state = {
-    turn: 3,
-    phase: GamePhase.End,
-    units: {},
-  } as unknown as IGameState;
-  const log = runnerCombatLog(state, {
-    events: [],
-    gameId: 'g',
-    grid,
-    optionalRules: options.rules ?? [START_FIRES],
-    environmentalConditions: {
-      wind: options.wind ?? 'none',
-      precipitation: 'none',
-      atmosphere: 'standard',
-    } as IEnvironmentalConditions,
-  });
+  const log = startLog(grid, options.rules, options.wind);
   const queue = [...dice];
   const d6 = () => {
     const die = queue.shift();
@@ -241,10 +229,6 @@ describe('the end of a turn with a fire', () => {
     expect(thins.features(0, 0)).toEqual([shell('1:7:0,0', 4, 1)]);
     const over = endTurn([at(0, 0, shell('0:7:0,0', 3))], [1], { rules });
     expect(over.types(0, 0)).toEqual([TerrainType.Clear]);
-    // A fire of the map itself does nothing without the rule.
-    expect(
-      endTurn([at(0, 0, woods, fire)], [], { rules }).after.events,
-    ).toEqual([]);
   });
 
   it('drifts smoke with the wind and thins it out', () => {

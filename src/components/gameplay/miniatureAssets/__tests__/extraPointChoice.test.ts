@@ -1,18 +1,12 @@
 /**
  * Which gun gets which connection point when a location has extra points.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import type {
-  IChassisHardpointTable,
-  ISeatHardpoint,
-} from '../../miniatureHierarchy/hardpoints';
+import type { ISeatHardpoint } from '../../miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '../../miniatureWorkshop/loadout/types';
 
 import {
-  ChassisSource,
   HardpointAnchorKind,
   HardpointFacing,
   SeatRole,
@@ -22,6 +16,13 @@ import { MechPartGroup as G } from '../../tabletop/mechKitParts';
 import { assembleCustomMount } from '../assembleCustomMount';
 import { MountLevel } from '../weaponGeometry';
 import { gunBox, gunExtents } from '../weaponSize';
+import {
+  cannon,
+  laser,
+  mount,
+  orders,
+  probeTable,
+} from './rightArm.test-support';
 
 // A medium mech: its medium laser is 1.9% taller on the map model.
 const TONNAGE = 40;
@@ -54,8 +55,7 @@ function seat(
   };
 }
 
-const roomFor = (style: 'laser.s2' | 'autocannon.s3.r20') =>
-  gunBox(style, sizing);
+const laserRoom = gunBox('laser.s2', sizing);
 const HUGE = { width: 100, height: 100, length: 100 };
 
 const extra = (
@@ -65,40 +65,17 @@ const extra = (
   facing = FRONT,
 ): ISeatHardpoint => seat(id, x, { extraPoint: room, facing });
 
-const mount = (
-  instanceId: string,
-  equipmentId: string,
-  name: string,
-  weight: number,
-): IMiniatureMount => ({
-  instanceId,
-  equipmentId,
-  name,
-  weight,
-  location: MechLocation.RIGHT_ARM,
-});
-const laser = (id: string) => mount(id, 'medium-laser', 'Medium Laser', 1);
-const cannon = (id: string) => mount(id, 'ac-20', 'AC/20', 14);
 const astern = (gun: IMiniatureMount) => ({ ...gun, isRearMounted: true });
 
 function assemble(
   hardpoints: readonly ISeatHardpoint[],
   loadout: readonly IMiniatureMount[],
 ) {
-  const table: IChassisHardpointTable = {
-    version: 1,
-    chassisId: 'probe',
-    source: ChassisSource.PREPARED_BODY,
-    configuration: MechConfiguration.BIPED,
-    sections: [SectionId.RIGHT_FOREARM],
-    joints: [],
-    hardpoints,
-  };
   const result = assembleCustomMount({
     assetId: 'probe',
     level: 'board',
     bodySurfaces: [],
-    table,
+    table: probeTable(hardpoints),
     loadout,
     tonnage: TONNAGE,
   });
@@ -109,16 +86,6 @@ function assemble(
     leftOff: [...result.leftOff].sort(),
   };
 }
-
-const orders = <T>(list: readonly T[]): T[][] =>
-  list.length < 2
-    ? [[...list]]
-    : list.flatMap((first, i) =>
-        orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [
-          first,
-          ...rest,
-        ]),
-      );
 
 describe('a rear gun and extra points', () => {
   const front = seat('front', 12);
@@ -132,7 +99,7 @@ describe('a rear gun and extra points', () => {
   });
 
   it('falls back to the front when the rear extra point is too small', () => {
-    const small = extra('rear-extra-1', 14, roomFor('laser.s2'), REAR);
+    const small = extra('rear-extra-1', 14, laserRoom, REAR);
     expect(assemble([front, small], [astern(cannon('a'))])).toEqual({
       at: { a: 'front' },
       leftOff: [],
@@ -157,7 +124,7 @@ describe('a rear gun and extra points', () => {
   });
 
   it('leaves the front seat to the front gun', () => {
-    const small = extra('rear-extra-1', 14, roomFor('laser.s2'), REAR);
+    const small = extra('rear-extra-1', 14, laserRoom, REAR);
     const loadout = [astern(cannon('big')), astern(laser('small'))];
     expect(assemble([front, small], loadout)).toEqual({
       at: { big: 'front', small: 'rear-extra-1' },
@@ -176,7 +143,7 @@ describe('a rear gun and extra points', () => {
 describe('who overflows is chosen by fit', () => {
   const first = seat('first', 12);
   const large = extra('first-extra-1', 14);
-  const small = extra('first-extra-2', 16, roomFor('laser.s2'));
+  const small = extra('first-extra-2', 16, laserRoom);
 
   it('gives the big gun the ordinary seat in either order of the loadout', () => {
     for (const loadout of orders([laser('s'), cannon('big')]))
@@ -290,7 +257,7 @@ describe('the room of an extra point', () => {
     ).leftOff;
 
   it('takes the gun it was measured for, though one model is larger', () => {
-    expect(roomFor('laser.s2').height / table.height).toBeGreaterThan(1.01);
+    expect(laserRoom.height / table.height).toBeGreaterThan(1.01);
     expect(placed(1)).toEqual([]);
   });
 

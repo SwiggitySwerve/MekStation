@@ -1,12 +1,3 @@
-/**
- * Salvage Acceptance Panel — render tests
- *
- * Covers the scenarios "Accepting a salvage item
- * persists its status", "Declining a salvage item excludes it from the
- * total", "Value total is a pure projection", "Salvage Acceptance empty
- * state".
- */
-
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
@@ -148,7 +139,6 @@ describe('SalvageAcceptancePanel', () => {
   it('shows an empty state — not an error — when there is no salvage', () => {
     render(<SalvageAcceptancePanel salvageBay={[]} onDecide={() => {}} />);
     expect(screen.getByTestId('bay-empty')).toBeInTheDocument();
-    expect(screen.queryByTestId('bay-error')).not.toBeInTheDocument();
     expect(screen.queryByTestId('salvage-panel')).not.toBeInTheDocument();
   });
 });

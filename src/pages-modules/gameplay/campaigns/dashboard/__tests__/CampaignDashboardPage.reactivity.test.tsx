@@ -37,12 +37,6 @@ jest.mock('next/router', () => ({
 jest.mock(
   '@/lib/campaign/encounter/materializeCampaignMissionEncounter',
   () => ({
-    // Keep the REAL module except for the call itself: the launch path
-    // narrows on CampaignOwnedForceStaleError with instanceof, and a
-    // wholesale mock makes that class undefined at the comparison.
-    ...jest.requireActual(
-      '@/lib/campaign/encounter/materializeCampaignMissionEncounter',
-    ),
     materializeCampaignMissionEncounter: (...args: unknown[]) =>
       mockMaterializeCampaignMissionEncounter(...args),
   }),
@@ -94,12 +88,6 @@ jest.mock('@/components/ui', () => ({
     onClick?: () => void;
   }) => <button onClick={onClick}>{children}</button>,
   EmptyState: ({ title }: { title: string }) => <div>{title}</div>,
-  StatCard: ({ label, value }: { label: string; value: React.ReactNode }) => (
-    <section>
-      <p>{label}</p>
-      <p>{value}</p>
-    </section>
-  ),
   Badge: ({ children }: { children?: React.ReactNode }) => (
     <span>{children}</span>
   ),
@@ -231,6 +219,19 @@ async function waitForLaunchReady() {
   );
 }
 
+/** The ordinary launch selection: one ready Locust with its pilot. */
+function selectReadyLocust(): void {
+  mockSelectedRosterUnits = [
+    {
+      unitId: 'unit-alpha',
+      unitName: 'Locust LCT-1V',
+      unitRef: 'locust-lct-1v',
+      pilotId: 'pilot-alpha',
+      readiness: 'Ready',
+    },
+  ];
+}
+
 describe('CampaignDashboardPage reactivity', () => {
   const originalFetch = global.fetch;
 
@@ -342,7 +343,6 @@ describe('CampaignDashboardPage reactivity', () => {
   });
 
   it('says the maxima are unavailable for a fought unit that has none', () => {
-    mockCampaignStore.getState().createCampaign('Alpha Lance', 'mercenary');
     mockCampaignStore.getState().updateCampaign({
       unitCombatStates: {
         'unit-light': {
@@ -395,28 +395,12 @@ describe('CampaignDashboardPage reactivity', () => {
     // Given: one ready roster unit and a materializer result that identifies
     // the fully configured encounter.
     mockReadinessCanLaunch = true;
-    mockSelectedRosterUnits = [
-      {
-        unitId: 'unit-alpha',
-        unitName: 'Locust LCT-1V',
-        unitRef: 'locust-lct-1v',
-        pilotId: 'pilot-alpha',
-        readiness: 'Ready',
-      },
-    ];
+    selectReadyLocust();
     mockMaterializeCampaignMissionEncounter.mockResolvedValue({
       encounterId: 'encounter-ready',
       reused: false,
       missionScenarioIds: ['encounter-ready'],
     });
-    mockRosterCreateMission.mockImplementation(
-      (
-        _name: string,
-        _unitIds: readonly string[],
-        _encounterId: string,
-        missionId: string,
-      ) => missionId,
-    );
     render(<CampaignDashboardPage />);
 
     await waitForLaunchReady();
@@ -467,15 +451,7 @@ describe('CampaignDashboardPage reactivity', () => {
     ['does not add a mission after the campaign becomes read only', 'blocked'],
   ])('says that the server is silent, and %s', async (_what, state) => {
     mockReadinessCanLaunch = true;
-    mockSelectedRosterUnits = [
-      {
-        unitId: 'unit-alpha',
-        unitName: 'Locust LCT-1V',
-        unitRef: 'locust-lct-1v',
-        pilotId: 'pilot-alpha',
-        readiness: 'Ready',
-      },
-    ];
+    selectReadyLocust();
     let answer: (result: object) => void = () => undefined;
     mockMaterializeCampaignMissionEncounter.mockReturnValue(
       new Promise((resolve) => (answer = resolve)),
@@ -515,28 +491,12 @@ describe('CampaignDashboardPage reactivity', () => {
 
   it('escapes a materialized encounter id when routing a generated campaign mission', async () => {
     mockReadinessCanLaunch = true;
-    mockSelectedRosterUnits = [
-      {
-        unitId: 'unit-alpha',
-        unitName: 'Locust LCT-1V',
-        unitRef: 'locust-lct-1v',
-        pilotId: 'pilot-alpha',
-        readiness: 'Ready',
-      },
-    ];
+    selectReadyLocust();
     mockMaterializeCampaignMissionEncounter.mockResolvedValue({
       encounterId: 'enc/1 #a&b',
       reused: false,
       missionScenarioIds: ['enc/1 #a&b'],
     });
-    mockRosterCreateMission.mockImplementation(
-      (
-        _name: string,
-        _unitIds: readonly string[],
-        _encounterId: string,
-        missionId: string,
-      ) => missionId,
-    );
     render(<CampaignDashboardPage />);
 
     await waitForLaunchReady();
@@ -569,15 +529,7 @@ describe('CampaignDashboardPage reactivity', () => {
       message: 'roster unit unit-alpha names a different design',
     });
     mockReadinessCanLaunch = true;
-    mockSelectedRosterUnits = [
-      {
-        unitId: 'unit-alpha',
-        unitName: 'Locust LCT-1V',
-        unitRef: 'locust-lct-1v',
-        pilotId: 'pilot-alpha',
-        readiness: 'Ready',
-      },
-    ];
+    selectReadyLocust();
     render(<CampaignDashboardPage />);
 
     await waitForLaunchReady();
@@ -599,15 +551,7 @@ describe('CampaignDashboardPage reactivity', () => {
 
   it('keeps the dashboard in place when the generated mission checkpoint fails', async () => {
     mockReadinessCanLaunch = true;
-    mockSelectedRosterUnits = [
-      {
-        unitId: 'unit-alpha',
-        unitName: 'Locust LCT-1V',
-        unitRef: 'locust-lct-1v',
-        pilotId: 'pilot-alpha',
-        readiness: 'Ready',
-      },
-    ];
+    selectReadyLocust();
     mockMaterializeCampaignMissionEncounter.mockResolvedValue({
       encounterId: 'encounter-unsaved',
       reused: false,

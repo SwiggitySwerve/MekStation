@@ -18,7 +18,6 @@
  * Note: the +1 chin-turret pivot to-hit penalty is a local MekStation
  * rule, not a MegaMek Java to-hit modifier.
  */
-import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IWeapon } from '@/simulation/ai/types';
 import type {
   IAttackDeclaredPayload,
@@ -67,8 +66,9 @@ import {
 import {
   declaration,
   forecast,
-  plan,
-  simulate,
+  inputFor,
+  simulateVolley,
+  volleyPlan,
 } from './rangedAttackAgreementFixtures';
 import { chinVehicleInit, makeVehicleLaser } from './rangedVehicleFixtures';
 
@@ -247,15 +247,76 @@ describe('recorded vehicle pivot', () => {
   });
 });
 
-function volleyPlan(weapons: readonly IWeapon[]): IAttackEvent {
-  const base = plan(weapons[0]);
-  return {
-    ...base,
-    payload: {
-      ...base.payload,
-      weapons: weapons.map((w) => w.id),
+/** The complete-game bot declares the whole volley; no board means gridless. */
+function declareVolley(
+  session: IGameSession,
+  weapons: readonly IWeapon[],
+  board: typeof grid | undefined,
+) {
+  return declareAuthoritativeAIAttack({
+    session,
+    attackerId: 'p1',
+    attackEvent: volleyPlan(weapons),
+    weaponsByUnit: new Map([['p1', weapons]]),
+    grid: board,
+    compactRedundantEnrichment: true,
+  });
+}
+
+function declaredToHit(
+  session: IGameSession,
+  targetHex: IHexCoordinate,
+  weapons: ReturnType<typeof buildWeaponAttacks>,
+) {
+  return buildDeclaredAttackToHit(
+    {
+      session,
+      attackerId: 'p1',
+      targetId: 'e1',
+      weapons,
+      range: 2,
+      rangeBracket: RangeBracket.Short,
+      indirectFireResolution: undefined,
+      targetHex,
+      targetPartialCover: false,
+      interveningTerrainEffects: [],
+      targetTerrainModifier: null,
     },
-  };
+    {
+      attacker: session.units[0],
+      attackerUnit: session.currentState.units.p1,
+      targetUnit: session.currentState.units.e1,
+    },
+  );
+}
+
+function project(
+  session: IGameSession,
+  weaponAttacks: ReturnType<typeof buildWeaponAttacks>,
+  targetHex: IHexCoordinate,
+) {
+  return projectCommittedAttack({
+    input: { session, attackerId: 'p1', targetId: 'e1', grid },
+    weaponAttacks,
+    targetHex,
+  });
+}
+
+function declareShort(
+  session: IGameSession,
+  weaponAttacks: ReturnType<typeof buildWeaponAttacks>,
+  targetHex: IHexCoordinate,
+) {
+  return declareAttack(
+    session,
+    'p1',
+    'e1',
+    weaponAttacks,
+    2,
+    RangeBracket.Short,
+    undefined,
+    targetHex,
+  );
 }
 
 function chinPivotValues(
@@ -295,7 +356,6 @@ function resolveDeclaredAtRoll(
     board,
   );
   return {
-    declaredEvent: shotEvent,
     payload: shotEvent.payload as IAttackDeclaredPayload,
     resolved: resolvedPayloads(newEvents(declaredSession, resolved)),
   };
@@ -379,16 +439,7 @@ describe.each(CONTEXTS)(
           weapons,
           'p1',
         );
-        const projected = projectCommittedAttack({
-          input: {
-            session: pivoted,
-            attackerId: 'p1',
-            targetId: 'e1',
-            grid,
-          },
-          weaponAttacks,
-          targetHex: ctx.targetPosition,
-        });
+        const projected = project(pivoted, weaponAttacks, ctx.targetPosition);
 
         expect(projected).toBeDefined();
         expect(projected?.attackable).toBe(true);
@@ -416,14 +467,7 @@ describe.each(CONTEXTS)(
 
       it('resolves per-weapon TN, modifiers, and actual roll in the simulation runner', () => {
         const pivoted = buildContextSession(ctx, { pivoted: true });
-        const run = simulate(
-          pivoted,
-          weapons[0],
-          volleyPlan(weapons),
-          2,
-          grid,
-          weapons,
-        );
+        const run = simulateVolley(pivoted, weapons, 2, grid);
         const declared = run.events
           .filter((e) => e.type === GameEventType.AttackDeclared)
           .map((e) => e.payload as IAttackDeclaredPayload);
@@ -463,11 +507,7 @@ describe.each(CONTEXTS)(
         (mode) => {
           const pivoted = buildContextSession(ctx, { pivoted: true });
           const declared = applyInteractiveSessionAttack({
-            session: pivoted,
-            attackerId: 'p1',
-            targetId: 'e1',
-            weaponIds: weapons.map((w) => w.id),
-            weaponsByUnit: new Map([['p1', weapons]]),
+            ...inputFor(pivoted, weapons),
             grid: mode === 'with-grid' ? grid : undefined,
           });
           const { payload, resolved } = resolveDeclaredAtRoll(
@@ -485,14 +525,11 @@ describe.each(CONTEXTS)(
         'applies per-weapon TN, modifiers, and roll in complete GameEngine AI declaration helper (%s)',
         (mode) => {
           const pivoted = buildContextSession(ctx, { pivoted: true });
-          const declared = declareAuthoritativeAIAttack({
-            session: pivoted,
-            attackerId: 'p1',
-            attackEvent: volleyPlan(weapons),
-            weaponsByUnit: new Map([['p1', weapons]]),
-            grid: mode === 'with-grid' ? grid : undefined,
-            compactRedundantEnrichment: true,
-          });
+          const declared = declareVolley(
+            pivoted,
+            weapons,
+            mode === 'with-grid' ? grid : undefined,
+          );
           const { payload, resolved } = resolveDeclaredAtRoll(
             declared,
             pivoted.events.length,
@@ -511,14 +548,9 @@ describe.each(CONTEXTS)(
           weapons,
           'p1',
         );
-        const declared = declareAttack(
+        const declared = declareShort(
           pivoted,
-          'p1',
-          'e1',
           weaponAttacks,
-          2,
-          RangeBracket.Short,
-          undefined,
           ctx.targetPosition,
         );
         const { payload, resolved } = resolveDeclaredAtRoll(
@@ -557,26 +589,7 @@ describe('mixed vehicle mounts combined with mixed weapon categories', () => {
         weapons,
         'p1',
       );
-      const result = buildDeclaredAttackToHit(
-        {
-          session: pivoted,
-          attackerId: 'p1',
-          targetId: 'e1',
-          weapons: weaponAttacks,
-          range: 2,
-          rangeBracket: RangeBracket.Short,
-          indirectFireResolution: undefined,
-          targetHex: ctx.targetPosition,
-          targetPartialCover: false,
-          interveningTerrainEffects: [],
-          targetTerrainModifier: null,
-        },
-        {
-          attacker: pivoted.units[0],
-          attackerUnit: pivoted.currentState.units.p1,
-          targetUnit: pivoted.currentState.units.e1,
-        },
-      );
+      const result = declaredToHit(pivoted, ctx.targetPosition, weaponAttacks);
 
       expect(result.finalToHit).toBe(4);
       expect(chinPivotValues(result.modifiers)).toEqual([]);
@@ -617,40 +630,12 @@ describe('homogeneous short-range compact declarations', () => {
       chinWeapons,
       'p1',
     );
-    const raw = buildDeclaredAttackToHit(
-      {
-        session: pivoted,
-        attackerId: 'p1',
-        targetId: 'e1',
-        weapons: weaponAttacks,
-        range: 2,
-        rangeBracket: RangeBracket.Short,
-        indirectFireResolution: undefined,
-        targetHex: ctx.targetPosition,
-        targetPartialCover: false,
-        interveningTerrainEffects: [],
-        targetTerrainModifier: null,
-      },
-      {
-        attacker: pivoted.units[0],
-        attackerUnit: pivoted.currentState.units.p1,
-        targetUnit: pivoted.currentState.units.e1,
-      },
-    );
+    const raw = declaredToHit(pivoted, ctx.targetPosition, weaponAttacks);
     expect(raw.finalToHit).toBe(5);
     expect(chinPivotValues(raw.modifiers)).toEqual([1]);
     expect(raw.weaponToHits).toBeUndefined();
 
-    const projected = projectCommittedAttack({
-      input: {
-        session: pivoted,
-        attackerId: 'p1',
-        targetId: 'e1',
-        grid,
-      },
-      weaponAttacks,
-      targetHex: ctx.targetPosition,
-    });
+    const projected = project(pivoted, weaponAttacks, ctx.targetPosition);
     expect(projected?.toHitNumber).toBe(5);
     expect(chinPivotValues(projected?.toHitModifiers)).toEqual([1]);
     expect(projected?.weaponRangeOptions.map((o) => o.toHitNumber)).toEqual([
@@ -660,29 +645,17 @@ describe('homogeneous short-range compact declarations', () => {
 
   it('keeps homogeneous pivoted chin-turret declarations compact in complete AI helper and raw declareAttack', () => {
     const pivoted = buildContextSession(ctx, { pivoted: true });
-    const complete = declareAuthoritativeAIAttack({
-      session: pivoted,
-      attackerId: 'p1',
-      attackEvent: volleyPlan(chinWeapons),
-      weaponsByUnit: new Map([['p1', chinWeapons]]),
-      grid,
-      compactRedundantEnrichment: true,
-    });
+    const complete = declareVolley(pivoted, chinWeapons, grid);
     const completeShot = declaration(newEvents(pivoted, complete));
     expectCompactShortRangeUniformPayload(completeShot, 5, true);
 
-    const raw = declareAttack(
+    const raw = declareShort(
       pivoted,
-      'p1',
-      'e1',
       buildWeaponAttacks(
         chinWeapons.map((w) => w.id),
         chinWeapons,
         'p1',
       ),
-      2,
-      RangeBracket.Short,
-      undefined,
       ctx.targetPosition,
     );
     const { payload, resolved } = resolveDeclaredAtRoll(
@@ -710,32 +683,20 @@ describe('homogeneous short-range compact declarations', () => {
     const owned = buildContextSession(ctx, { pivoted: false });
     expect(isOwnedGameSession(owned)).toBe(true);
 
-    const complete = declareAuthoritativeAIAttack({
-      session: owned,
-      attackerId: 'p1',
-      attackEvent: volleyPlan(bodyWeapons),
-      weaponsByUnit: new Map([['p1', bodyWeapons]]),
-      grid,
-      compactRedundantEnrichment: true,
-    });
+    const complete = declareVolley(owned, bodyWeapons, grid);
     expectCompactShortRangeUniformPayload(
       declaration(newEvents(owned, complete)),
       4,
       false,
     );
 
-    const raw = declareAttack(
+    const raw = declareShort(
       owned,
-      'p1',
-      'e1',
       buildWeaponAttacks(
         bodyWeapons.map((w) => w.id),
         bodyWeapons,
         'p1',
       ),
-      2,
-      RangeBracket.Short,
-      undefined,
       ctx.targetPosition,
     );
     expectCompactShortRangeUniformPayload(
@@ -755,48 +716,28 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
         const weapons = orderWeapons(ctx, order);
         const owned = buildContextSession(ctx, { pivoted: false });
         expect(isOwnedGameSession(owned)).toBe(true);
+        const allHit = weapons.map((w) =>
+          expect.objectContaining({
+            weaponId: w.id,
+            roll: 4,
+            toHitNumber: 4,
+            hit: true,
+          }),
+        );
         const weaponAttacks = buildWeaponAttacks(
           weapons.map((w) => w.id),
           weapons,
           'p1',
         );
 
-        const projected = projectCommittedAttack({
-          input: {
-            session: owned,
-            attackerId: 'p1',
-            targetId: 'e1',
-            grid,
-          },
-          weaponAttacks,
-          targetHex: ctx.targetPosition,
-        });
+        const projected = project(owned, weaponAttacks, ctx.targetPosition);
         expect(projected?.toHitNumber).toBe(4);
         expect(chinPivotValues(projected?.toHitModifiers)).toEqual([]);
         expect(projected?.weaponRangeOptions.map((o) => o.toHitNumber)).toEqual(
           [4, 4],
         );
 
-        const rawCalc = buildDeclaredAttackToHit(
-          {
-            session: owned,
-            attackerId: 'p1',
-            targetId: 'e1',
-            weapons: weaponAttacks,
-            range: 2,
-            rangeBracket: RangeBracket.Short,
-            indirectFireResolution: undefined,
-            targetHex: ctx.targetPosition,
-            targetPartialCover: false,
-            interveningTerrainEffects: [],
-            targetTerrainModifier: null,
-          },
-          {
-            attacker: owned.units[0],
-            attackerUnit: owned.currentState.units.p1,
-            targetUnit: owned.currentState.units.e1,
-          },
-        );
+        const rawCalc = declaredToHit(owned, ctx.targetPosition, weaponAttacks);
         expect(rawCalc.finalToHit).toBe(4);
         expect(chinPivotValues(rawCalc.modifiers)).toEqual([]);
         expect(rawCalc.weaponToHits).toBeUndefined();
@@ -804,11 +745,7 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
         for (const mode of ['with-grid', 'gridless'] as const) {
           const board = mode === 'with-grid' ? grid : undefined;
           const interactive = applyInteractiveSessionAttack({
-            session: owned,
-            attackerId: 'p1',
-            targetId: 'e1',
-            weaponIds: weapons.map((w) => w.id),
-            weaponsByUnit: new Map([['p1', weapons]]),
+            ...inputFor(owned, weapons),
             grid: board,
           });
           const interactiveResult = resolveDeclaredAtRoll(
@@ -823,26 +760,10 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
             [],
           );
           expect(interactiveResult.resolved).toEqual(
-            expect.arrayContaining(
-              weapons.map((w) =>
-                expect.objectContaining({
-                  weaponId: w.id,
-                  roll: 4,
-                  toHitNumber: 4,
-                  hit: true,
-                }),
-              ),
-            ),
+            expect.arrayContaining(allHit),
           );
 
-          const complete = declareAuthoritativeAIAttack({
-            session: owned,
-            attackerId: 'p1',
-            attackEvent: volleyPlan(weapons),
-            weaponsByUnit: new Map([['p1', weapons]]),
-            grid: board,
-            compactRedundantEnrichment: true,
-          });
+          const complete = declareVolley(owned, weapons, board);
           const completeResult = resolveDeclaredAtRoll(
             complete,
             owned.events.length,
@@ -856,27 +777,13 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
             false,
           );
           expect(completeResult.resolved).toEqual(
-            expect.arrayContaining(
-              weapons.map((w) =>
-                expect.objectContaining({
-                  weaponId: w.id,
-                  roll: 4,
-                  toHitNumber: 4,
-                  hit: true,
-                }),
-              ),
-            ),
+            expect.arrayContaining(allHit),
           );
         }
 
-        const rawDeclared = declareAttack(
+        const rawDeclared = declareShort(
           owned,
-          'p1',
-          'e1',
           weaponAttacks,
-          2,
-          RangeBracket.Short,
-          undefined,
           ctx.targetPosition,
         );
         const rawResult = resolveDeclaredAtRoll(
@@ -890,14 +797,7 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
           rawResult.resolved.every((r) => r.toHitNumber === 4 && r.hit),
         ).toBe(true);
 
-        const runner = simulate(
-          owned,
-          weapons[0],
-          volleyPlan(weapons),
-          2,
-          grid,
-          weapons,
-        );
+        const runner = simulateVolley(owned, weapons, 2, grid);
         const runnerResolved = resolvedPayloads(runner.events);
         expect(runnerResolved).toHaveLength(2);
         expect(runnerResolved.every((r) => r.toHitNumber === 4 && r.hit)).toBe(
@@ -926,42 +826,14 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
       'p1',
     );
 
-    const projected = projectCommittedAttack({
-      input: {
-        session: pivoted,
-        attackerId: 'p1',
-        targetId: 'e1',
-        grid,
-      },
-      weaponAttacks,
-      targetHex: ctx.targetPosition,
-    });
+    const projected = project(pivoted, weaponAttacks, ctx.targetPosition);
     expect(projected?.toHitNumber).toBe(4);
     expect(chinPivotValues(projected?.toHitModifiers)).toEqual([]);
     expect(projected?.weaponRangeOptions.map((o) => o.toHitNumber)).toEqual([
       4, 4,
     ]);
 
-    const rawCalc = buildDeclaredAttackToHit(
-      {
-        session: pivoted,
-        attackerId: 'p1',
-        targetId: 'e1',
-        weapons: weaponAttacks,
-        range: 2,
-        rangeBracket: RangeBracket.Short,
-        indirectFireResolution: undefined,
-        targetHex: ctx.targetPosition,
-        targetPartialCover: false,
-        interveningTerrainEffects: [],
-        targetTerrainModifier: null,
-      },
-      {
-        attacker: pivoted.units[0],
-        attackerUnit: pivoted.currentState.units.p1,
-        targetUnit: pivoted.currentState.units.e1,
-      },
-    );
+    const rawCalc = declaredToHit(pivoted, ctx.targetPosition, weaponAttacks);
     expect(rawCalc.finalToHit).toBe(4);
     expect(chinPivotValues(rawCalc.modifiers)).toEqual([]);
     expect(rawCalc.weaponToHits).toBeUndefined();
@@ -969,14 +841,7 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
     expect(forecast(pivoted, singleTurretLaser, grid)).toBe(4);
     expect(forecast(pivoted, ctx.bodyWeapon, grid)).toBe(4);
 
-    const runner = simulate(
-      pivoted,
-      weapons[0],
-      volleyPlan(weapons),
-      2,
-      grid,
-      weapons,
-    );
+    const runner = simulateVolley(pivoted, weapons, 2, grid);
     expect(
       resolvedPayloads(runner.events).every(
         (r) => r.toHitNumber === 4 && r.hit,
@@ -1005,14 +870,7 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
 
     for (const mode of ['with-grid', 'gridless'] as const) {
       const board = mode === 'with-grid' ? grid : undefined;
-      const complete = declareAuthoritativeAIAttack({
-        session: owned,
-        attackerId: 'p1',
-        attackEvent: volleyPlan(bodyWeapons),
-        weaponsByUnit: new Map([['p1', bodyWeapons]]),
-        grid: board,
-        compactRedundantEnrichment: true,
-      });
+      const complete = declareVolley(owned, bodyWeapons, board);
       const completeResult = resolveDeclaredAtRoll(
         complete,
         owned.events.length,
@@ -1026,16 +884,7 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
       ).toBe(true);
     }
 
-    const raw = declareAttack(
-      owned,
-      'p1',
-      'e1',
-      weaponAttacks,
-      2,
-      RangeBracket.Short,
-      undefined,
-      ctx.targetPosition,
-    );
+    const raw = declareShort(owned, weaponAttacks, ctx.targetPosition);
     const rawResult = resolveDeclaredAtRoll(
       raw,
       owned.events.length,
@@ -1054,52 +903,21 @@ describe('negative controls: no pivot, non-chin turret, and no turret', () => {
       pivoted: true,
       turretType: TurretType.NONE,
     });
-    const projected = projectCommittedAttack({
-      input: {
-        session: forcedPivot,
-        attackerId: 'p1',
-        targetId: 'e1',
-        grid,
-      },
-      weaponAttacks,
-      targetHex: ctx.targetPosition,
-    });
+    const projected = project(forcedPivot, weaponAttacks, ctx.targetPosition);
     expect(projected?.toHitNumber).toBe(4);
     expect(chinPivotValues(projected?.toHitModifiers)).toEqual([]);
 
-    const rawCalc = buildDeclaredAttackToHit(
-      {
-        session: forcedPivot,
-        attackerId: 'p1',
-        targetId: 'e1',
-        weapons: weaponAttacks,
-        range: 2,
-        rangeBracket: RangeBracket.Short,
-        indirectFireResolution: undefined,
-        targetHex: ctx.targetPosition,
-        targetPartialCover: false,
-        interveningTerrainEffects: [],
-        targetTerrainModifier: null,
-      },
-      {
-        attacker: forcedPivot.units[0],
-        attackerUnit: forcedPivot.currentState.units.p1,
-        targetUnit: forcedPivot.currentState.units.e1,
-      },
+    const rawCalc = declaredToHit(
+      forcedPivot,
+      ctx.targetPosition,
+      weaponAttacks,
     );
     expect(rawCalc.finalToHit).toBe(4);
     expect(chinPivotValues(rawCalc.modifiers)).toEqual([]);
     expect(rawCalc.weaponToHits).toBeUndefined();
 
     expect(forecast(forcedPivot, bodyWeapons[0], grid)).toBe(4);
-    const runner = simulate(
-      forcedPivot,
-      bodyWeapons[0],
-      volleyPlan(bodyWeapons),
-      2,
-      grid,
-      bodyWeapons,
-    );
+    const runner = simulateVolley(forcedPivot, bodyWeapons, 2, grid);
     expect(
       resolvedPayloads(runner.events).every(
         (r) => r.toHitNumber === 4 && r.hit,

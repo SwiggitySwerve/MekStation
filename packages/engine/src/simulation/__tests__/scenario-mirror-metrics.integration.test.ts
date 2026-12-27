@@ -19,7 +19,6 @@
  * drives a real engagement.
  */
 
-import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import {
   GameEventType,
   GameSide,
@@ -27,39 +26,12 @@ import {
 } from '@/types/gameplay';
 
 import type { ISimulationConfig, ISimulationResult } from '../core/types';
-import type { IHydratedUnitData } from '../runner/UnitHydration';
 
 import { MetricsCollector } from '../metrics/MetricsCollector';
 import { SimulationRunner } from '../runner/SimulationRunner';
+import { buildAtlasMirrorHydration } from './atlasMirror.test-helpers';
 
 jest.setTimeout(60_000);
-
-/** 1v1 Atlas-vs-Atlas hydration map at the canonical 304-armor profile. */
-async function buildAtlasMirrorHydration(): Promise<
-  ReadonlyMap<string, IHydratedUnitData>
-> {
-  const atlas = catalogUnitById('atlas-as7-d');
-  if (!atlas) throw new Error('Atlas catalog miss');
-
-  const map = new Map<string, IHydratedUnitData>();
-  map.set('player-1', {
-    runnerUnitId: 'player-1',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    fullUnit: atlas,
-    gunnery: 4,
-    piloting: 5,
-  });
-  map.set('opponent-1', {
-    runnerUnitId: 'opponent-1',
-    side: GameSide.Opponent,
-    position: { q: 0, r: 0 },
-    fullUnit: atlas,
-    gunnery: 4,
-    piloting: 5,
-  });
-  return map;
-}
 
 /**
  * Run a 10-turn Atlas mirror at seed 7 — the canonical P5 fixture.
@@ -70,7 +42,7 @@ async function buildAtlasMirrorHydration(): Promise<
  * the both-sides-deal-damage smoke contract without weakening assertions.
  */
 async function runAtlasMirror(turnLimit = 10): Promise<ISimulationResult> {
-  const hydration = await buildAtlasMirrorHydration();
+  const hydration = buildAtlasMirrorHydration();
   const config: ISimulationConfig = {
     seed: 7,
     turnLimit,

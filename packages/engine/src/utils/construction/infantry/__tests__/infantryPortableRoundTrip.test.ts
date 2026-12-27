@@ -277,6 +277,8 @@ describe('infantry duplicate mounts, exact assignment identity, and negative cas
       ],
     };
 
+    const [mount] = base.mountedInstallations;
+
     // Two field guns claiming the exact same assignment row
     expect(() =>
       infantryEditedEquipment(base, [
@@ -297,20 +299,8 @@ describe('infantry duplicate mounts, exact assignment identity, and negative cas
       infantryEditedEquipment(
         {
           mountedInstallations: [
-            {
-              id: 'inf-mount-0',
-              equipmentId: 'autocannon-5',
-              name: 'Autocannon/5',
-              location: 'FIELD_GUNS',
-              sourceRow: 0,
-            },
-            {
-              id: 'inf-mount-1',
-              equipmentId: 'autocannon-5',
-              name: 'Autocannon/5',
-              location: 'FIELD_GUNS',
-              sourceRow: 1,
-            },
+            mount,
+            { ...mount, id: 'inf-mount-1', sourceRow: 1 },
           ],
         },
         [
@@ -327,22 +317,7 @@ describe('infantry duplicate mounts, exact assignment identity, and negative cas
     expect(() =>
       infantryEditedEquipment(
         {
-          mountedInstallations: [
-            {
-              id: 'inf-mount-0',
-              equipmentId: 'autocannon-5',
-              name: 'Autocannon/5',
-              location: 'FIELD_GUNS',
-              sourceRow: 0,
-            },
-            {
-              id: 'inf-mount-1',
-              equipmentId: 'autocannon-5',
-              name: 'Autocannon/5',
-              location: 'FIELD_GUNS',
-              sourceRow: 0,
-            },
-          ],
+          mountedInstallations: [mount, { ...mount, id: 'inf-mount-1' }],
         },
         [],
       ),

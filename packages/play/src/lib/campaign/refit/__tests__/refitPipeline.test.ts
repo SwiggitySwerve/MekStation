@@ -1,12 +1,6 @@
-/**
- * Tests for the refit pipeline — order creation, the construction-validation
- * gate, and hour advancement.
- */
-
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { RefitClass } from '@/types/campaign/Refit';
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
@@ -23,39 +17,28 @@ import {
   isActiveRefitOrder,
   isOpenRefitOrder,
 } from '../refitPipeline';
-
-/** A construction-valid 50-ton baseline. */
-const VALID: MechBuildConfig = {
-  tonnage: 50,
-  engineRating: 250,
-  engineType: EngineType.STANDARD,
-  gyroType: GyroType.STANDARD,
-  internalStructureType: InternalStructureType.STANDARD,
-  armorType: ArmorTypeEnum.STANDARD,
-  totalArmorPoints: 160,
-  cockpitType: CockpitType.STANDARD,
-  heatSinkType: HeatSinkType.SINGLE,
-  totalHeatSinks: 10,
-  jumpMP: 0,
-};
+import { STANDARD_50_TON_CONFIGURATION as VALID } from './standardConfiguration.test-helpers';
 
 /** A construction-INVALID target — an out-of-range engine rating. */
 const INVALID: MechBuildConfig = { ...VALID, engineRating: 9999 };
 
 const CREATED_AT = '3025-02-01T00:00:00.000Z';
 
-describe('refit lifecycle admission and cancellation', () => {
-  const base = () =>
-    createRefitOrder({
-      id: 'refit-lifecycle',
-      unitId: 'unit-1',
-      refitClass: RefitClass.A,
-      estimatedCost: 1_250,
-      estimatedHours: 20,
-      targetConfiguration: VALID,
-      createdAt: CREATED_AT,
-    });
+const base = (
+  id = 'refit-lifecycle',
+  targetConfiguration: MechBuildConfig = VALID,
+) =>
+  createRefitOrder({
+    id,
+    unitId: 'unit-1',
+    refitClass: RefitClass.A,
+    estimatedCost: 1_250,
+    estimatedHours: 20,
+    targetConfiguration,
+    createdAt: CREATED_AT,
+  });
 
+describe('refit lifecycle admission and cancellation', () => {
   it.each(['proposed', 'in-progress', 'completed', 'cancelled'] as const)(
     'defines open and active for %s without changing K6 readiness',
     (status) => {
@@ -140,15 +123,7 @@ describe('createRefitOrder', () => {
 
 describe('advanceRefitOrder — construction-validation gate', () => {
   it('advances a proposed order with a valid target to in-progress', () => {
-    const order = createRefitOrder({
-      id: 'refit-2',
-      unitId: 'unit-1',
-      refitClass: RefitClass.A,
-      estimatedCost: 1_250,
-      estimatedHours: 20,
-      targetConfiguration: { ...VALID, totalArmorPoints: 180 },
-      createdAt: CREATED_AT,
-    });
+    const order = base('refit-2', { ...VALID, totalArmorPoints: 180 });
 
     const result = advanceRefitOrder(order);
     expect(result.advanced).toBe(true);
@@ -158,15 +133,7 @@ describe('advanceRefitOrder — construction-validation gate', () => {
   });
 
   it('keeps a proposed order proposed and surfaces errors for an invalid target', () => {
-    const order = createRefitOrder({
-      id: 'refit-3',
-      unitId: 'unit-1',
-      refitClass: RefitClass.A,
-      estimatedCost: 1_250,
-      estimatedHours: 20,
-      targetConfiguration: INVALID,
-      createdAt: CREATED_AT,
-    });
+    const order = base('refit-3', INVALID);
 
     const result = advanceRefitOrder(order);
     expect(result.advanced).toBe(false);
@@ -176,15 +143,7 @@ describe('advanceRefitOrder — construction-validation gate', () => {
   });
 
   it('is a no-op for an order that is not proposed', () => {
-    const order = createRefitOrder({
-      id: 'refit-4',
-      unitId: 'unit-1',
-      refitClass: RefitClass.A,
-      estimatedCost: 1_250,
-      estimatedHours: 20,
-      targetConfiguration: { ...VALID, totalArmorPoints: 180 },
-      createdAt: CREATED_AT,
-    });
+    const order = base('refit-4', { ...VALID, totalArmorPoints: 180 });
     const inProgress = { ...order, status: 'in-progress' as const };
     const result = advanceRefitOrder(inProgress);
     expect(result.advanced).toBe(false);
@@ -194,15 +153,7 @@ describe('advanceRefitOrder — construction-validation gate', () => {
 
 describe('applyRefitHours', () => {
   function inProgressOrder(estimatedHours: number) {
-    const order = createRefitOrder({
-      id: 'refit-5',
-      unitId: 'unit-1',
-      refitClass: RefitClass.A,
-      estimatedCost: 1_250,
-      estimatedHours: 20,
-      targetConfiguration: { ...VALID, totalArmorPoints: 180 },
-      createdAt: CREATED_AT,
-    });
+    const order = base('refit-5', { ...VALID, totalArmorPoints: 180 });
     return { ...order, status: 'in-progress' as const, estimatedHours };
   }
 

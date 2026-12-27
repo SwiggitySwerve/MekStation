@@ -1,7 +1,6 @@
 /** The to-hit number of one laser shot, from every place that works it out. */
 import type {
   IAttackDeclaredPayload,
-  IAttackIntentState,
   IGameEvent,
   IWeaponStatus,
 } from '@/types/gameplay';
@@ -31,11 +30,10 @@ export function forecast(battle: ICatalogBattle): number | undefined {
   const weapon = laserOf(battle);
   const { forecasts } = projectComposerAssignments(
     {
-      attackerId: 'attacker',
       focusedTargetId: 'target',
       composedTwist: null,
       assignments: [{ weaponId: weapon.id, targetId: 'target' }],
-    } as unknown as IAttackIntentState,
+    },
     {
       active: true,
       attackerId: 'attacker',

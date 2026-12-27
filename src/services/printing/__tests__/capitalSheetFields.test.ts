@@ -2,8 +2,6 @@
  * The fields MegaMekLab 62bf19360382 fills on a capital sheet (PrintEntity,
  * PrintDropship, InventoryWriter), from the committed capital catalog.
  */
-import fs from 'fs';
-import path from 'path';
 
 import { extractCapitalData } from '@/services/printing/recordsheet/dataExtractors.capital';
 import { bindCapital } from '@/services/printing/svgRecordSheetRenderer/capital/bindings';
@@ -13,22 +11,15 @@ import {
 } from '@/services/printing/svgRecordSheetRenderer/capital/inventory';
 import { UnitContract } from '@/types/contracts';
 
-import { initializeEquipment } from './catalogRecordSheets.helpers';
+import {
+  catalog,
+  initializeEquipment,
+  loadCatalogUnit,
+} from './catalogRecordSheets.helpers';
 
 beforeAll(initializeEquipment);
-const root = 'public/data/units/capital';
-const index: { id: string; path: string }[] = JSON.parse(
-  fs.readFileSync(`${root}/index.json`, 'utf8'),
-).units;
-const source = (id: string) =>
-  UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(root, index.find((e) => e.id === id)!.path),
-        'utf8',
-      ),
-    ),
-  );
+const index = catalog('capital');
+const source = (id: string) => loadCatalogUnit('capital', id).source;
 const load = (id: string) => extractCapitalData(source(id));
 const rows = (id: string) =>
   load(id).sheet.standardBays.map((bay) => [

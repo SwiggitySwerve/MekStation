@@ -5,6 +5,7 @@ import { downloadTextFile } from '@/utils/downloadTextFile';
 
 import { parseRecoveryFile, saveRecoveryFile } from '../recoveryFile';
 import { SoloOperationsScreen } from '../SoloOperationsScreen';
+import { respond } from './jsonReply.test-support';
 
 jest.mock('@/utils/downloadTextFile', () => ({ downloadTextFile: jest.fn() }));
 jest.mock('@/components/gameplay/soloBattle/SoloBattleBoard', () => ({
@@ -16,11 +17,6 @@ const download = downloadTextFile as jest.MockedFunction<
 >;
 const signIn = 'c'.repeat(64);
 const refusal = { error: 'Not the owner.', code: 'OWNER_REQUIRED' };
-const respond = (data: unknown, status = 200) => ({
-  ok: status === 200,
-  json: async () => data,
-  status,
-});
 const request = jest.fn();
 const initialFetch = globalThis.fetch;
 beforeEach(() => {

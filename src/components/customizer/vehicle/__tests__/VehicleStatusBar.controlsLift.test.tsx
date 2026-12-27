@@ -7,7 +7,6 @@ import {
 } from '@/stores/useVehicleStore';
 import {
   createAndRegisterVehicle,
-  duplicateVehicle,
   hydrateOrCreateVehicle,
   clearAllVehicleStores,
 } from '@/stores/vehicleStoreRegistry';
@@ -109,7 +108,7 @@ it('validation reports the same controls/lift context, including support exclusi
   ).toMatchObject({ controls: 0, lift: 0 });
 });
 
-it('preserves the explicit source fact when creating and duplicating a vehicle', () => {
+it('preserves the explicit source fact when creating a vehicle', () => {
   const original = createAndRegisterVehicle({
     name: 'No-controls trailer',
     tonnage: 20,
@@ -117,8 +116,6 @@ it('preserves the explicit source fact when creating and duplicating a vehicle',
     hasNoControlSystems: true,
   });
   expect(original.getState().hasNoControlSystems).toBe(true);
-  const copy = duplicateVehicle(original.getState().id);
-  expect(copy?.getState().hasNoControlSystems).toBe(true);
   clearAllVehicleStores(true);
 });
 

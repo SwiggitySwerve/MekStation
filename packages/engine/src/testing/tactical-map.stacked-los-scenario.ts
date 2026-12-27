@@ -14,14 +14,12 @@ import {
   TerrainType,
   TokenUnitType,
 } from '@/types/gameplay';
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { entryAt } from '@/utils/indexed';
 
+import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
-  requireCombatProjection,
-  tacticalMapCombatSession,
+  tacticalMapAttackCommitInput,
   tacticalMapSelectedWeapons,
-  tacticalMapWeaponsByUnit,
 } from './tactical-map.combat-scenarios';
 import { createTacticalMapTerrainGrid } from './tactical-map.fixture-helpers';
 import {
@@ -109,37 +107,22 @@ if (!tacticalMapStackedLosAttacker) {
 }
 
 export const tacticalMapStackedLosCombatProjection: ICombatRangeHex =
-  requireCombatProjection(
-    deriveCombatRangeHexes({
-      attacker: tacticalMapStackedLosAttacker,
-      targetUnitId: tacticalMapStackedLosTargetId,
-      hexes: Array.from(
-        tacticalMapStackedLosGrid().hexes.values(),
-        (hex) => hex.coord,
-      ),
-      grid: tacticalMapStackedLosGrid(),
-      tokens: tacticalMapStackedLosTokens,
-      weapons: tacticalMapSelectedWeapons(
-        tacticalMapStackedLosSelectedWeaponIds,
-      ),
-      combatState: tacticalMapStackedLosCombatState,
-    }).find(
-      (projection) =>
-        projection.hex.q === tacticalMapStackedLosTargetHex.q &&
-        projection.hex.r === tacticalMapStackedLosTargetHex.r,
-    ),
-  );
+  tacticalMapCombatProjection({
+    attacker: tacticalMapStackedLosAttacker,
+    targetUnitId: tacticalMapStackedLosTargetId,
+    targetHex: tacticalMapStackedLosTargetHex,
+    grid: tacticalMapStackedLosGrid(),
+    tokens: tacticalMapStackedLosTokens,
+    weapons: tacticalMapSelectedWeapons(tacticalMapStackedLosSelectedWeaponIds),
+    combatState: tacticalMapStackedLosCombatState,
+  });
 
 export function tacticalMapStackedLosCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapStackedLosTokens,
-      combatState: tacticalMapStackedLosCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapStackedLosTokens,
+    combatState: tacticalMapStackedLosCombatState,
     targetId: tacticalMapStackedLosTargetId,
     weaponIds: tacticalMapStackedLosSelectedWeaponIds,
     grid: tacticalMapStackedLosGrid(),
-  };
+  });
 }

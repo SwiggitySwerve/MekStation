@@ -8,7 +8,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
-import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { GamePhase, GameSide } from '@/types/gameplay';
 
 import type { TacticalTurnRailProps } from '../TacticalTurnRail.types';
@@ -16,17 +15,10 @@ import type { TacticalTurnRailProps } from '../TacticalTurnRail.types';
 import { deriveLabelNames } from '../../tabletop/labelNames';
 import { TacticalTurnRail } from '../TacticalTurnRail';
 import { shortUnitLabels } from '../TacticalTurnRail.labels';
+import { state } from './railUnitState.test-helpers';
 
 const unit = (id: string, name: string, side: GameSide): IGameUnit =>
   ({ id, name, side, unitRef: id }) as IGameUnit;
-const state = (
-  id: string,
-  side: GameSide,
-  patch: Partial<IUnitGameState> = {},
-): IUnitGameState => ({
-  ...createMinimalUnitState(id, side, { q: 0, r: 0 }),
-  ...patch,
-});
 
 const UNITS = [
   unit('a1', 'Atlas AS7-D', GameSide.Player),
@@ -434,13 +426,18 @@ describe('TacticalTurnRail compact unit grid', () => {
     expect(visibleText(token('a3'))).toBe('Centurion');
   });
 
-  it('marks columns scrolled out of view with a count at each edge', () => {
+  /** An eight-unit force in two-row columns of 88px, in a 230px window. */
+  function renderEdgeCueRail(
+    onUnitSelect = jest.fn(),
+    offset = (list: HTMLElement): number => list.scrollLeft,
+  ): HTMLElement {
     const many = Array.from({ length: 8 }, (_, i) =>
       unit(`c${i}`, `Chassis${i} M-${i}`, GameSide.Player),
     );
     render(
       <TacticalTurnRail
         {...props({
+          onUnitSelect,
           gameUnits: many,
           unitStates: Object.fromEntries(
             many.map((u) => [u.id, state(u.id, u.side)]),
@@ -456,19 +453,24 @@ describe('TacticalTurnRail compact unit grid', () => {
       />,
     );
     const list = screen.getByTestId('rail-force-allied-list');
-    expect(screen.queryByTestId('rail-force-allied-more-after')).toBeNull();
-    // Four two-row columns of 88px in a 230px window starting at x=0.
-    let scroll = 0;
     Object.defineProperty(list, 'scrollWidth', { value: 352 });
     Object.defineProperty(list, 'clientWidth', { value: 230 });
     list.getBoundingClientRect = () =>
       ({ left: 0, right: 230, top: 0, bottom: 48 }) as DOMRect;
     Array.from(list.children).forEach((item, i) => {
       (item as HTMLElement).getBoundingClientRect = () => {
-        const left = Math.floor(i / 2) * 88 - scroll;
+        const left = Math.floor(i / 2) * 88 - offset(list);
         return { left, right: left + 84, top: 0, bottom: 24 } as DOMRect;
       };
     });
+    return list;
+  }
+
+  it('marks columns scrolled out of view with a count at each edge', () => {
+    // Four columns starting at x=0.
+    let scroll = 0;
+    const list = renderEdgeCueRail(undefined, () => scroll);
+    expect(screen.queryByTestId('rail-force-allied-more-after')).toBeNull();
     fireEvent.scroll(list);
     const after = screen.getByTestId('rail-force-allied-more-after');
     // The column at 176-260 crosses the cue zone (206+) and the one at 264
@@ -566,38 +568,7 @@ describe('TacticalTurnRail compact unit grid', () => {
 
   it('never lets a tap on an edge cue select the unit hidden beneath it', () => {
     const onUnitSelect = jest.fn();
-    const many = Array.from({ length: 8 }, (_, i) =>
-      unit(`c${i}`, `Chassis${i} M-${i}`, GameSide.Player),
-    );
-    render(
-      <TacticalTurnRail
-        {...props({
-          onUnitSelect,
-          gameUnits: many,
-          unitStates: Object.fromEntries(
-            many.map((u) => [u.id, state(u.id, u.side)]),
-          ),
-          selectedUnitId: null,
-          projection: {
-            ...props().projection,
-            activeUnitId: null,
-            initiativeOrder: many.map((u) => u.id),
-            unresolvedUnits: many.map((u) => u.id),
-          },
-        })}
-      />,
-    );
-    const list = screen.getByTestId('rail-force-allied-list');
-    Object.defineProperty(list, 'scrollWidth', { value: 352 });
-    Object.defineProperty(list, 'clientWidth', { value: 230 });
-    list.getBoundingClientRect = () =>
-      ({ left: 0, right: 230, top: 0, bottom: 48 }) as DOMRect;
-    Array.from(list.children).forEach((item, i) => {
-      (item as HTMLElement).getBoundingClientRect = () => {
-        const left = Math.floor(i / 2) * 88 - list.scrollLeft;
-        return { left, right: left + 84, top: 0, bottom: 24 } as DOMRect;
-      };
-    });
+    const list = renderEdgeCueRail(onUnitSelect);
     fireEvent.scroll(list);
     const items = within(list).getAllByRole('listitem');
     // Cells under the opaque cue take no pointer input, so a tap falls

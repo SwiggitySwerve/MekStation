@@ -3,11 +3,7 @@
  * adapter, then `InteractiveSession`.
  */
 import type { IAdaptedUnit } from '@/engine/types';
-import type {
-  IEnvironmentalConditions,
-  IGameEvent,
-  IGameUnit,
-} from '@/types/gameplay';
+import type { IEnvironmentalConditions, IGameEvent } from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core';
 import { computeHeatAccounting } from '@/simulation/runner/phases/postCombatHeatAccounting';
@@ -25,10 +21,9 @@ import {
 } from '@/utils/gameplay/gameEvents';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 
-import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
-import { readCatalogUnit } from './catalogBattle';
+import { adapted, pilot } from './catalogBattle';
 import { recordEvent } from './recordEvent';
 
 const TARGET = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -38,22 +33,6 @@ const TSM_MEK = 'battlemechs/5-civil-war/advanced/Marauder MAD-6L';
 const WING_MEK = 'battlemechs/5-civil-war/standard/Spider SDR-8X';
 /** 75 tons, 3 jump jets and a partial wing; the catalog jump 4 counts it. */
 const WING_COUNTED_MEK = 'battlemechs/6-dark-age/experimental/Jade Hawk JHK-03';
-
-function adapted(file: string, side: GameSide, id: string): IAdaptedUnit {
-  const unit = adaptUnitFromData(readCatalogUnit(file), { side });
-  if (!unit) throw new Error(`Unit did not load: ${file}`);
-  return { ...unit, id };
-}
-
-const pilot = (id: string, side: GameSide): IGameUnit => ({
-  id,
-  name: id,
-  side,
-  unitRef: id,
-  pilotRef: id,
-  gunnery: 4,
-  piloting: 5,
-});
 
 /** A battle in its first movement phase, the two units ten hexes apart. */
 function movementBattle(

@@ -19,12 +19,10 @@
 
 import { describe, expect, it, jest } from '@jest/globals';
 
-import type { IBudgetProjectionContext } from '@/lib/battle-session/planning/movementIntent';
 import type {
   IHexCoordinate,
   IHexGrid,
   ILocomotionLeg,
-  IMovementCapability,
   IMovementIntentState,
   IMovementRangeHex,
   IUnitGameState,
@@ -38,19 +36,13 @@ import {
   selectIntentBudgetOptions,
 } from '@/lib/battle-session/planning/movementIntentRoutes';
 import { composerHoverMovementInfo } from '@/lib/battle-session/planning/movementIntentRoutes.followOn';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 
-/** WVR-6R: Walk 5 / Run 8 / Jump 5. */
-const wolverine: IMovementCapability = {
-  walkMP: 5,
-  runMP: 8,
-  jumpMP: 5,
-  movementMode: 'walk',
-  movementHeatProfile: 'mek',
-};
+import { budgetContext, wolverine } from './movementIntent.test-helpers';
 
 const START: IHexCoordinate = { q: -1, r: -4 };
 const FIRST: IHexCoordinate = { q: -1, r: -3 };
@@ -59,25 +51,14 @@ const SECOND: IHexCoordinate = { q: -1, r: -2 };
 const EMPTY: IMovementIntentState = { items: [], lockedMode: null };
 
 function makeUnit(): IUnitGameState {
-  return {
+  return createTacticalMapUnitState({
     id: 'wvr',
     side: GameSide.Player,
     position: START,
     facing: Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
     prone: false,
     hullDown: false,
-  } as unknown as IUnitGameState;
+  });
 }
 
 /** Light woods at the first waypoint (2 MP), heavy woods past it (3 MP). */
@@ -88,16 +69,6 @@ function woodsGrid(): IHexGrid {
   grid = setHex(grid, { q: 0, r: -3 }, TerrainType.HeavyWoods);
   grid = setHex(grid, { q: -2, r: -2 }, TerrainType.LightWoods);
   return grid;
-}
-
-function budgetContext(unit: IUnitGameState): IBudgetProjectionContext {
-  return {
-    capability: wolverine,
-    currentHeat: unit.heat,
-    movementHeatProfile: 'mek',
-    unit,
-    unitId: unit.id,
-  };
 }
 
 interface IComposerFrame {
@@ -112,16 +83,7 @@ function frame(intent: IMovementIntentState): IComposerFrame {
 }
 
 function routeParams(f: IComposerFrame) {
-  const affordableBudgets = selectIntentBudgetOptions({
-    intent: f.intent,
-    unit: f.unit,
-    capability: wolverine,
-    grid: f.grid,
-    budgetContext: budgetContext(f.unit),
-    environmentalConditions: undefined,
-    optionalRules: [],
-  }).filter((budget) => budget.affordable);
-  return {
+  const params = {
     intent: f.intent,
     unit: f.unit,
     unitId: f.unit.id,
@@ -131,8 +93,11 @@ function routeParams(f: IComposerFrame) {
     routeCache: f.routeCache,
     environmentalConditions: undefined,
     optionalRules: [] as readonly string[],
-    affordableBudgets,
   };
+  const affordableBudgets = selectIntentBudgetOptions(params).filter(
+    (budget) => budget.affordable,
+  );
+  return { ...params, affordableBudgets };
 }
 
 function click(f: IComposerFrame, hex: IHexCoordinate): IComposerFrame {
@@ -240,13 +205,12 @@ describe('follow-on waypoint options after the first waypoint', () => {
   it('never offers Run into water from a waypoint, where it is no longer the first step', () => {
     // MegaMek 48fcb2f64 MoveStep.evaluateFirstStep: only the move's first
     // step may run into water. Ahead of the first waypoint lies water.
-    const ahead: IHexCoordinate = { q: -1, r: -2 };
     const start = frame(EMPTY);
     const afterFirst = click(
-      { ...start, grid: setHex(start.grid, ahead, TerrainType.Water) },
+      { ...start, grid: setHex(start.grid, SECOND, TerrainType.Water) },
       FIRST,
     );
-    const offered = optionsAt(envelope(afterFirst), ahead);
+    const offered = optionsAt(envelope(afterFirst), SECOND);
     expect(offered.has(MovementType.Run)).toBe(false);
     expect(offered.has(MovementType.Walk)).toBe(true);
     expect(
@@ -255,7 +219,7 @@ describe('follow-on waypoint options after the first waypoint', () => {
           ...afterFirst,
           intent: { ...afterFirst.intent, lockedMode: MovementType.Run },
         }),
-        clickedHex: ahead,
+        clickedHex: SECOND,
       }).kind,
     ).toBe('ignore');
   });

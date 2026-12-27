@@ -154,9 +154,9 @@ describe('catalogBVReport — pure browser-safe shared owner', () => {
     });
   });
 
-  it('isolates all seven families, resolves bare aliases to battlemechs, and handles duplicates and invalid rows', () => {
+  it('isolates all catalog families, resolves bare aliases to battlemechs, and handles duplicates and invalid rows', () => {
     const entries: Array<Record<string, unknown>> = [
-      // All 7 families with the same colliding id
+      // All catalog families with the same colliding id
       ...UNIT_FAMILIES.map((family, idx) => ({
         unitId: family === 'battlemechs' ? 'shared-id' : `${family}:shared-id`,
         calculatedBV: (idx + 1) * 100,

@@ -13,8 +13,6 @@ import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { TechBase } from '@/types/enums/TechBase';
 import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 
-import { setupMockLocalStorage } from './storeTestHelpers';
-
 // =============================================================================
 // Types
 // =============================================================================
@@ -48,7 +46,7 @@ export interface UnitDataOptions {
  * Create a test scenario with multiple units
  */
 export function createMultiUnitScenario(unitCount: number): TestScenario {
-  const mockStorage = setupMockLocalStorage();
+  localStorage.clear();
 
   // Reset stores
   clearAllStores(true);
@@ -76,7 +74,6 @@ export function createMultiUnitScenario(unitCount: number): TestScenario {
     tabIds,
     cleanup: () => {
       clearAllStores(true);
-      mockStorage.cleanup();
     },
   };
 }
@@ -165,17 +162,6 @@ export function expectTabCount(expectedCount: number): void {
  */
 export const ALL_VALID_SUB_TABS: CustomizerTabId[] = [...VALID_TAB_IDS];
 
-/**
- * Commonly used sub-tabs for testing (excludes less common ones)
- */
-export const COMMON_SUB_TABS: CustomizerTabId[] = [
-  'structure',
-  'armor',
-  'equipment',
-  'criticals',
-  'preview',
-];
-
 // =============================================================================
 // Store Reset Helpers
 // =============================================================================
@@ -198,17 +184,10 @@ export function resetTabStores(): void {
  * Returns cleanup function
  */
 export function setupTabSwitchingTest(): {
-  mockStorage: ReturnType<typeof setupMockLocalStorage>;
   cleanup: () => void;
 } {
-  const mockStorage = setupMockLocalStorage();
+  localStorage.clear();
   resetTabStores();
 
-  return {
-    mockStorage,
-    cleanup: () => {
-      resetTabStores();
-      mockStorage.cleanup();
-    },
-  };
+  return { cleanup: resetTabStores };
 }

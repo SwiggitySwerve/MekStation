@@ -93,16 +93,20 @@ async function addForce(name: string): Promise<void> {
   });
 }
 
-async function move(unit: string, force: string): Promise<void> {
-  const select = screen.getByLabelText(
-    new RegExp(`^Move ${unit}\\b.* To Force$`),
-  );
+async function choose(select: HTMLElement, name: string): Promise<void> {
   const option = within(select).getByRole<HTMLOptionElement>('option', {
-    name: force,
+    name,
   });
   await act(async () => {
     fireEvent.change(select, { target: { value: option.value } });
   });
+}
+
+async function move(unit: string, force: string): Promise<void> {
+  const select = screen.getByLabelText(
+    new RegExp(`^Move ${unit}\\b.* To Force$`),
+  );
+  await choose(select, force);
 }
 
 beforeEach(() => {
@@ -126,9 +130,7 @@ it('makes a force and moves a unit into it and back', async () => {
     'Two Forces': ['unit-atlas'],
     'Second Lance': ['unit-marauder'],
   });
-  const added = Array.from(
-    getCampaignStore().getState().campaign!.forces.values(),
-  ).find((force) => force.name === 'Second Lance')!;
+  const added = forceNamed('Second Lance');
   expect(added.parentForceId).toBe(rootId);
   expect(
     getCampaignStore().getState().campaign!.forces.get(rootId)!.subForceIds,
@@ -191,13 +193,7 @@ it('offers a guest nothing to change', () => {
 });
 
 async function pick(testId: string, label: string): Promise<void> {
-  const select = screen.getByTestId(testId);
-  const option = within(select).getByRole<HTMLOptionElement>('option', {
-    name: label,
-  });
-  await act(async () => {
-    fireEvent.change(select, { target: { value: option.value } });
-  });
+  await choose(screen.getByTestId(testId), label);
 }
 
 const forceNamed = (name: string) =>

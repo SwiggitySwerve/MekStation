@@ -80,8 +80,7 @@ describe('vehicleHandlerWeight hundredths precision', () => {
     });
 
     const parsed = new VehicleUnitHandler().parse(doc);
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) throw new Error('expected parse success');
+    if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
 
     expect(parsed.data.unit.totalWeight).toBe(1.13);
     expect(parsed.data.unit.remainingTonnage).toBe(-0.01);
@@ -103,8 +102,7 @@ describe('vehicleHandlerWeight hundredths precision', () => {
         ],
       }),
     );
-    expect(tankOk.success).toBe(true);
-    if (!tankOk.success) throw new Error('expected parse success');
+    if (!tankOk.success) throw new Error(JSON.stringify(tankOk.error));
     expect(tankOk.data.unit.totalWeight).toBe(20);
     expect(tankOk.data.unit.remainingTonnage).toBe(0);
     expect(Object.is(tankOk.data.unit.remainingTonnage, -0)).toBe(false);
@@ -120,8 +118,7 @@ describe('vehicleHandlerWeight hundredths precision', () => {
         ],
       }),
     );
-    expect(tankOver.success).toBe(true);
-    if (!tankOver.success) throw new Error('expected parse success');
+    if (!tankOver.success) throw new Error(JSON.stringify(tankOver.error));
     expect(tankOver.data.unit.totalWeight).toBe(20.01);
     expect(tankOver.data.unit.remainingTonnage).toBe(-0.01);
     expect(tankOver.data.unit.isValid).toBe(false);
@@ -140,8 +137,7 @@ describe('vehicleHandlerWeight hundredths precision', () => {
         ],
       }),
     );
-    expect(vtolOk.success).toBe(true);
-    if (!vtolOk.success) throw new Error('expected parse success');
+    if (!vtolOk.success) throw new Error(JSON.stringify(vtolOk.error));
     expect(vtolOk.data.unit.totalWeight).toBe(20);
     expect(vtolOk.data.unit.remainingTonnage).toBe(0);
     expect(Object.is(vtolOk.data.unit.remainingTonnage, -0)).toBe(false);
@@ -157,8 +153,7 @@ describe('vehicleHandlerWeight hundredths precision', () => {
         ],
       }),
     );
-    expect(vtolOver.success).toBe(true);
-    if (!vtolOver.success) throw new Error('expected parse success');
+    if (!vtolOver.success) throw new Error(JSON.stringify(vtolOver.error));
     expect(vtolOver.data.unit.totalWeight).toBe(20.01);
     expect(vtolOver.data.unit.remainingTonnage).toBe(-0.01);
     expect(vtolOver.data.unit.isValid).toBe(false);

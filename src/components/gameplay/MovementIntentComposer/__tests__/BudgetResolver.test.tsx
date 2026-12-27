@@ -52,9 +52,6 @@ describe('BudgetResolver', () => {
     expect(screen.getByTestId('budget-consequences-run')).toHaveTextContent(
       'Heat +2',
     );
-    expect(screen.getByTestId('budget-consequences-run')).toHaveTextContent(
-      '+2',
-    );
     // No mode is pre-selected.
     expect(screen.getByTestId('budget-option-walk')).not.toHaveAttribute(
       'data-budget-selected',

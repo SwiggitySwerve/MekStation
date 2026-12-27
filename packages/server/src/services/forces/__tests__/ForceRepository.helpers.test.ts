@@ -1,7 +1,3 @@
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
-
 import { ForcePosition, type IAssignment } from '@/types/force';
 
 const mockCustomUnitGet = jest.fn();
@@ -26,65 +22,11 @@ jest.mock('@/utils/construction/bvAdapter', () => ({
 }));
 
 import {
-  type CanonicalUnitStatsResolver,
   calculateStats,
-  calculateUnitBV,
+  calculateUnitStats,
 } from '@/services/forces/ForceRepository.helpers';
-import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
 import { resolveNodeCanonicalUnitStats } from '../ForceRepository.helpers.server';
-
-function makeTempCatalogWithBVReport(): {
-  readonly baseDir: string;
-  readonly service: NodeCanonicalUnitService;
-} {
-  const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-force-bv-'));
-  const catalogDir = path.join(
-    baseDir,
-    'public',
-    'data',
-    'units',
-    'battlemechs',
-  );
-  fs.mkdirSync(catalogDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(catalogDir, 'index.json'),
-    JSON.stringify({
-      version: 'force-bv-test',
-      generatedAt: '2026-07-08T00:00:00.000Z',
-      totalUnits: 1,
-      units: [
-        {
-          id: 'atlas-as7-d',
-          chassis: 'Atlas',
-          model: 'AS7-D',
-          tonnage: 100,
-          techBase: 'INNER_SPHERE',
-          year: 3025,
-          path: 'atlas.json',
-        },
-      ],
-    }),
-  );
-
-  const bvReportPath = path.join(baseDir, 'bv-validation-report.json');
-  fs.writeFileSync(
-    bvReportPath,
-    JSON.stringify({
-      allResults: [
-        {
-          unitId: 'atlas-as7-d',
-          calculatedBV: 1897,
-        },
-      ],
-    }),
-  );
-
-  return {
-    baseDir,
-    service: new NodeCanonicalUnitService(baseDir, { bvReportPath }),
-  };
-}
 
 function assignment(unitId: string | null, slot: number): IAssignment {
   return {
@@ -96,42 +38,10 @@ function assignment(unitId: string | null, slot: number): IAssignment {
   };
 }
 
-function canonicalStatsResolver(
-  service: NodeCanonicalUnitService,
-): CanonicalUnitStatsResolver {
-  return (unitId) => {
-    const entry = service
-      .getIndexSyncWithBV()
-      .find((candidate) => candidate.id === unitId);
-
-    if (!entry) {
-      return null;
-    }
-
-    return {
-      bv: entry.bv ?? 0,
-      tonnage: entry.tonnage,
-    };
-  };
-}
-
 describe('ForceRepository.helpers unit stat resolution', () => {
-  let tempDir: string | null = null;
-  let nodeService: NodeCanonicalUnitService;
-
   beforeEach(() => {
     mockCustomUnitGet.mockReset();
     mockCalculateBV.mockReset();
-    const fixture = makeTempCatalogWithBVReport();
-    tempDir = fixture.baseDir;
-    nodeService = fixture.service;
-  });
-
-  afterEach(() => {
-    if (tempDir) {
-      fs.rmSync(tempDir, { recursive: true, force: true });
-      tempDir = null;
-    }
   });
 
   it('marks unresolved canonical references incomplete without an injected resolver', () => {
@@ -146,9 +56,9 @@ describe('ForceRepository.helpers unit stat resolution', () => {
     expect(stats.missingUnits).toEqual([
       { family: 'battlemechs', id: 'atlas-as7-d' },
     ]);
-    expect(() => calculateUnitBV('atlas-as7-d')).toThrow(
-      'Unit not found: (battlemechs, atlas-as7-d)',
-    );
+    expect(calculateUnitStats('atlas-as7-d')).toEqual({
+      missingUnit: { family: 'battlemechs', id: 'atlas-as7-d' },
+    });
   });
 
   it('surfaces saved-unit BV failures instead of substituting zero', () => {
@@ -156,7 +66,7 @@ describe('ForceRepository.helpers unit stat resolution', () => {
     mockCalculateBV.mockImplementation(() => {
       throw new Error('Missing BV fact: movement');
     });
-    expect(() => calculateUnitBV('broken-design')).toThrow(
+    expect(() => calculateUnitStats('broken-design')).toThrow(
       /broken-design.*movement/,
     );
   });
@@ -164,7 +74,7 @@ describe('ForceRepository.helpers unit stat resolution', () => {
   it('surfaces canonical calculation failures', () => {
     mockCustomUnitGet.mockReturnValue(undefined);
     expect(() =>
-      calculateUnitBV('broken-catalog', {
+      calculateUnitStats('broken-catalog', {
         canonicalUnitStatsResolver: () => {
           throw new Error('Missing BV fact: armor');
         },
@@ -172,14 +82,13 @@ describe('ForceRepository.helpers unit stat resolution', () => {
     ).toThrow(/armor/);
   });
 
-  it('uses injected validation-report BV and canonical tonnage for canonical unit refs', () => {
+  it('uses the injected resolver for canonical unit refs and counts the slots', () => {
     mockCustomUnitGet.mockReturnValue(undefined);
-    expect(nodeService.getIndexSync()[0]?.bv).toBeUndefined();
 
     const stats = calculateStats(
       [assignment('atlas-as7-d', 1), assignment(null, 2)],
       {
-        canonicalUnitStatsResolver: canonicalStatsResolver(nodeService),
+        canonicalUnitStatsResolver: () => ({ bv: 1_897, tonnage: 100 }),
       },
     );
 
@@ -240,12 +149,12 @@ describe('ForceRepository.helpers unit stat resolution', () => {
     });
 
     mockCalculateBV.mockReturnValueOnce(Number.NaN);
-    expect(() => calculateUnitBV('vehicles:custom-trailer')).toThrow(
+    expect(() => calculateUnitStats('vehicles:custom-trailer')).toThrow(
       /Unavailable BV/i,
     );
 
     mockCalculateBV.mockReturnValueOnce(-1);
-    expect(() => calculateUnitBV('vehicles:custom-trailer')).toThrow(
+    expect(() => calculateUnitStats('vehicles:custom-trailer')).toThrow(
       /Unavailable BV/i,
     );
 

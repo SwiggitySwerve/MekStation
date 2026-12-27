@@ -22,10 +22,6 @@ describe('BattleArmorUnitHandler', () => {
     handler = createBattleArmorHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('calculateWeight', () => {
     it('should calculate weight for 5-trooper squad', () => {
       const doc = createMockBlkDocument({
@@ -122,8 +118,4 @@ describe('BattleArmorUnitHandler', () => {
       expect(Number.isInteger(bv)).toBe(true);
     });
   });
-
-  // ==========================================================================
-  // Serialization
-  // ==========================================================================
 });

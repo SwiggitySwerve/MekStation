@@ -10,18 +10,14 @@
  * Either would compile, pass a naive test, and compare two unrelated
  * counters forever.
  *
- * Every row here therefore builds a world where the write version and
- * the journal revision are DIFFERENT numbers, so a route that returns
- * the wrong one cannot pass.
+ * The journaled fixture therefore makes the write version and the journal
+ * revision DIFFERENT numbers, so a route that returns the wrong one
+ * cannot pass.
  */
-
-import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-
-import type { ICampaign } from '@/types/campaign/Campaign';
 
 import handler from '@/api-routes/campaignLaunchHeadRoute';
 import { createLegacyMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
@@ -38,42 +34,14 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
+import { disjointCampaign } from '../../__tests__/api/campaigns/campaignRouteFixture';
+import { mockReqRes as recordedRequest } from '../../__tests__/api/nextApiMocks';
+
 const NOW = '3025-07-04T00:00:00.000Z';
 
-interface IResult {
-  statusCode: number;
-  body: unknown;
-  headers: Record<string, unknown>;
-}
-
-function mockReqRes(
-  id: unknown,
-  method = 'GET',
-): { req: NextApiRequest; res: NextApiResponse; result: IResult } {
-  const result: IResult = { statusCode: 0, body: undefined, headers: {} };
-  const req = {
-    method,
-    headers: {},
-    query: { id },
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
-    },
-    setHeader(name: string, value: unknown) {
-      result.headers[name] = value;
-      return this;
-    },
-    end() {
-      return this;
-    },
-  } as unknown as NextApiResponse;
-  return { req, res, result };
+/** A request for campaign `id` with the recorder of the route's answer. */
+function mockReqRes(id: string | undefined, method = 'GET') {
+  return recordedRequest({ method, query: { id } });
 }
 
 /**
@@ -82,21 +50,11 @@ function mockReqRes(
  * can confuse the two after this.
  */
 async function seedCampaignWithJournal(): Promise<{
-  campaign: ICampaign;
+  campaign: ReturnType<typeof disjointCampaign>;
   writeVersion: number;
   journalRevision: number;
 }> {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
-  const disjoint: ICampaign = {
-    ...campaign,
-    forces: new Map(
-      forces.map((force, index) => [
-        force.id,
-        { ...force, unitIds: [`unit-${index}`] },
-      ]),
-    ),
-  };
+  const disjoint = disjointCampaign();
   const roster = {
     campaignId: disjoint.id,
     units: Array.from(disjoint.forces.values())
@@ -124,8 +82,7 @@ async function seedCampaignWithJournal(): Promise<{
     buildSerializedCampaign(disjoint, 'device-1', 1, roster),
     1,
   );
-  expect(second.kind).toBe('ok');
-  if (second.kind !== 'ok') throw new Error('seed failed');
+  if (second.kind !== 'ok') throw new Error(`second save was ${second.kind}`);
 
   const db = getSQLiteService().getDatabase();
   const genesis = await appendCampaignGenesis(
@@ -146,7 +103,7 @@ async function seedCampaignWithJournal(): Promise<{
  * Persist a campaign with no genesis and no branch: the journal holds no
  * event for it.
  */
-function seedCampaignWithoutJournal(): ICampaign {
+function seedCampaignWithoutJournal() {
   const campaign = buildPopulatedCampaign();
   const saved = saveCampaign(
     buildSerializedCampaign(campaign, 'device-1', 0),

@@ -10,7 +10,6 @@ import { ZodError } from 'zod';
 import {
   GameSide,
   GameEventType,
-  type IGameConfig,
   type IGameUnit,
   type IGameSession,
 } from '@/types/gameplay';
@@ -22,55 +21,16 @@ import {
   advancePhase,
   rollInitiative,
 } from '../gameSession';
+import {
+  createTestConfig,
+  createTestUnit,
+  createTestUnits,
+} from './game.test-helpers';
 import { historicalBattleOpening } from './historicalBattle';
 
 // =============================================================================
 // Test Fixtures
 // =============================================================================
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-function createTestUnits(): readonly IGameUnit[] {
-  return [
-    createTestUnit({ id: 'player-1', name: 'Atlas', side: GameSide.Player }),
-    createTestUnit({
-      id: 'player-2',
-      name: 'Hunchback',
-      side: GameSide.Player,
-    }),
-    createTestUnit({
-      id: 'opponent-1',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-    }),
-    createTestUnit({
-      id: 'opponent-2',
-      name: 'Warhammer',
-      side: GameSide.Opponent,
-    }),
-  ];
-}
 
 function createActiveSession(): IGameSession {
   const config = createTestConfig();
@@ -79,10 +39,6 @@ function createActiveSession(): IGameSession {
   session = startGame(session, GameSide.Player);
   return session;
 }
-
-// =============================================================================
-// createGameSession Tests
-// =============================================================================
 
 describe('rollInitiative', () => {
   let originalRandom: () => number;
@@ -121,7 +77,6 @@ describe('rollInitiative', () => {
     let callCount = 0;
     Math.random = () => {
       callCount++;
-      // Player: high roll (8), Opponent: low roll (3)
       return callCount <= 2 ? 0.9 : 0.1;
     };
 
@@ -135,7 +90,6 @@ describe('rollInitiative', () => {
     let callCount = 0;
     Math.random = () => {
       callCount++;
-      // Player: low roll (3), Opponent: high roll (8)
       return callCount <= 2 ? 0.1 : 0.9;
     };
 
@@ -186,58 +140,70 @@ describe('rollInitiative', () => {
     expect(dice).toEqual([]);
   });
 
-  it('should allow winner to choose who moves first', () => {
+  // The first two Math.random calls are the player's dice.
+  it.each<{
+    title: string;
+    playerRandom: number;
+    opponentRandom: number;
+    requested: [GameSide] | [];
+    firstMover: GameSide;
+  }>([
+    {
+      title: 'should allow winner to choose who moves first',
+      playerRandom: 0.9,
+      opponentRandom: 0.1,
+      requested: [GameSide.Player],
+      firstMover: GameSide.Player,
+    },
+    {
+      title: 'should default to winner moving second (tactical advantage)',
+      playerRandom: 0.9,
+      opponentRandom: 0.1,
+      requested: [],
+      firstMover: GameSide.Opponent,
+    },
+    {
+      title: 'should default to player moving first when opponent wins',
+      playerRandom: 0.1,
+      opponentRandom: 0.9,
+      requested: [],
+      firstMover: GameSide.Player,
+    },
+  ])('$title', ({ playerRandom, opponentRandom, requested, firstMover }) => {
     let callCount = 0;
     Math.random = () => {
       callCount++;
-      // Player wins initiative
-      return callCount <= 2 ? 0.9 : 0.1;
+      return callCount <= 2 ? playerRandom : opponentRandom;
     };
 
     const session = createActiveSession();
-    const rolled = rollInitiative(session, GameSide.Player);
+    const rolled = rollInitiative(session, ...requested);
 
-    expect(rolled.currentState.firstMover).toBe(GameSide.Player);
+    expect(rolled.currentState.firstMover).toBe(firstMover);
   });
 
-  it('should default to winner moving second (tactical advantage)', () => {
-    let callCount = 0;
-    Math.random = () => {
-      callCount++;
-      // Player wins initiative
-      return callCount <= 2 ? 0.9 : 0.1;
-    };
-
-    const session = createActiveSession();
-    const rolled = rollInitiative(session);
-
-    // Player won, so opponent moves first by default
-    expect(rolled.currentState.firstMover).toBe(GameSide.Opponent);
-  });
-
-  it('should default to opponent moving first when opponent wins', () => {
-    let callCount = 0;
-    Math.random = () => {
-      callCount++;
-      // Opponent wins initiative
-      return callCount <= 2 ? 0.1 : 0.9;
-    };
-
-    const session = createActiveSession();
-    const rolled = rollInitiative(session);
-
-    // Opponent won, so player moves first by default
-    expect(rolled.currentState.firstMover).toBe(GameSide.Player);
-  });
-
-  it('applies source-backed force initiative quirks without changing raw dice fields', () => {
+  it.each<{ title: string; player: Partial<IGameUnit> }>([
+    {
+      title:
+        'applies source-backed force initiative quirks without changing raw dice fields',
+      player: { unitQuirks: ['battle_computer', 'command_mech'] },
+    },
+    {
+      title:
+        'uses the highest positive initiative component instead of stacking command with HQ or quirks',
+      player: {
+        initiativeCommandBonus: 2,
+        unitQuirks: ['battle_computer'],
+      },
+    },
+    {
+      title: 'does not stack HQ and quirk force initiative bonuses',
+      player: { initiativeHQBonus: 2, unitQuirks: ['battle_computer'] },
+    },
+  ])('$title', ({ player }) => {
     const config = createTestConfig();
     const units = [
-      createTestUnit({
-        id: 'player-1',
-        side: GameSide.Player,
-        unitQuirks: ['battle_computer', 'command_mech'],
-      }),
+      createTestUnit({ id: 'player-1', side: GameSide.Player, ...player }),
       createTestUnit({ id: 'opponent-1', side: GameSide.Opponent }),
     ];
     let session = createGameSession(config, units);
@@ -257,66 +223,6 @@ describe('rollInitiative', () => {
       opponentModifier: 0,
       playerTotal: 4,
       opponentTotal: 5,
-      winner: GameSide.Opponent,
-    });
-  });
-
-  it('uses the highest positive initiative component instead of stacking command with HQ or quirks', () => {
-    const config = createTestConfig();
-    const units = [
-      createTestUnit({
-        id: 'player-1',
-        side: GameSide.Player,
-        initiativeCommandBonus: 2,
-        unitQuirks: ['battle_computer'],
-      }),
-      createTestUnit({ id: 'opponent-1', side: GameSide.Opponent }),
-    ];
-    let session = createGameSession(config, units);
-    session = startGame(session, GameSide.Player);
-    const dice = [1, 1, 2, 3];
-
-    const rolled = rollInitiative(session, undefined, () => dice.shift() ?? 1);
-    const event = rolled.events.find(
-      (entry) => entry.type === GameEventType.InitiativeRolled,
-    )!;
-
-    expect(rolled.currentState.initiativeWinner).toBe(GameSide.Opponent);
-    expect(event.payload).toMatchObject({
-      playerRoll: 2,
-      opponentRoll: 5,
-      playerModifier: 2,
-      playerTotal: 4,
-      winner: GameSide.Opponent,
-    });
-  });
-
-  it('does not stack HQ and quirk force initiative bonuses', () => {
-    const config = createTestConfig();
-    const units = [
-      createTestUnit({
-        id: 'player-1',
-        side: GameSide.Player,
-        initiativeHQBonus: 2,
-        unitQuirks: ['battle_computer'],
-      }),
-      createTestUnit({ id: 'opponent-1', side: GameSide.Opponent }),
-    ];
-    let session = createGameSession(config, units);
-    session = startGame(session, GameSide.Player);
-    const dice = [1, 1, 2, 3];
-
-    const rolled = rollInitiative(session, undefined, () => dice.shift() ?? 1);
-    const event = rolled.events.find(
-      (entry) => entry.type === GameEventType.InitiativeRolled,
-    )!;
-
-    expect(rolled.currentState.initiativeWinner).toBe(GameSide.Opponent);
-    expect(event.payload).toMatchObject({
-      playerRoll: 2,
-      opponentRoll: 5,
-      playerModifier: 2,
-      playerTotal: 4,
       winner: GameSide.Opponent,
     });
   });

@@ -1,12 +1,9 @@
 /** Battle armor attacks the legs of a 'Mech in its own hex. */
-import type { IGameEvent, IUnitGameState } from '@/types/gameplay';
+import type { IUnitGameState } from '@/types/gameplay';
 
 import { buildMovementGrid } from '@/lib/battle-session/planning/movementRange';
-import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
-import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
 import { SeededRandom } from '@/simulation/core';
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
@@ -14,9 +11,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
-import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { legAttackCriticalModifier } from '@/utils/gameplay/gameSessionPhysicalDamageEvents';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachable';
 import {
   calculatePhysicalDamage,
@@ -38,6 +33,7 @@ import {
   pilot,
   type ICatalogBattle,
 } from './catalogBattle';
+import { expectReloads } from './expectReloads';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -142,26 +138,6 @@ it('hits the other leg when one is gone', () => {
 const state = ({ session }: ICatalogBattle) =>
   session.getSession().currentState;
 
-/** The battle's events read back as a saved log and folded again. */
-function expectReloads({ session }: ICatalogBattle): void {
-  const { id, events, currentState } = session.getSession();
-  const stored = events.map(
-    (event) =>
-      JSON.parse(
-        JSON.stringify(prepareEventForSerialization(event)),
-      ) as IGameEvent,
-  );
-  expect(deriveState(id, stored)).toEqual(currentState);
-  for (const event of stored) {
-    expect(() =>
-      acceptAttributedReplayEvent(
-        bindLegacyJsonImage('match-log-idb', 2, event),
-        'match-log-idb',
-      ),
-    ).not.toThrow();
-  }
-}
-
 it('a player orders it, the leg is hit and rolls for a critical', () => {
   const battle = catalogBattle(SQUAD, 0);
   const { session } = battle;
@@ -204,7 +180,7 @@ it('a player orders it, the leg is hit and rolls for a critical', () => {
     events.filter(({ type }) => type === GameEventType.CriticalHitResolved)
       .length,
   ).toBeGreaterThan(0);
-  expectReloads(battle);
+  expectReloads(battle.session.getSession());
 });
 
 // ComputeToHitIsImpossible.java:1744-1779.
@@ -284,7 +260,7 @@ it.each([
   ).toBe(false);
   // The refused order does not cost the squad its turn.
   expect(state(battle).units.attacker.lockState).toBe(LockState.Pending);
-  expectReloads(battle);
+  expectReloads(battle.session.getSession());
 });
 
 // Its body launchers are one-shots (BattleArmor.java:954-981).
@@ -308,7 +284,7 @@ it('a Baka squad attacks legs only once its one-shot launchers are fired', () =>
   battle.nextWeaponPhase();
   session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
   expect(legOrders()).toBe(1);
-  expectReloads(battle);
+  expectReloads(battle.session.getSession());
 });
 
 it.each([{}, { isRetreating: true }, { isWithdrawing: true }])(

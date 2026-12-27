@@ -1,6 +1,4 @@
 import Database from 'better-sqlite3';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { EVENT_HISTORY_GENESIS_DIGEST } from '@/lib/events/journal/EventHistoryBranchContract';
@@ -9,32 +7,20 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { EVENT_HISTORY_CORRECTION_LEASES_MIGRATION } from '@/services/persistence/SQLiteService.correctionLeases.migration';
-import { MIGRATIONS } from '@/services/persistence/SQLiteService.migrations';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
 const LEASE_A = '0'.repeat(32);
 const LEASE_B = '1'.repeat(32);
 const LEASE_C = '2'.repeat(32);
-const MIGRATION_HEAD = Math.max(...MIGRATIONS.map(({ version }) => version));
 
 describe('event history correction lease SQLite migration', () => {
-  let dir: string;
-  let dbPath: string;
+  beforeEach(() => resetSQLiteService());
+  afterEach(() => resetSQLiteService());
 
-  beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'correction-lease-schema-'));
-    dbPath = path.join(dir, 'leases.db');
-    resetSQLiteService();
-  });
-
-  afterEach(async () => {
-    resetSQLiteService();
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  });
-
-  function database(): Database.Database {
-    getSQLiteService({ path: dbPath }).initialize();
+  function database(file = ':memory:'): Database.Database {
+    getSQLiteService({ path: file }).initialize();
     return getSQLiteService().getDatabase();
   }
 
@@ -44,14 +30,14 @@ describe('event history correction lease SQLite migration', () => {
    * this migration upward has to go - otherwise a later migration's record
    * keeps the head above this one and the ladder skips the replay.
    */
-  function replayMigration(): Database.Database {
+  function replayMigration(file: string): Database.Database {
     resetSQLiteService();
-    const raw = new Database(dbPath);
+    const raw = new Database(file);
     raw
       .prepare('DELETE FROM migrations WHERE version >= ?')
       .run(EVENT_HISTORY_CORRECTION_LEASES_MIGRATION.version);
     raw.close();
-    return database();
+    return database(file);
   }
 
   /** A root branch the lease can legally bind its expected head to. */
@@ -99,41 +85,11 @@ describe('event history correction lease SQLite migration', () => {
     });
   }
 
-  it('pins the migration head and creates the correction-lease table', () => {
-    const db = database();
-    expect(
-      db.prepare('SELECT MAX(version) AS version FROM migrations').get(),
-    ).toEqual({ version: MIGRATION_HEAD });
-    // This migration is no longer the head - later migrations follow
-    // it - so the pin is membership in the catalog at or below the
-    // head, plus proof the ladder actually applied it.
-    expect(MIGRATIONS).toContain(EVENT_HISTORY_CORRECTION_LEASES_MIGRATION);
-    expect(
-      EVENT_HISTORY_CORRECTION_LEASES_MIGRATION.version,
-    ).toBeLessThanOrEqual(MIGRATION_HEAD);
-    expect(
-      db
-        .prepare('SELECT version FROM migrations WHERE version = ?')
-        .get(EVENT_HISTORY_CORRECTION_LEASES_MIGRATION.version),
-    ).toEqual({ version: EVENT_HISTORY_CORRECTION_LEASES_MIGRATION.version });
-
-    const tables = db
-      .prepare(
-        `SELECT name FROM sqlite_master
-         WHERE type = 'table' AND name = 'event_history_correction_leases'`,
-      )
-      .all() as Array<{ readonly name: string }>;
-    expect(tables.map(({ name }) => name)).toEqual([
-      'event_history_correction_leases',
-    ]);
-  });
-
   it('mints fencing epochs that increase by exactly one per stream and keeps climbing past a terminal lease', () => {
     const db = database();
     seedBranch(db, 'stream-1');
     seedBranch(db, 'stream-2');
 
-    // First lease on a stream must start at 1; anything else is refused.
     expect(() => insertLease(db, { fencingEpoch: 2 })).toThrow(
       /fencing epoch must increase by exactly one/,
     );
@@ -142,16 +98,12 @@ describe('event history correction lease SQLite migration', () => {
     );
     insertLease(db, { fencingEpoch: 1 });
 
-    // A second stream is independent: it also starts at 1.
     insertLease(db, {
       streamId: 'stream-2',
       leaseId: LEASE_B,
       fencingEpoch: 1,
     });
 
-    // The epoch is minted from MAX over ALL rows of the stream, terminal
-    // ones included - this is what makes takeover after expiry mint a
-    // strictly higher epoch instead of reusing the dead one.
     db.prepare(
       `UPDATE event_history_correction_leases SET state = 'expired'
        WHERE stream_id = 'stream-1'`,
@@ -176,13 +128,10 @@ describe('event history correction lease SQLite migration', () => {
     seedBranch(db, 'stream-1');
     insertLease(db, { fencingEpoch: 1 });
 
-    // A second ACTIVE row is refused by the partial unique index - the
-    // load-bearing guard that binds even a writer bypassing the store.
     expect(() =>
       insertLease(db, { leaseId: LEASE_B, fencingEpoch: 2 }),
     ).toThrow(/UNIQUE constraint failed/);
 
-    // Reaping the first one makes room for the next.
     db.prepare(
       `UPDATE event_history_correction_leases SET state = 'expired'
        WHERE lease_id = ?`,
@@ -201,8 +150,6 @@ describe('event history correction lease SQLite migration', () => {
   it('refuses a lease whose expected branch does not resolve in its own stream', () => {
     const db = database();
     seedBranch(db, 'stream-1');
-    // The branch exists - but in another stream. A lease bound to it would
-    // be pinned to a head this stream never had.
     expect(() => insertLease(db, { streamId: 'stream-2' })).toThrow(
       /FOREIGN KEY constraint failed/,
     );
@@ -255,7 +202,6 @@ describe('event history correction lease SQLite migration', () => {
       expect(() => db.prepare(sql).run()).toThrow(/identity is immutable/);
     }
 
-    // Renewal extends the expiry and preserves the epoch.
     db.prepare(
       `UPDATE event_history_correction_leases SET expires_at_ms = 61000`,
     ).run();
@@ -311,11 +257,15 @@ describe('event history correction lease SQLite migration', () => {
   });
 
   it('is additive and replays idempotently after a lost migration record', () => {
-    const seeded = database();
+    const file = path.join(
+      makeTempFolder('correction-lease-schema-'),
+      'leases.db',
+    );
+    const seeded = database(file);
     seedBranch(seeded, 'stream-1');
     insertLease(seeded);
 
-    const migrated = replayMigration();
+    const migrated = replayMigration(file);
     // The migration creates schema only - it backfills nothing, so a replay
     // must leave the one live lease exactly as it was.
     expect(

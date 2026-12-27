@@ -2,15 +2,14 @@
  * A hosted match without fog in which `guest` lays mines from a dispenser: the
  * other player learns of them only if one of their units sees the hex.
  */
-import type { IGameEvent, UnitOrder } from '@/types/gameplay';
+import type { UnitOrder } from '@/types/gameplay';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
-import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
+import { screenOf } from './battleScreen.test-helpers';
 import { CrewBattle, refusals } from './coopUnitControl.test-helpers';
 import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
 
@@ -51,21 +50,8 @@ afterEach(async () => {
 });
 
 /** The battle as the frames sent to this player's screen tell it. */
-function screen(playerId: string) {
-  const events = battle.sockets.get(playerId)!.frames.flatMap((frame) => {
-    if (frame.kind === 'Event')
-      return [
-        { ...(frame.event as IGameEvent), sequence: frame.deliverySequence },
-      ];
-    return frame.kind === 'ReplayChunk'
-      ? frame.events.map((event, index) => ({
-          ...(event as IGameEvent),
-          sequence: frame.deliverySequences?.[index],
-        }))
-      : [];
-  });
-  return buildMirrorSession(events)!;
-}
+const screen = (playerId: string) =>
+  screenOf(battle.sockets.get(playerId)!.frames);
 
 const told = (playerId: string) => {
   const { events, currentState } = screen(playerId);

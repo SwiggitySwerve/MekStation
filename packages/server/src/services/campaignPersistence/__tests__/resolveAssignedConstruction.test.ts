@@ -8,9 +8,6 @@
  */
 
 import Database from 'better-sqlite3';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
@@ -56,6 +53,12 @@ function resolved(
   return json === null ? null : (JSON.parse(json) as Record<string, unknown>);
 }
 
+const custom = (unitRef: string, sourceVersion: number): Assignment => ({
+  unitRef,
+  unitSource: 'custom',
+  sourceVersion,
+});
+
 function leftArm(value: Record<string, unknown> | null): unknown {
   const armor = value?.armor as
     | { allocation: Record<string, unknown> }
@@ -64,16 +67,14 @@ function leftArm(value: Record<string, unknown> | null): unknown {
 }
 
 describe('resolveAssignedConstruction — saved revisions', () => {
-  let dir: string;
   let db: Database.Database;
   let unitRef: string;
 
-  beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'assigned-construction-'));
+  beforeEach(() => {
     resetSQLiteService();
     resetUnitRepository();
     resetVersionRepository();
-    getSQLiteService({ path: path.join(dir, 'units.db') }).initialize();
+    getSQLiteService({ path: ':memory:' }).initialize();
     db = getSQLiteService().getDatabase();
     const created = getUnitRepository().create({
       chassis: 'Atlas',
@@ -87,24 +88,15 @@ describe('resolveAssignedConstruction — saved revisions', () => {
     ).toBe(true);
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     resetVersionRepository();
     resetUnitRepository();
     resetSQLiteService();
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
   it('returns each assigned revision in full, never the latest save', () => {
-    const first = resolved(db, {
-      unitRef,
-      unitSource: 'custom',
-      sourceVersion: 1,
-    });
-    const second = resolved(db, {
-      unitRef,
-      unitSource: 'custom',
-      sourceVersion: 2,
-    });
+    const first = resolved(db, custom(unitRef, 1));
+    const second = resolved(db, custom(unitRef, 2));
     expect(leftArm(first)).toBe(30);
     expect(leftArm(second)).toBe(10);
     // The full design survives, not only the combat projection.
@@ -113,11 +105,7 @@ describe('resolveAssignedConstruction — saved revisions', () => {
   });
 
   it('takes identity, chassis and variant from the library row', () => {
-    const first = resolved(db, {
-      unitRef,
-      unitSource: 'custom',
-      sourceVersion: 1,
-    });
+    const first = resolved(db, custom(unitRef, 1));
     expect(first).toMatchObject({
       id: unitRef,
       chassis: 'Atlas',
@@ -135,11 +123,10 @@ describe('resolveAssignedConstruction — saved revisions', () => {
     'returns null for unavailable or unsafe version %p',
     (sourceVersion) => {
       expect(
-        resolveAssignedConstruction(db, {
-          unitRef,
-          unitSource: 'custom',
-          sourceVersion: sourceVersion as number,
-        }),
+        resolveAssignedConstruction(
+          db,
+          custom(unitRef, sourceVersion as number),
+        ),
       ).toBeNull();
     },
   );
@@ -166,22 +153,8 @@ describe('resolveAssignedConstruction — saved revisions', () => {
     db.prepare(
       'UPDATE unit_versions SET data = ? WHERE unit_id = ? AND version = 1',
     ).run(JSON.stringify({ ...design(30), family: 'vehicles' }), unitRef);
-    expect(
-      resolveAssignedConstruction(db, {
-        unitRef,
-        unitSource: 'custom',
-        sourceVersion: 1,
-      }),
-    ).toBeNull();
-    expect(
-      leftArm(
-        resolved(db, {
-          unitRef: `vehicles:${unitRef}`,
-          unitSource: 'custom',
-          sourceVersion: 1,
-        }),
-      ),
-    ).toBe(30);
+    expect(resolveAssignedConstruction(db, custom(unitRef, 1))).toBeNull();
+    expect(leftArm(resolved(db, custom(`vehicles:${unitRef}`, 1)))).toBe(30);
   });
 
   it('returns null for malformed revision bytes without falling back', () => {
@@ -190,25 +163,13 @@ describe('resolveAssignedConstruction — saved revisions', () => {
     );
     for (const bytes of ['{"armor":', '[1]', 'null']) {
       update.run(bytes, unitRef);
-      expect(
-        resolveAssignedConstruction(db, {
-          unitRef,
-          unitSource: 'custom',
-          sourceVersion: 1,
-        }),
-      ).toBeNull();
+      expect(resolveAssignedConstruction(db, custom(unitRef, 1))).toBeNull();
     }
   });
 
   it('returns null once the design is deleted', () => {
     expect(getUnitRepository().delete(unitRef).success).toBe(true);
-    expect(
-      resolveAssignedConstruction(db, {
-        unitRef,
-        unitSource: 'custom',
-        sourceVersion: 1,
-      }),
-    ).toBeNull();
+    expect(resolveAssignedConstruction(db, custom(unitRef, 1))).toBeNull();
   });
 });
 
@@ -233,11 +194,7 @@ describe('resolveAssignedConstruction — borrowed handle', () => {
       );
       insert.run('v1', 1, JSON.stringify(design(7)), now);
       insert.run('v2', 2, JSON.stringify(design(8)), now);
-      const first = resolved(db, {
-        unitRef: 'custom-memory',
-        unitSource: 'custom',
-        sourceVersion: 1,
-      });
+      const first = resolved(db, custom('custom-memory', 1));
       expect(first).toMatchObject({
         id: 'custom-memory',
         chassis: 'Header',

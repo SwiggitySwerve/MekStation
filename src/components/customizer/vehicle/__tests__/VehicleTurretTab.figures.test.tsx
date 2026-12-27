@@ -4,21 +4,15 @@ import React from 'react';
 import type { IEquipmentItem } from '@/types/equipment';
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import {
-  createVehicleStore,
-  VehicleStoreContext,
-} from '@/stores/useVehicleStore';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel, TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
-import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
-import { VehicleTurretTab } from '../VehicleTurretTab';
+import { resetFakeCatalog } from './VehicleStatusBar.test-support';
+import { make, tree } from './VehicleTurretTab.test-support';
 
 let mockReady = true;
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
@@ -54,37 +48,13 @@ const mount = (
   isRearMounted: false,
   isSponsonMounted: false,
 });
-const make = (overrides: Partial<VehicleState> = {}) =>
-  createVehicleStore({
-    ...createDefaultVehicleState({
-      name: 'Figures',
-      tonnage: 50,
-      techBase: TechBase.INNER_SPHERE,
-    }),
-    ...overrides,
-  });
-const tree = (store: ReturnType<typeof make>) => (
-  <VehicleStoreContext.Provider value={store}>
-    <VehicleTurretTab />
-  </VehicleStoreContext.Provider>
-);
 const panel = (name = 'Primary Turret Figures') =>
   within(screen.getByRole('region', { name }));
 const value = (label: string, name?: string) =>
   panel(name).getByText(label).nextElementSibling as HTMLElement;
 beforeEach(() => {
-  localStorage.clear();
   mockReady = true;
-  catalog.clear();
-  jest.restoreAllMocks();
-  // The shared catalog gate (catalogMountedEquipment.ts) reads the registry flag
-  // the hook mirrors; the fake catalog answers the mount lookup the gate calls.
-  jest
-    .spyOn(getEquipmentRegistry(), 'isReady')
-    .mockImplementation(() => mockReady);
-  jest
-    .spyOn(getEquipmentLookupService(), 'getMountedById')
-    .mockImplementation((id) => catalog.get(id));
+  resetFakeCatalog(catalog, () => mockReady);
 });
 
 describe('turret figures', () => {

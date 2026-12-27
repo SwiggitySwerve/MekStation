@@ -79,7 +79,7 @@ const THREE = equipped(three.record);
 const sessionOf = (events: readonly IGameEvent[]): IGameSession =>
   hydrateGameSessionFromEvents(MATCH, events);
 
-/** A shot that is made to miss, or the hit on a laser that is taken back. */
+/** The correction that was worked out; a refusal is thrown. */
 function worked(
   answer: { readonly correction: Correction } | { readonly refusal: string },
 ): Correction {

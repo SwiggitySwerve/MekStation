@@ -13,23 +13,14 @@ import {
   createDefaultInfantryState,
 } from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
-import {
-  buildFieldGun,
-  findFieldGunById,
-} from '@/utils/construction/infantry/fieldGuns';
 
 import {
+  added,
   catalog,
   opened,
   rows,
   saveAndReopen,
 } from './infantryFieldGunEdits.test-helpers';
-
-const added = (id: string, rounds?: number) => {
-  const entry = findFieldGunById(id);
-  if (!entry) throw new Error(`no field gun ${id}`);
-  return buildFieldGun(entry, rounds);
-};
 
 const platoon = (id: string, rounds?: number) => ({
   ...createDefaultInfantryState(),

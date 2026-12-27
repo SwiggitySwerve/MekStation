@@ -9,54 +9,22 @@ import {
   createTestTargetState,
 } from './toHit.test-helpers';
 
-// =============================================================================
-// getRangeBracket Tests
-// =============================================================================
-
 describe('getRangeBracket', () => {
   const shortRange = 3;
   const mediumRange = 6;
   const longRange = 15;
 
-  it('should return Short for range 0', () => {
-    expect(getRangeBracket(0, shortRange, mediumRange, longRange)).toBe(
-      RangeBracket.Short,
-    );
-  });
-
-  it('should return Short for range equal to short range', () => {
-    expect(getRangeBracket(3, shortRange, mediumRange, longRange)).toBe(
-      RangeBracket.Short,
-    );
-  });
-
-  it('should return Medium for range just above short', () => {
-    expect(getRangeBracket(4, shortRange, mediumRange, longRange)).toBe(
-      RangeBracket.Medium,
-    );
-  });
-
-  it('should return Medium for range equal to medium range', () => {
-    expect(getRangeBracket(6, shortRange, mediumRange, longRange)).toBe(
-      RangeBracket.Medium,
-    );
-  });
-
-  it('should return Long for range just above medium', () => {
-    expect(getRangeBracket(7, shortRange, mediumRange, longRange)).toBe(
-      RangeBracket.Long,
-    );
-  });
-
-  it('should return Long for range equal to long range', () => {
-    expect(getRangeBracket(15, shortRange, mediumRange, longRange)).toBe(
-      RangeBracket.Long,
-    );
-  });
-
-  it('should return OutOfRange for range beyond long', () => {
-    expect(getRangeBracket(16, shortRange, mediumRange, longRange)).toBe(
-      RangeBracket.OutOfRange,
+  it.each([
+    ['Short', 'range 0', 0, RangeBracket.Short],
+    ['Short', 'range equal to short range', 3, RangeBracket.Short],
+    ['Medium', 'range just above short', 4, RangeBracket.Medium],
+    ['Medium', 'range equal to medium range', 6, RangeBracket.Medium],
+    ['Long', 'range just above medium', 7, RangeBracket.Long],
+    ['Long', 'range equal to long range', 15, RangeBracket.Long],
+    ['OutOfRange', 'range beyond long', 16, RangeBracket.OutOfRange],
+  ])('should return %s for %s', (_name, _where, distance, bracket) => {
+    expect(getRangeBracket(distance, shortRange, mediumRange, longRange)).toBe(
+      bracket,
     );
   });
 
@@ -70,10 +38,6 @@ describe('getRangeBracket', () => {
     expect(getRangeBracket(43, 7, 14, 21, 42)).toBe(RangeBracket.OutOfRange);
   });
 });
-
-// =============================================================================
-// Attacker movement
-// =============================================================================
 
 describe('calculateToHit attacker movement', () => {
   it('should include TacOps Sprint attacker movement modifier', () => {

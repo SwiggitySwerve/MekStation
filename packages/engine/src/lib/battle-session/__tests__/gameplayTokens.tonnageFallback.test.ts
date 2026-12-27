@@ -8,129 +8,23 @@
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { fogViewOf } from '@/testing/fogViewOf';
 import { WeightClass } from '@/types/enums/WeightClass';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
-  type IGameSession,
-  type IGameState,
-  type IHexCoordinate,
-  type IHexGrid,
-  type IUnitGameState,
-} from '@/types/gameplay';
+import { Facing, type IGameState, type IHexGrid } from '@/types/gameplay';
 
-import { buildGameplayTokens } from '../gameplayTokens';
+import { buildTokens, weightOf } from './gameplayTokens.test-helpers';
 
-function unitState(
-  id: string,
-  side: GameSide,
-  position: IHexCoordinate,
-): IUnitGameState {
-  return {
-    id,
-    side,
-    position,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-  };
-}
-
-function build(
+const build = (
   grid: IHexGrid,
   tonnageFallbackByUnitId: Readonly<Record<string, number>>,
   waspTonnage?: number,
   fogView?: IGameState['fogView'],
-) {
-  const currentState: IGameState = {
-    gameId: 'tonnage-fallback',
-    status: GameStatus.Active,
-    turn: 1,
-    phase: GamePhase.Movement,
-    activationIndex: 0,
-    units: {
-      wolverine: unitState('wolverine', GameSide.Player, { q: 0, r: 0 }),
-      wasp: unitState('wasp', GameSide.Opponent, { q: 3, r: 0 }),
-      stray: unitState('stray', GameSide.Player, { q: -1, r: 0 }),
-    },
-    turnEvents: [],
-    fogView,
-  };
-  const sideOwners = {
-    [GameSide.Player]: 'player-1',
-    [GameSide.Opponent]: 'opponent-1',
-  } as unknown as IGameSession['sideOwners'];
-  const session = {
-    id: 'session-tonnage-fallback',
-    config: { mapRadius: 4, fogOfWar: true } as IGameSession['config'],
-    currentState,
-    units: [
-      {
-        id: 'wolverine',
-        name: 'Wolverine WVR-6R',
-        side: GameSide.Player,
-        unitType: 'BattleMech',
-      },
-      {
-        id: 'wasp',
-        name: 'Wasp WSP-1A',
-        side: GameSide.Opponent,
-        unitType: 'BattleMech',
-        ...(waspTonnage !== undefined ? { tonnage: waspTonnage } : {}),
-      },
-    ],
-    events: [
-      {
-        type: GameEventType.GameCreated,
-        payload: {
-          units: [
-            { id: 'wolverine', side: GameSide.Player },
-            { id: 'wasp', side: GameSide.Opponent },
-            { id: 'stray', side: GameSide.Player },
-          ],
-        },
-      },
-    ],
-    sideOwners,
-  } as unknown as IGameSession;
-
-  return buildGameplayTokens({
-    currentState,
-    config: session.config,
-    session,
-    unitInfoLookup: {
-      wolverine: { name: 'Wolverine WVR-6R', side: GameSide.Player },
-      wasp: { name: 'Wasp WSP-1A', side: GameSide.Opponent },
-      stray: { name: 'Stray', side: GameSide.Player },
-    },
-    selectedUnitId: null,
-    validTargetIds: [],
-    activeTargetId: null,
-    playerSide: GameSide.Player,
-    localFogPlayerId: 'player-1',
-    visibilityState: { ...currentState, sideOwners, grid },
+) =>
+  buildTokens(grid, {
+    id: 'tonnage-fallback',
+    stray: true,
     tonnageFallbackByUnitId,
+    waspTonnage,
+    fogView,
   });
-}
-
-function weightOf(tokens: ReturnType<typeof build>, unitId: string) {
-  const token = tokens.find((candidate) => candidate.unitId === unitId);
-  return (token as unknown as Record<string, unknown> | undefined)?.weightClass;
-}
 
 const FALLBACK = { wolverine: 55, wasp: 20, stray: 100 } as const;
 

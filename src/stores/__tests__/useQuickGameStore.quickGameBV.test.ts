@@ -75,7 +75,6 @@ describe('Quick Game BV skill adjustment and invariants', () => {
     // 4/5 -> 3/4 (1.32x: round(1897 * 1.32) = 2504)
     useQuickGameStore.getState().updateUnitSkills(atlasId, 3, 4);
     let force = useQuickGameStore.getState().game!.playerForce;
-    expect(force.units[0].bv).toBe(calculateAdjustedBV(1897, 3, 4));
     expect(force.units[0].bv).toBe(2504);
     expect(force.totalBV).toBe(2504 + 432);
 

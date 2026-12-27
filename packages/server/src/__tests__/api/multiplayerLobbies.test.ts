@@ -1,9 +1,8 @@
 /**
  * `GET /api/multiplayer/lobbies` endpoint tests — M3.
  *
- * Covers the Joinable-Lobby Endpoint requirement: an authenticated
- * request returns the joinable-lobby projection; an unauthenticated
- * request is rejected `401`.
+ * Covers viewer ownership and live presence in the spectatable projection,
+ * and the method and authentication checks.
  */
 
 import type { IPlayerRef } from '@/types/multiplayer/Player';

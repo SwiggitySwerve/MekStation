@@ -1,19 +1,7 @@
 /**
- * Engine-mutating intents are refused once the match is completed.
- *
- * They were accepted, and it was not harmless. MEASURED on a real
- * one-sided victory (player has a unit, opponent has none, so the game
- * genuinely ends): the committed log continued past `game_ended` with
- * `movement_locked`, `attack_locked` and `attacks_revealed`, and
- * `deriveCombatOutcome` - the value the campaign consumes for salvage
- * and damage - came out DIFFERENT before and after those extra
- * intents. The zero-unit setup the report used was not the cause; a
- * real victory behaves the same and commits more.
- *
- * Nothing legitimate is refused. The only production caller of
- * `handleIntent` is the raw client wire frame, GM corrections never
- * touch this host, and the designed rewind is a replacement branch
- * rather than a command on a finished match.
+ * No order changes a completed match: the campaign reads salvage and damage
+ * from its outcome. Nothing legitimate is refused: client frames are the only
+ * production caller, and a GM rewind is a new branch.
  */
 
 import {

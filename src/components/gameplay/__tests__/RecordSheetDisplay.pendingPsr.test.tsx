@@ -40,11 +40,11 @@ it('shows the pending deep-swamp check as automatic failure on the live or recov
       ...projectPsrTriggerTarget(psr),
     }),
   );
-  const view = render(
+  const sheet = (state: typeof session.currentState.units.mek) => (
     <RecordSheetDisplay
       unitName="Atlas"
       designation="AS7-D"
-      state={session.currentState.units.mek}
+      state={state}
       maxArmor={{}}
       maxStructure={{}}
       weapons={[]}
@@ -52,8 +52,9 @@ it('shows the pending deep-swamp check as automatic failure on the live or recov
       gunnery={4}
       piloting={5}
       heatSinks={10}
-    />,
+    />
   );
+  const view = render(sheet(session.currentState.units.mek));
   const pending = screen.getByRole('region', {
     name: 'Pending piloting checks',
   });
@@ -62,20 +63,7 @@ it('shows the pending deep-swamp check as automatic failure on the live or recov
   ).toBeVisible();
   for (const forbidden of ['undefined', 'NaN', 'Infinity'])
     expect(pending).not.toHaveTextContent(forbidden);
-  view.rerender(
-    <RecordSheetDisplay
-      unitName="Atlas"
-      designation="AS7-D"
-      state={{ ...session.currentState.units.mek, pendingPSRs: [] }}
-      maxArmor={{}}
-      maxStructure={{}}
-      weapons={[]}
-      pilotName="Regular"
-      gunnery={4}
-      piloting={5}
-      heatSinks={10}
-    />,
-  );
+  view.rerender(sheet({ ...session.currentState.units.mek, pendingPSRs: [] }));
   expect(
     screen.queryByRole('region', { name: 'Pending piloting checks' }),
   ).toBeNull();

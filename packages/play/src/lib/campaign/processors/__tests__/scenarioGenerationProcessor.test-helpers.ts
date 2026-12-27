@@ -1,32 +1,14 @@
-/**
- * Tests for Scenario Generation Day Processor
- *
- * Comprehensive test suite covering:
- * - Monday-only execution
- * - Option gating (useAtBScenarios)
- * - Active contract filtering
- * - Full pipeline (battle chance → scenario type → OpFor → conditions)
- * - Multiple teams, multiple contracts
- * - Deterministic random behavior
- */
-
 import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { loadStarMap } from '@/lib/starmap/starMap';
-import {
-  type ICampaign,
-  createDefaultCampaignOptions,
-} from '@/types/campaign/Campaign';
+import { type ICampaign } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { Money } from '@/types/campaign/Money';
 import {
   CombatRole,
-  AtBMoraleLevel,
-  type ICombatTeam,
   type IScenarioConditions,
 } from '@/types/campaign/scenario/scenarioTypes';
 
@@ -34,6 +16,11 @@ import {
   scenarioGenerationProcessor,
   createScenarioGenerationProcessor,
 } from '../scenarioGenerationProcessor';
+import {
+  createMockCampaign,
+  createMockContract,
+  createMockTeam,
+} from './scenarioGenerationFixtures.test-helpers';
 
 // =============================================================================
 // Test Helpers
@@ -49,74 +36,6 @@ function createCyclingRandom(...values: number[]) {
     const result = values[index % values.length];
     index++;
     return result;
-  };
-}
-
-function createMockCampaign(overrides?: Partial<ICampaign>): ICampaign {
-  const baseDate = new Date('2025-01-27');
-  const defaultOptions = createDefaultCampaignOptions();
-  return {
-    id: 'campaign-test',
-    name: 'Test Campaign',
-    currentDate: baseDate,
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'force-root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    combatTeams: [],
-    options: {
-      ...defaultOptions,
-      useAtBScenarios: false,
-      difficultyMultiplier: 1.0,
-    },
-    campaignType: CampaignType.MERCENARY,
-    createdAt: '2025-01-01T00:00:00Z',
-    updatedAt: '2025-01-01T00:00:00Z',
-    ...overrides,
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: overrides?.unitCombatStates ?? {},
-  };
-}
-
-function createMockContract(overrides?: Partial<IContract>): IContract {
-  return {
-    id: 'contract-001',
-    name: 'Test Contract',
-    status: MissionStatus.ACTIVE,
-    type: 'contract',
-    systemId: 'test-system',
-    scenarioIds: [],
-    description: 'Test contract',
-    briefing: 'Test briefing',
-    startDate: '3025-01-01',
-    createdAt: '2025-01-01T00:00:00Z',
-    updatedAt: '2025-01-01T00:00:00Z',
-    employerId: 'davion',
-    targetId: 'liao',
-    paymentTerms: {
-      basePayment: new Money(100000),
-      successPayment: new Money(0),
-      partialPayment: new Money(0),
-      failurePayment: new Money(0),
-      salvagePercent: 50,
-      transportPayment: new Money(0),
-      supportPayment: new Money(0),
-    },
-    salvageRights: 'Integrated',
-    commandRights: 'Independent',
-    moraleLevel: AtBMoraleLevel.STALEMATE,
-    ...overrides,
-  };
-}
-
-function createMockTeam(overrides?: Partial<ICombatTeam>): ICombatTeam {
-  return {
-    forceId: 'force-001',
-    role: CombatRole.MANEUVER,
-    battleChance: 40,
-    ...overrides,
   };
 }
 
@@ -319,6 +238,7 @@ describe('scenarioGenerationProcessor', () => {
       const result = processor.process(campaign, campaign.currentDate);
 
       expect(result.events.length).toBeGreaterThan(0);
+      expect(result.events[0].type).toBe('scenario_generated');
     });
 
     it('should generate only for the ACTIVE contract beside a settled one', () => {
@@ -389,95 +309,29 @@ describe('scenarioGenerationProcessor', () => {
   });
 
   describe('battle chance integration', () => {
-    it('should emit event when battle occurs', () => {
+    it.each([
+      ['not occur on a high roll', CombatRole.MANEUVER, 0.99, 0],
+      ['occur for Patrol (60% chance)', CombatRole.PATROL, 0.5, 1],
+      ['occur for Frontline (20% chance)', CombatRole.FRONTLINE, 0.15, 1],
+      ['never occur for Auxiliary', CombatRole.AUXILIARY, 0.05, 0],
+      ['never occur for Reserve', CombatRole.RESERVE, 0.05, 0],
+    ])('a battle should %s', (_name, role, draw, expected) => {
       const processor = createScenarioGenerationProcessor(
-        createCyclingRandom(0.3, 0.5, 0.5, 0.5, 0.5),
-      );
-      const baseOptions = createDefaultCampaignOptions();
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...baseOptions, useAtBScenarios: true },
-        combatTeams: [createMockTeam({ role: CombatRole.MANEUVER })],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events.length).toBeGreaterThan(0);
-      expect(result.events[0].type).toBe('scenario_generated');
-    });
-
-    it('should not emit event when battle does not occur', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.99),
+        createConstantRandom(draw),
       );
       const campaign = createMockCampaign({
         currentDate: new Date('2025-01-27'),
         options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam({ role: CombatRole.MANEUVER })],
+        combatTeams: [createMockTeam({ role })],
         missions: new Map([['contract-001', createMockContract()]]),
       });
       const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events).toHaveLength(0);
-    });
-
-    it('should handle Patrol role (60% chance)', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.5),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam({ role: CombatRole.PATROL })],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events.length).toBeGreaterThan(0);
-    });
-
-    it('should handle Frontline role (20% chance)', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.15),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam({ role: CombatRole.FRONTLINE })],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events.length).toBeGreaterThan(0);
-    });
-
-    it('should never generate battle for Auxiliary role', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.05),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam({ role: CombatRole.AUXILIARY })],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events).toHaveLength(0);
-    });
-
-    it('should never generate battle for Reserve role', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.05),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam({ role: CombatRole.RESERVE })],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events).toHaveLength(0);
+      expect(result.events).toHaveLength(expected);
     });
   });
 
   describe('OpFor BV calculation', () => {
-    it('should include opForBV in event data', () => {
+    const runAt = (difficultyMultiplier: number) => {
       const processor = createScenarioGenerationProcessor(
         createConstantRandom(0.3),
       );
@@ -486,49 +340,24 @@ describe('scenarioGenerationProcessor', () => {
         options: {
           ...createMockCampaign().options,
           useAtBScenarios: true,
-          difficultyMultiplier: 1.0,
+          difficultyMultiplier,
         },
         combatTeams: [createMockTeam({ battleChance: 40 })],
         missions: new Map([['contract-001', createMockContract()]]),
       });
-      const result = processor.process(campaign, campaign.currentDate);
+      return processor.process(campaign, campaign.currentDate);
+    };
+
+    it('should include opForBV in event data', () => {
+      const result = runAt(1.0);
       expect(result.events.length).toBeGreaterThan(0);
       expect(typeof result.events[0].data?.opForBV).toBe('number');
       expect(result.events[0].data?.opForBV).toBeGreaterThan(0);
     });
 
     it('should apply difficulty multiplier to OpFor BV', () => {
-      const processor1 = createScenarioGenerationProcessor(
-        createConstantRandom(0.3),
-      );
-      const processor2 = createScenarioGenerationProcessor(
-        createConstantRandom(0.3),
-      );
-
-      const campaign1 = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: {
-          ...createMockCampaign().options,
-          useAtBScenarios: true,
-          difficultyMultiplier: 1.0,
-        },
-        combatTeams: [createMockTeam({ battleChance: 40 })],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-
-      const campaign2 = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: {
-          ...createMockCampaign().options,
-          useAtBScenarios: true,
-          difficultyMultiplier: 2.0,
-        },
-        combatTeams: [createMockTeam({ battleChance: 40 })],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-
-      const result1 = processor1.process(campaign1, campaign1.currentDate);
-      const result2 = processor2.process(campaign2, campaign2.currentDate);
+      const result1 = runAt(1.0);
+      const result2 = runAt(2.0);
 
       expect(result1.events.length).toBeGreaterThan(0);
       expect(result2.events.length).toBeGreaterThan(0);
@@ -555,7 +384,7 @@ describe('scenarioGenerationProcessor', () => {
       expect(events[0].data?.conditions).toMatchObject({ gravity: 1.2 });
     });
 
-    it('should include light level in conditions', () => {
+    it('should include light level and weather in conditions', () => {
       const processor = createScenarioGenerationProcessor(
         createConstantRandom(0.3),
       );
@@ -570,22 +399,6 @@ describe('scenarioGenerationProcessor', () => {
       const conditions = result.events[0].data
         ?.conditions as IScenarioConditions;
       expect(conditions?.light).toBeDefined();
-    });
-
-    it('should include weather in conditions', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.3),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam()],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events.length).toBeGreaterThan(0);
-      const conditions = result.events[0].data
-        ?.conditions as IScenarioConditions;
       expect(conditions?.weather).toBeDefined();
     });
   });
@@ -675,20 +488,6 @@ describe('scenarioGenerationProcessor', () => {
       expect(result.events.length).toBeGreaterThan(0);
       expect(result.events[0].description).toContain('Scenario generated');
       expect(result.events[0].description).toContain('Test Contract');
-    });
-
-    it('should emit event with info severity', () => {
-      const processor = createScenarioGenerationProcessor(
-        createConstantRandom(0.3),
-      );
-      const campaign = createMockCampaign({
-        currentDate: new Date('2025-01-27'),
-        options: { ...createMockCampaign().options, useAtBScenarios: true },
-        combatTeams: [createMockTeam()],
-        missions: new Map([['contract-001', createMockContract()]]),
-      });
-      const result = processor.process(campaign, campaign.currentDate);
-      expect(result.events.length).toBeGreaterThan(0);
       expect(result.events[0].severity).toBe('info');
     });
 
@@ -794,11 +593,9 @@ describe('scenarioGenerationProcessor', () => {
   });
 
   // ===========================================================================
-  // D-9 (2026-06-09 audit, W3.4): with no explicit campaign.combatTeams,
-  // teams must derive from the force structure so AtB generation is
-  // reachable on real campaigns (production never populates combatTeams).
-  // Derivation mirrors MekHQ CombatTeam.recalculateCombatTeams: every
-  // STANDARD-type force with assigned units forms one team; the
+  // D-9: with no explicit campaign.combatTeams, teams derive from the force
+  // structure. Derivation mirrors MekHQ CombatTeam.recalculateCombatTeams:
+  // every STANDARD-type force with assigned units forms one team; the
   // CombatTeam ctor's default role is FRONTLINE.
   // ===========================================================================
   describe('combat team derivation from force structure (D-9)', () => {

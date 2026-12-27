@@ -19,34 +19,20 @@ describe('calculateSecondaryTargetModifier', () => {
     expect(calculateSecondaryTargetModifier(info)).toBeNull();
   });
 
-  it('should return +1 for secondary target in front arc', () => {
-    const info: ISecondaryTarget = { isSecondary: true, inFrontArc: true };
-    const mod = calculateSecondaryTargetModifier(info);
-    expect(mod?.value).toBe(1);
-  });
-
-  it('should return +2 for secondary target in other arc', () => {
-    const info: ISecondaryTarget = { isSecondary: true, inFrontArc: false };
-    const mod = calculateSecondaryTargetModifier(info);
-    expect(mod?.value).toBe(2);
-  });
-
-  it('should set source to other', () => {
-    const info: ISecondaryTarget = { isSecondary: true, inFrontArc: true };
-    expect(calculateSecondaryTargetModifier(info)?.source).toBe('other');
-  });
-
-  it('should include arc info in description', () => {
-    const front: ISecondaryTarget = { isSecondary: true, inFrontArc: true };
-    expect(calculateSecondaryTargetModifier(front)?.description).toContain(
-      'front',
-    );
-
-    const other: ISecondaryTarget = { isSecondary: true, inFrontArc: false };
-    expect(calculateSecondaryTargetModifier(other)?.description).toContain(
-      'other',
-    );
-  });
+  it.each([
+    ['+1', 'front', true, 1],
+    ['+2', 'other', false, 2],
+  ])(
+    'should return %s for secondary target in %s arc',
+    (_penalty, arc, inFrontArc, value) => {
+      const info: ISecondaryTarget = { isSecondary: true, inFrontArc };
+      expect(calculateSecondaryTargetModifier(info)).toMatchObject({
+        value,
+        source: 'other',
+        description: expect.stringContaining(arc),
+      });
+    },
+  );
 });
 
 describe('calculateTargetingComputerModifier', () => {
@@ -55,12 +41,10 @@ describe('calculateTargetingComputerModifier', () => {
   });
 
   it('should return -1 when targeting computer present', () => {
-    const mod = calculateTargetingComputerModifier(true);
-    expect(mod?.value).toBe(-1);
-  });
-
-  it('should set source to equipment', () => {
-    expect(calculateTargetingComputerModifier(true)?.source).toBe('equipment');
+    expect(calculateTargetingComputerModifier(true)).toMatchObject({
+      value: -1,
+      source: 'equipment',
+    });
   });
 });
 
@@ -101,67 +85,49 @@ describe('calculateActuatorDamageModifier', () => {
     expect(calculateActuatorDamageModifier(damage)).toBeNull();
   });
 
-  it('should return +4 for shoulder destroyed', () => {
+  // Label, then shoulder, upper arm, lower arm destroyed, then the penalty.
+  it.each<[string, boolean, boolean, boolean, number]>([
+    ['+1 for upper arm destroyed', false, true, false, 1],
+    ['+1 for lower arm destroyed', false, false, true, 1],
+    ['+4: the shoulder stands for the whole arm', true, true, true, 4],
+  ])(
+    'should return %s',
+    (
+      _label,
+      shoulderDestroyed,
+      upperArmDestroyed,
+      lowerArmDestroyed,
+      value,
+    ) => {
+      const damage: IActuatorDamage = {
+        shoulderDestroyed,
+        upperArmDestroyed,
+        lowerArmDestroyed,
+      };
+      expect(calculateActuatorDamageModifier(damage)?.value).toBe(value);
+    },
+  );
+
+  it('should return +4 damage for shoulder destroyed', () => {
     const damage: IActuatorDamage = {
       shoulderDestroyed: true,
       upperArmDestroyed: false,
       lowerArmDestroyed: false,
     };
-    expect(calculateActuatorDamageModifier(damage)?.value).toBe(4);
+    expect(calculateActuatorDamageModifier(damage)).toMatchObject({
+      value: 4,
+      source: 'damage',
+    });
   });
 
-  it('should return +1 for upper arm destroyed', () => {
-    const damage: IActuatorDamage = {
-      shoulderDestroyed: false,
-      upperArmDestroyed: true,
-      lowerArmDestroyed: false,
-    };
-    expect(calculateActuatorDamageModifier(damage)?.value).toBe(1);
-  });
-
-  it('should return +1 for lower arm destroyed', () => {
-    const damage: IActuatorDamage = {
-      shoulderDestroyed: false,
-      upperArmDestroyed: false,
-      lowerArmDestroyed: true,
-    };
-    expect(calculateActuatorDamageModifier(damage)?.value).toBe(1);
-  });
-
-  it('should let the shoulder stand for the whole arm', () => {
-    const damage: IActuatorDamage = {
-      shoulderDestroyed: true,
-      upperArmDestroyed: true,
-      lowerArmDestroyed: true,
-    };
-    expect(calculateActuatorDamageModifier(damage)?.value).toBe(4);
-  });
-
-  it('should be cumulative: upper + lower = +2', () => {
-    const damage: IActuatorDamage = {
-      shoulderDestroyed: false,
-      upperArmDestroyed: true,
-      lowerArmDestroyed: true,
-    };
-    expect(calculateActuatorDamageModifier(damage)?.value).toBe(2);
-  });
-
-  it('should set source to damage', () => {
-    const damage: IActuatorDamage = {
-      shoulderDestroyed: true,
-      upperArmDestroyed: false,
-      lowerArmDestroyed: false,
-    };
-    expect(calculateActuatorDamageModifier(damage)?.source).toBe('damage');
-  });
-
-  it('should list damaged parts in description', () => {
+  it('should be cumulative and list both parts: upper + lower = +2', () => {
     const damage: IActuatorDamage = {
       shoulderDestroyed: false,
       upperArmDestroyed: true,
       lowerArmDestroyed: true,
     };
     const mod = calculateActuatorDamageModifier(damage);
+    expect(mod?.value).toBe(2);
     expect(mod?.description).toContain('lower arm');
     expect(mod?.description).toContain('upper arm');
   });
@@ -173,12 +139,10 @@ describe('calculateAttackerProneModifier', () => {
   });
 
   it('should return +2 when attacker is prone', () => {
-    const mod = calculateAttackerProneModifier(true);
-    expect(mod?.value).toBe(2);
-  });
-
-  it('should set source to other', () => {
-    expect(calculateAttackerProneModifier(true)?.source).toBe('other');
+    expect(calculateAttackerProneModifier(true)).toMatchObject({
+      value: 2,
+      source: 'other',
+    });
   });
 });
 

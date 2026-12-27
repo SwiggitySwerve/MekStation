@@ -68,11 +68,8 @@
  *   projection fault is a separate decision.
  * - E2E-65 (GM loss pauses without migration) is a genuine ~75 s idle
  *   hold on HEARTBEAT_TIMEOUT_MS and belongs with the other long holds.
- * - E2E-67 (pre-rewind client cannot diverge) is double-gated: sections
- *   14/16 branch supersession is unbuilt, and finding #38 records that
- *   the combat wire carries no client-claimed expected head, so a
- *   STALE_BRANCH verdict is unreachable on the socket path without a new
- *   protocol field.
+ * - E2E-67 (pre-rewind client cannot diverge) is not claimed by this pack;
+ *   the rewind packs cover rewound battles.
  * - E2E-68 (corruption quarantines one session) is in
  *   gm-two-player-campaign.pack.spec.ts, which alters a battle's record.
  * - E2E-69 (large tail bounded) rides the performance fixture's
@@ -236,7 +233,6 @@ async function launchTappedMatch(input: {
   const tap = tapErrorFrames(input.hostPage);
   await tap.install();
   const launched = await launchOneVersusOne({
-    browser: input.browser,
     request: input.request,
     hostPage: input.hostPage,
     guestPage: input.guestPage,
@@ -383,7 +379,6 @@ async function partitionThenCommitGoProne(input: {
   readonly hostPlayerId: string;
 }): Promise<{
   readonly heldReceived: number;
-  readonly heldNumbers: readonly number[];
   readonly priorHighWater: number;
   /** Durable events the one GoProne batch committed (atomic, so final). */
   readonly committedEvents: number;
@@ -428,7 +423,6 @@ async function partitionThenCommitGoProne(input: {
   const authorityCommitted = highWater(durableSequences(input.matchId));
   return {
     heldReceived,
-    heldNumbers,
     priorHighWater,
     committedEvents,
     authorityBefore,

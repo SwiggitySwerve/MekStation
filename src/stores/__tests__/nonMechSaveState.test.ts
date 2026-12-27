@@ -106,18 +106,3 @@ describe.each(nonMechSaveCases)(
     });
   },
 );
-
-it('delegates mech fingerprints to the unchanged facade', () => {
-  const state = createDefaultUnitState({
-    name: 'Reference',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-  });
-  const editor = { store: 'battlemech', state } as const;
-  expect(getEditorDraftFingerprint(editor)).toBe(
-    getUnitDraftFingerprint(state),
-  );
-  expect(getEditorLibraryFingerprint(editor)).toBe(
-    getUnitLibraryFingerprint(state),
-  );
-});

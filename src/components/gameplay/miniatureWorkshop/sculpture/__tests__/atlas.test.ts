@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { projectTabletopVertex } from '../../../HexMapDisplay/tabletopProjection';

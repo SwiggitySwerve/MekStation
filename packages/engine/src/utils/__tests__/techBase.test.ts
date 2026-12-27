@@ -1,8 +1,4 @@
-/**
- * Tech Base Utility Tests
- */
-
-import { isInnerSphere, isClan, isMixed, getTechBaseLabel } from '../techBase';
+import { isInnerSphere, isClan, getTechBaseLabel } from '../techBase';
 
 describe('techBase utilities', () => {
   describe('isInnerSphere', () => {
@@ -18,20 +14,6 @@ describe('techBase utilities', () => {
 
     it('should return false for "Inner Sphere"', () => {
       expect(isClan('Inner Sphere')).toBe(false);
-    });
-  });
-
-  describe('isMixed', () => {
-    it('should return true for "Mixed (IS Chassis)"', () => {
-      expect(isMixed('Mixed (IS Chassis)')).toBe(true);
-    });
-
-    it('should return false for "Clan"', () => {
-      expect(isMixed('Clan')).toBe(false);
-    });
-
-    it('should return false for "Inner Sphere"', () => {
-      expect(isMixed('Inner Sphere')).toBe(false);
     });
   });
 

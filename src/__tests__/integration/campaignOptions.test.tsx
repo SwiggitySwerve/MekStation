@@ -3,12 +3,10 @@
  * does, through the live store and its day step.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
-import { useStore } from 'zustand';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
-import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { refitPrice } from '@/lib/campaign/repair/supplyPrice';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
@@ -26,6 +24,8 @@ import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 import { CAMPAIGN_OPTION_SECTIONS } from '@/types/campaign/options/campaignOptionSectionList';
+
+import { open, Page } from './campaignOptions.test-helpers';
 
 const live = (): ICampaign => campaignStore().getState().campaign!;
 
@@ -193,24 +193,6 @@ it('brings no contracts while the contract market is off', async () => {
 });
 
 describe('the page', () => {
-  function Page(): React.ReactElement {
-    const campaign = useStore(campaignStore(), (state) => state.campaign);
-    return (
-      <CampaignOptionsPanel
-        campaign={campaign!}
-        onChange={(key, value) => changeCampaignOption(key, value)}
-      />
-    );
-  }
-
-  /** A section has nothing on the page until it is opened. */
-  const open = (...titles: string[]) => {
-    // Found once: a search by label is slow in jsdom on a full page.
-    const jump = screen.getByLabelText('Go To Section');
-    for (const title of titles)
-      fireEvent.change(jump, { target: { value: title } });
-  };
-
   it('leaves an option off while it does nothing, and says what it needs', () => {
     render(<Page />);
     open('Pay And Upkeep');

@@ -13,12 +13,7 @@
  * - `BLKFile.java:1547-1580` (`addTransports` / bays), `TestSmallCraft.java:430` (lifeBoats/escapePods)
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { exportAerospaceUnit } from '@/services/conversion/BlkExportAerospace';
-import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import {
   clearAllAerospaceStores,
   createAerospaceFromFullState,
@@ -27,7 +22,6 @@ import {
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
-import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import {
   AerospaceCockpitType,
@@ -41,25 +35,9 @@ import {
 } from '@/unit-editor/aerospaceState';
 import { pickPersistedAerospaceState } from '@/unit-editor/unitDraftPersistence';
 import { getEditorDraftFingerprint } from '@/unit-editor/unitSaveStateAdapters';
+import { loadCatalogAerospaceState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { engineTypeForAerospaceEngine } from '@/utils/construction/aerospace/engineRating';
-
-function loadCatalogAerospaceState(fileName: string, id?: string) {
-  const raw = JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/aerospace', fileName),
-      'utf8',
-    ),
-  );
-  const parsed = UnitContract.parse(raw);
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(`Expected aerospace definition for ${fileName}`);
-  }
-  return {
-    definition: parsed,
-    state: mapAerospaceDefinitionToState(parsed, id ? { id } : {}),
-  };
-}
 
 describe('aerospace engineType / aerospaceEngineType synchronization', () => {
   it('initializes conventional fighters and FixedWingSupport with synchronized ICE engines and FWS SI', () => {

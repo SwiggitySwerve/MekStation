@@ -1,6 +1,4 @@
-import { readFileSync } from 'fs';
-import * as path from 'path';
-
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { UnitContract } from '@/types/contracts';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -16,17 +14,8 @@ import {
   type IContractBVVehicle,
 } from '../contractBVUnitAdapter';
 
-function loadContract(family: UnitFamily, id: string) {
-  const base = path.join(process.cwd(), 'public/data/units', family);
-  const index: { units: { id: string; path: string }[] } = JSON.parse(
-    readFileSync(path.join(base, 'index.json'), 'utf8'),
-  );
-  const entry = index.units.find((unit) => unit.id === id);
-  if (!entry) throw new Error(`Missing fixture ${family}:${id}`);
-  return UnitContract.parse(
-    JSON.parse(readFileSync(path.join(base, entry.path), 'utf8')),
-  );
-}
+const loadContract = (family: UnitFamily, id: string) =>
+  UnitContract.parse(catalogUnitById(id, family));
 
 function toContractBVSource(
   contract: ReturnType<typeof loadContract>,

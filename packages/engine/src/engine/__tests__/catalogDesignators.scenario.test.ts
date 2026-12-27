@@ -96,7 +96,6 @@ describe('TAG in a player battle', () => {
   });
 
   // TAG carries no direct-fire flag (TAGWeapon.java), so no computer aids it.
-  // TAG carries no direct-fire flag (TAGWeapon.java), so no computer aids it.
   it.each([
     ['battlemechs/5-civil-war/advanced/Owens OW-1F', /^TAG/],
     ['battlemechs/5-civil-war/advanced/Mongoose II MON-268', /C3 Master/],

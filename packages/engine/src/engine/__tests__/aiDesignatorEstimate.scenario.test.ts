@@ -8,7 +8,8 @@ import { estimateAIAttackToHit } from '@/simulation/ai/AITargetToHitEstimate';
 import { MovementType } from '@/types/gameplay';
 
 import { toAIUnitState } from '../GameEngine.helpers';
-import { catalogBattle, readCatalogUnit } from './catalogBattle';
+import { catalogBattle } from './catalogBattle';
+import { withSemiGuided } from './catalogSupport.test-helpers';
 
 const SLING = 'battlemechs/2-star-league/advanced/Sling SL-1G';
 const KINTARO = 'battlemechs/6-dark-age/advanced/Kintaro KTO-22';
@@ -47,21 +48,7 @@ describe("the computer player's estimate", () => {
   });
 
   it('gives semi-guided missiles their relief against a tagged target', () => {
-    const unit = readCatalogUnit(SLING);
-    const battle = catalogBattle(
-      {
-        ...unit,
-        criticalSlots: Object.fromEntries(
-          Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
-            location,
-            slots.map((slot) =>
-              slot?.startsWith('IS Ammo LRM') ? `${slot} Semi-guided` : slot,
-            ),
-          ]),
-        ),
-      } as typeof unit,
-      3,
-    );
+    const battle = catalogBattle(withSemiGuided(SLING), 3);
     const [attacker, target] = units(battle);
     const moved: IUnitGameState = {
       ...target,

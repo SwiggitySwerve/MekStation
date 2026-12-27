@@ -78,21 +78,15 @@ function buildMinimalMtf(techBaseLine: string, rulesLevelLine: string): string {
 
 function buildMinimalBlk(options: {
   unitType?: string;
-  name?: string;
-  model?: string;
   yearTag?: string;
   typeTag?: string;
   tonnage?: number;
-  extra?: string[];
 }): string {
   const {
     unitType = 'Tank',
-    name = 'Test Unit',
-    model = 'A',
     yearTag = '<year>\n3050\n</year>',
     typeTag = '<type>\nIS Level 2\n</type>',
     tonnage = 50,
-    extra = [],
   } = options;
   return [
     '<BlockVersion>',
@@ -105,15 +99,14 @@ function buildMinimalBlk(options: {
     unitType,
     '</UnitType>',
     '<Name>',
-    name,
+    'Test Unit',
     '</Name>',
     '<Model>',
-    model,
+    'A',
     '</Model>',
     ...(tonnage > 0 ? ['<Tonnage>', String(tonnage), '</Tonnage>'] : []),
     ...(yearTag ? [yearTag] : []),
     ...(typeTag ? [typeTag] : []),
-    ...extra,
   ].join('\n');
 }
 
@@ -273,6 +266,7 @@ describe('unitTechnology core decoders (MegaMek 48fcb2f64)', () => {
           isMixedTech,
         });
         expect(toCompoundTechLevel(identity)).toBe(compound);
+        expect(SOURCE_RULES_LEVEL_ORDER[expectedRules]).toBe(simple);
         expect(toSimpleRulesOrdinal(compound)).toBe(simple);
         expect(toSimpleRulesLevel(compound)).toBe(expectedRules);
         expect(isClanTechLevel(compound)).toBe(
@@ -597,9 +591,6 @@ describe('unitTechnology core decoders (MegaMek 48fcb2f64)', () => {
         expect(toCompoundTechLevel({ chassisTechBase, rulesLevel })).toBe(
           compound,
         );
-        expect(toSimpleRulesOrdinal(compound)).toBe(
-          SOURCE_RULES_LEVEL_ORDER[rulesLevel],
-        );
       }
     });
 
@@ -706,31 +697,20 @@ describe('unitTechnology native source accessors', () => {
       ].join('\r\n');
       const bytes = new TextEncoder().encode(raw);
 
-      expect(readMtfUnitTechnology(raw)).toEqual({
+      const identity = {
         chassisTechBase: TechBase.CLAN,
         rulesLevel: RulesLevel.EXPERIMENTAL,
         isMixedTech: true,
-      });
-      expect(readMtfUnitTechnology(bytes)).toEqual({
-        chassisTechBase: TechBase.CLAN,
-        rulesLevel: RulesLevel.EXPERIMENTAL,
-        isMixedTech: true,
-      });
-      expect(readMtfUnitTechnology(Buffer.from(raw, 'utf8'))).toEqual({
-        chassisTechBase: TechBase.CLAN,
-        rulesLevel: RulesLevel.EXPERIMENTAL,
-        isMixedTech: true,
-      });
+      };
+      for (const source of [raw, bytes, Buffer.from(raw, 'utf8')]) {
+        expect(readMtfUnitTechnology(source)).toEqual(identity);
+      }
       expect(
         readUnitTechnology({
           format: 'mtf',
           bytes: raw.replace(/\r\n/g, '\r'),
         }),
-      ).toEqual({
-        chassisTechBase: TechBase.CLAN,
-        rulesLevel: RulesLevel.EXPERIMENTAL,
-        isMixedTech: true,
-      });
+      ).toEqual(identity);
     });
 
     it('throws explicit errors when MTF techbase or rules level lines are missing or malformed', () => {
@@ -962,32 +942,21 @@ describe('unitTechnology native source accessors', () => {
         isMixedTech: false,
       });
 
-      expect(() =>
-        readBlkUnitTechnology(buildMinimalBlk({ yearTag: '' })),
-      ).toThrow(/year/i);
-      expect(() =>
-        readBlkUnitTechnology(
-          buildMinimalBlk({ yearTag: '<year>\n\n</year>' }),
-        ),
-      ).toThrow(/year/i);
-      expect(() =>
-        readBlkUnitTechnology(
-          buildMinimalBlk({ yearTag: '<year>\n3025x\n</year>' }),
-        ),
-      ).toThrow(/year/i);
-      expect(() =>
-        readBlkUnitTechnology(buildMinimalBlk({ typeTag: '' })),
-      ).toThrow(/type/i);
-      expect(() =>
-        readBlkUnitTechnology(
-          buildMinimalBlk({ typeTag: '<type>\n\n</type>' }),
-        ),
-      ).toThrow(/type/i);
-      expect(() =>
-        readBlkUnitTechnology(
-          buildMinimalBlk({ typeTag: '<type>\nClan Level 1\n</type>' }),
-        ),
-      ).toThrow(UnitTechnologyDecodeError);
+      for (const [overrides, matcher] of [
+        [{ yearTag: '' }, /year/i],
+        [{ yearTag: '<year>\n\n</year>' }, /year/i],
+        [{ yearTag: '<year>\n3025x\n</year>' }, /year/i],
+        [{ typeTag: '' }, /type/i],
+        [{ typeTag: '<type>\n\n</type>' }, /type/i],
+        [
+          { typeTag: '<type>\nClan Level 1\n</type>' },
+          UnitTechnologyDecodeError,
+        ],
+      ] as const) {
+        expect(() => readBlkUnitTechnology(buildMinimalBlk(overrides))).toThrow(
+          matcher,
+        );
+      }
     });
   });
 

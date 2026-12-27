@@ -1,38 +1,9 @@
-/**
- * EncounterRepository — Force-Deletion Cascade Tests
- *
- * Pin the contract from the
- * `repair-broken-encounter-drafts → Force-Deletion Cascade to Encounter References`
- * requirement:
- *   - Single + multi-encounter cascade NULLs both force-id slots and recomputes status.
- *   - No-op cascade (forceId not referenced anywhere) returns empty array, no rows touched.
- *   - Launched encounter whose only player force was cleared drops back to Draft.
- *   - Launched encounter that still retains an opponent stays Launched.
- *   - Completed encounter NEVER demotes — history is fixed.
- *   - Transaction rollback semantics: a thrown UPDATE rolls the prior UPDATE
- *     back atomically (verified structurally because the cascade is wrapped
- *     in `db.transaction(...)` which better-sqlite3 guarantees is atomic).
- *
- * Uses a separate test-DB filename (`./data/test-encounter-repository-cascade.db`)
- * so concurrent runs of this suite + the existing EncounterRepository.test.ts
- * don't collide on file locks.
- */
-
-import fs from 'fs';
-import path from 'path';
-
 import { EncounterRepository } from '@/services/encounter/EncounterRepository';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { EncounterStatus } from '@/types/encounter';
-
-// =============================================================================
-// Test fixtures
-// =============================================================================
-
-const TEST_DB_PATH = './data/test-encounter-repository-cascade.db';
 
 /**
  * Insert a raw encounter row directly via SQL — bypasses
@@ -81,55 +52,19 @@ function insertEncounterRow(input: {
   );
 }
 
-function readPlayerForceJsonRaw(id: string): string | null {
-  const db = getSQLiteService().getDatabase();
-  const row = db
-    .prepare('SELECT player_force_json FROM encounters WHERE id = ?')
-    .get(id) as { player_force_json: string | null } | undefined;
-  return row?.player_force_json ?? null;
-}
-
-function readStatus(id: string): string | null {
-  const db = getSQLiteService().getDatabase();
-  const row = db
-    .prepare('SELECT status FROM encounters WHERE id = ?')
-    .get(id) as { status: string } | undefined;
-  return row?.status ?? null;
-}
-
-// =============================================================================
-// Suite
-// =============================================================================
-
 describe('EncounterRepository.clearForceReference (cascade)', () => {
   let repository: EncounterRepository;
+  const read = (id: string) => repository.getEncounterById(id)!;
 
   beforeEach(() => {
-    if (fs.existsSync(TEST_DB_PATH)) fs.unlinkSync(TEST_DB_PATH);
-    const walPath = `${TEST_DB_PATH}-wal`;
-    const shmPath = `${TEST_DB_PATH}-shm`;
-    if (fs.existsSync(walPath)) fs.unlinkSync(walPath);
-    if (fs.existsSync(shmPath)) fs.unlinkSync(shmPath);
-
-    const dataDir = path.dirname(TEST_DB_PATH);
-    if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-
     resetSQLiteService();
-    const sqlite = getSQLiteService({ path: TEST_DB_PATH });
-    sqlite.initialize();
+    getSQLiteService({ path: ':memory:' }).initialize();
 
     repository = new EncounterRepository();
     repository.initialize();
   });
 
-  afterEach(() => {
-    resetSQLiteService();
-    if (fs.existsSync(TEST_DB_PATH)) fs.unlinkSync(TEST_DB_PATH);
-    const walPath = `${TEST_DB_PATH}-wal`;
-    const shmPath = `${TEST_DB_PATH}-shm`;
-    if (fs.existsSync(walPath)) fs.unlinkSync(walPath);
-    if (fs.existsSync(shmPath)) fs.unlinkSync(shmPath);
-  });
+  afterEach(resetSQLiteService);
 
   it('clears multiple encounters across both player and opponent slots', () => {
     insertEncounterRow({
@@ -180,17 +115,10 @@ describe('EncounterRepository.clearForceReference (cascade)', () => {
     );
 
     // Both slots NULL across the board
-    expect(readPlayerForceJsonRaw('enc-a')).toBeNull();
-    expect(readPlayerForceJsonRaw('enc-c')).toBeNull();
-    const db = getSQLiteService().getDatabase();
-    const oppB = db
-      .prepare('SELECT opponent_force_json FROM encounters WHERE id = ?')
-      .get('enc-b') as { opponent_force_json: string | null };
-    const oppC = db
-      .prepare('SELECT opponent_force_json FROM encounters WHERE id = ?')
-      .get('enc-c') as { opponent_force_json: string | null };
-    expect(oppB.opponent_force_json).toBeNull();
-    expect(oppC.opponent_force_json).toBeNull();
+    expect(read('enc-a').playerForce).toBeUndefined();
+    expect(read('enc-c').playerForce).toBeUndefined();
+    expect(read('enc-b').opponentForce).toBeUndefined();
+    expect(read('enc-c').opponentForce).toBeUndefined();
   });
 
   it('no-op cascade when forceId is referenced nowhere', () => {
@@ -210,9 +138,9 @@ describe('EncounterRepository.clearForceReference (cascade)', () => {
 
     expect(result.affectedEncounterIds).toEqual([]);
     // Untouched row still has its player force ref intact
-    const raw = readPlayerForceJsonRaw('enc-untouched');
-    expect(raw).not.toBeNull();
-    expect(JSON.parse(raw!)).toMatchObject({ forceId: 'force-other' });
+    expect(read('enc-untouched').playerForce).toMatchObject({
+      forceId: 'force-other',
+    });
   });
 
   it('Launched encounter that still retains an opponent stays Launched', () => {
@@ -240,9 +168,9 @@ describe('EncounterRepository.clearForceReference (cascade)', () => {
 
     repository.clearForceReference('force-Z');
 
-    expect(readPlayerForceJsonRaw('enc-launched-half')).toBeNull();
+    expect(read('enc-launched-half').playerForce).toBeUndefined();
     // opponent still set; status preserved
-    expect(readStatus('enc-launched-half')).toBe(EncounterStatus.Launched);
+    expect(read('enc-launched-half').status).toBe(EncounterStatus.Launched);
   });
 
   it('Completed encounter NEVER demotes even when both forces cleared', () => {
@@ -267,8 +195,8 @@ describe('EncounterRepository.clearForceReference (cascade)', () => {
     repository.clearForceReference('force-W');
 
     // Both refs cleared, but status remains Completed (history is fixed).
-    expect(readPlayerForceJsonRaw('enc-completed')).toBeNull();
-    expect(readStatus('enc-completed')).toBe(EncounterStatus.Completed);
+    expect(read('enc-completed').playerForce).toBeUndefined();
+    expect(read('enc-completed').status).toBe(EncounterStatus.Completed);
   });
 
   it('wraps the cascade in db.transaction for atomic rollback semantics', () => {

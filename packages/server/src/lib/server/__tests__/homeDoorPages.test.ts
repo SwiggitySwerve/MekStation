@@ -142,6 +142,9 @@ it('points to a name-only request without inferring who holds the selected seat'
   show((res) => writeEntryPage(res, 200, '', '', 'battle-A'));
   const form = document.querySelector('form')!;
   const ask = form.querySelector(askAction)!;
+  expect(ask).toHaveAttribute('formaction', '/door/ask');
+  expect(ask).toHaveAttribute('formnovalidate');
+  expect(ask).toHaveTextContent('Ask to Join');
   expect(ask).toHaveAccessibleDescription(
     /Ask to Join.*open lobby or a campaign/i,
   );
@@ -160,6 +163,10 @@ it('points to a name-only request without inferring who holds the selected seat'
   expect(document.body).not.toHaveTextContent(
     /no active seat|lost your seat|switched devices|revoked/i,
   );
+  expect(join).toHaveAccessibleName('Join Game With Code');
+  form.querySelector('#name')!.setAttribute('value', 'Robin');
+  expectIncomplete(form);
+  expectPrimary(ask);
 });
 
 const confirmed = '/multiplayer/lobby/ABC234?game=current';
@@ -454,30 +461,3 @@ it.each([undefined, 'a'])(
     expectPrimary(ask);
   },
 );
-
-it('allows a name-only request for the same game as the code form', () => {
-  show((res) => writeEntryPage(res, 200, '', '', 'battle-A'));
-  const ask = document.querySelector('button[formaction="/door/ask"]')!;
-  expect(ask).toHaveTextContent('Ask to Join');
-  expect(ask).toHaveAttribute('formnovalidate');
-  expect(ask.closest('form')).toBe(
-    document.querySelector('#name')?.closest('form'),
-  );
-  expect(new FormData(ask.closest('form')!).get('returnMatchId')).toBe(
-    'battle-A',
-  );
-  const form = ask.closest('form')!;
-  expect(getComputedStyle(ask).backgroundColor).not.toBe('rgb(251, 191, 36)');
-  const join = form.querySelector(codeAction)!;
-  expect(join).toHaveAccessibleName('Join Game With Code');
-  const code = form.querySelector<HTMLInputElement>('#code')!;
-  form.querySelector<HTMLInputElement>('#name')!.setAttribute('value', 'Robin');
-  expectIncomplete(form);
-  expectPrimary(ask);
-  code.setAttribute('value', 'ABCD1234');
-  expectPrimary(join);
-  expect(getComputedStyle(ask).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-  code.setAttribute('value', '');
-  expectPrimary(ask);
-  expectIncomplete(form);
-});

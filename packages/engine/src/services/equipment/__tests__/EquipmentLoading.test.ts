@@ -1,8 +1,5 @@
 /**
- * Equipment Loading Integration Tests
- *
- * Tests that equipment data loads correctly from JSON files.
- * Validates file structure, content integrity, and service integration.
+ * Checks the on-disk equipment schema and data files.
  */
 
 import * as fs from 'fs';
@@ -71,10 +68,13 @@ describe('Equipment Data Loading', () => {
       (f) => !physicalWeaponFiles.includes(f),
     );
 
-    standardWeaponFiles.forEach((file) => {
+    /** Registers the checks every weapon file gets, around its family's own. */
+    const describeWeaponFile = (
+      file: string,
+      familyTests: (read: () => { items: unknown[]; count?: number }) => void,
+    ) => {
       describe(file, () => {
         let fileData: { items: unknown[]; count?: number };
-        let weapons: unknown[];
 
         beforeAll(() => {
           const filePath = path.join(OFFICIAL_PATH, 'weapons', file);
@@ -83,21 +83,34 @@ describe('Equipment Data Loading', () => {
             items: unknown[];
             count?: number;
           };
-          weapons = fileData.items;
         });
 
         it('should be a non-empty array', () => {
-          expect(weapons.length).toBeGreaterThan(0);
+          expect(fileData.items.length).toBeGreaterThan(0);
         });
 
+        familyTests(() => fileData);
+
+        it('each weapon ID should be unique', () => {
+          const ids = (fileData.items as Record<string, unknown>[]).map(
+            (w) => w.id,
+          );
+          const uniqueIds = new Set(ids);
+          expect(uniqueIds.size).toBe(ids.length);
+        });
+      });
+    };
+
+    standardWeaponFiles.forEach((file) => {
+      describeWeaponFile(file, (read) => {
         it('count should match items length if present', () => {
-          if (fileData.count !== undefined) {
-            expect(fileData.count).toBe(weapons.length);
+          if (read().count !== undefined) {
+            expect(read().count).toBe(read().items.length);
           }
         });
 
         it('each weapon should have required fields', () => {
-          for (const weapon of weapons as Record<string, unknown>[]) {
+          for (const weapon of read().items as Record<string, unknown>[]) {
             expect(weapon).toHaveProperty('id');
             expect(weapon).toHaveProperty('name');
             expect(weapon).toHaveProperty('techBase');
@@ -106,51 +119,22 @@ describe('Equipment Data Loading', () => {
 
         it('each weapon should have valid techBase', () => {
           const validTechBases = ['INNER_SPHERE', 'CLAN', 'BOTH'];
-          for (const weapon of weapons as Record<string, unknown>[]) {
+          for (const weapon of read().items as Record<string, unknown>[]) {
             expect(validTechBases).toContain(weapon.techBase);
           }
-        });
-
-        it('each weapon ID should be unique', () => {
-          const ids = (weapons as Record<string, unknown>[]).map((w) => w.id);
-          const uniqueIds = new Set(ids);
-          expect(uniqueIds.size).toBe(ids.length);
         });
       });
     });
 
     physicalWeaponFiles.forEach((file) => {
-      describe(file, () => {
-        let fileData: { items: unknown[]; count?: number };
-        let weapons: unknown[];
-
-        beforeAll(() => {
-          const filePath = path.join(OFFICIAL_PATH, 'weapons', file);
-          const content = fs.readFileSync(filePath, 'utf-8');
-          fileData = JSON.parse(content) as {
-            items: unknown[];
-            count?: number;
-          };
-          weapons = fileData.items;
-        });
-
-        it('should be a non-empty array', () => {
-          expect(weapons.length).toBeGreaterThan(0);
-        });
-
+      describeWeaponFile(file, (read) => {
         it('each physical weapon should have required fields', () => {
-          for (const weapon of weapons as Record<string, unknown>[]) {
+          for (const weapon of read().items as Record<string, unknown>[]) {
             expect(weapon).toHaveProperty('id');
             expect(weapon).toHaveProperty('name');
             expect(weapon).toHaveProperty('techBase');
             expect(weapon).toHaveProperty('rulesLevel');
           }
-        });
-
-        it('each weapon ID should be unique', () => {
-          const ids = (weapons as Record<string, unknown>[]).map((w) => w.id);
-          const uniqueIds = new Set(ids);
-          expect(uniqueIds.size).toBe(ids.length);
         });
       });
     });

@@ -9,7 +9,10 @@ import type { EventHistoryBranchErrorCode } from '@/lib/events/journal/EventHist
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
-import type { EventHistoryCorrectionLeaseErrorCode } from '../EventHistoryCorrectionLeaseContract';
+import type {
+  EventHistoryCorrectionLeaseErrorCode,
+  IHeldCorrectionLease,
+} from '../EventHistoryCorrectionLeaseContract';
 
 import { activateCandidateBranch } from '../EventHistoryActivation';
 import { SQLiteEventHistoryArtifactManifestStore } from '../EventHistoryArtifactManifest';
@@ -140,11 +143,7 @@ describe('createCorrectionCandidateBranch', () => {
     owner = 'host-1',
     expectedBranchId = 'root',
     expectedGeneration = 1,
-  ): {
-    leaseId: string;
-    owner: string;
-    fencingEpoch: number;
-  } {
+  ): IHeldCorrectionLease {
     const lease = leases().acquireCorrectionLease({
       ...STREAM,
       owner,
@@ -163,11 +162,9 @@ describe('createCorrectionCandidateBranch', () => {
     };
   }
 
-  function build(held: {
-    leaseId: string;
-    owner: string;
-    fencingEpoch: number;
-  }): ReturnType<typeof createCorrectionCandidateBranch> {
+  function build(
+    held: IHeldCorrectionLease,
+  ): ReturnType<typeof createCorrectionCandidateBranch> {
     return createCorrectionCandidateBranch(db, leases(), {
       ...STREAM,
       ...held,

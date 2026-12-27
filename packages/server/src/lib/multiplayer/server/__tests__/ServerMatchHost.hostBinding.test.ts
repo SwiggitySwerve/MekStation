@@ -53,10 +53,16 @@ function hostedMeta(config: Partial<IMatchMeta['config']> = {}): IMatchMeta {
   };
 }
 
+/** The meta a match bound to the recorded rules is stored with. */
+function boundMeta(): IMatchMeta {
+  return hostedMeta({
+    houseRules: RECORDED,
+    optionalRules: ['terrain:clear'],
+  });
+}
+
 async function boundBootstrap(): Promise<IMatchHostBootstrap> {
-  return buildMatchHostBootstrapFromMeta(
-    hostedMeta({ houseRules: RECORDED, optionalRules: ['terrain:clear'] }),
-  );
+  return buildMatchHostBootstrapFromMeta(boundMeta());
 }
 
 function withoutMatchId(bootstrap: IMatchHostBootstrap): IMatchHostBootstrap {
@@ -115,9 +121,7 @@ describe.each(['memory', 'durable'])(
     });
 
     it('supplies the host match id to a bound opening that omits it', async () => {
-      await store.createMatch(
-        hostedMeta({ houseRules: RECORDED, optionalRules: ['terrain:clear'] }),
-      );
+      await store.createMatch(boundMeta());
       const host = ServerMatchHost.create(
         MATCH_ID,
         store,
@@ -140,12 +144,7 @@ describe.each(['memory', 'durable'])(
     ])(
       'refuses a bootstrap naming %s before building a session or writing',
       async (_label, conflicting) => {
-        await store.createMatch(
-          hostedMeta({
-            houseRules: RECORDED,
-            optionalRules: ['terrain:clear'],
-          }),
-        );
+        await store.createMatch(boundMeta());
         const before = await store.getMatchMeta(MATCH_ID);
         const bootstrap = await boundBootstrap();
         // buildHostSession reads gameUnits first; a refusal must come sooner.
@@ -192,10 +191,7 @@ describe('recovery folds never roll from the public seed', () => {
     readonly seed: number;
     readonly events: Awaited<ReturnType<IMatchStore['getEvents']>>;
   }> {
-    const meta = hostedMeta({
-      houseRules: RECORDED,
-      optionalRules: ['terrain:clear'],
-    });
+    const meta = boundMeta();
     await store.createMatch(meta);
     const host = ServerMatchHost.create(
       MATCH_ID,

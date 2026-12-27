@@ -1,9 +1,4 @@
-/**
- * Seam 2.4: a snapshot written one catalog step short of head must
- * still project the same fields after the real runner finishes.
- * 2.1/2.3 already pin at-head re-apply of named migrations; this file
- * does not restate that no-op.
- */
+/** A campaign saved before the last migration reads the same after it. */
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -26,12 +21,8 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { MIGRATIONS } from '@/services/persistence/SQLiteService.migrations';
 
-const HEAD = Math.max(...MIGRATIONS.map((migration) => migration.version));
-const PREVIOUS = Math.max(
-  ...MIGRATIONS.filter((migration) => migration.version < HEAD).map(
-    (migration) => migration.version,
-  ),
-);
+const HEAD = MIGRATIONS.at(-1)!.version;
+const PREVIOUS = MIGRATIONS.at(-2)!.version;
 
 interface ISnapshotProjection {
   readonly schemaVersion: number;

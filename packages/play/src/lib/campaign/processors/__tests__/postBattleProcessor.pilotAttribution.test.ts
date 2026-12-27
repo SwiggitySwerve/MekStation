@@ -8,181 +8,81 @@
  */
 import { afterEach, describe, expect, it } from '@jest/globals';
 
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
   ICombatOutcome,
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
-import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { Money } from '@/types/campaign/Money';
-import {
-  COMBAT_OUTCOME_VERSION,
-  CombatEndReason,
-  PilotFinalStatus,
-  UnitFinalStatus,
-} from '@/types/combat/CombatOutcome';
+import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import {
   campaignDayStores,
   useCampaignRosterStore,
   usePilotStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
-import { withIdentityManifest } from '../../__tests__/identityBattleUnitManifest';
 import {
   applyPostBattle,
   type ICampaignWithBattleState,
 } from '../postBattleProcessor';
-
-// =============================================================================
-// Fixtures (self-contained per repo convention — see
-// `postBattleProcessor.test-helpers.ts` for the sibling suite's copy)
-// =============================================================================
+import { outcomeFixture, unitDelta } from './planBattleOutcome.scenarios';
+import {
+  battleCampaign,
+  battleReportRow,
+  seedHeldPilot,
+} from './postBattleFixtures.test-helpers';
 
 function createTestCampaign(
   overrides: Partial<ICampaignWithBattleState> = {},
 ): ICampaignWithBattleState {
-  return {
+  return battleCampaign({
     id: 'camp-pilot-attribution',
     name: 'Pilot Attribution Test Campaign',
-    currentDate: new Date('3025-06-15T00:00:00Z'),
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    createdAt: '3024-12-01T00:00:00Z',
-    updatedAt: '3025-06-14T00:00:00Z',
-    unitCombatStates: {},
     ...overrides,
-  };
+  });
 }
 
-function createTestReport(
-  matchId: string,
-  overrides: Partial<IPostBattleReport> = {},
-): IPostBattleReport {
-  return {
-    version: 1,
-    matchId,
-    winner: GameSide.Player,
-    reason: 'destruction',
-    turnCount: 5,
-    units: [],
-    mvpUnitId: null,
-    log: [],
-    ...overrides,
-  };
-}
+/** Settings that pay 1 scenario XP and 2 more for each kill. */
+const xpCampaign = (): ICampaignWithBattleState =>
+  createTestCampaign({
+    options: {
+      ...createDefaultCampaignOptions(),
+      scenarioXP: 1,
+      killsForXP: 1,
+      killXPAward: 2,
+    },
+  });
 
 /** Engine-shaped delta: `unitId` is a session-scoped composite, never a pilot id. */
 function createDelta(
   unitId: string,
   overrides: Partial<IUnitCombatDelta> = {},
 ): IUnitCombatDelta {
-  return {
-    unitId,
-    side: GameSide.Player,
-    destroyed: false,
-    finalStatus: UnitFinalStatus.Damaged,
-    armorRemaining: { CT: 20, LT: 15, RT: 15 },
-    internalsRemaining: { CT: 10, LT: 8, RT: 8 },
-    destroyedLocations: [],
-    destroyedComponents: [],
-    heatEnd: 4,
-    ammoRemaining: {},
-    pilotState: {
-      conscious: true,
-      wounds: 0,
-      killed: false,
-      finalStatus: PilotFinalStatus.Active,
-    },
-    ...overrides,
-  };
+  return unitDelta(unitId, { ammoRemaining: {}, ...overrides });
 }
 
 function createOutcome(
-  overrides: Partial<ICombatOutcome> = {},
+  overrides: Parameters<typeof outcomeFixture>[0] = {},
 ): ICombatOutcome {
-  const matchId = overrides.matchId ?? 'match-pilot-attribution';
-  return withIdentityManifest({
-    version: COMBAT_OUTCOME_VERSION,
-    matchId,
-    contractId: null,
-    scenarioId: null,
-    endReason: CombatEndReason.Destruction,
-    report: createTestReport(matchId),
-    unitDeltas: [],
-    capturedAt: '3025-06-15T12:00:00Z',
-    ...overrides,
-  });
+  return outcomeFixture({ matchId: 'match-pilot-attribution', ...overrides });
 }
 
-function makeRosterEntry(
-  pilotId: string,
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
+/** The after-action row of a player unit that made one kill. */
+function oneKill(unitId: string, pilotId = unitId) {
   return {
-    pilotId,
-    pilotName: `Pilot ${pilotId}`,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    hireDate: new Date('3025-01-01'),
-    ...overrides,
+    ...battleReportRow(unitId, GameSide.Player, 1, 0, 0),
+    designation: `Pilot ${pilotId}`,
   };
 }
 
 function seedRosterEntry(pilotId: string): void {
-  useCampaignRosterStore.setState({
-    campaignId: 'camp-pilot-attribution',
-    units: [],
-    pilots: [makeRosterEntry(pilotId)],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
-  usePilotStore.setState({
-    pilots: [
-      {
-        id: pilotId,
-        name: `Pilot ${pilotId}`,
-        type: PilotType.Persistent,
-        status: PilotStatus.Active,
-        skills: { gunnery: 4, piloting: 5 },
-        wounds: 0,
-        abilities: [],
-        createdAt: '3025-01-01T00:00:00Z',
-        updatedAt: '3025-01-01T00:00:00Z',
-      },
-    ],
-  });
+  seedHeldPilot(pilotId, 'camp-pilot-attribution', { injuries: undefined });
 }
 
 function clearStores(): void {
-  useCampaignRosterStore.setState({
-    campaignId: null,
-    units: [],
-    pilots: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
+  useCampaignRosterStore.getState().reset();
   usePilotStore.setState({ pilots: [], vaultLoaded: false });
 }
 
@@ -257,36 +157,11 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
     const sessionUnitId = 'player-1-hunchback-hbk-4g';
     const vaultPilotId = 'vault-pilot-002';
     seedRosterEntry(vaultPilotId);
-    const campaign = createTestCampaign({
-      options: {
-        ...createDefaultCampaignOptions(),
-        scenarioXP: 1,
-        killsForXP: 1,
-        killXPAward: 2,
-      },
-    });
+    const campaign = xpCampaign();
 
     const outcome = createOutcome({
-      report: createTestReport('match-pilot-attribution', {
-        winner: GameSide.Player,
-        units: [
-          {
-            // The after-action report row is keyed by the SESSION unit
-            // id (design D9: "Kill attribution lookup stays keyed by
-            // session unit id against the after-action report's
-            // per-unit rows") — NOT by the resolved pilotRef.
-            unitId: sessionUnitId,
-            side: GameSide.Player,
-            designation: `Pilot ${vaultPilotId}`,
-            damageDealt: 0,
-            damageReceived: 0,
-            kills: 1,
-            heatProblems: 0,
-            physicalAttacks: 0,
-            xpPending: true,
-          },
-        ],
-      }),
+      // The report row is keyed by the SESSION unit id, not by the pilotRef.
+      units: [oneKill(sessionUnitId, vaultPilotId)],
       unitDeltas: [
         createDelta(sessionUnitId, {
           side: GameSide.Player,
@@ -311,32 +186,10 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
     const unitId = 'campaign-only-pilot';
     seedRosterEntry(unitId);
     usePilotStore.setState({ pilots: [], vaultLoaded: true });
-    const campaign = createTestCampaign({
-      options: {
-        ...createDefaultCampaignOptions(),
-        scenarioXP: 1,
-        killsForXP: 1,
-        killXPAward: 2,
-      },
-    });
+    const campaign = xpCampaign();
 
     const outcome = createOutcome({
-      report: createTestReport('match-pilot-attribution', {
-        winner: GameSide.Player,
-        units: [
-          {
-            unitId,
-            side: GameSide.Player,
-            designation: `Pilot ${unitId}`,
-            damageDealt: 0,
-            damageReceived: 0,
-            kills: 1,
-            heatProblems: 0,
-            physicalAttacks: 0,
-            xpPending: true,
-          },
-        ],
-      }),
+      units: [oneKill(unitId)],
       unitDeltas: [createDelta(unitId, { side: GameSide.Player })],
     });
 
@@ -354,31 +207,9 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
   it('gives a pilot killed in the battle the kill XP and no scenario XP', () => {
     const unitId = 'killed-pilot';
     seedRosterEntry(unitId);
-    const campaign = createTestCampaign({
-      options: {
-        ...createDefaultCampaignOptions(),
-        scenarioXP: 1,
-        killsForXP: 1,
-        killXPAward: 2,
-      },
-    });
+    const campaign = xpCampaign();
     const outcome = createOutcome({
-      report: createTestReport('match-pilot-attribution', {
-        winner: GameSide.Player,
-        units: [
-          {
-            unitId,
-            side: GameSide.Player,
-            designation: `Pilot ${unitId}`,
-            damageDealt: 0,
-            damageReceived: 0,
-            kills: 1,
-            heatProblems: 0,
-            physicalAttacks: 0,
-            xpPending: true,
-          },
-        ],
-      }),
+      units: [oneKill(unitId)],
       unitDeltas: [
         createDelta(unitId, {
           side: GameSide.Player,
@@ -418,22 +249,8 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
       },
     });
     const outcome = createOutcome({
-      report: createTestReport('match-pilot-attribution', {
-        winner: GameSide.Opponent,
-        units: [
-          {
-            unitId,
-            side: GameSide.Player,
-            designation: `Pilot ${unitId}`,
-            damageDealt: 0,
-            damageReceived: 0,
-            kills: 1,
-            heatProblems: 0,
-            physicalAttacks: 0,
-            xpPending: true,
-          },
-        ],
-      }),
+      winner: GameSide.Opponent,
+      units: [oneKill(unitId)],
       unitDeltas: [createDelta(unitId, { side: GameSide.Player })],
     });
 

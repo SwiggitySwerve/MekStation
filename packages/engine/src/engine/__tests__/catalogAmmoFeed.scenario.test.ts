@@ -14,9 +14,9 @@ import {
   selectedAmmoWeaponType,
 } from '@/utils/gameplay/ammoTracking/weapons';
 
-import { catalogBattle, catalogUnitFiles } from './catalogBattle';
+import { catalogBattle } from './catalogBattle';
+import { find } from './catalogSupport.test-helpers';
 
-const MECHS = 'battlemechs';
 const HIT = [6, 5];
 
 const ofType = (events: readonly IGameEvent[], type: GameEventType) =>
@@ -36,14 +36,6 @@ function fires(
     fired: ofType(events, GameEventType.AttackResolved).length > 0,
     consumed: ofType(events, GameEventType.AmmoConsumed).length,
   };
-}
-
-function find(name: string): string {
-  const file = catalogUnitFiles(MECHS).find((path) =>
-    path.endsWith(`/${name}`),
-  );
-  if (!file) throw new Error(`No unit file ${name}`);
-  return file;
 }
 
 describe('ammunition of a catalog BattleMech weapon in battle', () => {

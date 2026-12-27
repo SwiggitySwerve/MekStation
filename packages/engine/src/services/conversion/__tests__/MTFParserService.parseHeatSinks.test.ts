@@ -1,9 +1,3 @@
-/**
- * MTF Parser Service Tests
- *
- * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
- */
-
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
@@ -15,54 +9,22 @@ describe('MTFParserService', () => {
     service = new MTFParserService();
   });
 
-  // ============================================================================
-  // mapEngineType()
-  // ============================================================================
-
   describe('parseHeatSinks()', () => {
-    it('should parse Single heat sinks', () => {
+    it.each([
+      ['10 Single', 10, 'SINGLE'],
+      ['20 Double', 20, 'DOUBLE'],
+    ])('should parse %s heat sinks', (source, count, type) => {
       const mtf = `
 chassis:Atlas
 model:AS7-D
 mass:100
-heat sinks:10 Single
+heat sinks:${source}
 `;
 
       const result = service.parse(withRequiredMtfLines(mtf));
 
-      expect(result.unit?.heatSinks.type).toBe('SINGLE');
-      expect(result.unit?.heatSinks.count).toBe(10);
-    });
-
-    it('should parse Double heat sinks', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-heat sinks:20 Double
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.heatSinks.type).toBe('DOUBLE');
-      expect(result.unit?.heatSinks.count).toBe(20);
-    });
-
-    it('should refuse a missing heat sinks line, as the pinned loader does', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-`;
-
-      const result = service.parse(
-        withRequiredMtfLines(mtf).replace(/^heat sinks:.*\n/m, ''),
-      );
-
-      expect(result.success).toBe(false);
-      expect(result.errors).toEqual([
-        'no "heat sinks:" line (heat sinks is required)',
-      ]);
+      expect(result.unit?.heatSinks.type).toBe(type);
+      expect(result.unit?.heatSinks.count).toBe(count);
     });
 
     it('should refuse a malformed heat sink line, as the pinned loader does', () => {

@@ -1,17 +1,13 @@
-/**
- * S1b reader gate on adopt, redeem and commands (matrix row D) and the
- * conflict-path backstop on the item route (row B, race).
- */
+/** S1b reader gate on adopt, redeem and commands (matrix row D). */
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 
-import { canonicalGrantTokenPayload } from '@/lib/campaign/grants/campaignGrantToken';
 import { issueShareGrant } from '@/lib/campaign/grants/campaignShareService';
 import adoptHandler from '@/pages/api/campaigns/[id]/adopt';
 import commandsHandler from '@/pages/api/campaigns/[id]/commands';
 import redeemHandler from '@/pages/api/campaigns/redeem';
 import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { generateKeyPair, signData } from '@/services/vault/IdentityService';
+import { generateKeyPair } from '@/services/vault/IdentityService';
 
 import {
   bearerOf,
@@ -25,6 +21,7 @@ import {
   rowBytes,
   seedRow,
   storedContract,
+  signedGrantToken,
 } from './campaignLifecycleGateFixture';
 
 const UNSUPPORTED = 'CAMPAIGN_LIFECYCLE_RULES_UNSUPPORTED';
@@ -187,31 +184,7 @@ describe('S1b reader gate: redeem', () => {
     return issued.value;
   }
 
-  async function tokenFor(grant: ICampaignGrant) {
-    const signature = await signData(
-      new TextEncoder().encode(
-        canonicalGrantTokenPayload({
-          grantId: grant.grantId,
-          campaignId: grant.campaignId,
-          participantId: grant.participantId,
-          scopes: grant.scopes,
-          issuedAt: grant.issuedAt,
-          expiresAt: grant.expiresAt,
-        }),
-      ),
-      keys.privateKey,
-    );
-    return {
-      grantId: grant.grantId,
-      campaignId: grant.campaignId,
-      participantId: grant.participantId,
-      scopes: grant.scopes,
-      issuedAt: grant.issuedAt,
-      expiresAt: grant.expiresAt,
-      publicKey: b64(keys.publicKey),
-      signature: b64(signature),
-    };
-  }
+  const tokenFor = (grant: ICampaignGrant) => signedGrantToken(grant, keys);
 
   const v2Body = () => envelopeHolding(ID, [storedContract('v2', 2)]).body;
 

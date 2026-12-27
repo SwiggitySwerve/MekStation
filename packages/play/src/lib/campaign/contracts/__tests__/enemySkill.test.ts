@@ -26,8 +26,9 @@ const equip = (year: number, target: string, type: AtBContractType): number =>
     system: 'no-such-system',
   });
 
+beforeAll(loadStarMap);
+
 describe('contractEnemyEquipment', () => {
-  beforeAll(loadStarMap);
   const { GARRISON_DUTY, OBJECTIVE_RAID, PLANETARY_ASSAULT, CADRE_DUTY } =
     AtBContractType;
 
@@ -55,10 +56,6 @@ describe('contractEnemyEquipment', () => {
 });
 
 describe('contractEnemySkill', () => {
-  beforeAll(async () => {
-    await loadStarMap();
-  });
-
   it('follows the year', () => {
     const raid = AtBContractType.OBJECTIVE_RAID;
     expect([3025, 3040, 3055].map((year) => rate(year, 'Liao', raid))).toEqual([

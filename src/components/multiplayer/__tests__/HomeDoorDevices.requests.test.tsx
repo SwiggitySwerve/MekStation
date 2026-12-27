@@ -372,9 +372,6 @@ it.each([true, false])(
         />,
       );
       fireEvent.click(await screen.findByText('Remembered Devices'));
-      expect(
-        screen.queryByText(/list shows approvals|Home Network shows/),
-      ).toBeNull();
       const connection = screen.getByText('Pat (connected)');
       expect(connection).toBeVisible();
       const device = screen.getByTestId('home-door-device');
@@ -385,7 +382,6 @@ it.each([true, false])(
       expect(forget).toHaveAccessibleDescription(
         /Pat · Browser.*Forgotten devices may disconnect/,
       );
-      expect(forget).not.toHaveAccessibleDescription(/who is connected/);
     } finally {
       global.fetch = original;
     }

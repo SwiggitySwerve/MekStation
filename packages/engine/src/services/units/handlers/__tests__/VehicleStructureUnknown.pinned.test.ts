@@ -1,13 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 
 import { computeNativeTankWeight } from '../vehicleHandlerWeight';
 import { VehicleUnitHandler } from '../VehicleUnitHandler';
 import reference from './fixtures/native-tank-unavailable-totals.reference.json';
+import { parseBlk, vehicleLoader } from './vehicleBlkLoader.test-helpers';
 
 // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 / mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985.
 // Fifty-six Tank sources carry `<internal_type>-1</internal_type>`, MegaMek's
@@ -16,13 +13,9 @@ import reference from './fixtures/native-tank-unavailable-totals.reference.json'
 // other value, including -1, weighs through the Standard branch of
 // Structure.getWeightStructure:65-103. Values are the pinned verifier's, not ours.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentLookupService().initialize();
@@ -34,17 +27,7 @@ const unknownStructure = reference.fixtures.filter((row) =>
   /<internal_type>\n-1\n<\/internal_type>/.test(row.content),
 );
 
-function parse(content: string) {
-  const parsed = new BlkParserService().parse(content);
-  if (!parsed.success) throw Error(JSON.stringify(parsed.error));
-  return parsed.data.document;
-}
-function load(content: string) {
-  const document = parse(content);
-  const result = handler.parse(document);
-  if (!result.success) throw Error(JSON.stringify(result.error));
-  return { document, unit: result.data.unit };
-}
+const load = vehicleLoader(handler);
 
 describe.each(unknownStructure)('$path', (row) => {
   it('weighs structure as Standard and reproduces every Java component', () => {
@@ -86,7 +69,7 @@ it('reports the one Java-invalid source for its own reason, not for weight', () 
 
 it('treats -1 and an absent structure tag as the same Standard structure', () => {
   const row = unknownStructure[0];
-  const document = parse(row.content);
+  const document = parseBlk(row.content);
   const absent = { ...document, internalType: undefined };
   const parsed = handler.parse(absent);
   if (!parsed.success) throw Error(JSON.stringify(parsed.error));
@@ -101,7 +84,7 @@ it('treats -1 and an absent structure tag as the same Standard structure', () =>
 it.each([1, 5])(
   'does not approximate structure type %d as Standard',
   (internalType) => {
-    const document = { ...parse(unknownStructure[0].content), internalType };
+    const document = { ...parseBlk(unknownStructure[0].content), internalType };
     const result = handler.parse(document);
     if (!result.success) throw Error(JSON.stringify(result.error));
     expect(computeNativeTankWeight(document, result.data.unit)).toBeUndefined();

@@ -1,3 +1,7 @@
+import {
+  expectLockedAttack,
+  expectRefusedAttack,
+} from './tactical-map.combat-scenarios.assertions';
 import * as combatScenario from './tactical-map.combat-scenarios.test-context';
 
 describe('tactical map combat scenarios', () => {
@@ -32,22 +36,7 @@ describe('tactical map combat scenarios', () => {
       combatScenario.tacticalMapRightSponsonArcCommitInput(),
     );
 
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackInvalid,
-      ),
-    ).toBe(false);
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackLocked,
-      ),
-    ).toBe(true);
-
-    const declared = result.events.find(
-      (event) => event.type === combatScenario.GameEventType.AttackDeclared,
-    );
-    expect(declared).toBeDefined();
-    const payload = declared!.payload as combatScenario.IAttackDeclaredPayload;
+    const payload = expectLockedAttack(result);
     expect(payload.weapons).toEqual(
       combatScenario.tacticalMapRightSponsonArcCombatProjection
         .weaponIdsAvailable,
@@ -102,22 +91,7 @@ describe('tactical map combat scenarios', () => {
       combatScenario.tacticalMapChinTurretPivotCommitInput(),
     );
 
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackInvalid,
-      ),
-    ).toBe(false);
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackLocked,
-      ),
-    ).toBe(true);
-
-    const declared = result.events.find(
-      (event) => event.type === combatScenario.GameEventType.AttackDeclared,
-    );
-    expect(declared).toBeDefined();
-    const payload = declared!.payload as combatScenario.IAttackDeclaredPayload;
+    const payload = expectLockedAttack(result);
     expect(payload.weapons).toEqual(
       combatScenario.tacticalMapChinTurretPivotCombatProjection
         .weaponIdsAvailable,
@@ -283,24 +257,7 @@ describe('tactical map combat scenarios', () => {
       combatScenario.tacticalMapLockedTurretCommitInput(),
     );
 
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackDeclared,
-      ),
-    ).toBe(false);
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackLocked,
-      ),
-    ).toBe(false);
-
-    const invalid = result.events.find(
-      (event) => event.type === combatScenario.GameEventType.AttackInvalid,
-    );
-    expect(invalid).toBeDefined();
-    expect(
-      invalid!.payload as combatScenario.IAttackInvalidPayload,
-    ).toMatchObject({
+    expectRefusedAttack(result, {
       attackerId: 'attacker',
       targetId: 'locked-turret-side-target',
       weaponId: 'locked-turret-ppc',

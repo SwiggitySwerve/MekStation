@@ -1,11 +1,6 @@
 /**
- * Regression guard: Jumping Jack and Hopping Jack SPAs.
- *
- * Bug #7 from `fix-combat-rule-accuracy`: Jumping Jack originally modified
- * the TARGET's piloting roll. MegaMek applies both jump SPAs to the ATTACKER's
- * to-hit when jumping: Jumping Jack nets +1 and Hopping Jack nets +2.
- *
- * This suite guards against silent re-regression.
+ * MegaMek applies both jump SPAs to the ATTACKER's to-hit when jumping:
+ * Jumping Jack nets +1 and Hopping Jack nets +2.
  */
 
 import { MovementType } from '@/types/gameplay';

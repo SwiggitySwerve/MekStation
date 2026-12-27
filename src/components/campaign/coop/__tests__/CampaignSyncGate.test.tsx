@@ -1,12 +1,6 @@
 /**
- * The guest command gate on screen (task 5.6).
- *
- * Pins that the posture actually reaches the controls: a degraded
- * replica renders its reason persistently AND withholds the buttons,
- * and a converged one offers them. Also pins the distinction between
- * "this action is already in flight" and "none of these can be trusted
- * right now" — merging them would leave a player unable to tell a busy
- * surface from a stale one.
+ * The guest command gate: a degraded replica shows its reason and withholds the
+ * buttons, told apart from an action already in flight.
  */
 
 import { render, screen } from '@testing-library/react';

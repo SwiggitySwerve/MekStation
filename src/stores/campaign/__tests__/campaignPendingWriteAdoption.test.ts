@@ -17,10 +17,6 @@
 
 import type { StoreApi } from 'zustand';
 
-import { createStore } from 'zustand/vanilla';
-
-import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
-import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -33,7 +29,6 @@ import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 
 import { useCampaignDamageStore } from '../campaignRepair';
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
   CAMPAIGN_BLOCKED,
@@ -41,25 +36,16 @@ import {
   __resetCampaignPersistenceCoordinationForTests,
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  type MarkedStubCampaignStore,
+  registerMarkedStubCampaignStore,
+} from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 const HOST = 'instance-host-a';
 const OTHER_HOST = 'instance-host-b';
 const BASE = 7;
-
-interface MockCampaignStore {
-  campaign: ICampaign | null;
-  rehydratedCampaignId: string | null;
-  cachedCampaignKey: ICampaignCacheKey | null;
-  setCachedCampaignKey: (key: ICampaignCacheKey | null) => void;
-  pendingWrite: IPendingWrite | null;
-  setPendingWrite: (marker: IPendingWrite | null) => void;
-  updateCampaign: (updates: Partial<ICampaign>) => void;
-  switchCampaign: (campaign: ICampaign) => void;
-}
-
-type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
 
 interface FakeServer {
   headers?: Headers;
@@ -78,7 +64,7 @@ const persistence = () => useCampaignPersistenceStore.getState();
 describe('a reloaded document that owes the server edits', () => {
   let remote: ICampaign;
   let local: ICampaign;
-  let store: StoreApi<MockCampaignStore>;
+  let store: StoreApi<MarkedStubCampaignStore>;
   let server: FakeServer;
   let requests: Captured[];
   const switched: ICampaign[] = [];
@@ -125,30 +111,15 @@ describe('a reloaded document that owes the server edits', () => {
     };
   }
 
-  function installStore(
-    held: ICampaign,
-    patch: Partial<MockCampaignStore> = {},
-  ): void {
-    store = createStore<MockCampaignStore>((set, get) => ({
-      campaign: held,
+  function installStore(held: ICampaign): void {
+    store = registerMarkedStubCampaignStore(held, {
       rehydratedCampaignId: held.id,
       cachedCampaignKey: { instanceId: HOST, revision: BASE },
-      setCachedCampaignKey: (key) => set({ cachedCampaignKey: key }),
-      pendingWrite: null,
-      setPendingWrite: (next) => set({ pendingWrite: next }),
-      updateCampaign: (updates) => {
-        const current = get().campaign;
-        set({ campaign: current ? { ...current, ...updates } : undefined });
-      },
       switchCampaign: (next) => {
         switched.push(next);
-        set({ campaign: next });
+        store.setState({ campaign: next });
       },
-      ...patch,
-    }));
-    registerCampaignStoreAccessor(
-      () => store as unknown as ReturnType<MockAccessor>,
-    );
+    });
   }
 
   /** The old document: a copy built on `BASE`, edited once. */

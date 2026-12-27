@@ -392,19 +392,6 @@ describe('a page left open from before a correction', () => {
     ).toBeNull();
   });
 
-  it('reads the pilots again when it takes the corrected campaign from another window', async () => {
-    const { store, held, pilotId, id } = await leftOpen();
-    const row = await (await fetch(`/api/campaigns/${id}`)).json();
-    hearCampaignSave({
-      campaignId: id,
-      version: (row as { version: number }).version,
-    });
-    await flush();
-    await drain(held);
-    expect(store.getState().campaign!.battleCorrections).toHaveLength(1);
-    expect(fought(vaultPilot(pilotId))).toEqual(CORRECTED);
-  });
-
   const arrival = async (id: string) => {
     const row = await (await fetch(`/api/campaigns/${id}`)).json();
     hearCampaignSave({
@@ -412,6 +399,15 @@ describe('a page left open from before a correction', () => {
       version: (row as { version: number }).version,
     });
   };
+
+  it('reads the pilots again when it takes the corrected campaign from another window', async () => {
+    const { store, held, pilotId, id } = await leftOpen();
+    await arrival(id);
+    await flush();
+    await drain(held);
+    expect(store.getState().campaign!.battleCorrections).toHaveLength(1);
+    expect(fought(vaultPilot(pilotId))).toEqual(CORRECTED);
+  });
 
   it('writes no old records when the pilots cannot be read after the corrected campaign arrives', async () => {
     const { store, held, pilotId, id } = await leftOpen();

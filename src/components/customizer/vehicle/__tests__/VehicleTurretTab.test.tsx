@@ -1,39 +1,20 @@
-/**
- * Unit tests for VehicleTurretTab.
- *
- * Coverage gap closed (council audit 2026-05-15): the secondary-turret /
- * TURRET_2 toggle UI in this tab had no test. The store logic is covered by
- * useVehicleStore.secondaryTurret.test.ts and the diagram by
- * VehicleArmorDiagram.test.tsx — but the tab that wires the toggle and the
- * secondary-turret-type select to those store actions was untested.
- *
- * Validates:
- *  - secondary-turret toggle is gated on `!isVTOL && hasTurret`
- *  - toggling it dispatches setHasSecondaryTurret
- *  - the secondary-turret-type select appears only when a secondary turret is
- *    configured and dispatches setSecondaryTurretType
- */
+/** Wiring tests for the VehicleTurretTab secondary turret and weight note. */
 
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { useVehicleStore, VehicleStore } from '@/stores/useVehicleStore';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   ITurretConfiguration,
   TurretType,
 } from '@/types/unit/VehicleInterfaces';
+import { type VehicleState } from '@/unit-editor/vehicleState';
 
-import { VehicleTurretTab } from '../VehicleTurretTab';
+import { make, tree } from './VehicleTurretTab.test-support';
 
-jest.mock('@/stores/useVehicleStore');
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({ isReady: true }),
 }));
-const mockUseVehicleStore = useVehicleStore as jest.MockedFunction<
-  typeof useVehicleStore
->;
-
 const setHasSecondaryTurret = jest.fn();
 const setSecondaryTurretType = jest.fn();
 
@@ -43,26 +24,10 @@ function turretConfig(
   return { type, rotationArc: 360 };
 }
 
-function makeState(overrides: Record<string, unknown> = {}) {
-  return {
-    tonnage: 50,
-    motionType: GroundMotionType.TRACKED,
-    turret: turretConfig(),
-    secondaryTurret: null,
-    equipment: [],
-    setTurretType: jest.fn(),
-    setHasSecondaryTurret,
-    setSecondaryTurretType,
-    updateEquipmentLocation: jest.fn(),
-    ...overrides,
-  };
-}
-
-function renderWithState(overrides: Record<string, unknown> = {}) {
-  mockUseVehicleStore.mockImplementation((selector) =>
-    selector(makeState(overrides) as unknown as VehicleStore),
-  );
-  return render(<VehicleTurretTab />);
+function renderWithState(overrides: Partial<VehicleState> = {}) {
+  const store = make({ turret: turretConfig(), ...overrides });
+  store.setState({ setHasSecondaryTurret, setSecondaryTurretType });
+  return render(tree(store));
 }
 
 beforeEach(() => {

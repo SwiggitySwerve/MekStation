@@ -20,6 +20,7 @@ import {
   getUnitRepository,
   type UnitRepository,
 } from '@/services/units/UnitRepository';
+import { type IUnitOperationResult } from '@/types/persistence/UnitPersistence';
 
 // Mock dependencies
 jest.mock('@/services/persistence/SQLiteService');
@@ -31,18 +32,6 @@ const mockSQLiteService = getSQLiteService as jest.MockedFunction<
 const mockGetUnitRepository = getUnitRepository as jest.MockedFunction<
   typeof getUnitRepository
 >;
-
-interface UpdateResponse {
-  success: boolean;
-  data?: { id: string; version?: number };
-  error?: { message: string; errorCode?: string };
-}
-
-interface DeleteResponse {
-  success: boolean;
-  data?: { id: string };
-  error?: { message: string; errorCode?: string };
-}
 
 describe('/api/units/custom/[id]', () => {
   let mockUnitRepository: {
@@ -203,9 +192,9 @@ describe('/api/units/custom/[id]', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(200);
-      const data = parseApiResponse<UpdateResponse>(res);
+      const data = parseApiResponse<IUnitOperationResult>(res);
       expect(data.success).toBe(true);
-      expect(data.data?.version).toBe(2);
+      if (data.success) expect(data.data.version).toBe(2);
       expect(mockUnitRepository.update).toHaveBeenCalledWith(
         'custom-1',
         requestBody,
@@ -283,7 +272,7 @@ describe('/api/units/custom/[id]', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseApiResponse<DeleteResponse>(res);
+      const data = parseApiResponse<IUnitOperationResult>(res);
       expect(data.success).toBe(false);
     });
 

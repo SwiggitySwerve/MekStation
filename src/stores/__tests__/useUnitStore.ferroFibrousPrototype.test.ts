@@ -1,6 +1,4 @@
 import { renderHook } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement, type PropsWithChildren } from 'react';
 
 import { buildBattleMechPreviewProjection } from '@/components/customizer/preview/recordSheetPreview.logic';
@@ -14,13 +12,9 @@ import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader
 import { createUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

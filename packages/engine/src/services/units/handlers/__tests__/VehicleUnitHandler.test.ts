@@ -16,37 +16,11 @@ import {
   type VehicleUnitHandler,
   createVehicleHandler,
 } from '../VehicleUnitHandler';
+import { createMockBlkDocument } from './VehicleUnitHandler.test-helpers';
 
 // ============================================================================
 // Test Fixtures
 // ============================================================================
-
-/**
- * Create a mock BLK document for testing
- */
-function createMockBlkDocument(
-  overrides: Partial<IBlkDocument> = {},
-): IBlkDocument {
-  return {
-    blockVersion: 1,
-    version: 'MAM0',
-    unitType: 'Tank',
-    mappedUnitType: UnitType.VEHICLE,
-    name: 'Scorpion',
-    model: 'Light Tank',
-    year: 2807,
-    type: 'IS Level 1',
-    tonnage: 25,
-    cruiseMP: 4,
-    armor: [16, 12, 12, 10, 8],
-    equipmentByLocation: {
-      'Front Equipment': ['Medium Laser'],
-      'Turret Equipment': ['AC/5', 'Ammo AC/5'],
-    },
-    rawTags: {},
-    ...overrides,
-  };
-}
 
 /**
  * Create a tracked tank document

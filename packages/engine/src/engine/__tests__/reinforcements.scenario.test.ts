@@ -51,11 +51,11 @@ describe('a reinforcement', () => {
     expect(after.units.late.position.r).toBeLessThanOrEqual(-4);
     expect(after.reinforcements).toBeUndefined();
 
-    const orders = events.filter(
+    const order = events.find(
       ({ type, actorId }) =>
         actorId === 'late' && type === GameEventType.MovementDeclared,
     );
-    expect(orders.map(({ turn }) => turn)[0]).toBe(3);
+    expect(order?.turn).toBe(3);
 
     const folded = deriveState(id, JSON.parse(JSON.stringify(events)));
     expect(folded).toEqual(currentState);

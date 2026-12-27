@@ -11,14 +11,17 @@ import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalog
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { createContract } from '@/types/campaign/Mission';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import {
   disableDiagnosticCapture,
   enableDiagnosticCapture,
   getCapturedDiagnostics,
 } from '@/utils/logger';
+
+import {
+  jsonResponse,
+  makeCampaign,
+} from './materializeCampaignMissionEncounter.test-helpers';
 
 // The enemy is drawn from the faction tables, loaded with the star map.
 beforeAll(loadStarMap);
@@ -28,14 +31,6 @@ type FetchCall = {
   readonly init?: RequestInit;
 };
 
-function jsonResponse(payload: unknown, status = 200): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => payload,
-  } as Response;
-}
-
 function requestUrl(input: Parameters<typeof fetch>[0]): string {
   if (typeof input === 'string') return input;
   if (input instanceof URL) return input.toString();
@@ -44,26 +39,6 @@ function requestUrl(input: Parameters<typeof fetch>[0]): string {
 
 function requestBody(call: FetchCall): unknown {
   return JSON.parse(String(call.init?.body ?? '{}')) as unknown;
-}
-
-function makeCampaign(
-  scenarioIds: readonly string[] = [],
-): Pick<ICampaign, 'id' | 'name' | 'currentDate' | 'missions'> {
-  const mission = createContract({
-    id: 'contract-1',
-    name: 'Border Raid',
-    employerId: 'davion',
-    targetId: 'liao',
-    status: MissionStatus.ACTIVE,
-    scenarioIds: [...scenarioIds],
-    description: 'Raid across the border.',
-  });
-  return {
-    id: 'campaign-1',
-    name: 'Gray Dawn',
-    currentDate: new Date('3025-06-15T00:00:00.000Z'),
-    missions: new Map([[mission.id, mission]]),
-  };
 }
 
 const PLAYER_UNIT_REFS = [
@@ -165,6 +140,50 @@ function makeMaterializationFetch(
   }) as unknown as typeof fetch;
 }
 
+/** A transport that serves only `id`, an encounter still ready to launch. */
+function existingEncounterFetch(calls: FetchCall[], id: string): typeof fetch {
+  return jest.fn(async (input, init) => {
+    const call = { url: requestUrl(input), init };
+    calls.push(call);
+    if (call.url === `/api/encounters/${id}`) {
+      return jsonResponse({ encounter: { id } });
+    }
+    if (call.url === `/api/encounters/${id}/validate`) {
+      return jsonResponse({
+        validation: { valid: true, errors: [], warnings: [] },
+      });
+    }
+    throw new Error(`Unexpected fetch: ${init?.method ?? 'GET'} ${call.url}`);
+  }) as unknown as typeof fetch;
+}
+
+/** Encounter `id` is not ready to launch; the replacement is materialized. */
+function unreadyEncounterFetch(
+  calls: FetchCall[],
+  id: string,
+  replacementId: string,
+): typeof fetch {
+  const materializeFetch = makeMaterializationFetch(calls, replacementId);
+  return jest.fn(async (input, init) => {
+    const call = { url: requestUrl(input), init };
+    if (call.url === `/api/encounters/${id}`) {
+      calls.push(call);
+      return jsonResponse({ encounter: { id } });
+    }
+    if (call.url === `/api/encounters/${id}/validate`) {
+      calls.push(call);
+      return jsonResponse({
+        validation: {
+          valid: false,
+          errors: ['Player force must be selected'],
+          warnings: [],
+        },
+      });
+    }
+    return materializeFetch(input, init);
+  }) as unknown as typeof fetch;
+}
+
 function assignmentBodies(calls: readonly FetchCall[]): readonly unknown[] {
   return calls
     .filter((call) => call.url === '/api/forces')
@@ -172,15 +191,14 @@ function assignmentBodies(calls: readonly FetchCall[]): readonly unknown[] {
 }
 
 describe('materializeCampaignMissionEncounter', () => {
-  it('refuses a cached Ready unit with destroyed structure before creating artifacts', async () => {
+  /** Launching the one Ready 'Mech in `state` is refused before any write. */
+  async function expectUnfitRefusal(
+    state: ReturnType<typeof createInitialCombatState>,
+    message: string,
+  ) {
     const roster = makeRoster();
     const unit = roster[0];
     const fetchImpl = makeMaterializationFetch([]);
-    const state = createInitialCombatState({
-      unitId: unit.unitId,
-      armorPerLocation: { CT: 30 },
-      structurePerLocation: { CT: 0 },
-    });
     await expect(
       materializeCampaignMissionEncounter({
         campaign: makeCampaign(),
@@ -199,8 +217,19 @@ describe('materializeCampaignMissionEncounter', () => {
           ],
         },
       }),
-    ).rejects.toThrow('Unit is destroyed and cannot deploy.');
+    ).rejects.toThrow(message);
     expect(fetchImpl).not.toHaveBeenCalled();
+  }
+
+  it('refuses a cached Ready unit with destroyed structure before creating artifacts', async () => {
+    await expectUnfitRefusal(
+      createInitialCombatState({
+        unitId: makeRoster()[0].unitId,
+        armorPerLocation: { CT: 30 },
+        structurePerLocation: { CT: 0 },
+      }),
+      'Unit is destroyed and cannot deploy.',
+    );
   });
   beforeEach(() => {
     enableDiagnosticCapture();
@@ -211,47 +240,25 @@ describe('materializeCampaignMissionEncounter', () => {
   });
 
   it('refuses a unit with a broken cockpit and says why', async () => {
-    const roster = makeRoster();
-    const unit = roster[0];
-    const fetchImpl = makeMaterializationFetch([]);
-    const state = {
-      ...createInitialCombatState({
-        unitId: unit.unitId,
-        armorPerLocation: { center_torso: 30 },
-        structurePerLocation: { center_torso: 20, head: 3 },
-      }),
-      destroyedComponents: [
-        {
-          location: 'head',
-          slot: 2,
-          componentType: 'cockpit',
-          name: 'Cockpit',
-          destroyedAt: 'match-1',
-        },
-      ],
-    };
-    await expect(
-      materializeCampaignMissionEncounter({
-        campaign: makeCampaign(),
-        missionId: 'contract-1',
-        rosterUnits: roster,
-        catalog: readyCatalog,
-        fetchImpl,
-        readinessContext: {
-          campaign: { unitCombatStates: { [unit.unitId]: state } },
-          pilots: [
-            {
-              pilotId: unit.pilotId ?? '',
-              pilotName: 'Ari',
-              status: CampaignPilotStatus.Active,
-            },
-          ],
-        },
-      }),
-    ).rejects.toThrow(
+    await expectUnfitRefusal(
+      {
+        ...createInitialCombatState({
+          unitId: makeRoster()[0].unitId,
+          armorPerLocation: { center_torso: 30 },
+          structurePerLocation: { center_torso: 20, head: 3 },
+        }),
+        destroyedComponents: [
+          {
+            location: 'head',
+            slot: 2,
+            componentType: 'cockpit',
+            name: 'Cockpit',
+            destroyedAt: 'match-1',
+          },
+        ],
+      },
       "The cockpit is broken. Repair it before this 'Mech goes out.",
     );
-    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('plays a campaign without quirks in the mission a player launches', async () => {
@@ -454,19 +461,7 @@ describe('materializeCampaignMissionEncounter', () => {
 
   it('reuses an existing mission scenario encounter when it still exists', async () => {
     const calls: FetchCall[] = [];
-    const fetchImpl = jest.fn(async (input, init) => {
-      const call = { url: requestUrl(input), init };
-      calls.push(call);
-      if (call.url === '/api/encounters/enc-existing') {
-        return jsonResponse({ encounter: { id: 'enc-existing' } });
-      }
-      if (call.url === '/api/encounters/enc-existing/validate') {
-        return jsonResponse({
-          validation: { valid: true, errors: [], warnings: [] },
-        });
-      }
-      throw new Error(`Unexpected fetch: ${init?.method ?? 'GET'} ${call.url}`);
-    }) as unknown as typeof fetch;
+    const fetchImpl = existingEncounterFetch(calls, 'enc-existing');
 
     const result = await materializeCampaignMissionEncounter({
       campaign: makeCampaign(['enc-existing']),
@@ -516,25 +511,11 @@ describe('materializeCampaignMissionEncounter', () => {
 
   it('materializes a new encounter when an existing scenario is not launch-ready', async () => {
     const calls: FetchCall[] = [];
-    const materializeFetch = makeMaterializationFetch(calls, 'enc-replacement');
-    const fetchImpl = jest.fn(async (input, init) => {
-      const call = { url: requestUrl(input), init };
-      if (call.url === '/api/encounters/enc-existing') {
-        calls.push(call);
-        return jsonResponse({ encounter: { id: 'enc-existing' } });
-      }
-      if (call.url === '/api/encounters/enc-existing/validate') {
-        calls.push(call);
-        return jsonResponse({
-          validation: {
-            valid: false,
-            errors: ['Player force must be selected'],
-            warnings: [],
-          },
-        });
-      }
-      return materializeFetch(input, init);
-    }) as unknown as typeof fetch;
+    const fetchImpl = unreadyEncounterFetch(
+      calls,
+      'enc-existing',
+      'enc-replacement',
+    );
 
     const result = await materializeCampaignMissionEncounter({
       campaign: makeCampaign(['enc-existing']),
@@ -953,6 +934,17 @@ describe('materializeCampaignMissionEncounter', () => {
       };
     }
 
+    function bothSlotsOwned(): OwnedForceMaterializationResult {
+      return {
+        kind: 'materialized',
+        head: ACTIVE_HEAD,
+        slots: [
+          ownedSlot(1, 'force-alpha', ['locust-lct-1v', 'hunchback-hbk-4g']),
+          ownedSlot(2, 'force-bravo', ['marauder-mad-3r']),
+        ],
+      };
+    }
+
     it('refuses a launch against a stale revision before creating anything', async () => {
       const calls: FetchCall[] = [];
       const fetchImpl = makeMaterializationFetch(calls);
@@ -1008,14 +1000,7 @@ describe('materializeCampaignMissionEncounter', () => {
         rosterUnits: makeRoster(2),
         catalog: readyCatalog,
         fetchImpl,
-        ownedForces: {
-          kind: 'materialized',
-          head: ACTIVE_HEAD,
-          slots: [
-            ownedSlot(1, 'force-alpha', ['locust-lct-1v', 'hunchback-hbk-4g']),
-            ownedSlot(2, 'force-bravo', ['marauder-mad-3r']),
-          ],
-        },
+        ownedForces: bothSlotsOwned(),
       });
 
       expect(result.encounterId).toBe('enc-organic');
@@ -1055,14 +1040,7 @@ describe('materializeCampaignMissionEncounter', () => {
         rosterUnits: makeRoster(1),
         catalog: readyCatalog,
         fetchImpl,
-        ownedForces: {
-          kind: 'materialized',
-          head: ACTIVE_HEAD,
-          slots: [
-            ownedSlot(1, 'force-alpha', ['locust-lct-1v', 'hunchback-hbk-4g']),
-            ownedSlot(2, 'force-bravo', ['marauder-mad-3r']),
-          ],
-        },
+        ownedForces: bothSlotsOwned(),
       });
 
       // The Battle Value is that of the force with all three units; the
@@ -1140,25 +1118,7 @@ describe('materializeCampaignMissionEncounter', () => {
       // The mission's scenario exists but is not launch-ready, so the door
       // materializes a replacement: a consult answering null must leave that
       // path untouched.
-      const materializeFetch = makeMaterializationFetch(calls, 'enc-organic');
-      const fetchImpl = jest.fn(async (input, init) => {
-        const call = { url: requestUrl(input), init };
-        if (call.url === `/api/encounters/${SCN}`) {
-          calls.push(call);
-          return jsonResponse({ encounter: { id: SCN } });
-        }
-        if (call.url === `/api/encounters/${SCN}/validate`) {
-          calls.push(call);
-          return jsonResponse({
-            validation: {
-              valid: false,
-              errors: ['Player force must be selected'],
-              warnings: [],
-            },
-          });
-        }
-        return materializeFetch(input, init);
-      }) as unknown as typeof fetch;
+      const fetchImpl = unreadyEncounterFetch(calls, SCN, 'enc-organic');
       const result = await materializeCampaignMissionEncounter({
         campaign: makeCampaign([SCN]),
         missionId: 'contract-1',
@@ -1177,21 +1137,7 @@ describe('materializeCampaignMissionEncounter', () => {
 
     it('a valid encounter id still materializes', async () => {
       const calls: FetchCall[] = [];
-      const fetchImpl = jest.fn(async (input, init) => {
-        const call = { url: requestUrl(input), init };
-        calls.push(call);
-        if (call.url === `/api/encounters/${ENC}`) {
-          return jsonResponse({ encounter: { id: ENC } });
-        }
-        if (call.url === `/api/encounters/${ENC}/validate`) {
-          return jsonResponse({
-            validation: { valid: true, errors: [], warnings: [] },
-          });
-        }
-        throw new Error(
-          `Unexpected fetch: ${init?.method ?? 'GET'} ${call.url}`,
-        );
-      }) as unknown as typeof fetch;
+      const fetchImpl = existingEncounterFetch(calls, ENC);
       const result = await materializeCampaignMissionEncounter({
         campaign: makeCampaign([ENC]),
         missionId: 'contract-1',

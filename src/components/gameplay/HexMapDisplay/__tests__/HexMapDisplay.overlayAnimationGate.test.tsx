@@ -5,6 +5,7 @@ import {
   fireEvent,
   makeToken,
   render,
+  resetAnimationQueueAroundEach,
   screen,
   useAnimationQueue,
 } from './HexMapDisplay.movementAnimation.test-helpers';
@@ -33,17 +34,7 @@ function renderSelectedWithOverlays() {
 }
 
 describe('HexMapDisplay overlay gate during movement animations', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('keeps LOS and firing arcs up while an AI move tweens', () => {
     const { unmount } = renderSelectedWithOverlays();

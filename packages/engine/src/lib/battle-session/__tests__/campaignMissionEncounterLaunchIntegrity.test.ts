@@ -205,10 +205,9 @@ describe('campaign mission encounter launch integrity', () => {
 
     for (const unit of launched.units) {
       const stateUnit = launched.currentState.units[unit.id];
-      const sheet =
-        CANONICAL_COMBAT_SHEETS[
-          unit.unitRef as (typeof MIRRORED_REPRESENTATIVE_REFS)[number]
-        ];
+      if (!isRepresentativeRef(unit.unitRef))
+        throw new Error(`Unexpected unit reference ${unit.unitRef}`);
+      const sheet = CANONICAL_COMBAT_SHEETS[unit.unitRef];
       expect(stateUnit).toBeDefined();
       expect(stateUnit?.side).toBe(unit.side);
       expect(sumLocations(stateUnit?.armor)).toBe(sumLocations(sheet.armor));

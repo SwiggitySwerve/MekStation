@@ -1,13 +1,8 @@
 /**
  * Per-change smoke test for add-combat-phase-ui-flows.
  *
- * Covers:
- *  - FacingPicker: clicking each direction calls `onSelect` with the
- *    correct Facing enum.
- *  - CommitMoveButton: disabled until ready, enabled on ready, click
- *    fires `onCommit`.
- *  - WeaponSelector: destroyed / no-ammo / out-of-range badges
- *    appear; toggling a weapon via checkbox calls `onToggle`.
+ * Covers facing choice, the commit button's ready state and the weapon
+ * selector's destroyed badge, ammunition count and selected heat.
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

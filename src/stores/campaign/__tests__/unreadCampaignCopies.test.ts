@@ -22,12 +22,14 @@ import {
   resetCampaignStore,
   useCampaignStore as getCampaignStore,
 } from '../useCampaignStore';
+import { jsonResponse } from './stubCampaignStore.test-helpers';
 import {
   countCopies,
   leaveOldCopy,
   oldSalvage,
   RECORD_SIZE,
   withoutCopies,
+  limitStorage,
 } from './unreadCampaignCopies.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
@@ -38,12 +40,9 @@ let row: SerializedCampaign | null;
 let puts: SerializedCampaign[];
 let answerPut: PutAnswer | null;
 
+/** A copy through JSON, so the page and the stand-in server share no object. */
 const answer = (status: number, body: unknown): Response =>
-  ({
-    ok: status < 300,
-    status,
-    json: async () => JSON.parse(JSON.stringify(body)) as unknown,
-  }) as Response;
+  jsonResponse(status, JSON.parse(JSON.stringify(body)));
 
 const conflict = (current: SerializedCampaign | null): Response =>
   answer(409, {
@@ -54,6 +53,10 @@ const conflict = (current: SerializedCampaign | null): Response =>
     currentVersion: current?.version ?? 0,
     current,
   });
+
+/** Refuses a save for a newer version, saved in another window. */
+const elsewhere: PutAnswer = (sent) =>
+  conflict({ ...sent, body: { ...sent.body, name: 'Elsewhere' } });
 
 /** The campaign route with its version check; `answerPut` answers instead. */
 function serve(): void {
@@ -211,8 +214,6 @@ describe('after a confirmed save', () => {
     expectEverythingKept();
   });
 
-  const elsewhere: PutAnswer = (sent) =>
-    conflict({ ...sent, body: { ...sent.body, name: 'Elsewhere' } });
   it.each<[string, string, PutAnswer]>([
     ['is still on its way', 'saving', () => new Promise(() => {})],
     ['failed', 'error', () => answer(500, {})],
@@ -263,11 +264,7 @@ describe('without a confirmed save of what the page holds', () => {
     ['the server is not reached', () => Promise.reject(new TypeError('down'))],
     ['the server fails', () => answer(500, {})],
     ['the save is refused', () => answer(403, refusal)],
-    [
-      'the save is in conflict',
-      (sent) =>
-        conflict({ ...sent, body: { ...sent.body, name: 'Elsewhere' } }),
-    ],
+    ['the save is in conflict', elsewhere],
     [
       'the answer breaks off',
       () =>
@@ -422,26 +419,6 @@ describe('interrupted or without room', () => {
     await persistence().saveCampaign();
     expectCopiesGone();
   });
-
-  /** Browser storage with room for `free` more characters in all. */
-  function limitStorage(free: number): void {
-    const used = (): number =>
-      Object.keys(localStorage).reduce(
-        (sum, key) => sum + key.length + localStorage.getItem(key)!.length,
-        0,
-      );
-    const room = used() + free;
-    const write = Storage.prototype.setItem;
-    jest
-      .spyOn(Storage.prototype, 'setItem')
-      .mockImplementation(function (this: Storage, key, value) {
-        const old = this.getItem(key);
-        const freed = old === null ? 0 : key.length + old.length;
-        if (used() - freed + key.length + value.length > room)
-          throw new DOMException('exceeded the quota', 'QuotaExceededError');
-        write.call(this, key, value);
-      });
-  }
 
   it('frees a campaign that fits no more, with one save', async () => {
     const id = await openOldCampaign();

@@ -39,19 +39,14 @@ import path from 'node:path';
 
 import type { IAdaptedUnit } from '@/engine/types';
 
+import { gameUnit } from '@/__tests__/helpers/roster';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
@@ -109,19 +104,6 @@ function adapted(
     runMP: 6,
     jumpMP: 0,
   } as unknown as IAdaptedUnit;
-}
-
-/** Roster entry matching an adapted unit. */
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
 }
 
 /**
@@ -285,6 +267,7 @@ describe('rejected command audit (real host, real SQLite)', () => {
       grid: createMinimalGrid(6),
       playerUnits: [adapted('unit-A', GameSide.Player, { q: 0, r: 0 })],
       opponentUnits: [adapted('unit-foe', GameSide.Opponent, { q: 0, r: 3 })],
+      // One roster entry for each adapted unit above.
       gameUnits: [
         gameUnit('unit-A', GameSide.Player),
         gameUnit('unit-foe', GameSide.Opponent),

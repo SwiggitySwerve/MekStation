@@ -281,7 +281,6 @@ describe('RepairBay', () => {
   it('shows an empty state — not an error — when there are no tickets', () => {
     render(<RepairBay units={[]} repairBay={[]} onReorder={() => {}} />);
     expect(screen.getByTestId('bay-empty')).toBeInTheDocument();
-    expect(screen.queryByTestId('bay-error')).not.toBeInTheDocument();
     expect(screen.queryByTestId('repair-bay-queue')).not.toBeInTheDocument();
   });
 

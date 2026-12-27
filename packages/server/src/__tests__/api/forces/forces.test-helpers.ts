@@ -39,6 +39,7 @@ import {
   ForceStatus,
   ForcePosition,
   type IForce,
+  type IForceValidation,
 } from '@/types/force';
 
 // =============================================================================
@@ -80,11 +81,7 @@ interface ForceCloneResponse {
 }
 
 interface ForceValidationResponse {
-  validation: {
-    isValid: boolean;
-    errors: string[];
-    warnings: string[];
-  };
+  validation: IForceValidation;
 }
 
 interface AssignmentResponse {
@@ -155,45 +152,36 @@ const mockValidation = {
   warnings: [],
 };
 
+/** A fresh mock of every ForceService method the routes call. */
+function createForceServiceMock() {
+  return {
+    getAllForces: jest.fn(),
+    createForce: jest.fn(),
+    getForce: jest.fn(),
+    updateForce: jest.fn(),
+    deleteForce: jest.fn(),
+    cloneForce: jest.fn(),
+    validateForce: jest.fn(),
+    assignPilot: jest.fn(),
+    assignUnit: jest.fn(),
+    assignPilotAndUnit: jest.fn(),
+    setAssignmentPosition: jest.fn(),
+    clearAssignment: jest.fn(),
+    swapAssignments: jest.fn(),
+  };
+}
+
 // =============================================================================
 // Setup
 // =============================================================================
 
 describe('Forces API Routes', () => {
-  let mockForceService: {
-    getAllForces: jest.Mock;
-    createForce: jest.Mock;
-    getForce: jest.Mock;
-    updateForce: jest.Mock;
-    deleteForce: jest.Mock;
-    cloneForce: jest.Mock;
-    validateForce: jest.Mock;
-    assignPilot: jest.Mock;
-    assignUnit: jest.Mock;
-    assignPilotAndUnit: jest.Mock;
-    setAssignmentPosition: jest.Mock;
-    clearAssignment: jest.Mock;
-    swapAssignments: jest.Mock;
-  };
+  let mockForceService: ReturnType<typeof createForceServiceMock>;
 
   beforeEach(() => {
     jest.clearAllMocks();
 
-    mockForceService = {
-      getAllForces: jest.fn(),
-      createForce: jest.fn(),
-      getForce: jest.fn(),
-      updateForce: jest.fn(),
-      deleteForce: jest.fn(),
-      cloneForce: jest.fn(),
-      validateForce: jest.fn(),
-      assignPilot: jest.fn(),
-      assignUnit: jest.fn(),
-      assignPilotAndUnit: jest.fn(),
-      setAssignmentPosition: jest.fn(),
-      clearAssignment: jest.fn(),
-      swapAssignments: jest.fn(),
-    };
+    mockForceService = createForceServiceMock();
 
     mockSQLiteService.mockReturnValue(
       createMock<SQLiteService>({
@@ -208,10 +196,6 @@ describe('Forces API Routes', () => {
       createMock<ForceService>(mockForceService),
     );
   });
-
-  // ===========================================================================
-  // /api/forces - List and Create
-  // ===========================================================================
 
   describe('GET /api/forces', () => {
     it('should list all forces', async () => {
@@ -354,10 +338,6 @@ describe('Forces API Routes', () => {
       expect(data.error).toContain('Not Allowed');
     });
   });
-
-  // ===========================================================================
-  // /api/forces/[id] - Get, Update, Delete
-  // ===========================================================================
 
   describe('GET /api/forces/[id]', () => {
     it('should get a force by ID', async () => {
@@ -531,10 +511,6 @@ describe('Forces API Routes', () => {
     });
   });
 
-  // ===========================================================================
-  // /api/forces/[id]/clone - Clone Force
-  // ===========================================================================
-
   describe('POST /api/forces/[id]/clone', () => {
     it('should clone a force with new name', async () => {
       mockForceService.cloneForce.mockReturnValue({
@@ -625,10 +601,6 @@ describe('Forces API Routes', () => {
     });
   });
 
-  // ===========================================================================
-  // /api/forces/[id]/validate - Validate Force
-  // ===========================================================================
-
   describe('GET /api/forces/[id]/validate', () => {
     it('should validate a force', async () => {
       mockForceService.validateForce.mockReturnValue(mockValidation);
@@ -671,8 +643,7 @@ describe('Forces API Routes', () => {
       expect(res._getStatusCode()).toBe(200);
       const data = parseApiResponse<ForceValidationResponse>(res);
       expect(data.validation.isValid).toBe(false);
-      expect(data.validation.errors).toHaveLength(1);
-      expect(data.validation.warnings).toHaveLength(1);
+      expect(data.validation).toEqual(invalidValidation);
     });
 
     it('should reject missing ID', async () => {
@@ -718,10 +689,6 @@ describe('Forces API Routes', () => {
       expect(data.error).toContain('Not Allowed');
     });
   });
-
-  // ===========================================================================
-  // /api/forces/assignments/[id] - Assignment Operations
-  // ===========================================================================
 
   describe('PUT /api/forces/assignments/[id]', () => {
     it('should assign pilot only', async () => {
@@ -853,28 +820,14 @@ describe('Forces API Routes', () => {
     });
   });
 
-  // ===========================================================================
-  // /api/forces/assignments/swap - Swap Assignments
-  // ===========================================================================
-
   describe('POST /api/forces/assignments/swap', () => {
-    it('should reject missing assignmentId1', async () => {
+    it.each([
+      ['assignmentId1', { assignmentId2: 'assign-2' }],
+      ['assignmentId2', { assignmentId1: 'assign-1' }],
+    ])('should reject missing %s', async (_field, body) => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
-        body: { assignmentId2: 'assign-2' },
-      });
-
-      await swapHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Missing required fields');
-    });
-
-    it('should reject missing assignmentId2', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: { assignmentId1: 'assign-1' },
+        body,
       });
 
       await swapHandler(req, res);
@@ -940,56 +893,35 @@ describe('Forces API Routes', () => {
     });
   });
 
-  // ===========================================================================
-  // Database Initialization Tests
-  // ===========================================================================
-
   describe('Database initialization errors', () => {
-    it('should handle database init failure in index route', async () => {
-      mockSQLiteService.mockReturnValue(
-        createMock<SQLiteService>({
-          initialize: jest.fn(() => {
-            throw new Error('Database init failed');
+    it.each([
+      ['index', indexHandler, {}],
+      ['id', idHandler, { id: 'force-1' }],
+    ])(
+      'should handle database init failure in %s route',
+      async (_route, routeHandler, query) => {
+        mockSQLiteService.mockReturnValue(
+          createMock<SQLiteService>({
+            initialize: jest.fn(() => {
+              throw new Error('Database init failed');
+            }),
+            getDatabase: jest.fn(),
+            close: jest.fn(),
+            isInitialized: jest.fn().mockReturnValue(false),
           }),
-          getDatabase: jest.fn(),
-          close: jest.fn(),
-          isInitialized: jest.fn().mockReturnValue(false),
-        }),
-      );
+        );
 
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-      });
+        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+          method: 'GET',
+          query,
+        });
 
-      await indexHandler(req, res);
+        await routeHandler(req, res);
 
-      expect(res._getStatusCode()).toBe(500);
-      const data = parseErrorResponse(res);
-      expect(data.error).toBe('Database init failed');
-    });
-
-    it('should handle database init failure in id route', async () => {
-      mockSQLiteService.mockReturnValue(
-        createMock<SQLiteService>({
-          initialize: jest.fn(() => {
-            throw new Error('Database init failed');
-          }),
-          getDatabase: jest.fn(),
-          close: jest.fn(),
-          isInitialized: jest.fn().mockReturnValue(false),
-        }),
-      );
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { id: 'force-1' },
-      });
-
-      await idHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(500);
-      const data = parseErrorResponse(res);
-      expect(data.error).toBe('Database init failed');
-    });
+        expect(res._getStatusCode()).toBe(500);
+        const data = parseErrorResponse(res);
+        expect(data.error).toBe('Database init failed');
+      },
+    );
   });
 });

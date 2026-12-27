@@ -323,7 +323,6 @@ describe('a sliding vehicle', () => {
   });
 });
 
-/** Woods over every hex but the columns the two sides deploy in. */
 function woodedBoard(features: readonly ITerrainFeature[]) {
   const open = createMinimalGrid(8);
   const hexes = new Map(open.hexes);

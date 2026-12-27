@@ -1,9 +1,3 @@
-/**
- * MTF Parser Service Tests
- *
- * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
- */
-
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
@@ -14,10 +8,6 @@ describe('MTFParserService', () => {
   beforeEach(() => {
     service = new MTFParserService();
   });
-
-  // ============================================================================
-  // mapEngineType()
-  // ============================================================================
 
   describe('parseArmor()', () => {
     it('should parse standard armor type', () => {
@@ -37,108 +27,34 @@ RA armor:34
       expect(result.unit?.armor.allocation.RIGHT_ARM).toBe(34);
     });
 
-    it('should parse Ferro-Fibrous armor', () => {
+    it.each([
+      ['Ferro-Fibrous', 'Ferro-Fibrous(Inner Sphere)', 'FERRO_FIBROUS'],
+      ['Clan Ferro-Fibrous', 'Ferro-Fibrous(Clan)', 'FERRO_FIBROUS_CLAN'],
+      ['Stealth', 'Stealth(Inner Sphere)', 'STEALTH'],
+      ['Reactive', 'Reactive(Inner Sphere)', 'REACTIVE'],
+      ['Reflective', 'Reflective(Inner Sphere)', 'REFLECTIVE'],
+      ['Hardened', 'Hardened(Inner Sphere)', 'HARDENED'],
+      [
+        'Heavy Ferro-Fibrous',
+        'Heavy Ferro-Fibrous(Inner Sphere)',
+        'HEAVY_FERRO_FIBROUS',
+      ],
+      [
+        'Light Ferro-Fibrous',
+        'Light Ferro-Fibrous(Inner Sphere)',
+        'LIGHT_FERRO_FIBROUS',
+      ],
+    ])('should parse %s armor', (_name, armor, expected) => {
       const mtf = `
 chassis:Atlas
 model:AS7-D
 mass:100
-armor:Ferro-Fibrous(Inner Sphere)
+armor:${armor}
 `;
 
       const result = service.parse(withRequiredMtfLines(mtf));
 
-      expect(result.unit?.armor.type).toBe('FERRO_FIBROUS');
-    });
-
-    it('should parse Clan Ferro-Fibrous armor', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-armor:Ferro-Fibrous(Clan)
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.armor.type).toBe('FERRO_FIBROUS_CLAN');
-    });
-
-    it('should parse Stealth armor', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-armor:Stealth(Inner Sphere)
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.armor.type).toBe('STEALTH');
-    });
-
-    it('should parse Reactive armor', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-armor:Reactive(Inner Sphere)
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.armor.type).toBe('REACTIVE');
-    });
-
-    it('should parse Reflective armor', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-armor:Reflective(Inner Sphere)
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.armor.type).toBe('REFLECTIVE');
-    });
-
-    it('should parse Hardened armor', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-armor:Hardened(Inner Sphere)
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.armor.type).toBe('HARDENED');
-    });
-
-    it('should parse Heavy Ferro-Fibrous armor', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-armor:Heavy Ferro-Fibrous(Inner Sphere)
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.armor.type).toBe('HEAVY_FERRO_FIBROUS');
-    });
-
-    it('should parse Light Ferro-Fibrous armor', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-armor:Light Ferro-Fibrous(Inner Sphere)
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.armor.type).toBe('LIGHT_FERRO_FIBROUS');
+      expect(result.unit?.armor.type).toBe(expected);
     });
 
     it('should default to Standard armor when missing', () => {

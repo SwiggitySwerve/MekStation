@@ -1,10 +1,7 @@
 /**
- * Lets competing metadata writes land between a handler's read and its write.
- *
- * Wraps whichever write method the handler uses (`updateMatchMeta` before the
- * seat compare-and-swap, `updateMatchMetaIf` after it) so one interleave test
- * is red against a read-modify-write overwrite and green against the CAS.
- * The competing write uses the store's unwrapped `updateMatchMeta`.
+ * Lets competing metadata writes land between a handler's read and its
+ * compare-and-swap write, `updateMatchMetaIf`. The competing write goes through
+ * `updateMatchMeta`, which is not wrapped.
  */
 
 import type {
@@ -12,8 +9,6 @@ import type {
   IMatchMetaPatch,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
-
-type MetaWriter = (...args: unknown[]) => Promise<unknown>;
 
 export interface IMetaRace {
   /** How many competing writes have landed. */
@@ -26,23 +21,15 @@ export function raceMetaWrites(
   competing: (fresh: IMatchMeta) => IMatchMetaPatch,
   times = 1,
 ): IMetaRace {
-  const raw = store.updateMatchMeta.bind(store);
+  const write = store.updateMatchMetaIf.bind(store);
   let fired = 0;
-  const target = store as unknown as Record<string, MetaWriter | undefined>;
-  for (const name of ['updateMatchMeta', 'updateMatchMetaIf']) {
-    const original = target[name];
-    if (typeof original !== 'function') continue;
-    jest.spyOn(target as never, name as never).mockImplementation(((
-      ...args: unknown[]
-    ) => {
-      return (async () => {
-        if (fired < times) {
-          fired += 1;
-          await raw(matchId, competing(await store.getMatchMeta(matchId)));
-        }
-        return original.apply(store, args);
-      })();
-    }) as never);
-  }
+  jest.spyOn(store, 'updateMatchMetaIf').mockImplementation(async (...args) => {
+    if (fired < times) {
+      fired += 1;
+      const fresh = await store.getMatchMeta(matchId);
+      await store.updateMatchMeta(matchId, competing(fresh));
+    }
+    return write(...args);
+  });
   return { fired: () => fired };
 }

@@ -19,88 +19,17 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { IGameSessionChannel } from '@/lib/p2p';
-import type { IGameSession } from '@/types/gameplay';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { useP2PReconnectSession } from '@/hooks/useP2PReconnectSession';
 import { useP2PMirrorStore } from '@/lib/p2p/p2pMirrorStore';
+
 import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-} from '@/types/gameplay/GameSessionInterfaces';
-
-function makeEvent(sequence: number, id = `event-${sequence}`): IGameEvent {
-  return {
-    id,
-    gameId: 'match-1',
-    sequence,
-    timestamp: '2026-04-30T00:00:00.000Z',
-    type: GameEventType.GameStarted,
-    turn: 1,
-    phase: GamePhase.Initiative,
-    payload: { firstSide: GameSide.Player },
-  };
-}
-
-function makeHydratedSession(): IGameSession {
-  return {
-    id: 'match-1',
-    createdAt: '2026-04-30T00:00:00.000Z',
-    updatedAt: '2026-04-30T00:00:00.000Z',
-    config: {
-      mapRadius: 4,
-      turnLimit: 5,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    },
-    units: [],
-    events: [],
-    currentState: {} as IGameSession['currentState'],
-  };
-}
-
-function makeChannel() {
-  let replayCallback: Parameters<
-    IGameSessionChannel['onReplayStream']
-  >[0] = () => undefined;
-  const channel = {
-    broadcastEvent: jest.fn(),
-    onPeerEvent: jest.fn(() => jest.fn()),
-    broadcastIntent: jest.fn(),
-    onPeerIntent: jest.fn(() => jest.fn()),
-    broadcastRejection: jest.fn(),
-    onPeerRejection: jest.fn(() => jest.fn()),
-    broadcastReconnectRequest: jest.fn(),
-    onReconnectRequest: jest.fn(() => jest.fn()),
-    broadcastReplayStream: jest.fn(),
-    onReplayStream: jest.fn((callback) => {
-      replayCallback = callback;
-      return jest.fn();
-    }),
-    broadcastReconnectReject: jest.fn(),
-    onReconnectReject: jest.fn(() => jest.fn()),
-  } as IGameSessionChannel;
-  return {
-    channel,
-    emitReplay: (events: readonly IGameEvent[]) => {
-      replayCallback({
-        kind: 'replay-stream',
-        matchId: 'match-1',
-        events,
-        done: true,
-      });
-    },
-  };
-}
-
-const metadata = {
-  matchId: 'match-1',
-  hostPeerId: 'host-peer',
-  guestPeerId: 'guest-peer',
-  status: 'active' as const,
-  lastActivity: '2026-04-30T00:00:00.000Z',
-};
+  makeChannel,
+  makeEvent,
+  makeHydratedSession,
+  metadata,
+} from './p2pReconnect.test-helpers';
 
 /** Mount the guest reconnect flow with a stored log and a stream. */
 function mountReconnect(opts: {
@@ -139,10 +68,7 @@ function mountReconnect(opts: {
   return {
     channel,
     emitReplay,
-    persistReplayEvent,
-    appendReplayEvent,
     adoptRebuiltSession,
-    hydrateFromMatchLog,
     hydrated,
     setLive,
     stream: opts.stream,

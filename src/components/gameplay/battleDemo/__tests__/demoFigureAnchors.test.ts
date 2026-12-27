@@ -1,17 +1,12 @@
-import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
-import {
-  createTabletopProjection,
-  projectTabletopVertex,
-} from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { Facing } from '@/types/gameplay';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import {
   DemoFigurePick,
   demoFigureOffset,
   demoFigurePoint,
 } from '../demoFigureAnchors';
-import { ALPHA, OGRE, SCENARIO } from './demoBoard.fixture';
+import { ALPHA, OGRE, SCENARIO, projectionFor } from './demoBoard.fixture';
 import {
   MERGED,
   MUZZLE_FACE,
@@ -58,16 +53,8 @@ describe('demo effect anchors on the tactical marker', () => {
   });
 
   it('adds the raised tile and the column stagger to the plate', () => {
-    const projection = createTabletopProjection(
-      generateHexesInRadius(SCENARIO.radius),
-      new Map(SCENARIO.terrain.map((row) => [coordToKey(row.coordinate), row])),
-      1,
-    );
-    const flat = createTabletopProjection(
-      generateHexesInRadius(SCENARIO.radius),
-      new Map(),
-      1,
-    );
+    const projection = projectionFor(SCENARIO.radius, SCENARIO.terrain, 1);
+    const flat = projectionFor(SCENARIO.radius, [], 1);
     const point = demoFigurePoint(
       OGRE,
       projection,

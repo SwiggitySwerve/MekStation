@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+import { loadStock } from './helpers/customizerStock';
+
 // Exercise the normal production browser lifecycle, including service workers.
 test('missing draft recovers to a stable customizer index @customizer', async ({
   page,
@@ -23,19 +25,7 @@ test('registered draft and edits survive a full-page deep link @customizer', asy
   page,
   context,
 }) => {
-  await page.goto('/customizer');
-  await page.getByRole('button', { name: 'Load from Library' }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('combobox')
-    .first()
-    .selectOption('canonical');
-  await page
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill('Atlas AS7-D');
-  await page.getByText('AS7-D', { exact: true }).click();
-  await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await loadStock(page);
   await page.getByRole('tab', { name: 'Fluff', exact: true }).click();
   await page
     .getByRole('combobox', { name: 'Combat Role', exact: true })

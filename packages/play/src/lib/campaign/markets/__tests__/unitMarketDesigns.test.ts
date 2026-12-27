@@ -13,20 +13,11 @@ import {
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
-import {
-  formatUnitReference,
-  parseUnitReference,
-} from '@/types/unit/UnitIndex';
+import { formatUnitReference } from '@/types/unit/UnitIndex';
 
 import { crewTradeOf } from '../../personnel/crewTrade';
-import {
-  UNIT_MARKET_DESIGNS,
-  type IUnitMarketDesign,
-} from '../unitMarketDesigns';
-
-const DATA = path.join(process.cwd(), 'public/data');
-const read = <T>(file: string): T =>
-  JSON.parse(fs.readFileSync(path.join(DATA, file), 'utf8')) as T;
+import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
+import { catalogEntry, DATA, read } from './unitMarketCatalog.test-helpers';
 
 function catalogItems(directory: string): IPricedEquipment[] {
   return fs
@@ -40,31 +31,6 @@ function catalogItems(directory: string): IPricedEquipment[] {
 }
 
 const priceOf = createEquipmentPriceLookup(catalogItems('equipment/official'));
-interface IIndexRow {
-  id: string;
-  chassis: string;
-  model: string;
-  year: number;
-  techBase: string;
-  path: string;
-}
-const index = (family: string) =>
-  read<{ units: IIndexRow[] }>(`units/${family}/index.json`).units;
-const units = {
-  battlemechs: index('battlemechs'),
-  vehicles: index('vehicles'),
-  aerospace: index('aerospace'),
-  infantry: index('infantry'),
-  battlearmor: index('battlearmor'),
-};
-/** The catalog family and file a row's design is kept in. */
-function catalogEntry(design: IUnitMarketDesign) {
-  const { id, family = 'battlemechs' } = parseUnitReference(design.id);
-  const rows = units[family as keyof typeof units];
-  const entry = rows.find((one) => one.id === id)!;
-  const file = read<Record<string, unknown>>(`units/${family}/${entry.path}`);
-  return { family, entry, file };
-}
 
 it.each(UNIT_MARKET_DESIGNS)('$name', (design) => {
   const { family, entry, file } = catalogEntry(design);

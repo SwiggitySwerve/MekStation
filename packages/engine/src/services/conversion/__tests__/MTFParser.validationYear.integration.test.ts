@@ -182,9 +182,9 @@ describe('MTF original era, validationYear, and custom design integration', () =
   it('validates Clan OmniMech intro year through native MTF load -> projection -> validation', async () => {
     const nova = loadFixtureMtf('Black Hawk (Nova) A.mtf');
 
-    const failRun = await importLoadAndValidate(
-      nova.replace(/^era:.*$/m, 'era:2843'),
-    );
+    const design = nova.replace(/^era:.*$/m, 'era:2843');
+
+    const failRun = await importLoadAndValidate(design);
     expect(failRun.projected.isOmni).toBe(true);
     expect(failRun.introWarnings).toContainEqual(
       expect.objectContaining({
@@ -192,10 +192,9 @@ describe('MTF original era, validationYear, and custom design integration', () =
       }),
     );
 
-    const passWithValidationYear = await importLoadAndValidate(
-      nova.replace(/^era:.*$/m, 'era:2843'),
-      { validationYear: 2844 },
-    );
+    const passWithValidationYear = await importLoadAndValidate(design, {
+      validationYear: 2844,
+    });
     expect(passWithValidationYear.eraErrors).toEqual([]);
     expect(
       passWithValidationYear.introWarnings.some((e) =>

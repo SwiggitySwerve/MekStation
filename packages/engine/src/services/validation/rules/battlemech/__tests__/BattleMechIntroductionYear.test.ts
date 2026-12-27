@@ -26,8 +26,7 @@ const mace: IEquipmentItem = {
   battleValue: 0,
   introductionYear: 3061,
 };
-type DateUnit = IValidatableUnit;
-function unit(overrides: Partial<DateUnit> = {}): DateUnit {
+function unit(overrides: Partial<IValidatableUnit> = {}): IValidatableUnit {
   return {
     id: 'date-test',
     name: 'date-test',
@@ -42,7 +41,7 @@ function unit(overrides: Partial<DateUnit> = {}): DateUnit {
     ...overrides,
   };
 }
-function withEquipment(equipment = mace): Partial<DateUnit> {
+function withEquipment(equipment = mace): Partial<IValidatableUnit> {
   return {
     mountedEquipment: [{ equipmentId: equipment.id, weight: 1 }],
     equipmentCatalog: [equipment],
@@ -53,7 +52,7 @@ function yearWarnings(result: IUnitValidationResult) {
   return result.results.find((r) => r.ruleId === 'VAL-BM-011')?.warnings ?? [];
 }
 function check(
-  overrides: Partial<DateUnit>,
+  overrides: Partial<IValidatableUnit>,
   campaignYear?: number,
   validationYear?: number,
 ) {

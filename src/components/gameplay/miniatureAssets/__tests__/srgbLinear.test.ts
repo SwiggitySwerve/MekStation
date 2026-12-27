@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { createHash } from 'node:crypto';
 
 import { linearChannel, SRGB_TO_LINEAR } from '../srgbLinear';

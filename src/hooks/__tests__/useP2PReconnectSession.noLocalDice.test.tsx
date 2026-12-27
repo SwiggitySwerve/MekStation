@@ -23,7 +23,6 @@ jest.mock('@/lib/p2p/mirrorDiceRoller', () => ({
   createMirrorDiceRoller: jest.fn(),
 }));
 
-import type { IGameSessionChannel } from '@/lib/p2p';
 import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
 import { runHostThroughFirstTurn } from '@/engine/__tests__/InteractiveSession.psrEndFixture.test-helpers';
@@ -35,38 +34,7 @@ import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
-function makeChannel(matchId: string) {
-  let replayCallback: Parameters<
-    IGameSessionChannel['onReplayStream']
-  >[0] = () => undefined;
-  const channel = {
-    broadcastEvent: jest.fn(),
-    onPeerEvent: jest.fn(() => jest.fn()),
-    broadcastIntent: jest.fn(),
-    onPeerIntent: jest.fn(() => jest.fn()),
-    broadcastRejection: jest.fn(),
-    onPeerRejection: jest.fn(() => jest.fn()),
-    broadcastReconnectRequest: jest.fn(),
-    onReconnectRequest: jest.fn(() => jest.fn()),
-    broadcastReplayStream: jest.fn(),
-    onReplayStream: jest.fn((callback) => {
-      replayCallback = callback;
-      return jest.fn();
-    }),
-    broadcastReconnectReject: jest.fn(),
-    onReconnectReject: jest.fn(() => jest.fn()),
-  } as IGameSessionChannel;
-  return {
-    channel,
-    emitReplay: (events: readonly IGameEvent[]) =>
-      replayCallback({
-        kind: 'replay-stream',
-        matchId,
-        events,
-        done: true,
-      }),
-  };
-}
+import { makeChannel } from './p2pReconnect.test-helpers';
 
 const metadata = {
   hostPeerId: 'host-peer',
@@ -222,9 +190,7 @@ describe('P2P guest reconnect never rolls dice', () => {
         useGameplayStore.getState().interactiveSession?.getSession().events,
       ).toHaveLength(hostEvents.length),
     );
-    expect(
-      mirrorDiceRoller.createMirrorDiceRoller as jest.Mock,
-    ).toHaveBeenCalled();
+    expect(mirrorDiceRoller.createMirrorDiceRoller).toHaveBeenCalled();
     expect(rollerCalls).not.toHaveBeenCalled();
   });
 });

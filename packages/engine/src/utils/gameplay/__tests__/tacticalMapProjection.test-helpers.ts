@@ -17,8 +17,6 @@ import {
   formatTacticalProjectionSourceReferences,
 } from '@/utils/gameplay/tacticalMapProjection';
 
-export type { ICombatRangeHex, IHexTerrain, IMovementRangeHex };
-
 export {
   CoverLevel,
   MovementType,
@@ -90,6 +88,13 @@ export function movement(
 export function combat(
   overrides: Partial<ICombatRangeHex> = {},
 ): ICombatRangeHex {
+  const impact = {
+    weaponId: 'medium-laser',
+    weaponName: 'Medium Laser',
+    heat: 3,
+    damage: 5,
+    ammoConsumed: 0,
+  };
   return {
     hex: { q: 1, r: 0 },
     distance: 1,
@@ -106,16 +111,12 @@ export function combat(
     visibleTargetUnitIds: ['enemy'],
     obscuredTargetUnitIds: [],
     attackable: true,
-    weaponIdsInRange: ['medium-laser'],
-    weaponIdsInArc: ['medium-laser'],
-    weaponIdsAvailable: ['medium-laser'],
+    weaponIdsInRange: [impact.weaponId],
+    weaponIdsInArc: [impact.weaponId],
+    weaponIdsAvailable: [impact.weaponId],
     weaponRangeOptions: [
       {
-        weaponId: 'medium-laser',
-        weaponName: 'Medium Laser',
-        heat: 3,
-        damage: 5,
-        ammoConsumed: 0,
+        ...impact,
         rangeBracket: RangeBracket.Short,
         inRange: true,
         inArc: true,
@@ -123,17 +124,9 @@ export function combat(
         available: true,
       },
     ],
-    availableWeaponImpacts: [
-      {
-        weaponId: 'medium-laser',
-        weaponName: 'Medium Laser',
-        heat: 3,
-        damage: 5,
-        ammoConsumed: 0,
-      },
-    ],
-    availableWeaponHeat: 3,
-    availableWeaponDamage: 5,
+    availableWeaponImpacts: [impact],
+    availableWeaponHeat: impact.heat,
+    availableWeaponDamage: impact.damage,
     expectedDamage: 2.1,
     targetUnitIds: ['enemy'],
     validTargetUnitIds: ['enemy'],

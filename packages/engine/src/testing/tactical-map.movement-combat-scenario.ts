@@ -8,24 +8,22 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { Facing, GameSide, MovementType } from '@/types/gameplay';
 
+import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
-  requireCombatProjection,
-  tacticalMapCombatSession,
+  tacticalMapAttackCommitInput,
+  tacticalMapDuelTokens,
   tacticalMapSelectedWeapons,
-  tacticalMapWeaponsByUnit,
 } from './tactical-map.combat-scenarios';
 import {
+  clearTacticalMapTerrain,
   createTacticalMapTerrainGrid,
   createTacticalMapUnitState,
-  overrideTacticalMapTokens,
 } from './tactical-map.fixture-helpers';
 import {
   tacticalMapCombatState,
   tacticalMapHexTerrain,
-  tacticalMapTokens,
 } from './tactical-map.fixtures';
 
 export const tacticalMapMovementCombatTargetId = 'moving-target';
@@ -41,38 +39,12 @@ const tacticalMapMovementAttackerHex = { q: 0, r: 0 } as const;
 const tacticalMapMovementInterveningHex = { q: 1, r: 0 } as const;
 const tacticalMapMovementTargetHex = { q: 2, r: 0 } as const;
 
-function isMovementCombatTerrainOverride(terrain: IHexTerrain): boolean {
-  const { q, r } = terrain.coordinate;
-  return (
-    (q === tacticalMapMovementAttackerHex.q &&
-      r === tacticalMapMovementAttackerHex.r) ||
-    (q === tacticalMapMovementInterveningHex.q &&
-      r === tacticalMapMovementInterveningHex.r) ||
-    (q === tacticalMapMovementTargetHex.q &&
-      r === tacticalMapMovementTargetHex.r)
-  );
-}
-
-export const tacticalMapMovementCombatHexTerrain: readonly IHexTerrain[] = [
-  ...tacticalMapHexTerrain.filter(
-    (terrain) => !isMovementCombatTerrainOverride(terrain),
-  ),
-  {
-    coordinate: tacticalMapMovementAttackerHex,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-  {
-    coordinate: tacticalMapMovementInterveningHex,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-  {
-    coordinate: tacticalMapMovementTargetHex,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-];
+export const tacticalMapMovementCombatHexTerrain: readonly IHexTerrain[] =
+  clearTacticalMapTerrain(tacticalMapHexTerrain, [
+    tacticalMapMovementAttackerHex,
+    tacticalMapMovementInterveningHex,
+    tacticalMapMovementTargetHex,
+  ]);
 
 function tacticalMapMovementCombatGrid(): IHexGrid {
   return createTacticalMapTerrainGrid(tacticalMapMovementCombatHexTerrain, {
@@ -132,70 +104,49 @@ const tacticalMapJumpTargetState: IUnitGameState = {
 };
 
 export const tacticalMapMovementCombatTokens: readonly IUnitToken[] =
-  overrideTacticalMapTokens(tacticalMapTokens, {
-    attacker: {
+  tacticalMapDuelTokens(
+    {
       name: 'Running Shadow Hawk SHD-2H',
       designation: 'RUN',
       position: tacticalMapMovementAttackerHex,
-      facing: Facing.Southeast,
     },
-    'blocked-target': {
+    {
       unitId: tacticalMapMovementCombatTargetId,
       name: 'Moving Locust LCT-1V',
       designation: 'TMM',
       position: tacticalMapMovementTargetHex,
-      isActiveTarget: true,
     },
-    occluded: {
-      position: { q: -3, r: 3 },
-      isActiveTarget: false,
-      isValidTarget: false,
-    },
-  });
+  );
 
 export const tacticalMapWalkCombatTokens: readonly IUnitToken[] =
-  overrideTacticalMapTokens(tacticalMapTokens, {
-    attacker: {
+  tacticalMapDuelTokens(
+    {
       name: 'Walking Shadow Hawk SHD-2H',
       designation: 'WLK',
       position: tacticalMapMovementAttackerHex,
-      facing: Facing.Southeast,
     },
-    'blocked-target': {
+    {
       unitId: tacticalMapWalkCombatTargetId,
       name: 'Walking Locust LCT-1V',
       designation: 'W-TMM',
       position: tacticalMapMovementTargetHex,
-      isActiveTarget: true,
     },
-    occluded: {
-      position: { q: -3, r: 3 },
-      isActiveTarget: false,
-      isValidTarget: false,
-    },
-  });
+  );
 
 export const tacticalMapJumpCombatTokens: readonly IUnitToken[] =
-  overrideTacticalMapTokens(tacticalMapTokens, {
-    attacker: {
+  tacticalMapDuelTokens(
+    {
       name: 'Jumping Shadow Hawk SHD-2H',
       designation: 'JMP',
       position: tacticalMapMovementAttackerHex,
-      facing: Facing.Southeast,
     },
-    'blocked-target': {
+    {
       unitId: tacticalMapJumpCombatTargetId,
       name: 'Jumping Locust LCT-1V',
       designation: 'J-TMM',
       position: tacticalMapMovementTargetHex,
-      isActiveTarget: true,
     },
-    occluded: {
-      position: { q: -3, r: 3 },
-      isActiveTarget: false,
-      isValidTarget: false,
-    },
-  });
+  );
 
 export const tacticalMapMovementCombatState: IGameState = {
   ...tacticalMapCombatState,
@@ -237,24 +188,15 @@ function tacticalMapMovementProjection({
   readonly selectedWeaponIds: readonly string[];
   readonly combatState: IGameState;
 }): ICombatRangeHex {
-  return requireCombatProjection(
-    deriveCombatRangeHexes({
-      attacker: tokens.find((token) => token.unitId === 'attacker')!,
-      targetUnitId,
-      hexes: Array.from(
-        tacticalMapMovementCombatGridFixture.hexes.values(),
-        (hex) => hex.coord,
-      ),
-      grid: tacticalMapMovementCombatGridFixture,
-      tokens,
-      weapons: tacticalMapSelectedWeapons(selectedWeaponIds),
-      combatState,
-    }).find(
-      (projection) =>
-        projection.hex.q === tacticalMapMovementTargetHex.q &&
-        projection.hex.r === tacticalMapMovementTargetHex.r,
-    ),
-  );
+  return tacticalMapCombatProjection({
+    attacker: tokens.find((token) => token.unitId === 'attacker')!,
+    targetUnitId,
+    targetHex: tacticalMapMovementTargetHex,
+    grid: tacticalMapMovementCombatGridFixture,
+    tokens,
+    weapons: tacticalMapSelectedWeapons(selectedWeaponIds),
+    combatState,
+  });
 }
 
 export const tacticalMapMovementCombatProjection: ICombatRangeHex =
@@ -282,43 +224,31 @@ export const tacticalMapJumpCombatProjection: ICombatRangeHex =
   });
 
 export function tacticalMapMovementCombatCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapMovementCombatTokens,
-      combatState: tacticalMapMovementCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapMovementCombatTokens,
+    combatState: tacticalMapMovementCombatState,
     targetId: tacticalMapMovementCombatTargetId,
     weaponIds: tacticalMapMovementCombatSelectedWeaponIds,
     grid: tacticalMapMovementCombatGridFixture,
-  };
+  });
 }
 
 export function tacticalMapWalkCombatCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapWalkCombatTokens,
-      combatState: tacticalMapWalkCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapWalkCombatTokens,
+    combatState: tacticalMapWalkCombatState,
     targetId: tacticalMapWalkCombatTargetId,
     weaponIds: tacticalMapWalkCombatSelectedWeaponIds,
     grid: tacticalMapMovementCombatGridFixture,
-  };
+  });
 }
 
 export function tacticalMapJumpCombatCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapJumpCombatTokens,
-      combatState: tacticalMapJumpCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapJumpCombatTokens,
+    combatState: tacticalMapJumpCombatState,
     targetId: tacticalMapJumpCombatTargetId,
     weaponIds: tacticalMapJumpCombatSelectedWeaponIds,
     grid: tacticalMapMovementCombatGridFixture,
-  };
+  });
 }

@@ -32,7 +32,6 @@ import {
 } from '@/utils/gameplay/movement';
 import { rollChainWhipSnare } from '@/utils/gameplay/physicalAttacks/chainWhip';
 import { calculatePSRModifiers } from '@/utils/gameplay/pilotingSkillRolls';
-import { groundUnder } from '@/utils/gameplay/pilotingSkillRolls/ground';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 import { destroyedLegAndArmsStandBlock } from '@/utils/gameplay/standUpRules';
 
@@ -106,11 +105,8 @@ const checks = (events: readonly IGameEvent[]) =>
 /** What the leg damage adds to a piloting roll. */
 const legModifiers = (session: IGameSession) => {
   const unit = unitOf(session);
-  const ground = { terrain: 'clear' } as unknown as Parameters<
-    typeof groundUnder
-  >[1];
   return calculatePSRModifiers({
-    ...buildPsrUnitModifierInputs(unit, ground),
+    ...buildPsrUnitModifierInputs(unit, null),
     psr: {
       entityId: unit.id,
       reason: 'test',

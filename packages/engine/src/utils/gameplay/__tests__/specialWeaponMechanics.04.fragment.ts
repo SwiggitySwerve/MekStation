@@ -20,90 +20,76 @@ import {
 } from '../specialWeaponMechanics';
 
 describe('Special Weapon Mechanics', () => {
-  // =========================================================================
-  // Weapon Type Detection
-  // =========================================================================
   describe('Weapon Type Detection', () => {
     // The ids are mount ids: the live checks drop the trailing mount index.
-    it('should detect Ultra AC weapons', () => {
-      expect(isUltraAutocannon('uac-5-0')).toBe(true);
-      expect(isUltraAutocannon('uac-10-0')).toBe(true);
-      expect(isUltraAutocannon('uac-20-0')).toBe(true);
-      expect(isUltraAutocannon('ultra-ac-5-0')).toBe(true);
-      expect(isUltraAutocannon('ac-5-0')).toBe(false);
-      expect(isUltraAutocannon('rac-5-0')).toBe(false);
-    });
-
-    it('should detect Rotary AC weapons', () => {
-      expect(isRotaryAutocannon('rac-2-0')).toBe(true);
-      expect(isRotaryAutocannon('rac-5-0')).toBe(true);
-      expect(isRotaryAutocannon('rotary-ac-5-0')).toBe(true);
-      expect(isRotaryAutocannon('ac-5-0')).toBe(false);
-      expect(isRotaryAutocannon('uac-5-0')).toBe(false);
-    });
-
-    it('should detect LB-X AC weapons', () => {
-      expect(isLBXAC('lb-10-x')).toBe(true);
-      expect(isLBXAC('lb-5-x')).toBe(true);
-      expect(isLBXAC('lbx-10')).toBe(true);
-      expect(isLBXAC('ac-10')).toBe(false);
-    });
-
-    it('should detect missile weapons', () => {
-      expect(isMissileWeapon('lrm-10')).toBe(true);
-      expect(isMissileWeapon('srm-4')).toBe(true);
-      expect(isMissileWeapon('mml-9')).toBe(true);
-      expect(isMissileWeapon('mrm-20')).toBe(true);
-      expect(isMissileWeapon('atm-6')).toBe(true);
-      expect(isMissileWeapon('ac-10')).toBe(false);
-    });
-
-    it('should detect NARC-compatible missile weapons separately from generic missiles', () => {
-      expect(isNarcCompatibleMissileWeapon('lrm-10')).toBe(true);
-      expect(isNarcCompatibleMissileWeapon('srm-4')).toBe(true);
-      expect(isNarcCompatibleMissileWeapon('mml-9')).toBe(true);
-      expect(isNarcCompatibleMissileWeapon('nlrm-10')).toBe(true);
-      expect(isNarcCompatibleMissileWeapon('mrm-20')).toBe(false);
-      expect(isNarcCompatibleMissileWeapon('atm-6')).toBe(false);
-      expect(isNarcCompatibleMissileWeapon('streak-srm-6')).toBe(false);
-    });
-
-    it('should detect MRM weapons', () => {
-      expect(isMRM('mrm-10')).toBe(true);
-      expect(isMRM('mrm-40')).toBe(true);
-      expect(isMRM('lrm-10')).toBe(false);
-    });
-
-    it('should detect AMS weapons', () => {
-      expect(isAMS('ams')).toBe(true);
-      expect(isAMS('clan-ams')).toBe(true);
-      expect(isAMS('is-ams')).toBe(true);
-      expect(isAMS('ac-5')).toBe(false);
-    });
-
-    it('should detect TAG designators', () => {
-      expect(isTAG('tag')).toBe(true);
-      expect(isTAG('clan-tag')).toBe(true);
-      expect(isTAG('light-tag')).toBe(true);
-      expect(isTAG('ac-5')).toBe(false);
-    });
-
-    it('should detect Narc beacons', () => {
-      expect(isNarc('narc')).toBe(true);
-      expect(isNarc('inarc')).toBe(true);
-      expect(isNarc('ac-5')).toBe(false);
-    });
-
-    it('should detect semi-guided LRM', () => {
-      expect(isSemiGuidedLRM('semi-guided-lrm-10')).toBe(true);
-      expect(isSemiGuidedLRM('Semi Guided LRM 10')).toBe(true);
-      expect(isSemiGuidedLRM('sg-lrm-5')).toBe(true);
-      expect(isSemiGuidedLRM('SG LRM 5')).toBe(true);
-      expect(isSemiGuidedLRM('lrm-10')).toBe(false);
+    it.each<[string, (id: string) => boolean, string[], string[]]>([
+      [
+        'should detect Ultra AC weapons',
+        isUltraAutocannon,
+        ['uac-5-0', 'uac-10-0', 'uac-20-0', 'ultra-ac-5-0'],
+        ['ac-5-0', 'rac-5-0'],
+      ],
+      [
+        'should detect Rotary AC weapons',
+        isRotaryAutocannon,
+        ['rac-2-0', 'rac-5-0', 'rotary-ac-5-0'],
+        ['ac-5-0', 'uac-5-0'],
+      ],
+      [
+        'should detect LB-X AC weapons',
+        isLBXAC,
+        ['lb-10-x', 'lb-5-x', 'lbx-10'],
+        ['ac-10'],
+      ],
+      [
+        'should detect missile weapons',
+        isMissileWeapon,
+        ['lrm-10', 'srm-4', 'mml-9', 'mrm-20', 'atm-6'],
+        ['ac-10'],
+      ],
+      [
+        'should detect NARC-compatible missile weapons separately from generic missiles',
+        isNarcCompatibleMissileWeapon,
+        ['lrm-10', 'srm-4', 'mml-9', 'nlrm-10'],
+        ['mrm-20', 'atm-6', 'streak-srm-6'],
+      ],
+      ['should detect MRM weapons', isMRM, ['mrm-10', 'mrm-40'], ['lrm-10']],
+      [
+        'should detect AMS weapons',
+        isAMS,
+        ['ams', 'clan-ams', 'is-ams'],
+        ['ac-5'],
+      ],
+      [
+        'should detect TAG designators',
+        isTAG,
+        ['tag', 'clan-tag', 'light-tag'],
+        ['ac-5'],
+      ],
+      ['should detect Narc beacons', isNarc, ['narc', 'inarc'], ['ac-5']],
+      [
+        'should detect semi-guided LRM',
+        isSemiGuidedLRM,
+        ['semi-guided-lrm-10', 'Semi Guided LRM 10', 'sg-lrm-5', 'SG LRM 5'],
+        ['lrm-10'],
+      ],
+    ])('%s', (_title, predicate, matching, other) => {
+      // One argument only: a detector may take a weapon name second.
+      for (const id of matching)
+        expect([id, predicate(id)]).toEqual([id, true]);
+      for (const id of other) expect([id, predicate(id)]).toEqual([id, false]);
     });
   });
 
   describe('iNARC Pod Lifecycle Helpers', () => {
+    /** Two homing pods of one team, Center Torso then Left Torso. */
+    const homingPair = () =>
+      (['Center Torso', 'Left Torso'] as const).map((location) => ({
+        teamId: GameSide.Player,
+        podType: 'homing' as const,
+        location,
+      }));
+
     it('treats same-team and same-type iNARC pods as the same target object regardless of hit location', () => {
       expect(
         isEquivalentINarcPod(
@@ -121,26 +107,16 @@ describe('Special Weapon Mechanics', () => {
       ).toBe(true);
     });
 
-    it('keeps pod target keys distinct by team and pod type', () => {
-      expect(
-        iNarcPodTargetKey({
-          teamId: GameSide.Player,
-          podType: 'ecm',
-        }),
-      ).toBe('player:ecm');
-      expect(
-        iNarcPodTargetKey({
-          teamId: GameSide.Opponent,
-          podType: 'ecm',
-        }),
-      ).toBe('opponent:ecm');
-      expect(
-        iNarcPodTargetKey({
-          teamId: GameSide.Player,
-          podType: 'haywire',
-        }),
-      ).toBe('player:haywire');
-    });
+    it.each([
+      [GameSide.Player, 'ecm', 'player:ecm'],
+      [GameSide.Opponent, 'ecm', 'opponent:ecm'],
+      [GameSide.Player, 'haywire', 'player:haywire'],
+    ] as const)(
+      'keeps pod target keys distinct by team and pod type: %s %s',
+      (teamId, podType, key) => {
+        expect(iNarcPodTargetKey({ teamId, podType })).toBe(key);
+      },
+    );
 
     it('builds stable carrier-scoped Brush-Off pod object target ids', () => {
       expect(
@@ -162,16 +138,7 @@ describe('Special Weapon Mechanics', () => {
 
     it('collapses same-team same-type iNARC pods into one represented target option', () => {
       const pods = [
-        {
-          teamId: GameSide.Player,
-          podType: 'homing' as const,
-          location: 'Center Torso',
-        },
-        {
-          teamId: GameSide.Player,
-          podType: 'homing' as const,
-          location: 'Left Torso',
-        },
+        ...homingPair(),
         {
           teamId: GameSide.Player,
           podType: 'ecm' as const,
@@ -184,16 +151,7 @@ describe('Special Weapon Mechanics', () => {
 
     it('builds independently selectable Brush-Off target options from carrier iNARC pods', () => {
       const pods = [
-        {
-          teamId: GameSide.Player,
-          podType: 'homing' as const,
-          location: 'Center Torso',
-        },
-        {
-          teamId: GameSide.Player,
-          podType: 'homing' as const,
-          location: 'Left Torso',
-        },
+        ...homingPair(),
         {
           teamId: GameSide.Opponent,
           podType: 'haywire' as const,

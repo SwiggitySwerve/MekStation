@@ -1,21 +1,9 @@
 import {
   isECMDisrupted,
   getECMProtectedFlag,
-  type IECMSuite,
   type IActiveProbe,
 } from '../electronicWarfare';
-
-function makeECM(
-  overrides: Partial<IECMSuite> & Pick<IECMSuite, 'entityId' | 'teamId'>,
-): IECMSuite {
-  return {
-    type: 'guardian',
-    mode: 'ecm',
-    operational: true,
-    position: { q: 0, r: 0 },
-    ...overrides,
-  };
-}
+import { makeECM } from './electronicWarfare.test-helpers';
 
 function makeProbe(
   overrides: Partial<IActiveProbe> & Pick<IActiveProbe, 'entityId' | 'teamId'>,
@@ -27,10 +15,6 @@ function makeProbe(
     ...overrides,
   };
 }
-
-// =============================================================================
-// 14.1: ECM Bubble Tracking
-// =============================================================================
 
 // MegaMek 48fcb2f64a1b CoreRulesEquipment.java:182: ECM shuts a probe off; no
 // probe cancels ECM.

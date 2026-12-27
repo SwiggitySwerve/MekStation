@@ -1,7 +1,7 @@
 import type { ExcludedScreenEntry } from './screenInventory.types';
 
 // ============================================================================
-// Excluded entries (13) -- never swept by this change, each with a
+// Excluded entries -- never swept by this change, each with a
 // non-empty documented reason (design D5/D10).
 // ============================================================================
 
@@ -56,13 +56,10 @@ export const excludedEntries: readonly ExcludedScreenEntry[] = [
     label: 'pilot detail',
     manifestPaths: ['/gameplay/pilots/[id]'],
     reason:
-      "Design D10b: pilot ids are not in W4's enumerated remap families (join only conditionally per its " +
-      "own R10), no pack contract makes any targetRoute a pilot detail route, and a fresh app's pilot " +
-      'roster is empty so in-page discovery from /gameplay/pilots has no promised row to click either.',
+      'Not swept yet: the experience-pilot scenario pack creates a pilot and opens its detail page, but no ' +
+      'swept entry uses it.',
     followUp:
-      'Unlocks via either W4\'s R10 verdict landing on "loader creates pilot rows front-door", or the ' +
-      'existing non-pack seeder precedent the manifest names for this pattern (force.spec.ts/' +
-      'replay-player.spec.ts-style generated roster objects).',
+      'e2e/scenario-packs/experience-pilot.parity.spec.ts lands on the page of the pilot id the pack returns.',
   },
   {
     id: 'excluded-game-replay',
@@ -71,7 +68,8 @@ export const excludedEntries: readonly ExcludedScreenEntry[] = [
     manifestPaths: ['/gameplay/games/[id]/replay'],
     reason: NO_COVERING_PACK_REASON,
     followUp:
-      'e2e/replay-player.spec.ts already seeds replay state for a future pack.',
+      'e2e/game.spec.ts already opens the demo replay at /gameplay/games/demo/replay; other persisted ' +
+      'replays are covered by e2e/replay-player.spec.ts.',
   },
   {
     id: 'excluded-game-review',
@@ -80,7 +78,7 @@ export const excludedEntries: readonly ExcludedScreenEntry[] = [
     manifestPaths: ['/gameplay/games/[id]/review'],
     reason: NO_COVERING_PACK_REASON,
     followUp:
-      'e2e/game.spec.ts already seeds completed match state for a future pack.',
+      'e2e/encounter-combat-continuity.spec.ts already opens the review of a completed session.',
   },
   {
     id: 'excluded-game-victory',
@@ -117,7 +115,7 @@ export const excludedEntries: readonly ExcludedScreenEntry[] = [
     reason:
       "Shows a game kept from another computer's MekStation, which no pack seeds.",
     followUp:
-      'e2e/home-door-own-mekstation.spec.ts joins such a game and opens this page.',
+      'e2e/home-door-campaign.spec.ts opens this page with its Read the Campaign link.',
   },
   {
     id: 'excluded-multiplayer-lobby',

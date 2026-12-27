@@ -1,12 +1,22 @@
-/**
- * MTF Parser Service Tests
- *
- * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
- */
-
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
+
+/** One QuadVee leg section; all four legs carry the same twelve slots. */
+const quadVeeLeg = (heading: string) => `${heading}:
+Hip
+Upper Leg Actuator
+Lower Leg Actuator
+Foot Actuator
+Conversion Equipment
+Tracks
+-Empty-
+-Empty-
+-Empty-
+-Empty-
+-Empty-
+-Empty-
+`;
 
 describe('MTFParserService', () => {
   let service: MTFParserService;
@@ -14,10 +24,6 @@ describe('MTFParserService', () => {
   beforeEach(() => {
     service = new MTFParserService();
   });
-
-  // ============================================================================
-  // mapEngineType()
-  // ============================================================================
 
   describe('parseCriticalSlots()', () => {
     it('should parse Tripod mech configuration with center leg', () => {
@@ -61,7 +67,6 @@ Foot Actuator
       expect(result.unit?.configuration).toBe('Tripod');
       expect(result.unit?.criticalSlots.LEFT_LEG).toBeDefined();
       expect(result.unit?.criticalSlots.RIGHT_LEG).toBeDefined();
-      expect(result.unit?.criticalSlots.CENTER_LEG).toBeDefined();
       expect(result.unit?.criticalSlots.CENTER_LEG?.[0]).toBe('Hip');
       expect(result.unit?.criticalSlots.CENTER_LEG?.[1]).toBe(
         'Upper Leg Actuator',
@@ -108,61 +113,10 @@ techbase:Clan
 era:3136
 mass:35
 
-Front Left Leg:
-Hip
-Upper Leg Actuator
-Lower Leg Actuator
-Foot Actuator
-Conversion Equipment
-Tracks
--Empty-
--Empty-
--Empty-
--Empty-
--Empty-
--Empty-
-
-Front Right Leg:
-Hip
-Upper Leg Actuator
-Lower Leg Actuator
-Foot Actuator
-Conversion Equipment
-Tracks
--Empty-
--Empty-
--Empty-
--Empty-
--Empty-
--Empty-
-
-Rear Left Leg:
-Hip
-Upper Leg Actuator
-Lower Leg Actuator
-Foot Actuator
-Conversion Equipment
-Tracks
--Empty-
--Empty-
--Empty-
--Empty-
--Empty-
--Empty-
-
-Rear Right Leg:
-Hip
-Upper Leg Actuator
-Lower Leg Actuator
-Foot Actuator
-Conversion Equipment
-Tracks
--Empty-
--Empty-
--Empty-
--Empty-
--Empty-
--Empty-
+${quadVeeLeg('Front Left Leg')}
+${quadVeeLeg('Front Right Leg')}
+${quadVeeLeg('Rear Left Leg')}
+${quadVeeLeg('Rear Right Leg')}
 `;
 
       const result = service.parse(withRequiredMtfLines(mtf));
@@ -170,11 +124,9 @@ Tracks
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Arion');
       expect(result.unit?.configuration).toBe('QuadVee');
-      expect(result.unit?.criticalSlots.FRONT_LEFT_LEG).toBeDefined();
       expect(result.unit?.criticalSlots.FRONT_RIGHT_LEG).toBeDefined();
       expect(result.unit?.criticalSlots.REAR_LEFT_LEG).toBeDefined();
       expect(result.unit?.criticalSlots.REAR_RIGHT_LEG).toBeDefined();
-      // Check for QuadVee-specific equipment
       expect(result.unit?.criticalSlots.FRONT_LEFT_LEG?.[4]).toBe(
         'Conversion Equipment',
       );

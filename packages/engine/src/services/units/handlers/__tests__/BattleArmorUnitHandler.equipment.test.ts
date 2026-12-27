@@ -30,10 +30,6 @@ describe('BattleArmorUnitHandler', () => {
     handler = createBattleArmorHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('parse - armor', () => {
     it('should parse armor per trooper', () => {
       const doc = createMockBlkDocument({ armor: [10] });
@@ -162,60 +158,20 @@ describe('BattleArmorUnitHandler', () => {
   // ==========================================================================
 
   describe('parse - special features', () => {
-    it('should parse AP mount feature', () => {
+    it('should read each special feature from the document', () => {
       const doc = createBAWithSpecialEquipmentDocument();
       const result = handler.parse(doc);
 
       expect(result.success).toBe(true);
-      expect(result.data?.unit?.hasAPMount).toBe(true);
-    });
-
-    it('should parse modular mount feature', () => {
-      const doc = createBAWithSpecialEquipmentDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.hasModularMount).toBe(true);
-    });
-
-    it('should parse turret mount feature', () => {
-      const doc = createBAWithSpecialEquipmentDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.hasTurretMount).toBe(true);
-    });
-
-    it('should parse stealth system feature', () => {
-      const doc = createBAWithSpecialEquipmentDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.hasStealthSystem).toBe(true);
-    });
-
-    it('should parse mimetic armor feature as false', () => {
-      const doc = createBAWithSpecialEquipmentDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.hasMimeticArmor).toBe(false);
-    });
-
-    it('should parse fire resistant armor feature', () => {
-      const doc = createBAWithSpecialEquipmentDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.hasFireResistantArmor).toBe(true);
-    });
-
-    it('should parse mechanical jump boosters feature', () => {
-      const doc = createBAWithSpecialEquipmentDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.hasMechanicalJumpBoosters).toBe(true);
+      expect(result.data?.unit).toMatchObject({
+        hasAPMount: true,
+        hasModularMount: true,
+        hasTurretMount: true,
+        hasStealthSystem: true,
+        hasMimeticArmor: false,
+        hasFireResistantArmor: true,
+        hasMechanicalJumpBoosters: true,
+      });
     });
 
     it('should default special features to false', () => {
@@ -334,8 +290,4 @@ describe('BattleArmorUnitHandler', () => {
       expect(result.data?.unit?.weightPerTrooper).toBe(650);
     });
   });
-
-  // ==========================================================================
-  // Validation - Squad Size
-  // ==========================================================================
 });

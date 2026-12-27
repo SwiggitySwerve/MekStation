@@ -18,14 +18,10 @@ import {
   MovementType,
   type IGameEvent,
   type IGameSession,
-  type IGameUnit,
-  type IHex,
   type IHexCoordinate,
-  type IHexGrid,
   type IMovementCapability,
   type IMovementDeclaredPayload,
 } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
   advancePhase,
   createGameSession,
@@ -33,40 +29,9 @@ import {
 } from '@/utils/gameplay/gameSession';
 
 import { applyInteractiveSessionMovement } from '../InteractiveSession.actions';
+import { makeGrid, makeUnit } from './interactiveTerrainPsr.test-helpers';
 
 const ORIGIN = { q: 0, r: 0 };
-
-function makeGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -6; q <= 6; q++) {
-    for (let r = -6; r <= 6; r++) {
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: TerrainType.Clear,
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius: 6 }, hexes };
-}
-
-function makeUnit(
-  id: string,
-  side: GameSide,
-  overrides: Partial<IGameUnit> = {},
-): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
 
 /** m1 stands at the origin facing North, with Maneuvering Ace when asked. */
 function sessionAtMovement(abilities: readonly string[]): IGameSession {
@@ -179,7 +144,6 @@ describe('interactive and runner movement queue no sideslip or flanking PSR for 
       GameEventType.MovementDeclared,
       GameEventType.MovementLocked,
     ]);
-    expect(psrCodes(events)).toEqual([]);
 
     const runner = runnerMove(
       session,
@@ -210,7 +174,6 @@ describe('interactive and runner movement queue no sideslip or flanking PSR for 
       GameEventType.MovementDeclared,
       GameEventType.MovementLocked,
     ]);
-    expect(psrCodes(events)).toEqual([]);
 
     // Both paths charge the same lateral step even though only the runner
     // emits the decomposed steps in the declaration.

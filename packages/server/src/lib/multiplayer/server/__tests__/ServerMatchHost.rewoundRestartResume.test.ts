@@ -14,7 +14,6 @@
  */
 
 import Database from 'better-sqlite3';
-import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -40,12 +39,7 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { resetNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { SeededD6Roller } from '@/simulation/core';
-import {
-  GamePhase,
-  GameSide,
-  GameStatus,
-} from '@/types/gameplay/GameSessionInterfaces';
+import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
@@ -65,7 +59,15 @@ import {
   selectRecoveredMatchRollbackReader,
   ServerMatchHost,
 } from '../ServerMatchHost';
-import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
+import {
+  createHostedTurnDriver,
+  ScriptedServerDice,
+  expectServerRolls,
+  playLaserAttack,
+  scrub,
+  unstamped,
+} from './hostedRecoveryTurn.test-helpers';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 jest.mock('../history/gmRewindPoints', () => {
   const actual = jest.requireActual<typeof import('../history/gmRewindPoints')>(
@@ -75,7 +77,6 @@ jest.mock('../history/gmRewindPoints', () => {
 });
 
 const MATCH_ID = 'phase5-rewound-restart';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const AT = '2026-12-14T00:00:00.000Z';
 const ATTACKER = 'player-1-atlas-as7-d';
 const TARGET = 'opponent-1-marauder-mad-3r';
@@ -85,25 +86,6 @@ const RECORDED: RecordedHouseRules = {
   sourceRevision: 4,
   values: { rangedPenaltyPerWound: 0, hullDownCover: 'stack' },
 };
-
-/** Server dice: a fixed script indexed by draw, unrelated to any seed. */
-const SCRIPT = [3, 5, 2, 6, 1, 4, 6, 2, 5, 3, 4, 1, 6, 3, 2, 5, 1, 3, 2, 4];
-
-class ScriptedServerDice {
-  draws = 0;
-  next = (): number => {
-    const index = this.draws;
-    this.draws += 1;
-    return SCRIPT[index % SCRIPT.length];
-  };
-  valuesFrom(start: number, count: number): number[] {
-    const saved = this.draws;
-    this.draws = start;
-    const out = Array.from({ length: count }, () => this.next());
-    this.draws = saved;
-    return out;
-  }
-}
 
 function hostedMeta(): IMatchMeta {
   return {
@@ -136,30 +118,6 @@ function hostedMeta(): IMatchMeta {
 
 /** Real seat owners: `host` holds the Player side, `guest` the Opponent. */
 const turns = createHostedTurnDriver(MATCH_ID);
-
-/** Deep copy minus what a wall clock or a random UUID writes. */
-function scrub<T>(value: T): unknown {
-  return JSON.parse(
-    JSON.stringify(value, (key, field: unknown) =>
-      key === 'timestamp' ||
-      (key === 'id' && typeof field === 'string' && UUID.test(field))
-        ? undefined
-        : field,
-    ),
-  ) as unknown;
-}
-
-/** Stored and broadcast copies carry roll and intent stamps; a fold does not. */
-function unstamped(events: readonly IGameEvent[]): unknown[] {
-  return events.map((event) => {
-    const {
-      rolls: _rolls,
-      intentId: _intentId,
-      ...payload
-    } = event.payload as unknown as Record<string, unknown>;
-    return scrub({ ...event, payload });
-  });
-}
 
 interface IOutcome {
   readonly config: IGameSession['config'];
@@ -224,18 +182,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     jest
       .spyOn(CryptoDiceRoller.prototype, 'd6')
       .mockImplementation(() => dice.next());
-    global.fetch = (async (input) => {
-      const url = new URL(String(input), 'http://localhost');
-      const body = readFileSync(
-        path.join(process.cwd(), 'public', decodeURIComponent(url.pathname)),
-        'utf8',
-      );
-      return {
-        ok: true,
-        status: 200,
-        json: async () => JSON.parse(body) as unknown,
-      } as Response;
-    }) as typeof fetch;
+    global.fetch = strictCatalogFetch();
   });
 
   afterEach(async () => {
@@ -280,37 +227,13 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     await turns.step(host, tag);
   }
 
-  /** The next action: a declared attack and its resolution, with dice. */
-  async function nextAction(host: ServerMatchHost): Promise<IOutcome> {
-    const drawsBefore = dice.draws;
-    const head = host.getSessionForTests().events.length;
-    const headSequence = host.getSessionForTests().events.at(-1)!.sequence;
-    const weaponIds = (
-      host as unknown as { readonly session: InteractiveSession }
-    ).session
-      .getUnitWeapons(ATTACKER)
-      .filter((weapon) => /laser/i.test(weapon.name))
-      .slice(0, 2)
-      .map((weapon) => weapon.id);
-    expect(weaponIds).toHaveLength(2);
-    // The attacker shoots first; its seat orders the fire.
-    expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(ATTACKER);
-    await turns.submit(host, {
-      intentId: 'next-attack',
-      playerId: turns.seatOf(GameSide.Player),
-      intent: {
-        kind: 'Attack',
-        attackerId: ATTACKER,
-        targetId: TARGET,
-        weaponIds,
-      },
-    });
-    // The target holds its fire, and the phase close resolves the attack.
-    expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(TARGET);
-    await turns.finishPhase(host, 'next');
-    const session = host.getSessionForTests();
-    expect(session.currentState.phase).not.toBe(GamePhase.WeaponAttack);
-    expect(session.currentState.status).not.toBe(GameStatus.Completed);
+  /** What an action that began at `head` left behind. */
+  async function outcomeOf(
+    session: IGameSession,
+    head: number,
+    headSequence: number,
+    drawsBefore: number,
+  ): Promise<IOutcome> {
     return {
       config: session.config,
       currentState: scrub(session.currentState),
@@ -322,6 +245,15 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
       drawsBefore,
       drawsAfter: dice.draws,
     };
+  }
+
+  /** The next action: a declared attack and its resolution, with dice. */
+  async function nextAction(host: ServerMatchHost): Promise<IOutcome> {
+    const drawsBefore = dice.draws;
+    const head = host.getSessionForTests().events.length;
+    const headSequence = host.getSessionForTests().events.at(-1)!.sequence;
+    const session = await playLaserAttack(turns, host, ATTACKER, TARGET);
+    return outcomeOf(session, head, headSequence, drawsBefore);
   }
 
   /** The action after: phases until turn 2 movement, rolling initiative. */
@@ -342,17 +274,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     const session = host.getSessionForTests();
     expect(session.currentState.turn).toBe(turn);
     expect(session.currentState.phase).toBe(GamePhase.Movement);
-    return {
-      config: session.config,
-      currentState: scrub(session.currentState),
-      nextEvents: unstamped(session.events.slice(head)),
-      allEvents: unstamped(session.events),
-      nextStored: scrub(
-        await store.getEvents(MATCH_ID, headSequence + 1),
-      ) as unknown[],
-      drawsBefore,
-      drawsAfter: dice.draws,
-    };
+    return outcomeOf(session, head, headSequence, drawsBefore);
   }
 
   /** Uninterrupted play: the reference every resumed run must equal. */
@@ -372,24 +294,14 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     };
   }
 
-  /** The rolls drawn were the server script's, not the public seed's. */
-  function expectServerRolls(outcome: IOutcome): void {
-    const consumed = outcome.drawsAfter - outcome.drawsBefore;
-    expect(consumed).toBeGreaterThan(0);
-    const scripted = dice.valuesFrom(outcome.drawsBefore, consumed);
-    const publicStream = new SeededD6Roller(outcome.config.seed!);
-    expect(scripted).not.toEqual(
-      Array.from({ length: consumed }, () => publicStream.rollD6()),
-    );
-    const stamped = (
-      outcome.nextStored as { payload?: { rolls?: unknown } }[]
-    ).flatMap((event) =>
-      Array.isArray(event.payload?.rolls)
-        ? (event.payload!.rolls as number[])
-        : [],
-    );
-    expect(stamped.length).toBeGreaterThan(0);
-    expect(scripted.slice(0, stamped.length)).toEqual(stamped);
+  /** A resumed action equals uninterrupted play, with the server's dice. */
+  function expectUninterrupted(resumed: IOutcome, baseline: IOutcome): void {
+    expect(resumed.config).toEqual(baseline.config);
+    expect(resumed.currentState).toEqual(baseline.currentState);
+    expect(resumed.nextEvents).toEqual(baseline.nextEvents);
+    expect(resumed.allEvents).toEqual(baseline.allEvents);
+    expect(resumed.nextStored).toEqual(baseline.nextStored);
+    expectServerRolls(dice, resumed);
   }
 
   /**
@@ -553,12 +465,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     // Same server callback values from the same point as uninterrupted play.
     dice.draws = rewound.drawsAtTarget;
     const resumed = await nextAction(restarted);
-    expect(resumed.config).toEqual(baseline.next.config);
-    expect(resumed.currentState).toEqual(baseline.next.currentState);
-    expect(resumed.nextEvents).toEqual(baseline.next.nextEvents);
-    expect(resumed.allEvents).toEqual(baseline.next.allEvents);
-    expect(resumed.nextStored).toEqual(baseline.next.nextStored);
-    expectServerRolls(resumed);
+    expectUninterrupted(resumed, baseline.next);
   }, 120000);
 
   // Going back to an older build: one that opens this match file knows its
@@ -614,12 +521,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     );
     expect((await selectionOf(restarted)).kind).toBe('journal-compatible');
     const followed = await followUpAction(restarted);
-    expect(followed.config).toEqual(baseline.followUp.config);
-    expect(followed.currentState).toEqual(baseline.followUp.currentState);
-    expect(followed.nextEvents).toEqual(baseline.followUp.nextEvents);
-    expect(followed.allEvents).toEqual(baseline.followUp.allEvents);
-    expect(followed.nextStored).toEqual(baseline.followUp.nextStored);
-    expectServerRolls(followed);
+    expectUninterrupted(followed, baseline.followUp);
   }, 120000);
 
   it('keeps a cut inside a command batch blocked: no post-state digest names that head', async () => {
@@ -692,14 +594,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
       name: 'the first supersession recorded against another live-path branch',
       reason: "was not created on 'root'",
       tamper: () => {
-        const db = getSQLiteService().getDatabase();
-        for (const { name } of db
-          .prepare(
-            `SELECT name FROM sqlite_master
-              WHERE type = 'trigger' AND tbl_name = 'event_history_supersessions'`,
-          )
-          .all() as { name: string }[])
-          db.exec(`DROP TRIGGER "${name}"`);
+        const db = unguardedJournal();
         // This stream never held a `root` branch row; the tamper drops the key.
         db.pragma('foreign_keys = OFF');
         const moved = db
@@ -718,9 +613,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
       name: 'a match log row changed after the cut',
       reason: 'the match log is not the effective path',
       tamper: (fresh: DurableMatchStore) => {
-        const db = (
-          fresh as unknown as { readonly db: import('better-sqlite3').Database }
-        ).db;
+        const db = fresh.getDatabase();
         const changed = db
           .prepare(
             `UPDATE mp_match_events
@@ -740,14 +633,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
       name: 'the supersession that explains the generation removed',
       reason: "the supersessions end at 'none' generation 1",
       tamper: () => {
-        const db = getSQLiteService().getDatabase();
-        for (const { name } of db
-          .prepare(
-            `SELECT name FROM sqlite_master
-              WHERE type = 'trigger' AND tbl_name = 'event_history_supersessions'`,
-          )
-          .all() as { name: string }[])
-          db.exec(`DROP TRIGGER "${name}"`);
+        const db = unguardedJournal();
         const removed = db
           .prepare(
             `DELETE FROM event_history_supersessions
@@ -761,14 +647,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
       name: 'a supersession that skips the first generation',
       reason: 'supersession 2->3 does not follow generation 1',
       tamper: () => {
-        const db = getSQLiteService().getDatabase();
-        for (const { name } of db
-          .prepare(
-            `SELECT name FROM sqlite_master
-              WHERE type = 'trigger' AND tbl_name = 'event_history_supersessions'`,
-          )
-          .all() as { name: string }[])
-          db.exec(`DROP TRIGGER "${name}"`);
+        const db = unguardedJournal();
         const moved = db
           .prepare(
             `UPDATE event_history_supersessions
@@ -912,12 +791,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
     // Same server callback values from the same point as uninterrupted play.
     dice.draws = twice.drawsAtSecond;
     const resumed = await followUpAction(restarted);
-    expect(resumed.config).toEqual(baseline.followUp.config);
-    expect(resumed.currentState).toEqual(baseline.followUp.currentState);
-    expect(resumed.nextEvents).toEqual(baseline.followUp.nextEvents);
-    expect(resumed.allEvents).toEqual(baseline.followUp.allEvents);
-    expect(resumed.nextStored).toEqual(baseline.followUp.nextStored);
-    expectServerRolls(resumed);
+    expectUninterrupted(resumed, baseline.followUp);
   }, 180000);
 
   it('resumes the second of two boundary rewinds played on its branch, restarted, as uninterrupted play', async () => {
@@ -942,12 +816,7 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
       head: { branchId: twice.second.branchId, effectiveGeneration: 3 },
     });
     const third = await advanceToMovement(restarted, 3, 'third');
-    expect(third.config).toEqual(baseline.third.config);
-    expect(third.currentState).toEqual(baseline.third.currentState);
-    expect(third.nextEvents).toEqual(baseline.third.nextEvents);
-    expect(third.allEvents).toEqual(baseline.third.allEvents);
-    expect(third.nextStored).toEqual(baseline.third.nextStored);
-    expectServerRolls(third);
+    expectUninterrupted(third, baseline.third);
   }, 180000);
 
   /** The supersession table refuses edits; a tampered copy drops the guard. */

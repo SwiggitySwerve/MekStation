@@ -14,8 +14,8 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
 import { processHealing } from '../../healingProcessing';
+import { injury, MONDAY, patient, person } from './medicalPeople.test-helpers';
 
-const MONDAY = new Date('3025-01-03T00:00:00Z');
 const TUESDAY = new Date('3025-01-04T00:00:00Z');
 
 const die = (face: number) => (face - 0.5) / 6;
@@ -25,55 +25,6 @@ const percent = (roll: number) => (roll + 0.5) / 100;
 /** The one in twenty of Expert Holistic Care, and the other nineteen. */
 const lucky = 0.01;
 const plain = 0.5;
-
-function person(
-  pilotId: string,
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId,
-    pilotName: pilotId,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    hireDate: MONDAY,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    ...overrides,
-  };
-}
-
-const injury = (
-  id: string,
-  daysToHeal: number,
-  extra: Partial<IInjury> = {},
-): IInjury => ({
-  id,
-  type: 'Left Elbow Fracture (Compound)',
-  location: 'Left Elbow',
-  severity: 1,
-  daysToHeal,
-  originalDays: 21,
-  permanent: false,
-  acquired: MONDAY,
-  ...extra,
-});
-
-const patient = (
-  injuries: IInjury[],
-  overrides: Partial<ICampaignRosterEntry> = {},
-) =>
-  person('ann', {
-    status: CampaignPilotStatus.Wounded,
-    wounds: injuries.length,
-    recoveryTime: Math.max(...injuries.map((one) => one.daysToHeal)),
-    injuries,
-    ...overrides,
-  });
 
 /** A Veteran doctor: Surgery 11 less level 4, so 7. */
 const doctor = (overrides: Partial<ICampaignRosterEntry> = {}) =>

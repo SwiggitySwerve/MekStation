@@ -8,97 +8,23 @@ import {
 } from '@testing-library/react';
 import { useState } from 'react';
 
-import { UnitFolderBar } from '@/components/units/folders/UnitFolderBar';
+import { FolderBar } from '@/components/units/folders/UnitFolderBar';
 
-interface FakeFolder {
-  id: string;
-  name: string;
-  parentId: string | null;
-  items: Array<{ itemId: string; itemType: string }>;
-}
+import { fakeFolder, fakeFolderServer } from './folderServer.test-helpers';
 
-function folder(
+/** A fake folder holding the given saved designs. */
+const folder = (
   id: string,
   name: string,
   unitIds: string[] = [],
   parentId: string | null = null,
-): FakeFolder {
-  const items = unitIds.map((itemId) => ({ itemId, itemType: 'unit' }));
-  return { id, name, parentId, items };
-}
-
-/** An in-memory stand-in for the vault folder routes. */
-function fakeServer(initial: FakeFolder[]) {
-  const server = {
-    folders: initial,
-    requests: [] as string[],
-    /** Ids the bulk add route reports as failed. */
-    refused: new Set<string>(),
-    down: false,
-    running: 0,
-    mostAtOnce: 0,
-  };
-  const reply = (body: unknown, status = 200) =>
-    ({
-      ok: status < 400,
-      status,
-      json: async () => body,
-    }) as Response;
-
-  global.fetch = jest.fn(
-    async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      const method = init?.method ?? 'GET';
-      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-      server.requests.push(`${method} ${url}`);
-      if (server.down) return reply({ error: 'Database is closed.' }, 500);
-
-      const match = /^\/api\/vault\/folders(?:\/([^/]+))?(\/items)?$/.exec(url);
-      if (!match) return reply({ error: 'Unknown route' }, 404);
-      const [, id, items] = match;
-
-      if (!id) {
-        if (method === 'GET') return reply({ folders: server.folders });
-        const created = folder(
-          `folder-${server.folders.length + 10}`,
-          body.name,
-        );
-        server.folders.push(created);
-        return reply({ folder: created }, 201);
-      }
-      const target = server.folders.find((candidate) => candidate.id === id);
-      if (!target) return reply({ error: 'Folder not found' }, 404);
-
-      if (!items) {
-        if (method === 'PATCH') target.name = body.name;
-        if (method === 'DELETE')
-          server.folders = server.folders.filter((other) => other !== target);
-        return reply({ success: true });
-      }
-      if (method === 'GET') {
-        server.running += 1;
-        server.mostAtOnce = Math.max(server.mostAtOnce, server.running);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        server.running -= 1;
-        return reply({ items: target.items });
-      }
-      if (method === 'POST') {
-        const accepted = (body.items as FakeFolder['items']).filter(
-          (item) => !server.refused.has(item.itemId),
-        );
-        target.items.push(...accepted);
-        return reply({
-          success: true,
-          added: accepted.length,
-          failed: body.items.length - accepted.length,
-        });
-      }
-      target.items = target.items.filter((item) => item.itemId !== body.itemId);
-      return reply({ success: true });
-    },
-  ) as typeof fetch;
-  return server;
-}
+) =>
+  fakeFolder(
+    id,
+    name,
+    unitIds.map((unitId) => ['unit', unitId] as const),
+    parentId,
+  );
 
 const DESIGNS = ['atlas', 'locust', 'hunchback'];
 
@@ -108,8 +34,9 @@ function Page({ onFilter }: { onFilter?: () => void }) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   return (
     <>
-      <UnitFolderBar
-        unitIds={[...DESIGNS]}
+      <FolderBar
+        kind="unit"
+        itemIds={[...DESIGNS]}
         selectedIds={new Set(ticked)}
         onFilterChange={(ids) => {
           onFilter?.();
@@ -161,7 +88,7 @@ async function open(page = <Page />) {
   await screen.findByRole('button', { name: 'New Folder' });
 }
 
-const posts = (server: ReturnType<typeof fakeServer>) =>
+const posts = (server: ReturnType<typeof fakeFolderServer>) =>
   server.requests.filter((request) => request.startsWith('POST'));
 
 describe('UnitFolderBar', () => {
@@ -173,7 +100,10 @@ describe('UnitFolderBar', () => {
   it('counts only designs that still exist, those in folders inside included', async () => {
     const lance = folder('folder-1', 'Lance', ['atlas', 'deleted-design']);
     lance.items.push({ itemId: 'locust', itemType: 'pilot' });
-    fakeServer([lance, folder('folder-2', 'Scouts', ['locust'], 'folder-1')]);
+    fakeFolderServer([
+      lance,
+      folder('folder-2', 'Scouts', ['locust'], 'folder-1'),
+    ]);
 
     await open();
 
@@ -185,7 +115,7 @@ describe('UnitFolderBar', () => {
   });
 
   it('lists the chosen folder, the unfiled designs, or all of them', async () => {
-    fakeServer([folder('folder-1', 'Lance', ['atlas'])]);
+    fakeFolderServer([folder('folder-1', 'Lance', ['atlas'])]);
     const onFilter = jest.fn();
     await open(<Page onFilter={onFilter} />);
 
@@ -205,7 +135,7 @@ describe('UnitFolderBar', () => {
   });
 
   it('asks for no more than four folders at a time', async () => {
-    const server = fakeServer(
+    const server = fakeFolderServer(
       Array.from({ length: 9 }, (_, index) =>
         folder(`folder-${index}`, `Lance ${index}`),
       ),
@@ -217,7 +147,7 @@ describe('UnitFolderBar', () => {
   });
 
   it('creates a folder and refuses a blank or repeated name', async () => {
-    const server = fakeServer([folder('folder-1', 'Lance')]);
+    const server = fakeFolderServer([folder('folder-1', 'Lance')]);
     await open();
 
     press('New Folder');
@@ -246,7 +176,7 @@ describe('UnitFolderBar', () => {
   });
 
   it('renames the open folder but not to the name of another', async () => {
-    const server = fakeServer([
+    const server = fakeFolderServer([
       folder('folder-1', 'Lance'),
       folder('folder-2', 'Scouts'),
     ]);
@@ -267,7 +197,7 @@ describe('UnitFolderBar', () => {
   });
 
   it('adds the ticked designs and says how many could not be added', async () => {
-    const server = fakeServer([folder('folder-1', 'Lance', ['atlas'])]);
+    const server = fakeFolderServer([folder('folder-1', 'Lance', ['atlas'])]);
     server.refused.add('hunchback');
     await open();
     DESIGNS.forEach(tick);
@@ -282,7 +212,7 @@ describe('UnitFolderBar', () => {
   });
 
   it('drops a removed design from the open folder at once', async () => {
-    const server = fakeServer([
+    const server = fakeFolderServer([
       folder('folder-1', 'Lance', ['atlas', 'locust']),
     ]);
     await open();
@@ -304,7 +234,7 @@ describe('UnitFolderBar', () => {
   });
 
   it('deletes a folder only after asking, and keeps its designs', async () => {
-    const server = fakeServer([folder('folder-1', 'Lance', ['atlas'])]);
+    const server = fakeFolderServer([folder('folder-1', 'Lance', ['atlas'])]);
     await open();
     press('Lance 1');
 
@@ -327,7 +257,7 @@ describe('UnitFolderBar', () => {
   });
 
   it('keeps the designs listed when folders fail to load, and retries', async () => {
-    const server = fakeServer([folder('folder-1', 'Lance', ['atlas'])]);
+    const server = fakeFolderServer([folder('folder-1', 'Lance', ['atlas'])]);
     server.down = true;
     render(<Page />);
 
@@ -349,7 +279,7 @@ describe('UnitFolderBar', () => {
   });
 
   it('returns to all designs when the folders cannot be reloaded', async () => {
-    const server = fakeServer([
+    const server = fakeFolderServer([
       folder('folder-1', 'Lance', ['atlas', 'locust']),
     ]);
     await open();

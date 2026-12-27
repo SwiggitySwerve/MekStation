@@ -3,7 +3,6 @@ import {
   type IMechPart,
 } from '../../../tabletop/mechKitParts';
 import { workshopRoster } from '../../catalog';
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { section as spans, top } from '../geometry.test-helpers';
 import { griffinStudy } from '../griffin';
 import { wolverineStudy } from '../wolverine';

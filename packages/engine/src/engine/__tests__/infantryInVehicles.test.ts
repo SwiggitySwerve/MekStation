@@ -1,13 +1,18 @@
 /** Platoons and squads get on and off vehicles (MegaMek 48fcb2f64). */
-import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
+import type {
+  IGameSession,
+  IHexCoordinate,
+  IUnitGameState,
+} from '@/types/gameplay';
 import type { ICargoOrder } from '@/types/gameplay/CargoOrder';
 
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { getPhaseActivationOrder } from '@/utils/gameplay/gameSessionActivation';
-import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import {
   catalogBattle,
+  changeUnit,
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
@@ -142,50 +147,34 @@ it('refuses a vehicle without room and an enemy platoon', () => {
 });
 
 it('lets nobody off into water a platoon on foot cannot stand in', () => {
-  const at = state(apcAndPlatoon()).units.friend.position;
-  const hill = { q: at.q, r: at.r };
   const battle = loaded();
   toMovement(battle);
-  const context = battle.session as unknown as {
-    grid: { hexes: Map<string, { terrain: string }> };
-  };
-  const key = `${hill.q},${hill.r}`;
-  const hex = context.grid.hexes.get(key);
+  const { hexes } = battle.session.getGrid();
+  const key = coordToKey(state(battle).units.attacker.position);
+  const hex = hexes.get(key);
   if (!hex) throw new Error('No hex');
-  context.grid.hexes.set(key, { ...hex, terrain: 'water' });
+  hexes.set(key, { ...hex, terrain: 'water' });
   expect(refusal(move(battle, UNLOAD))).toEqual([
     'That unit cannot stand in this hex',
   ]);
   expect(state(battle).passengers?.friend).toBeDefined();
 });
 
-/** Changes a unit where it stands, as a hit or a loss would have. */
-function change(battle: ICatalogBattle, id: string, to: object): void {
-  const held = battle.session as unknown as { session: IGameSession };
-  const { currentState } = held.session;
-  const unit = currentState.units[id];
-  const units = { ...currentState.units, [id]: { ...unit, ...to } };
-  const changed = { ...currentState, units };
-  stampFoldRevision(changed, held.session.events);
-  held.session = { ...held.session, currentState: changed };
-}
-
 it('lets the platoon off a vehicle that cannot drive, and takes none aboard', () => {
   const battle = loaded();
   toMovement(battle);
-  const immobilized = () => {
-    const { combatState } = state(battle).units.attacker;
+  const immobilized = ({ combatState }: IUnitGameState) => {
     if (combatState?.kind !== 'vehicle') throw new Error('Not a vehicle');
     const motive = { ...combatState.state.motive, immobilized: true };
     return {
       combatState: { ...combatState, state: { ...combatState.state, motive } },
     };
   };
-  change(battle, 'attacker', immobilized());
+  changeUnit(battle.session, 'attacker', immobilized);
   expect(refusal(move(battle, UNLOAD))).toEqual([]);
   expect(state(battle).units.friend).toBeDefined();
   toMovement(battle);
-  change(battle, 'attacker', immobilized());
+  changeUnit(battle.session, 'attacker', immobilized);
   expect(refusal(move(battle, LOAD))).toEqual([
     'Loading takes 1 MP more than the drive leaves',
   ]);
@@ -209,12 +198,13 @@ it('takes no more than its tons of living troopers', () => {
   const platoon = state(battle).units.friend;
   if (platoon.combatState?.kind !== 'platoon') throw new Error('No platoon');
   const survivingTroopers = platoon.combatState.state.survivingTroopers - 10;
-  change(battle, 'friend', {
+  const { combatState } = platoon;
+  changeUnit(battle.session, 'friend', () => ({
     combatState: {
-      ...platoon.combatState,
-      state: { ...platoon.combatState.state, survivingTroopers },
+      ...combatState,
+      state: { ...combatState.state, survivingTroopers },
     },
-  });
+  }));
   move(battle, LOAD, position);
   expect(state(battle).passengers?.friend.space).toBe(
     Math.ceil(survivingTroopers * 0.1 * 2) / 2,

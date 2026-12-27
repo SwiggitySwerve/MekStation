@@ -9,42 +9,20 @@ import {
   type FallDirection,
 } from '../fallMechanics';
 import { splitPhysicalDamageIntoClusters } from '../physicalAttacks/physicalHitTable';
-
-function makeDiceSequence(values: number[]) {
-  let i = 0;
-  return () => values[i++ % values.length];
-}
+import { makeDiceSequence } from './cyclicDice.test-helpers';
 
 describe('Fall Mechanics', () => {
   describe('calculateFallDamage', () => {
-    it('should calculate 80-ton mech fall from standing (height 0)', () => {
-      // round(80/10) * (0+1) = 8 * 1 = 8
-      expect(calculateFallDamage(80, 0)).toBe(8);
-    });
-
-    it('should calculate 60-ton mech fall from elevation 2', () => {
-      // round(60/10) * (2+1) = 6 * 3 = 18
-      expect(calculateFallDamage(60, 2)).toBe(18);
-    });
-
-    it('should calculate 20-ton mech fall from standing', () => {
-      // round(20/10) * (0+1) = 2 * 1 = 2
-      expect(calculateFallDamage(20, 0)).toBe(2);
-    });
-
-    it('should calculate 100-ton mech fall from elevation 3', () => {
-      // round(100/10) * (3+1) = 10 * 4 = 40
-      expect(calculateFallDamage(100, 3)).toBe(40);
-    });
-
-    it('should handle 75 tons, which rounds up', () => {
-      // round(75/10) * (0+1) = 8 * 1 = 8
-      expect(calculateFallDamage(75, 0)).toBe(8);
-    });
-
-    it('should handle 25-ton mech', () => {
-      // round(25/10) * (0+1) = 3 * 1 = 3
-      expect(calculateFallDamage(25, 0)).toBe(3);
+    // round(tonnage / 10) * (height + 1)
+    it.each([
+      ['should calculate 80-ton mech fall from standing (height 0)', 80, 0, 8],
+      ['should calculate 60-ton mech fall from elevation 2', 60, 2, 18],
+      ['should calculate 20-ton mech fall from standing', 20, 0, 2],
+      ['should calculate 100-ton mech fall from elevation 3', 100, 3, 40],
+      ['should handle 75 tons, which rounds up', 75, 0, 8],
+      ['should handle 25-ton mech', 25, 0, 3],
+    ])('%s', (_name, tonnage, height, damage) => {
+      expect(calculateFallDamage(tonnage, height)).toBe(damage);
     });
 
     it('should default to height 0 when not specified', () => {
@@ -53,37 +31,21 @@ describe('Fall Mechanics', () => {
   });
 
   describe('splitPhysicalDamageIntoClusters', () => {
-    it('should split 8 into [5, 3]', () => {
-      expect(splitPhysicalDamageIntoClusters(8)).toEqual([5, 3]);
-    });
-
-    it('should split 18 into [5, 5, 5, 3]', () => {
-      expect(splitPhysicalDamageIntoClusters(18)).toEqual([5, 5, 5, 3]);
-    });
-
-    it('should split 5 into [5]', () => {
-      expect(splitPhysicalDamageIntoClusters(5)).toEqual([5]);
-    });
-
-    it('should split 10 into [5, 5]', () => {
-      expect(splitPhysicalDamageIntoClusters(10)).toEqual([5, 5]);
-    });
-
-    it('should split 3 into [3]', () => {
-      expect(splitPhysicalDamageIntoClusters(3)).toEqual([3]);
-    });
-
-    it('should split 40 into eight 5-pt clusters', () => {
-      const clusters = splitPhysicalDamageIntoClusters(40);
-      expect(clusters).toEqual([5, 5, 5, 5, 5, 5, 5, 5]);
-    });
-
-    it('should handle 0 damage', () => {
-      expect(splitPhysicalDamageIntoClusters(0)).toEqual([]);
-    });
-
-    it('should handle 1 damage', () => {
-      expect(splitPhysicalDamageIntoClusters(1)).toEqual([1]);
+    it.each([
+      ['should split 8 into [5, 3]', 8, [5, 3]],
+      ['should split 18 into [5, 5, 5, 3]', 18, [5, 5, 5, 3]],
+      ['should split 5 into [5]', 5, [5]],
+      ['should split 10 into [5, 5]', 10, [5, 5]],
+      ['should split 3 into [3]', 3, [3]],
+      [
+        'should split 40 into eight 5-pt clusters',
+        40,
+        [5, 5, 5, 5, 5, 5, 5, 5],
+      ],
+      ['should handle 0 damage', 0, []],
+      ['should handle 1 damage', 1, [1]],
+    ])('%s', (_name, damage, clusters) => {
+      expect(splitPhysicalDamageIntoClusters(damage)).toEqual(clusters);
     });
   });
 

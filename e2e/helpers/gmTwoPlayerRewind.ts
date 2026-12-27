@@ -33,7 +33,7 @@ export const RESYNC_ACTION = 'resync-to-active-head';
 
 export type ISocketTap = ReturnType<typeof tapErrorFrames>;
 
-export type { IMatchToken } from './gmTwoPlayerMatchFlow';
+export { unitIdOnSide, type IMatchToken } from './gmTwoPlayerMatchFlow';
 
 /** The response fields asserted by requireRewindHead. */
 interface IRewindHead {
@@ -255,28 +255,6 @@ export async function previewThenCommit(
   };
 }
 
-/** WHAT: token id on an absolute side. WHY: host force is player, guest is opponent. */
-export async function unitIdOnSide(
-  page: Page,
-  side: 'player' | 'opponent',
-): Promise<string> {
-  const tokens = page.locator('[data-testid^="unit-token-"]');
-  await expect
-    .poll(() => tokens.count(), { timeout: 30_000 })
-    .toBeGreaterThan(0);
-  const total = await tokens.count();
-  for (let index = 0; index < total; index += 1) {
-    const token = tokens.nth(index);
-    const label = (await token.getAttribute('aria-label')) ?? '';
-    if (!label.includes(`side ${side}`)) continue;
-    const testId = (await token.getAttribute('data-testid')) ?? '';
-    if (testId.startsWith('unit-token-')) {
-      return testId.slice('unit-token-'.length);
-    }
-  }
-  throw new Error(`No rendered token on side ${side}`);
-}
-
 /** WHAT: hex and fog on one token. WHY: E2E-43 compares checkpoint, revealed, and restored projections. */
 export async function tokenProjection(
   page: Page,
@@ -367,7 +345,6 @@ export async function withRewindMatch(
   let identityIds: readonly string[] = [];
   try {
     const opened = await launchOneVersusOne({
-      browser,
       request,
       hostPage,
       guestPage,

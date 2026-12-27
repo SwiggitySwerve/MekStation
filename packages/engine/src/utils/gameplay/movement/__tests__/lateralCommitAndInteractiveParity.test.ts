@@ -388,7 +388,6 @@ describe('Finding 1: SimulationRunner hull-down / standing reserve parity for le
       mpCost: planned.validation.mpCost,
       heatGenerated: planned.validation.heatGenerated,
       path: planned.validation.path,
-      pathPlanned: true,
       turnRules: planned.turnRules,
       startsAfterStanding: planned.startsAfterStanding,
       hullDownExitAttempt: planned.hullDownExitAttempt,

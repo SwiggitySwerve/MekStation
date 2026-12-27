@@ -19,13 +19,9 @@ import { EQUIPMENT_UNIT_TYPE_RULES } from '../EquipmentUnitTypeRules';
 // Test Helpers
 // =============================================================================
 
-interface IEquipmentTestUnit extends IValidatableUnit {
-  heatSinkCount?: number;
-}
-
 function createTestUnit(
-  overrides: Partial<IEquipmentTestUnit> = {},
-): IEquipmentTestUnit {
+  overrides: Partial<IValidatableUnit> = {},
+): IValidatableUnit {
   return {
     id: 'test-unit-1',
     name: 'Test Unit',
@@ -41,14 +37,11 @@ function createTestUnit(
   };
 }
 
-function createTestContext(
-  unit: IValidatableUnit,
-  unitCategory: UnitCategory = UnitCategory.MECH,
-): IUnitValidationContext {
+function createTestContext(unit: IValidatableUnit): IUnitValidationContext {
   return {
     unit,
     unitType: unit.unitType,
-    unitCategory,
+    unitCategory: UnitCategory.MECH,
     techBase: unit.techBase,
     options: {},
     cache: new Map(),
@@ -85,7 +78,7 @@ describe('Equipment Unit Type Rules', () => {
             unitType,
             engineType,
             heatSinkCount,
-          } as Partial<IEquipmentTestUnit>),
+          }),
         );
         const warnings = [...EQUIPMENT_UNIT_TYPE_RULES, ...MECH_CATEGORY_RULES]
           .filter((rule) => rule.canValidate?.(context) ?? true)

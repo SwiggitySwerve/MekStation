@@ -1,7 +1,7 @@
+import { seededHit } from '@/engine/__tests__/seededHit.test-helpers';
 import {
   GameEventType,
   GameSide,
-  type IDamageAppliedPayload,
   type IGameConfig,
   type IGameEvent,
   type IGameSession,
@@ -51,22 +51,10 @@ export function buildCompletedSession(): IGameSession {
   return session;
 }
 
-// ===========================================================================
-// Kill Attribution (task 7.4)
-// ===========================================================================
-//
-// `derivePostBattleReport` credits a kill to the attacker stored in the
-// per-target `damageAttribution` map at the moment a `UnitDestroyed` event
-// fires. `deriveCombatOutcome` composes that report under `outcome.report`,
-// so kill attribution is observable transitively. These tests assert that
-// the count surfaces correctly through the outcome's composed report.
-// ===========================================================================
-
 /**
  * Inject an `AttackResolved` → `DamageApplied` → optional `UnitDestroyed`
- * event triple onto a session. Mirrors the helper from
- * `addVictoryAndPostBattleSummary.smoke.test.ts` so the kill-attribution
- * assertion exercises the same code path the engine uses in production.
+ * event triple onto a session, so the kill-attribution assertion exercises
+ * the same code path the engine uses in production.
  */
 export function injectKillEvents(
   session: IGameSession,
@@ -78,51 +66,13 @@ export function injectKillEvents(
   const baseSeq = session.events.length;
   const turn = session.currentState.turn;
   const phase = session.currentState.phase;
-
-  const resolvedEvent: IGameEvent = {
-    id: `seed-resolved-${baseSeq}`,
-    gameId: session.id,
-    sequence: baseSeq,
-    timestamp: new Date().toISOString(),
-    type: GameEventType.AttackResolved,
-    turn,
-    phase,
-    actorId: attackerId,
-    payload: {
-      attackerId,
-      targetId,
-      weaponId: 'ml-1',
-      roll: 10,
-      toHitNumber: 4,
-      hit: true,
-      location: 'center_torso',
-      damage,
-    },
-  };
-
-  const damageEvent: IGameEvent = {
-    id: `seed-damage-${baseSeq + 1}`,
-    gameId: session.id,
-    sequence: baseSeq + 1,
-    timestamp: new Date().toISOString(),
-    type: GameEventType.DamageApplied,
-    turn,
-    phase,
-    actorId: targetId,
-    payload: {
-      unitId: targetId,
-      location: 'center_torso',
-      damage,
+  const newEvents: IGameEvent[] = [
+    ...session.events,
+    ...seededHit(session, attackerId, targetId, damage, {
       armorRemaining: 0,
       structureRemaining: 0,
       locationDestroyed: destroyTarget,
-    } as IDamageAppliedPayload,
-  };
-
-  const newEvents: IGameEvent[] = [
-    ...session.events,
-    resolvedEvent,
-    damageEvent,
+    }),
   ];
 
   if (destroyTarget) {

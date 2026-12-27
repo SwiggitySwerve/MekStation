@@ -1,10 +1,3 @@
-/**
- * Tests for Critical Slots Rendering Utilities
- *
- * Tests the renderCriticalSlots function and internal helper functions
- * for rendering critical hit tables on record sheets.
- */
-
 import { ILocationCriticals, IRecordSheetCriticalSlot } from '@/types/printing';
 // Mock logger to capture warnings
 import { logger } from '@/utils/logger';

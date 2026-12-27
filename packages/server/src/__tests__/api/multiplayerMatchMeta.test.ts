@@ -3,32 +3,27 @@
  * real bearer verifier and durable seat shape, including the lobby-invitee
  * and spectator cases that must not unlock bootstrap/campaign secrets.
  */
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { generateKeyPairSync, sign } from 'node:crypto';
-
 import type {
   IMatchMeta,
   MatchStatus,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay';
-import type { IPlayerToken } from '@/types/multiplayer/Player';
 
-import { canonicalTokenPayload } from '@/lib/multiplayer/server/auth';
 import {
   _resetDefaultMatchStore,
   getDefaultMatchStore,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { occupySeat } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import inviteHandler from '@/pages/api/multiplayer/invites/[roomCode]';
 import lobbiesHandler from '@/pages/api/multiplayer/lobbies';
 import handler from '@/pages/api/multiplayer/matches/[id]';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import { identity } from './multiplayerIdentity.test-helpers';
+import { mockReqRes } from './nextApiMocks';
 
 jest.mock('@/lib/multiplayer/server/MatchHostRegistry', () => ({
   bootstrapMultiplayerServer: jest.fn().mockResolvedValue(undefined),
@@ -36,32 +31,6 @@ jest.mock('@/lib/multiplayer/server/MatchHostRegistry', () => ({
 
 const MATCH_ID = 'private-match';
 const CREATED_AT = new Date().toISOString();
-
-function identity() {
-  const keys = generateKeyPairSync('ed25519');
-  const publicKey = keys.publicKey.export({ format: 'jwk' });
-  const raw = Buffer.from(publicKey.x!, 'base64url');
-  const playerId = derivePlayerId(raw);
-  const payload = {
-    playerId,
-    issuedAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-  };
-  const token: IPlayerToken = {
-    ...payload,
-    publicKey: raw.toString('base64'),
-    signature: sign(
-      null,
-      Buffer.from(canonicalTokenPayload(payload)),
-      keys.privateKey,
-    ).toString('base64'),
-  };
-  return {
-    playerId,
-    ref: { playerId, displayName: playerId },
-    wire: encodeTokenForWire(token),
-  };
-}
 
 const host = identity();
 const player = identity();
@@ -71,23 +40,11 @@ function request(
   wire?: string,
   query: Record<string, string> = { id: MATCH_ID },
 ) {
-  const result = { statusCode: 0, body: undefined as unknown };
-  const req = {
+  return mockReqRes({
     method: 'GET',
     headers: wire ? { authorization: `Bearer ${wire}` } : {},
     query,
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(body: unknown) {
-      result.body = body;
-      return this;
-    },
-  } as unknown as NextApiResponse;
-  return { req, res, result };
+  });
 }
 
 async function seed(

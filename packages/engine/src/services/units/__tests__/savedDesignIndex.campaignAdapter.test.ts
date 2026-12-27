@@ -26,7 +26,6 @@ describe('validateSavedDesignIndex', () => {
       },
     ]);
     expect(result.options[0]).not.toHaveProperty('currentVersion');
-    expect(result.options[0]?.id).not.toContain('Warhammer');
     expect(result.rejected.map((entry) => entry.reason)).toEqual([
       'empty-id',
       'empty-name',

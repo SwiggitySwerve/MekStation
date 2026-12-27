@@ -5,6 +5,7 @@ import { renderEquipmentTable } from '../equipment';
 import {
   createEquipment,
   createMockSvgDocument,
+  equipmentTextContents,
 } from './equipment.test-helpers';
 
 describe('ammo rendering', () => {
@@ -19,15 +20,7 @@ describe('ammo rendering', () => {
 
     renderEquipmentTable(doc, [ammo]);
 
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
+    const textContents = equipmentTextContents(doc);
 
     // Should have '-' for ammo without count
     expect(textContents).toContain('-');
@@ -78,15 +71,7 @@ describe('name truncation', () => {
 
     renderEquipmentTable(doc, [weapon]);
 
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
+    const textContents = equipmentTextContents(doc);
 
     // Should be truncated to 14 chars + '..'
     const truncatedName = textContents.find((t) => t.endsWith('..'));
@@ -103,15 +88,7 @@ describe('name truncation', () => {
 
     renderEquipmentTable(doc, [weapon]);
 
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
+    const textContents = equipmentTextContents(doc);
 
     expect(textContents).toContain('1234567890123456');
   });
@@ -207,15 +184,7 @@ describe('multiple equipment types', () => {
 
     renderEquipmentTable(doc, equipment);
 
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
+    const textContents = equipmentTextContents(doc);
 
     expect(textContents).toContain('Medium Laser');
     expect(textContents).toContain('SRM 6');
@@ -286,15 +255,7 @@ describe('edge cases', () => {
 
     renderEquipmentTable(doc, [item]);
 
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
+    const textContents = equipmentTextContents(doc);
 
     // Should still render qty, name, and location
     expect(textContents).toContain('Mystery Item');

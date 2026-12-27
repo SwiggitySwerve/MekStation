@@ -35,29 +35,11 @@ import {
   issueTestGrant,
   mintGrantPrincipal,
   openCampaignDeliveryHarness,
+  RecordingSink,
+  framesOf,
 } from './grantProjectionHarness';
 
 const MATCH_ID = 'match-snapshot-channel';
-
-class RecordingSink {
-  readonly sent: IServerMessage[] = [];
-
-  /** Records outbound frames. */
-  public send = (message: IServerMessage): void => {
-    this.sent.push(message);
-  };
-}
-
-/** Frames of one kind from a recording sink. */
-function framesOf<K extends IServerMessage['kind']>(
-  sink: RecordingSink,
-  kind: K,
-): Extract<IServerMessage, { kind: K }>[] {
-  return sink.sent.filter(
-    (message): message is Extract<IServerMessage, { kind: K }> =>
-      message.kind === kind,
-  );
-}
 
 /**
  * Reads the authoritative ledger out of a snapshot wire payload.

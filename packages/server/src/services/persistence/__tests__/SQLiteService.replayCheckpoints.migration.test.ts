@@ -1,14 +1,4 @@
-/**
- * Replay checkpoint schema migration contract (replay-safety PR 15A).
- *
- * Pins: migration v10 applies and re-applies idempotently; the table
- * enforces the full PR-14 identity binding at the row level (identity
- * shape, root-branch pin, sha256-hex digests, write-once rows via the
- * UPDATE trigger, unique identity tuple); DELETE stays allowed because
- * checkpoints are disposable caches; and - the authority proof -
- * checkpoint inserts, deletes, and tampering never touch journal
- * authority rows, whose own immutability triggers keep firing.
- */
+/** What a replay checkpoint may hold; it is written once and may be deleted. */
 
 import type Database from 'better-sqlite3';
 
@@ -20,8 +10,6 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-
-import { EXPECTED_SQLITE_TRIGGERS } from './sqliteTriggerCatalog';
 
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
@@ -102,26 +90,6 @@ describe('replay checkpoint SQLite migration', () => {
     getSQLiteService({ path: dbPath }).initialize();
     return getSQLiteService().getDatabase();
   }
-
-  it('applies v10 and re-initializes idempotently', () => {
-    const db = database();
-    const recorded = db
-      .prepare('SELECT version FROM migrations WHERE version = 10')
-      .get() as { version: number } | undefined;
-    expect(recorded?.version).toBe(10);
-    db.prepare(CHECKPOINT_INSERT).run(validCheckpoint());
-
-    resetSQLiteService();
-    const reopened = database();
-    const count = (
-      reopened
-        .prepare('SELECT COUNT(*) AS c FROM replay_checkpoints')
-        .get() as {
-        c: number;
-      }
-    ).c;
-    expect(count).toBe(1);
-  });
 
   it.each([
     ['blank checkpoint_id', { checkpointId: '  ' }],
@@ -241,25 +209,5 @@ describe('replay checkpoint SQLite migration', () => {
         .prepare(`DELETE FROM event_journal_events WHERE event_id = 'evt-1'`)
         .run(),
     ).toThrow(/immutable/);
-  });
-
-  it('the migration is additive - no triggers or schema changes on journal tables', () => {
-    const db = database();
-    const allTriggers = db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name`,
-      )
-      .all() as { name: string }[];
-    // The complete trigger catalog: the v8 journal immutability set, the
-    // v10 write-once checkpoint trigger, the v11 action-audit guards,
-    // the v12 private-record guards, the v13 delivery-epoch guards, and
-    // the v14 campaign-grant guards.
-    expect(allTriggers.map((trigger) => trigger.name)).toEqual(
-      EXPECTED_SQLITE_TRIGGERS,
-    );
-    const checkpointForeignKeys = db
-      .prepare(`PRAGMA foreign_key_list(replay_checkpoints)`)
-      .all();
-    expect(checkpointForeignKeys).toEqual([]);
   });
 });

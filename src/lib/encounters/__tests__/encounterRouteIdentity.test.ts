@@ -114,22 +114,6 @@ describe('encounter route identity', () => {
       ),
     ).toBeNull();
   });
-
-  it('preserves campaign linkage in detail and force-selection links', () => {
-    const linkage = {
-      campaignId: 'campaign one',
-      missionId: 'mission/one',
-    };
-
-    expect(buildEncounterDetailHref('encounter/one', linkage)).toBe(
-      '/gameplay/encounters/encounter%2Fone?campaignId=campaign+one&missionId=mission%2Fone',
-    );
-    expect(
-      buildEncounterForceSelectionHref('encounter/one', 'opponent', linkage),
-    ).toBe(
-      '/gameplay/encounters/encounter%2Fone/select-force?campaignId=campaign+one&missionId=mission%2Fone&type=opponent',
-    );
-  });
 });
 
 describe('encounter page links', () => {
@@ -145,6 +129,9 @@ describe('encounter page links', () => {
     );
     expect(buildEncounterQuickSimHref('enc/1', linkage)).toBe(
       `/gameplay/encounters/enc%2F1/sim${query}`,
+    );
+    expect(buildEncounterForceSelectionHref('enc/1', 'opponent', linkage)).toBe(
+      `/gameplay/encounters/enc%2F1/select-force${query}&type=opponent`,
     );
   });
 

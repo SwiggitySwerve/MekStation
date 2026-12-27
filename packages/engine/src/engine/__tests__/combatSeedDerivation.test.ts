@@ -11,13 +11,9 @@
 import type { ILobbyState } from '@/types/gameplay/GameLobbyInterfaces';
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 
-jest.mock('../adapters/CompendiumAdapter', () => {
-  const mockAdaptUnit = jest.fn();
-  return {
-    adaptUnit: mockAdaptUnit,
-    __mockAdaptUnit: mockAdaptUnit,
-  };
-});
+jest.mock('../adapters/CompendiumAdapter', () => ({
+  adaptUnit: jest.fn(),
+}));
 
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
@@ -32,11 +28,9 @@ import {
 beforeAll(enableTestMode);
 afterAll(disableTestMode);
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const adapterModule = require('../adapters/CompendiumAdapter') as {
-  __mockAdaptUnit: jest.Mock;
-};
-const mockAdaptUnit = adapterModule.__mockAdaptUnit;
+const mockAdaptUnit = jest.requireMock<{ adaptUnit: jest.Mock }>(
+  '../adapters/CompendiumAdapter',
+).adaptUnit;
 
 const FIXTURE_ARMOR = { head: 9, center_torso: 47, center_torso_rear: 14 };
 const FIXTURE_STRUCTURE = { head: 3, center_torso: 31 };

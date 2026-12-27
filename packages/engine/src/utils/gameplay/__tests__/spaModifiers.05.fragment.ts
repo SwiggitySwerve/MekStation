@@ -5,31 +5,23 @@ import { MovementType, RangeBracket } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { calculateToHit } from '../toHit';
+import {
+  createTestAttackerState,
+  createTestTargetState,
+} from './toHit.test-helpers';
 
 describe('spaModifiers', () => {
   describe('calculateToHit SPA integration', () => {
-    const baseAttacker: IAttackerState = {
-      gunnery: 4,
-      movementType: MovementType.Stationary,
-      heat: 0,
-      damageModifiers: [],
-    };
-
-    const baseTarget: ITargetState = {
-      movementType: MovementType.Stationary,
-      hexesMoved: 0,
-      prone: false,
-      immobile: false,
-      partialCover: false,
-    };
+    const baseAttacker = createTestAttackerState();
+    const baseTarget = createTestTargetState();
 
     const integratedToHitSPACases: readonly {
       readonly id: string;
-      readonly modifierName?: string;
+      readonly modifierName: string;
       readonly attacker: IAttackerState;
-      readonly target: ITargetState;
-      readonly rangeBracket: RangeBracket;
-      readonly range: number;
+      readonly target?: ITargetState;
+      readonly rangeBracket?: RangeBracket;
+      readonly range?: number;
       readonly expectedFinalToHit: number;
     }[] = [
       {
@@ -41,9 +33,6 @@ describe('spaModifiers', () => {
           weaponType: 'Medium Laser',
           designatedWeaponType: 'Medium Laser',
         },
-        target: baseTarget,
-        rangeBracket: RangeBracket.Short,
-        range: 1,
         expectedFinalToHit: 2,
       },
       {
@@ -55,9 +44,6 @@ describe('spaModifiers', () => {
           weaponCategory: 'energy',
           designatedWeaponCategory: 'energy',
         },
-        target: baseTarget,
-        rangeBracket: RangeBracket.Short,
-        range: 1,
         expectedFinalToHit: 3,
       },
       {
@@ -69,9 +55,6 @@ describe('spaModifiers', () => {
           targetId: 'enemy-1',
           designatedTargetId: 'enemy-1',
         },
-        target: baseTarget,
-        rangeBracket: RangeBracket.Short,
-        range: 1,
         expectedFinalToHit: 3,
       },
       {
@@ -82,7 +65,6 @@ describe('spaModifiers', () => {
           abilities: ['range-master'],
           designatedRangeBracket: RangeBracket.Medium,
         },
-        target: baseTarget,
         rangeBracket: RangeBracket.Medium,
         range: 5,
         expectedFinalToHit: 4,
@@ -94,7 +76,6 @@ describe('spaModifiers', () => {
           ...baseAttacker,
           abilities: ['sniper'],
         },
-        target: baseTarget,
         rangeBracket: RangeBracket.Long,
         range: 9,
         expectedFinalToHit: 6,
@@ -107,9 +88,6 @@ describe('spaModifiers', () => {
           abilities: ['multi-tasker'],
           secondaryTarget: { isSecondary: true, inFrontArc: true },
         },
-        target: baseTarget,
-        rangeBracket: RangeBracket.Short,
-        range: 1,
         expectedFinalToHit: 4,
       },
       {
@@ -120,9 +98,6 @@ describe('spaModifiers', () => {
           abilities: ['hopping-jack'],
           movementType: MovementType.Jump,
         },
-        target: baseTarget,
-        rangeBracket: RangeBracket.Short,
-        range: 1,
         expectedFinalToHit: 6,
       },
       {
@@ -133,9 +108,6 @@ describe('spaModifiers', () => {
           abilities: ['jumping-jack'],
           movementType: MovementType.Jump,
         },
-        target: baseTarget,
-        rangeBracket: RangeBracket.Short,
-        range: 1,
         expectedFinalToHit: 5,
       },
       {
@@ -148,8 +120,6 @@ describe('spaModifiers', () => {
           movementType: MovementType.Walk,
           terrainFeatures: [{ type: TerrainType.LightWoods, level: 1 }],
         },
-        rangeBracket: RangeBracket.Short,
-        range: 1,
         expectedFinalToHit: 5,
       },
       {
@@ -162,8 +132,6 @@ describe('spaModifiers', () => {
           movementType: MovementType.Run,
           terrainFeatures: [{ type: TerrainType.Mud, level: 1 }],
         },
-        rangeBracket: RangeBracket.Short,
-        range: 1,
         expectedFinalToHit: 5,
       },
     ];
@@ -174,9 +142,9 @@ describe('spaModifiers', () => {
         id,
         modifierName,
         attacker,
-        target,
-        rangeBracket,
-        range,
+        target = baseTarget,
+        rangeBracket = RangeBracket.Short,
+        range = 1,
         expectedFinalToHit,
       }) => {
         expect(getSPADefinition(id)?.pipelines).toContain('to-hit');
@@ -184,29 +152,19 @@ describe('spaModifiers', () => {
         const result = calculateToHit(attacker, target, rangeBracket, range);
 
         expect(result.finalToHit).toBe(expectedFinalToHit);
-        if (modifierName) {
-          expect(result.modifiers.map((modifier) => modifier.name)).toContain(
-            modifierName,
-          );
-        }
+        expect(result.modifiers.map((modifier) => modifier.name)).toContain(
+          modifierName,
+        );
       },
     );
 
     it('does not apply pain resistance to reduce wound penalty', () => {
+      const stationary = createTestAttackerState();
+      const target = createTestTargetState();
       const attacker: IAttackerState = {
-        gunnery: 4,
-        movementType: MovementType.Stationary,
-        heat: 0,
-        damageModifiers: [],
+        ...stationary,
         abilities: ['pain-resistance'],
         pilotWounds: 2,
-      };
-      const target: ITargetState = {
-        movementType: MovementType.Stationary,
-        hexesMoved: 0,
-        prone: false,
-        immobile: false,
-        partialCover: false,
       };
       const result = calculateToHit(attacker, target, RangeBracket.Short, 1);
       // 4 (gunnery) + 2 wounds. Pain Resistance is consciousness/ammo-explosion only.
@@ -214,21 +172,13 @@ describe('spaModifiers', () => {
     });
 
     it('applies blood stalker +2 vs non-designated target', () => {
+      const stationary = createTestAttackerState();
+      const target = createTestTargetState();
       const attacker: IAttackerState = {
-        gunnery: 4,
-        movementType: MovementType.Stationary,
-        heat: 0,
-        damageModifiers: [],
+        ...stationary,
         abilities: ['blood-stalker'],
         targetId: 'enemy-2',
         designatedTargetId: 'enemy-1',
-      };
-      const target: ITargetState = {
-        movementType: MovementType.Stationary,
-        hexesMoved: 0,
-        prone: false,
-        immobile: false,
-        partialCover: false,
       };
       const result = calculateToHit(attacker, target, RangeBracket.Short, 1);
       expect(result.finalToHit).toBe(6); // 4 + 2

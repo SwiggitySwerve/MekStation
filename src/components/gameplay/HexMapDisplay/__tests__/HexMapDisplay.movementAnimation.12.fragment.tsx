@@ -7,21 +7,11 @@ const {
   fireEvent,
   render,
   screen,
-  useAnimationQueue,
+  resetAnimationQueueAroundEach,
 } = H;
 
 describe('HexMapDisplay tactical visual layers', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('renders impossible stand-up movement metadata without relying on color', () => {
     const reason = 'Cannot stand with a destroyed leg and both arms destroyed';
@@ -152,85 +142,51 @@ describe('HexMapDisplay tactical visual layers', () => {
     });
   });
 
-  it('renders naval motive movement badges with readable non-color labels', () => {
-    const { unmount } = render(
-      <HexMapDisplay
-        mapId="map-1"
-        radius={1}
-        tokens={[]}
-        selectedHex={null}
-        movementRange={[
-          {
-            hex: { q: 1, r: 0 },
-            mpCost: 1,
-            terrainCost: 0,
-            elevationDelta: 0,
-            elevationCost: 0,
-            heatGenerated: 0,
-            movementMode: 'naval',
-            reachable: true,
-            movementType: MovementType.Walk,
-          },
-        ]}
-      />,
-    );
+  it.each([
+    ['naval', 'naval', 'W/NAV 1MP', 'walk via naval reachable'],
+    ['UMU', 'umu', 'W/UMU 1MP', 'walk via UMU reachable'],
+  ] as const)(
+    'renders %s motive movement badges with readable non-color labels',
+    (_name, mode, badge, spoken) => {
+      const { unmount } = render(
+        <HexMapDisplay
+          mapId="map-1"
+          radius={1}
+          tokens={[]}
+          selectedHex={null}
+          movementRange={[
+            {
+              hex: { q: 1, r: 0 },
+              mpCost: 1,
+              terrainCost: 0,
+              elevationDelta: 0,
+              elevationCost: 0,
+              heatGenerated: 0,
+              movementMode: mode,
+              reachable: true,
+              movementType: MovementType.Walk,
+            },
+          ]}
+        />,
+      );
 
-    expect(screen.getByTestId('hex-movement-badge-1-0')).toHaveTextContent(
-      'W/NAV 1MP',
-    );
-    expect(screen.getByTestId('hex-movement-badge-1-0')).toHaveAttribute(
-      'data-movement-badge-mode',
-      'naval',
-    );
-    expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('walk via naval reachable'),
-    );
+      expect(screen.getByTestId('hex-movement-badge-1-0')).toHaveTextContent(
+        badge,
+      );
+      expect(screen.getByTestId('hex-movement-badge-1-0')).toHaveAttribute(
+        'data-movement-badge-mode',
+        mode,
+      );
+      expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
+        'aria-label',
+        expect.stringContaining(spoken),
+      );
 
-    act(() => {
-      unmount();
-    });
-  });
-
-  it('renders UMU motive movement badges with readable non-color labels', () => {
-    const { unmount } = render(
-      <HexMapDisplay
-        mapId="map-1"
-        radius={1}
-        tokens={[]}
-        selectedHex={null}
-        movementRange={[
-          {
-            hex: { q: 1, r: 0 },
-            mpCost: 1,
-            terrainCost: 0,
-            elevationDelta: 0,
-            elevationCost: 0,
-            heatGenerated: 0,
-            movementMode: 'umu',
-            reachable: true,
-            movementType: MovementType.Walk,
-          },
-        ]}
-      />,
-    );
-
-    expect(screen.getByTestId('hex-movement-badge-1-0')).toHaveTextContent(
-      'W/UMU 1MP',
-    );
-    expect(screen.getByTestId('hex-movement-badge-1-0')).toHaveAttribute(
-      'data-movement-badge-mode',
-      'umu',
-    );
-    expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('walk via UMU reachable'),
-    );
-
-    act(() => {
-      unmount();
-    });
-  });
+      act(() => {
+        unmount();
+      });
+    },
+  );
 
   it('renders an insufficient-MP badge for over-budget movement destinations', () => {
     const { unmount } = render(

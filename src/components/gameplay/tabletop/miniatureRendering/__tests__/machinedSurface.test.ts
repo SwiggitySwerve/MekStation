@@ -1,6 +1,5 @@
 /**
  * Machined fittings on the workshop's stock weapon solids.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

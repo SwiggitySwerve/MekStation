@@ -2,20 +2,15 @@
  * Deleting a force clears the encounters that name it, also when the force is
  * the first thing a freshly started server is asked about.
  */
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import { ForceType } from '@/types/force';
 
 let folder: string;
 
 beforeEach(() => {
-  folder = fs.mkdtempSync(path.join(os.tmpdir(), 'force-deletion-'));
-});
-
-afterEach(() => {
-  fs.rmSync(folder, { recursive: true, force: true });
+  folder = makeTempFolder('force-deletion-');
 });
 
 /** Runs `work` on the same database with every module loaded anew. */

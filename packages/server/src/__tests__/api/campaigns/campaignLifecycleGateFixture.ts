@@ -7,13 +7,17 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 
+import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
+import { canonicalGrantTokenPayload } from '@/lib/campaign/grants/campaignGrantToken';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { generateKeyPair, signData } from '@/services/vault/IdentityService';
 import { LIFECYCLE_RULES_REQUEST_HEADER } from '@/types/campaign/ContractLifecycleRules';
 
 import { disjointCampaign, envelopeOf } from './campaignJournalEffectsFixture';
+import { storedCampaign } from './campaignRouteFixture';
 
 /** A contract as it sits in a stored body (JSON round-tripped). */
 export function storedContract(
@@ -34,6 +38,23 @@ export function storedContract(
   return contract;
 }
 
+/** `record` with `contracts` appended to its missions. */
+function withContracts(
+  record: SerializedCampaign,
+  contracts: readonly Record<string, unknown>[],
+): unknown {
+  return {
+    ...record,
+    body: {
+      ...record.body,
+      missions: [
+        ...record.body.missions,
+        ...contracts.map((c) => [String(c.id), c]),
+      ],
+    },
+  };
+}
+
 /** A valid legacy envelope for `campaignId` with `contracts` spliced into its missions. */
 export function envelopeHolding(
   campaignId: string,
@@ -41,16 +62,7 @@ export function envelopeHolding(
   version = 1,
 ): SerializedCampaign {
   const base = envelopeOf(disjointCampaign(campaignId), version);
-  return {
-    ...base,
-    body: {
-      ...base.body,
-      missions: [
-        ...base.body.missions,
-        ...contracts.map((c) => [String(c.id), c] as const),
-      ],
-    },
-  } as unknown as SerializedCampaign;
+  return withContracts(base, contracts) as SerializedCampaign;
 }
 
 /** Writes `record` as the stored row, exactly as given. */
@@ -70,6 +82,38 @@ export function seedRow(record: SerializedCampaign): void {
       record.campaignId,
       JSON.stringify(record),
     );
+}
+
+/** Stores a campaign row with the given D2 authority. */
+export function storeCampaign(
+  campaignId: string,
+  authority: SerializedCampaign['authority'],
+): void {
+  seedRow(storedCampaign(campaignId, authority));
+}
+
+/** The share token a holder presents for `grant`, signed with `keys`. */
+export async function signedGrantToken(
+  grant: ICampaignGrant,
+  keys: Awaited<ReturnType<typeof generateKeyPair>>,
+) {
+  const fields = {
+    grantId: grant.grantId,
+    campaignId: grant.campaignId,
+    participantId: grant.participantId,
+    scopes: grant.scopes,
+    issuedAt: grant.issuedAt,
+    expiresAt: grant.expiresAt,
+  };
+  const signature = await signData(
+    new TextEncoder().encode(canonicalGrantTokenPayload(fields)),
+    keys.privateKey,
+  );
+  return {
+    ...fields,
+    publicKey: Buffer.from(keys.publicKey).toString('base64'),
+    signature: Buffer.from(signature).toString('base64'),
+  };
 }
 
 /** The stored row's version and payload text, or null when absent. */
@@ -93,16 +137,7 @@ export function injectContractsIntoStoredRow(
   const row = rowBytes(campaignId);
   if (row === null) throw new Error(`no row ${campaignId}`);
   const record = JSON.parse(row.payload) as SerializedCampaign;
-  const next = {
-    ...record,
-    body: {
-      ...record.body,
-      missions: [
-        ...record.body.missions,
-        ...contracts.map((c) => [String(c.id), c]),
-      ],
-    },
-  };
+  const next = withContracts(record, contracts);
   getSQLiteService()
     .getDatabase()
     .prepare('UPDATE campaigns SET payload = ? WHERE id = ?')

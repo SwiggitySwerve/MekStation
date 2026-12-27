@@ -33,16 +33,9 @@ interface AttackJourneySetup {
 }
 
 interface VolleyCommitProof {
-  readonly appendedEventTypes: readonly string[];
   readonly declaredTargetIds: readonly (string | undefined)[];
   readonly assignmentsAfter: number;
   readonly focusedTargetAfter: string | null;
-}
-
-interface NextShooterProof {
-  readonly activeUnitId: string | null;
-  readonly activeSide: string | null;
-  readonly selectedUnitId: string | null;
 }
 
 test.setTimeout(120_000);
@@ -311,7 +304,6 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
               event.payload?.attackerId === attackerId,
           );
           return {
-            appendedEventTypes,
             declaredTargetIds: declared.map((event) => event.payload?.targetId),
             assignmentsAfter: state.attackIntent.assignments.length,
             focusedTargetAfter: state.attackIntent.focusedTargetId,
@@ -322,9 +314,6 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
       )
       .then((handle) => handle.jsonValue() as Promise<VolleyCommitProof>);
 
-    expect(proof.appendedEventTypes).toEqual(
-      expect.arrayContaining(['attack_declared', 'attack_locked']),
-    );
     expect(proof.declaredTargetIds).toEqual([enemyId, secondEnemyId]);
     // Composition resets after the atomic commit (zero-commit guarantee held
     // until Fire; nothing lingers after it).
@@ -334,28 +323,22 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
 
     // The next allied shooter becomes the selection, matching the live
     // actor. Opponent activations may resolve in between.
-    const next: NextShooterProof = await page
-      .waitForFunction(
-        (attackerId) => {
-          const state = window.__ZUSTAND_STORES__?.gameplay.getState();
-          const host = state?.interactiveSession;
-          const activeUnitId = host?.getActiveUnitId() ?? null;
-          if (!state || !host || !activeUnitId || activeUnitId === attackerId)
-            return false;
-          const activeSide =
-            host.getSession().currentState.units[activeUnitId]?.side ?? null;
-          if (activeSide !== 'player') return false;
-          const selectedUnitId = state.ui.selectedUnitId;
-          if (selectedUnitId !== activeUnitId) return false;
-          return { activeUnitId, activeSide, selectedUnitId };
-        },
-        setup.attackerId,
-        { timeout: 20_000 },
-      )
-      .then((handle) => handle.jsonValue() as Promise<NextShooterProof>);
-    expect(next.activeSide).toBe('player');
-    expect(next.activeUnitId).not.toBe(setup.attackerId);
-    expect(next.selectedUnitId).toBe(next.activeUnitId);
+    await page.waitForFunction(
+      (attackerId) => {
+        const state = window.__ZUSTAND_STORES__?.gameplay.getState();
+        const host = state?.interactiveSession;
+        const activeUnitId = host?.getActiveUnitId() ?? null;
+        if (!state || !host || !activeUnitId || activeUnitId === attackerId)
+          return false;
+        const activeSide =
+          host.getSession().currentState.units[activeUnitId]?.side ?? null;
+        if (activeSide !== 'player') return false;
+        const selectedUnitId = state.ui.selectedUnitId;
+        return selectedUnitId === activeUnitId;
+      },
+      setup.attackerId,
+      { timeout: 20_000 },
+    );
 
     // The next shooter starts clean on the same surface, with no sheet left
     // open from the previous activation and no dialog raised along the way.

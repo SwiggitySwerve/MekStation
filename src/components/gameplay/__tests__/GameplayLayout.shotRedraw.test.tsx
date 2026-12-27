@@ -38,18 +38,9 @@ jest.mock('../HexMapDisplay/HexMapDisplay.state', () => {
 const opening = H.createWeaponPhaseSession(2);
 const interactiveSession = H.createInteractiveSessionStub(opening);
 const shared = {
+  ...H.createLayoutProps(),
   interactiveSession,
   selectedUnitId: 'unit-player-1',
-  onUnitSelect: jest.fn(),
-  onAction: jest.fn(),
-  isPlayerTurn: true,
-  unitWeapons: H.createDemoWeapons(),
-  maxArmor: H.createDemoMaxArmor(),
-  maxStructure: H.createDemoMaxStructure(),
-  pilotNames: H.createDemoPilotNames(),
-  heatSinks: H.createDemoHeatSinks(),
-  unitSpas: H.createDemoUnitSpas(),
-  playerSide: H.GameSide.Player,
 };
 const mapId = opening.id;
 const path = [

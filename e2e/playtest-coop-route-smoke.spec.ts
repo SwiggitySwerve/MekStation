@@ -16,9 +16,6 @@
  *   - Walks the 5 mutation sub-routes (personnel, mech-bay, hiring,
  *     contract-market, finances) asserting each mounts without a
  *     critical console error and shows the co-op session badge
- *   - Walks the mission-launch route with no missionId (the route
- *     mounts even with a missing query param — it surfaces a campaign
- *     not-found state)
  *   - Deletes the test campaign on teardown
  *
  * The spec is single-context — multi-identity scripted MP / co-op is
@@ -31,9 +28,10 @@
  * @phase Wave 6.1.A — Co-op Route Surface
  */
 
-import { test, expect, type Page, type ConsoleMessage } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 import { createTestCampaign, deleteCampaign } from './fixtures/campaign';
+import { newErrorCapture } from './helpers/errorCapture';
 
 test.setTimeout(120_000);
 
@@ -53,43 +51,16 @@ const COOP_SUBROUTES: readonly ICoopSubRoute[] = [
 ];
 
 // =============================================================================
-// Console-error capture (mirrors playtest-campaign-smoke.spec.ts)
+// Console-error filter
 // =============================================================================
 
-interface IErrorCapture {
-  consoleErrors: string[];
-  pageErrors: string[];
-  attach(page: Page): void;
-  critical(): string[];
-}
-
-function newErrorCapture(): IErrorCapture {
-  const consoleErrors: string[] = [];
-  const pageErrors: string[] = [];
-  return {
-    consoleErrors,
-    pageErrors,
-    attach(page: Page): void {
-      page.on('console', (msg: ConsoleMessage) => {
-        if (msg.type() === 'error') consoleErrors.push(msg.text());
-      });
-      page.on('pageerror', (err: Error) => {
-        pageErrors.push(err.message);
-      });
-    },
-    critical(): string[] {
-      // legacyBehavior/codemod: Next's <Link legacyBehavior> deprecation
-      // warning logs as console.error — benign framework noise, filtered
-      // the same way playtest-campaign-smoke.spec.ts does.
-      const all = [...consoleErrors, ...pageErrors];
-      return all.filter(
-        (line) =>
-          !/Hydration|HMR|Fast Refresh|favicon|^net::|ResizeObserver loop|legacyBehavior|codemod/i.test(
-            line,
-          ),
-      );
-    },
-  };
+// legacyBehavior/codemod: Next's <Link legacyBehavior> deprecation warning
+// logs as console.error — benign framework noise, filtered the same way
+// playtest-campaign-smoke.spec.ts does.
+function isCritical(line: string): boolean {
+  return !/Hydration|HMR|Fast Refresh|favicon|^net::|ResizeObserver loop|legacyBehavior|codemod/i.test(
+    line,
+  );
 }
 
 // =============================================================================
@@ -154,7 +125,7 @@ test.describe('Wave 6.1.A — co-op campaign route smoke', () => {
   test('host-mode co-op campaign mounts every sub-route with the co-op badge', async ({
     page,
   }) => {
-    const errorCapture = newErrorCapture();
+    const errorCapture = newErrorCapture(isCritical);
     errorCapture.attach(page);
 
     await page.goto('/gameplay/campaigns');
@@ -209,7 +180,7 @@ test.describe('Wave 6.1.A — co-op campaign route smoke', () => {
   test('single-player campaign mounts neither co-op surface', async ({
     page,
   }) => {
-    const errorCapture = newErrorCapture();
+    const errorCapture = newErrorCapture(isCritical);
     errorCapture.attach(page);
 
     await page.goto('/gameplay/campaigns');

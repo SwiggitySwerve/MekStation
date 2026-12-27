@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from '@jest/globals';
 
-import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import type { IHex } from '@/types/gameplay/HexGridInterfaces';
 
 import { executeAuthoritativeAIMovement } from '@/engine/aiMovementResolution';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
@@ -13,52 +13,32 @@ import { COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/Combat
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { runMovementUnitTurn } from '@/simulation/runner/phases/movementUnitTurn';
 import {
-  AXIAL_DIRECTION_DELTAS,
   GameEventType,
-  GameSide,
   type Facing,
   type IGameCreatedPayload,
   type IGameEvent,
   type IGameSession,
-  type IGameUnit,
   type IMovementDeclaredPayload,
   type IMovementInterruptedPayload,
   MovementType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { createHeatGeneratedEvent } from '@/utils/gameplay/gameEvents/statusHeat';
-import {
-  advancePhase,
-  appendEvent,
-  createGameSession,
-  startGame,
-} from '@/utils/gameplay/gameSession';
+import { appendEvent } from '@/utils/gameplay/gameSession';
 import { walkedTo } from '@/utils/gameplay/gameSessionMoveStop';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
 import { countedWhenStopped } from '@/utils/gameplay/movement/kindReached';
 import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
+import {
+  dice,
+  movementPhase,
+  orderingPlayer,
+  routeBoard,
+} from './midMove.test-helpers';
+
 const RUBBLE = JSON.stringify([{ type: TerrainType.Rubble, level: 1 }]);
-
-const unit = (id: string, side: GameSide): IGameUnit =>
-  ({
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: id,
-    gunnery: 4,
-    piloting: 5,
-    unitType: 'BattleMech',
-    tonnage: 50,
-  }) as IGameUnit;
-
-const dice = (first: readonly number[]) => {
-  const queue = [...first];
-  return diceRollerFromD6(() => queue.shift() ?? 6);
-};
 
 /** `m1` runs four hexes straight on and falls in rubble on the way. */
 function run(options: {
@@ -68,16 +48,7 @@ function run(options: {
   readonly type?: MovementType;
 }) {
   const walkMP = options.walkMP ?? 4;
-  let session = createGameSession(
-    {
-      mapRadius: 8,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: ['tacops_sprint'],
-    },
-    [unit('m1', GameSide.Player), unit('opp', GameSide.Opponent)],
-  );
-  session = advancePhase(startGame(session, GameSide.Player));
+  let session = movementPhase(['tacops_sprint']);
   if (options.heat)
     session = appendEvent(
       session,
@@ -92,29 +63,14 @@ function run(options: {
         options.heat,
       ),
     );
-  const { position, facing } = session.currentState.units.m1!;
-  const delta = AXIAL_DIRECTION_DELTAS[facing];
-  const route = [0, 1, 2, 3, 4].map((i) => ({
-    q: position.q + delta.q * i,
-    r: position.r + delta.r * i,
-  }));
-  const rough = route[options.rubbleAt]!;
-  const hexes = new Map<string, IHex>();
-  for (let q = -12; q <= 12; q++)
-    for (let r = -12; r <= 12; r++)
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: rough.q === q && rough.r === r ? RUBBLE : TerrainType.Clear,
-        elevation: 0,
-      });
-  const grid: IHexGrid = { config: { radius: 12 }, hexes };
+  const { facing, route, grid } = routeBoard(session, 4, {
+    [options.rubbleAt]: RUBBLE,
+  });
   const order = (
     from: IGameSession,
     path: typeof route,
     movementType: MovementType,
     first: readonly number[] = [],
-    turnTo: Facing = facing,
   ) =>
     applyInteractiveSessionMovement({
       session: from,
@@ -132,7 +88,7 @@ function run(options: {
       ]),
       unitId: 'm1',
       to: path.at(-1)!,
-      facing: turnTo,
+      facing,
       movementType,
       path,
       diceRoller: dice(first),
@@ -205,25 +161,15 @@ describe('a move cut short by a fall', () => {
     const movementByUnit = new Map([
       ['m1', { walkMP: 4, runMP: 6, jumpMP: 0 }],
     ]);
-    const botPlayer = {
-      evaluateRetreat: () => null,
-      playMovementPhase: ({ mpSpent }: { readonly mpSpent?: number }) =>
-        mpSpent
-          ? null
-          : {
-              type: GameEventType.MovementDeclared,
-              payload: {
-                unitId: 'm1',
-                from: route[0],
-                to: route[4],
-                facing,
-                movementType: MovementType.Run,
-                path: route,
-                mpUsed: 5,
-                heatGenerated: 2,
-              },
-            },
-    } as never;
+    const botPlayer = orderingPlayer({
+      unitId: 'm1',
+      from: route[0]!,
+      to: route[4]!,
+      facing,
+      movementType: MovementType.Run,
+      mpUsed: 5,
+      heatGenerated: 2,
+    });
     const failing = () => {
       const queue = [1, 1, 1, 1];
       return () => queue.shift() ?? 6;

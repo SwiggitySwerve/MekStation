@@ -1,14 +1,17 @@
+import type { IApplyAttackInput } from '@/engine/InteractiveSession.actions';
 import type { IWeapon } from '@/simulation/ai/types';
 import type {
   ICombatRangeHex,
   IGameState,
   IGameSession,
   IGameUnit,
+  IHexCoordinate,
   IHexGrid,
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
 
+import { Facing } from '@/types/gameplay';
 import {
   advancePhase,
   createGameSession,
@@ -18,7 +21,10 @@ import {
 import { resolveAttackerTorsoFacing } from '@/utils/gameplay/weaponMountFiringArc';
 import { entryAt, itemAt } from '@/utils/indexed';
 
-import { createTacticalMapTerrainGrid } from './tactical-map.fixture-helpers';
+import {
+  createTacticalMapTerrainGrid,
+  overrideTacticalMapTokens,
+} from './tactical-map.fixture-helpers';
 import {
   tacticalMapCombatState,
   tacticalMapHexTerrain,
@@ -44,7 +50,7 @@ function tacticalMapGameUnits(
   }));
 }
 
-export function overlayUnitStates(
+function overlayUnitStates(
   units: IGameState['units'],
   overrides: IGameState['units'],
 ): IGameState['units'] {
@@ -99,7 +105,7 @@ export function tacticalMapCombatSession({
   };
 }
 
-function weaponStatusToCommitWeapon(status: IWeaponStatus): IWeapon {
+export function weaponStatusToCommitWeapon(status: IWeaponStatus): IWeapon {
   return {
     id: status.id,
     name: status.name,
@@ -144,9 +150,10 @@ export const tacticalMapOutOfRangeAttacker = tacticalMapOutOfRangeAttackerToken;
 
 export function requireCombatProjection(
   projection: ICombatRangeHex | undefined,
+  label = 'out-of-range',
 ): ICombatRangeHex {
   if (!projection) {
-    throw new Error('Expected tactical-map out-of-range combat projection');
+    throw new Error(`Expected tactical-map ${label} combat projection`);
   }
   return projection;
 }
@@ -160,5 +167,54 @@ export function tacticalMapSelectedWeapons(
     );
     if (!weapon) throw new Error(`Missing tactical-map weapon ${weaponId}`);
     return weapon;
+  });
+}
+
+/** A committed attack by `attacker` over a freshly built session and weapon map. */
+export function tacticalMapAttackCommitInput({
+  tokens,
+  combatState,
+  targetId,
+  weaponIds,
+  grid,
+}: {
+  readonly tokens?: readonly IUnitToken[];
+  readonly combatState?: IGameState;
+  readonly targetId: string;
+  readonly weaponIds: readonly string[];
+  readonly grid: IHexGrid;
+}): IApplyAttackInput {
+  return {
+    session: tacticalMapCombatSession({ tokens, combatState }),
+    weaponsByUnit: tacticalMapWeaponsByUnit(),
+    attackerId: 'attacker',
+    targetId,
+    weaponIds,
+    grid,
+  };
+}
+
+type TacticalMapDuelist = {
+  readonly name: string;
+  readonly designation: string;
+  readonly position: IHexCoordinate;
+};
+
+/**
+ * The shared tokens laid out for one southeast-facing attacker and one active
+ * target in the blocked target's place, with the occluded token moved aside.
+ */
+export function tacticalMapDuelTokens(
+  attacker: TacticalMapDuelist,
+  target: TacticalMapDuelist & { readonly unitId: string },
+): readonly IUnitToken[] {
+  return overrideTacticalMapTokens(tacticalMapTokens, {
+    attacker: { ...attacker, facing: Facing.Southeast },
+    'blocked-target': { ...target, isActiveTarget: true },
+    occluded: {
+      position: { q: -3, r: 3 },
+      isActiveTarget: false,
+      isValidTarget: false,
+    },
   });
 }

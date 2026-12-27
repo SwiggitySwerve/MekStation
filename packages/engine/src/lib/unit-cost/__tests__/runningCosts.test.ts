@@ -1,10 +1,6 @@
 /** MekHQ's monthly running costs, worked out by hand from unit/Unit.java. */
-import { readFileSync } from 'node:fs';
-
 import { unitRunningCosts } from '../runningCosts';
-
-const unit = (path: string): object =>
-  JSON.parse(readFileSync(`public/data/units/${path}.json`, 'utf8')) as object;
+import { unitFile as unit } from './unitFile.test-support';
 
 describe('unitRunningCosts', () => {
   it('prices an Atlas AS7-D: parts and ammunition, no fuel, hydrogen made', () => {

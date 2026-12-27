@@ -239,14 +239,16 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
 
   it('physicalAttackOptions allows punch/push after CT shot and blocks only the firing arm', () => {
     const ctSession = makeSession({ weaponsFiredThisTurn: ['ct-ml-1'] });
-    const ctOptions = buildPhysicalAttackOptionsByTargetId({
-      currentState: ctSession.currentState,
-      unitBindings: ctSession.units,
-      selectedUnitId: 'p1',
-      optionalRules: ctSession.config.optionalRules,
-      combatGrid: null,
-      unitWeapons: { p1: UNIT_WEAPONS },
-    })['e1']!;
+    const mappedOptions = (session: typeof ctSession) =>
+      buildPhysicalAttackOptionsByTargetId({
+        currentState: session.currentState,
+        unitBindings: session.units,
+        selectedUnitId: 'p1',
+        optionalRules: session.config.optionalRules,
+        combatGrid: null,
+        unitWeapons: { p1: UNIT_WEAPONS },
+      })['e1']!;
+    const ctOptions = mappedOptions(ctSession);
 
     expect(
       ctOptions.find((o) => o.attackType === 'punch' && o.limb === 'leftArm')
@@ -266,14 +268,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
 
     // Left arm shot blocks left punch and push, but leaves right punch open
     const laSession = makeSession({ weaponsFiredThisTurn: ['la-ml-1'] });
-    const laOptions = buildPhysicalAttackOptionsByTargetId({
-      currentState: laSession.currentState,
-      unitBindings: laSession.units,
-      selectedUnitId: 'p1',
-      optionalRules: laSession.config.optionalRules,
-      combatGrid: null,
-      unitWeapons: { p1: UNIT_WEAPONS },
-    })['e1']!;
+    const laOptions = mappedOptions(laSession);
 
     expect(
       laOptions.find((o) => o.attackType === 'punch' && o.limb === 'leftArm')
@@ -326,31 +321,29 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       twoHandedZweihander: false,
     };
 
-    const ctOptions = buildPhysicalAttackOptions({
-      selected: makeSelected(ctSession),
-      targetState: ctSession.currentState.units['e1']!,
-      session: ctSession,
-      physicalAttackPlan: plan,
+    const panelInput = (
+      session: typeof ctSession,
+      physicalAttackPlan: IPhysicalAttackPlan,
+    ) => ({
+      selected: makeSelected(session),
+      targetState: session.currentState.units['e1']!,
+      session,
+      physicalAttackPlan,
       selectedTargetIsINarcPod: false,
       attackerTonnage: 100,
       targetTonnage: 65,
       physicalGrid: null,
     });
+
+    const ctOptions = buildPhysicalAttackOptions(panelInput(ctSession, plan));
     expect(
       ctOptions.find((o) => o.attackType === 'punch' && o.limb === 'leftArm')
         ?.restrictionsFailed,
     ).toEqual([]);
 
-    const ctForecast = buildPhysicalAttackForecastInput({
-      selected: makeSelected(ctSession),
-      targetState: ctSession.currentState.units['e1']!,
-      session: ctSession,
-      physicalAttackPlan: plan,
-      selectedTargetIsINarcPod: false,
-      attackerTonnage: 100,
-      targetTonnage: 65,
-      physicalGrid: null,
-    });
+    const ctForecast = buildPhysicalAttackForecastInput(
+      panelInput(ctSession, plan),
+    );
     expect(ctForecast?.weaponsFiredFromArm).toEqual([]);
     expect(ctForecast?.leftLegWeaponFiredThisTurn).toBe(false);
     expect(ctForecast?.rightLegWeaponFiredThisTurn).toBe(false);
@@ -360,26 +353,12 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       weaponsFiredThisTurn: ['la-ml-1'],
       weaponLocationById: { 'la-ml-1': 'LEFT_ARM', 'ra-ml-1': 'RIGHT_ARM' },
     });
-    const laLeftForecast = buildPhysicalAttackForecastInput({
-      selected: makeSelected(laSession),
-      targetState: laSession.currentState.units['e1']!,
-      session: laSession,
-      physicalAttackPlan: { ...plan, limb: 'leftArm' },
-      selectedTargetIsINarcPod: false,
-      attackerTonnage: 100,
-      targetTonnage: 65,
-      physicalGrid: null,
-    });
-    const laRightForecast = buildPhysicalAttackForecastInput({
-      selected: makeSelected(laSession),
-      targetState: laSession.currentState.units['e1']!,
-      session: laSession,
-      physicalAttackPlan: { ...plan, limb: 'rightArm' },
-      selectedTargetIsINarcPod: false,
-      attackerTonnage: 100,
-      targetTonnage: 65,
-      physicalGrid: null,
-    });
+    const laLeftForecast = buildPhysicalAttackForecastInput(
+      panelInput(laSession, { ...plan, limb: 'leftArm' }),
+    );
+    const laRightForecast = buildPhysicalAttackForecastInput(
+      panelInput(laSession, { ...plan, limb: 'rightArm' }),
+    );
     expect(laLeftForecast?.arm).toBe('left');
     expect(laRightForecast?.arm).toBe('right');
     expect(laLeftForecast?.weaponsFiredFromArm).toEqual(['la-ml-1']);
@@ -427,37 +406,26 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
     expect(options.arm).toBe('left');
     expect(options.weaponsFiredFromArm).toEqual([]);
 
+    const firedOnCommit = (type: 'push' | 'thrash') => {
+      applyPhysicalAttack.mockClear();
+      usePhysicalAttackPlanStore.getState().setPhysicalAttackTarget('e1');
+      usePhysicalAttackPlanStore.getState().setPhysicalAttackType(type, null);
+      usePhysicalAttackPlanStore.getState().commitPhysicalAttack({
+        interactiveSession: fakeInteractive,
+        attackerId: 'p1',
+        attackerPiloting: 5,
+        attackerTonnage: 65,
+        targetTonnage: 65,
+      });
+      expect(applyPhysicalAttack).toHaveBeenCalledTimes(1);
+      return applyPhysicalAttack.mock.calls[0]![4].weaponsFiredFromArm;
+    };
+
     // Push commit when CT fired must also receive [] (not raw ['ct-ml-1'])
-    applyPhysicalAttack.mockClear();
-    usePhysicalAttackPlanStore.getState().setPhysicalAttackTarget('e1');
-    usePhysicalAttackPlanStore.getState().setPhysicalAttackType('push', null);
-    usePhysicalAttackPlanStore.getState().commitPhysicalAttack({
-      interactiveSession: fakeInteractive,
-      attackerId: 'p1',
-      attackerPiloting: 5,
-      attackerTonnage: 65,
-      targetTonnage: 65,
-    });
-    expect(applyPhysicalAttack).toHaveBeenCalledTimes(1);
-    expect(applyPhysicalAttack.mock.calls[0]![4].weaponsFiredFromArm).toEqual(
-      [],
-    );
+    expect(firedOnCommit('push')).toEqual([]);
 
     // Thrash commit when CT fired MUST still receive ['ct-ml-1']
-    applyPhysicalAttack.mockClear();
-    usePhysicalAttackPlanStore.getState().setPhysicalAttackTarget('e1');
-    usePhysicalAttackPlanStore.getState().setPhysicalAttackType('thrash', null);
-    usePhysicalAttackPlanStore.getState().commitPhysicalAttack({
-      interactiveSession: fakeInteractive,
-      attackerId: 'p1',
-      attackerPiloting: 5,
-      attackerTonnage: 65,
-      targetTonnage: 65,
-    });
-    expect(applyPhysicalAttack).toHaveBeenCalledTimes(1);
-    expect(applyPhysicalAttack.mock.calls[0]![4].weaponsFiredFromArm).toEqual([
-      'ct-ml-1',
-    ]);
+    expect(firedOnCommit('thrash')).toEqual(['ct-ml-1']);
   });
 
   it('InteractiveSession.physicalAttackContext attaches weaponLocationById from runtime weapons without mutating baseContext', () => {

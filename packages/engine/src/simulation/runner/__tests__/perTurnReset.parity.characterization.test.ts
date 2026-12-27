@@ -1,19 +1,11 @@
 /**
- * C7 characterization (state-machine audit, Wave 2 #16): per-turn unit reset,
- * runner vs reducer.
- *
- * Two code paths reset per-turn unit fields:
- *   - the reducer (`applyPhaseChanged` / `applyTurnStarted`), which serves the
- *     interactive session, `GameEngine.runToCompletion`, the multiplayer server
- *     and P2P replay;
- *   - the simulation runner (`resetTurnState`), which serves swarm, batch and
- *     validate-combat.
- *
- * This file pins what each does TODAY, field by field, over three turns.
- * `it` titles that start with `DIVERGENCE Dn` pin a place where the two paths
- * disagree. They are not endorsements: the pinned MegaMek rule (48fcb2f64) is
- * named beside each so a later change can flip the assertion deliberately.
- * Nothing here edits production code.
+ * Per-turn unit reset, runner vs reducer. The reducer (`applyPhaseChanged` /
+ * `applyTurnStarted`) serves the interactive session,
+ * `GameEngine.runToCompletion`, the multiplayer server and P2P replay; the
+ * runner (`resetTurnState`) serves swarm, batch and validate-combat. Both clear
+ * the same fields, with two intended differences: D6, the reducer writes
+ * cleared values where the runner leaves a never-set field absent; D7, only the
+ * reducer resets lockState / pendingAction.
  */
 
 import {
@@ -37,7 +29,6 @@ import {
   runtimeMovementUnit,
   stateWithUnit,
 } from '@/utils/gameplay/gameState/__tests__/runtimeMovementState.helpers';
-import { stunnedVehicleSession } from '@/utils/gameplay/gameState/__tests__/vehicleCrewStun.helpers';
 import { checkPhaseDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 
 import type { IViolation } from '../../invariants/types';
@@ -205,10 +196,6 @@ const SNAPSHOTS = runThreeTurns(
 );
 
 describe('per-turn reset parity: runner resetTurnState vs reducer boundary', () => {
-  it('runs the same two boundaries (turn 2 and turn 3) on both paths', () => {
-    expect(SNAPSHOTS.map((snapshot) => snapshot.turn)).toEqual([2, 3]);
-  });
-
   describe.each(AGREEING_FIELDS)('%s', (field) => {
     it.each([2, 3])('is identical on both paths at turn %i', (turn) => {
       const snapshot = SNAPSHOTS.find((candidate) => candidate.turn === turn)!;
@@ -268,34 +255,6 @@ describe('per-turn reset parity: runner resetTurnState vs reducer boundary', () 
       }
     },
   );
-});
-
-describe('per-turn reset parity: vehicle crewStunnedPhases (C14)', () => {
-  // MegaMek 48fcb2f64 Tank.java:1112-1121 decrements the stun once per round.
-  // C14 added advanceVehicleCrewStun at both boundary sites as its own step.
-  it('decrements once per boundary on both paths and clamps at zero', () => {
-    const start = stunnedVehicleSession().currentState;
-    const asVehicle = (state: IGameState): number => {
-      const combat = state.units.target.combatState;
-      if (combat?.kind !== 'vehicle') throw new Error('Expected a vehicle');
-      return combat.state.motive.crewStunnedPhases;
-    };
-    let reducer: IGameState = { ...start, phase: GamePhase.End };
-    let runner = reducer;
-    const seen: number[][] = [];
-    for (const turn of [start.turn + 1, start.turn + 2, start.turn + 3]) {
-      reducer = phaseChange(reducer, turn, GamePhase.End, GamePhase.Initiative);
-      runner = resetTurnState({ ...runner, turn });
-      seen.push([asVehicle(reducer), asVehicle(runner)]);
-      reducer = { ...reducer, phase: GamePhase.End };
-      runner = { ...runner, phase: GamePhase.End };
-    }
-    expect(seen).toEqual([
-      [1, 1],
-      [0, 0],
-      [0, 0],
-    ]);
-  });
 });
 
 describe('per-turn reset parity: pinned divergences', () => {

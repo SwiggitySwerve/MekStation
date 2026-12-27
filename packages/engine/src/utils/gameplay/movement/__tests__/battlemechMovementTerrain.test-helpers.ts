@@ -72,7 +72,7 @@ export function setHex(
   grid: IHexGrid,
   coord: IHexCoordinate,
   overrides: {
-    readonly terrain?: TerrainType;
+    readonly terrain?: string;
     readonly elevation?: number;
     readonly occupantId?: string | null;
   },

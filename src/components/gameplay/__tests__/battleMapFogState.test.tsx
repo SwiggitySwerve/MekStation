@@ -9,32 +9,24 @@
  * - a render React discards leaves no witnessed verdict behind;
  * - LOS and camera centring use a last-known contact's ghost hex.
  */
-import {
-  act,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-} from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React, { Suspense, useCallback } from 'react';
 
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { AttackEffectsLayer } from '@/components/gameplay/effects/AttackEffectsLayer';
 import { useWitnessedEvents } from '@/components/gameplay/fogVisibility';
-import { useGameplayLayoutControls } from '@/components/gameplay/GameplayLayout.controls';
-import { noopInteraction } from '@/components/gameplay/GameplayLayout.sections';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { UnitTokenForType } from '@/components/gameplay/UnitToken/UnitTokenForType';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { GameEventType, GameSide } from '@/types/gameplay';
+
 import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  TokenUnitType,
-} from '@/types/gameplay';
+  fogEventFactory,
+  fogMechTokenAt,
+  registerFogAnimationReset,
+  renderFogControls,
+} from './battleMapFog.test-helpers';
 
 jest.mock('@/hooks/useReducedMotion', () => ({
   ...jest.requireActual('@/hooks/useReducedMotion'),
@@ -45,25 +37,7 @@ const OWN_HEX: IHexCoordinate = { q: 0, r: 2 };
 const GHOST_HEX: IHexCoordinate = { q: 2, r: 0 };
 const LIVE_HEX: IHexCoordinate = { q: 4, r: -3 };
 
-function mechToken(
-  unitId: string,
-  overrides: Partial<IUnitToken> = {},
-): IUnitToken {
-  return {
-    unitId,
-    name: unitId,
-    side: GameSide.Opponent,
-    position: LIVE_HEX,
-    facing: Facing.Southwest,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: unitId.toUpperCase(),
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
-
+const mechToken = fogMechTokenAt(LIVE_HEX);
 const OWN = mechToken('own', { side: GameSide.Player, position: OWN_HEX });
 const ENEMY_IN_VIEW = mechToken('enemy');
 const ENEMY_GHOST = mechToken('enemy', {
@@ -71,24 +45,7 @@ const ENEMY_GHOST = mechToken('enemy', {
   lastKnownPosition: GHOST_HEX,
 });
 
-let sequence = 0;
-function gameEvent(
-  id: string,
-  type: GameEventType,
-  payload: Record<string, unknown>,
-): IGameEvent {
-  sequence += 1;
-  return {
-    id,
-    gameId: 'game',
-    sequence,
-    timestamp: '2026-12-09T00:00:00.000Z',
-    type,
-    turn: 1,
-    phase: GamePhase.WeaponAttack,
-    payload,
-  } as unknown as IGameEvent;
-}
+const gameEvent = fogEventFactory();
 
 function damage(id: string, unitId: string): IGameEvent {
   return gameEvent(id, GameEventType.DamageApplied, {
@@ -101,19 +58,7 @@ function damage(id: string, unitId: string): IGameEvent {
   });
 }
 
-beforeEach(() => {
-  jest.useFakeTimers();
-  act(() => {
-    useAnimationQueue.getState().reset();
-  });
-});
-
-afterEach(() => {
-  act(() => {
-    useAnimationQueue.getState().reset();
-  });
-  jest.useRealTimers();
-});
+registerFogAnimationReset();
 
 describe('an attack seen in full, then an end drops into fog', () => {
   it('ends at the last hex seen instead of following the unseen end’s live hex', () => {
@@ -299,19 +244,8 @@ describe('a selected last-known contact', () => {
     expect(line).toHaveAttribute('y1', String(ghost.y));
   });
 
-  function renderControls(selectedUnitId: string | null) {
-    const centerOn = jest.fn();
-    const onUnitSelect = jest.fn();
-    const hook = renderHook(() =>
-      useGameplayLayoutControls({
-        tokens: [OWN, ENEMY_GHOST],
-        selectedUnitId,
-        mapInteraction: { ...noopInteraction, centerOn },
-        onUnitSelect,
-      }),
-    );
-    return { centerOn, onUnitSelect, hook };
-  }
+  const renderControls = (selectedUnitId: string | null) =>
+    renderFogControls(() => [OWN, ENEMY_GHOST], selectedUnitId);
 
   it('centres the camera on its ghost hex on double-click', () => {
     const { centerOn, onUnitSelect, hook } = renderControls(null);

@@ -122,6 +122,20 @@ const fetchSpy = refuseFetch();
 
 const hosted = (id: string) => `${SqliteHistoryKind.HostedMatch}:match/${id}`;
 
+/** Copies of a rewound store's two databases, changed by `mutate`. */
+function openRewound(
+  built: IRewoundStores,
+  mutate?: Parameters<typeof openStoreCopies>[2],
+) {
+  const target = path.join(dir, `copy-${(copy += 1)}`);
+  mkdirSync(target);
+  return openStoreCopies(
+    { ...paths, campaignPath: built.campaignPath, matchPath: built.matchPath },
+    target,
+    mutate,
+  );
+}
+
 async function prove(
   built: IRewoundStores,
   mutate: Parameters<typeof openStoreCopies>[2] = {},
@@ -129,13 +143,7 @@ async function prove(
   inspection: ISqliteHistoryReport;
   reason: (matchId: string) => string | undefined;
 }> {
-  const target = path.join(dir, `copy-${(copy += 1)}`);
-  mkdirSync(target);
-  const copies = openStoreCopies(
-    { ...paths, campaignPath: built.campaignPath, matchPath: built.matchPath },
-    target,
-    mutate,
-  );
+  const copies = openRewound(built, mutate);
   const before = [
     fileSha(copies.files.campaign),
     fileSha(copies.files.matches),
@@ -270,11 +278,6 @@ describe('rewound hosted continuations', () => {
     );
   }, 120000);
 
-  const unresolved = (detail: string) => [
-    SqliteHistoryIssueCode.RewoundBranchUnverified,
-    detail,
-  ];
-
   it.each([
     {
       name: 'a live event that differs from the effective path',
@@ -283,7 +286,7 @@ describe('rewound hosted continuations', () => {
             SET event_json = json_set(event_json, '$.payload.playerRoll', 1)
           WHERE match_id = '${HOSTED_REWOUND}' AND sequence = 2`,
       },
-      issue: unresolved('disagrees with the effective branch path'),
+      detail: 'disagrees with the effective branch path',
     },
     {
       name: 'the cut tail put back into the live log',
@@ -292,7 +295,7 @@ describe('rewound hosted continuations', () => {
             SELECT match_id, sequence, event_json FROM mp_match_events_superseded
             WHERE match_id = '${HOSTED_REWOUND}';`,
       },
-      issue: unresolved('not cut'),
+      detail: 'not cut',
     },
     {
       name: 'the superseded branch line in place of the effective one',
@@ -303,7 +306,7 @@ describe('rewound hosted continuations', () => {
           DELETE FROM mp_match_events_superseded
             WHERE match_id = '${HOSTED_REWOUND}';`,
       },
-      issue: unresolved('not cut'),
+      detail: 'not cut',
     },
     {
       name: 'a changed cut tail row',
@@ -312,7 +315,7 @@ describe('rewound hosted continuations', () => {
             SET event_json = json_set(event_json, '$.payload.toPhase', 'end')
           WHERE match_id = '${HOSTED_REWOUND}' AND sequence = 4`,
       },
-      issue: unresolved('cut tail'),
+      detail: 'cut tail',
     },
     {
       name: 'a missing cut tail row',
@@ -320,7 +323,7 @@ describe('rewound hosted continuations', () => {
         matches: `DELETE FROM mp_match_events_superseded
           WHERE match_id = '${HOSTED_REWOUND}' AND sequence = 4`,
       },
-      issue: unresolved('cut tail'),
+      detail: 'cut tail',
     },
     {
       name: 'a superseded row no cut explains',
@@ -330,15 +333,17 @@ describe('rewound hosted continuations', () => {
           SELECT match_id, sequence, event_json, 'x' FROM mp_match_events
           WHERE match_id = '${HOSTED_REWOUND}' AND sequence = 0`,
       },
-      issue: unresolved('cut tail'),
+      detail: 'cut tail',
     },
   ])(
     'refuses $name',
-    async ({ mutate, issue }) => {
+    async ({ mutate, detail }) => {
       const { inspection, reason } = await prove(rewound.folded, mutate);
       const issues = issuesOf(inspection, HOSTED_REWOUND);
-      expect(issues.map((entry) => entry.code)).toEqual([issue[0]]);
-      expect(issues[0].detail).toContain(issue[1]);
+      expect(issues.map((entry) => entry.code)).toEqual([
+        SqliteHistoryIssueCode.RewoundBranchUnverified,
+      ]);
+      expect(issues[0].detail).toContain(detail);
       expect(reason(HOSTED_REWOUND)).toBe(
         HostedContinuationRefusal.RewindUnresolved,
       );
@@ -402,16 +407,7 @@ describe('rewound hosted continuations', () => {
 
   it('inspects once and verifies in one call, with the same reports as the two calls', async () => {
     const built = rewound.folded;
-    const target = path.join(dir, `copy-${(copy += 1)}`);
-    mkdirSync(target);
-    const copies = openStoreCopies(
-      {
-        ...paths,
-        campaignPath: built.campaignPath,
-        matchPath: built.matchPath,
-      },
-      target,
-    );
+    const copies = openRewound(built);
     try {
       const handles = { campaign: copies.campaign, matches: copies.matches };
       const combined = await inspectAndVerifyHostedContinuations(handles);
@@ -442,16 +438,7 @@ describe('rewound hosted continuations', () => {
       const built = rewound[stage];
       const [first, second] = built.rewoundBranchIds;
       expect(second).toBe(built.branchId);
-      const target = path.join(dir, `copy-${(copy += 1)}`);
-      mkdirSync(target);
-      const copies = openStoreCopies(
-        {
-          ...paths,
-          campaignPath: built.campaignPath,
-          matchPath: built.matchPath,
-        },
-        target,
-      );
+      const copies = openRewound(built);
       try {
         const branches = new SQLiteEventHistoryBranchStore(copies.campaign);
         const stream = matchStreamRef(HOSTED_REWOUND);
@@ -510,90 +497,40 @@ describe('rewound hosted continuations', () => {
   const GENERATION_2 = `stream_type = 'match' AND stream_id = '${HOSTED_REWOUND}'
     AND replacement_generation = 2`;
 
-  it.each([
+  it.each<{
+    name: string;
+    sql: string;
+    detail: string;
+    params?: () => string[];
+    foreignKeysOff?: boolean;
+    matches?: (db: Database.Database) => void;
+  }>([
     {
       name: 'the generation-2 supersession removed',
-      campaign: (db: Database.Database) =>
-        unguarded(db, () => {
-          expect(
-            db
-              .prepare(
-                `DELETE FROM event_history_supersessions WHERE ${GENERATION_2}`,
-              )
-              .run().changes,
-          ).toBe(1);
-        }),
-      matches: undefined,
-      issues: [
-        [
-          SqliteHistoryIssueCode.RewoundBranchUnverified,
-          CHAIN_GAP + 'supersession 2->3 does not follow generation 1',
-        ],
-      ],
-      reason: HostedContinuationRefusal.RewindUnresolved,
+      sql: `DELETE FROM event_history_supersessions WHERE ${GENERATION_2}`,
+      detail: 'supersession 2->3 does not follow generation 1',
     },
     {
       name: 'the generation-2 supersession detached from its branch',
-      campaign: (db: Database.Database) =>
-        unguarded(db, () => {
-          db.pragma('foreign_keys = OFF');
-          expect(
-            db
-              .prepare(
-                `UPDATE event_history_supersessions
-                    SET replacement_branch_id = 'detached' WHERE ${GENERATION_2}`,
-              )
-              .run().changes,
-          ).toBe(1);
-        }),
-      matches: undefined,
-      issues: [
-        [
-          SqliteHistoryIssueCode.RewoundBranchUnverified,
-          CHAIN_GAP + "branch 'detached' was not created on 'main'",
-        ],
-      ],
-      reason: HostedContinuationRefusal.RewindUnresolved,
+      sql: `UPDATE event_history_supersessions
+          SET replacement_branch_id = 'detached' WHERE ${GENERATION_2}`,
+      foreignKeysOff: true,
+      detail: "branch 'detached' was not created on 'main'",
     },
     {
       name: 'the generation-2 supersession recorded against the latest branch',
-      campaign: (db: Database.Database) =>
-        unguarded(db, () => {
-          expect(
-            db
-              .prepare(
-                `UPDATE event_history_supersessions
-                    SET superseded_branch_id = ? WHERE ${GENERATION_2}`,
-              )
-              .run(rewound.twiceFolded.branchId).changes,
-          ).toBe(1);
-        }),
-      matches: undefined,
-      issues: [
-        [
-          SqliteHistoryIssueCode.RewoundBranchUnverified,
-          CHAIN_GAP +
-            `supersession to generation 2 replaces '${LATEST}', not the effective line`,
-        ],
-      ],
-      reason: HostedContinuationRefusal.RewindUnresolved,
+      sql: `UPDATE event_history_supersessions
+          SET superseded_branch_id = ? WHERE ${GENERATION_2}`,
+      params: () => [rewound.twiceFolded.branchId],
+      detail: `supersession to generation 2 replaces '${LATEST}', not the effective line`,
     },
     {
       // Consistent on the copy: the first cut's rows go with the record
       // that explained them, so only the generation-1 start is missing.
       // The chain owner restart recovery asks refuses it here as well.
       name: 'the generation-2 supersession and the first cut removed',
-      campaign: (db: Database.Database) =>
-        unguarded(db, () => {
-          expect(
-            db
-              .prepare(
-                `DELETE FROM event_history_supersessions WHERE ${GENERATION_2}`,
-              )
-              .run().changes,
-          ).toBe(1);
-        }),
-      matches: (db: Database.Database) => {
+      sql: `DELETE FROM event_history_supersessions WHERE ${GENERATION_2}`,
+      matches: (db) => {
         const firstCut = rewound.twiceFolded.played.length - 2;
         expect(
           db
@@ -605,18 +542,17 @@ describe('rewound hosted continuations', () => {
             .run(HOSTED_REWOUND, firstCut).changes,
         ).toBe(firstCut);
       },
-      issues: [
-        [
-          SqliteHistoryIssueCode.RewoundBranchUnverified,
-          CHAIN_GAP + 'supersession 2->3 does not follow generation 1',
-        ],
-      ],
-      reason: HostedContinuationRefusal.RewindUnresolved,
+      detail: 'supersession 2->3 does not follow generation 1',
     },
   ])(
     'refuses two rewinds with $name while the latest head is intact',
-    async ({ campaign, matches, issues, reason: expected }) => {
+    async ({ sql, params, foreignKeysOff, matches, detail }) => {
       const built = rewound.twiceFolded;
+      const campaign = (db: Database.Database) =>
+        unguarded(db, () => {
+          if (foreignKeysOff) db.pragma('foreign_keys = OFF');
+          expect(db.prepare(sql).run(...(params?.() ?? [])).changes).toBe(1);
+        });
       const { inspection, reason } = await prove(built, {
         campaign,
         ...(matches ? { matches } : {}),
@@ -635,22 +571,26 @@ describe('rewound hosted continuations', () => {
           issue.code,
           issue.detail,
         ]),
-      ).toEqual(
-        issues.map(([code, detail]) => [
-          code,
-          expect.stringContaining(detail.replace(LATEST, built.branchId)),
-        ]),
-      );
+      ).toEqual([
+        [
+          SqliteHistoryIssueCode.RewoundBranchUnverified,
+          expect.stringContaining(
+            CHAIN_GAP + detail.replace(LATEST, built.branchId),
+          ),
+        ],
+      ]);
       // Unproved history keeps the review severity: flagged, never blocking.
       // (The detached row also fails the journal's own foreign-key check,
       // which blocks the journal streams; that is not this history.)
       expect(
         issuesOf(inspection, HOSTED_REWOUND).map((issue) => issue.severity),
-      ).toEqual(issues.map(() => SqliteHistorySeverity.Review));
+      ).toEqual([SqliteHistorySeverity.Review]);
       expect(inspection.blocked.map((entry) => entry.historyId)).not.toContain(
         hosted(HOSTED_REWOUND),
       );
-      expect(reason(HOSTED_REWOUND)).toBe(expected);
+      expect(reason(HOSTED_REWOUND)).toBe(
+        HostedContinuationRefusal.RewindUnresolved,
+      );
       expect(reason(HOSTED_LIVE)).toBeUndefined();
     },
     120000,

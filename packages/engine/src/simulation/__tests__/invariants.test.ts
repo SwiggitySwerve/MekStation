@@ -1,4 +1,200 @@
-// Jest discovery wrapper. The suite bodies live in imported test helpers
-// so maintenance scans can flag the wrapper without treating every case
-// collection as one oversized file.
-import './invariants.chunk-1.test-helpers';
+/**
+ * Tests for invariant checkers
+ */
+
+import {
+  checkUnitPositionUniqueness,
+  checkHeatNonNegative,
+  checkArmorBounds,
+} from '../invariants/checkers';
+import {
+  createMinimalGameState,
+  createMinimalUnit,
+} from './invariants.fixtures.test-helpers';
+
+describe('Invariant Checkers', () => {
+  describe('checkUnitPositionUniqueness', () => {
+    it('should return empty array for valid state with no position conflicts', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', { position: { q: 0, r: 0 } }),
+          unit2: createMinimalUnit('unit2', { position: { q: 1, r: 0 } }),
+          unit3: createMinimalUnit('unit3', { position: { q: 0, r: 1 } }),
+        },
+      });
+
+      const violations = checkUnitPositionUniqueness(state);
+      expect(violations).toEqual([]);
+    });
+
+    it('should detect when two units occupy the same hex', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', { position: { q: 0, r: 0 } }),
+          unit2: createMinimalUnit('unit2', { position: { q: 0, r: 0 } }),
+        },
+      });
+
+      const violations = checkUnitPositionUniqueness(state);
+      expect(violations).toHaveLength(1);
+      expect(violations[0].invariant).toBe('unit_position_uniqueness');
+      expect(violations[0].severity).toBe('critical');
+      expect(violations[0].message).toContain('Multiple units');
+      expect(violations[0].context.position).toEqual({ q: 0, r: 0 });
+      expect(violations[0].context.unitIds).toEqual(['unit1', 'unit2']);
+    });
+
+    it('should detect multiple position conflicts', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', { position: { q: 0, r: 0 } }),
+          unit2: createMinimalUnit('unit2', { position: { q: 0, r: 0 } }),
+          unit3: createMinimalUnit('unit3', { position: { q: 1, r: 1 } }),
+          unit4: createMinimalUnit('unit4', { position: { q: 1, r: 1 } }),
+        },
+      });
+
+      const violations = checkUnitPositionUniqueness(state);
+      expect(violations).toHaveLength(2);
+    });
+
+    it('should ignore units that have left the map', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', {
+            position: { q: 0, r: 0 },
+            hasRetreated: true,
+          }),
+          unit2: createMinimalUnit('unit2', { position: { q: 0, r: 0 } }),
+        },
+      });
+
+      expect(checkUnitPositionUniqueness(state)).toEqual([]);
+    });
+
+    it('should ignore destroyed units', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', {
+            position: { q: 0, r: 0 },
+            destroyed: true,
+          }),
+          unit2: createMinimalUnit('unit2', { position: { q: 0, r: 0 } }),
+        },
+      });
+
+      const violations = checkUnitPositionUniqueness(state);
+      expect(violations).toEqual([]);
+    });
+  });
+
+  describe('checkHeatNonNegative', () => {
+    it('should return empty array when all units have non-negative heat', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', { heat: 0 }),
+          unit2: createMinimalUnit('unit2', { heat: 10 }),
+          unit3: createMinimalUnit('unit3', { heat: 30 }),
+        },
+      });
+
+      const violations = checkHeatNonNegative(state);
+      expect(violations).toEqual([]);
+    });
+
+    it('should detect negative heat', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', { heat: -5 }),
+        },
+      });
+
+      const violations = checkHeatNonNegative(state);
+      expect(violations).toHaveLength(1);
+      expect(violations[0].invariant).toBe('heat_non_negative');
+      expect(violations[0].severity).toBe('critical');
+      expect(violations[0].message).toContain('negative heat');
+      expect(violations[0].context.unitId).toBe('unit1');
+      expect(violations[0].context.heat).toBe(-5);
+    });
+
+    it('should detect multiple units with negative heat', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', { heat: -5 }),
+          unit2: createMinimalUnit('unit2', { heat: -10 }),
+        },
+      });
+
+      const violations = checkHeatNonNegative(state);
+      expect(violations).toHaveLength(2);
+    });
+  });
+
+  describe('checkArmorBounds', () => {
+    it('should return empty array when all armor values are valid', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', {
+            armor: { head: 9, centerTorso: 20 },
+            structure: { head: 3, centerTorso: 10 },
+          }),
+        },
+      });
+
+      const violations = checkArmorBounds(state);
+      expect(violations).toEqual([]);
+    });
+
+    it('should detect negative armor', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', {
+            armor: { head: -1, centerTorso: 20 },
+            structure: { head: 3, centerTorso: 10 },
+          }),
+        },
+      });
+
+      const violations = checkArmorBounds(state);
+      expect(violations).toHaveLength(1);
+      expect(violations[0].invariant).toBe('armor_bounds');
+      expect(violations[0].severity).toBe('critical');
+      expect(violations[0].message).toContain('negative armor');
+      expect(violations[0].context.unitId).toBe('unit1');
+      expect(violations[0].context.location).toBe('head');
+      expect(violations[0].context.value).toBe(-1);
+    });
+
+    it('should detect negative structure', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', {
+            armor: { head: 9, centerTorso: 20 },
+            structure: { head: -2, centerTorso: 10 },
+          }),
+        },
+      });
+
+      const violations = checkArmorBounds(state);
+      expect(violations).toHaveLength(1);
+      expect(violations[0].message).toContain('negative structure');
+      expect(violations[0].context.location).toBe('head');
+      expect(violations[0].context.value).toBe(-2);
+    });
+
+    it('should allow zero armor and structure', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', {
+            armor: { head: 0, centerTorso: 0 },
+            structure: { head: 0, centerTorso: 0 },
+          }),
+        },
+      });
+
+      const violations = checkArmorBounds(state);
+      expect(violations).toEqual([]);
+    });
+  });
+});

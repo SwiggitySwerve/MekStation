@@ -25,6 +25,7 @@ import {
   plan,
   resolveRecoveredPhase,
   simulate,
+  simulateVolley,
 } from './rangedAttackAgreementFixtures';
 import {
   battle,
@@ -195,18 +196,7 @@ describe('ProtoMech head damage across live attack surfaces', () => {
         attackable: true,
       });
       expect(planned(session, mounts)).toEqual([longer.id]);
-      const proposal = plan(mounts[0]);
-      const runner = simulate(
-        session,
-        mounts[0],
-        {
-          ...proposal,
-          payload: { ...proposal.payload, weapons: mounts.map((w) => w.id) },
-        },
-        1,
-        board,
-        mounts,
-      );
+      const runner = simulateVolley(session, mounts, 1, board);
       expect(declaration(runner.events).weapons).toEqual([longer.id]);
       expect(
         payloads(runner.events, GameEventType.AttackInvalid),
@@ -243,18 +233,7 @@ describe('ProtoMech head damage across live attack surfaces', () => {
           (w) => w.toHitNumber,
         ),
       ).toEqual(expected);
-      const proposal = plan(weapons[0]);
-      const runner = simulate(
-        session,
-        weapons[0],
-        {
-          ...proposal,
-          payload: { ...proposal.payload, weapons: input.weaponIds },
-        },
-        1,
-        board,
-        weapons,
-      );
+      const runner = simulateVolley(session, weapons, 1, board);
       expect(
         payloads(runner.events, GameEventType.AttackDeclared),
       ).toMatchObject(expected.map((toHitNumber) => ({ toHitNumber })));

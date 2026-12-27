@@ -8,24 +8,22 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { Facing, GameSide, TerrainType } from '@/types/gameplay';
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { Facing, GameSide } from '@/types/gameplay';
 
+import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
-  requireCombatProjection,
-  tacticalMapCombatSession,
+  tacticalMapAttackCommitInput,
+  tacticalMapDuelTokens,
   tacticalMapSelectedWeapons,
-  tacticalMapWeaponsByUnit,
 } from './tactical-map.combat-scenarios';
 import {
+  clearTacticalMapTerrain,
   createTacticalMapTerrainGrid,
   createTacticalMapUnitState,
-  overrideTacticalMapTokens,
 } from './tactical-map.fixture-helpers';
 import {
   tacticalMapCombatState,
   tacticalMapHexTerrain,
-  tacticalMapTokens,
 } from './tactical-map.fixtures';
 
 export const tacticalMapHeatCombatTargetId = 'heat-target';
@@ -35,37 +33,12 @@ const tacticalMapHeatAttackerHex = { q: 0, r: 0 } as const;
 const tacticalMapHeatInterveningHex = { q: 1, r: 0 } as const;
 const tacticalMapHeatTargetHex = { q: 2, r: 0 } as const;
 
-function isHeatCombatTerrainOverride(terrain: IHexTerrain): boolean {
-  const { q, r } = terrain.coordinate;
-  return (
-    (q === tacticalMapHeatAttackerHex.q &&
-      r === tacticalMapHeatAttackerHex.r) ||
-    (q === tacticalMapHeatInterveningHex.q &&
-      r === tacticalMapHeatInterveningHex.r) ||
-    (q === tacticalMapHeatTargetHex.q && r === tacticalMapHeatTargetHex.r)
-  );
-}
-
-export const tacticalMapHeatCombatHexTerrain: readonly IHexTerrain[] = [
-  ...tacticalMapHexTerrain.filter(
-    (terrain) => !isHeatCombatTerrainOverride(terrain),
-  ),
-  {
-    coordinate: tacticalMapHeatAttackerHex,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-  {
-    coordinate: tacticalMapHeatInterveningHex,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-  {
-    coordinate: tacticalMapHeatTargetHex,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-];
+export const tacticalMapHeatCombatHexTerrain: readonly IHexTerrain[] =
+  clearTacticalMapTerrain(tacticalMapHexTerrain, [
+    tacticalMapHeatAttackerHex,
+    tacticalMapHeatInterveningHex,
+    tacticalMapHeatTargetHex,
+  ]);
 
 function tacticalMapHeatCombatGrid(): IHexGrid {
   return createTacticalMapTerrainGrid(tacticalMapHeatCombatHexTerrain, {
@@ -96,26 +69,19 @@ const tacticalMapHeatTargetState: IUnitGameState = createTacticalMapUnitState({
 });
 
 export const tacticalMapHeatCombatTokens: readonly IUnitToken[] =
-  overrideTacticalMapTokens(tacticalMapTokens, {
-    attacker: {
+  tacticalMapDuelTokens(
+    {
       name: 'Overheated Shadow Hawk SHD-2H',
       designation: 'HOT',
       position: tacticalMapHeatAttackerHex,
-      facing: Facing.Southeast,
     },
-    'blocked-target': {
+    {
       unitId: tacticalMapHeatCombatTargetId,
       name: 'Cool Locust LCT-1V',
       designation: 'COOL',
       position: tacticalMapHeatTargetHex,
-      isActiveTarget: true,
     },
-    occluded: {
-      position: { q: -3, r: 3 },
-      isActiveTarget: false,
-      isValidTarget: false,
-    },
-  });
+  );
 
 export const tacticalMapHeatCombatState: IGameState = {
   ...tacticalMapCombatState,
@@ -129,39 +95,24 @@ export const tacticalMapHeatCombatState: IGameState = {
 const tacticalMapHeatCombatGridFixture = tacticalMapHeatCombatGrid();
 
 export const tacticalMapHeatCombatProjection: ICombatRangeHex =
-  requireCombatProjection(
-    deriveCombatRangeHexes({
-      attacker: tacticalMapHeatCombatTokens.find(
-        (token) => token.unitId === 'attacker',
-      )!,
-      targetUnitId: tacticalMapHeatCombatTargetId,
-      hexes: Array.from(
-        tacticalMapHeatCombatGridFixture.hexes.values(),
-        (hex) => hex.coord,
-      ),
-      grid: tacticalMapHeatCombatGridFixture,
-      tokens: tacticalMapHeatCombatTokens,
-      weapons: tacticalMapSelectedWeapons(
-        tacticalMapHeatCombatSelectedWeaponIds,
-      ),
-      combatState: tacticalMapHeatCombatState,
-    }).find(
-      (projection) =>
-        projection.hex.q === tacticalMapHeatTargetHex.q &&
-        projection.hex.r === tacticalMapHeatTargetHex.r,
-    ),
-  );
+  tacticalMapCombatProjection({
+    attacker: tacticalMapHeatCombatTokens.find(
+      (token) => token.unitId === 'attacker',
+    )!,
+    targetUnitId: tacticalMapHeatCombatTargetId,
+    targetHex: tacticalMapHeatTargetHex,
+    grid: tacticalMapHeatCombatGridFixture,
+    tokens: tacticalMapHeatCombatTokens,
+    weapons: tacticalMapSelectedWeapons(tacticalMapHeatCombatSelectedWeaponIds),
+    combatState: tacticalMapHeatCombatState,
+  });
 
 export function tacticalMapHeatCombatCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapHeatCombatTokens,
-      combatState: tacticalMapHeatCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapHeatCombatTokens,
+    combatState: tacticalMapHeatCombatState,
     targetId: tacticalMapHeatCombatTargetId,
     weaponIds: tacticalMapHeatCombatSelectedWeaponIds,
     grid: tacticalMapHeatCombatGridFixture,
-  };
+  });
 }

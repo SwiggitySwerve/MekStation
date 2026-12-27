@@ -3,59 +3,26 @@
  * standing one stops counting and a new one is refused, until the repair.
  */
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
-
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { nowIso } from '@/types/multiplayer/Protocol';
-
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
 
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
+import { MockWireSocket } from './campaignGrantChannel.test-helpers';
+import { brokenCockpit } from './coopMissionCreate.fixture';
 import { openRouteFixture } from './coopMissionCreate.harness';
-
-class WireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(): void {
-    this.readyState = 3;
-    this.emit('close');
-  }
-}
 
 /** Save the campaign with the host's cockpit broken, or repaired. */
 function saveCockpit(campaignId: string, broken: boolean): void {
   const read = readCampaign(campaignId);
-  assert.equal(read.kind, 'ok');
-  if (read.kind !== 'ok') return;
+  assert.ok(read.kind === 'ok');
   const state = {
-    ...createInitialCombatState({
-      unitId: 'unit-host',
-      armorPerLocation: { center_torso: 30 },
-      structurePerLocation: { center_torso: 20, head: 3 },
-    }),
-    destroyedComponents: broken
-      ? [
-          {
-            location: 'head',
-            slot: 2,
-            componentType: 'cockpit',
-            name: 'Cockpit',
-            destroyedAt: 'match-1',
-          },
-        ]
-      : [],
+    ...brokenCockpit('unit-host'),
+    ...(!broken && { destroyedComponents: [] }),
   };
   const { record } = read;
   const unitCombatStates = {
@@ -98,7 +65,7 @@ describe('co-op pick of a force holding a unit that stays home', () => {
 
   it('is refused on the connection, then taken after the repair', async () => {
     saveCockpit(fixture.entry.campaignId, true);
-    const socket = new WireSocket();
+    const socket = new MockWireSocket();
     await bindCampaignSyncConnection({
       socket,
       registry: getCampaignHostRegistry(),

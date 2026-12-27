@@ -45,7 +45,6 @@ import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapp
 import {
   buildForceSummary,
   buildForceSummaryInput,
-  type IBuildForceSummaryArgs,
 } from '@/utils/gameplay/forceSummaryBuilder';
 import {
   serializeCustomAerospaceState,
@@ -294,6 +293,19 @@ function installDiskCanonicalFetch(
   }) as typeof fetch;
 }
 
+function indexRow(family: string, id: string): Record<string, unknown> {
+  const file = path.join(
+    process.cwd(),
+    'public/data/units',
+    family,
+    'index.json',
+  );
+  const index = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+    units: Array<Record<string, unknown>>;
+  };
+  return index.units.find((u) => u.id === id)!;
+}
+
 describe('forceSummaryBuilder — custom units, family isolation, assigned snapshots, and zero stats', () => {
   const fixtures = buildCustomFixtures();
   let originalFetch: typeof globalThis.fetch;
@@ -303,47 +315,24 @@ describe('forceSummaryBuilder — custom units, family isolation, assigned snaps
     bvOverride = null;
     resetCanonicalUnitService();
 
-    const mechIndex = JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/battlemechs/index.json'),
-        'utf8',
-      ),
-    ) as { units: Array<Record<string, unknown>> };
-    const aeroIndex = JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/aerospace/index.json'),
-        'utf8',
-      ),
-    ) as { units: Array<Record<string, unknown>> };
-    const infIndex = JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/infantry/index.json'),
-        'utf8',
-      ),
-    ) as { units: Array<Record<string, unknown>> };
-
-    const mechTomahawkRow = mechIndex.units.find((u) => u.id === 'tomahawk-c')!;
-    const atlasRow = mechIndex.units.find((u) => u.id === 'atlas-as7-d')!;
-    const aeroTomahawkRow = aeroIndex.units.find((u) => u.id === 'tomahawk-c')!;
-    const infRow = infIndex.units.find(
-      (u) => u.id === 'aa-jump-infantry-292nd-league-regulars',
-    )!;
-
     installDiskCanonicalFetch({
       'battlemechs:tomahawk-c': {
-        indexRow: mechTomahawkRow,
+        indexRow: indexRow('battlemechs', 'tomahawk-c'),
         full: fixtures.canonicalMechTomahawk,
       },
       'battlemechs:atlas-as7-d': {
-        indexRow: atlasRow,
+        indexRow: indexRow('battlemechs', 'atlas-as7-d'),
         full: fixtures.canonicalAtlas,
       },
       'aerospace:tomahawk-c': {
-        indexRow: aeroTomahawkRow,
+        indexRow: indexRow('aerospace', 'tomahawk-c'),
         full: fixtures.canonicalAeroTomahawk,
       },
       'infantry:aa-jump-infantry-292nd-league-regulars': {
-        indexRow: infRow,
+        indexRow: indexRow(
+          'infantry',
+          'aa-jump-infantry-292nd-league-regulars',
+        ),
         full: fixtures.canonicalInfantry,
       },
     });
@@ -604,7 +593,7 @@ describe('forceSummaryBuilder — custom units, family isolation, assigned snaps
       campaignId: 'camp-1',
       campaignRoster: roster,
       readCampaignDesign,
-    } as IBuildForceSummaryArgs);
+    });
 
     expect(input.units[0].invalid).toBeUndefined();
     expect(input.units[0]).toMatchObject({
@@ -640,7 +629,7 @@ describe('forceSummaryBuilder — custom units, family isolation, assigned snaps
       pilots: [],
       campaignId: 'camp-1',
       campaignRoster: null,
-    } as IBuildForceSummaryArgs);
+    });
     expect(unloadedInput.units[0].invalid).toBe(true);
     expect(getByIdSpy).not.toHaveBeenCalled();
   });

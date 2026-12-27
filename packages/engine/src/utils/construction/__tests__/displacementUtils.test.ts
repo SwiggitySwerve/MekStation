@@ -3,7 +3,6 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import { MechLocation } from '@/types/construction';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
-import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import {
   getDisplacedEquipment,
@@ -13,29 +12,25 @@ import {
 } from '@/utils/construction/displacementUtils';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 
-interface MockEquipment {
-  instanceId: string;
-  equipmentId: string;
-  location: MechLocation;
-  slots: number[];
-}
+import { makeMount } from './mechEquipmentWeightTerms.test-helpers';
 
 describe('displacementUtils', () => {
   const createEquipment = (
-    overrides?: Partial<MockEquipment>,
-  ): MockEquipment => ({
-    instanceId: 'equip-1',
-    equipmentId: 'medium-laser',
-    location: MechLocation.CENTER_TORSO,
-    slots: [0, 1],
-    ...overrides,
-  });
+    overrides?: Partial<IMountedEquipmentInstance>,
+  ): IMountedEquipmentInstance =>
+    makeMount({
+      instanceId: 'equip-1',
+      equipmentId: 'medium-laser',
+      weight: 1,
+      location: MechLocation.CENTER_TORSO,
+      slots: [0, 1],
+      ...overrides,
+    });
 
   describe('getDisplacedEquipment()', () => {
     it('should return empty result when no displacement', () => {
       const equipment = [createEquipment()];
       const result = getDisplacedEquipment(
-        // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
         250,
@@ -55,7 +50,6 @@ describe('displacementUtils', () => {
         createEquipment({ location: MechLocation.LEFT_TORSO, slots: [0, 1] }),
       ];
       const result = getDisplacedEquipment(
-        // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
         250,
@@ -77,7 +71,6 @@ describe('displacementUtils', () => {
         createEquipment({ location: MechLocation.CENTER_TORSO, slots: [10] }),
       ];
       const result = getDisplacedEquipment(
-        // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
         250,
@@ -95,7 +88,6 @@ describe('displacementUtils', () => {
         createEquipment({ location: MechLocation.HEAD, slots: [0] }),
       ];
       const result = getDisplacedEquipment(
-        // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
         250,
@@ -113,7 +105,6 @@ describe('displacementUtils', () => {
     it('should detect equipment displaced by engine change', () => {
       const equipment = [createEquipment()];
       const result = getEquipmentDisplacedByEngineChange(
-        // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
         250,
@@ -131,7 +122,6 @@ describe('displacementUtils', () => {
     it('should detect equipment displaced by gyro change', () => {
       const equipment = [createEquipment()];
       const result = getEquipmentDisplacedByGyroChange(
-        // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
         250,
@@ -147,10 +137,7 @@ describe('displacementUtils', () => {
   describe('applyDisplacement()', () => {
     it('should return original equipment when no displacement', () => {
       const equipment = [createEquipment()];
-      const result = applyDisplacement(
-        equipment as unknown as Parameters<typeof applyDisplacement>[0],
-        [],
-      );
+      const result = applyDisplacement(equipment, []);
 
       expect(result).toEqual(equipment);
     });
@@ -160,7 +147,6 @@ describe('displacementUtils', () => {
         createEquipment({ instanceId: 'equip-1' }),
         createEquipment({ instanceId: 'equip-2' }),
       ];
-      // @ts-expect-error - MockEquipment is partial for testing
       const result = applyDisplacement(equipment, ['equip-1']);
 
       expect(result[0].location).toBeUndefined();
@@ -174,7 +160,6 @@ describe('displacementUtils', () => {
         createEquipment({ instanceId: 'equip-2' }),
         createEquipment({ instanceId: 'equip-3' }),
       ];
-      // @ts-expect-error - MockEquipment is partial for testing
       const result = applyDisplacement(equipment, ['equip-1', 'equip-3']);
 
       expect(result[0].location).toBeUndefined();
@@ -192,17 +177,15 @@ describe('displacement of split and spread parts', () => {
       'location' | 'slots' | 'splitSlots' | 'spreadSlots'
     >,
   ): IMountedEquipmentInstance => ({
-    instanceId,
-    equipmentId: 'ac-20',
-    name: 'AC/20',
-    category: EquipmentCategory.BALLISTIC_WEAPON,
-    weight: 14,
-    criticalSlots: 10,
-    heat: 7,
-    techBase: TechBase.INNER_SPHERE,
-    isRearMounted: false,
-    isRemovable: true,
-    isOmniPodMounted: false,
+    ...makeMount({
+      instanceId,
+      equipmentId: 'ac-20',
+      name: 'AC/20',
+      category: EquipmentCategory.BALLISTIC_WEAPON,
+      weight: 14,
+      criticalSlots: 10,
+      heat: 7,
+    }),
     ...parts,
   });
   const splitGun = mount('split-ac20', {

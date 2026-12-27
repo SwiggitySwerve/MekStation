@@ -1,20 +1,6 @@
 /**
- * S3-a of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.3, first
- * sub-prefix): "has journal authority started for this match stream"
- * derived from S1's real journal state instead of the
- * `mp_journal_authority_started` marker.
- *
- * ADDITIVE ONLY. No caller is repointed here and the marker table, its
- * write and its read all stay exactly where they are — which is why
- * every row below asserts the two signals SEPARATELY. If they were
- * asserted together a later sub-prefix could delete the marker write
- * and nothing would go red.
- *
- * Real boundary only: two temp-file SQLite databases opened the way
- * production opens them, plus a cold reopen, because the question is
- * whether the answer survives on DISK. A signal that lives in an open
- * handle would pass in-process and answer "not started" after a
- * restart, which is the exact failure the marker exists to avoid.
+ * `started` is derived from the stored journal head and must survive a cold
+ * reopen.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -126,13 +112,6 @@ function marker(): Promise<IMatchJournalAuthorityStarted | null> {
   return store.getJournalAuthorityStarted(MATCH_ID);
 }
 
-/**
- * The boolean these rows are written around, projected at the CALL SITE
- * now that the module offers only the outcome. S7-b retired the
- * exported projection: a second export of the same question is the
- * drift task 1.3 removes, and a test helper cannot drift from
- * production because nothing in production reads it.
- */
 function derived(): boolean {
   return (
     deriveMatchJournalAuthorityStartedHead(store, MATCH_ID).kind === 'started'

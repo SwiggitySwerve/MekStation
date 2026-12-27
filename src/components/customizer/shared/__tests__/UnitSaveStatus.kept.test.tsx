@@ -3,8 +3,6 @@
  * be read once per change and never outlive what it was read from.
  */
 import { act, render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { resetEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import {
@@ -29,13 +27,9 @@ import {
 import { LibraryStatusProbe } from './LibraryStatusProbe.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 jest.mock('@/unit-editor/unitSaveStateAdapters', () => {
   const actual = jest.requireActual<typeof adapters>(

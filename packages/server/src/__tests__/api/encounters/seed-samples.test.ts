@@ -14,10 +14,10 @@
  *    Next.js worker.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import seedSamplesHandler from '@/pages/api/encounters/seed-samples';
 import { ScenarioTemplateType } from '@/types/encounter';
+
+import { createMockRequest, createMockResponse } from '../nextApiMocks';
 
 // =============================================================================
 // Mocks
@@ -53,37 +53,6 @@ jest.mock('@/services/encounter/EncounterRepository', () => {
     }),
   };
 });
-
-// =============================================================================
-// Test Helpers
-// =============================================================================
-
-function createMockRequest(
-  overrides: Partial<NextApiRequest> = {},
-): NextApiRequest {
-  return {
-    method: 'POST',
-    query: {},
-    body: {},
-    headers: {},
-    ...overrides,
-  } as NextApiRequest;
-}
-
-interface MockNextApiResponse extends NextApiResponse {
-  status: jest.Mock;
-  json: jest.Mock;
-  setHeader: jest.Mock;
-}
-
-function createMockResponse(): MockNextApiResponse {
-  const res: Partial<MockNextApiResponse> = {
-    status: jest.fn().mockReturnThis(),
-    json: jest.fn().mockReturnThis(),
-    setHeader: jest.fn().mockReturnThis(),
-  };
-  return res as MockNextApiResponse;
-}
 
 // =============================================================================
 // Tests

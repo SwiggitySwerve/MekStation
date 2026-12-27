@@ -1,8 +1,7 @@
 /**
- * Characterization of installed vehicle armor totals through the store's
- * compatibility export. The arithmetic moved from `vehicleState` to the
- * construction armor owner without changing; these figures held before the
- * move and must hold after it.
+ * Characterization of installed vehicle armor totals. These figures held before
+ * the arithmetic moved from `vehicleState` to the construction armor owner and
+ * must hold after it.
  */
 
 import {

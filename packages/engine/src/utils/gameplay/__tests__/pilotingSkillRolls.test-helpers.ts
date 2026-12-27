@@ -4,11 +4,14 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
-import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
+import { makeComponentDamage } from '../movement/__tests__/reachable.test-helpers';
+import { createDamagePSR } from '../pilotingSkillRolls';
 
-import {
-  type IPSRResult,
+export type { IComponentDamageState, IPendingPSR, IUnitGameState };
+
+export { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+export { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
+export {
   PSRTrigger,
   calculatePSRModifiers,
   checkPhaseDamagePSR,
@@ -19,7 +22,6 @@ import {
   createDFATargetPSR,
   createDamagePSR,
   createEnteringWaterPSR,
-  createExitingWaterPSR,
   createFlankingAndTurningPSR,
   createIcePSR,
   createKickMissPSR,
@@ -29,7 +31,6 @@ import {
   createRubblePSR,
   createRunningDamagedGyroPSR,
   createRunningDamagedHipPSR,
-  createRunningRoughTerrainPSR,
   createShutdownPSR,
   createSkiddingPSR,
   createStandingUpPSR,
@@ -39,64 +40,10 @@ import {
   resolveAllPSRs,
   resolvePSR,
 } from '../pilotingSkillRolls';
-import { UNIT_QUIRK_IDS } from '../quirkModifiers';
+export { UNIT_QUIRK_IDS } from '../quirkModifiers';
+export { makeDiceSequence } from './cyclicDice.test-helpers';
 
-export type { IComponentDamageState, IPendingPSR, IPSRResult, IUnitGameState };
-
-export {
-  ActuatorType,
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  PSRTrigger,
-  UNIT_QUIRK_IDS,
-  calculatePSRModifiers,
-  checkPhaseDamagePSR,
-  createChargeMissPSR,
-  createChargedPSR,
-  createDFAAttackerPSR,
-  createDFAMissPSR,
-  createDFATargetPSR,
-  createDamagePSR,
-  createEnteringWaterPSR,
-  createExitingWaterPSR,
-  createFlankingAndTurningPSR,
-  createIcePSR,
-  createKickMissPSR,
-  createKickedPSR,
-  createMASCFailurePSR,
-  createPushedPSR,
-  createRubblePSR,
-  createRunningDamagedGyroPSR,
-  createRunningDamagedHipPSR,
-  createRunningRoughTerrainPSR,
-  createShutdownPSR,
-  createSkiddingPSR,
-  createStandingUpPSR,
-  createSuperchargerFailurePSR,
-  createSwampBogDownPSR,
-  getMASCOrSuperchargerFailureTargetNumber,
-  resolveAllPSRs,
-  resolvePSR,
-};
-
-export const DEFAULT_COMP_DAMAGE: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-};
-
-export function makeDiceSequence(values: number[]) {
-  let i = 0;
-  return () => values[i++ % values.length];
-}
+export const DEFAULT_COMP_DAMAGE: IComponentDamageState = makeComponentDamage();
 
 /**
  * The roll after 20 damage without the 1 it adds itself: a roll no other

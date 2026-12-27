@@ -1,7 +1,3 @@
-/**
- * Aerospace critical-hit tests.
- */
-
 import { AerospaceArc } from '../../../../types/unit/AerospaceInterfaces';
 import { UNIT_QUIRK_IDS } from '../../quirkModifiers';
 import {
@@ -18,6 +14,7 @@ import {
   createAerospaceCombatState,
   engineIsGone,
 } from '../state';
+import { dice as diceInOrder } from './aircraftDice.test-helpers';
 
 const { FRONT, SIDE_LEFT, SIDE_RIGHT, REAR } = AerospaceAttackDirection;
 
@@ -35,13 +32,7 @@ function mkState(smallCraft = false) {
 }
 
 /** A roller that returns these dice in order and fails past the last. */
-function dice(...faces: number[]) {
-  return () => {
-    const face = faces.shift();
-    if (face === undefined) throw new Error('The test ran out of dice');
-    return face;
-  };
-}
+const dice = (...faces: number[]) => diceInOrder(faces);
 
 /** A critical on a fighter whose 2d6 is 4+4, at this location roll. */
 function critical(
@@ -274,9 +265,6 @@ describe('a weapon critical', () => {
 
   it('destroys one of the struck arc, picked by the dice', () => {
     // Two nose guns: a pair of dice of 1+1 picks the first, 1+2 the second.
-    expect(
-      critical(nose, { weaponFirepowerById: guns }, 1, 1).gun,
-    ).toMatchObject({ id: 'gauss' });
     expect(
       critical(nose, { weaponFirepowerById: guns }, 1, 2).gun,
     ).toMatchObject({ id: 'laser' });

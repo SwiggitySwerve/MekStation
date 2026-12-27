@@ -1,7 +1,6 @@
 /**
  * Welding points by their bits must number them exactly as comparing the text
  * of `pointKey` does, on tiny, flat and repeated points and on both zeros.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { liveEdges, pointKey } from '../clipEdgeSplits';
 import { edgeKey, PointWeld } from '../pointWeld';

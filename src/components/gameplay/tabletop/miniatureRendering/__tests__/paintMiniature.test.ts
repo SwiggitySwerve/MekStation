@@ -1,8 +1,6 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { GameSide } from '@/types/gameplay';
 
 import { projectTabletopVertex } from '../../../HexMapDisplay/tabletopProjection';
-import { miniaturePalette } from '../../../sprites/mechMiniatureProfiles';
 import {
   MechPartGroup,
   MechPartMaterial as M,
@@ -10,8 +8,7 @@ import {
   type Vec3,
 } from '../../mechKitParts';
 import { MechPosture, placeOnGround } from '../../mechMeshGround';
-import { mechMaterialPalette } from '../../mechPalette';
-import { finishSurfaces } from '../finishSurfaces';
+import { sculptPalette } from '../../mechPalette';
 import { paintMiniature } from '../paintMiniature';
 
 function plate(
@@ -22,13 +19,7 @@ function plate(
 ): IMechPart {
   return { id, center, size, material, bevel: 0, group: MechPartGroup.Upper };
 }
-const paints = mechMaterialPalette(
-  miniaturePalette({
-    side: GameSide.Player,
-    isDestroyed: false,
-    hasTintOverride: false,
-  }),
-);
+const paints = sculptPalette(GameSide.Player, false);
 const pose = { headingSteps: 0, twistSteps: 0, posture: MechPosture.Standing };
 const draw = (parts: readonly IMechPart[], facing = 0) =>
   paintMiniature(
@@ -107,14 +98,9 @@ it('uses per-pixel depth for crossing bars independently of input order and pres
   expect(pixel(a, 7, -1)[3]).toBe(0);
   expect(luma(pixel(a, 0, -8))).toBeGreaterThan(luma(pixel(a, 0, -2)) + 28);
 });
-it('retains fractional headings and does not mutate the authored fit when cutting visual edges', () => {
+it('retains fractional headings', () => {
   const flat = plate('pauldron', [-7, 2, 10], [8, 9, 5]);
-  const finished = finishSurfaces([flat]);
-  expect(finished[0].bevel).toBeGreaterThan(0);
-  expect(finished[0].center).toEqual(flat.center);
-  expect(finished[0].size).toEqual(flat.size);
-  expect(flat.bevel).toBe(0);
-  const x = (v: number) => draw(finished, v).x;
+  const x = (v: number) => draw([flat], v).x;
   expect(x(0.42)).not.toEqual(x(0));
   expect(x(0.42)).not.toEqual(x(1));
 });

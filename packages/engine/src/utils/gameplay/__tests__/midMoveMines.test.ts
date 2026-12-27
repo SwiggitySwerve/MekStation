@@ -3,6 +3,7 @@
  * the unit rolls in the mined hex, a fall ends the move there, and a unit still
  * up walks on and acts again with the MP it has left.
  */
+import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import type {
   IGameCreatedPayload,
   IGameEvent,
@@ -20,6 +21,7 @@ import { executeAuthoritativeAIMovement } from '@/engine/aiMovementResolution';
 import { COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatMovementBaselineSchemaPack';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
+import { StandStillAIPlayer } from '@/simulation/ai/StandStillAIPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { runMovementUnitTurn } from '@/simulation/runner/phases/movementUnitTurn';
 import {
@@ -31,8 +33,7 @@ import {
   TerrainType,
 } from '@/types/gameplay';
 import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '@/utils/gameplay/environmentalModifiers';
-import { deriveState } from '@/utils/gameplay/gameState';
-import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
+import { deriveFoldedState, deriveState } from '@/utils/gameplay/gameState';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
 
@@ -51,8 +52,6 @@ const UP = [6, 6, 6, 6];
 const DOWN = [1, 1, 1, 1];
 /** Hurts both leg structures, and leaves them standing after a fall. */
 const LIGHTER: IRepresentedMinefieldState = { ...FIELD, damagePerLeg: 9 };
-
-type Event = GameEventType;
 
 /** A Locust stopped before it moves, with `field` that many hexes ahead. */
 function scene({
@@ -90,9 +89,7 @@ function scene({
     const payload = { ...(opening.payload as IGameCreatedPayload) };
     Reflect.deleteProperty(payload, 'minesMetOnTheWay');
     const events = [{ ...opening, payload }, ...rest];
-    const currentState = { ...held.session.currentState };
-    Reflect.deleteProperty(currentState, 'minesMetOnTheWay');
-    stampFoldRevision(currentState, events);
+    const currentState = deriveFoldedState(held.session.id, events);
     held.session = { ...held.session, events, currentState };
   }
   const mover = () => session().currentState.units.attacker;
@@ -115,9 +112,9 @@ function scene({
   return { battle, session, mover, ahead, go };
 }
 
-const of = (events: readonly IGameEvent[], type: Event) =>
+const of = (events: readonly IGameEvent[], type: GameEventType) =>
   events.filter((event) => event.type === type);
-const at = (events: readonly IGameEvent[], type: Event) =>
+const at = (events: readonly IGameEvent[], type: GameEventType) =>
   events.findIndex((event) => event.type === type);
 const stops = (events: readonly IGameEvent[]) =>
   of(events, GameEventType.MovementInterrupted).map(
@@ -405,33 +402,33 @@ it('keeps the order of a battle recorded before', () => {
  * mine on the way. It sees no enemy and no weapons, which the two drivers
  * describe differently, so the same seed picks the same move in both.
  */
-const walker = ({ mover, ahead }: ReturnType<typeof scene>, seed = 1) => {
+const walker = (
+  { mover, ahead }: ReturnType<typeof scene>,
+  seed = 1,
+): IAIPlayer => {
   const bot = new BotPlayer(new SeededRandom(seed));
-  return {
-    playMovementPhase: (
-      ...[unit, grid, capability]: Parameters<BotPlayer['playMovementPhase']>
-    ) =>
-      unit.mpSpent
-        ? bot.playMovementPhase(
-            { ...unit, heat: 0, weapons: [] },
-            grid,
-            capability,
-            [],
-          )
-        : {
-            type: GameEventType.MovementDeclared,
-            payload: {
-              unitId: 'attacker',
-              from: ahead(0),
-              to: ahead(4),
-              facing: mover().facing,
-              movementType: MovementType.Walk,
-              path: [0, 1, 2, 3, 4].map(ahead),
-              mpUsed: 4,
-              heatGenerated: 1,
-            },
+  const player = new StandStillAIPlayer();
+  player.playMovementPhase = (unit, grid, capability) =>
+    unit.mpSpent
+      ? bot.playMovementPhase(
+          { ...unit, heat: 0, weapons: [] },
+          grid,
+          capability,
+          [],
+        )
+      : {
+          type: GameEventType.MovementDeclared,
+          payload: {
+            unitId: 'attacker',
+            from: ahead(0),
+            to: ahead(4),
+            facing: mover().facing,
+            movementType: MovementType.Walk,
+            mpUsed: 4,
+            heatGenerated: 1,
           },
-  } as never;
+        };
+  return player;
 };
 
 const CAPABILITY = { walkMP: 8, runMP: 12, jumpMP: 8 };
@@ -487,11 +484,19 @@ function bothDrivers(
     movementCapabilitiesByUnit: movementByUnit,
     d6Roller: dice(simulatorRoll),
   });
+  /** Both end there; the live unit is done for the turn. */
+  const expectEnded = (ended: object) => {
+    expect(acted.currentState.units.attacker).toMatchObject({
+      ...ended,
+      lockState: LockState.Locked,
+    });
+    expect(after.units.attacker).toMatchObject(ended);
+    expect(after.units.attacker.movingOnAfterFall).toBeUndefined();
+  };
   return {
-    acted,
     played: acted.events.slice(session().events.length),
     simulated,
-    after,
+    expectEnded,
   };
 }
 
@@ -507,7 +512,7 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])(
   'has the computer and the simulator stand up and go on after a fall, seed %i',
   (seed) => {
     const made = scene({ field: LIGHTER });
-    const { acted, played, simulated, after } = bothDrivers(made, DOWN, {
+    const { played, simulated, expectEnded } = bothDrivers(made, DOWN, {
       seed,
     });
 
@@ -533,13 +538,7 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])(
     );
 
     expect(orders(simulated)[1]).toMatchObject(second);
-    const ended = { prone: false, position: second.to };
-    expect(acted.currentState.units.attacker).toMatchObject({
-      ...ended,
-      lockState: LockState.Locked,
-    });
-    expect(after.units.attacker).toMatchObject(ended);
-    expect(after.units.attacker.movingOnAfterFall).toBeUndefined();
+    expectEnded({ prone: false, position: second.to });
   },
 );
 
@@ -576,7 +575,7 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])(
   'has the computer and the simulator run on past a mine, seed %i',
   (seed) => {
     const made = scene({ field: LIGHTER });
-    const { acted, played, simulated, after } = bothDrivers(made, UP, { seed });
+    const { played, simulated, expectEnded } = bothDrivers(made, UP, { seed });
 
     expect(stops(played)).toEqual([
       expect.objectContaining({ cause: 'mine', at: made.ahead(4), mpSpent: 4 }),
@@ -597,17 +596,11 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])(
     expect(second.hexesMoved).toBeGreaterThan(4);
 
     expect(orders(simulated)[1]).toMatchObject(second);
-    const ended = {
+    expectEnded({
       position: second.to,
       hexesMovedThisTurn: second.hexesMoved,
       movementThisTurn: second.movementType,
-    };
-    expect(acted.currentState.units.attacker).toMatchObject({
-      ...ended,
-      lockState: LockState.Locked,
     });
-    expect(after.units.attacker).toMatchObject(ended);
-    expect(after.units.attacker.movingOnAfterFall).toBeUndefined();
   },
 );
 
@@ -625,11 +618,10 @@ it('has the computer run on when the first order used its walk', () => {
 it('ends the move of a computer that has no hex left to go to', () => {
   const made = scene({ field: LIGHTER });
   const session = made.session();
-  const bot: BotPlayer = walker(made);
-  const nowhere = {
-    playMovementPhase: (...input: Parameters<BotPlayer['playMovementPhase']>) =>
-      input[0].mpSpent ? null : bot.playMovementPhase(...input),
-  } as never;
+  const nowhere = walker(made);
+  const order = nowhere.playMovementPhase.bind(nowhere);
+  nowhere.playMovementPhase = (unit, grid, capability) =>
+    unit.mpSpent ? null : order(unit, grid, capability);
   const queue = [...BLAST, ...UP];
 
   const acted = executeAuthoritativeAIMovement({

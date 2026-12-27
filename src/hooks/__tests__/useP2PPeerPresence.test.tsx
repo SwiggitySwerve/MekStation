@@ -15,31 +15,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { IGameSessionAwarenessState } from '@/lib/p2p/gameSessionRoles';
 
 import { useP2PPeerPresence } from '@/hooks/useP2PPeerPresence';
-import * as sessionRoles from '@/lib/p2p/gameSessionRoles';
-import * as syncProvider from '@/lib/p2p/SyncProvider';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-
-let mockSyncRoom: {
-  roomCode: string;
-  webrtcProvider: { awareness: object };
-} | null = null;
-jest.mock('@/lib/p2p/gameSessionRoles', () => ({
-  ...jest.requireActual<typeof import('@/lib/p2p/gameSessionRoles')>(
-    '@/lib/p2p/gameSessionRoles',
-  ),
-  getGameSessionAwarenessStates: jest.fn(() => []),
-}));
-jest.mock('@/lib/p2p/useSyncRoomStore', () => ({
-  ...jest.requireActual<typeof import('@/lib/p2p/useSyncRoomStore')>(
-    '@/lib/p2p/useSyncRoomStore',
-  ),
-  useSyncRoomSelector: (
-    selector: (state: {
-      activeRoom: typeof mockSyncRoom;
-      localPeerId: string;
-    }) => unknown,
-  ) => selector({ activeRoom: mockSyncRoom, localPeerId: 'peer-guest' }),
-}));
 
 const HOST: IGameSessionAwarenessState = {
   peerId: 'peer-host',
@@ -87,7 +63,6 @@ describe('useP2PPeerPresence', () => {
     useGameplayStore.getState().resetLocalMatchStatus();
   });
   afterEach(() => {
-    mockSyncRoom = null;
     jest.restoreAllMocks();
     jest.useRealTimers();
     useGameplayStore.getState().resetLocalMatchStatus();

@@ -3,10 +3,10 @@
  * Ported from the TLA-ts audit's map model (docs/audits/2026-12-18-tla-ts.md,
  * docs/audits/2026-12-18-tla-ts/observations.json), which caught a removed
  * current-side guard. ServerBattle.mapRoster.test.tsx covers the rendered path.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import {
   GameSide,
+  type DuelSide,
   type IGameSession,
   type IWeaponStatus,
 } from '@/types/gameplay';
@@ -21,7 +21,7 @@ const ids = {
   [GameSide.Player]: 'player-unit',
   [GameSide.Opponent]: 'opponent-unit',
 } as Record<GameSide, string>;
-const other = (side: GameSide) =>
+const other = (side: GameSide): DuelSide =>
   side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
 
 const laser = { weaponId: 'medium-laser' } as unknown as IWeaponStatus;
@@ -53,15 +53,12 @@ function session(current: Current, fogOfWar?: boolean): IGameSession {
   } as unknown as IGameSession;
 }
 
-const tonnage = { [GameSide.Player]: 80, [GameSide.Opponent]: 20 } as Record<
-  GameSide,
-  number
->;
+const tonnage = { [GameSide.Player]: 80, [GameSide.Opponent]: 20 };
 
 function source(
   mode: Mode,
   profiles: Profiles,
-  seat: GameSide,
+  seat: DuelSide,
 ): MapBattleSource | undefined {
   if (mode === 'local') return undefined;
   const sides =
@@ -79,7 +76,7 @@ function source(
 }
 
 const cases = (['hosted', 'campaign', 'local'] as const).flatMap((mode) =>
-  [GameSide.Player, GameSide.Opponent].flatMap((seat) =>
+  ([GameSide.Player, GameSide.Opponent] as const).flatMap((seat) =>
     (['kept', 'swapped', 'missing'] as const).flatMap((current) =>
       (['both', 'own', 'other', 'none'] as const).map(
         (profiles) => [mode, seat, current, profiles] as const,

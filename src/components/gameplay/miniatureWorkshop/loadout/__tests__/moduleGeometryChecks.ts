@@ -1,4 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import type { IMountStyle, MiniatureFamily, VoxelDetail } from '../types';
 
 import { MechPartGroup, type IMechPart } from '../../../tabletop/mechKitParts';

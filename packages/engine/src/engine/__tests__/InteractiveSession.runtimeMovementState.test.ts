@@ -85,6 +85,26 @@ function d6Sequence(rolls: readonly number[]): () => number {
   return () => queue.shift() ?? 1;
 }
 
+/** A damaged AirMek's last step down, which asks for a landing roll. */
+function damagedDescent(): Parameters<
+  typeof applyInteractiveSessionRuntimeMovementState
+>[0]['patch'] {
+  return {
+    source: 'altitude_control_action',
+    lamAirMekAltitude: 0,
+    altitudeControlStepCount: 1,
+    altitudeControlMpCost: 1,
+    lamAirMekLandingControlRequired: true,
+    lamAirMekLandingControlReason: 'landing with gyro or leg damage',
+    lamAirMekLandingControlModifier: 6,
+    lamAirMekLandingControlModifierDetails: [
+      '+5 destroyed leg',
+      '+1 foot actuator',
+    ],
+    lamAirMekLandingControlFallHeight: 1,
+  };
+}
+
 describe('applyInteractiveSessionRuntimeMovementState', () => {
   it('resolves a passing AirMek landing PSR during the landing-control descent', () => {
     const session = setupSessionAtMovement();
@@ -92,20 +112,7 @@ describe('applyInteractiveSessionRuntimeMovementState', () => {
     const result = applyInteractiveSessionRuntimeMovementState({
       session,
       unitId: 'lam-1',
-      patch: {
-        source: 'altitude_control_action',
-        lamAirMekAltitude: 0,
-        altitudeControlStepCount: 1,
-        altitudeControlMpCost: 1,
-        lamAirMekLandingControlRequired: true,
-        lamAirMekLandingControlReason: 'landing with gyro or leg damage',
-        lamAirMekLandingControlModifier: 6,
-        lamAirMekLandingControlModifierDetails: [
-          '+5 destroyed leg',
-          '+1 foot actuator',
-        ],
-        lamAirMekLandingControlFallHeight: 1,
-      },
+      patch: damagedDescent(),
       diceRoller: d6Sequence([6, 6]),
     });
 
@@ -145,20 +152,7 @@ describe('applyInteractiveSessionRuntimeMovementState', () => {
     const result = applyInteractiveSessionRuntimeMovementState({
       session,
       unitId: 'lam-1',
-      patch: {
-        source: 'altitude_control_action',
-        lamAirMekAltitude: 0,
-        altitudeControlStepCount: 1,
-        altitudeControlMpCost: 1,
-        lamAirMekLandingControlRequired: true,
-        lamAirMekLandingControlReason: 'landing with gyro or leg damage',
-        lamAirMekLandingControlModifier: 6,
-        lamAirMekLandingControlModifierDetails: [
-          '+5 destroyed leg',
-          '+1 foot actuator',
-        ],
-        lamAirMekLandingControlFallHeight: 1,
-      },
+      patch: damagedDescent(),
       diceRoller: d6Sequence([1, 1, 1, 3, 4, 3, 4, 3, 4, 3, 4]),
       tonnageByUnit: new Map([['lam-1', 80]]),
     });
@@ -223,20 +217,7 @@ describe('applyInteractiveSessionRuntimeMovementState', () => {
     const result = applyInteractiveSessionRuntimeMovementState({
       session,
       unitId: 'lam-1',
-      patch: {
-        source: 'altitude_control_action',
-        lamAirMekAltitude: 0,
-        altitudeControlStepCount: 1,
-        altitudeControlMpCost: 1,
-        lamAirMekLandingControlRequired: true,
-        lamAirMekLandingControlReason: 'landing with gyro or leg damage',
-        lamAirMekLandingControlModifier: 6,
-        lamAirMekLandingControlModifierDetails: [
-          '+5 destroyed leg',
-          '+1 foot actuator',
-        ],
-        lamAirMekLandingControlFallHeight: 1,
-      },
+      patch: damagedDescent(),
       diceRoller: d6Sequence([1, 1, 1, 3, 4]),
       tonnageByUnit: new Map([['lam-1', 80]]),
     });
@@ -289,20 +270,7 @@ describe('applyInteractiveSessionRuntimeMovementState', () => {
     const result = applyInteractiveSessionRuntimeMovementState({
       session,
       unitId: 'lam-1',
-      patch: {
-        source: 'altitude_control_action',
-        lamAirMekAltitude: 0,
-        altitudeControlStepCount: 1,
-        altitudeControlMpCost: 1,
-        lamAirMekLandingControlRequired: true,
-        lamAirMekLandingControlReason: 'landing with gyro or leg damage',
-        lamAirMekLandingControlModifier: 6,
-        lamAirMekLandingControlModifierDetails: [
-          '+5 destroyed leg',
-          '+1 foot actuator',
-        ],
-        lamAirMekLandingControlFallHeight: 1,
-      },
+      patch: damagedDescent(),
       diceRoller: d6Sequence([1, 1, 1, 3, 4, 4, 4, 1]),
       tonnageByUnit: new Map([['lam-1', 10]]),
     });

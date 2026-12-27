@@ -306,7 +306,6 @@ describe('campaignSaveState exhaustive BFS model check', () => {
     if (!result.proved) {
       throw new Error(formatModelCheckFailure(result, (a) => a.label));
     }
-    expect(result.proved).toBe(true);
     expect(result.statesExplored).toBeGreaterThan(100);
   });
 });

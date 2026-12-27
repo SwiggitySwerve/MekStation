@@ -187,8 +187,7 @@ it.each<[string, (old: Opponent) => unknown]>([
   [
     'a pilot mission',
     (o) =>
-      getSQLiteService()
-        .getDatabase()
+      db()
         .prepare('UPDATE pilots SET missions_completed = 1 WHERE id = ?')
         .run(o.pilotIds[0]),
   ],
@@ -279,11 +278,10 @@ it('keeps the first mark and deletes nothing more on a repeated request', async 
   await generate(id);
   const old = opponent(id);
   await generate(id);
-  const lists = () => [forces().getAllForces().length, pilots().list().length];
-  const after = lists();
+  const after = counts();
   const repeated = await recordAgain(id, opponent(id).forceId, old.forceId);
   expect(repeated.status).toBe(200);
-  expect(lists()).toEqual(after);
+  expect(counts()).toEqual(after);
 });
 
 it('leaves the old opponent in place when applying fails halfway', async () => {
@@ -474,18 +472,17 @@ it.each([
   const id = newEncounter();
   await generate(id);
   const old = opponent(id);
-  const api = global.fetch;
-  global.fetch = (async (input: string, init?: RequestInit) => {
-    if (init?.method !== 'PATCH') return api(input, init);
-    if (works) await api(input, init);
-    throw new TypeError('Failed to fetch');
-  }) as typeof fetch;
-  try {
-    if (works) await generate(id);
-    else await expect(generate(id)).rejects.toThrow('Failed to fetch');
-  } finally {
-    global.fetch = api;
-  }
+  await sentDuring(
+    async () => {
+      if (works) await generate(id);
+      else await expect(generate(id)).rejects.toThrow('Failed to fetch');
+    },
+    async (request, send) => {
+      if (!request.startsWith('PATCH ')) return send();
+      if (works) await send();
+      throw new TypeError('Failed to fetch');
+    },
+  );
   expect(exists(opponent(id))).toEqual(KEPT);
   expect(opponent(id).forceId === old.forceId).toBe(!works);
 });

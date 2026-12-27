@@ -77,13 +77,13 @@ function renderComposer(
 
 const intent = () => useGameplayStore.getState().movementIntent;
 
-describe('useIntentComposerMap same-hex turn', () => {
-  beforeEach(() => {
-    useGameplayStore.getState().reset();
-    useAnimationQueue.getState().reset();
-  });
-  afterEach(() => useAnimationQueue.getState().reset());
+beforeEach(() => {
+  useGameplayStore.getState().reset();
+  useAnimationQueue.getState().reset();
+});
+afterEach(() => useAnimationQueue.getState().reset());
 
+describe('useIntentComposerMap same-hex turn', () => {
   it('exposes the facing of a ready unit without a waypoint and drafts a priced turn', () => {
     const { result } = renderComposer(baseUnit);
     expect(result.current.finalFacing).toBe(Facing.North);
@@ -209,12 +209,6 @@ function marauderSession(): InteractiveSession {
 }
 
 describe('same-hex turn through InteractiveSession', () => {
-  beforeEach(() => {
-    useGameplayStore.getState().reset();
-    useAnimationQueue.getState().reset();
-  });
-  afterEach(() => useAnimationQueue.getState().reset());
-
   it('declares Turn in place as a zero-hex Walk with the chosen facing and its turning MP', () => {
     const session = marauderSession();
     const unit = session.getState().units.p0;

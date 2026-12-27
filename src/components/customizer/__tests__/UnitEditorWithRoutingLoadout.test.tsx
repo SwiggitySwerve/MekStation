@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 
+import { smallLaser as laser } from '@/components/customizer/__tests__/smallLaser.test-fixture';
 import { splitLoadout } from '@/components/customizer/equipment/GlobalLoadoutTray.helpers';
 import { getEquipmentNeedingPlacement } from '@/components/customizer/tabs/CriticalSlotsTab.placement';
 import { useUnitEditorLoadout } from '@/components/customizer/UnitEditorWithRoutingLoadout';
@@ -8,21 +9,8 @@ import { previewCatalogEquipmentPlacement } from '@/stores/unit/catalogEquipment
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
 import { CockpitType } from '@/types/construction/CockpitType';
-import { TechBase, RulesLevel } from '@/types/enums';
+import { TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment';
-
-const laser = {
-  id: 'small-laser',
-  name: 'Small Laser',
-  category: EquipmentCategory.ENERGY_WEAPON,
-  techBase: TechBase.INNER_SPHERE,
-  rulesLevel: RulesLevel.STANDARD,
-  weight: 0.5,
-  criticalSlots: 1,
-  costCBills: 11250,
-  battleValue: 9,
-  introductionYear: 2300,
-};
 
 test('computer compatibility follows the installed mount, including ammo aliases', () => {
   const store = createNewUnitStore({

@@ -22,6 +22,7 @@ import {
   stageBrowserStores,
   type IBrowserStoreSnapshot,
 } from '..';
+import { memoryStorage } from './memoryStorage';
 
 if (typeof globalThis.structuredClone === 'undefined') {
   Object.defineProperty(globalThis, 'structuredClone', {
@@ -38,20 +39,6 @@ const COPY = {
 const V4_STORES = Object.values(STORES).filter(
   (name) => name !== STORES.LEGACY_COMBAT_STATE_QUARANTINE,
 );
-
-function storage(initial: Record<string, string> = {}): Storage {
-  const map = new Map(Object.entries(initial));
-  return {
-    get length() {
-      return map.size;
-    },
-    clear: () => map.clear(),
-    getItem: (key: string) => map.get(key) ?? null,
-    key: (index: number) => [...map.keys()][index] ?? null,
-    removeItem: (key: string) => void map.delete(key),
-    setItem: (key: string, value: string) => void map.set(key, value),
-  } as Storage;
-}
 
 function createDb(
   factory: IDBFactory,
@@ -115,7 +102,7 @@ describe('browser store rehearsal refusals', () => {
     await createDb(source, MEKSTATION_BROWSER_DB_NAME, 4, V4_STORES, [
       { store: STORES.CUSTOM_UNITS, key: 'u1', value: { id: 'u1' } },
     ]);
-    const snapshot = await snapshotOf(source, storage());
+    const snapshot = await snapshotOf(source, memoryStorage());
     const db = snapshot.databases.find(
       (item) => item.name === MEKSTATION_BROWSER_DB_NAME,
     );
@@ -126,7 +113,7 @@ describe('browser store rehearsal refusals', () => {
 
     const target = new IDBFactory();
     const staged = await stageBrowserStores(snapshot, {
-      localStorage: storage(),
+      localStorage: memoryStorage(),
       indexedDB: target,
       databaseNames: COPY,
     });
@@ -170,7 +157,7 @@ describe('browser store rehearsal refusals', () => {
     );
 
     const result = await captureBrowserStores({
-      localStorage: storage(),
+      localStorage: memoryStorage(),
       indexedDB: source,
     });
 
@@ -226,10 +213,10 @@ describe('browser store rehearsal refusals', () => {
     );
     const snapshot = await snapshotOf(
       source,
-      storage({ 'campaign-c1': '{"state":{"id":"c1"}}' }),
+      memoryStorage({ 'campaign-c1': '{"state":{"id":"c1"}}' }),
     );
 
-    const collidingLocal = storage({
+    const collidingLocal = memoryStorage({
       'campaign-c1': '{"state":{"id":"c1","edited":true}}',
       'campaign-c9': '{}',
     });
@@ -264,7 +251,7 @@ describe('browser store rehearsal refusals', () => {
       ],
     );
     const idb = await stageBrowserStores(snapshot, {
-      localStorage: storage(),
+      localStorage: memoryStorage(),
       indexedDB: target,
       databaseNames: COPY,
     });
@@ -289,10 +276,10 @@ describe('browser store rehearsal refusals', () => {
       Object.values(STORES),
       [{ store: STORES.PILOTS, key: 'p1', value: { id: 'p1' } }],
     );
-    const snapshot = await snapshotOf(source, storage());
+    const snapshot = await snapshotOf(source, memoryStorage());
 
     const sameName = await stageBrowserStores(snapshot, {
-      localStorage: storage(),
+      localStorage: memoryStorage(),
       indexedDB: source,
       databaseNames: {
         [MEKSTATION_BROWSER_DB_NAME]: MEKSTATION_BROWSER_DB_NAME,
@@ -308,7 +295,7 @@ describe('browser store rehearsal refusals', () => {
       'custom-units',
     ]);
     const older = await stageBrowserStores(snapshot, {
-      localStorage: storage(),
+      localStorage: memoryStorage(),
       indexedDB: target,
       databaseNames: COPY,
     });
@@ -331,7 +318,7 @@ describe('browser store rehearsal refusals', () => {
     });
     const forged = JSON.parse(tampered) as IBrowserStoreSnapshot;
     const staged = await stageBrowserStores(forged, {
-      localStorage: storage(),
+      localStorage: memoryStorage(),
       indexedDB: new IDBFactory(),
       databaseNames: COPY,
     });

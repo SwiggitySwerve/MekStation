@@ -38,13 +38,16 @@ describe('validateTonnage (VAL-AERO-TONNAGE)', () => {
     );
   });
 
-  it('flags ASF tonnage outside 5-100', () => {
-    expect(validateTonnage(4, AerospaceSubType.AEROSPACE_FIGHTER)).toHaveLength(
-      1,
-    );
-    expect(
-      validateTonnage(101, AerospaceSubType.AEROSPACE_FIGHTER),
-    ).toHaveLength(1);
+  it.each([
+    [AerospaceSubType.AEROSPACE_FIGHTER, 4],
+    [AerospaceSubType.AEROSPACE_FIGHTER, 101],
+    [AerospaceSubType.CONVENTIONAL_FIGHTER, 55],
+    [AerospaceSubType.SMALL_CRAFT, 90],
+    [AerospaceSubType.SMALL_CRAFT, 210],
+  ])('flags %s tonnage %i', (subType, tonnage) => {
+    const errors = validateTonnage(tonnage, subType);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].ruleId).toBe('VAL-AERO-TONNAGE');
   });
 
   it('uses CF range 5-50', () => {
@@ -109,11 +112,15 @@ describe('validateSI (VAL-AERO-SI)', () => {
 
 describe('validateFuel (VAL-AERO-FUEL)', () => {
   it('flags fuel tonnage below sub-type minimum', () => {
-    expect(validateFuel(4, AerospaceSubType.AEROSPACE_FIGHTER)).toHaveLength(1);
-    expect(validateFuel(1, AerospaceSubType.CONVENTIONAL_FIGHTER)).toHaveLength(
-      1,
-    );
-    expect(validateFuel(19, AerospaceSubType.SMALL_CRAFT)).toHaveLength(1);
+    for (const [fuelTons, subType] of [
+      [4, AerospaceSubType.AEROSPACE_FIGHTER],
+      [1, AerospaceSubType.CONVENTIONAL_FIGHTER],
+      [19, AerospaceSubType.SMALL_CRAFT],
+    ] as const) {
+      expect(validateFuel(fuelTons, subType).map((e) => e.ruleId)).toEqual([
+        'VAL-AERO-FUEL',
+      ]);
+    }
   });
 
   it('passes at or above minimum', () => {

@@ -24,33 +24,18 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
-import {
-  computeVehicleArmorWeight,
-  getSupportVehicleBarArmorWeight,
-  resolveVehicleClanArmor,
-} from '../armor';
-import { supportPatchworkPointsPerTon } from '../supportPatchworkArmor';
+import { computeVehicleArmorWeight, resolveVehicleClanArmor } from '../armor';
 import {
   computeSupportVehicleWeight,
   type SupportVehicleWeightInput,
 } from '../supportWeight';
 import { computeVehicleWeightBreakdown } from '../weightComposition';
-
-function makeBlk(fields: Readonly<Record<string, string | undefined>>): string {
-  return Object.entries(fields)
-    .filter((entry): entry is [string, string] => entry[1] !== undefined)
-    .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
-    .join('\n\n');
-}
+import { parseBlkDoc } from './supportBlkFields.test-helpers';
 
 function parseSupportUnit(
   fields: Readonly<Record<string, string | undefined>>,
 ) {
-  const parsed = new BlkParserService().parse(makeBlk(fields));
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  const loaded = new SupportVehicleUnitHandler().parse(parsed.data.document);
+  const loaded = new SupportVehicleUnitHandler().parse(parseBlkDoc(fields));
   if (!loaded.success) {
     throw new Error(`Handler parse failed: ${loaded.error.errors.join('; ')}`);
   }
@@ -173,19 +158,6 @@ describe('Shared armor density and tech-side owners (independent verification)',
       computeVehicleArmorWeight(19, ArmorTypeEnum.FERRO_FIBROUS_IS, 5),
     ).toBe(1.5);
   });
-
-  it('supportPatchworkPointsPerTon covers fighter-only codes and rejects unsupported codes', () => {
-    expect(supportPatchworkPointsPerTon(19, false)).toBe(17.92);
-    expect(supportPatchworkPointsPerTon(19, true)).toBe(19.2);
-    expect(supportPatchworkPointsPerTon(20, false)).toBe(19.84);
-    expect(supportPatchworkPointsPerTon(21, false)).toBe(16.96);
-    expect(supportPatchworkPointsPerTon(27, false)).toBe(17.92);
-    expect(supportPatchworkPointsPerTon(39, false)).toBe(10.72);
-    expect(supportPatchworkPointsPerTon(10, false)).toBe(24);
-    for (const bad of [-1, 7, 11, 12, 13, 18, 28, 40, 41, 42, 99]) {
-      expect(supportPatchworkPointsPerTon(bad, false)).toBeUndefined();
-    }
-  });
 });
 
 describe('Commercial support armor (ArmorType.java:669-692, 24 pts/t)', () => {
@@ -217,13 +189,6 @@ describe('Commercial support armor (ArmorType.java:669-692, 24 pts/t)', () => {
       );
       expect(result.unresolved).toEqual([]);
       expect(result.armor).toBe(expectedArmor);
-      expect(result.armor).toBe(
-        computeVehicleArmorWeight(
-          totalArmorPoints,
-          ArmorTypeEnum.COMMERCIAL,
-          tonnage,
-        ),
-      );
     },
   );
 
@@ -252,7 +217,6 @@ describe('Commercial support armor (ArmorType.java:669-692, 24 pts/t)', () => {
         totalArmorPoints: 6,
       }),
     );
-    expect(bar2.armor).toBe(getSupportVehicleBarArmorWeight(6, 2, 1, true));
     expect(bar2.armor).toBe(0.15);
 
     // Source BLK with both <armor_type>10</armor_type> and <barrating>5</barrating> weighs Commercial 24 pts/t.

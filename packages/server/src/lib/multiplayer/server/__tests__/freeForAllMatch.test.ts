@@ -2,7 +2,6 @@
  * A hosted free-for-all: every seat is a side of its own, and a side that is
  * gives up leaves the battle to the others while two or more still stand.
  */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
@@ -13,7 +12,11 @@ import { sidesStanding } from '@/utils/gameplay/battleSides';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { DEFAULT_SENSOR_RANGE } from '@/utils/gameplay/visibility';
 
-import { CrewBattle, refusals } from './coopUnitControl.test-helpers';
+import {
+  CrewBattle,
+  fakeTimeouts,
+  refusals,
+} from './coopUnitControl.test-helpers';
 
 const PLAYERS = ['host', 'guest', 'ally'] as const;
 const SIDES = [GameSide.Player, GameSide.Opponent, GameSide.Third] as const;
@@ -53,18 +56,7 @@ beforeEach(async () => {
     neverJoined: ['host', 'guest'],
     meta: threeSides,
   });
-  // Only the reconnect timer is simulated; the store and queue are real.
-  jest.useFakeTimers({
-    doNotFake: [
-      'Date',
-      'hrtime',
-      'nextTick',
-      'performance',
-      'queueMicrotask',
-      'setInterval',
-      'clearInterval',
-    ],
-  });
+  fakeTimeouts();
   for (const playerId of PLAYERS) await battle.join(playerId);
 });
 

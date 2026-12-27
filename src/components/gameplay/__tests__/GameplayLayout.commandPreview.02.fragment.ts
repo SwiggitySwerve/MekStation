@@ -1,53 +1,18 @@
 import * as H from './GameplayLayout.commandPreview.test-helpers';
 
 const {
-  GamePhase,
   GameSide,
   MovementType,
   UnitType,
-  buildLayoutPreviewInputs,
+  buildAdjacentAttackPreview,
   createMinimalGrid,
-  makeState,
-  makeToken,
   makeUnitBinding,
-  makeUnitState,
 } = H;
 
 describe('buildCommandPreviewInputs', () => {
   it('bridges the selected physical target and attack type into the shared physical projection', () => {
-    const currentState = makeState({
-      phase: GamePhase.PhysicalAttack,
-      units: {
-        a1: makeUnitState({
-          id: 'a1',
-          side: GameSide.Player,
-          position: { q: 0, r: 0 },
-        }),
-        t1: makeUnitState({
-          id: 't1',
-          side: GameSide.Opponent,
-          position: { q: 1, r: 0 },
-        }),
-      },
-    });
-
-    const inputs = buildLayoutPreviewInputs({
-      currentState,
-      selectedUnitId: 'a1',
-      activeTargetId: null,
-      tokens: [
-        makeToken({
-          unitId: 't1',
-          side: GameSide.Opponent,
-          position: currentState.units.t1.position,
-        }),
-      ],
+    const inputs = buildAdjacentAttackPreview({
       unitBindings: [makeUnitBinding({ id: 'a1', piloting: 4 })],
-      mapRadius: 3,
-      grid: createMinimalGrid(3),
-      unitWeapons: {},
-      hitChance: null,
-      physicalAttackTargetId: 't1',
       physicalAttackType: 'punch',
       physicalAttackLimb: 'rightArm',
     });
@@ -66,42 +31,8 @@ describe('buildCommandPreviewInputs', () => {
   });
 
   it('preserves restricted physical projection rows before commit', () => {
-    const currentState = makeState({
-      phase: GamePhase.PhysicalAttack,
-      units: {
-        a1: {
-          ...makeUnitState({
-            id: 'a1',
-            side: GameSide.Player,
-            position: { q: 0, r: 0 },
-          }),
-          movementThisTurn: MovementType.Stationary,
-        },
-        t1: makeUnitState({
-          id: 't1',
-          side: GameSide.Opponent,
-          position: { q: 1, r: 0 },
-        }),
-      },
-    });
-
-    const inputs = buildLayoutPreviewInputs({
-      currentState,
-      selectedUnitId: 'a1',
-      activeTargetId: null,
-      tokens: [
-        makeToken({
-          unitId: 't1',
-          side: GameSide.Opponent,
-          position: currentState.units.t1.position,
-        }),
-      ],
-      unitBindings: [makeUnitBinding()],
-      mapRadius: 3,
-      grid: createMinimalGrid(3),
-      unitWeapons: {},
-      hitChance: null,
-      physicalAttackTargetId: 't1',
+    const inputs = buildAdjacentAttackPreview({
+      attacker: { movementThisTurn: MovementType.Stationary },
       physicalAttackType: 'charge',
     });
 
@@ -113,47 +44,14 @@ describe('buildCommandPreviewInputs', () => {
   });
 
   it('threads attacker movement mode into charge command previews', () => {
-    const currentState = makeState({
-      phase: GamePhase.PhysicalAttack,
-      units: {
-        a1: {
-          ...makeUnitState({
-            id: 'a1',
-            side: GameSide.Player,
-            position: { q: 0, r: 0 },
-          }),
-          movementThisTurn: MovementType.Run,
-        },
-        t1: makeUnitState({
-          id: 't1',
-          side: GameSide.Opponent,
-          position: { q: 1, r: 0 },
-        }),
-      },
-    });
-
-    const inputs = buildLayoutPreviewInputs({
-      currentState,
-      selectedUnitId: 'a1',
-      activeTargetId: null,
-      tokens: [
-        makeToken({
-          unitId: 't1',
-          side: GameSide.Opponent,
-          position: currentState.units.t1.position,
-        }),
-      ],
+    const inputs = buildAdjacentAttackPreview({
+      attacker: { movementThisTurn: MovementType.Run },
       unitBindings: [
         makeUnitBinding({
           unitType: UnitType.VEHICLE,
           movementMode: 'wige',
         }),
       ],
-      mapRadius: 3,
-      grid: createMinimalGrid(3),
-      unitWeapons: {},
-      hitChance: null,
-      physicalAttackTargetId: 't1',
       physicalAttackType: 'charge',
     });
 
@@ -170,40 +68,9 @@ describe('buildCommandPreviewInputs', () => {
     const targetHex = hexes.get('1,0');
     expect(targetHex).toBeDefined();
     hexes.set('1,0', { ...targetHex!, elevation: 2 });
-    const grid = { ...baseGrid, hexes };
-    const currentState = makeState({
-      phase: GamePhase.PhysicalAttack,
-      units: {
-        a1: makeUnitState({
-          id: 'a1',
-          side: GameSide.Player,
-          position: { q: 0, r: 0 },
-        }),
-        t1: makeUnitState({
-          id: 't1',
-          side: GameSide.Opponent,
-          position: { q: 1, r: 0 },
-        }),
-      },
-    });
 
-    const inputs = buildLayoutPreviewInputs({
-      currentState,
-      selectedUnitId: 'a1',
-      activeTargetId: null,
-      tokens: [
-        makeToken({
-          unitId: 't1',
-          side: GameSide.Opponent,
-          position: currentState.units.t1.position,
-        }),
-      ],
-      unitBindings: [makeUnitBinding()],
-      mapRadius: 3,
-      grid,
-      unitWeapons: {},
-      hitChance: null,
-      physicalAttackTargetId: 't1',
+    const inputs = buildAdjacentAttackPreview({
+      grid: { ...baseGrid, hexes },
       physicalAttackType: 'kick',
       physicalAttackLimb: 'rightLeg',
     });
@@ -221,33 +88,7 @@ describe('buildCommandPreviewInputs', () => {
   });
 
   it('preserves represented push target restrictions before commit', () => {
-    const currentState = makeState({
-      phase: GamePhase.PhysicalAttack,
-      units: {
-        a1: makeUnitState({
-          id: 'a1',
-          side: GameSide.Player,
-          position: { q: 0, r: 0 },
-        }),
-        t1: makeUnitState({
-          id: 't1',
-          side: GameSide.Opponent,
-          position: { q: 1, r: 0 },
-        }),
-      },
-    });
-
-    const inputs = buildLayoutPreviewInputs({
-      currentState,
-      selectedUnitId: 'a1',
-      activeTargetId: null,
-      tokens: [
-        makeToken({
-          unitId: 't1',
-          side: GameSide.Opponent,
-          position: currentState.units.t1.position,
-        }),
-      ],
+    const inputs = buildAdjacentAttackPreview({
       unitBindings: [
         makeUnitBinding({ id: 'a1', unitType: UnitType.BATTLEMECH }),
         makeUnitBinding({
@@ -257,11 +98,6 @@ describe('buildCommandPreviewInputs', () => {
           unitType: UnitType.VEHICLE,
         }),
       ],
-      mapRadius: 3,
-      grid: createMinimalGrid(3),
-      unitWeapons: {},
-      hitChance: null,
-      physicalAttackTargetId: 't1',
       physicalAttackType: 'push',
     });
 

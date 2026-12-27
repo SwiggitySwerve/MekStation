@@ -9,6 +9,7 @@ import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupp
 import { GameSide, TerrainType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { createHex } from '../hexGrid';
 import { coordToKey } from '../hexMath';
 import {
   calculateOccupiedLOS,
@@ -24,16 +25,7 @@ function grid(changes: Record<number, HexChange>): IHexGrid {
   const hexes = new Map(
     [0, 1, 2, 3].map((q) => {
       const coord = { q, r: 0 };
-      return [
-        coordToKey(coord),
-        {
-          coord,
-          occupantId: null,
-          terrain: TerrainType.Clear as string,
-          elevation: 0,
-          ...changes[q],
-        },
-      ];
+      return [coordToKey(coord), { ...createHex(coord), ...changes[q] }];
     }),
   );
   return { config: { radius: 3 }, hexes };

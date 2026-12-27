@@ -12,19 +12,10 @@ import { render, screen, within } from '@testing-library/react';
 
 import type { IWeaponStatus } from '@/types/gameplay';
 
-import {
-  createDemoHeatSinks,
-  createDemoMaxArmor,
-  createDemoMaxStructure,
-  createDemoPilotNames,
-  createDemoSession,
-  createDemoUnitSpas,
-  createDemoWeapons,
-} from '@/__fixtures__/gameplay';
-import { RecordSheetBody } from '@/components/gameplay/GameplayLayout.sections';
 import { WeaponRow } from '@/components/gameplay/WeaponRow';
 
 import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
+import { renderSheet } from './recordSheetBody.test-helpers';
 
 function weapon(location: string): IWeaponStatus {
   return {
@@ -119,32 +110,6 @@ describe('WeaponRow location cell', () => {
 });
 
 describe('live record sheet weapon locations', () => {
-  function renderSheet(
-    stateOverrides: Record<string, unknown> = {},
-    weapons: readonly IWeaponStatus[] | undefined = undefined,
-  ) {
-    const session = createDemoSession();
-    const own = 'unit-player-1';
-    const unit = session.units.find((candidate) => candidate.id === own)!;
-    const state = { ...session.currentState.units[own], ...stateOverrides };
-    return render(
-      <RecordSheetBody
-        selectedUnitId={own}
-        selectedUnit={state}
-        selectedUnitInfo={{ name: unit.name, side: unit.side }}
-        selectedUnitFromSession={unit}
-        selectedUnitFogContact={null}
-        maxArmor={createDemoMaxArmor()}
-        maxStructure={createDemoMaxStructure()}
-        unitWeapons={weapons ? { [own]: weapons } : createDemoWeapons()}
-        pilotNames={createDemoPilotNames()}
-        heatSinks={createDemoHeatSinks()}
-        unitSpas={createDemoUnitSpas()}
-        visibleEvents={[]}
-      />,
-    );
-  }
-
   it('never shows internal location ids in the weapons section', () => {
     renderSheet();
     const section = screen.getByTestId('weapons-section');

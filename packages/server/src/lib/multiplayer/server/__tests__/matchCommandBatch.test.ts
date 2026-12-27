@@ -1,26 +1,6 @@
 /**
- * Atomic match command batches (adopt-combat-event-journal-authority,
- * PR 1, tasks 1.1-1.3).
- *
- * The match store appends events ONE AT A TIME. A command that produces
- * several events therefore has no all-or-nothing boundary: a crash or a
- * constraint failure partway through leaves some of a command's events
- * committed and the rest gone, and every reader afterwards sees a
- * command that half happened. Nothing in the store can tell that apart
- * from a command that legitimately produced fewer events.
- *
- * These rows are written RED first, against a contract the store does
- * not implement yet:
- *
- *  - a batch commits entirely or not at all;
- *  - revisions are contiguous, so a gap is a detectable fault rather
- *    than something a reader has to tolerate;
- *  - a command carries a stable identity, so a retry after an ambiguous
- *    failure is recognised instead of applied twice;
- *  - reusing that identity for DIFFERENT work is an integrity conflict,
- *    not a silent overwrite;
- *  - and all of it survives a reopen, because a durability claim that
- *    only holds in one process is not durability.
+ * Across a restart the store recognises a repeated command and refuses its id
+ * reused for other work.
  */
 
 import Database from 'better-sqlite3';
@@ -130,115 +110,86 @@ function oldFormatFingerprint(batch: IMatchCommandBatch): string {
 }
 
 describe('durable command identity after restart', () => {
-  it('returns the prior receipt field-for-field for an identical retry', async () => {
-    const { directory, file } = makeTemporaryDatabase();
-    try {
-      const batch = makeRestartBatch();
-      const priorReceipt = await commitAndClose(file, batch);
-      const reopened = new DurableMatchStore({ path: file });
-      try {
-        const retry = await reopened.appendCommandBatch(
-          RESTART_MATCH_ID,
-          batch,
-        );
+  let directory: string;
+  let file: string;
+  let reopened: DurableMatchStore | undefined;
+  beforeEach(() => {
+    ({ directory, file } = makeTemporaryDatabase());
+  });
+  afterEach(() => {
+    reopened?.close();
+    reopened = undefined;
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
 
-        expect(retry.kind).toBe('duplicate-command');
-        if (retry.kind !== 'duplicate-command') return;
-        expect(retry.receipt).toEqual(priorReceipt);
-      } finally {
-        reopened.close();
-      }
-    } finally {
-      fs.rmSync(directory, { recursive: true, force: true });
-    }
+  it('returns the prior receipt field-for-field for an identical retry', async () => {
+    const batch = makeRestartBatch();
+    const priorReceipt = await commitAndClose(file, batch);
+    reopened = new DurableMatchStore({ path: file });
+    const retry = await reopened.appendCommandBatch(RESTART_MATCH_ID, batch);
+
+    expect(retry).toEqual({
+      kind: 'duplicate-command',
+      receipt: priorReceipt,
+    });
   });
 
   it('refuses a restarted retry whose command id is reused by another actor', async () => {
-    const { directory, file } = makeTemporaryDatabase();
-    try {
-      const batch = makeRestartBatch();
-      await commitAndClose(file, batch);
-      const reopened = new DurableMatchStore({ path: file });
-      try {
-        const result = await reopened.appendCommandBatch(RESTART_MATCH_ID, {
-          ...batch,
-          actorId: 'p2',
-        });
+    const batch = makeRestartBatch();
+    await commitAndClose(file, batch);
+    reopened = new DurableMatchStore({ path: file });
+    const result = await reopened.appendCommandBatch(RESTART_MATCH_ID, {
+      ...batch,
+      actorId: 'p2',
+    });
 
-        expect(result).toEqual({
-          kind: 'integrity-conflict',
-          commandId: batch.commandId,
-        });
-      } finally {
-        reopened.close();
-      }
-    } finally {
-      fs.rmSync(directory, { recursive: true, force: true });
-    }
+    expect(result).toEqual({
+      kind: 'integrity-conflict',
+      commandId: batch.commandId,
+    });
   });
 
   it('refuses a restarted retry whose command id carries a different payload', async () => {
-    const { directory, file } = makeTemporaryDatabase();
-    try {
-      const batch = makeRestartBatch();
-      await commitAndClose(file, batch);
-      const reopened = new DurableMatchStore({ path: file });
-      try {
-        const result = await reopened.appendCommandBatch(RESTART_MATCH_ID, {
-          ...batch,
-          events: [
-            Object.assign(makeEvent(RESTART_MATCH_ID, 0), {
-              type: GameEventType.TurnStarted,
-              payload: { _type: 'turn_started' },
-            }),
-          ],
-        });
+    const batch = makeRestartBatch();
+    await commitAndClose(file, batch);
+    reopened = new DurableMatchStore({ path: file });
+    const result = await reopened.appendCommandBatch(RESTART_MATCH_ID, {
+      ...batch,
+      events: [
+        Object.assign(makeEvent(RESTART_MATCH_ID, 0), {
+          type: GameEventType.TurnStarted,
+          payload: { _type: 'turn_started' },
+        }),
+      ],
+    });
 
-        expect(result).toEqual({
-          kind: 'integrity-conflict',
-          commandId: batch.commandId,
-        });
-      } finally {
-        reopened.close();
-      }
-    } finally {
-      fs.rmSync(directory, { recursive: true, force: true });
-    }
+    expect(result).toEqual({
+      kind: 'integrity-conflict',
+      commandId: batch.commandId,
+    });
   });
 
   it('recognises an old-format persisted receipt after the fingerprint upgrade', async () => {
-    const { directory, file } = makeTemporaryDatabase();
+    const batch = makeRestartBatch();
+    await commitAndClose(file, batch);
+    const legacy = new Database(file);
     try {
-      const batch = makeRestartBatch();
-      await commitAndClose(file, batch);
-      const legacy = new Database(file);
-      try {
-        legacy
-          .prepare(
-            `UPDATE mp_command_receipts
-             SET fingerprint = ?
-             WHERE match_id = ? AND command_id = ?`,
-          )
-          .run(oldFormatFingerprint(batch), RESTART_MATCH_ID, batch.commandId);
-      } finally {
-        legacy.close();
-      }
-
-      const reopened = new DurableMatchStore({ path: file });
-      try {
-        const retry = await reopened.appendCommandBatch(
-          RESTART_MATCH_ID,
-          batch,
-        );
-
-        expect(retry.kind).toBe('duplicate-command');
-        if (retry.kind !== 'duplicate-command') return;
-        expect(retry.receipt.fingerprint).toBe(oldFormatFingerprint(batch));
-      } finally {
-        reopened.close();
-      }
+      legacy
+        .prepare(
+          `UPDATE mp_command_receipts
+           SET fingerprint = ?
+           WHERE match_id = ? AND command_id = ?`,
+        )
+        .run(oldFormatFingerprint(batch), RESTART_MATCH_ID, batch.commandId);
     } finally {
-      fs.rmSync(directory, { recursive: true, force: true });
+      legacy.close();
     }
+
+    reopened = new DurableMatchStore({ path: file });
+    const retry = await reopened.appendCommandBatch(RESTART_MATCH_ID, batch);
+
+    expect(retry.kind).toBe('duplicate-command');
+    if (retry.kind !== 'duplicate-command') return;
+    expect(retry.receipt.fingerprint).toBe(oldFormatFingerprint(batch));
   });
 });

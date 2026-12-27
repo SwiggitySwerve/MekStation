@@ -13,24 +13,9 @@ import {
   ACTORS,
   makeLog,
   mountedRowIds,
+  renderFloating,
   scrollLog,
 } from './EventLogDisplay.windowing.test-helpers';
-
-type Props = Partial<React.ComponentProps<typeof EventLogDisplay>>;
-
-function renderFloating(count: number, props: Props = {}) {
-  const events = makeLog(count);
-  const utils = render(
-    <EventLogDisplay
-      events={events}
-      actorLookup={ACTORS}
-      floating
-      collapsed
-      {...props}
-    />,
-  );
-  return { ...utils, events };
-}
 
 const trigger = () => screen.getByRole('button', { name: 'Event log' });
 const jump = () => screen.queryByRole('button', { name: 'Jump to latest' });

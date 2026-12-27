@@ -1,7 +1,7 @@
 /** The turn each unit arrives and what it starts in, set on the pre-battle page. */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 
 import type { IForceReference } from '@/types/encounter';
 import type { IForce } from '@/types/force';
@@ -27,24 +27,29 @@ const forceRef: IForceReference = {
   unitCount: 2,
 };
 
+/** The player's force card; a case passes what it sets or changes. */
+const card = (props: Partial<ComponentProps<typeof ForceCard>> = {}) => (
+  <ForceCard
+    title="Player Force"
+    name={forceRef.forceName}
+    forceRef={forceRef}
+    force={force}
+    side="player"
+    {...props}
+  />
+);
+
 function Card({ onChange }: { readonly onChange: (next: object) => void }) {
   const [arrivals, setArrivals] = useState<Readonly<Record<string, number>>>({
     b: 6,
   });
-  return (
-    <ForceCard
-      title="Player Force"
-      name={forceRef.forceName}
-      forceRef={forceRef}
-      force={force}
-      side="player"
-      arrivals={arrivals}
-      onArrivals={(next) => {
-        setArrivals(next);
-        onChange(next);
-      }}
-    />
-  );
+  return card({
+    arrivals,
+    onArrivals: (next) => {
+      setArrivals(next);
+      onChange(next);
+    },
+  });
 }
 
 it('sets and clears the turn of one unit and keeps the others', () => {
@@ -69,40 +74,23 @@ it('starts only an aircraft on the ground, and names it once it is settled', () 
       slot.id === 'b' ? { ...slot, unitId: 'aerospace:stuka' } : slot,
     ),
   };
-  const card = (props: object) => (
-    <ForceCard
-      title="Player Force"
-      name={forceRef.forceName}
-      forceRef={forceRef}
-      force={mixed}
-      side="player"
-      {...props}
-    />
+  const { rerender } = render(
+    card({ force: mixed, onGround: ['x'], onOnGround }),
   );
-  const { rerender } = render(card({ onGround: ['x'], onOnGround }));
   // The 'Mech in slot a has no such choice.
   fireEvent.click(screen.getByLabelText('On the Ground'));
   expect(onOnGround).toHaveBeenLastCalledWith(['x', 'b']);
-  rerender(card({ onGround: ['x', 'b'], onOnGround }));
+  rerender(card({ force: mixed, onGround: ['x', 'b'], onOnGround }));
   fireEvent.click(screen.getByLabelText('On the Ground'));
   expect(onOnGround).toHaveBeenLastCalledWith(['x']);
-  rerender(card({ onGround: ['b'] }));
+  rerender(card({ force: mixed, onGround: ['b'] }));
   expect(screen.getByTestId('on-ground-b')).toHaveTextContent(
     'Starts on the Ground',
   );
 });
 
 it('only names the late units where the turns are not to be changed', () => {
-  render(
-    <ForceCard
-      title="Player Force"
-      name={forceRef.forceName}
-      forceRef={forceRef}
-      force={force}
-      side="player"
-      arrivals={{ b: 6 }}
-    />,
-  );
+  render(card({ arrivals: { b: 6 } }));
   expect(screen.queryByRole('spinbutton')).toBeNull();
   expect(screen.queryByTestId('arrival-a')).toBeNull();
   expect(screen.getByTestId('arrival-b')).toHaveTextContent(
@@ -115,22 +103,15 @@ describe('the vehicle a unit starts in', () => {
 
   function Rides({ onChange }: { readonly onChange: (next: object) => void }) {
     const [aboard, setAboard] = useState<Readonly<Record<string, string>>>({});
-    return (
-      <ForceCard
-        title="Player Force"
-        name={forceRef.forceName}
-        forceRef={forceRef}
-        force={force}
-        side="player"
-        onArrivals={jest.fn()}
-        rides={RIDES}
-        aboard={aboard}
-        onAboard={(next) => {
-          setAboard(next);
-          onChange(next);
-        }}
-      />
-    );
+    return card({
+      onArrivals: jest.fn(),
+      rides: RIDES,
+      aboard,
+      onAboard: (next) => {
+        setAboard(next);
+        onChange(next);
+      },
+    });
   }
 
   it('is offered to a unit that may ride, which then has no turn of its own', () => {
@@ -149,18 +130,7 @@ describe('the vehicle a unit starts in', () => {
   });
 
   it('shows the map where the battle would refuse the vehicle', () => {
-    render(
-      <ForceCard
-        title="Player Force"
-        name={forceRef.forceName}
-        forceRef={forceRef}
-        force={force}
-        side="player"
-        rides={RIDES}
-        aboard={{ a: 'gone' }}
-        onAboard={jest.fn()}
-      />,
-    );
+    render(card({ rides: RIDES, aboard: { a: 'gone' }, onAboard: jest.fn() }));
     expect(screen.getByLabelText('Slot 1: Starts')).toHaveDisplayValue(
       'On the Map',
     );

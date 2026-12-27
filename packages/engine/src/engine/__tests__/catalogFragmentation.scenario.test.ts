@@ -28,6 +28,7 @@ import {
   type CatalogUnitFile,
   type ICatalogBattle,
 } from './catalogBattle';
+import { of as payloads } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const PLATOON = 'infantry/clan-foot-point-flamer';
@@ -78,11 +79,6 @@ function fire(family: Family, target: string, rounds = loaded(family)) {
   const { events } = battle.fire([launcherOf(battle, family).id], [6, 6, 6, 5]);
   return { battle, events };
 }
-
-const payloads = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map(({ payload }) => payload as T);
 
 const damageTo = (events: readonly IGameEvent[]) =>
   payloads<IDamageAppliedPayload>(events, GameEventType.DamageApplied).filter(

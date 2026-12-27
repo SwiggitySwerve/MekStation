@@ -1,3 +1,3 @@
 import { defineCatalogFamilyParity } from './catalogRecordSheets.helpers';
 
-defineCatalogFamilyParity('aerospace');
+defineCatalogFamilyParity('aerospace', 620);

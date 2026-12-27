@@ -385,198 +385,144 @@ describe('runMovementUnitTurn preserves capability, environmental, and optional-
   });
 });
 
-describe('Explicit hull-down exit fact and live/reducer consistency in runner commit', () => {
-  it('emits explicit hullDownExitAttempt=true on Mek hull-down exit (displacing and same-hex) and Tank drive-out, keeping live and replayed state consistent', () => {
-    const grid = createMinimalGrid(4);
-
-    // 1. Mek displacing exit from hull-down (including hullDownEnteredBackwards).
-    const mekSetup = makeRunnerState({
-      hullDown: true,
-      hullDownEnteredBackwards: true,
-      prone: false,
-    });
-    const mekEvents: IGameEvent[] = [];
-    const mekNext = runMovementUnitTurn({
-      currentState: mekSetup.state,
-      unitId: 'player-1',
-      botPlayer: new ScriptedMovePlayer(
-        'player-1',
-        SE1,
-        MovementType.Walk,
-        Facing.Southeast,
-      ),
-      grid,
-      events: mekEvents,
-      gameId: mekSetup.state.gameId,
-      movementCapabilitiesByUnit: new Map([
-        ['player-1', { walkMP: 3, runMP: 5, jumpMP: 0 }],
-      ]),
-      d6Roller: () => 6,
-    });
-    const mekDeclared = mekEvents.find(
-      (e) => e.type === GameEventType.MovementDeclared,
-    )?.payload as IMovementDeclaredPayload;
-    expect(mekDeclared.hullDownExitAttempt).toBe(true);
-    expect(mekDeclared.turningMpCost).toBe(0);
-    expect(mekNext.units['player-1'].hullDown).toBe(false);
-    expect(mekNext.units['player-1'].hullDownEnteredBackwards).toBe(false);
-    const mekReplayed = mekEvents.reduce(applyEvent, mekSetup.state);
-    expect(mekReplayed.units['player-1'].hullDown).toBe(false);
-    expect(mekReplayed.units['player-1'].hullDownEnteredBackwards).toBe(false);
-
-    // 2. Mek same-hex turn exit from hull-down (GET_UP costs 2 MP, free initial turn).
-    const mekTurnSetup = makeRunnerState({ hullDown: true, prone: false });
-    const mekTurnEvents: IGameEvent[] = [];
-    const mekTurnNext = runMovementUnitTurn({
-      currentState: mekTurnSetup.state,
-      unitId: 'player-1',
-      botPlayer: new ScriptedMovePlayer(
-        'player-1',
-        ORIGIN,
-        MovementType.Walk,
-        Facing.South,
-      ),
-      grid,
-      events: mekTurnEvents,
-      gameId: mekTurnSetup.state.gameId,
-      movementCapabilitiesByUnit: new Map([
-        ['player-1', { walkMP: 2, runMP: 3, jumpMP: 0 }],
-      ]),
-      d6Roller: () => 6,
-    });
-    const mekTurnDeclared = mekTurnEvents.find(
-      (e) => e.type === GameEventType.MovementDeclared,
-    )?.payload as IMovementDeclaredPayload;
-    expect(mekTurnDeclared.hullDownExitAttempt).toBe(true);
-    expect(mekTurnDeclared.mpUsed).toBe(2);
-    expect(mekTurnNext.units['player-1'].hullDown).toBe(false);
-    expect(
-      mekTurnEvents.reduce(applyEvent, mekTurnSetup.state).units['player-1']
-        .hullDown,
-    ).toBe(false);
-
-    // 3. Tracked Tank drive-out from hull-down (MoveStep.java:888-891).
-    const tankSetup = makeRunnerState({
-      hullDown: true,
-      prone: false,
-      unitType: UnitType.VEHICLE,
-    });
-    const tankEvents: IGameEvent[] = [];
-    const tankCap: IMovementCapability = {
-      walkMP: 2,
-      runMP: 3,
-      jumpMP: 0,
-      movementMode: 'tracked',
-      movementHeatProfile: 'none',
-    };
-    const tankNext = runMovementUnitTurn({
-      currentState: tankSetup.state,
-      unitId: 'player-1',
-      botPlayer: new ScriptedMovePlayer(
-        'player-1',
-        N1,
-        MovementType.Walk,
-        Facing.North,
-      ),
-      grid,
-      events: tankEvents,
-      gameId: tankSetup.state.gameId,
-      movementCapabilitiesByUnit: new Map([['player-1', tankCap]]),
-      d6Roller: () => 6,
-    });
-    const tankDeclared = tankEvents.find(
-      (e) => e.type === GameEventType.MovementDeclared,
-    )?.payload as IMovementDeclaredPayload;
-    expect(tankDeclared.hullDownExitAttempt).toBe(true);
-    expect(tankDeclared.mpUsed).toBe(1);
-    expect(tankNext.units['player-1'].hullDown).toBe(false);
-    expect(
-      tankEvents.reduce(applyEvent, tankSetup.state).units['player-1'].hullDown,
-    ).toBe(false);
-
-    // 4. Non-hull-down unit omits hullDownExitAttempt.
-    const normalSetup = makeRunnerState({ prone: false });
-    const normalEvents: IGameEvent[] = [];
-    runMovementUnitTurn({
-      currentState: normalSetup.state,
-      unitId: 'player-1',
-      botPlayer: new ScriptedMovePlayer(
-        'player-1',
-        N1,
-        MovementType.Walk,
-        Facing.North,
-      ),
-      grid,
-      events: normalEvents,
-      gameId: normalSetup.state.gameId,
-      movementCapabilitiesByUnit: new Map([
-        ['player-1', { walkMP: 4, runMP: 6, jumpMP: 0 }],
-      ]),
-      d6Roller: () => 6,
-    });
-    const normalDeclared = normalEvents.find(
-      (e) => e.type === GameEventType.MovementDeclared,
-    )?.payload as IMovementDeclaredPayload;
-    expect('hullDownExitAttempt' in normalDeclared).toBe(false);
-
-    // 5. Stationary hull-down unit omits hullDownExitAttempt and stays hull-down in live & replay state.
-    const stationarySetup = makeRunnerState({ hullDown: true, prone: false });
-    const stationaryEvents: IGameEvent[] = [];
-    const stationaryNext = runMovementUnitTurn({
-      currentState: stationarySetup.state,
-      unitId: 'player-1',
-      botPlayer: new ScriptedMovePlayer(
-        'player-1',
-        ORIGIN,
-        MovementType.Stationary,
-        Facing.North,
-      ),
-      grid,
-      events: stationaryEvents,
-      gameId: stationarySetup.state.gameId,
-      movementCapabilitiesByUnit: new Map([
-        ['player-1', { walkMP: 4, runMP: 6, jumpMP: 0 }],
-      ]),
-      d6Roller: () => 6,
-    });
-    const stationaryDeclared = stationaryEvents.find(
-      (e) => e.type === GameEventType.MovementDeclared,
-    )?.payload as IMovementDeclaredPayload;
-    expect('hullDownExitAttempt' in stationaryDeclared).toBe(false);
-    expect(stationaryNext.units['player-1'].hullDown).toBe(true);
-    expect(
-      stationaryEvents.reduce(applyEvent, stationarySetup.state).units[
-        'player-1'
-      ].hullDown,
-    ).toBe(true);
+/** One scripted move through the runner, with its live and replayed unit. */
+function commitScriptedMove(
+  unitOverrides: Partial<IUnitGameState>,
+  target: IHexCoordinate,
+  movementType: MovementType,
+  facing: Facing,
+  capability: IMovementCapability,
+) {
+  const { state } = makeRunnerState(unitOverrides);
+  const events: IGameEvent[] = [];
+  const next = runMovementUnitTurn({
+    currentState: state,
+    unitId: 'player-1',
+    botPlayer: new ScriptedMovePlayer('player-1', target, movementType, facing),
+    grid: createMinimalGrid(4),
+    events,
+    gameId: state.gameId,
+    movementCapabilitiesByUnit: new Map([['player-1', capability]]),
+    d6Roller: () => 6,
   });
+  return {
+    events,
+    declared: events.find((e) => e.type === GameEventType.MovementDeclared)
+      ?.payload as IMovementDeclaredPayload,
+    unit: next.units['player-1'],
+    replayed: events.reduce(applyEvent, state).units['player-1'],
+  };
+}
+
+describe('Explicit hull-down exit fact and live/reducer consistency in runner commit', () => {
+  it.each<
+    [
+      string,
+      Partial<IUnitGameState>,
+      IHexCoordinate,
+      MovementType,
+      Facing,
+      IMovementCapability,
+      Partial<IMovementDeclaredPayload>,
+      Partial<IUnitGameState>,
+    ]
+  >([
+    [
+      'Mek displacing exit from hull-down',
+      { hullDown: true, hullDownEnteredBackwards: true, prone: false },
+      SE1,
+      MovementType.Walk,
+      Facing.Southeast,
+      { walkMP: 3, runMP: 5, jumpMP: 0 },
+      { hullDownExitAttempt: true, turningMpCost: 0 },
+      { hullDown: false, hullDownEnteredBackwards: false },
+    ],
+    [
+      'Mek same-hex turn exit (GET_UP costs 2 MP, free initial turn)',
+      { hullDown: true, prone: false },
+      ORIGIN,
+      MovementType.Walk,
+      Facing.South,
+      { walkMP: 2, runMP: 3, jumpMP: 0 },
+      { hullDownExitAttempt: true, mpUsed: 2 },
+      { hullDown: false },
+    ],
+    [
+      'tracked Tank drive-out (MoveStep.java:888-891)',
+      { hullDown: true, prone: false, unitType: UnitType.VEHICLE },
+      N1,
+      MovementType.Walk,
+      Facing.North,
+      {
+        walkMP: 2,
+        runMP: 3,
+        jumpMP: 0,
+        movementMode: 'tracked',
+        movementHeatProfile: 'none',
+      },
+      { hullDownExitAttempt: true, mpUsed: 1 },
+      { hullDown: false },
+    ],
+    [
+      'a unit that is not hull-down',
+      { prone: false },
+      N1,
+      MovementType.Walk,
+      Facing.North,
+      { walkMP: 4, runMP: 6, jumpMP: 0 },
+      {},
+      {},
+    ],
+    [
+      'a stationary hull-down unit',
+      { hullDown: true, prone: false },
+      ORIGIN,
+      MovementType.Stationary,
+      Facing.North,
+      { walkMP: 4, runMP: 6, jumpMP: 0 },
+      {},
+      { hullDown: true },
+    ],
+  ])(
+    'emits the hullDownExitAttempt fact and keeps live and replayed state consistent: %s',
+    (
+      _case,
+      overrides,
+      target,
+      movementType,
+      facing,
+      capability,
+      declaredFacts,
+      unitFacts,
+    ) => {
+      const { declared, unit, replayed } = commitScriptedMove(
+        overrides,
+        target,
+        movementType,
+        facing,
+        capability,
+      );
+
+      expect(declared).toMatchObject(declaredFacts);
+      expect('hullDownExitAttempt' in declared).toBe(
+        'hullDownExitAttempt' in declaredFacts,
+      );
+      expect(unit).toMatchObject(unitFacts);
+      expect(replayed).toMatchObject(unitFacts);
+    },
+  );
 
   it('rejects hull-down Jump per MegaMek MoveStep.java:2276-2285 and preserves hullDown in live and replayed state', () => {
-    const grid = createMinimalGrid(4);
-    const setup = makeRunnerState({ hullDown: true, prone: false });
-    const events: IGameEvent[] = [];
-    const next = runMovementUnitTurn({
-      currentState: setup.state,
-      unitId: 'player-1',
-      botPlayer: new ScriptedMovePlayer(
-        'player-1',
-        N1,
-        MovementType.Jump,
-        Facing.North,
-      ),
-      grid,
-      events,
-      gameId: setup.state.gameId,
-      movementCapabilitiesByUnit: new Map([
-        ['player-1', { walkMP: 4, runMP: 6, jumpMP: 4 }],
-      ]),
-      d6Roller: () => 6,
-    });
+    const { events, unit, replayed } = commitScriptedMove(
+      { hullDown: true, prone: false },
+      N1,
+      MovementType.Jump,
+      Facing.North,
+      { walkMP: 4, runMP: 6, jumpMP: 4 },
+    );
 
     expectSingleMovementInvalid(events, 'InvalidDestination');
-    expect(next.units['player-1'].hullDown).toBe(true);
-    expect(
-      events.reduce(applyEvent, setup.state).units['player-1'].hullDown,
-    ).toBe(true);
+    expect(unit.hullDown).toBe(true);
+    expect(replayed.hullDown).toBe(true);
   });
 });

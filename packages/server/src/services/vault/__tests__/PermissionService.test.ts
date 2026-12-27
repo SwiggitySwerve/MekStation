@@ -1,38 +1,33 @@
 /**
- * Permission Service Tests
- *
- * Tests for permission management including granting, revoking,
- * and checking permissions with inheritance.
+ * @jest-environment node
  */
 
+import Database from 'better-sqlite3';
+
+import { PermissionRepository } from '@/services/vault/PermissionRepository';
 import {
   PermissionService,
   type IGrantPermissionOptions,
 } from '@/services/vault/PermissionService';
 
-import { MockPermissionRepository } from './permissionService.test-helpers';
+let database: Database.Database;
 
-// =============================================================================
-// Mock Repository
-// =============================================================================
-
-// =============================================================================
-// Tests
-// =============================================================================
+jest.mock('@/services/persistence', () => ({
+  getSQLiteService: () => ({
+    initialize: jest.fn(),
+    getDatabase: () => database,
+  }),
+}));
 
 describe('PermissionService', () => {
-  let mockRepo: MockPermissionRepository;
   let service: PermissionService;
 
   beforeEach(() => {
-    mockRepo = new MockPermissionRepository();
-    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-    service = new PermissionService(mockRepo as any);
+    database = new Database(':memory:');
+    service = new PermissionService(new PermissionRepository());
   });
 
-  // ===========================================================================
-  // Granting Permissions
-  // ===========================================================================
+  afterEach(() => database.close());
 
   describe('grant', () => {
     it('should grant item permission', async () => {

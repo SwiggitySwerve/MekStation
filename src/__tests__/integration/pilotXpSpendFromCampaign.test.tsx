@@ -7,8 +7,7 @@
  * DOM (per the spec: "the rendered DOM in the Progression tab SHALL
  * display the new gunnery value… NOT just the store state").
  *
- * Mocks fetch with a route-aware handler so each click triggers the same
- * POST + refresh-GET pair the production code does in the browser.
+ * The mock fetch answers each POST with the updated pilot.
  */
 
 import '@testing-library/jest-dom';
@@ -180,7 +179,6 @@ beforeEach(() => {
 
   useForceStore.setState({
     forces: [],
-    selectedForceId: null,
     isLoading: false,
     error: null,
     searchQuery: '',
@@ -280,7 +278,6 @@ describe('Pilot XP spend from campaign — integration', () => {
     // Click the Gunnery row's Upgrade button. Multiple "Upgrade" buttons
     // exist (Gunnery + Piloting); the first is Gunnery.
     const upgradeButtons = screen.getAllByRole('button', { name: /Upgrade/i });
-    expect(upgradeButtons.length).toBeGreaterThanOrEqual(1);
     await act(async () => {
       fireEvent.click(upgradeButtons[0]);
     });

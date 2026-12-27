@@ -8,6 +8,8 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { SupportVehicleUnitHandler } from '../SupportVehicleUnitHandler';
+
 // ============================================================================
 // Test Fixtures
 // ============================================================================
@@ -333,6 +335,13 @@ export function createMultiLocationEquipmentDocument(): IBlkDocument {
   });
 }
 
-// ============================================================================
-// Tests
-// ============================================================================
+/** Parses and validates a support vehicle; throws when the parse fails. */
+export const loadSupport = (document: IBlkDocument) => {
+  const handler = new SupportVehicleUnitHandler();
+  const loaded = handler.parse(document);
+  if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
+  return {
+    unit: loaded.data.unit,
+    validation: handler.validate(loaded.data.unit),
+  };
+};

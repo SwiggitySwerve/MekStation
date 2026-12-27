@@ -117,7 +117,10 @@ it('lets infantry dismount state override stale mounted height for bridge-cleara
   });
 });
 
-it('lets flotation-hull tracked vehicles enter water with water MP costs', () => {
+it.each([
+  { move: 'enter water with water MP costs', mode: MovementType.Walk },
+  { move: 'run one first step into water', mode: MovementType.Run },
+] as const)('lets flotation-hull tracked vehicles $move', ({ mode }) => {
   let grid = createHexGrid({ radius: 3 });
   grid = setHex(grid, { q: 0, r: 0 }, TerrainType.Clear, 0);
   grid = setHex(
@@ -128,7 +131,7 @@ it('lets flotation-hull tracked vehicles enter water with water MP costs', () =>
   );
   const unit = { ...makeUnitAtOrigin(), facing: Facing.Southeast };
 
-  const tracked = deriveReachableHexes(unit, MovementType.Walk, grid, {
+  const tracked = deriveReachableHexes(unit, mode, grid, {
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
@@ -195,33 +198,5 @@ it('applies Frogman deep-water movement cost reduction when represented', () => 
     elevationCost: 0,
     movementMode: 'walk',
     movementType: MovementType.Walk,
-  });
-});
-
-it('lets flotation-hull tracked vehicles run one first step into water', () => {
-  let grid = createHexGrid({ radius: 3 });
-  grid = setHex(grid, { q: 0, r: 0 }, TerrainType.Clear, 0);
-  grid = setHex(
-    grid,
-    { q: 1, r: 0 },
-    terrainStringFromFeatures([{ type: TerrainType.Water, level: 2 }]),
-    0,
-  );
-  const unit = { ...makeUnitAtOrigin(), facing: Facing.Southeast };
-
-  const tracked = deriveReachableHexes(unit, MovementType.Run, grid, {
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-    movementMode: 'tracked',
-    waterCapability: { flotationHull: true },
-  }).find((r) => r.hex.q === 1 && r.hex.r === 0);
-
-  expect(tracked).toMatchObject({
-    mpCost: 4,
-    terrainCost: 3,
-    heatGenerated: 0,
-    movementMode: 'tracked',
-    reachable: true,
   });
 });

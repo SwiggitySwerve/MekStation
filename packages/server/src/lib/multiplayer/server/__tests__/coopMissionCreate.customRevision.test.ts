@@ -20,7 +20,6 @@ import { GameSide } from '@/types/gameplay';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';
 import {
-  CreatedSchema,
   launchedUnits,
   leftArm,
   libraryPayload,
@@ -28,6 +27,7 @@ import {
   post,
   unbindAssignment,
   type IRevisionFixture as IFixture,
+  launch,
 } from './coopMissionCreate.revisionFixture';
 
 /** What the player reads, with the unit's name in the campaign. */
@@ -74,9 +74,7 @@ describe('co-op mission launch of pinned custom revisions', () => {
       ],
       guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
     }));
-    const response = await post(fixture.request, fixture.host);
-    assert.equal(response.status, 201, JSON.stringify(response.body));
-    const { matchId } = CreatedSchema.parse(response.body);
+    const matchId = await launch(fixture);
 
     const launched = await launchedUnits(fixture.store, matchId);
     expect(launched.get('unit-v1')?.unitRef).toBe(fixture.designId);
@@ -125,9 +123,7 @@ describe('co-op mission launch of pinned custom revisions', () => {
         ),
       }),
     );
-    const response = await post(fixture.request, fixture.host);
-    assert.equal(response.status, 201, JSON.stringify(response.body));
-    const { matchId } = CreatedSchema.parse(response.body);
+    const matchId = await launch(fixture);
     const launched = await launchedUnits(fixture.store, matchId);
     expect(leftArm(launched.get('unit-v1'))).toBe(30);
   });
@@ -285,9 +281,7 @@ describe('co-op mission launch of pinned custom revisions', () => {
     const { campaignId, designId } = fixture;
     unbindAssignment(campaignId, 'unit-v1');
     unbindAssignment(campaignId, 'unit-v2');
-    const response = await post(fixture.request, fixture.host);
-    assert.equal(response.status, 201, JSON.stringify(response.body));
-    const { matchId } = CreatedSchema.parse(response.body);
+    const matchId = await launch(fixture);
 
     const enemies = [
       ...(await launchedUnits(fixture.store, matchId)).values(),

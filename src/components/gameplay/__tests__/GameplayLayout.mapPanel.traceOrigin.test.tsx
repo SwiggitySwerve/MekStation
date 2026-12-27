@@ -142,7 +142,6 @@ function panel(
 
 beforeEach(() => {
   sceneProps.current = null;
-  jest.clearAllMocks();
 });
 
 describe.each([

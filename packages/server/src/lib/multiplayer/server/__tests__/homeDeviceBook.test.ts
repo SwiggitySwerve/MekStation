@@ -31,6 +31,16 @@ const guest: IKeptGuest = {
   sessionDigest: 'first',
 };
 
+/** Runs `check` on a backup copy opened read-only. */
+function withCopy(file: string, check: (copy: Database.Database) => void) {
+  const copy = new Database(file, { readonly: true });
+  try {
+    check(copy);
+  } finally {
+    copy.close();
+  }
+}
+
 describe.each(['memory', 'SQLite'])(
   'remembered home devices in %s',
   (backend) => {
@@ -192,9 +202,8 @@ describe('first use on copies of a saved battle and its journal', () => {
     expect(backups()).toHaveLength(1);
     const directory = path.join(run, backups()[0]!);
     expect(fs.readdirSync(directory).sort()).toEqual(files);
-    for (const file of files) {
-      const copy = new Database(path.join(directory, file), { readonly: true });
-      try {
+    for (const file of files)
+      withCopy(path.join(directory, file), (copy) => {
         expect(copy.pragma('integrity_check', { simple: true })).toBe('ok');
         expect(copy.prepare('SELECT value FROM marker').pluck().get()).toBe(
           'only in the WAL',
@@ -202,10 +211,7 @@ describe('first use on copies of a saved battle and its journal', () => {
         expect(schema(copy)).toEqual(
           file === 'mekstation.db' ? before.main : before.matches,
         );
-      } finally {
-        copy.close();
-      }
-    }
+      });
     expect(schema(main)).toEqual(before.main);
     expect(schema(matches)).toEqual(
       [...before.matches, 'mp_home_devices'].sort(),
@@ -262,17 +268,11 @@ describe('first use on copies of a saved battle and its journal', () => {
     const directory = path.join(matches, folder);
     if (process.platform !== 'win32')
       expect(fs.statSync(directory).mode & 0o077).toBe(0);
-    for (const db of live) {
-      const copy = new Database(path.join(directory, path.basename(db.name)), {
-        readonly: true,
-      });
-      try {
+    for (const db of live)
+      withCopy(path.join(directory, path.basename(db.name)), (copy) => {
         expect(db.prepare('SELECT n FROM turn').pluck().get()).toBe(2);
         expect(copy.prepare('SELECT n FROM turn').pluck().get()).toBe(1);
-      } finally {
-        copy.close();
-      }
-    }
+      });
   });
 
   it('does not cancel a newer session written without a device link by an older host', async () => {
@@ -338,17 +338,11 @@ describe('first use on copies of a saved battle and its journal', () => {
     expect(backups()).toEqual([first]);
     expect(backup).toHaveBeenCalledTimes(2);
     expect(schema(store.getDatabase())).toContain('mp_home_devices');
-    for (const file of files) {
-      const copy = new Database(path.join(run, first, file), {
-        readonly: true,
-      });
-      try {
+    for (const file of files)
+      withCopy(path.join(run, first, file), (copy) => {
         expect(copy.pragma('integrity_check', { simple: true })).toBe('ok');
         expect(schema(copy)).not.toContain('mp_home_devices');
-      } finally {
-        copy.close();
-      }
-    }
+      });
   });
 
   it('does not adopt an old backup directory when the book reopens', async () => {
@@ -402,16 +396,11 @@ describe('first use on copies of a saved battle and its journal', () => {
       expect(backups()).toContain(first);
       for (const folder of backups()) {
         expect(fs.readdirSync(path.join(run, folder)).sort()).toEqual(files);
-        const copy = new Database(path.join(run, folder, file), {
-          readonly: true,
-        });
-        try {
+        withCopy(path.join(run, folder, file), (copy) => {
           expect(copy.prepare('SELECT n FROM turn').pluck().get()).toBe(
             folder === first ? 1 : 2,
           );
-        } finally {
-          copy.close();
-        }
+        });
       }
     },
   );

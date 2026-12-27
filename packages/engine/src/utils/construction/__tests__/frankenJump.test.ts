@@ -10,7 +10,10 @@ import {
   buildEditableMechProjectionInput,
   projectEditableMech,
 } from '@/services/construction/editableMechProjection';
-import { load } from '@/services/units/__tests__/UnitLoaderService.frankenBV.test-helpers';
+import {
+  temax,
+  withDonors,
+} from '@/services/units/__tests__/UnitLoaderService.frankenBV.test-helpers';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -21,21 +24,6 @@ import { mechJumpMP } from '../frankenJump';
 import { JumpJetType } from '../movementCalculations';
 import { installedJumpJetLocations } from '../retainedEquipmentWeight';
 
-// 65 t, walk 4: two jets in the left torso, one in each leg.
-const temax = () =>
-  load('5-civil-war/standard/Temax Cat Ninjabolt TMC-NB.json');
-
-function withDonors(state: UnitState, donors: Record<string, number>) {
-  const structure = state.frankenStructure!;
-  return {
-    ...state,
-    frankenStructure: {
-      ...structure,
-      locationTonnage: { ...structure.locationTonnage, ...donors },
-    },
-  };
-}
-
 const save = (state: UnitState) =>
   serializeCustomUnitState(state, {
     id: 'custom-x',
@@ -43,6 +31,11 @@ const save = (state: UnitState) =>
     variant: 'X',
     era: 'DARK_AGE',
   });
+
+function reopen(saved: ReturnType<typeof save>) {
+  const copy = JSON.parse(JSON.stringify(saved));
+  return new UnitLoaderService().mapToUnitState(parseUnit(copy), false);
+}
 
 it('finds a prototype improved jet, which fills one slot, where it is', () => {
   // MiscType.java:1954-1960
@@ -103,10 +96,7 @@ describe('a FrankenMek with light jets', () => {
     expect(saved.movement.jump).toBe(3);
     expect(calculateMovement({ ...saved }).jumpMP).toBe(3);
 
-    const reopened = new UnitLoaderService().mapToUnitState(
-      parseUnit(JSON.parse(JSON.stringify(saved))),
-      false,
-    );
+    const reopened = reopen(saved);
     expect(reopened.jumpMP).toBe(4);
     expect(save(reopened).movement.jump).toBe(3);
   });
@@ -120,10 +110,7 @@ describe('a FrankenMek with light jets', () => {
       equipment: [{ ...jet, location: MechLocation.LEFT_ARM, slots: [4] }],
     });
     expect(saved.movement.jump).toBe(0);
-    const reopened = new UnitLoaderService().mapToUnitState(
-      parseUnit(JSON.parse(JSON.stringify(saved))),
-      false,
-    );
+    const reopened = reopen(saved);
     expect(reopened.jumpMP).toBe(1);
   });
 

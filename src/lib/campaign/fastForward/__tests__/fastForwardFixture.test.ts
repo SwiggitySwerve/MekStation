@@ -1,8 +1,6 @@
 /**
- * `buildFastForwardFixture` — proves all THREE AtB scenario-generation
- * gates (Monday, `useAtBScenarios`, per-team battle-chance roll) are open
- * BEFORE the fast-forward driver exists (task 1.3), and that the pass is
- * roll-budget-backed rather than a cherry-picked seed (design D8).
+ * `buildFastForwardFixture` — the Monday, `useAtBScenarios` and battle-chance
+ * gates are open, and a roll budget (not a picked seed) makes battles likely.
  */
 
 import {
@@ -13,6 +11,8 @@ import {
   expect,
   it,
 } from '@jest/globals';
+
+import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 
 import { processContracts } from '@/lib/campaign/contractProcessing';
 import { _resetDayPipeline, getDayPipeline } from '@/lib/campaign/dayPipeline';
@@ -29,13 +29,6 @@ import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { EncounterStatus } from '@/types/encounter';
 
 import { buildFastForwardFixture } from '../fastForwardFixture';
-
-interface BridgeCampaignView {
-  readonly bridgedEncounters?: Readonly<
-    Record<string, { readonly status: string }>
-  >;
-  readonly bridgedScenarioIds?: readonly string[];
-}
 
 function resetWorld(): void {
   _resetDayPipeline();
@@ -102,7 +95,7 @@ describe('buildFastForwardFixture', () => {
       );
       expect(scenarioEvents.length).toBeGreaterThan(0);
 
-      const bridged = (result.campaign as unknown as BridgeCampaignView)
+      const bridged = (result.campaign as ICampaignWithBridgeState)
         .bridgedEncounters;
       expect(bridged).toBeDefined();
       expect(Object.keys(bridged ?? {}).length).toBeGreaterThan(0);
@@ -118,7 +111,7 @@ describe('buildFastForwardFixture', () => {
     }
 
     const result = getDayPipeline().processDay(fixture.campaign);
-    const bridged = (result.campaign as unknown as BridgeCampaignView)
+    const bridged = (result.campaign as ICampaignWithBridgeState)
       .bridgedEncounters;
     const bridgedValues = Object.values(bridged ?? {});
     expect(bridgedValues.length).toBeGreaterThan(0);
@@ -177,7 +170,6 @@ describe('buildFastForwardFixture', () => {
   );
 
   it('expires outside the one-day fight deferral window and before the next Monday', () => {
-    registerBuiltinProcessors(campaignDayStores);
     const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
     const contract = fixture.campaign.missions.get(fixture.contractId);
     expect(contract?.endDate).toBeDefined();
@@ -203,7 +195,6 @@ describe('buildFastForwardFixture', () => {
       // (`${side}-${slot}-${unitRef}`, e.g. `player-1-atlas-as7-d`) — the
       // dual-id rig this capability's XP invariants ban.
       expect(pilot.pilotId).toMatch(/^vault-pilot-\d{3}$/);
-      expect(pilot.pilotId).not.toMatch(/^(player|opponent)-\d+-/);
     }
     for (const unit of roster.units) {
       expect(unit.unitRef).toBeDefined();

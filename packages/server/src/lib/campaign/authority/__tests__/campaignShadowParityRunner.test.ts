@@ -1,11 +1,6 @@
 /**
- * The shadow-parity runner (task 5.7; 5.2's explicit non-claim, D10).
- *
- * 5.2 built the state machine and left the thing that drives it unbuilt,
- * so a campaign entering `shadowing` stayed there forever. These rows
- * pin what driving it means: a journal that replays to the SAME state
- * cuts over, one that does not blocks with both digests preserved and
- * the snapshot left authoritative.
+ * The shadow-parity runner does not check a campaign that already cut over.
+ * A mismatch while shadowing blocks: campaignAuthorityCutoverOps.test.ts.
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';

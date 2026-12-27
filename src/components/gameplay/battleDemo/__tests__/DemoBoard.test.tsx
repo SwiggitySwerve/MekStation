@@ -2,11 +2,8 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
-import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
-import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IDemoStep } from '../types';
 
@@ -20,17 +17,11 @@ import {
   testClock,
   WALK_PATH,
   type ITestClock,
+  projectionFor,
 } from './demoBoard.fixture';
 
 const MID = (DEMO_MOVE_START + DEMO_MOVE_DONE) / 2;
-const lookup = new Map(
-  SCENARIO.terrain.map((t) => [coordToKey(t.coordinate), t]),
-);
-const tabletop = createTabletopProjection(
-  generateHexesInRadius(SCENARIO.radius),
-  lookup,
-  0,
-);
+const tabletop = projectionFor(SCENARIO.radius, SCENARIO.terrain);
 
 function mount(
   step: IDemoStep,
@@ -148,10 +139,9 @@ describe('DemoBoard', () => {
     expect(numberAttr(moving, 'data-demo-move-x')).toBeCloseTo(middle.x);
     expect(numberAttr(moving, 'data-demo-move-y')).toBeCloseTo(middle.y);
     expect(moving).toHaveAttribute('data-demo-anchor', '-1,0');
-    const anchor = tabletop.center(WALK_PATH[1]);
     expect(within(moving).getByTestId('unit-token-alpha')).toHaveAttribute(
       'transform',
-      `translate(${anchor.x}, ${anchor.y}) scale(1)`,
+      `translate(${middle.x}, ${middle.y}) scale(1)`,
     );
     expect(within(layer).getAllByTestId('unit-token-alpha')).toHaveLength(1);
   });

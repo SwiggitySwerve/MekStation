@@ -1,41 +1,13 @@
 /**
- * Phase 4 Multiplayer Capstone E2E Test
- *
- * Wave 5 of Phase 4. The single integration test that proves every
- * Wave 1-4 component hangs together end-to-end:
- *
- *   transport (envelopes)
- *     -> identity-auth (player refs)
- *     -> roll arbitration (event payload `rolls`)
- *     -> lobby (seats, ready, launch)
- *     -> reconnect (drop, replay, resume)
- *     -> outcome bus passthrough (CombatOutcomeReady fires once)
- *
- * The test runs entirely in-process: no real WebSocket, no Next.js
- * server, no SQLite. Two `MockSocket`s play the role of the two
- * clients; we drive the host directly via `handleIntent`. This mirrors
- * the established Wave 1 / Wave 4 test patterns rather than the brittle
- * "spin up real server, race against ports" alternative.
- *
- * Tests:
- *   1. Launch path  — 2 mock clients occupy + ready a 1v1, host
- *      launches, status flips to active.
- *   2. Intents      — Move + AdvancePhase intents run against the live
- *      engine (verifies pause guard / dispatcher routing).
- *   3. Drop+rejoin  — opponent socket dropped, MatchPaused broadcast,
- *      reconnect with lastSeq replays only newer events, MatchResumed.
- *   4. Outcome bus  — Concede ends the engine, CombatOutcomeReady fires
- *      EXACTLY ONCE on the bus.
- *   5. AI fill      — `aiSlots: ['bravo-1']` lobby launches with one
- *      human + one AI seat (no follow-up turn execution; host's bot
- *      driver wiring is a follow-up wave).
+ * One 1v1 match, in process, from the lobby through a lost connection to a
+ * concession: the outcome bus hears exactly one result.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { setImmediate as drainMicrotasks } from 'node:timers/promises';
 
 import type { ICombatOutcomeReadyEvent } from '@/engine/combatOutcomeBus';
-import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
+import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import {
   _resetCombatOutcomeBus,
@@ -47,10 +19,7 @@ import {
   isolationGameUnit,
 } from '@/lib/multiplayer/server/__tests__/matchIsolationFixtures';
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
-import {
-  ServerMatchHost,
-  type IMatchSocket,
-} from '@/lib/multiplayer/server/ServerMatchHost';
+import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -61,47 +30,7 @@ import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidel
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-// =============================================================================
-// Mock socket
-// =============================================================================
-
-interface IMockSocket extends IMatchSocket {
-  readonly sent: IServerMessage[];
-  readonly closed: boolean;
-  clear(): void;
-}
-
-/**
- * Tiny WebSocket stand-in. Records every send into `sent` so tests can
- * assert broadcast contents; `close` flips `closed` so the host's
- * `readyState` getter reflects reality. Mirrors the helper used in
- * `ServerMatchHost.test.ts` and `reconnectionFlow.test.ts` so tests
- * across waves stay shape-compatible.
- */
-function makeSocket(): IMockSocket {
-  const sent: IServerMessage[] = [];
-  let closed = false;
-  return {
-    send(data: string) {
-      sent.push(JSON.parse(data) as IServerMessage);
-    },
-    close() {
-      closed = true;
-    },
-    get readyState() {
-      return closed ? 3 : 1;
-    },
-    get sent() {
-      return sent;
-    },
-    get closed() {
-      return closed;
-    },
-    clear() {
-      sent.length = 0;
-    },
-  } as IMockSocket;
-}
+import { recordingSocket, type IWireFrame } from './viewerHead.test-helpers';
 
 // =============================================================================
 // Host fixture
@@ -116,34 +45,14 @@ const OPP_PID = 'pid_capstone_opp';
  * normal lobby intent path so the launch test exercises the full
  * state machine.
  */
-async function makeLobbyHost(opts: {
-  matchId: string;
-  layout?: '1v1';
-  aiSlots?: readonly string[];
-}): Promise<{ host: ServerMatchHost; store: InMemoryMatchStore }> {
+async function makeLobbyHost(
+  matchId: string,
+): Promise<{ host: ServerMatchHost; store: InMemoryMatchStore }> {
   const store = new InMemoryMatchStore({ quiet: true });
   const now = new Date().toISOString();
-  // Build the seats per the layout, optionally pre-marking AI slots
-  // (mirrors the REST POST handler's `aiSlots` parameter handling).
-  let seats = defaultSeats(opts.layout ?? '1v1');
-  if (opts.aiSlots) {
-    for (const slotId of opts.aiSlots) {
-      seats = seats.map((s) =>
-        s.slotId === slotId
-          ? {
-              ...s,
-              kind: 'ai',
-              occupant: null,
-              ready: true,
-              aiProfile: 'basic',
-            }
-          : s,
-      );
-    }
-  }
   // Auto-occupy alpha-1 with the host so the lobby starts with one
   // seated player (matches the REST handler behavior).
-  seats = seats.map((s) =>
+  const seats = defaultSeats('1v1').map((s) =>
     s.slotId === 'alpha-1'
       ? {
           ...s,
@@ -153,7 +62,7 @@ async function makeLobbyHost(opts: {
       : s,
   );
   await store.createMatch({
-    matchId: opts.matchId,
+    matchId,
     hostPlayerId: HOST_PID,
     playerIds: [HOST_PID],
     sideAssignments: [
@@ -164,7 +73,7 @@ async function makeLobbyHost(opts: {
     createdAt: now,
     updatedAt: now,
     config: { mapRadius: 4, turnLimit: 5 },
-    layout: opts.layout ?? '1v1',
+    layout: '1v1',
     roomCode: 'ABC123',
     seats,
   });
@@ -178,7 +87,7 @@ async function makeLobbyHost(opts: {
     GameSide.Opponent,
     { q: 0, r: 2 },
   );
-  const host = ServerMatchHost.create(opts.matchId, store, {
+  const host = ServerMatchHost.create(matchId, store, {
     mapRadius: 4,
     turnLimit: 5,
     random: new SeededRandom(7),
@@ -193,8 +102,7 @@ async function makeLobbyHost(opts: {
   // Register player refs so OccupySeat resolves display names.
   host.registerPlayerRef({ playerId: HOST_PID, displayName: 'Host' });
   host.registerPlayerRef({ playerId: OPP_PID, displayName: 'Opp' });
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
   return { host, store };
 }
 
@@ -234,11 +142,10 @@ describe('Phase 4 capstone — multiplayer end-to-end', () => {
       captured.push(evt);
     });
 
-    const { host, store } = await makeLobbyHost({
-      matchId: 'match-capstone-1',
-    });
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
+    const { host, store } = await makeLobbyHost('match-capstone-1');
+    const hostFrames: IWireFrame[] = [];
+    const hostSock = recordingSocket(hostFrames);
+    const oppSock = recordingSocket([]);
     host.attachSocket(hostSock, HOST_PID);
     host.attachSocket(oppSock, OPP_PID);
 
@@ -269,11 +176,9 @@ describe('Phase 4 capstone — multiplayer end-to-end', () => {
     );
 
     // Assert the launch produced a LobbyUpdated with status='active'.
-    const launchUpdate = launchOut.find((m) => m.kind === 'LobbyUpdated');
-    expect(launchUpdate).toBeDefined();
-    if (launchUpdate && launchUpdate.kind === 'LobbyUpdated') {
-      expect(launchUpdate.status).toBe('active');
-    }
+    expect(launchOut.find((m) => m.kind === 'LobbyUpdated')).toMatchObject({
+      status: 'active',
+    });
     const persistedMeta = await store.getMatchMeta('match-capstone-1');
     expect(persistedMeta.status).toBe('active');
 
@@ -297,11 +202,12 @@ describe('Phase 4 capstone — multiplayer end-to-end', () => {
     await drainMicrotasks();
     expect(host.isPausedForReconnect()).toBe(true);
     // MatchPaused broadcast went to the surviving socket (host).
-    const paused = hostSock.sent.find((s) => s.kind === 'MatchPaused');
+    const paused = hostFrames.find((s) => s.kind === 'MatchPaused');
     expect(paused).toBeDefined();
 
     // Reconnect: new socket, replay from lastSeq.
-    const oppSock2 = makeSocket();
+    const replayed: IWireFrame[] = [];
+    const oppSock2 = recordingSocket(replayed);
     host.attachSocket(oppSock2, OPP_PID);
     await host.handleSessionJoin(
       oppSock2,
@@ -313,11 +219,11 @@ describe('Phase 4 capstone — multiplayer end-to-end', () => {
     );
     await Promise.resolve();
     // Replay envelopes go ONLY to the reconnecting socket.
-    const replayKinds = oppSock2.sent.map((s) => s.kind);
+    const replayKinds = replayed.map((s) => s.kind);
     expect(replayKinds).toContain('ReplayStart');
     expect(replayKinds).toContain('ReplayEnd');
     // MatchResumed broadcast on the host socket too.
-    const resumed = hostSock.sent.find((s) => s.kind === 'MatchResumed');
+    const resumed = hostFrames.find((s) => s.kind === 'MatchResumed');
     expect(resumed).toBeDefined();
     expect(host.isPausedForReconnect()).toBe(false);
 

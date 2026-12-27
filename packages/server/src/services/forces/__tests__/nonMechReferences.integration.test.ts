@@ -55,9 +55,8 @@ afterEach(() => {
 });
 
 it('keeps both tomahawk-c force references distinct after save, reload and swap', async () => {
-  const repo = new ForceRepository({
-    canonicalUnitStatsResolver: resolveNodeCanonicalUnitStats,
-  });
+  const repo = new ForceRepository();
+  repo.setCanonicalUnitStatsResolver(resolveNodeCanonicalUnitStats);
   const created = repo.createForce({
     name: 'UL24 collision',
     forceType: ForceType.Lance,
@@ -66,9 +65,9 @@ it('keeps both tomahawk-c force references distinct after save, reload and swap'
   const slots = repo.getForceById(created.id)!.assignments;
   repo.updateAssignment(slots[0].id, { unitId: 'tomahawk-c' });
   repo.updateAssignment(slots[1].id, { unitId: 'aerospace:tomahawk-c' });
-  const reloaded = new ForceRepository({
-    canonicalUnitStatsResolver: resolveNodeCanonicalUnitStats,
-  }).getForceById(created.id)!;
+  const second = new ForceRepository();
+  second.setCanonicalUnitStatsResolver(resolveNodeCanonicalUnitStats);
+  const reloaded = second.getForceById(created.id)!;
   expect(reloaded.assignments.slice(0, 2).map((a) => a.unitId)).toEqual([
     'tomahawk-c',
     'aerospace:tomahawk-c',
@@ -113,9 +112,8 @@ it('keeps both tomahawk-c force references distinct after save, reload and swap'
 });
 
 it('launches a catalog vehicle and fighter on each side through pre-battle and completes with replay', async () => {
-  const repo = new ForceRepository({
-    canonicalUnitStatsResolver: resolveNodeCanonicalUnitStats,
-  });
+  const repo = new ForceRepository();
+  repo.setCanonicalUnitStatsResolver(resolveNodeCanonicalUnitStats);
   const ids = ['Player mixed', 'Opponent mixed'].map((name) => {
     const created = repo.createForce({ name, forceType: ForceType.Lance });
     if (!created.id) throw new Error(created.error);
@@ -164,16 +162,6 @@ it('launches a catalog vehicle and fighter on each side through pre-battle and c
     prepared.gameUnits.map((_, i) =>
       i % 2 === 0 ? UnitType.VEHICLE : UnitType.AEROSPACE,
     ),
-  );
-  console.info(
-    'UL24_SKIRMISH',
-    JSON.stringify({
-      seed: 123,
-      turns: session.currentState.turn,
-      events: session.events.length,
-      refs: session.units.map((u) => u.unitRef),
-      replayEqual: true,
-    }),
   );
 });
 

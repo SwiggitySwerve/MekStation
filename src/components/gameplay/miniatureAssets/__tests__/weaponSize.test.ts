@@ -1,6 +1,5 @@
 /**
  * One size per weapon and weight class of the mech.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { boardScaleFactor } from '../../battleMiniatures/boardScale';
 import { MODULE_STYLES } from '../weapons';

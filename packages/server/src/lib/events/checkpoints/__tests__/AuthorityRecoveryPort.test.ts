@@ -25,12 +25,10 @@ import {
   AuthorityRecoveryBlockedError,
   referenceRecoveryPort,
 } from '@/lib/events/checkpoints/AuthorityRecovery';
-import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { sha256Sync } from '@/utils/events/hashUtils';
 
 import type {
   IBranchCheckpointPipeline,
@@ -41,6 +39,7 @@ import {
   BranchCheckpointCache,
   checkpointRecoveryPort,
 } from '../AuthorityRecoveryPort';
+import { chainDigests } from './checkpointSuite.test-helpers';
 
 const FINGERPRINT = 'f'.repeat(64);
 const RECORDED_AT = '2026-09-02T00:00:00.000Z';
@@ -81,19 +80,6 @@ function fold(
     }),
     base,
   );
-}
-
-/** A real hash chain: editing any past event moves every later digest. */
-function chainDigests(
-  events: readonly IProbeEvent[],
-): readonly (string | undefined)[] {
-  const chain: (string | undefined)[] = [];
-  let previous: string | null = null;
-  for (const event of events) {
-    previous = sha256Sync(canonicalizeJsonV1({ event, previous }));
-    chain[event.revision] = previous;
-  }
-  return chain;
 }
 
 const CHAIN = chainDigests(EVENTS);
@@ -151,6 +137,19 @@ describe('authority recovery port', () => {
     });
   }
 
+  /** A database whose cache holds the true state at revision 4. */
+  function databaseWithRevision4() {
+    const db = database();
+    new BranchCheckpointCache(db).record(
+      PIPELINE,
+      4,
+      CHAIN[4] as string,
+      fold(EVENTS.filter((event) => event.revision <= 4)),
+      RECORDED_AT,
+    );
+    return db;
+  }
+
   const REFERENCE = fold(EVENTS);
 
   it('the reference port reads everything and folds it, and nothing else', async () => {
@@ -174,14 +173,7 @@ describe('authority recovery port', () => {
   });
 
   it('accelerates through a base the digest law admitted', async () => {
-    const db = database();
-    new BranchCheckpointCache(db).record(
-      PIPELINE,
-      4,
-      CHAIN[4] as string,
-      fold(EVENTS.filter((event) => event.revision <= 4)),
-      RECORDED_AT,
-    );
+    const db = databaseWithRevision4();
 
     const verdict = await accelerated(db)(source());
     expect(verdict.kind).toBe('recovered');
@@ -192,14 +184,7 @@ describe('authority recovery port', () => {
   });
 
   it('falls back to the reference path when the base is unattested', async () => {
-    const db = database();
-    new BranchCheckpointCache(db).record(
-      PIPELINE,
-      4,
-      CHAIN[4] as string,
-      fold(EVENTS.filter((event) => event.revision <= 4)),
-      RECORDED_AT,
-    );
+    const db = databaseWithRevision4();
     // History the row is not a claim about: revision 3 changed, so every
     // chain digest from 3 on differs.
     const forked = EVENTS.map((event) =>
@@ -262,14 +247,7 @@ describe('authority recovery port', () => {
   });
 
   it('blocks truthfully rather than folding a tail that does not continue', async () => {
-    const db = database();
-    new BranchCheckpointCache(db).record(
-      PIPELINE,
-      4,
-      CHAIN[4] as string,
-      fold(EVENTS.filter((event) => event.revision <= 4)),
-      RECORDED_AT,
-    );
+    const db = databaseWithRevision4();
     const gapped = source(EVENTS.filter((event) => event.revision !== 5));
 
     const verdict = await accelerated(db)(gapped);
@@ -281,14 +259,7 @@ describe('authority recovery port', () => {
   });
 
   it('a blocked verdict carries no state, no digest, no partial fold', async () => {
-    const db = database();
-    new BranchCheckpointCache(db).record(
-      PIPELINE,
-      4,
-      CHAIN[4] as string,
-      fold(EVENTS.filter((event) => event.revision <= 4)),
-      RECORDED_AT,
-    );
+    const db = databaseWithRevision4();
     const folds: number[] = [];
     const gapped = source(EVENTS.filter((event) => event.revision !== 5));
 

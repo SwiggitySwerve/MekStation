@@ -108,10 +108,6 @@ describe('Handler Integration', () => {
     resetHandlerInitialization();
   });
 
-  // ==========================================================================
-  // Handler Registration Tests
-  // ==========================================================================
-
   describe('handler lookup by document', () => {
     beforeEach(() => {
       initializeUnitTypeHandlers();

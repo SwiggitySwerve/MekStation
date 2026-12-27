@@ -1,16 +1,4 @@
-/**
- * D-3 store-seam pin (2026-06-09 audit, W3.3): `createCampaign`'s
- * `options` parameter is the production seam the wizard threads
- * `applyPreset(...)` output through. These tests pin that seam at the
- * store/service level: preset-derived options land on
- * `campaign.options` and campaign-type defaults layer underneath the
- * preset overrides, exactly as `applyPreset` documents.
- *
- * The red-first proof that the WIZARD passes these options lives in
- * `CreateCampaignPage.preset.test.tsx` — this file guards the store
- * half of the seam so a future signature change can't silently strand
- * the wizard's options argument again.
- */
+/** Campaign type defaults sit under the preset options. */
 
 import { applyPreset } from '@/lib/campaign/presetService';
 import {

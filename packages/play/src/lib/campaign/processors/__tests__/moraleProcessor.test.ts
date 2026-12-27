@@ -46,18 +46,14 @@ const COSTS_PAID: IDayEvent = {
 };
 
 /** Run `days` consecutive morale evaluations, feeding each day's campaign into the next. */
-function runDays(
-  start: ICampaign,
-  days: number,
-  eventsFor: (day: number) => readonly IDayEvent[] = () => [],
-): ICampaign {
+function runDays(start: ICampaign, days: number): ICampaign {
   let campaign = start;
   for (let day = 0; day < days; day++) {
     const date = new Date(TEST_DATE.getTime() + day * 86_400_000);
     const withEvents = {
       ...campaign,
       currentDate: date,
-      _dayEventsSoFar: eventsFor(day),
+      _dayEventsSoFar: [],
     } as ICampaign;
     campaign = moraleProcessor.process(withEvents, date).campaign;
   }
@@ -66,7 +62,6 @@ function runDays(
 
 function makeCampaign(
   overrides: Partial<ICampaign> & {
-    readonly recentlyAppliedOutcomes?: readonly ICombatOutcome[];
     readonly _dayEventsSoFar?: readonly IDayEvent[];
   } = {},
 ): ICampaign {
@@ -158,9 +153,7 @@ describe('moraleProcessor', () => {
     expect(result.campaign.moraleState).toBe(MoraleState.High);
   });
 
-  it('is a no-op with no morale-affecting signals', () => {
-    // A balanced day: one victory cancelled by one defeat — net-zero pressure.
-    // A day with no costs event carries no pay signal at all.
+  it('does not transition when outcomes offset each other', () => {
     const campaign = makeCampaign({
       moraleState: MoraleState.Steady,
       recentlyAppliedOutcomes: [outcomeStub('player'), outcomeStub('opponent')],
@@ -278,13 +271,7 @@ describe('moraleProcessor', () => {
       const result = moraleProcessor.process(campaign, TEST_DATE);
 
       expect(result.campaign.moraleCountedMatchIds).toEqual([recent.matchId]);
-      expect(
-        (
-          result.campaign as ICampaign & {
-            readonly recentlyAppliedOutcomes?: readonly ICombatOutcome[];
-          }
-        ).recentlyAppliedOutcomes,
-      ).toEqual([recent]);
+      expect(result.campaign.recentlyAppliedOutcomes).toEqual([recent]);
     });
 
     it('counts the in-window outcomes of an older save once, because it has no counted ids', () => {
@@ -312,11 +299,7 @@ describe('moraleProcessor', () => {
       });
       const day = (n: number) => new Date(TEST_DATE.getTime() + n * 86_400_000);
       const ids = (c: ICampaign) =>
-        (
-          c as ICampaign & {
-            readonly recentlyAppliedOutcomes?: readonly ICombatOutcome[];
-          }
-        ).recentlyAppliedOutcomes?.map((o) => o.matchId);
+        c.recentlyAppliedOutcomes?.map((o) => o.matchId);
       expect(ids(moraleProcessor.process(base, day(31)).campaign)).toEqual([
         win.matchId,
       ]);
@@ -332,13 +315,7 @@ describe('moraleProcessor', () => {
         }),
         TEST_DATE,
       );
-      const kept = (
-        result.campaign as ICampaign & {
-          readonly recentlyAppliedOutcomes?: readonly (ICombatOutcome & {
-            readonly appliedOn?: string;
-          })[];
-        }
-      ).recentlyAppliedOutcomes;
+      const kept = result.campaign.recentlyAppliedOutcomes;
       expect(kept).toHaveLength(1);
       expect(kept?.[0].appliedOn).toBe(TEST_DATE.toISOString());
       expect(kept?.[0].matchId).toBe(legacy.matchId);
@@ -365,9 +342,7 @@ describe('moraleProcessor', () => {
     });
 
     const result = moraleProcessor.process(campaign, TEST_DATE);
-    const updated = result.campaign as ICampaign & {
-      readonly recentlyAppliedOutcomes?: readonly ICombatOutcome[];
-    };
+    const updated = result.campaign;
 
     // The two old defeats would lower morale if they were counted; with no
     // costs event the day carries no pay signal either, so morale holds.

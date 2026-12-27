@@ -30,7 +30,7 @@ import { simulateSoloBattle } from '@/lib/campaign/battle/soloEncounter';
 import {
   launchSoloOperation,
   prepareSoloOperation,
-  soloOperationDesk,
+  soloOperationDesk as desk,
 } from '@/lib/campaign/battle/soloOperations';
 import { applySoloBattle } from '@/lib/campaign/battle/soloSettlement';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
@@ -42,7 +42,6 @@ import { recoverSoloCampaign } from '../soloRecovery';
 withSoloDatabase();
 
 type Access = ReturnType<typeof freshAccess>;
-const desk = (access: Access) => soloOperationDesk(access);
 
 function editPilots(
   body: SerializedCampaignBody,

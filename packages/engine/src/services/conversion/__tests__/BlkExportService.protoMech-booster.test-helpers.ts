@@ -6,7 +6,6 @@ import {
   computeProtoMechBVFromState,
   createDefaultProtoMechState,
 } from '@/unit-editor/protoMechState';
-import { computeRunMP } from '@/utils/construction/protomech';
 
 import { BlkExportService } from '../BlkExportServiceCore';
 import { BlkParserService } from '../BlkParserService';
@@ -58,9 +57,6 @@ export function assertReloads(unit: ProtoMechState) {
   if (!loaded.success) throw new Error(loaded.error.errors.join('; '));
   expect(loaded.data.unit.hasMyomerBooster).toBe(unit.hasMyomerBooster);
   expect(loaded.data.unit.cruiseMP).toBe(unit.cruiseMP);
-  expect(
-    computeRunMP(loaded.data.unit.cruiseMP, loaded.data.unit.hasMyomerBooster),
-  ).toBe(computeRunMP(unit.cruiseMP, unit.hasMyomerBooster));
   expect(JSON.stringify(unit)).toBe(before);
   return exported.content;
 }

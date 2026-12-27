@@ -4,10 +4,10 @@ import React from 'react';
 
 import { GamePhase } from '@/types/gameplay';
 
-import type { IDemoMelee, IDemoPlayback, IDemoStep } from '../types';
+import type { IDemoMelee, IDemoStep } from '../types';
 
 import { DemoPhaseRail } from '../DemoPhaseRail';
-import { MOVE_STEP } from './demoBoard.fixture';
+import { MOVE_STEP, demoPlayback } from './demoBoard.fixture';
 
 function step(
   id: string,
@@ -31,25 +31,12 @@ function turn(earlyStep: IDemoStep): IDemoStep[] {
   ];
 }
 
-function playback(index: number, playStep = jest.fn()): IDemoPlayback {
-  return {
+const playback = (index: number, playStep = jest.fn()) =>
+  demoPlayback({
     clock: { subscribe: () => () => undefined, getSnapshot: () => 0 },
     index,
-    playing: false,
-    speed: 1,
-    loop: false,
-    pauseAtStepEnd: false,
-    ended: false,
-    reducedMotion: false,
-    toggle: jest.fn(),
-    setLoop: jest.fn(),
-    setPauseAtStepEnd: jest.fn(),
-    setSpeed: jest.fn(),
     playStep,
-    seek: jest.fn(),
-    restart: jest.fn(),
-  };
-}
+  });
 
 const rail = () => screen.getByRole('navigation', { name: 'Turn Sequence' });
 

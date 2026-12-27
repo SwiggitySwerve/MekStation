@@ -38,44 +38,6 @@ describe('CalculationService', () => {
     service = new CalculationService();
   });
 
-  describe('calculateBattleValue', () => {
-    // Base mech configuration for a 75-ton mech (similar to Marauder C)
-    const createBaseMech = (
-      overrides: Partial<IEditableMech> = {},
-    ): IEditableMech => ({
-      id: 'test-mech',
-      chassis: 'Test',
-      variant: 'T',
-      tonnage: 75,
-      techBase: TechBase.CLAN,
-      engineType: EngineType.STANDARD,
-      engineRating: 300,
-      walkMP: 4,
-      structureType: InternalStructureType.STANDARD,
-      gyroType: GyroType.STANDARD,
-      cockpitType: CockpitType.STANDARD,
-      armorType: ArmorTypeEnum.STANDARD,
-      armorAllocation: {
-        head: 9,
-        centerTorso: 35,
-        centerTorsoRear: 10,
-        leftTorso: 24,
-        leftTorsoRear: 8,
-        rightTorso: 24,
-        rightTorsoRear: 8,
-        leftArm: 24,
-        rightArm: 24,
-        leftLeg: 24,
-        rightLeg: 24,
-      },
-      heatSinkType: HeatSinkType.SINGLE,
-      heatSinkCount: 12,
-      equipment: [],
-      isDirty: false,
-      ...overrides,
-    });
-  });
-
   describe('Marauder C BV Calculation (MegaMekLab Reference)', () => {
     /**
      * MegaMekLab BV Breakdown for Marauder C:

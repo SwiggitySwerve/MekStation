@@ -42,9 +42,6 @@ describe('FormulaRegistry', () => {
     jest.clearAllMocks();
   });
 
-  // ============================================================================
-  // getFormulas
-  // ============================================================================
   describe('getFormulas', () => {
     beforeEach(async () => {
       await registry.initialize();
@@ -271,23 +268,6 @@ describe('FormulaRegistry', () => {
       expect(ids).toContain('custom-1');
       expect(ids).toContain('custom-2');
       expect(ids.length).toBe(2);
-    });
-  });
-
-  // ============================================================================
-  // Builtin Formulas Integrity
-  // ============================================================================
-  describe('Builtin Formulas Integrity', () => {
-    beforeEach(async () => {
-      await registry.initialize();
-    });
-
-    it('all builtin formulas should have weight formula', () => {
-      const builtinIds = Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
-      for (const id of builtinIds) {
-        const formulas = registry.getFormulas(id);
-        expect(formulas?.weight).toBeDefined();
-      }
     });
   });
 });

@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { probeIntroduction } from '@/services/equipment/__tests__/EquipmentAvailability.test-helpers';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
@@ -12,13 +9,9 @@ import { TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

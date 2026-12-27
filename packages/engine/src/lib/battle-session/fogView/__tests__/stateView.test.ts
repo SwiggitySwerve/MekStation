@@ -121,15 +121,16 @@ function altered(value: unknown): unknown {
   return { ...(value as object), altered: 1 };
 }
 
-/** Every field the unit has, one at a time, with another value. */
+/**
+ * Every field a mark does not show, to be given another value one at a time.
+ * Marks include `destroyed` and `lockState`: turn order reads the true ones.
+ */
 const FIELDS = Object.entries(red).filter(([key]) => !MARK.includes(key));
 
 describe('a field of an enemy unit', () => {
   it('is among many', () => expect(FIELDS.length).toBeGreaterThan(15));
 
   it.each(FIELDS)('%s changes no byte before it may be known', (key, held) => {
-    // Keep the state valid: turn order reads these two of the true battle.
-    if (key === 'destroyed' || key === 'lockState') return;
     const other = { ...red, [key]: altered(held) } as IUnitGameState;
     const unseen: readonly Readonly<Record<string, IFogContact>>[] = [
       {},

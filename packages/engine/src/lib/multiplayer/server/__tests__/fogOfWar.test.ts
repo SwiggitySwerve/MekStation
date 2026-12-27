@@ -185,31 +185,17 @@ function assertDelivered(
 }
 
 describe('fog-of-war event filtering', () => {
-  it('classifies representative existing event types', () => {
-    expect(
-      classifyGameEventVisibility({ type: GameEventType.PhaseChanged }),
-    ).toBe('public');
-    expect(
-      classifyGameEventVisibility({ type: GameEventType.MovementDeclared }),
-    ).toBe('actor-only');
-    expect(
-      classifyGameEventVisibility({
-        type: GameEventType.MovementEnhancementActivated,
-      }),
-    ).toBe('actor-only');
+  it.each([
+    [GameEventType.PhaseChanged, 'public'],
+    [GameEventType.MovementDeclared, 'actor-only'],
+    [GameEventType.MovementEnhancementActivated, 'actor-only'],
     // Like the links of the opening, which fog leaves to their owner.
-    expect(
-      classifyGameEventVisibility({ type: GameEventType.C3NetworkChosen }),
-    ).toBe('actor-only');
-    expect(
-      classifyGameEventVisibility({ type: GameEventType.MovementLocked }),
-    ).toBe('observer-visible');
-    expect(
-      classifyGameEventVisibility({ type: GameEventType.AttacksRevealed }),
-    ).toBe('public');
-    expect(
-      classifyGameEventVisibility({ type: GameEventType.AttackResolved }),
-    ).toBe('target-visible');
+    [GameEventType.C3NetworkChosen, 'actor-only'],
+    [GameEventType.MovementLocked, 'observer-visible'],
+    [GameEventType.AttacksRevealed, 'public'],
+    [GameEventType.AttackResolved, 'target-visible'],
+  ])('classifies %s as %s', (type, visibility) => {
+    expect(classifyGameEventVisibility({ type })).toBe(visibility);
   });
 
   it('returns the original event when fog is disabled', () => {
@@ -337,20 +323,9 @@ describe('fog-of-war event filtering', () => {
       return true;
     };
 
-    expect(
-      filterEventForPlayer(event, PLAYER_B, state, {
-        fogOfWar: true,
-        cache,
-        canSeeUnit,
-      }),
-    ).toBe(event);
-    expect(
-      filterEventForPlayer(event, PLAYER_B, state, {
-        fogOfWar: true,
-        cache,
-        canSeeUnit,
-      }),
-    ).toBe(event);
+    const options = { fogOfWar: true, cache, canSeeUnit };
+    for (let pass = 0; pass < 2; pass += 1)
+      expect(filterEventForPlayer(event, PLAYER_B, state, options)).toBe(event);
 
     expect(checks).toBe(1);
     expect(cache.size).toBe(1);
@@ -396,14 +371,7 @@ describe('fog-of-war event filtering', () => {
         { q: i, r: -i },
       );
     }
-    const state: TestState = {
-      ...makeState(),
-      units,
-      sideOwners: {
-        [GameSide.Player]: PLAYER_A,
-        [GameSide.Opponent]: PLAYER_B,
-      },
-    };
+    const state: TestState = { ...makeState(), units };
     const cache = new FogOfWarVisibilityCache();
     const events = Array.from({ length: 32 }, (_, i) =>
       heatGeneratedEvent(`unit-${i}`),
@@ -453,12 +421,13 @@ describe('fog-of-war event filtering', () => {
   );
 });
 
-describe('vehicles that shed iNarc pods', () => {
-  const only = (...known: readonly string[]) => ({
-    fogOfWar: true,
-    canSeeUnit: (_player: string, unitId: string) => known.includes(unitId),
-  });
+/** Fog options under which the viewer can see exactly the named units. */
+const only = (...known: readonly string[]) => ({
+  fogOfWar: true,
+  canSeeUnit: (_player: string, unitId: string) => known.includes(unitId),
+});
 
+describe('vehicles that shed iNarc pods', () => {
   it.each([GameEventType.PhaseChanged, GameEventType.TurnStarted])(
     'are left out of %s for a viewer who cannot see them',
     (type) => {
@@ -494,10 +463,7 @@ describe('the reveal of locked attacks', () => {
       attackCount,
     });
   const seen = (event: IGameEvent, ...known: readonly string[]) =>
-    filterEventForPlayer(event, PLAYER_A, makeState(), {
-      fogOfWar: true,
-      canSeeUnit: (_player, unitId) => known.includes(unitId),
-    });
+    filterEventForPlayer(event, PLAYER_A, makeState(), only(...known));
 
   it('is whole for a viewer who knows every unit in it', () => {
     const event = reveal(3);

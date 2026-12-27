@@ -82,7 +82,6 @@ describe('campaignCustomizerSession', () => {
     });
 
     expect(state.id).toBe(editorUnitId);
-    expect(state.id).not.toBe('campaign-unit-atlas');
     expect(state.name).toBe('Atlas');
     expect(state.model).toBe('AS7-D');
     expect(state.tonnage).toBe(100);

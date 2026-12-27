@@ -55,6 +55,7 @@ export async function loadCanonicalState(
 export async function saveAndColdReopen(
   state: AerospaceState,
   customId: string,
+  { label = customId, reopenedId = `reopened-${customId}` } = {},
 ): Promise<{
   readonly savedJson: Record<string, unknown>;
   readonly reopened: AerospaceState;
@@ -77,10 +78,10 @@ export async function saveAndColdReopen(
     !loaded.success ||
     !isDefinitionForFamily('aerospace', loaded.definition)
   ) {
-    throw new Error(`Failed custom aerospace cold reopen for ${customId}`);
+    throw new Error(`Failed custom aerospace cold reopen for ${label}`);
   }
   const reopened = mapAerospaceDefinitionToState(loaded.definition, {
-    id: `reopened-${customId}`,
+    id: reopenedId,
     createdAt: 1700000000000,
   });
   return { savedJson, reopened };

@@ -152,8 +152,7 @@ function buildStart(): Record<string, string> {
     currentDate: START,
     missions: new Map([['c1', contract]]),
     finances: { transactions: [], balance: new Money(0) },
-    // T1 launch manifest recorded at session creation: session unit `a`
-    // is roster unit `a`.
+    // Session unit `a` is roster unit `a`.
     battleUnitManifests: {
       'crash-window-win': {
         units: { a: { rosterUnitId: 'a' } },
@@ -222,14 +221,9 @@ describe('a day interrupted between two storage writes (live reload path)', () =
     // Non-vacuous: the day really makes several separate writes to cut between.
     expect(clean.writes.length).toBeGreaterThanOrEqual(5);
 
-    const outcomes: string[] = [];
     const restartStatuses = new Set<string | undefined>();
     for (let n = 0; n <= clean.writes.length; n++) {
       const { atRestart, finalState } = dayWithCrashAfter(start, n);
-      outcomes.push(
-        `after write ${n} (${clean.writes[n - 1] ?? 'none'}): ` +
-          `${atRestart.status}/${atRestart.balance} -> ${finalState.status}/${finalState.balance}`,
-      );
       restartStatuses.add(atRestart.status);
       // Status and wallet are never torn on restart: SUCCESS comes with the credit.
       if (atRestart.status === MissionStatus.SUCCESS) {
@@ -244,7 +238,6 @@ describe('a day interrupted between two storage writes (live reload path)', () =
       expect(finalState.balance).toBe(expected);
       expect(finalState.closureCredits).toBe(1);
     }
-    expect(outcomes.length).toBe(clean.writes.length + 1);
     // Non-vacuous: the cuts really fall on both sides of the day, so some
     // restarts see the contract still ACTIVE and some see it already paid.
     expect(restartStatuses).toEqual(

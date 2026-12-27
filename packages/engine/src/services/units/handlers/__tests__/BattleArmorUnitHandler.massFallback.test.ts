@@ -60,7 +60,6 @@ function getPinnedPersonnelBlk(fragment: string): string {
 
 function createHeterogeneousLightDoc(
   rawTags: Record<string, string | string[]> = {},
-  trooper1StorageKg = 200,
 ): IBlkDocument {
   // IS Light biped Jump 3 (100 + 75 = 175 kg) + 6 pts IS Standard armor (300 kg) = 475 kg base.
   // Trooper 1 carries +200 kg Mission Equipment Storage -> 675 kg.
@@ -87,9 +86,7 @@ function createHeterogeneousLightDoc(
     armor: [6],
     equipmentByLocation: {
       Squad: [],
-      'Trooper 1': [
-        `Mission Equipment Storage:Body:SIZE:${trooper1StorageKg}.0`,
-      ],
+      'Trooper 1': ['Mission Equipment Storage:Body:SIZE:200.0'],
     },
     rawTags,
   };

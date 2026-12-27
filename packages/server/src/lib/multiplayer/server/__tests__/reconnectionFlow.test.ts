@@ -1,18 +1,9 @@
 /**
- * Reconnection flow integration test — Wave 4.
- *
- * Drives a real `ServerMatchHost` through the full disconnect → pause
- * → reconnect → resume cycle:
- *   1. Host + opponent each attach a socket for an `active` 1v1.
- *   2. Opponent socket detaches (simulated wifi drop).
- *   3. Host receives `MatchPaused` with the opponent's slotId.
- *   4. Engine-mutating intents are rejected with `MATCH_PAUSED`.
- *   5. Opponent reconnects and `handleSessionJoin(lastSeq=2)` replays
- *      only events with sequence > 2.
- *   6. `MatchResumed` is broadcast and mutating intents work again.
- *   7. Host's `MarkSeatAi` override clears pause without reconnect.
- *   8. Host's `ForfeitMatch` ends the match cleanly.
+ * A real `ServerMatchHost` and a lost connection: an active match pauses until
+ * the player returns or gives way (the host marks the seat, or a side concedes).
  */
+
+import { setImmediate as flushDrop } from 'node:timers/promises';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
@@ -27,114 +18,22 @@ import {
   nowIso,
   RECONNECT_GRACE_MS,
   type IIntent,
-  type IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { ServerMatchHost } from '../ServerMatchHost';
+import { openActiveDuel } from './activeDuel.test-helpers';
 import { fakeTimeouts } from './coopUnitControl.test-helpers';
 import { raceMetaWrites } from './matchMetaRace.test-helpers';
+import { RecordingSocket } from './recordingSocket.test-helpers';
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
-interface IRecordedSend {
-  parsed: IServerMessage;
-}
-
-function makeSocket(): IMatchSocket & {
-  sent: IRecordedSend[];
-  closed: boolean;
-  clear: () => void;
-} {
-  const sent: IRecordedSend[] = [];
-  let closed = false;
-  return {
-    send(data: string) {
-      sent.push({ parsed: JSON.parse(data) as IServerMessage });
-    },
-    close() {
-      closed = true;
-    },
-    get readyState() {
-      return closed ? 3 : 1;
-    },
-    sent,
-    get closed() {
-      return closed;
-    },
-    clear() {
-      sent.length = 0;
-    },
-  } as IMatchSocket & {
-    sent: IRecordedSend[];
-    closed: boolean;
-    clear: () => void;
-  };
-}
-
-async function makeActiveHost() {
-  const store = new InMemoryMatchStore({ quiet: true });
-  const matchId = 'match-reconnect';
-  const now = new Date().toISOString();
-  const seats = defaultSeats('1v1').map((s) => {
-    if (s.slotId === 'alpha-1') {
-      return {
-        ...s,
-        occupant: { playerId: 'pid_host', displayName: 'Host' },
-        ready: true,
-      };
-    }
-    if (s.slotId === 'bravo-1') {
-      return {
-        ...s,
-        occupant: { playerId: 'pid_opp', displayName: 'Opp' },
-        ready: true,
-      };
-    }
-    return s;
-  });
-  await store.createMatch({
-    matchId,
-    hostPlayerId: 'pid_host',
-    playerIds: ['pid_host', 'pid_opp'],
-    sideAssignments: [
-      { playerId: 'pid_host', side: 'player' },
-      { playerId: 'pid_opp', side: 'opponent' },
-    ],
-    status: 'active', // skip the launch step — start directly active
-    createdAt: now,
-    updatedAt: now,
-    config: { mapRadius: 4, turnLimit: 5 },
-    layout: '1v1',
-    seats,
-  });
-  const host = ServerMatchHost.create(matchId, store, {
-    mapRadius: 4,
-    turnLimit: 5,
-    random: new SeededRandom(1),
-    grid: createMinimalGrid(4),
-    playerUnits: [],
-    opponentUnits: [],
-    gameUnits: [] as readonly IGameUnit[],
-  });
-  await Promise.resolve();
-  await Promise.resolve();
-  return { host, store, matchId };
-}
-
-/**
- * Drain enough microtask ticks for the socket-drop handler chain.
- * harden-multiplayer-transport (M2) added host migration ahead of the
- * grace-pause path, so a drop now runs two sequential async store
- * reads — a couple of `Promise.resolve()` ticks no longer suffice.
- */
-async function flushDrop(): Promise<void> {
-  for (let i = 0; i < 128; i++) {
-    await Promise.resolve();
-  }
-}
+const makeActiveHost = () =>
+  openActiveDuel(
+    'match-reconnect',
+    { playerId: 'pid_opp', displayName: 'Opp' },
+    5,
+    { playerUnits: [], opponentUnits: [], gameUnits: [] },
+  );
 
 // =============================================================================
 // Tests
@@ -143,8 +42,8 @@ async function flushDrop(): Promise<void> {
 describe('Reconnection Flow (Wave 4)', () => {
   it('marks seat pending + broadcasts MatchPaused when a human seat socket drops', async () => {
     const { host } = await makeActiveHost();
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
+    const hostSock = new RecordingSocket();
+    const oppSock = new RecordingSocket();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(oppSock, 'pid_opp');
 
@@ -157,23 +56,22 @@ describe('Reconnection Flow (Wave 4)', () => {
     expect(host.getAwaitedSlotsForTests()).toEqual(['bravo-1']);
 
     // MatchPaused went out to the remaining socket (host).
-    const pausedMsgs = hostSock.sent.filter(
-      (s) => s.parsed.kind === 'MatchPaused',
-    );
+    const pausedMsgs = hostSock.frames.filter((s) => s.kind === 'MatchPaused');
     expect(pausedMsgs.length).toBeGreaterThan(0);
-    if (pausedMsgs[0].parsed.kind === 'MatchPaused') {
-      expect(pausedMsgs[0].parsed.pendingSlots).toEqual(['bravo-1']);
-      expect(pausedMsgs[0].parsed.reason).toBe('peer-pending');
-      // It waits without a time.
-      expect(pausedMsgs[0].parsed.graceRemainingMs).toBeUndefined();
-      expect(pausedMsgs[0].parsed.pendingExpiresAtMs).toBeUndefined();
-    }
+    expect(pausedMsgs[0]).toMatchObject({
+      kind: 'MatchPaused',
+      pendingSlots: ['bravo-1'],
+      reason: 'peer-pending',
+    });
+    // It waits without a time.
+    expect(pausedMsgs[0]).not.toHaveProperty('graceRemainingMs');
+    expect(pausedMsgs[0]).not.toHaveProperty('pendingExpiresAtMs');
   });
 
   it('reconnect via handleSessionJoin streams events > lastSeq and resumes', async () => {
     const { host, matchId } = await makeActiveHost();
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
+    const hostSock = new RecordingSocket();
+    const oppSock = new RecordingSocket();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(oppSock, 'pid_opp');
     // Capture the initial highest seq the opponent "saw" before drop.
@@ -184,14 +82,8 @@ describe('Reconnection Flow (Wave 4)', () => {
     await flushDrop();
     expect(host.isPausedForReconnect()).toBe(true);
 
-    // NOTE: we can't run any engine intent while paused, so the seq
-    // floor equals the initial GameCreated/GameStarted seqs. Use that
-    // as our `lastSeq` so the replay should be empty-past-floor.
-    void matchId;
-    void initialSeqBeforeDrop;
-
     // Opponent reconnects.
-    const oppSock2 = makeSocket();
+    const oppSock2 = new RecordingSocket();
     host.attachSocket(oppSock2, 'pid_opp');
     await host.handleSessionJoin(
       oppSock2,
@@ -206,7 +98,7 @@ describe('Reconnection Flow (Wave 4)', () => {
 
     // The reconnecting socket should have received ReplayStart + at
     // least one ReplayChunk + ReplayEnd, in that order.
-    const kinds = oppSock2.sent.map((s) => s.parsed.kind);
+    const kinds = oppSock2.frames.map((s) => s.kind);
     const startIdx = kinds.indexOf('ReplayStart');
     const endIdx = kinds.indexOf('ReplayEnd');
     expect(startIdx).toBeGreaterThanOrEqual(0);
@@ -215,14 +107,14 @@ describe('Reconnection Flow (Wave 4)', () => {
     expect(kinds.slice(startIdx, endIdx)).toContain('ReplayChunk');
 
     // Host socket should have received MatchResumed on the reconnect.
-    const resumedOnHost = hostSock.sent.filter(
-      (s) => s.parsed.kind === 'MatchResumed',
+    const resumedOnHost = hostSock.frames.filter(
+      (s) => s.kind === 'MatchResumed',
     );
     expect(resumedOnHost.length).toBeGreaterThan(0);
     expect(host.isPausedForReconnect()).toBe(false);
     expect(host.getAwaitedSlotsForTests().length).toBe(0);
 
-    oppSock2.clear();
+    oppSock2.frames.length = 0;
     const afterResume = await host.handleIntent({
       kind: 'Intent',
       matchId,
@@ -231,16 +123,14 @@ describe('Reconnection Flow (Wave 4)', () => {
       intent: { kind: 'AdvancePhase' },
     } as IIntent);
     expect(afterResume.some((message) => message.kind === 'Event')).toBe(true);
-    expect(oppSock2.sent.some((frame) => frame.parsed.kind === 'Event')).toBe(
-      true,
-    );
+    expect(oppSock2.frames.some((frame) => frame.kind === 'Event')).toBe(true);
   });
 
   it('MarkSeatAi ends the wait, keeps the seat and broadcasts MatchResumed', async () => {
     const { host, matchId, store } = await makeActiveHost();
     fakeTimeouts();
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
+    const hostSock = new RecordingSocket();
+    const oppSock = new RecordingSocket();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(oppSock, 'pid_opp');
     host.detachSocket(oppSock);
@@ -249,7 +139,7 @@ describe('Reconnection Flow (Wave 4)', () => {
     jest.advanceTimersByTime(20_000);
     await flushDrop();
 
-    hostSock.clear();
+    hostSock.frames.length = 0;
     const markAi: IIntent = {
       kind: 'Intent',
       matchId,
@@ -264,7 +154,7 @@ describe('Reconnection Flow (Wave 4)', () => {
     // The resume happens post-broadcast via maybeResume, which goes
     // through the socket directly (not into the returned broadcasts),
     // so also verify on the host socket.
-    const resumed = hostSock.sent.find((s) => s.parsed.kind === 'MatchResumed');
+    const resumed = hostSock.frames.find((s) => s.kind === 'MatchResumed');
     expect(resumed).toBeDefined();
 
     // The seat is still its player's.
@@ -288,8 +178,8 @@ describe('Reconnection Flow (Wave 4)', () => {
     'MarkSeatAi rejects %s targets without changing seats or clearing pending',
     async (scenario) => {
       const { host, store, matchId } = await makeActiveHost();
-      host.attachSocket(makeSocket(), 'pid_host');
-      const opponent = makeSocket();
+      host.attachSocket(new RecordingSocket(), 'pid_host');
+      const opponent = new RecordingSocket();
       host.attachSocket(opponent, 'pid_opp');
       if (scenario !== 'connected') {
         host.detachSocket(opponent);
@@ -355,8 +245,8 @@ describe('Reconnection Flow (Wave 4)', () => {
   it('MarkSeatAi still takes effect when a concurrent write forces a retry', async () => {
     const { host, matchId, store } = await makeActiveHost();
     fakeTimeouts();
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
+    const hostSock = new RecordingSocket();
+    const oppSock = new RecordingSocket();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(oppSock, 'pid_opp');
     host.detachSocket(oppSock);
@@ -385,7 +275,7 @@ describe('Reconnection Flow (Wave 4)', () => {
 
   it('MarkSeatAi for a seat nobody waits for is refused', async () => {
     const { host, matchId } = await makeActiveHost();
-    const hostSock = makeSocket();
+    const hostSock = new RecordingSocket();
     host.attachSocket(hostSock, 'pid_host');
 
     const badIntent: IIntent = {
@@ -396,17 +286,15 @@ describe('Reconnection Flow (Wave 4)', () => {
       intent: { kind: 'MarkSeatAi', slotId: 'alpha-1' },
     };
     const out = await host.handleIntent(badIntent);
-    const err = out.find((b) => b.kind === 'Error');
-    expect(err).toBeDefined();
-    if (err && err.kind === 'Error') {
-      expect(err.code).toBe('INVALID_INTENT');
-    }
+    expect(out.find((b) => b.kind === 'Error')).toMatchObject({
+      code: 'INVALID_INTENT',
+    });
   });
 
   it('closeMatch clears every wait', async () => {
     const { host } = await makeActiveHost();
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
+    const hostSock = new RecordingSocket();
+    const oppSock = new RecordingSocket();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(oppSock, 'pid_opp');
     host.detachSocket(oppSock);
@@ -450,10 +338,9 @@ describe('Reconnection Flow (Wave 4)', () => {
       opponentUnits: [],
       gameUnits: [] as readonly IGameUnit[],
     });
-    await Promise.resolve();
-    await Promise.resolve();
+    await host.whenOpeningSaved();
 
-    const sock = makeSocket();
+    const sock = new RecordingSocket();
     host.attachSocket(sock, 'pid_host');
     host.detachSocket(sock);
     await flushDrop();
@@ -466,8 +353,8 @@ describe('Reconnection Flow (Wave 4)', () => {
 describe('M-H3 pause snapshots and forfeit exits', () => {
   async function pausedForOpponent() {
     const active = await makeActiveHost();
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
+    const hostSock = new RecordingSocket();
+    const oppSock = new RecordingSocket();
     active.host.attachSocket(hostSock, 'pid_host');
     active.host.attachSocket(oppSock, 'pid_opp');
     active.host.detachSocket(oppSock);
@@ -476,13 +363,13 @@ describe('M-H3 pause snapshots and forfeit exits', () => {
     return { ...active, hostSock };
   }
 
-  function kindsOf(sock: ReturnType<typeof makeSocket>): string[] {
-    return sock.sent.map((s) => s.parsed.kind);
+  function kindsOf(sock: RecordingSocket): string[] {
+    return sock.frames.map((s) => s.kind);
   }
 
   it('sends a rejoining player the pause snapshot after replay and lobby frames', async () => {
     const { host } = await pausedForOpponent();
-    const rejoined = makeSocket();
+    const rejoined = new RecordingSocket();
     host.attachSocket(rejoined, 'pid_host');
     await host.handleSessionJoin(
       rejoined,
@@ -497,7 +384,7 @@ describe('M-H3 pause snapshots and forfeit exits', () => {
     expect(paused).toBeGreaterThan(kinds.indexOf('ReplayEnd'));
     expect(paused).toBeGreaterThan(kinds.indexOf('LobbyUpdated'));
     expect(kinds).not.toContain('MatchResumed');
-    expect(rejoined.sent[paused].parsed).toMatchObject({
+    expect(rejoined.frames[paused]).toMatchObject({
       reason: 'peer-pending',
       pendingSlots: ['bravo-1'],
     });
@@ -513,7 +400,7 @@ describe('M-H3 pause snapshots and forfeit exits', () => {
         displayName: 'Watcher',
       }),
     });
-    const watcher = makeSocket();
+    const watcher = new RecordingSocket();
     host.attachSocket(watcher, 'watcher');
     await host.handleSessionJoin(
       watcher,
@@ -523,16 +410,17 @@ describe('M-H3 pause snapshots and forfeit exits', () => {
       undefined,
       REPLAY_FIDELITY_READER_MAX_VERSION,
     );
-    expect(
-      watcher.sent.find((s) => s.parsed.kind === 'MatchPaused')?.parsed,
-    ).toMatchObject({ reason: 'peer-pending', pendingSlots: ['bravo-1'] });
+    expect(watcher.frames.find((s) => s.kind === 'MatchPaused')).toMatchObject({
+      reason: 'peer-pending',
+      pendingSlots: ['bravo-1'],
+    });
     expect(host.isPausedForReconnect()).toBe(true);
     await host.closeMatch();
   });
 
   it('broadcasts MatchResumed when a player concedes a paused match', async () => {
     const { host, matchId, hostSock } = await pausedForOpponent();
-    hostSock.clear();
+    hostSock.frames.length = 0;
     await host.handleIntent({
       kind: 'Intent',
       matchId,
@@ -546,7 +434,7 @@ describe('M-H3 pause snapshots and forfeit exits', () => {
 
   it('keeps the match paused when a non-host forfeit is refused', async () => {
     const { host, matchId, store, hostSock } = await pausedForOpponent();
-    hostSock.clear();
+    hostSock.frames.length = 0;
     const refused = await host.handleIntent({
       kind: 'Intent',
       matchId,

@@ -5,22 +5,14 @@ import type { IPhaseQueueProjection } from '@/hooks/gameplay';
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
-import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { GamePhase, GameSide, LockState } from '@/types/gameplay';
 
 import { TacticalTurnRail } from '../TacticalTurnRail';
+import { state } from './railUnitState.test-helpers';
 
 const byId = (id: string): HTMLElement => screen.getByTestId(id);
 const unit = (id: string, name: string, side: GameSide): IGameUnit =>
   ({ id, name, side, unitRef: id }) as IGameUnit;
-const state = (
-  id: string,
-  side: GameSide,
-  terminal: Partial<IUnitGameState> = {},
-): IUnitGameState => ({
-  ...createMinimalUnitState(id, side, { q: 0, r: 0 }),
-  ...terminal,
-});
 const GAME_UNITS = [
   unit('allied-live', 'Atlas', GameSide.Player),
   unit('opposing-live', 'Marauder', GameSide.Opponent),

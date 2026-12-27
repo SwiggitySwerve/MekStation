@@ -1,13 +1,7 @@
 /**
- * Shadow-scratch outcome-bus suppression (4.5 reviewer blocker).
- *
- * A scratch session built for decide/shadow comparison must never
- * publish CombatOutcomeReady: on the ending tick it would duplicate the
- * live publish, and on a DIVERGENT scratch that reaches game-over when
- * the live match did not, it would announce an outcome for an
- * unfinished match. Suppression skips only the bus publish - the
- * endGame state work still runs, so decided events and digests stay in
- * parity with the live path.
+ * A session made only to decide a command for shadow comparison announces no
+ * battle result: the live path publishes it, and a diverging copy may end a
+ * match that has not ended. The state work of `endGame` still runs.
  */
 
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
@@ -94,7 +88,6 @@ describe('shadow-scratch outcome suppression', () => {
 
     scratch.concede(GameSide.Player);
 
-    // Falsification: drop the option pass-through and this publishes.
     expect(scratch.getSession().currentState.status).toBe(GameStatus.Completed);
     expect(published).toHaveLength(0);
   });
@@ -109,13 +102,11 @@ describe('shadow-scratch outcome suppression', () => {
 
   it('a suppressed decide of a game-ending command stays off the bus', () => {
     const live = bootSession();
-    // No dep needed: a decide scratch suppresses unconditionally.
     const decided = decideCommandBatch(live, CONCEDE, {
       randomSeed: 7,
       diceSeed: 7,
     });
 
-    // Falsification: stop forwarding the dep and the scratch publishes.
     expect(decided.events.length).toBeGreaterThan(0);
     expect(published).toHaveLength(0);
     // The live session was never touched, so no publish is pending.

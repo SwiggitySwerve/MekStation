@@ -1,10 +1,6 @@
-import type {
-  IAttackerState,
-  ITargetState,
-  IToHitCalculation,
-} from '@/types/gameplay';
+import type { IToHitCalculation } from '@/types/gameplay';
 
-import { MovementType, RangeBracket } from '@/types/gameplay';
+import { RangeBracket } from '@/types/gameplay';
 import {
   type ITerrainFeature,
   TerrainType,
@@ -15,8 +11,12 @@ import type { IWeaponRangeProfile } from '../../range';
 import {
   calculateToHit,
   calculateToHitWithC3,
-  getTerrainToHitModifier,
+  calculateTargetTerrainModifier,
 } from '..';
+import {
+  createTestAttackerState as makeAttacker,
+  createTestTargetState as makeTarget,
+} from '../../__tests__/toHit.test-helpers';
 import {
   addC3Network,
   createC3MasterSlaveNetwork,
@@ -49,27 +49,6 @@ type IntegratedToHitModifierId = (typeof INTEGRATED_TO_HIT_MODIFIERS)[number];
 type AdvancedToHitModifierId =
   | OutOfScopeToHitModifierId
   | IntegratedToHitModifierId;
-
-function makeAttacker(overrides: Partial<IAttackerState> = {}): IAttackerState {
-  return {
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    heat: 0,
-    damageModifiers: [],
-    ...overrides,
-  };
-}
-
-function makeTarget(overrides: Partial<ITargetState> = {}): ITargetState {
-  return {
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    prone: false,
-    immobile: false,
-    partialCover: false,
-    ...overrides,
-  };
-}
 
 function shortRangeBaseline(): IToHitCalculation {
   return calculateToHit(makeAttacker(), makeTarget(), RangeBracket.Short, 3);
@@ -258,16 +237,25 @@ describe('BattleMech to-hit support matrix modifiers', () => {
     expect(modifierNames(result)).toContain('C3 Network');
   });
 
-  it('keeps terrain feature to-hit helper math covered by runner integration', () => {
-    const targetTerrain: readonly ITerrainFeature[] = [
-      { type: TerrainType.LightWoods, level: 1 },
-      { type: TerrainType.HeavyWoods, level: 1 },
-    ];
-    const interveningTerrain: ITerrainFeature[][] = [
-      [{ type: TerrainType.Smoke, level: 1 }],
-      [{ type: TerrainType.Building, level: 1 }],
-    ];
-
-    expect(getTerrainToHitModifier(targetTerrain, interveningTerrain)).toBe(4);
+  // MegaMek 48fcb2f64 Compute.java:3218-3336, ComputeTerrainMods.java:240-281.
+  // Woods and smoke stack. Water cover and a stuck unit are separate checks.
+  const light = { type: TerrainType.LightWoods, level: 1 };
+  const heavy = { type: TerrainType.HeavyWoods, level: 2 };
+  const smoke = { type: TerrainType.Smoke, level: 1 };
+  const water = { type: TerrainType.Water, level: 1 };
+  it.each<[string, ITerrainFeature[], number | null]>([
+    ['empty', [], null],
+    ['clear', [{ type: TerrainType.Clear, level: 0 }], null],
+    ['water', [water], null],
+    ['swamp', [{ type: TerrainType.Swamp, level: 1 }], null],
+    ['light woods', [light], 1],
+    ['heavy woods', [heavy], 2],
+    ['smoke', [smoke], 1],
+    ['water and woods', [water, light], 1],
+    ['mixed woods and smoke', [light, heavy, smoke], 3],
+  ])('counts target terrain in %s', (_label, terrain, expected) => {
+    const modifier = calculateTargetTerrainModifier(terrain);
+    if (expected === null) expect(modifier).toBeNull();
+    else expect(modifier).toMatchObject({ value: expected, source: 'terrain' });
   });
 });

@@ -20,18 +20,9 @@ import {
   type ICampaignBattle,
 } from '../campaignBattle';
 import { loadSoloBattle, simulateSoloBattle } from '../soloEncounter';
-import {
-  launchSoloOperation,
-  prepareSoloOperation,
-  soloOperationDesk,
-} from '../soloOperations';
 import { recoverNewBattle, rewindCampaignBattle } from './replayCampaignBattle';
 import { findSoloBattle, restart, withSoloDatabase } from './soloFixture';
-import {
-  enrollSeededPair,
-  freshAccess,
-  operationSettings,
-} from './soloOperationsFixture';
+import { launchSeededPair } from './soloOperationsFixture';
 
 withSoloDatabase();
 
@@ -84,24 +75,11 @@ it('finishes the last volley when a skipped, unconscious pilot is hit in the hea
     firstSeed: 217,
     seeds: 120,
     play: async (rngSeed) => {
-      const access = freshAccess();
-      enrollSeededPair(access, 'snapshot', {
-        currentDate: '2026-01-01T00:00:00.000Z',
+      const { access, opened } = await launchSeededPair(
         rngSeed,
-      });
-      const desk = soloOperationDesk(access);
-      const review = prepareSoloOperation(access, {
-        ...operationSettings,
-        radius: 4,
-        turnLimit: 10,
-        opponentRef: 'atlas-as7-d',
-        commandId: 'stuck-volley',
-        rosterUnitIds: ['alpha', 'bravo'],
-        expected: desk.head,
-        offerId: desk.offers[0].id,
-        forceId: desk.forces[0].id,
-      });
-      const { session } = await launchSoloOperation(access, review);
+        'stuck-volley',
+      );
+      const { session } = opened;
       expect(session.currentState.sequencedTurns).toBe(true);
       const { id, events } = session;
       return {

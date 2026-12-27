@@ -14,7 +14,6 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  type IGameEvent,
   type IGameSession,
   type IGameUnit,
   type IHeatPayload,
@@ -85,13 +84,9 @@ function heatPhaseSession(subject: IGameUnit = unit()): IGameSession {
   return session;
 }
 
-function withEvent(session: IGameSession, event: IGameEvent): IGameSession {
-  return appendEvent(session, event);
-}
-
 /** Sets heat carried into the heat phase through a replayable event. */
 function withHeat(session: IGameSession, heat: number): IGameSession {
-  return withEvent(session, {
+  return appendEvent(session, {
     id: `p2-heat-set-${session.events.length}`,
     gameId: session.id,
     sequence: session.events.length,
@@ -113,7 +108,7 @@ function withComponentHit(
   session: IGameSession,
   componentType: 'engine' | 'heat_sink',
 ): IGameSession {
-  return withEvent(session, {
+  return appendEvent(session, {
     id: `p2-heat-crit-${session.events.length}`,
     gameId: session.id,
     sequence: session.events.length,
@@ -135,7 +130,7 @@ function withComponentHit(
 }
 
 function withShutDown(session: IGameSession): IGameSession {
-  return withEvent(
+  return appendEvent(
     session,
     createShutdownCheckEvent({
       gameId: session.id,
@@ -152,7 +147,7 @@ function withShutDown(session: IGameSession): IGameSession {
 }
 
 function withUnconsciousPilot(session: IGameSession): IGameSession {
-  return withEvent(
+  return appendEvent(
     session,
     createPilotHitEvent(
       session.id,

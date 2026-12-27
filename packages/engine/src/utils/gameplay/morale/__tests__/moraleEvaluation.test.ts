@@ -20,22 +20,11 @@ import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import { applyMoralePass } from '../withdrawalProcessing';
+import { gameUnit } from './morale.test-helpers';
 
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
-
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: 'atlas-as7-d',
-    pilotRef: `pilot-${id}`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
 
 function config(): IGameConfig {
   return {

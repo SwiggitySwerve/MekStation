@@ -5,7 +5,6 @@
 import {
   GameEventType,
   GamePhase,
-  GameSide,
   type IAircraftCrashedPayload,
   type IDamageAppliedPayload,
   type IGameSession,
@@ -28,17 +27,18 @@ import {
 } from '@/utils/gameplay/aerospace/takeOff';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { applyAircraftCrashed } from '@/utils/gameplay/gameState/aircraftCrash';
-import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { createHexGrid, setTerrain } from '@/utils/gameplay/hexGrid';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 
 import type { InteractiveSession } from '../InteractiveSession';
 
-import { GameEngine } from '../GameEngine';
 import { runSpectatorTurn } from '../spectatorTurn';
-import { adapted, pilot } from './catalogBattle';
+import {
+  aircraftBattle,
+  having,
+  withUnit,
+} from './aircraftScenario.test-helpers';
 
-const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const STUKA = 'aerospace/Stuka STU-K5';
 const ORDERS = {
   velocity: 1,
@@ -48,24 +48,8 @@ const ORDERS = {
 } as const;
 
 /** A battle in its first Movement phase with `file` on the ground. */
-function landedBattle(file = STUKA, dice: readonly number[] = []) {
-  const flier = adapted(file, GameSide.Player, 'flier');
-  const session = new GameEngine({
-    seed: 5,
-    mapRadius: 8,
-    turnLimit: 6,
-  }).createInteractiveSession(
-    [{ ...flier, aerospaceInit: { ...flier.aerospaceInit!, altitude: 0 } }],
-    [adapted(ATLAS, GameSide.Opponent, 'foe')],
-    [pilot('flier', GameSide.Player), pilot('foe', GameSide.Opponent)],
-  );
-  while (session.getState().phase !== GamePhase.Movement)
-    session.advancePhase();
-  const queue = [...dice];
-  (session as unknown as { d6Roller: () => number }).d6Roller = () =>
-    queue.shift() ?? 1;
-  return session;
-}
+const landedBattle = (file = STUKA, dice: readonly number[] = []) =>
+  aircraftBattle(file, dice, 8, 0);
 
 const flierOf = (session: InteractiveSession): IUnitGameState =>
   session.getSession().currentState.units.flier!;
@@ -75,17 +59,6 @@ function payloads<T>(session: IGameSession, type: GameEventType): T[] {
     .filter((event) => event.type === type)
     .map(({ payload }) => payload as T)
     .filter((payload) => (payload as { unitId: string }).unitId === 'flier');
-}
-
-/** The unit with a changed combat state. */
-function having(
-  unit: IUnitGameState,
-  change: Partial<NonNullable<ReturnType<typeof aeroState>>>,
-): IUnitGameState {
-  return {
-    ...unit,
-    combatState: { kind: 'aero', state: { ...aeroState(unit)!, ...change } },
-  };
 }
 
 const flat = createHexGrid({ radius: 8 });
@@ -242,13 +215,8 @@ describe('a runway', () => {
   /** The battle with the Atlas in `hex`. */
   const withFoeAt = (hex: IHexCoordinate): IGameSession => {
     const battle = session.getSession();
-    const { units } = battle.currentState;
-    const currentState = {
-      ...battle.currentState,
-      units: { ...units, foe: { ...units.foe!, position: hex } },
-    };
-    stampFoldRevision(currentState, battle.events);
-    return { ...battle, currentState };
+    const foe = battle.currentState.units.foe!;
+    return withUnit(battle, { ...foe, position: hex });
   };
   const log = withFoeAt(hexNeighbor(strip[9]!, 1));
   const plan = (grid: IHexGrid, flier = unit) =>

@@ -8,27 +8,11 @@
  * enemies and fog-off matches keep their full panels.
  */
 import '@testing-library/jest-dom';
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
-import {
-  createDemoHeatSinks,
-  createDemoMaxArmor,
-  createDemoMaxStructure,
-  createDemoPilotNames,
-  createDemoSession,
-  createDemoUnitSpas,
-  createDemoWeapons,
-} from '@/__fixtures__/gameplay';
-import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { createDemoSession } from '@/__fixtures__/gameplay';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { fogViewOf } from '@/testing/fogViewOf';
 import {
@@ -39,6 +23,12 @@ import {
   type IHexCoordinate,
   type IUnitGameState,
 } from '@/types/gameplay';
+
+import {
+  createInteractiveSessionStub as interactiveSessionStub,
+  renderLayout as renderSmokeLayout,
+  registerNarrowViewport,
+} from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 const OWN = 'unit-player-1';
 const ENEMY = 'unit-opponent-1';
@@ -139,40 +129,12 @@ function fogSession({
   };
 }
 
-function interactiveSessionStub(session: IGameSession): InteractiveSession {
-  const grid = createMinimalGrid(session.config.mapRadius);
-  return {
-    getGrid: () => grid,
-    getMovementCapability: () => ({ walkMP: 4, runMP: 6, jumpMP: 0 }),
-    declareWithdrawal: jest.fn(),
-    concede: jest.fn(),
-    isGameOver: () => false,
-    getSession: () => session,
-  } as unknown as InteractiveSession;
-}
-
 function renderLayout(
   session: IGameSession,
   selectedUnitId: string,
   interactiveSession?: InteractiveSession,
 ) {
-  return render(
-    <GameplayLayout
-      session={session}
-      selectedUnitId={selectedUnitId}
-      onUnitSelect={jest.fn()}
-      onAction={jest.fn()}
-      isPlayerTurn={true}
-      unitWeapons={createDemoWeapons()}
-      maxArmor={createDemoMaxArmor()}
-      maxStructure={createDemoMaxStructure()}
-      pilotNames={createDemoPilotNames()}
-      heatSinks={createDemoHeatSinks()}
-      unitSpas={createDemoUnitSpas()}
-      interactiveSession={interactiveSession}
-      playerSide={GameSide.Player}
-    />,
-  );
+  return renderSmokeLayout({ session, selectedUnitId, interactiveSession });
 }
 
 function standUpDisabledReason(): HTMLElement | null {
@@ -209,40 +171,7 @@ describe('desktop tray with a fogged enemy selected', () => {
 });
 
 describe('narrow record-sheet drawer with a fogged enemy selected', () => {
-  const mmFn = window.matchMedia as jest.Mock;
-  const originalImpl = mmFn.getMockImplementation();
-  const originalInnerWidth = window.innerWidth;
-
-  beforeEach(() => {
-    mmFn.mockImplementation((query: string) => ({
-      matches: /max-width:\s*1023/.test(query),
-      media: query,
-      onchange: null,
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-      dispatchEvent: jest.fn(),
-    }));
-    Object.defineProperty(window, 'innerWidth', {
-      writable: true,
-      configurable: true,
-      value: 800,
-    });
-  });
-
-  afterEach(() => {
-    if (originalImpl) {
-      mmFn.mockImplementation(originalImpl);
-    } else {
-      mmFn.mockReset();
-    }
-    Object.defineProperty(window, 'innerWidth', {
-      writable: true,
-      configurable: true,
-      value: originalInnerWidth,
-    });
-  });
+  registerNarrowViewport();
 
   it.each([false, true])(
     'inspects a contact from the compact roster with visibility %s and keeps the camera chooser allied',
@@ -455,19 +384,11 @@ describe('controls: full panels where the viewer may see the unit', () => {
     );
   });
 
-  it('keeps the target inspector for a visible enemy under fog', () => {
-    renderLayout(fogSession({ enemyInView: true }), ENEMY);
-
-    const tray = screen.getByTestId('record-sheet-panel');
-    expect(within(tray).getByTestId('inspector-target')).toBeInTheDocument();
-    expect(
-      within(tray).getByTestId('inspector-damage-band'),
-    ).toBeInTheDocument();
-    expect(within(tray).queryByText(LAST_KNOWN_LABEL)).toBeNull();
-  });
-
-  it('keeps the target inspector for a distant enemy when fog is off', () => {
-    renderLayout(fogSession({ fogOfWar: false }), ENEMY);
+  it.each([
+    ['a visible enemy under fog', { enemyInView: true }],
+    ['a distant enemy when fog is off', { fogOfWar: false }],
+  ])('keeps the target inspector for %s', (_label, options) => {
+    renderLayout(fogSession(options), ENEMY);
 
     const tray = screen.getByTestId('record-sheet-panel');
     expect(within(tray).getByTestId('inspector-target')).toBeInTheDocument();

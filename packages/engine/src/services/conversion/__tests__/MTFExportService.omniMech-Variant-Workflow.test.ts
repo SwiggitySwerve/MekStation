@@ -1,9 +1,3 @@
-/**
- * MTF Export Service Tests
- *
- * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- */
-
 import {
   type MTFExportService,
   getMTFExportService,
@@ -11,14 +5,14 @@ import {
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 import { type ISerializedUnit } from '@/types/unit/UnitSerialization';
 
+import { createMinimalUnit } from './MTFExportService.test-helpers';
+
 describe('MTFExportService', () => {
   let service: MTFExportService;
 
   beforeEach(() => {
     service = getMTFExportService();
   });
-
-  // ============================================================================
 
   describe('OmniMech Variant Workflow', () => {
     const parser = new MTFParserService();
@@ -169,37 +163,17 @@ describe('MTFExportService', () => {
 
     it('should preserve OmniMech configuration through multiple variant switches', () => {
       // Create base chassis config
-      const baseUnit: ISerializedUnit = {
-        id: 'multi-variant-test',
+      const baseUnit = createMinimalUnit({
         chassis: 'Variant Test',
         model: 'Prime',
-        unitType: 'BattleMech',
-        configuration: 'BIPED',
         techBase: 'CLAN',
-        rulesLevel: 'STANDARD',
         era: 'Clan Invasion',
         year: 3050,
-        tonnage: 50,
         isOmni: true,
         baseChassisHeatSinks: 10,
         clanName: 'Test Totem',
         engine: { type: 'XL', rating: 250 },
-        gyro: { type: 'STANDARD' },
-        cockpit: 'Standard',
         structure: { type: 'ENDO_STEEL' },
-        armor: {
-          type: 'STANDARD',
-          allocation: {
-            HEAD: 9,
-            CENTER_TORSO: { front: 20, rear: 10 },
-            LEFT_TORSO: { front: 16, rear: 8 },
-            RIGHT_TORSO: { front: 16, rear: 8 },
-            LEFT_ARM: 12,
-            RIGHT_ARM: 12,
-            LEFT_LEG: 16,
-            RIGHT_LEG: 16,
-          },
-        },
         heatSinks: { type: 'DOUBLE', count: 10 },
         movement: { walk: 5, jump: 0 },
         equipment: [
@@ -209,24 +183,7 @@ describe('MTFExportService', () => {
             isOmniPodMounted: false,
           },
         ],
-        criticalSlots: {
-          HEAD: [
-            'Life Support',
-            'Sensors',
-            'Cockpit',
-            null,
-            'Sensors',
-            'Life Support',
-          ],
-          LEFT_ARM: [],
-          RIGHT_ARM: [],
-          LEFT_TORSO: [],
-          RIGHT_TORSO: [],
-          CENTER_TORSO: [],
-          LEFT_LEG: [],
-          RIGHT_LEG: [],
-        },
-      };
+      });
 
       // Export -> Parse -> Export -> Parse (double round-trip)
       const export1 = service.export(baseUnit);

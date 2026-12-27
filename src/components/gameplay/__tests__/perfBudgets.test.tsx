@@ -41,14 +41,7 @@ function expectBudget(name: string, avgFrameTime: number): void {
   expect(avgFrameTime).toBeLessThan(FRAME_BUDGET_MS);
 }
 
-function token(
-  unitId: string,
-  position: IUnitToken['position'],
-  overrides: Partial<IUnitToken> = {},
-): IUnitToken {
-  // Default to the Mech variant — discriminated union narrowing is preserved
-  // when overrides supply a different unitType (cast at the boundary because
-  // TS can't statically verify the merged literal matches a single variant).
+function token(unitId: string, position: IUnitToken['position']): IUnitToken {
   return {
     unitId,
     name: unitId,
@@ -60,7 +53,6 @@ function token(
     isDestroyed: false,
     designation: unitId.toUpperCase(),
     unitType: TokenUnitType.Mech,
-    ...overrides,
   } as IUnitToken;
 }
 

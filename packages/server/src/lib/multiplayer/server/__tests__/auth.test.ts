@@ -14,53 +14,13 @@ import type {
   IPlayerTokenScope,
 } from '@/types/multiplayer/Player';
 
-import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
-import { generateKeyPair, signData } from '@/services/vault/IdentityService';
 import {
   decodeTokenFromWire,
   encodeTokenForWire,
 } from '@/types/multiplayer/Player';
 
-import { canonicalTokenPayload, verifyPlayerToken } from '../auth';
-
-function toBase64(bytes: Uint8Array): string {
-  return Buffer.from(bytes).toString('base64');
-}
-
-async function mintToken(opts?: {
-  ttlMs?: number;
-  issuedOffsetMs?: number;
-  scope?: IPlayerTokenScope;
-}): Promise<{
-  token: IPlayerToken;
-  publicKey: Uint8Array;
-  privateKey: Uint8Array;
-}> {
-  const kp = await generateKeyPair();
-  const playerId = derivePlayerId(kp.publicKey);
-  const now = Date.now();
-  const issuedAt = new Date(now + (opts?.issuedOffsetMs ?? 0)).toISOString();
-  const expiresAt = new Date(now + (opts?.ttlMs ?? 60_000)).toISOString();
-  const payload = canonicalTokenPayload({
-    playerId,
-    issuedAt,
-    expiresAt,
-    scope: opts?.scope,
-  });
-  const signature = await signData(
-    new TextEncoder().encode(payload),
-    kp.privateKey,
-  );
-  const token: IPlayerToken = {
-    playerId,
-    issuedAt,
-    expiresAt,
-    publicKey: toBase64(kp.publicKey),
-    signature: toBase64(signature),
-    ...(opts?.scope ? { scope: opts.scope } : {}),
-  };
-  return { token, publicKey: kp.publicKey, privateKey: kp.privateKey };
-}
+import { expectedScopeForSocket, verifyPlayerToken } from '../auth';
+import { mintToken } from './mintPlayerToken.test-helpers';
 
 describe('verifyPlayerToken', () => {
   it('accepts a freshly minted token (round-trip happy path)', async () => {
@@ -175,6 +135,19 @@ describe('verifyPlayerToken', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('bad-signature');
   });
+
+  it.each([
+    [undefined, { kind: 'match', id: 'match-A' }],
+    ['campaign', { kind: 'campaign-session', id: 'match-A' }],
+  ] as const)(
+    'refuses a match-A token on the %s socket of match-B',
+    async (socketKind, scope) => {
+      const { token } = await mintToken({ scope });
+      const expected = expectedScopeForSocket(socketKind, 'match-B');
+      const result = await verifyPlayerToken(token, Date.now(), expected);
+      expect(result).toEqual({ ok: false, reason: 'scope-mismatch' });
+    },
+  );
 
   it('rejects a match-scoped token presented as a campaign-session', async () => {
     const { token } = await mintToken({ scope: MATCH_A });

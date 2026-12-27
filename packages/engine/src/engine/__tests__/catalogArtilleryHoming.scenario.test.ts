@@ -20,6 +20,7 @@ import {
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
+import { damageTo, of } from './catalogSupport.test-helpers';
 import { tubeCarrier } from './tubeCarrier';
 
 /** One Arrow IV launcher with standard and homing rounds. */
@@ -105,18 +106,8 @@ function tagMark(
   };
 }
 
-const of = <Payload>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map((event) => event.payload as Payload);
-
 const shots = (events: readonly IGameEvent[]) =>
   of<IHexAttackResolvedPayload>(events, GameEventType.HexAttackResolved);
-
-const damageTo = (events: readonly IGameEvent[], unitId: string) =>
-  of<IDamageAppliedPayload>(events, GameEventType.DamageApplied)
-    .filter((hit) => hit.unitId === unitId)
-    .reduce((sum, hit) => sum + hit.damage, 0);
 
 const near = (setting: ICatalogBattleSetting = {}) =>
   catalogBattle(ATLAS_C3, 10, undefined, [], { friend: TAGGER, ...setting });

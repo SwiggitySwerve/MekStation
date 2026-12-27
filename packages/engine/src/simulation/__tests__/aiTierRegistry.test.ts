@@ -17,19 +17,7 @@ describe('AITierRegistry', () => {
   describe('getTierParameters — unknown tier throws', () => {
     it('throws an error naming the invalid tier and the valid tiers', () => {
       expect(() => getTierParameters('Legendary' as AITierName)).toThrow(
-        /Legendary/,
-      );
-      expect(() => getTierParameters('Legendary' as AITierName)).toThrow(
-        /Green/,
-      );
-      expect(() => getTierParameters('Legendary' as AITierName)).toThrow(
-        /Regular/,
-      );
-      expect(() => getTierParameters('Legendary' as AITierName)).toThrow(
-        /Veteran/,
-      );
-      expect(() => getTierParameters('Legendary' as AITierName)).toThrow(
-        /Elite/,
+        'Unknown AI tier: "Legendary". Valid tiers: Green, Regular, Veteran, Elite',
       );
     });
   });
@@ -94,18 +82,6 @@ describe('AITierRegistry', () => {
   // Parameters. Scenarios "Every tier resolves a resource block" and
   // "Lower tiers disable resource planning".
   // ===========================================================================
-  describe('resource block — every tier resolves a populated record', () => {
-    it.each(ALL_TIERS)('tier %s resolves to a resource block', (tier) => {
-      const params = getTierParameters(tier);
-      const resource = params.resource;
-      expect(resource).toBeDefined();
-      expect(typeof resource.heatLookaheadTurns).toBe('number');
-      expect(typeof resource.ammoConservationWeight).toBe('number');
-      expect(typeof resource.critSeekingWeight).toBe('number');
-      expect(typeof resource.weaponModeSelection).toBe('boolean');
-    });
-  });
-
   describe('resource block — lower tiers disable resource planning', () => {
     it.each([
       ['Green', false],
@@ -150,17 +126,6 @@ describe('AITierRegistry', () => {
   // Parameters. Scenarios "Every tier resolves a coordination block" and
   // "Veteran tier excludes coordination".
   // ===========================================================================
-  describe('coordination block — every tier resolves a populated record', () => {
-    it.each(ALL_TIERS)('tier %s resolves to a coordination block', (tier) => {
-      const c = getTierParameters(tier).coordination;
-      expect(c).toBeDefined();
-      expect(typeof c.lanceCoordination).toBe('boolean');
-      expect(typeof c.cohesionRadius).toBe('number');
-      expect(typeof c.cohesionWeight).toBe('number');
-      expect(typeof c.focusFireWeight).toBe('number');
-    });
-  });
-
   describe('coordination block — Green/Regular/Veteran are fully inert', () => {
     it.each(['Green', 'Regular', 'Veteran'] as const)(
       'tier %s disables coordination with zeroed weights',
@@ -214,18 +179,6 @@ describe('AITierRegistry', () => {
   // Parameters. Scenarios "Every tier resolves an advanced block" and
   // "Lower tiers ignore advanced systems".
   // ===========================================================================
-  describe('advanced block — every tier resolves a populated record', () => {
-    it.each(ALL_TIERS)('tier %s resolves to an advanced block', (tier) => {
-      const a = getTierParameters(tier).advanced;
-      expect(a).toBeDefined();
-      expect(typeof a.advancedSystems).toBe('boolean');
-      expect(typeof a.jumpTacticsWeight).toBe('number');
-      expect(typeof a.ecmAvoidanceWeight).toBe('number');
-      expect(typeof a.ecmCoverageWeight).toBe('number');
-      expect(typeof a.visionWeight).toBe('number');
-    });
-  });
-
   describe('advanced block — Green/Regular/Veteran are fully inert', () => {
     it.each(['Green', 'Regular', 'Veteran'] as const)(
       'tier %s disables advanced systems with zeroed weights',
@@ -238,11 +191,6 @@ describe('AITierRegistry', () => {
         expect(a.visionWeight).toBe(0);
       },
     );
-
-    it('Veteran keeps the flat-roll jump behavior — advanced disabled', () => {
-      const veteran = getTierParameters('Veteran');
-      expect(veteran.advanced.advancedSystems).toBe(false);
-    });
   });
 
   describe('advanced block — Elite is populated and active', () => {

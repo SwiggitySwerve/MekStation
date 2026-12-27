@@ -1,21 +1,3 @@
-/**
- * Tests for the backfill scan. Covers the four Backfill Scan spec scenarios:
- *
- *   1. Scan covers new partition layout (one swarm + one quick fixture)
- *   2. Scan covers legacy flat layout (one `games/<ts>/<id>.jsonl` fixture)
- *   3. `GameEnded.turns` optionality fallback (turn_started count, then 0)
- *   4. Scan is idempotent — two runs produce deep-equal arrays
- *
- * Plus several non-spec hardening cases:
- *   - Scan covers BOTH layouts simultaneously
- *   - Files without `GameCreated` are skipped with a debug log (no crash)
- *   - Empty `simulation-reports/` returns empty array
- *
- * Tests stage NDJSON fixtures into `os.tmpdir()` and pass the parent as `cwd`
- * so the scan resolves into a clean tmp tree per-test (jest --runInBand is
- * not assumed).
- */
-
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
@@ -27,24 +9,23 @@ import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import { scanReplayDirectory } from '../backfill-scan';
 
-// ---------------------------------------------------------------------------
-// Fixture helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Builds an isolated tmp `cwd` containing an empty `simulation-reports/`.
- * Each test gets its own tmpdir so concurrent runs cannot stomp each other.
- */
 export async function makeTmpCwd(): Promise<string> {
   const dir = makeTempFolder('replay-library-backfill-');
   await fs.mkdir(path.join(dir, 'simulation-reports'), { recursive: true });
   return dir;
 }
 
-/**
- * Tiny helper around `fs.writeFile` that creates the parent directory tree
- * first — every fixture-write needs `recursive: true`.
- */
+export async function writeIndexJson(
+  cwd: string,
+  contents: unknown,
+): Promise<void> {
+  await fs.writeFile(
+    path.join(cwd, 'simulation-reports', 'replay-index.json'),
+    JSON.stringify(contents, null, 2),
+    'utf8',
+  );
+}
+
 export async function writeNDJSON(
   filePath: string,
   events: ReadonlyArray<Record<string, unknown>>,
@@ -54,11 +35,6 @@ export async function writeNDJSON(
   await fs.writeFile(filePath, body, 'utf8');
 }
 
-/**
- * Synthesizes a minimal `GameCreated` event — only the fields the backfill
- * scan reads. The spec's "stream-read enough lines" pattern means anything
- * we don't reference here is irrelevant to the test.
- */
 export function gameCreatedEvent(
   gameId: string,
   units: ReadonlyArray<Record<string, unknown>>,

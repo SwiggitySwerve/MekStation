@@ -1,12 +1,4 @@
-/**
- * Reactivity tests for `state.bvBreakdown` on the Battle Armor store.
- *
- * The spec delta (`add-battlearmor-battle-value`) requires every BA squad to
- * carry an `IBABreakdown` populated by the calculator, and for the breakdown
- * to update live as the user edits BV inputs. The store is the source of
- * truth — these tests verify the reactive derivation fires whenever any BV
- * input changes (squad size, armor, manipulators, equipment, etc.).
- */
+/** The store recomputes the Battle Armor BV breakdown on each edit. */
 
 import { StoreApi } from 'zustand';
 
@@ -136,7 +128,7 @@ describe('useBattleArmorStore - bvBreakdown reactivity on other inputs', () => {
 
   it('manipulator change updates perTrooper.offensive.manipulatorBV', () => {
     const store = makeStore();
-    // Default is BATTLE × 2 = 1 + 1 = 2 manipulator BV.
+    // The default manipulators give 0 manipulator BV.
     const before = bv(store).perTrooper.offensive.manipulatorBV;
     expect(before).toBe(0);
 
@@ -144,7 +136,7 @@ describe('useBattleArmorStore - bvBreakdown reactivity on other inputs', () => {
     store.getState().setRightManipulator(ManipulatorType.BATTLE_VIBRO);
 
     const after = bv(store).perTrooper.offensive.manipulatorBV;
-    // HEAVY_BATTLE maps to HEAVY_CLAW (2) × 2 = 4 manipulator BV.
+    // Two vibro claws give 2 manipulator BV.
     expect(after).toBe(2);
   });
 

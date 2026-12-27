@@ -6,6 +6,7 @@
  * surviving-unit counts are reported but do not decide the winner.
  */
 
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
   type IGameState,
   type IGameConfig,
@@ -14,10 +15,8 @@ import {
   GamePhase,
   GameSide,
   GameEventType,
-  LockState,
   type IUnitGameState,
   Facing,
-  MovementType,
 } from '@/types/gameplay';
 
 import {
@@ -27,67 +26,42 @@ import {
   type IOutcomeCalculationInput,
 } from '../GameOutcomeCalculator';
 
-// =============================================================================
-// Test Helpers
-// =============================================================================
-
 function createMockUnit(
   id: string,
   side: GameSide,
   destroyed: boolean = false,
   overrides: Partial<IUnitGameState> = {},
 ): IUnitGameState {
-  return {
+  return createTacticalMapUnitState({
     id,
     side,
     position: { q: 0, r: 0 },
     facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
     destroyed,
-    lockState: LockState.Pending,
     ...overrides,
-  };
+  });
+}
+
+interface IMockUnit {
+  id: string;
+  destroyed: boolean;
+  overrides?: Partial<IUnitGameState>;
 }
 
 function createMockState(
-  playerUnits: Array<{
-    id: string;
-    destroyed: boolean;
-    overrides?: Partial<IUnitGameState>;
-  }>,
-  opponentUnits: Array<{
-    id: string;
-    destroyed: boolean;
-    overrides?: Partial<IUnitGameState>;
-  }>,
+  playerUnits: IMockUnit[],
+  opponentUnits: IMockUnit[],
   turn: number = 1,
 ): IGameState {
   const units: Record<string, IUnitGameState> = {};
 
-  for (const u of playerUnits) {
-    units[u.id] = createMockUnit(
-      u.id,
-      GameSide.Player,
-      u.destroyed,
-      u.overrides,
-    );
-  }
-  for (const u of opponentUnits) {
-    units[u.id] = createMockUnit(
-      u.id,
-      GameSide.Opponent,
-      u.destroyed,
-      u.overrides,
-    );
+  for (const [side, sideUnits] of [
+    [GameSide.Player, playerUnits],
+    [GameSide.Opponent, opponentUnits],
+  ] as const) {
+    for (const u of sideUnits) {
+      units[u.id] = createMockUnit(u.id, side, u.destroyed, u.overrides);
+    }
   }
 
   return {
@@ -153,10 +127,6 @@ function makeDamageEvent(
     },
   };
 }
-
-// =============================================================================
-// Tests
-// =============================================================================
 
 describe('GameOutcomeCalculator', () => {
   describe('calculateGameOutcome', () => {
@@ -282,22 +252,28 @@ describe('GameOutcomeCalculator', () => {
       expect(outcome.reason).toBe('mutual_destruction');
     });
 
-    it('treats ejected units as exited combat without counting them destroyed', () => {
-      const state = createMockState(
-        [{ id: 'p1', destroyed: false, overrides: { hasEjected: true } }],
-        [{ id: 'o1', destroyed: false }],
-      );
-      const config = createMockConfig();
-      const input = createMockInput(state, config);
+    it.each([
+      ['ejected', { hasEjected: true }],
+      ['retreated', { hasRetreated: true }],
+    ])(
+      'treats %s units as exited combat without counting them destroyed',
+      (_exit, overrides) => {
+        const state = createMockState(
+          [{ id: 'p1', destroyed: false, overrides }],
+          [{ id: 'o1', destroyed: false }],
+        );
+        const config = createMockConfig();
+        const input = createMockInput(state, config);
 
-      const outcome = calculateGameOutcome(input);
+        const outcome = calculateGameOutcome(input);
 
-      expect(outcome.winner).toBe('opponent');
-      expect(outcome.reason).toBe('elimination');
-      expect(outcome.playerUnitsSurviving).toBe(0);
-      expect(outcome.playerUnitsDestroyed).toBe(0);
-      expect(outcome.description).toContain('exited combat');
-    });
+        expect(outcome.winner).toBe('opponent');
+        expect(outcome.reason).toBe('elimination');
+        expect(outcome.playerUnitsSurviving).toBe(0);
+        expect(outcome.playerUnitsDestroyed).toBe(0);
+        expect(outcome.description).toContain('exited combat');
+      },
+    );
 
     it.each([
       [1, '1 unit survived.'],
@@ -318,22 +294,6 @@ describe('GameOutcomeCalculator', () => {
         );
       },
     );
-
-    it('treats retreated units as exited combat without counting them destroyed', () => {
-      const state = createMockState(
-        [{ id: 'p1', destroyed: false, overrides: { hasRetreated: true } }],
-        [{ id: 'o1', destroyed: false }],
-      );
-      const config = createMockConfig();
-      const input = createMockInput(state, config);
-
-      const outcome = calculateGameOutcome(input);
-
-      expect(outcome.winner).toBe('opponent');
-      expect(outcome.reason).toBe('elimination');
-      expect(outcome.playerUnitsSurviving).toBe(0);
-      expect(outcome.playerUnitsDestroyed).toBe(0);
-    });
 
     it('uses the recorded shooter even for intercepted friendly damage and gives no credit to an unknown id', () => {
       const state = createMockState(
@@ -539,7 +499,6 @@ describe('GameOutcomeCalculator', () => {
       const outcome = calculateGameOutcome(input);
 
       expect(outcome.reason).toBe('objective');
-      expect(outcome.reason).not.toBe('turn_limit');
       expect(outcome.turnsPlayed).toBe(4);
       expect(outcome.playerUnitsDestroyed).toBe(0);
       expect(outcome.opponentUnitsDestroyed).toBe(0);

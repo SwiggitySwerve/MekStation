@@ -1,10 +1,3 @@
-/**
- * Aerospace Structural Integrity invariants.
- *
- * Default SI = ceil(tonnage / 10).
- * Per-class hard maximum: ASF 20, CF 15, Small Craft 30.
- */
-
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 
 import { defaultSI, maxSI } from '../siCalculations';

@@ -136,6 +136,19 @@ function seed(item = candidate()) {
   return mockCampaign;
 }
 
+/** Serves `design` as the canonical unit and returns the commit spy. */
+function serveDesign(
+  design: unknown,
+  entry: Parameters<typeof mapRawIndexEntry>[0],
+) {
+  const service = getCanonicalUnitService();
+  jest.spyOn(service, 'getById').mockResolvedValue(design as never);
+  jest.spyOn(service, 'getIndex').mockResolvedValue([mapRawIndexEntry(entry)]);
+  return jest
+    .spyOn(getCampaignStore().getState(), 'commitRosterEnrollment')
+    .mockResolvedValue({ committed: true });
+}
+
 it('uses the historical custom version and never reads the current library version', async () => {
   const item = candidate();
   const campaign = seed(item);
@@ -196,26 +209,17 @@ it.each(['atlas-as7-d', 'battlemechs:atlas-as7-d'])(
       },
     };
     const campaign = seed(item);
-    const service = getCanonicalUnitService();
-    jest.spyOn(service, 'getById').mockResolvedValue({
-      ...unit,
-      id: 'atlas-as7-d',
-      variant: '',
-      model: 'AS7-D',
-    });
-    jest.spyOn(service, 'getIndex').mockResolvedValue([
-      mapRawIndexEntry({
+    const commit = serveDesign(
+      { ...unit, id: 'atlas-as7-d', variant: '', model: 'AS7-D' },
+      {
         id: 'atlas-as7-d',
         chassis: 'Atlas',
         model: 'AS7-D',
         tonnage: 100,
         techBase: 'INNER_SPHERE',
         path: 'fixture.json',
-      }),
-    ]);
-    const commit = jest
-      .spyOn(getCampaignStore().getState(), 'commitRosterEnrollment')
-      .mockResolvedValue({ committed: true });
+      },
+    );
     expect(await enrollSalvageUnit(campaign, item, {})).toEqual({
       applied: true,
     });
@@ -272,21 +276,14 @@ it('orders repairs for a wreck, with everything its lost locations held', async 
     },
   };
   const campaign = seed(item);
-  const service = getCanonicalUnitService();
-  jest.spyOn(service, 'getById').mockResolvedValue(hunchback as never);
-  jest.spyOn(service, 'getIndex').mockResolvedValue([
-    mapRawIndexEntry({
-      id: hunchback.id,
-      chassis: hunchback.chassis,
-      model: hunchback.model,
-      tonnage: hunchback.tonnage,
-      techBase: 'INNER_SPHERE',
-      path: 'fixture.json',
-    }),
-  ]);
-  const commit = jest
-    .spyOn(getCampaignStore().getState(), 'commitRosterEnrollment')
-    .mockResolvedValue({ committed: true });
+  const commit = serveDesign(hunchback, {
+    id: hunchback.id,
+    chassis: hunchback.chassis,
+    model: hunchback.model,
+    tonnage: hunchback.tonnage,
+    techBase: 'INNER_SPHERE',
+    path: 'fixture.json',
+  });
   expect(await enrollSalvageUnit(campaign, item, {})).toEqual({
     applied: true,
   });

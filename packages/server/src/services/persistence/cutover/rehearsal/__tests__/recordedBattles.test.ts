@@ -4,8 +4,7 @@
  */
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 
@@ -15,6 +14,7 @@ import {
   readOpeningReceipt,
 } from '@/services/encounter/EncounterOpeningReceipt';
 import { captureBrowserStores } from '@/services/persistence/cutover/browser';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import { GameSide, type IGameEvent } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import {
@@ -50,7 +50,7 @@ import { reconcileBrowserLinks } from '../../reconcile';
 import { inspectCopy } from '../inspectCopy';
 import { checkRecordedBattles } from '../recordedBattles';
 
-const base = mkdtempSync(join(tmpdir(), 'recorded-battles-'));
+const base = makeTempFolder('recorded-battles-');
 const fresh = () => mkdtempSync(join(base, 'case-'));
 let paths: Awaited<ReturnType<typeof buildLinkStores>>;
 let durable: Awaited<ReturnType<typeof buildHistoryStores>>;
@@ -85,8 +85,6 @@ beforeAll(async () => {
     copy.close();
   }
 }, 60000);
-
-afterAll(() => rmSync(base, { recursive: true, force: true }));
 
 function play(first: IGameEvent, finished: boolean) {
   const active = startGame(

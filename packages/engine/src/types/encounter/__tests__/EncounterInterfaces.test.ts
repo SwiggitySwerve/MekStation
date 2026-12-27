@@ -6,7 +6,6 @@
 
 import {
   type IEncounter,
-  type IVictoryCondition,
   type IForceReference,
   EncounterStatus,
   VictoryConditionType,

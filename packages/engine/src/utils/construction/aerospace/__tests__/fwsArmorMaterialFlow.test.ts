@@ -17,7 +17,6 @@
  */
 
 import { exportAerospaceUnit } from '@/services/conversion/BlkExportAerospace';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
@@ -42,56 +41,71 @@ import {
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { computeFixedWingSupportWeight } from '@/utils/construction/aerospace/fixedWingSupportWeight';
 
-const parser = new BlkParserService();
-
 describe('FixedWingSupport armor material, side, protection, and BAR split flow', () => {
   describe('non-BAR uniform materials, protection rating, and absence round-trip', () => {
-    it('preserves Commercial (10) with explicit barrating=5 at Tech A through import -> mapper -> editor mass -> BLK reimport', async () => {
-      const blk = buildFwsBlk({
-        armor_type: '10',
-        barrating: '5',
-        armor_tech_rating: '0',
-        armor: '24\n0\n0\n0',
-      });
-
-      const def = await importFwsOrThrow(blk);
-      expect(def.armor).toMatchObject({
-        type: 'COMMERCIAL',
+    it.each([
+      {
+        name: 'preserves Commercial (10) with explicit barrating=5 at Tech A through import -> mapper -> editor mass -> BLK reimport',
+        code: 10,
         barRating: 5,
-      });
-      expect(def.armor).not.toHaveProperty('barMaterialRating');
-
-      const state = mapAerospaceDefinitionToState(def);
-      expect(state.armorType).toBe(ArmorTypeEnum.COMMERCIAL);
-      expect(state.usesBarArmor).toBe(false);
-      expect(state.barRating).toBe(5);
-      expect(state.barMaterialRating).toBeUndefined();
-      // 24 pts / 24 pts/t = 1.0 t (BAR 5 at Tech A would be invalid/0)
-      expect(state.armorTonnage).toBe(1);
-
-      const mass = computeAerospaceEditorMass(state);
-      expect(mass.available).toBe(true);
-      if (!mass.available) return;
-      expect(mass.terms.getWeightArmor).toBe(1);
-
-      const exported = exportAerospaceUnit(state);
-      expect(exported.success).toBe(true);
-      const exportedDoc = parseBlkOrThrow(exported.content!);
-      expect(exportedDoc.armorType).toBe(10);
-      expect(exportedDoc.barRating).toBe(5);
-
-      const reimported = await importFwsOrThrow(exported.content!);
-      expect(reimported.armor).toMatchObject({
+        armorTechRating: '0',
+        // 24 pts / 24 pts/t = 1.0 t (BAR 5 at Tech A would be invalid/0)
+        points: 24,
         type: 'COMMERCIAL',
-        barRating: 5,
-      });
-      expect(reimported.armor).not.toHaveProperty('barMaterialRating');
-      const reopened = mapAerospaceDefinitionToState(reimported);
-      expect(reopened.armorType).toBe(ArmorTypeEnum.COMMERCIAL);
-      expect(reopened.usesBarArmor).toBe(false);
-      expect(reopened.barRating).toBe(5);
-      expect(reopened.armorTonnage).toBe(1);
-    });
+        armorType: ArmorTypeEnum.COMMERCIAL,
+      },
+      {
+        name: 'distinguishes non-BAR Standard (0) with barrating=10 from BAR 10 material (51) through the entire pipeline',
+        code: 0,
+        barRating: 10,
+        armorTechRating: '3',
+        // Standard 16 pts = 1.0 t (BAR 10 Tech D would be 16 * 0.063 = 1.008 -> 1.5 t)
+        points: 16,
+        type: 'STANDARD',
+        armorType: ArmorTypeEnum.STANDARD,
+      },
+    ])(
+      '$name',
+      async ({ code, barRating, armorTechRating, points, type, armorType }) => {
+        const blk = buildFwsBlk({
+          armor_type: String(code),
+          barrating: String(barRating),
+          armor_tech_rating: armorTechRating,
+          armor: `${points}\n0\n0\n0`,
+        });
+
+        const def = await importFwsOrThrow(blk);
+        expect(def.armor).toMatchObject({ type, barRating });
+        expect(def.armor).not.toHaveProperty('barMaterialRating');
+
+        const state = mapAerospaceDefinitionToState(def);
+        expect(state.armorType).toBe(armorType);
+        expect(state.usesBarArmor).toBe(false);
+        expect(state.barRating).toBe(barRating);
+        expect(state.barMaterialRating).toBeUndefined();
+        expect(state.armorTonnage).toBe(1);
+
+        const mass = computeAerospaceEditorMass(state);
+        expect(mass.available).toBe(true);
+        if (!mass.available) return;
+        expect(mass.terms.getWeightArmor).toBe(1);
+
+        const exported = exportAerospaceUnit(state);
+        expect(exported.success).toBe(true);
+        const exportedDoc = parseBlkOrThrow(exported.content!);
+        expect(exportedDoc.armorType).toBe(code);
+        expect(exportedDoc.barRating).toBe(barRating);
+
+        const reimported = await importFwsOrThrow(exported.content!);
+        expect(reimported.armor).toMatchObject({ type, barRating });
+        expect(reimported.armor).not.toHaveProperty('barMaterialRating');
+        const reopened = mapAerospaceDefinitionToState(reimported);
+        expect(reopened.armorType).toBe(armorType);
+        expect(reopened.usesBarArmor).toBe(false);
+        expect(reopened.barRating).toBe(barRating);
+        expect(reopened.armorTonnage).toBe(1);
+      },
+    );
 
     it('preserves Commercial (10) with absent barrating on <5t FWS (kg rounding) without inventing barRating or requiring armorTechRating', async () => {
       const blk = buildFwsBlk({
@@ -127,48 +141,6 @@ describe('FixedWingSupport armor material, side, protection, and BAR split flow'
       const exportedDoc = parseBlkOrThrow(exported.content!);
       expect(exportedDoc.armorType).toBe(10);
       expect(exportedDoc.barRating).toBeUndefined();
-    });
-
-    it('distinguishes non-BAR Standard (0) with barrating=10 from BAR 10 material (51) through the entire pipeline', async () => {
-      const blk = buildFwsBlk({
-        armor_type: '0',
-        barrating: '10',
-        armor_tech_rating: '3',
-        armor: '16\n0\n0\n0',
-      });
-
-      const def = await importFwsOrThrow(blk);
-      expect(def.armor).toMatchObject({
-        type: 'STANDARD',
-        barRating: 10,
-      });
-      expect(def.armor).not.toHaveProperty('barMaterialRating');
-
-      const state = mapAerospaceDefinitionToState(def);
-      expect(state.armorType).toBe(ArmorTypeEnum.STANDARD);
-      expect(state.usesBarArmor).toBe(false);
-      expect(state.barRating).toBe(10);
-      expect(state.barMaterialRating).toBeUndefined();
-      // Standard 16 pts = 1.0 t (BAR 10 Tech D would be 16 * 0.063 = 1.008 -> 1.5 t)
-      expect(state.armorTonnage).toBe(1);
-
-      const mass = computeAerospaceEditorMass(state);
-      expect(mass.available).toBe(true);
-      if (!mass.available) return;
-      expect(mass.terms.getWeightArmor).toBe(1);
-
-      const exported = exportAerospaceUnit(state);
-      expect(exported.success).toBe(true);
-      const exportedDoc = parseBlkOrThrow(exported.content!);
-      expect(exportedDoc.armorType).toBe(0);
-      expect(exportedDoc.barRating).toBe(10);
-
-      const reimported = await importFwsOrThrow(exported.content!);
-      const reopened = mapAerospaceDefinitionToState(reimported);
-      expect(reopened.armorType).toBe(ArmorTypeEnum.STANDARD);
-      expect(reopened.usesBarArmor).toBe(false);
-      expect(reopened.barRating).toBe(10);
-      expect(reopened.armorTonnage).toBe(1);
     });
 
     it.each([
@@ -493,8 +465,18 @@ describe('FixedWingSupport armor material, side, protection, and BAR split flow'
       expect(reimported.armor?.barMaterialRating).toBe(7);
     });
 
-    it('derives BAR material from barrating when armor_type is omitted in native FWS BLK without adding barMaterialRating', async () => {
+    it.each([
+      [
+        'derives BAR material from barrating when armor_type is omitted in native FWS BLK without adding barMaterialRating',
+        undefined,
+      ],
+      [
+        'omits barMaterialRating when BAR material equals explicit barrating (legacy canonical shape)',
+        '48',
+      ],
+    ])('%s', async (_name, armorType) => {
       const blk = buildFwsBlk({
+        armor_type: armorType,
         barrating: '7',
         armor_tech_rating: '3',
         armor: '16\n0\n0\n0',
@@ -514,27 +496,6 @@ describe('FixedWingSupport armor material, side, protection, and BAR split flow'
       expect(state.armorTonnage).toBe(1);
     });
 
-    it('omits barMaterialRating when BAR material equals explicit barrating (legacy canonical shape)', async () => {
-      const blk = buildFwsBlk({
-        armor_type: '48',
-        barrating: '7',
-        armor_tech_rating: '3',
-        armor: '16\n0\n0\n0',
-      });
-
-      const def = await importFwsOrThrow(blk);
-      expect(def.armor).toMatchObject({
-        type: 'BAR',
-        barRating: 7,
-      });
-      expect(def.armor).not.toHaveProperty('barMaterialRating');
-
-      const state = mapAerospaceDefinitionToState(def);
-      expect(state.usesBarArmor).toBe(true);
-      expect(state.barRating).toBe(7);
-      expect(state.barMaterialRating).toBeUndefined();
-    });
-
     it('fails closed when both armor_type and barrating are missing on native FWS BLK', async () => {
       const blk = buildFwsBlk({});
       const result = await importBLKDefinition(blk);
@@ -546,69 +507,39 @@ describe('FixedWingSupport armor material, side, protection, and BAR split flow'
     it('preserves Commercial+barrating, BAR split, BAR-without-barrating, and omitted-armor_type+barrating on native FWS export', () => {
       const handler = new FixedWingSupportUnitHandler();
 
-      // 1. Commercial (10) + barrating 5
-      const commUnit = handler.parse(
-        parseBlkOrThrow(
-          buildFwsBlk({
-            armor_type: '10',
-            barrating: '5',
-            armor: '24\n0\n0\n0',
-          }),
-        ),
-      ).data!.unit;
-      const commExport = exportAerospaceUnit(commUnit);
-      expect(commExport.success).toBe(true);
-      const commDoc = parseBlkOrThrow(commExport.content!);
-      expect(commDoc.armorType).toBe(10);
-      expect(commDoc.barRating).toBe(5);
-      const commWeight = computeFixedWingSupportWeight(commDoc);
-      expect(commWeight.available).toBe(true);
-      if (commWeight.available) expect(commWeight.terms.getWeightArmor).toBe(1);
-
-      // 2. BAR 10 (51) + barrating 6
-      const splitUnit = handler.parse(
-        parseBlkOrThrow(
-          buildFwsBlk({
-            armor_type: '51',
-            barrating: '6',
-            armor: '16\n0\n0\n0',
-          }),
-        ),
-      ).data!.unit;
-      const splitExport = exportAerospaceUnit(splitUnit);
-      expect(splitExport.success).toBe(true);
-      const splitDoc = parseBlkOrThrow(splitExport.content!);
-      expect(splitDoc.armorType).toBe(51);
-      expect(splitDoc.barRating).toBe(6);
-
-      // 3. BAR 7 (48) without barrating
-      const noBarUnit = handler.parse(
-        parseBlkOrThrow(
-          buildFwsBlk({
-            armor_type: '48',
-            armor: '16\n0\n0\n0',
-          }),
-        ),
-      ).data!.unit;
-      const noBarExport = exportAerospaceUnit(noBarUnit);
-      expect(noBarExport.success).toBe(true);
-      expect(noBarExport.content).not.toContain('<barrating>');
-      expect(parseBlkOrThrow(noBarExport.content!).armorType).toBe(48);
-
-      // 4. Omitted armor_type + barrating 7
-      const impliedBarUnit = handler.parse(
-        parseBlkOrThrow(
-          buildFwsBlk({
-            barrating: '7',
-            armor: '16\n0\n0\n0',
-          }),
-        ),
-      ).data!.unit;
-      const impliedExport = exportAerospaceUnit(impliedBarUnit);
-      expect(impliedExport.success).toBe(true);
-      const impliedDoc = parseBlkOrThrow(impliedExport.content!);
-      expect(impliedDoc.armorType).toBe(48);
-      expect(impliedDoc.barRating).toBe(7);
+      for (const { tags, code, barRating } of [
+        // 1. Commercial (10) + barrating 5
+        {
+          tags: { armor_type: '10', barrating: '5', armor: '24\n0\n0\n0' },
+          code: 10,
+          barRating: 5,
+        },
+        // 2. BAR 10 (51) + barrating 6
+        { tags: { armor_type: '51', barrating: '6' }, code: 51, barRating: 6 },
+        // 3. BAR 7 (48) without barrating
+        { tags: { armor_type: '48' }, code: 48, barRating: undefined },
+        // 4. Omitted armor_type + barrating 7
+        { tags: { barrating: '7' }, code: 48, barRating: 7 },
+      ]) {
+        const parsed = handler.parse(parseBlkOrThrow(buildFwsBlk(tags)));
+        if (!parsed.success) {
+          throw new Error(`FWS parse failed: ${JSON.stringify(parsed.error)}`);
+        }
+        const exported = exportAerospaceUnit(parsed.data.unit);
+        expect(exported.errors).toEqual([]);
+        expect(exported.success).toBe(true);
+        if (barRating === undefined) {
+          expect(exported.content).not.toContain('<barrating>');
+        }
+        const doc = parseBlkOrThrow(exported.content!);
+        expect(doc.armorType).toBe(code);
+        expect(doc.barRating).toBe(barRating);
+        if (code === 10) {
+          const weight = computeFixedWingSupportWeight(doc);
+          expect(weight.available).toBe(true);
+          if (weight.available) expect(weight.terms.getWeightArmor).toBe(1);
+        }
+      }
     });
   });
 

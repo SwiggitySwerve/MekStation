@@ -4,15 +4,7 @@ import {
   UnresolvedInfantryWeaponError,
 } from '../infantryWeaponResolver';
 import { findWeaponById } from '../weaponTable';
-
-function thrown(run: () => unknown): unknown {
-  try {
-    run();
-  } catch (error) {
-    return error;
-  }
-  return undefined;
-}
+import { thrown } from './infantryBVAdapter.weaponResolution.test-helpers';
 
 describe('catalog weapon BV availability', () => {
   it('keeps a listed zero BV distinct from an absent weapon price', () => {

@@ -1,6 +1,5 @@
 import type { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
 
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { createMockBlkDocument } from '@/services/units/handlers/__tests__/BattleArmorUnitHandler.test-helpers';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 import {
@@ -14,6 +13,8 @@ import {
 } from '@/utils/construction/blkSourceMass';
 import { constructionWeightErrors } from '@/utils/validation/nativeConstructionMass';
 
+import { makeLightBlk } from './blkFixtures.test-helpers';
+
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
 // (config/reference-policy/derivation.json goalPins.megamek):
 // - EntityWeightClass.java:77,438-440 (BAWeightLimits = { 0.4, 0.75, 1, 1.5, 2 } t)
@@ -24,41 +25,6 @@ import { constructionWeightErrors } from '@/utils/validation/nativeConstructionM
 // - TestBattleArmor.java:1293-1314 (calculateWeight(t) rounds to nearest kg)
 // - RoundWeight.java:84-88, TestEntity.java:997-1000,2069-2074 (BattleArmor uses kg standard)
 // Approved whole-kg policy compares Battle Armor per-trooper caps via assessWeightCap(..., 'kilogram').
-
-const parser = new BlkParserService();
-
-function makeLightBlk(
-  targetTrooperKg: number,
-  trooperCount = 4,
-  extraTrooper1Kg = 0,
-) {
-  // IS Light biped Leg cruiseMP=1 -> structure 100 kg, 6 pts IS Standard armor -> 300 kg.
-  const storageKg = targetTrooperKg - 400;
-  const lines = [
-    '<UnitType>\nBattleArmor\n</UnitType>',
-    '<Name>\nSuit Precision Fixture\n</Name>',
-    '<year>\n3064\n</year>',
-    '<type>\nIS Level 2\n</type>',
-    '<motion_type>\nLeg\n</motion_type>',
-    '<cruiseMP>\n1\n</cruiseMP>',
-    '<jumpingMP>\n0\n</jumpingMP>',
-    '<armor_type>\n28\n</armor_type>',
-    '<armor_tech>\n1\n</armor_tech>',
-    '<armor>\n6\n</armor>',
-    `<Trooper Count>\n${trooperCount}\n</Trooper Count>`,
-    '<weightclass>\n1\n</weightclass>',
-    '<chassis>\nbiped\n</chassis>',
-    `<Squad Equipment>\nMission Equipment Storage:Body:SIZE:${storageKg}\n</Squad Equipment>`,
-  ];
-  if (extraTrooper1Kg > 0) {
-    lines.push(
-      `<Trooper 1 Equipment>\nMission Equipment Storage:Body:SIZE:${extraTrooper1Kg}\n</Trooper 1 Equipment>`,
-    );
-  }
-  const parsed = parser.parse(lines.join('\n'));
-  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-  return parsed.data.document;
-}
 
 describe('Section 2: BattleArmorUnitHandler upper cap, raw minimum band, and fail-closed unknown', () => {
   const handler = createBattleArmorHandler();
@@ -82,24 +48,14 @@ describe('Section 2: BattleArmorUnitHandler upper cap, raw minimum band, and fai
     expect(at750.isValid).toBe(true);
     expect(at750.warnings).toEqual([]);
 
-    const at751 = handler.validate({ ...light, weightPerTrooper: 751 });
-    expect(at751.isValid).toBe(false);
-    expect(at751.errors).toContain(
-      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 751 kg exceeds maximum 750 kg`,
-    );
-
-    const at754 = handler.validate({ ...light, weightPerTrooper: 754 });
-    expect(at754.isValid).toBe(false);
-    expect(at754.errors).toContain(
-      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 754 kg exceeds maximum 750 kg`,
-    );
-
     // Squad +250 kg allowance must never apply to individual trooper upper cap.
-    const at950 = handler.validate({ ...light, weightPerTrooper: 950 });
-    expect(at950.isValid).toBe(false);
-    expect(at950.errors).toContain(
-      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 950 kg exceeds maximum 750 kg`,
-    );
+    for (const kg of [751, 754, 950]) {
+      const over = handler.validate({ ...light, weightPerTrooper: kg });
+      expect(over.isValid).toBe(false);
+      expect(over.errors).toContain(
+        `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass ${kg} kg exceeds maximum 750 kg`,
+      );
+    }
   });
 
   it('keeps raw minimum class band separated as a warning (400 vs 401 Light; 750 vs 751 Medium)', () => {

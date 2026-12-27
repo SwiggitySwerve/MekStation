@@ -7,15 +7,6 @@ import {
 const MATCH_ID = 'rollback-reader-match';
 const SUPPORTED_GENERATION = 1;
 
-interface IStartedFact {
-  readonly matchId: string;
-  readonly commandId: string;
-  readonly firstRevision: number;
-  readonly lastRevision: number;
-  readonly head: IMatchRollbackReaderHead;
-  readonly committedAt: string;
-}
-
 function head(
   overrides: Partial<IMatchRollbackReaderHead> = {},
 ): IMatchRollbackReaderHead {
@@ -26,25 +17,6 @@ function head(
     revision: 4,
     digest: 'active-digest',
     effectiveGeneration: SUPPORTED_GENERATION,
-    ...overrides,
-  };
-}
-
-function started(overrides: Partial<IStartedFact> = {}): IStartedFact {
-  return {
-    matchId: MATCH_ID,
-    commandId: 'command-1',
-    firstRevision: 3,
-    lastRevision: 4,
-    head: {
-      streamType: 'match',
-      streamId: MATCH_ID,
-      branchId: 'main',
-      revision: 4,
-      digest: 'active-digest',
-      effectiveGeneration: SUPPORTED_GENERATION,
-    },
-    committedAt: '2026-08-29T00:00:00.000Z',
     ...overrides,
   };
 }
@@ -99,7 +71,7 @@ describe('selectMatchRollbackReader', () => {
     expect(
       selectMatchRollbackReader(
         facts({
-          started: started({ head: active }),
+          started: {},
           recordedHead: active,
           refoldedHead: active,
         }),
@@ -111,7 +83,7 @@ describe('selectMatchRollbackReader', () => {
     const active = head();
     const decision = selectMatchRollbackReader(
       facts({
-        started: started({ head: active }),
+        started: {},
         recordedHead: active,
         refoldedHead: head({ digest: 'refolded-digest' }),
       }),
@@ -127,7 +99,7 @@ describe('selectMatchRollbackReader', () => {
     const unsupported = head({ effectiveGeneration: 2 });
     const decision = selectMatchRollbackReader(
       facts({
-        started: started({ head: unsupported }),
+        started: {},
         recordedHead: unsupported,
         refoldedHead: unsupported,
       }),
@@ -142,7 +114,7 @@ describe('selectMatchRollbackReader', () => {
   it('blocks a started match when its journal rows cannot provide a head', () => {
     expect(
       selectMatchRollbackReader(
-        facts({ started: started(), recordedHead: null, refoldedHead: null }),
+        facts({ started: {}, recordedHead: null, refoldedHead: null }),
       ),
     ).toEqual({
       kind: 'blocked',

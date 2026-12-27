@@ -246,8 +246,7 @@ describe('scope is inside journal canonical bytes', () => {
       return stored;
     }
 
-    const [controlA, controlB, campaignRow, gmRow] = await Promise.all([
-      appendAndRead(campaignScoped),
+    const [controlA, campaignRow, gmRow] = await Promise.all([
       appendAndRead(campaignScoped),
       appendAndRead(campaignScoped),
       appendAndRead(gmScoped),
@@ -256,13 +255,12 @@ describe('scope is inside journal canonical bytes', () => {
     // Isolated journals, pinned clock, identical command identity: the
     // same envelope (including scope) is byte-stable, and changing only
     // scope changes the digest.
-    expect(controlA.eventId).toBe(controlB.eventId);
-    expect(controlA.eventDigest).toBe(controlB.eventDigest);
+    expect(controlA.eventId).toBe(campaignRow.eventId);
+    expect(controlA.eventDigest).toBe(campaignRow.eventDigest);
     expect(campaignRow.eventId).toBe(gmRow.eventId);
     expect(campaignRow.payload.campaignEvent.scope).toBe('campaign');
     expect(gmRow.payload.campaignEvent.scope).toBe('gm');
     expect(campaignRow.eventDigest).not.toBe(gmRow.eventDigest);
-    expect(campaignRow.eventDigest).toBe(controlA.eventDigest);
   });
 });
 

@@ -66,10 +66,11 @@ describe.each([5000, 1234.56, 0])('a salary of %p', (amount) => {
     const afterReload = reloaded(entry(new Money(amount)));
     // The reloaded copy really is a bare number, not a Money.
     expect(afterReload.salary).toBe(amount);
-    expect(sent(serializeRosterEntry(afterReload))).toEqual(
+    const resent = sent(serializeRosterEntry(afterReload));
+    expect(resent).toEqual(
       sent(serializeRosterEntry(entry(new Money(amount)))),
     );
-    expect(sent(serializeRosterEntry(afterReload)).salary).toBe(amount);
+    expect(resent.salary).toBe(amount);
   });
 
   it('is read from the server projection as Money', () => {

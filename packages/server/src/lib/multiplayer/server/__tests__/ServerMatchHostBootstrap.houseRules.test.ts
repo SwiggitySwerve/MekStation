@@ -4,19 +4,18 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
  * from stored match metadata to the host bootstrap and the actual opening.
  * @see docs/CAMPAIGN-HOUSE-RULES.md
  */
-import type {
-  IGameCreatedPayload,
-  IGameEvent,
-} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import {
   CreateCoopMissionMatchBodySchema,
   CreateMultiplayerMatchBodySchema,
 } from '@/lib/api/securitySchemas';
-import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
+import {
+  historicalBattleOpening,
+  openingOf,
+} from '@/utils/gameplay/__tests__/historicalBattle';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 
 import { DurableMatchStore } from '../DurableMatchStore';
@@ -60,14 +59,6 @@ function createdMeta(config: Partial<IMatchMeta['config']> = {}): IMatchMeta {
       requestFingerprint: 'fp-5',
     },
   };
-}
-
-function openingOf(events: readonly IGameEvent[]): IGameCreatedPayload {
-  const created = events.find(
-    (event) => event.type === GameEventType.GameCreated,
-  );
-  if (!created) throw new Error('no GameCreated');
-  return created.payload as IGameCreatedPayload;
 }
 
 describe('hosted opening: scenario flags', () => {

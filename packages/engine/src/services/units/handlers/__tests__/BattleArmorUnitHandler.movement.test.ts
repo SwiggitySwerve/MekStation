@@ -29,10 +29,6 @@ describe('BattleArmorUnitHandler', () => {
     handler = createBattleArmorHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('parse - motion type', () => {
     it('should parse jump motion type', () => {
       const doc = createMockBlkDocument({ motionType: 'jump' });
@@ -316,8 +312,4 @@ describe('BattleArmorUnitHandler', () => {
       expect(result.data?.unit?.rightManipulator).toBe(ManipulatorType.NONE);
     });
   });
-
-  // ==========================================================================
-  // Parsing - Armor
-  // ==========================================================================
 });

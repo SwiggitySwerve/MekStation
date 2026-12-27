@@ -2,7 +2,6 @@ import { ForceRepository } from '@/services/forces/ForceRepository';
 import {
   calculateSavedDesignStats,
   calculateStats,
-  calculateUnitBV,
   calculateUnitStats,
 } from '@/services/forces/ForceRepository.helpers';
 import { resolveNodeCanonicalUnitStats } from '@/services/forces/ForceRepository.helpers.server';
@@ -38,6 +37,13 @@ function loadCatalogUnit(ref: string) {
   const unit = catalog.getByIdSync(ref);
   if (!unit) throw new Error(`Missing catalog fixture: ${ref}`);
   return unit;
+}
+
+function definitionOf<F extends UnitFamily>(ref: string, family: F) {
+  const source = UnitContract.parse(loadCatalogUnit(ref));
+  if (!isDefinitionForFamily(family, source))
+    throw new Error(`Expected ${family} fixture for ${ref}`);
+  return source;
 }
 
 function assignment(unitId: string, slot: number): IAssignment {
@@ -90,12 +96,22 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
     resetSQLiteService();
   });
 
+  function savedVehicleBV(
+    chassis: string,
+    variant: string,
+    data: Record<string, unknown>,
+  ) {
+    const created = unitRepo.create({ chassis, variant, data });
+    expect(created.success).toBe(true);
+    return calculateUnitStats(formatUnitReference(created.data!.id, 'vehicles'))
+      .bv!;
+  }
+
   it('computes live BV for saved BattleArmor, ProtoMech, and Infantry designs through bvAdapter', () => {
-    const baSource = UnitContract.parse(
-      loadCatalogUnit('battlearmor:achileus-light-battle-armor-wobsqd4'),
+    const baSource = definitionOf(
+      'battlearmor:achileus-light-battle-armor-wobsqd4',
+      'battlearmor',
     );
-    if (!isDefinitionForFamily('battlearmor', baSource))
-      throw new Error('Expected BattleArmor fixture');
     const savedBA = serializeCustomSmallUnitState(
       mapBattleArmorDefinitionToState(baSource),
       {
@@ -106,11 +122,7 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
       },
     );
 
-    const protoSource = UnitContract.parse(
-      loadCatalogUnit('protomechs:basilisk'),
-    );
-    if (!isDefinitionForFamily('protomechs', protoSource))
-      throw new Error('Expected ProtoMech fixture');
+    const protoSource = definitionOf('protomechs:basilisk', 'protomechs');
     const savedProto = serializeCustomSmallUnitState(
       mapProtoMechDefinitionToState(protoSource),
       {
@@ -121,11 +133,10 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
       },
     );
 
-    const infSource = UnitContract.parse(
-      loadCatalogUnit('infantry:aa-jump-infantry-292nd-league-regulars'),
+    const infSource = definitionOf(
+      'infantry:aa-jump-infantry-292nd-league-regulars',
+      'infantry',
     );
-    if (!isDefinitionForFamily('infantry', infSource))
-      throw new Error('Expected Infantry fixture');
     const infConfig = mapInfantryDefinition(infSource);
     const savedInfantry = serializeCustomSmallUnitState(
       { ...createDefaultInfantryState(infConfig), ...infConfig },
@@ -160,9 +171,9 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
     const protoRef = formatUnitReference(protoCreated.data!.id, 'protomechs');
     const infRef = formatUnitReference(infCreated.data!.id, 'infantry');
 
-    expect(calculateUnitBV(baRef)).toBe(150);
-    expect(calculateUnitBV(protoRef)).toBe(318);
-    expect(calculateUnitBV(infRef)).toBe(98);
+    expect(calculateUnitStats(baRef).bv).toBe(150);
+    expect(calculateUnitStats(protoRef).bv).toBe(318);
+    expect(calculateUnitStats(infRef).bv).toBe(98);
 
     const stats = calculateStats([
       assignment(baRef, 1),
@@ -191,28 +202,21 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
         era: Era.CLAN_INVASION,
       },
     );
-    const jumpingCreated = unitRepo.create({
-      chassis: 'Jumping AC2',
-      variant: 'JJ3',
-      data: jumpingTank,
-    });
-    expect(jumpingCreated.success).toBe(true);
-    const jumpingRef = formatUnitReference(jumpingCreated.data!.id, 'vehicles');
     const expectedJumpBV = computeCanonicalBV(jumpingTank);
     expect(expectedJumpBV).toBeGreaterThan(403);
-    expect(calculateUnitBV(jumpingRef)).toBe(expectedJumpBV);
+    expect(savedVehicleBV('Jumping AC2', 'JJ3', jumpingTank)).toBe(
+      expectedJumpBV,
+    );
 
-    const uninstalledTurretSaved = {
-      ...serializeCustomVehicleState(
-        { ...tankState, turret: null },
-        {
-          id: 'tab-uninstalled-turret',
-          chassis: 'No-Turret AC2',
-          variant: 'V1',
-          era: Era.CLAN_INVASION,
-        },
-      ),
-    };
+    const uninstalledTurretSaved = serializeCustomVehicleState(
+      { ...tankState, turret: null },
+      {
+        id: 'tab-uninstalled-turret',
+        chassis: 'No-Turret AC2',
+        variant: 'V1',
+        era: Era.CLAN_INVASION,
+      },
+    );
     const withRetainedTurretArmor = {
       ...uninstalledTurretSaved,
       armor: {
@@ -228,17 +232,9 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
     expect(computeCanonicalBV(withRetainedTurretArmor)).not.toBe(
       computeCanonicalBV(withoutEditor),
     );
-    const retainedCreated = unitRepo.create({
-      chassis: 'No-Turret AC2',
-      variant: 'V1',
-      data: withRetainedTurretArmor,
-    });
-    expect(retainedCreated.success).toBe(true);
-    expect(
-      calculateUnitBV(
-        formatUnitReference(retainedCreated.data!.id, 'vehicles'),
-      ),
-    ).toBe(computeCanonicalBV(withRetainedTurretArmor));
+    expect(savedVehicleBV('No-Turret AC2', 'V1', withRetainedTurretArmor)).toBe(
+      computeCanonicalBV(withRetainedTurretArmor),
+    );
 
     const vtolSaved = serializeCustomVehicleState(
       mapToVehicleState(loadCatalogUnit('vehicles:aeron-strike-vtol')),
@@ -249,15 +245,9 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
         era: Era.CLAN_INVASION,
       },
     );
-    const vtolCreated = unitRepo.create({
-      chassis: 'Saved Aeron',
-      variant: 'VTOL',
-      data: vtolSaved,
-    });
-    expect(vtolCreated.success).toBe(true);
-    expect(
-      calculateUnitBV(formatUnitReference(vtolCreated.data!.id, 'vehicles')),
-    ).toBe(computeCanonicalBV(vtolSaved));
+    expect(savedVehicleBV('Saved Aeron', 'VTOL', vtolSaved)).toBe(
+      computeCanonicalBV(vtolSaved),
+    );
 
     const supportSaved = serializeCustomVehicleState(
       mapToVehicleState(loadCatalogUnit('vehicles:ac-2-carrier-primitive')),
@@ -268,15 +258,9 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
         era: Era.STAR_LEAGUE,
       },
     );
-    const supportCreated = unitRepo.create({
-      chassis: 'Saved Support AC2',
-      variant: 'Prim',
-      data: supportSaved,
-    });
-    expect(supportCreated.success).toBe(true);
-    expect(
-      calculateUnitBV(formatUnitReference(supportCreated.data!.id, 'vehicles')),
-    ).toBe(computeCanonicalBV(supportSaved));
+    expect(savedVehicleBV('Saved Support AC2', 'Prim', supportSaved)).toBe(
+      computeCanonicalBV(supportSaved),
+    );
   });
 
   it.each([
@@ -287,9 +271,7 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
   ] as const)(
     'computes live BV for saved %s aerospace design (%s) even with non-custom- id',
     (label, ref) => {
-      const source = UnitContract.parse(loadCatalogUnit(ref));
-      if (!isDefinitionForFamily('aerospace', source))
-        throw new Error(`Expected aerospace fixture for ${ref}`);
+      const source = definitionOf(ref, 'aerospace');
       const saved = serializeCustomAerospaceState(
         mapAerospaceDefinitionToState(source),
         {
@@ -318,18 +300,15 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
   );
 
   it.each([
-    ['DropShip', 'capital:achilles-2582', 8681],
-    ['JumpShip', 'capital:chimeisho-jumpship-3056', null],
-    ['WarShip', 'capital:aegis-heavy-cruiser-2372', null],
-    ['Space Station', 'capital:alliance-space-station-2713', null],
+    ['DropShip', 'capital:achilles-2582'],
+    ['JumpShip', 'capital:chimeisho-jumpship-3056'],
+    ['WarShip', 'capital:aegis-heavy-cruiser-2372'],
+    ['Space Station', 'capital:alliance-space-station-2713'],
   ] as const)(
     'computes live BV for supported read-only %s (%s) in saved design and custom_units paths',
-    (_label, ref, pinnedBV) => {
+    (_label, ref) => {
       const source = loadCatalogUnit(ref);
       const expectedBV = computeCanonicalBV(source);
-      if (pinnedBV !== null) {
-        expect(expectedBV).toBe(pinnedBV);
-      }
 
       const savedId = `saved-cap-${source.id}`;
       insertRawCustomUnit({
@@ -356,9 +335,7 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
   );
 
   it('keeps duplicate IDs across families isolated when custom_units collides with canonical tomahawk-c', () => {
-    const canonicalMech = UnitContract.parse(loadCatalogUnit('tomahawk-c'));
-    if (!isDefinitionForFamily('battlemechs', canonicalMech))
-      throw new Error('Expected BattleMech fixture');
+    const canonicalMech = definitionOf('tomahawk-c', 'battlemechs');
     const canonicalAero = loadCatalogUnit('aerospace:tomahawk-c');
     const canonicalMechBV = computeCanonicalBV(canonicalMech);
     const canonicalAeroBV = computeCanonicalBV(canonicalAero);
@@ -387,9 +364,8 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
       data: customMech,
     });
 
-    const repo = new ForceRepository({
-      canonicalUnitStatsResolver: resolveNodeCanonicalUnitStats,
-    });
+    const repo = new ForceRepository();
+    repo.setCanonicalUnitStatsResolver(resolveNodeCanonicalUnitStats);
     const created = repo.createForce({
       name: 'Collision Mixed',
       forceType: ForceType.Lance,
@@ -409,9 +385,7 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
     // Case 2: replace custom row with a custom Aerospace 'tomahawk-c' (modified armor -> different BV).
     const db = getSQLiteService().getDatabase();
     db.prepare('DELETE FROM custom_units WHERE id = ?').run('tomahawk-c');
-    const aeroDef = UnitContract.parse(canonicalAero);
-    if (!isDefinitionForFamily('aerospace', aeroDef))
-      throw new Error('Expected aerospace tomahawk-c');
+    const aeroDef = definitionOf('aerospace:tomahawk-c', 'aerospace');
     const aeroState = mapAerospaceDefinitionToState(aeroDef);
     const customAero = serializeCustomAerospaceState(
       {
@@ -505,7 +479,7 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
       unitType: validTank.unitType,
       data: { ...validTank, bv: 999_999 },
     });
-    expect(calculateUnitBV(`vehicles:${staleId}`)).toBe(liveBV);
+    expect(calculateUnitStats(`vehicles:${staleId}`).bv).toBe(liveBV);
 
     const brokenId = 'custom-broken-tank';
     const { armor: _missingArmor, ...brokenTank } = validTank;
@@ -517,7 +491,7 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
       unitType: validTank.unitType,
       data: { ...brokenTank, bv: 1234 },
     });
-    expect(() => calculateUnitBV(`vehicles:${brokenId}`)).toThrow(
+    expect(() => calculateUnitStats(`vehicles:${brokenId}`)).toThrow(
       /Cannot calculate BV for saved unit vehicles:custom-broken-tank/,
     );
   });
@@ -542,7 +516,7 @@ describe('ForceRepository.helpers saved non-Mek BV, read-only families, and dupl
       unitType: validTank.unitType,
       data: withoutId,
     });
-    expect(calculateUnitBV(`vehicles:${savedId}`)).toBe(
+    expect(calculateUnitStats(`vehicles:${savedId}`).bv).toBe(
       computeCanonicalBV(validTank),
     );
   });

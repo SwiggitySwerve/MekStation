@@ -1,70 +1,15 @@
 /**
- * Teeth test for `createDefaultInvariantRunner` — audit 2026-06-09 E-7.
- *
- * The 2026-06-09 audit found the simulation CLI defined an invariant
- * factory and NEVER called it: both CLI modes constructed
- * `SimulationRunner` without an invariant runner, so the runner fell
- * back to an EMPTY `InvariantRunner` whose `runAll` always returned
- * `[]` — the CLI's "Total Violations" summary and exit gate were
- * hollow. This suite proves both halves:
- *
- *   1. The HOLE — an empty `InvariantRunner` (the pre-fix default)
- *      reports ZERO violations on a state that is corrupt in all three
- *      checked dimensions.
- *   2. The FIX — `createDefaultInvariantRunner()` flags every one of
- *      those corruptions by invariant name.
+ * `createDefaultInvariantRunner` flags stacked units, negative heat and
+ * negative armor by invariant name.
  */
 
-import {
-  type IGameState,
-  type IUnitGameState,
-  GamePhase,
-  GameStatus,
-  GameSide,
-  LockState,
-  Facing,
-  MovementType,
-} from '@/types/gameplay';
+import { type IGameState } from '@/types/gameplay';
 
 import { createDefaultInvariantRunner } from '../invariants/createDefaultInvariantRunner';
-
-function createMinimalGameState(overrides?: Partial<IGameState>): IGameState {
-  return {
-    gameId: 'test-game',
-    status: GameStatus.Active,
-    turn: 1,
-    phase: GamePhase.Movement,
-    activationIndex: 0,
-    units: {},
-    turnEvents: [],
-    ...overrides,
-  };
-}
-
-function createMinimalUnit(
-  id: string,
-  overrides?: Partial<IUnitGameState>,
-): IUnitGameState {
-  return {
-    id,
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: { head: 9, centerTorso: 20 },
-    structure: { head: 3, centerTorso: 10 },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    ...overrides,
-  };
-}
+import {
+  createMinimalGameState,
+  createMinimalUnit,
+} from './invariants.fixtures.test-helpers';
 
 /**
  * A state corrupt in all three checked dimensions:

@@ -291,7 +291,6 @@ describe('ServerMatchHost viewer head: stale heads refused before mutation', () 
     expect(forged.expectedHead?.streamGeneration).not.toBe(
       committedHead?.streamGeneration,
     );
-    expect(forged.intent).toEqual(original.intent);
 
     await expectStaleBeforeMutation(guest, forged);
     expect((await counts()).store).toBe(targetRevision);

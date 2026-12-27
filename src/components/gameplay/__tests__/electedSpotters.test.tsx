@@ -1,14 +1,3 @@
-/**
- * Tests for the elected spotters.
- *
- * Verifies the event-driven projection of IndirectFireSpotterSelected /
- * IndirectFireSpotterLost into the list:
- *   - Selected event → spotter pair appended
- *   - Lost event → matching pair removed
- *   - Turn rollover → list cleared
- *   - Idempotent: same Selected event twice doesn't double-add
- */
-
 import { act, renderHook } from '@testing-library/react';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
@@ -23,10 +12,6 @@ import {
   ElectedSpottersProvider,
   useElectedSpotters,
 } from '../ElectedSpotters';
-
-// =============================================================================
-// Fixtures
-// =============================================================================
 
 function buildEvent(
   type: GameEventType,
@@ -59,9 +44,18 @@ function buildSession(events: readonly IGameEvent[], turn = 1): IGameSession {
   } as unknown as IGameSession;
 }
 
-// =============================================================================
-// Tests
-// =============================================================================
+const wrapper = ElectedSpottersProvider;
+
+/** A fresh turn-one selection of `s1` for `a1`. */
+const selectedEvent = () =>
+  buildEvent(GameEventType.IndirectFireSpotterSelected, 0, {
+    attackerId: 'a1',
+    spotterId: 's1',
+    weaponId: 'lrm-15-1',
+    basis: 'los',
+    toHitPenalty: 1,
+    targetHex: { q: 5, r: 0 },
+  });
 
 describe('elected spotters', () => {
   afterEach(() => {
@@ -69,33 +63,18 @@ describe('elected spotters', () => {
   });
 
   it('seeds an empty electedSpotters list by default', () => {
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
-    );
     const { result } = renderHook(() => useElectedSpotters(), { wrapper });
     expect(result.current).toEqual([]);
   });
 
   it('projects IndirectFireSpotterSelected into electedSpotters', () => {
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
-    );
     const { result, rerender } = renderHook(() => useElectedSpotters(), {
       wrapper,
     });
 
     act(() => {
       useGameplayStore.setState({
-        session: buildSession([
-          buildEvent(GameEventType.IndirectFireSpotterSelected, 0, {
-            attackerId: 'a1',
-            spotterId: 's1',
-            weaponId: 'lrm-15-1',
-            basis: 'los',
-            toHitPenalty: 1,
-            targetHex: { q: 5, r: 0 },
-          }),
-        ]),
+        session: buildSession([selectedEvent()]),
       });
     });
     rerender();
@@ -104,25 +83,13 @@ describe('elected spotters', () => {
   });
 
   it('removes pair on IndirectFireSpotterLost', () => {
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
-    );
     const { result, rerender } = renderHook(() => useElectedSpotters(), {
       wrapper,
     });
 
     act(() => {
       useGameplayStore.setState({
-        session: buildSession([
-          buildEvent(GameEventType.IndirectFireSpotterSelected, 0, {
-            attackerId: 'a1',
-            spotterId: 's1',
-            weaponId: 'lrm-15-1',
-            basis: 'los',
-            toHitPenalty: 1,
-            targetHex: { q: 5, r: 0 },
-          }),
-        ]),
+        session: buildSession([selectedEvent()]),
       });
     });
     rerender();
@@ -131,14 +98,7 @@ describe('elected spotters', () => {
     act(() => {
       useGameplayStore.setState({
         session: buildSession([
-          buildEvent(GameEventType.IndirectFireSpotterSelected, 0, {
-            attackerId: 'a1',
-            spotterId: 's1',
-            weaponId: 'lrm-15-1',
-            basis: 'los',
-            toHitPenalty: 1,
-            targetHex: { q: 5, r: 0 },
-          }),
+          selectedEvent(),
           buildEvent(GameEventType.IndirectFireSpotterLost, 1, {
             attackerId: 'a1',
             spotterId: 's1',
@@ -157,57 +117,22 @@ describe('elected spotters', () => {
   });
 
   it('clears electedSpotters on turn rollover', () => {
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
-    );
     const { result, rerender } = renderHook(() => useElectedSpotters(), {
       wrapper,
     });
 
     act(() => {
       useGameplayStore.setState({
-        session: buildSession(
-          [
-            buildEvent(
-              GameEventType.IndirectFireSpotterSelected,
-              0,
-              {
-                attackerId: 'a1',
-                spotterId: 's1',
-                weaponId: 'lrm-15-1',
-                basis: 'los',
-                toHitPenalty: 1,
-                targetHex: { q: 5, r: 0 },
-              },
-              1,
-            ),
-          ],
-          1,
-        ),
+        session: buildSession([selectedEvent()], 1),
       });
     });
     rerender();
     expect(result.current.length).toBe(1);
 
-    // Advance turn — list clears
     act(() => {
       useGameplayStore.setState({
         session: buildSession(
-          [
-            buildEvent(
-              GameEventType.IndirectFireSpotterSelected,
-              0,
-              {
-                attackerId: 'a1',
-                spotterId: 's1',
-                weaponId: 'lrm-15-1',
-                basis: 'los',
-                toHitPenalty: 1,
-                targetHex: { q: 5, r: 0 },
-              },
-              1,
-            ),
-          ],
+          [selectedEvent()],
           2, // turn advanced
         ),
       });
@@ -218,21 +143,11 @@ describe('elected spotters', () => {
   });
 
   it('is idempotent — same Selected event twice does not double-add', () => {
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
-    );
     const { result, rerender } = renderHook(() => useElectedSpotters(), {
       wrapper,
     });
 
-    const event = buildEvent(GameEventType.IndirectFireSpotterSelected, 0, {
-      attackerId: 'a1',
-      spotterId: 's1',
-      weaponId: 'lrm-15-1',
-      basis: 'los',
-      toHitPenalty: 1,
-      targetHex: { q: 5, r: 0 },
-    });
+    const event = selectedEvent();
 
     act(() => {
       useGameplayStore.setState({ session: buildSession([event]) });
@@ -261,9 +176,7 @@ describe('elected spotters after undo and session changes', () => {
   function mountShell(events: readonly IGameEvent[]) {
     useGameplayStore.setState({ session: buildSession(events) });
     return renderHook(() => useElectedSpotters(), {
-      wrapper: ({ children }: { children: React.ReactNode }) => (
-        <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
-      ),
+      wrapper,
     });
   }
 
@@ -356,9 +269,6 @@ describe('elected spotters after undo and session changes', () => {
   });
 
   it('badges no unit for an unseen spotter, and drops a pair it loses', () => {
-    const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <ElectedSpottersProvider>{children}</ElectedSpottersProvider>
-    );
     const { result, rerender } = renderHook(() => useElectedSpotters(), {
       wrapper,
     });

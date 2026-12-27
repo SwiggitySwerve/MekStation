@@ -9,7 +9,6 @@
  * @see docs/CAMPAIGN-HOUSE-RULES.md
  */
 
-import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -35,13 +34,10 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { resetNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { SeededD6Roller } from '@/simulation/core';
 import { recoverBattleDice } from '@/simulation/core/recoverBattleDice';
 import {
   GameEventType,
   GamePhase,
-  GameSide,
-  GameStatus,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
@@ -65,7 +61,15 @@ import {
   buildMatchHostBootstrapFromMeta,
 } from '../matchUnitBootstrap';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
+import {
+  createHostedTurnDriver,
+  ScriptedServerDice,
+  expectServerRolls,
+  playLaserAttack,
+  scrub,
+  unstamped,
+} from './hostedRecoveryTurn.test-helpers';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 jest.mock('../MatchSessionProjector', () => {
   const actual = jest.requireActual<typeof import('../MatchSessionProjector')>(
@@ -82,7 +86,6 @@ jest.mock('@/simulation/core/recoverBattleDice', () => {
 });
 
 const MATCH_ID = 'phase5-hosted-recovery';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const AT = '2026-12-14T00:00:00.000Z';
 const ATTACKER = 'player-1-atlas-as7-d';
 const TARGET = 'opponent-1-marauder-mad-3r';
@@ -93,29 +96,6 @@ const RECORDED: RecordedHouseRules = {
   sourceRevision: 4,
   values: { rangedPenaltyPerWound: 0, hullDownCover: 'stack' },
 };
-
-/**
- * The server-supplied dice callback: a fixed script indexed by draw.
- * Its values are chosen independently of any seed, so a roll that
- * matched the public seed's stream instead would show up as a diff.
- */
-const SCRIPT = [3, 5, 2, 6, 1, 4, 6, 2, 5, 3, 4, 1, 6, 3, 2, 5, 1, 3, 2, 4];
-
-class ScriptedServerDice {
-  draws = 0;
-  next = (): number => {
-    const index = this.draws;
-    this.draws += 1;
-    return SCRIPT[index % SCRIPT.length];
-  };
-  valuesFrom(start: number, count: number): number[] {
-    const saved = this.draws;
-    this.draws = start;
-    const out = Array.from({ length: count }, () => this.next());
-    this.draws = saved;
-    return out;
-  }
-}
 
 function hostedMeta(): IMatchMeta {
   return {
@@ -153,37 +133,8 @@ function hostedMeta(): IMatchMeta {
 /** Real seat owners: `host` holds the Player side, `guest` the Opponent. */
 const turns = createHostedTurnDriver(MATCH_ID);
 
-/** Deep copy minus what a wall clock or a random UUID writes. */
-function scrub<T>(value: T): unknown {
-  return JSON.parse(
-    JSON.stringify(value, (key, field: unknown) =>
-      key === 'timestamp' ||
-      (key === 'id' && typeof field === 'string' && UUID.test(field))
-        ? undefined
-        : field,
-    ),
-  ) as unknown;
-}
-
 function comparable(events: readonly IGameEvent[]): unknown[] {
   return scrub(events) as unknown[];
-}
-
-/**
- * The legacy live path stamps rolls and the intent id on the stored and
- * broadcast copies only; a recovered session is folded from those copies.
- * The in-memory comparison ignores exactly those two stamps; the stored
- * log is compared byte-for-byte separately.
- */
-function unstamped(events: readonly IGameEvent[]): unknown[] {
-  return events.map((event) => {
-    const {
-      rolls: _rolls,
-      intentId: _intentId,
-      ...payload
-    } = event.payload as unknown as Record<string, unknown>;
-    return scrub({ ...event, payload });
-  });
 }
 
 function runtimeContextOf(
@@ -290,18 +241,7 @@ describe('Phase 5 hosted recovery parity', () => {
     jest
       .spyOn(CryptoDiceRoller.prototype, 'd6')
       .mockImplementation(() => dice.next());
-    global.fetch = (async (input) => {
-      const url = new URL(String(input), 'http://localhost');
-      const body = readFileSync(
-        path.join(process.cwd(), 'public', decodeURIComponent(url.pathname)),
-        'utf8',
-      );
-      return {
-        ok: true,
-        status: 200,
-        json: async () => JSON.parse(body) as unknown,
-      } as Response;
-    }) as typeof fetch;
+    global.fetch = strictCatalogFetch();
   });
 
   afterEach(async () => {
@@ -349,34 +289,7 @@ describe('Phase 5 hosted recovery parity', () => {
     const drawsBefore = dice.draws;
     const head = host.getSessionForTests().events.length;
     const headSequence = host.getSessionForTests().events.at(-1)!.sequence;
-    // Two energy weapons: dice-bearing, but no ammo and no kill, so the
-    // match stays live for the recovery checks that follow it.
-    const weaponIds = (
-      host as unknown as { readonly session: InteractiveSession }
-    ).session
-      .getUnitWeapons(ATTACKER)
-      .filter((weapon) => /laser/i.test(weapon.name))
-      .slice(0, 2)
-      .map((weapon) => weapon.id);
-    expect(weaponIds).toHaveLength(2);
-    // The attacker shoots first; its seat orders the fire.
-    expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(ATTACKER);
-    await turns.submit(host, {
-      intentId: 'next-attack',
-      playerId: turns.seatOf(GameSide.Player),
-      intent: {
-        kind: 'Attack',
-        attackerId: ATTACKER,
-        targetId: TARGET,
-        weaponIds,
-      },
-    });
-    // The target holds its fire, and the phase close resolves the attack.
-    expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(TARGET);
-    await turns.finishPhase(host, 'next');
-    const session = host.getSessionForTests();
-    expect(session.currentState.phase).not.toBe(GamePhase.WeaponAttack);
-    expect(session.currentState.status).not.toBe(GameStatus.Completed);
+    const session = await playLaserAttack(turns, host, ATTACKER, TARGET);
     // The bound choices still drive the rules, not just the config record.
     expect(session.currentState.rangedRules).toEqual(RECORDED.values);
     return {
@@ -501,27 +414,6 @@ describe('Phase 5 hosted recovery parity', () => {
     expect(typeof config.seed).toBe('number');
   }
 
-  /** The rolls of the next action are the script's, not the public seed stream. */
-  function expectServerRolls(outcome: IOutcome): void {
-    const consumed = outcome.drawsAfter - outcome.drawsBefore;
-    expect(consumed).toBeGreaterThan(0);
-    const scripted = dice.valuesFrom(outcome.drawsBefore, consumed);
-    const publicStream = new SeededD6Roller(outcome.config.seed!);
-    const fromSeed = Array.from({ length: consumed }, () =>
-      publicStream.rollD6(),
-    );
-    expect(scripted).not.toEqual(fromSeed);
-    const stamped = (
-      outcome.nextStored as { payload?: { rolls?: unknown } }[]
-    ).flatMap((event) =>
-      Array.isArray(event.payload?.rolls)
-        ? (event.payload!.rolls as number[])
-        : [],
-    );
-    expect(stamped.length).toBeGreaterThan(0);
-    expect(scripted.slice(0, stamped.length)).toEqual(stamped);
-  }
-
   describe.each([
     ['legacy authority', false],
     ['journal authority', true],
@@ -545,13 +437,8 @@ describe('Phase 5 hosted recovery parity', () => {
       await playToWeaponAttack(live, 'p');
 
       const drawsAtCrash = dice.draws;
-      let reads: jest.SpyInstance | undefined;
-      const recovered = await coldRestart((fresh) => {
-        reads = jest.spyOn(fresh, 'getEvents');
-      });
-      expect(reads!.mock.calls.some(([, fromSeq]) => (fromSeq ?? 0) > 0)).toBe(
-        true,
-      );
+      const { host: recovered, readFrom } = await coldRestartReading();
+      expect(readFrom.some((fromSeq) => fromSeq > 0)).toBe(true);
       expect(dice.draws).toBe(drawsAtCrash);
       expectHostedSettings(recovered.getSessionForTests().config);
       expect(await crashPoint(recovered)).toEqual(
@@ -600,7 +487,7 @@ describe('Phase 5 hosted recovery parity', () => {
       const resumed = await nextAction(host);
       expectHostedSettings(resumed.config);
       expect(resumed).toEqual(expected);
-      expectServerRolls(resumed);
+      expectServerRolls(dice, resumed);
       await host.closeMatch();
     });
 
@@ -650,7 +537,7 @@ describe('Phase 5 hosted recovery parity', () => {
       expect(resumed).toEqual(
         afterMovementReload(baseline.next, journalAuthority),
       );
-      expectServerRolls(resumed);
+      expectServerRolls(dice, resumed);
 
       // Recurrence: the third boot reads the second boot's checkpoint plus
       // the events the recovered host appended, and plays on as before.
@@ -666,7 +553,7 @@ describe('Phase 5 hosted recovery parity', () => {
       const followed = await followUpAction(again.host);
       expectHostedSettings(followed.config);
       expect(followed).toEqual(baseline.followUp);
-      expectServerRolls(followed);
+      expectServerRolls(dice, followed);
     });
   });
 
@@ -739,7 +626,7 @@ describe('Phase 5 hosted recovery parity', () => {
     const { atCrash: _atCrash, ...expected } = baseline;
     const resumed = await nextAction(restarted.host);
     expect(resumed).toEqual(expected);
-    expectServerRolls(resumed);
+    expectServerRolls(dice, resumed);
     const next = await coldRestartReading();
     expect(next.offered).toContain(stored.length);
   });
@@ -813,7 +700,7 @@ describe('Phase 5 hosted recovery parity', () => {
     expect(rewound.nextEvents).toEqual(baseline.nextEvents);
     expect(rewound.allEvents).toEqual(baseline.allEvents);
     expect(rewound.nextStored).toEqual(baseline.nextStored);
-    expectServerRolls(rewound);
+    expectServerRolls(dice, rewound);
 
     // A restart after the rewind serves the same path and settings.
     const restarted = await coldRestart();

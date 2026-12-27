@@ -27,7 +27,6 @@ describe('BlkExportServiceCore.writers', () => {
     it('uses BLK-style "#" comment prefix (no trailing space, unlike MTF)', () => {
       const lines: string[] = [];
       writeLicenseHeader(lines);
-      // BLK comments have no space after `#` (per BlkExportServiceCore.writers.ts)
       expect(lines[0].startsWith('#MegaMek Data')).toBe(true);
     });
 

@@ -4,12 +4,10 @@ import React from 'react';
 import type { IBattleMiniature } from '@/components/gameplay/battleMiniatures/types';
 
 import { BattleMiniatureContext } from '@/components/gameplay/battleMiniatures/BattleMiniatureContext';
-import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { TabletopProjectionContext } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { tabletopLabelModelBounds } from '@/components/gameplay/tabletop/TabletopLabels.modelBounds';
 import { guidedBattleCatalog } from '@/pages-modules/gameplay/guidedBattleCatalog';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { DemoEffects } from '../DemoEffects';
 import { demoShotGeometry, type IPoint } from '../demoShotGeometry';
@@ -20,7 +18,7 @@ import {
   DEMO_TEAM_SIZES,
   type IDemoStep,
 } from '../types';
-import { testClock } from './demoBoard.fixture';
+import { testClock, projectionFor } from './demoBoard.fixture';
 import { ASSAULT_MERGED, MERGED, prints } from './demoFigure.fixture';
 
 // Contract (public SVG only):
@@ -47,11 +45,7 @@ function scenarioFor(
   rotation: Parameters<typeof createTabletopProjection>[2] = 0,
 ) {
   const scenario = createDemoScenario(size, guidedBattleCatalog());
-  const projection = createTabletopProjection(
-    generateHexesInRadius(scenario.radius),
-    new Map(scenario.terrain.map((row) => [coordToKey(row.coordinate), row])),
-    rotation,
-  );
+  const projection = projectionFor(scenario.radius, scenario.terrain, rotation);
   const volleys = scenario.steps
     .filter((s) => s.lock === 'shooting')
     .map((lock) => ({
@@ -196,9 +190,7 @@ describe.each(DEMO_TEAM_SIZES)('the %i-per-side volley summary', (size) => {
         expect([...keys].sort()).toEqual([...expected].sort());
         for (const review of reviews) {
           const { attackerId, targetId, weaponId } = review.shot!.payload;
-          const group = container.querySelector(
-            `[data-volley-shot][data-attacker-id="${attackerId}"][data-target-id="${targetId}"][data-weapon-id="${weaponId}"]`,
-          )!;
+          const group = volleyGroup(container, review);
           const { origin, end } = demoShotGeometry(
             review,
             projection,

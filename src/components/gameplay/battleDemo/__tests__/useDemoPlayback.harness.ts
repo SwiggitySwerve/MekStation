@@ -1,10 +1,12 @@
 /** Shared, deterministic frame driver and steps for battle-demo playback tests.
  */
-import { act } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 
 import { GamePhase } from '@/types/gameplay';
 
-import type { IDemoStep } from '../types';
+import type { IDemoPlayback, IDemoStep } from '../types';
+
+import { useDemoPlayback } from '../useDemoPlayback';
 
 export function demoStep(id: string, durationMs = 1000): IDemoStep {
   return {
@@ -25,12 +27,19 @@ export const THREE_STEPS: readonly IDemoStep[] = [
   demoStep('c', 1000),
 ];
 
+export function mount() {
+  return renderHook(() => useDemoPlayback(THREE_STEPS));
+}
+
+export function progressOf(playback: IDemoPlayback): number {
+  return playback.clock.getSnapshot();
+}
+
 export interface IFrameDriver {
   /** Run every queued frame callback once, `deltaMs` after the previous frame. */
   readonly frame: (deltaMs: number) => void;
   readonly frames: (count: number, deltaMs: number) => void;
   readonly pending: () => number;
-  readonly cancelled: () => number;
   /**
    * Take the queued callbacks out of the queue, as a browser does once a frame
    * is dispatched, so a later cancel cannot reach them. The returned function
@@ -43,7 +52,6 @@ export interface IFrameDriver {
 export function installFrameDriver(): IFrameDriver {
   let now = 1000;
   let nextId = 1;
-  let cancelledCount = 0;
   const queue = new Map<number, FrameRequestCallback>();
   const rafSpy = jest
     .spyOn(window, 'requestAnimationFrame')
@@ -55,7 +63,7 @@ export function installFrameDriver(): IFrameDriver {
   const cafSpy = jest
     .spyOn(window, 'cancelAnimationFrame')
     .mockImplementation((id: number) => {
-      if (queue.delete(id)) cancelledCount += 1;
+      queue.delete(id);
     });
 
   const frame = (deltaMs: number) => {
@@ -73,7 +81,6 @@ export function installFrameDriver(): IFrameDriver {
       for (let i = 0; i < count; i += 1) frame(deltaMs);
     },
     pending: () => queue.size,
-    cancelled: () => cancelledCount,
     hold: () => {
       const held = [...queue.values()];
       queue.clear();

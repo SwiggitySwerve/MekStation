@@ -2,9 +2,7 @@
 
 ## `legacySessionKeyedCampaign.json`
 
-A campaign saved by **main `3dcb06123`** (before the T1 launch manifest), used
-by `migrateSessionKeyedCombatStates.test.ts` and
-`stores/campaign/__tests__/campaignCombatStateMigration.test.ts`.
+A campaign saved by **main `3dcb06123`** (before the T1 launch manifest).
 
 How it was made (2026-11-18):
 

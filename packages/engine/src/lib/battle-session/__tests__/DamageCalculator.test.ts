@@ -1,43 +1,18 @@
-/**
- * Tests for Damage Calculator
- */
-
-import {
-  type IUnitGameState,
-  GameSide,
-  Facing,
-  MovementType,
-  LockState,
-} from '@/types/gameplay';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
+import { type IUnitGameState, GameSide, Facing } from '@/types/gameplay';
 
 import { calculateDamagePercent, assessUnitDamage } from '../DamageCalculator';
-
-// =============================================================================
-// Test Helpers
-// =============================================================================
 
 function createMockUnit(
   overrides: Partial<IUnitGameState> = {},
 ): IUnitGameState {
-  return {
+  return createTacticalMapUnitState({
     id: 'test-unit',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
     ...overrides,
-  };
+  });
 }
 
 const MOCK_MAX_ARMOR: Record<string, number> = {
@@ -61,10 +36,6 @@ const MOCK_MAX_STRUCTURE: Record<string, number> = {
   left_leg: 14,
   right_leg: 14,
 };
-
-// =============================================================================
-// Tests
-// =============================================================================
 
 describe('DamageCalculator', () => {
   describe('calculateDamagePercent', () => {

@@ -99,16 +99,10 @@ const submit = async () => {
   });
 };
 
-async function openWizard({
-  solo,
-  name = 'Solo Lance',
-}: {
-  solo: boolean;
-  name?: string;
-}): Promise<void> {
+async function openWizard({ solo }: { solo: boolean }): Promise<void> {
   render(<CreateCampaignPage />);
   fireEvent.change(screen.getByTestId('campaign-name-input'), {
-    target: { value: name },
+    target: { value: 'Solo Lance' },
   });
   fireEvent.change(screen.getByTestId('campaign-description-input'), {
     target: { value: 'Raid on the depot' },

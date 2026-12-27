@@ -1,8 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { CapitalArc } from '@/types/unit/CapitalShipInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
-import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
+import {
+  contractUnitToBVUnit,
+  type IContractBVSource,
+} from '@/utils/construction/contractBVUnitAdapter';
 
 import { resolveLargeAerospaceMountBV } from '../aerospaceBV';
 import {
@@ -14,21 +20,17 @@ import catalogTraces from './fixtures/capitalCatalogTraces.json';
 describe('capital offense and complete scope (MegaMek 48fcb2f64)', () => {
   it.each(catalogTraces)(
     'catalog capital trace: $path',
-    ({ unit, expected }) => {
-      const byArc: Record<string, number> = Object.fromEntries(
-        Object.entries(unit.armor.byArc).map(([arc, points]) => {
-          if (typeof points !== 'number')
-            throw new Error('Invalid trace armor');
-          return [arc, points];
-        }),
-      );
+    ({ catalog, expected }) => {
+      const unit = JSON.parse(
+        readFileSync(join('public/data/units/capital', catalog), 'utf8'),
+      ) as IContractBVSource;
       const result = calculateBattleValueForUnit(
-        contractUnitToBVUnit({ ...unit, armor: { ...unit.armor, byArc } }),
+        // The pinned traces were calculated without a year.
+        contractUnitToBVUnit({ ...unit, year: undefined }),
       );
       if (result?.kind !== 'capital-ship' && result?.kind !== 'dropship')
         throw new Error('Expected large aerospace dispatch');
       expect(result.breakdown.unresolvedMounts).toEqual([]);
-      expect(result.breakdown.calculationScope).toBe('complete');
       if (result.breakdown.calculationScope !== 'complete')
         throw new Error('Expected complete capital catalog valuation');
       expect(result.breakdown.defensive).toBeCloseTo(expected.defensive, 8);
@@ -169,17 +171,15 @@ describe('capital offense and complete scope (MegaMek 48fcb2f64)', () => {
       };
       const unit = contractUnitToBVUnit(source);
       const result = calculateBattleValueForUnit(unit);
-      expect(result?.kind).toBe('capital-ship');
-      expect(result?.breakdown).toMatchObject({
-        calculationScope: 'complete',
-        speedFactor,
-        pilotMultiplier: 1,
-      });
       if (
         result?.kind !== 'capital-ship' ||
         result.breakdown.calculationScope !== 'complete'
       )
         throw new Error('Expected complete capital BV');
+      expect(result.breakdown).toMatchObject({
+        speedFactor,
+        pilotMultiplier: 1,
+      });
       expect(result.breakdown.final).toBe(
         Math.round(result.breakdown.defensive + 46 * speedFactor),
       );

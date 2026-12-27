@@ -14,13 +14,7 @@ import {
 } from '../EquipmentNameResolverMappings';
 
 jest.mock('@/services/equipment/EquipmentLoaderService', () => ({
-  getEquipmentLoader: jest.fn(() => ({
-    getIsLoaded: jest.fn().mockReturnValue(false),
-    getAllWeapons: jest.fn().mockReturnValue([]),
-    getAllAmmunition: jest.fn().mockReturnValue([]),
-    getAllElectronics: jest.fn().mockReturnValue([]),
-    getAllMiscEquipment: jest.fn().mockReturnValue([]),
-  })),
+  getEquipmentLoader: jest.fn(),
 }));
 
 describe('equipment name normalization retains the existing tech prefix', () => {

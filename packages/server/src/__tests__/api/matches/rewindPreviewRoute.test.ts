@@ -17,40 +17,24 @@
  */
 
 import type Database from 'better-sqlite3';
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { createMocks } from 'node-mocks-http';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 
 import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
+import type { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
-import type { IVaultIdentity } from '@/types/vault';
 
-import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
-import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
-import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
-import {
-  _resetDefaultMatchStore,
-  _setDefaultMatchStoreForTests,
-} from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
-import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import previewHandler from '@/pages/api/matches/[id]/rewind-preview';
+
+import { type IHolder, mintHolder } from '../holders.test-helpers';
+import { activeMatchMeta } from '../matchFixtures.test-helpers';
 import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
-import {
-  GameEventType,
-  GamePhase,
-} from '@/types/gameplay/GameSessionInterfaces';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+  callRewindRoute,
+  closeRewindRoom,
+  HEAD_REVISION,
+  openRewindRoom,
+  rewindBody,
+  seedRewindMatch,
+} from './rewindRoute.test-helpers';
 
 /**
  * Every viewer the probe was asked about. The probe is built INSIDE the
@@ -87,42 +71,6 @@ const MATCH_ID = 'match-rewind-route';
 const FOGGED_MATCH_ID = 'match-rewind-fogged';
 const CLEAR_MATCH_ID = 'match-rewind-clear';
 const AT = '2026-09-02T00:00:00.000Z';
-const HEAD_REVISION = 4;
-
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-async function mintHolder(name: string): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: `identity-${name}`,
-    displayName: name,
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: '2026-08-23T00:00:00.000Z',
-  };
-  const token = await issuePlayerToken(identity);
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
-
-function gameEvent(sequence: number, matchId = MATCH_ID): IGameEvent {
-  return {
-    id: `event-${sequence}`,
-    gameId: matchId,
-    sequence,
-    timestamp: AT,
-    type: GameEventType.PhaseChanged,
-    turn: 1,
-    phase: GamePhase.Movement,
-    payload: {
-      fromPhase: GamePhase.Initiative,
-      toPhase: GamePhase.Movement,
-    },
-  } as unknown as IGameEvent;
-}
 
 describe('POST /api/matches/[id]/rewind-preview', () => {
   let dir: string;
@@ -132,135 +80,45 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
   let guest: IHolder;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'rewind-route-'));
-    resetSQLiteService();
-    const service = getSQLiteService({ path: path.join(dir, 'route.db') });
-    service.initialize();
-    db = service.getDatabase();
-    host = await mintHolder('host');
-    guest = await mintHolder('guest');
-
     mockProbeCalls.length = 0;
-    store = new DurableMatchStore({ path: ':memory:' });
-    _setDefaultMatchStoreForTests(store);
-    _setCombatJournalAuthorityModeForTests('enabled');
+    ({ dir, db, store, host, guest } = await openRewindRoom('rewind-route-'));
     await seedMatch(MATCH_ID);
   });
 
   /**
    * One complete match: durable meta and four real events, in three orders
-   * so revisions 1 and 2 are both rewind targets, committed at
-   * combat journal mode `enabled`, so the S1 mirror writes the journal
-   * history, head and genesis branch the preview reads (U21).
+   * so revisions 1 and 2 are both rewind targets.
    */
   async function seedMatch(
     matchId: string,
     config: Partial<IMatchMeta['config']> = {},
   ): Promise<void> {
-    await store.createMatch(
-      activeMeta({
-        matchId,
-        config: { mapRadius: 4, turnLimit: 5, ...config },
-      }),
+    const meta = activeMatchMeta(matchId, host, guest, AT, 'Guest');
+    await seedRewindMatch(
+      { db, store, host },
+      { ...meta, config: { ...meta.config, ...config } },
+      [[0], [1], [2, 3]],
+      `seed-${matchId}`,
     );
-    for (const sequences of [[0], [1], [2, 3]]) {
-      const committed = await store.appendCommandBatch(matchId, {
-        commandId: `seed-${matchId}-${sequences[0]}`,
-        actorId: host.playerId,
-        expectedRevision: sequences[0],
-        events: sequences.map((sequence) => gameEvent(sequence, matchId)),
-      });
-      expect(committed.kind).toBe('committed');
-    }
-    expect(liveHead(matchId)).toMatchObject({
-      branchId: MATCH_BASELINE_BRANCH_ID,
-      revision: HEAD_REVISION,
-    });
   }
 
-  afterEach(async () => {
-    // Restored first so no later suite inherits the mode.
-    _setCombatJournalAuthorityModeForTests(null);
-    store.close();
-    _resetDefaultMatchStore();
-    resetSQLiteService();
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  });
-
-  function activeMeta(overrides: Partial<IMatchMeta> = {}): IMatchMeta {
-    const seats = defaultSeats('1v1').map((seat) => {
-      if (seat.slotId === 'alpha-1') {
-        return {
-          ...seat,
-          occupant: { playerId: host.playerId, displayName: 'Host' },
-          ready: true,
-        };
-      }
-      if (seat.slotId === 'bravo-1') {
-        return {
-          ...seat,
-          occupant: { playerId: guest.playerId, displayName: 'Guest' },
-          ready: true,
-        };
-      }
-      return seat;
-    });
-    return {
-      matchId: MATCH_ID,
-      hostPlayerId: host.playerId,
-      playerIds: [host.playerId, guest.playerId],
-      sideAssignments: [
-        { playerId: host.playerId, side: 'player' },
-        { playerId: guest.playerId, side: 'opponent' },
-      ],
-      status: 'active',
-      createdAt: AT,
-      updatedAt: AT,
-      config: { mapRadius: 4, turnLimit: 5 },
-      layout: '1v1',
-      seats,
-      ...overrides,
-    };
-  }
-
-  /** The match's journal head, read the way GET /head reads it. */
-  function liveHead(matchId = MATCH_ID) {
-    return readEffectiveStreamHead(db, new SQLiteEventHistoryBranchStore(db), {
-      streamType: 'match',
-      streamId: matchId,
-    });
-  }
+  afterEach(() => closeRewindRoom(store, dir));
 
   function body(overrides: Record<string, unknown> = {}) {
-    return {
-      targetRevision: 2,
-      expectedBranchId: MATCH_BASELINE_BRANCH_ID,
-      expectedRevision: HEAD_REVISION,
-      expectedDigest: liveHead().digest,
-      expectedGeneration: 1,
-      ...overrides,
-    };
+    return rewindBody(db, MATCH_ID, overrides);
   }
 
-  async function call(options: {
+  function call(options: {
     readonly bearer?: string;
     readonly body?: unknown;
     readonly method?: 'POST' | 'GET';
     readonly id?: string;
   }) {
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-      method: options.method ?? 'POST',
-      query: { id: options.id ?? MATCH_ID },
+    return callRewindRoute(previewHandler, {
+      ...options,
+      id: options.id ?? MATCH_ID,
       body: options.body ?? body(),
-      ...(options.bearer !== undefined
-        ? { headers: { authorization: `Bearer ${options.bearer}` } }
-        : {}),
     });
-    await previewHandler(req, res);
-    return {
-      status: res._getStatusCode(),
-      json: res._getJSONData() as Record<string, unknown>,
-    };
   }
 
   it('answers 500, not 404, when the match cannot be read', async () => {
@@ -382,10 +240,8 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
     expect(status).toBe(409);
     expect(json.kind).toBe('refused');
     expect(json.reason).toBe('fog-preview-unsupported');
-    // Nothing was derived. Fog makes the projection depend on engine
-    // state this route does not hold, so answering at all would show the
-    // GM a blast radius computed against the wrong fog - worse than
-    // showing none.
+    // Refused before any projection: this host holds a side, and the
+    // preview names what the sides hide from each other.
     expect(mockProbeCalls).toEqual([]);
   });
 
@@ -462,6 +318,17 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
     });
   }
 
+  /** The one stored draft; fails unless there is exactly one. */
+  function onlyGmDraft(): IStoredRewindPreviewDraft {
+    const drafts = loadGmDrafts();
+    expect(drafts).toHaveLength(1);
+    const draft = drafts[0];
+    if (draft === undefined) {
+      throw new Error('expected one gm-draft private_record row');
+    }
+    return draft;
+  }
+
   it('records exactly one private preview whose actor is the token principal', async () => {
     const { status } = await call({
       bearer: host.wire,
@@ -469,12 +336,7 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
     });
 
     expect(status).toBe(200);
-    const drafts = loadGmDrafts();
-    expect(drafts).toHaveLength(1);
-    const draft = drafts[0];
-    if (draft === undefined) {
-      throw new Error('expected one gm-draft private_record row');
-    }
+    const draft = onlyGmDraft();
     expect(draft.actorId).toBe(host.playerId);
     expect(draft.preview.actorId).toBe(host.playerId);
     expect(draft.preview.targetRevision).toBe(2);
@@ -507,12 +369,7 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
 
     expect(status).toBe(200);
     expect(json.kind).toBe('preview');
-    const drafts = loadGmDrafts();
-    expect(drafts).toHaveLength(1);
-    const draft = drafts[0];
-    if (draft === undefined) {
-      throw new Error('expected one gm-draft private_record row');
-    }
+    const draft = onlyGmDraft();
     // The handle, and nothing else, is new: the GM now has something to
     // name on the private read route. The body still carries no payload,
     // no summary and no record kind.

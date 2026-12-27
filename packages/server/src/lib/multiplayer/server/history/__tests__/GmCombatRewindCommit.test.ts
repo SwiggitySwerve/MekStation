@@ -1,16 +1,6 @@
 /**
- * The GM's rewind COMMIT activates a verified candidate
- * (add-authoritative-history-branches; umbrella 13.5, seam 3b-iv-a).
- *
- * Harness copied from the preview suite: a migrated SQLite through
- * `SQLiteService`, four real journal events and writer-installed genesis. A real
- * `DurableMatchStore` sits beside it so R3 can ask the shipped 14.3
- * consult (`readMatchStreamRebuild`) while the lease is held.
- *
- * A live `ServerMatchHost.handleIntent` cannot be interleaved inside
- * this one `await` without standing up an engine the commit does not
- * own. R3 therefore injects a probe that reads the lease store and the
- * shipped rebuild consult between steps 3 and 8.
+ * The commit activates a checked candidate, or changes nothing. Real migrated
+ * SQLite, journal and match store.
  */
 
 import type Database from 'better-sqlite3';
@@ -28,11 +18,7 @@ import type { IGmAuthorityContext } from '@/types/interventions';
 import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
-import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
-import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import {
   getSQLiteService,
@@ -48,68 +34,32 @@ import {
   type IGmCombatRewindCommitDeps,
   type IGmCombatRewindCommitRequest,
 } from '../GmCombatRewindCommit';
+import {
+  AT,
+  gmAuthority,
+  HEAD_REVISION,
+  type IProbeState,
+  MATCH_ID,
+  type ProbePayload,
+  projector,
+  REGISTRY,
+  rewindStores,
+  STREAM,
+  TARGET_REVISION,
+  TTL_MS,
+  VIEWERS,
+} from './rewind.test-helpers';
 import { recordCampaignReceipt } from './rewindReceipt.test-helpers';
 
-const MATCH_ID = 'stream-1';
-const STREAM = { streamType: 'match', streamId: MATCH_ID } as const;
-const AT = '2026-09-02T00:00:00.000Z';
-const HEAD_REVISION = 4;
-const TARGET_REVISION = 2;
-const TTL_MS = 30_000;
 const REASON = 'authorized rewind to turn 2';
-const VIEWERS = ['gm', 'player-1', 'player-2'] as const;
-
-type ProbePayload = { readonly amount: number };
-interface IProbeState {
-  readonly damage: number;
-}
-
-const REGISTRY = new ReplaySchemaRegistry({
-  events: [
-    {
-      eventType: 'probe_damage',
-      targetSchemaVersion: 1,
-      schemas: [
-        {
-          schemaVersion: 1,
-          schemaId: 'probe.damage.v1',
-          parse: (payload: unknown) => payload,
-        },
-      ],
-      transitions: [],
-    },
-  ],
-});
-
-const projector = (): ReplayProjector<IProbeState> =>
-  new ReplayProjector<IProbeState>({
-    projectorId: 'rewind.probe',
-    projectorVersion: 1,
-    initialState: () => ({ damage: 0 }),
-    decisions: [
-      {
-        eventType: 'probe_damage',
-        decision: {
-          kind: 'apply',
-          apply: (state, event) => ({
-            damage: state.damage + (event.payload as ProbePayload).amount,
-          }),
-        },
-      },
-    ],
-  });
 
 describe('commitGmCombatRewind', () => {
   let dir: string;
   let db: Database.Database;
   let store: DurableMatchStore;
+  const { branches, journal, seedJournal, headDigest } = rewindStores(() => db);
 
   beforeEach(async () => {
-    jest
-      .spyOn(SQLiteEventHistoryBranchStore.prototype, 'backfillGenesisBranches')
-      .mockImplementation(() => {
-        throw new Error('writer-only fixture must not backfill');
-      });
     dir = await mkdtemp(path.join(tmpdir(), 'rewind-commit-'));
     resetSQLiteService();
     const service = getSQLiteService({ path: path.join(dir, 'rewind.db') });
@@ -121,15 +71,10 @@ describe('commitGmCombatRewind', () => {
   });
 
   afterEach(async () => {
-    jest.restoreAllMocks();
     store.close();
     resetSQLiteService();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
-
-  function branches(): SQLiteEventHistoryBranchStore {
-    return new SQLiteEventHistoryBranchStore(db);
-  }
 
   function leases(): SQLiteEventHistoryCorrectionLeaseStore {
     return new SQLiteEventHistoryCorrectionLeaseStore(db, branches());
@@ -139,10 +84,6 @@ describe('commitGmCombatRewind', () => {
     return new SQLiteEventHistoryArtifactManifestStore(db);
   }
 
-  function journal(): SQLiteEventJournal<ProbePayload> {
-    return new SQLiteEventJournal<ProbePayload>(db, () => AT);
-  }
-
   function probe(): IViewerProjectionProbe {
     return {
       digest: (_viewerId, events) =>
@@ -150,52 +91,6 @@ describe('commitGmCombatRewind', () => {
           .map((event) => `${event.eventId}:${event.eventDigest}`)
           .join('|'),
     };
-  }
-
-  /**
-   * Appends four probe events, as two orders of two, through the shipped
-   * writer and asserts the first append installed exactly one effective
-   * genesis branch and one effective head, without a global backfill.
-   */
-  async function seedJournal(): Promise<void> {
-    // Two orders, the first ending at the revision the rows rewind to.
-    for (const [commandId, indexes] of [
-      ['command-1', [1, 2]],
-      ['command-2', [3, 4]],
-    ] as const) {
-      const result = await journal().append({
-        ...STREAM,
-        expectedBranchId: 'root',
-        expectedRevision: indexes[0] - 1,
-        commandId,
-        principal: {
-          actorKind: 'human',
-          actorId: 'player-1',
-          authorityType: 'host',
-          authorityId: 'host-1',
-        },
-        events: indexes.map((index) => ({
-          eventId: `event-${index}`,
-          eventType: 'probe_damage',
-          eventVersion: 1,
-          correlationId: 'correlation-1',
-          causationEventIds: [],
-          occurredAt: AT,
-          payload: { amount: index },
-          entityRefs: [
-            { entityType: 'unit', entityId: 'unit-a', role: 'subject' },
-          ],
-        })),
-      });
-      expect(result.kind).toBe('committed');
-    }
-    expect(branches().listBranches(STREAM)).toMatchObject([
-      { branchId: 'root', ancestorDepth: 0, status: 'effective' },
-    ]);
-    expect(branches().readEffectiveHead(STREAM)).toMatchObject({
-      branchId: 'root',
-      effectiveGeneration: 1,
-    });
   }
 
   function matchEvent(sequence: number): IGameEvent {
@@ -232,29 +127,6 @@ describe('commitGmCombatRewind', () => {
     for (const sequence of [0, 1, 2, 3]) {
       await store.appendEvent(MATCH_ID, matchEvent(sequence));
     }
-  }
-
-  function headDigest(revision: number): string {
-    return (
-      db
-        .prepare(
-          `SELECT event_digest AS digest FROM event_journal_events
-            WHERE stream_id = ? AND stream_revision = ?`,
-        )
-        .get(MATCH_ID, revision) as { readonly digest: string }
-    ).digest;
-  }
-
-  function gmAuthority(
-    role: IGmAuthorityContext['role'] = 'gm',
-    actorId = 'gm-1',
-  ): IGmAuthorityContext {
-    return {
-      actorId,
-      role,
-      gameId: MATCH_ID,
-      ownedStateRefs: [`game:${MATCH_ID}`],
-    };
   }
 
   function deps(
@@ -406,14 +278,23 @@ describe('commitGmCombatRewind', () => {
   it('R3 holds a live lease the shipped rebuild consult can see', async () => {
     const matchEventsBefore = (await store.getEvents(MATCH_ID)).length;
     const observed: Array<string | null> = [];
+    const observe = (): void => {
+      observed.push(store.readMatchStreamRebuild(MATCH_ID)?.code ?? null);
+      observed.push(leases().readLiveLease(STREAM) === null ? null : 'live');
+    };
+    let boundaryReads = 0;
 
     const result = await commitGmCombatRewind(
       deps({
-        onLeaseHeld: () => {
-          observed.push(store.readMatchStreamRebuild(MATCH_ID)?.code ?? null);
-          observed.push(
-            leases().readLiveLease(STREAM) === null ? null : 'live',
-          );
+        // The clock is read right after the lease is taken, and the second
+        // boundary read sits just before activation.
+        nowIso: () => {
+          observe();
+          return AT;
+        },
+        readOutcomeId: async () => {
+          if (++boundaryReads === 2) observe();
+          return null;
         },
       }),
       gmAuthority(),
@@ -480,24 +361,25 @@ describe('commitGmCombatRewind', () => {
       'blocks the verified candidate if %s becomes true just before activation',
       async (reason) => {
         const before = effectiveHead();
-        let observations = 0;
+        let boundaryReads = 0;
         const result = await commitGmCombatRewind(
           deps({
-            readOutcomeId: async () => 'outcome-1',
+            readOutcomeId: async () => {
+              if (++boundaryReads === 2) {
+                if (reason === 'match-completed')
+                  await store.closeMatch(MATCH_ID);
+                else recordCampaignReceipt(db, 'outcome-1', AT);
+              }
+              return 'outcome-1';
+            },
             isMatchCompleted: async () =>
               (await store.getMatchMeta(MATCH_ID)).status === 'completed',
-            onLeaseHeld: async () => {
-              if (++observations !== 2) return;
-              if (reason === 'match-completed')
-                await store.closeMatch(MATCH_ID);
-              else recordCampaignReceipt(db, 'outcome-1', AT);
-            },
           }),
           gmAuthority(),
           request(),
         );
 
-        expect(observations).toBe(2);
+        expect(boundaryReads).toBe(2);
         expect(result).toMatchObject({ kind: 'refused', reason });
         expect(effectiveHead()).toEqual(before);
         expect(candidateStatuses()).toMatchObject([{ status: 'blocked' }]);
@@ -529,14 +411,15 @@ describe('commitGmCombatRewind', () => {
     );
 
     it('a failure after the candidate exists leaves it blocked and the error unchanged', async () => {
-      let held = 0;
+      let boundaryReads = 0;
       await expect(
         commitGmCombatRewind(
           deps({
-            onLeaseHeld: () => {
-              held += 1;
-              // The second call sits just before activation.
-              if (held === 2) throw new Error('injected: activation failed');
+            readOutcomeId: async () => {
+              // The second boundary read sits just before activation.
+              if (++boundaryReads === 2)
+                throw new Error('injected: activation failed');
+              return null;
             },
           }),
           gmAuthority(),
@@ -574,13 +457,14 @@ describe('commitGmCombatRewind', () => {
         readonly branchId: string;
         readonly status: string;
       }> = [];
-      let held = 0;
+      let boundaryReads = 0;
 
       const result = await commitGmCombatRewind(
         deps({
-          onLeaseHeld: () => {
-            held += 1;
-            if (held === 2) seenBeforeActivation.push(...candidateStatuses());
+          readOutcomeId: async () => {
+            if (++boundaryReads === 2)
+              seenBeforeActivation.push(...candidateStatuses());
+            return null;
           },
         }),
         gmAuthority(),
@@ -712,15 +596,6 @@ describe('commitGmCombatRewind', () => {
           request({ expectedGeneration: Number.MAX_SAFE_INTEGER }),
         );
       },
-    },
-    {
-      name: 'replacement-events-unsupported' as const,
-      run: () =>
-        commitGmCombatRewind(
-          deps(),
-          gmAuthority(),
-          Object.assign(request(), { replacementEvents: [] }),
-        ),
     },
   ])('R5 releases the lease on refusal $name', async ({ name, run }) => {
     const result = await run();

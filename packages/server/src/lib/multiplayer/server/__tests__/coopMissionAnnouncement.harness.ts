@@ -97,9 +97,6 @@ export async function openAnnouncementFixture(
       events: events.length,
       receipts: receipts.length,
     };
-    process.stdout.write(
-      JSON.stringify({ ...result, journal: events, commandId }) + '\n',
-    );
     return result;
   }
   async function create(request = fixture.request) {
@@ -115,7 +112,6 @@ export async function openAnnouncementFixture(
     close: async (): Promise<void> => {
       sockets.splice(0).forEach((socket) => socket.close());
       await fixture.close();
-      process.stdout.write(`P1B2 cleanup removed ${fixture.root}\n`);
     },
   };
 }

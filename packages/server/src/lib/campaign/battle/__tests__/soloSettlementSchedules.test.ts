@@ -38,10 +38,10 @@ import {
   soloOperationDesk,
 } from '../soloOperations';
 import { applySoloBattle } from '../soloSettlement';
-import { restart, withSoloDatabase } from './soloFixture';
+import { restart, sameInstant, withSoloDatabase } from './soloFixture';
 import {
   freshAccess,
-  operationSettings,
+  deskRequest,
   twoUnitCompany,
 } from './soloOperationsFixture';
 
@@ -172,13 +172,7 @@ async function completedOperation(mode: SoloMode): Promise<IScenario> {
   const access = freshAccess();
   enrollSoloWorkspace(access, twoUnitCompany(), mode);
   const desk = soloOperationDesk(access);
-  const review = prepareSoloOperation(access, {
-    ...operationSettings,
-    commandId: 'review',
-    expected: desk.head,
-    forceId: desk.forces[0].id,
-    offerId: desk.offers[0].id,
-  });
+  const review = prepareSoloOperation(access, deskRequest(desk, 'review'));
   const { session } = await launchSoloOperation(access, review);
   commitSoloAction(access, session.id, session.events.length, {
     kind: 'Concede',
@@ -337,25 +331,7 @@ it.each(['snapshot', 'journal'] as const)(
     const scenario = await completedOperation(mode);
     const { access, matchId, unsettled } = scenario;
     // Settlement stamps the clock. One instant makes every replay byte-equal.
-    jest.useFakeTimers({
-      now: Date.now(),
-      doNotFake: [
-        'hrtime',
-        'nextTick',
-        'performance',
-        'queueMicrotask',
-        'requestAnimationFrame',
-        'cancelAnimationFrame',
-        'requestIdleCallback',
-        'cancelIdleCallback',
-        'setImmediate',
-        'clearImmediate',
-        'setInterval',
-        'clearInterval',
-        'setTimeout',
-        'clearTimeout',
-      ],
-    });
+    sameInstant();
     const writes = MODE_WRITES[mode];
     const actions: Action[] = [
       { kind: 'deliver' },

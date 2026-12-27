@@ -1,6 +1,5 @@
 /**
- * A published spheroid in battle: which guns the session, the forecast and the
- * computer let it fire, and a battle between two of them stored and rebuilt.
+ * Which guns the session, the forecast and the computer let a spheroid fire.
  */
 import { intentWeaponGeometry } from '@/lib/battle-session/planning/attackIntent.derive';
 import { GameEventType, GameSide } from '@/types/gameplay';

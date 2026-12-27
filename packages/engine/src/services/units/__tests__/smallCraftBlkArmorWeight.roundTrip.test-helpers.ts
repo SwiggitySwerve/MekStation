@@ -1,5 +1,4 @@
 import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { PINNED_BLKS } from '@/services/units/unitLoaderService/__tests__/aerospaceNumericRoundTrip.fixtures';
 import { type AerospaceDefinition } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
@@ -7,8 +6,8 @@ import { isDefinitionForFamily } from '@/services/units/unitLoaderService/defini
 import { UnitContract } from '@/types/contracts';
 
 import legalityFixtures from '../handlers/__tests__/fixtures/source-load-legality.json';
+export { parseBlkOrThrow } from './parseBlk.test-helpers';
 
-export const parser = new BlkParserService();
 export const blkExporter = getBlkExportService();
 
 export const RAW_DRAGONSTAR = PINNED_BLKS.dragonstar3060.content;
@@ -109,12 +108,4 @@ export async function importPortableAerospace(
     );
   }
   return stripTransientFields(imported.data.definition);
-}
-
-export function parseBlkOrThrow(blk: string) {
-  const parsed = parser.parse(blk);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
 }

@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
@@ -9,15 +6,12 @@ import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/plac
 
 import { resolveEquipmentId } from '../equipmentResolution';
 import { UnitLoaderService } from '../unitLoader';
+import { mechJson } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -25,15 +19,7 @@ beforeAll(async () => {
 });
 
 const load = (path: string) =>
-  new UnitLoaderService().mapToUnitState(
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/units/battlemechs', `${path}.json`),
-        'utf8',
-      ),
-    ),
-    true,
-  );
+  new UnitLoaderService().mapToUnitState(mechJson(path), true);
 
 // FU-101 (blocked-classes.json), class B: the converter's list id and the MTF
 // crit token of one mount reached different records, so the mount never took

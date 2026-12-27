@@ -41,8 +41,6 @@ import {
   type ITransferDamagePayload,
   type IUnitDestroyedPayload,
   type IUnitGameState,
-  LockState,
-  MovementType,
 } from '@/types/gameplay';
 
 import type { IWeapon } from '../ai/types';
@@ -52,7 +50,7 @@ import { BotPlayer } from '../ai/BotPlayer';
 import { SeededRandom } from '../core/SeededRandom';
 import { InvariantRunner } from '../invariants/InvariantRunner';
 import { runAttackPhase } from '../runner/phases/weaponAttack';
-import { DEFAULT_COMPONENT_DAMAGE } from '../runner/SimulationRunnerConstants';
+import { createAtlasUnit } from './atlasUnitState.test-helpers';
 
 function createAC20(): IWeapon {
   return {
@@ -149,54 +147,13 @@ function createUnit(
   position: { q: number; r: number },
   overrides: Partial<IUnitGameState> = {},
 ): IUnitGameState {
-  return {
+  return createAtlasUnit({
     id,
     side,
     position,
     facing: side === GameSide.Player ? Facing.South : Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 47,
-      center_torso_rear: 14,
-      left_torso: 32,
-      left_torso_rear: 10,
-      right_torso: 32,
-      right_torso_rear: 10,
-      left_arm: 34,
-      right_arm: 34,
-      left_leg: 41,
-      right_leg: 41,
-    },
-    structure: {
-      head: 3,
-      center_torso: 31,
-      left_torso: 21,
-      right_torso: 21,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    componentDamage: DEFAULT_COMPONENT_DAMAGE,
-    prone: false,
-    shutdown: false,
-    pendingPSRs: [],
-    damageThisPhase: 0,
-    weaponsFiredThisTurn: [],
-    gunnery: 4,
-    piloting: 5,
     ...overrides,
-  };
+  });
 }
 
 interface IScenario {
@@ -293,24 +250,28 @@ function runAttack(scenario: IScenario, seed: number): IGameEvent[] {
   return events;
 }
 
+/** The first seeded attack, from seed 1 up, whose events hold every type. */
+function firstRunWith(
+  types: readonly GameEventType[],
+  maxSeed: number,
+): IGameEvent[] | undefined {
+  for (let seed = 1; seed <= maxSeed; seed++) {
+    const events = runAttack(buildAmmoCookoffScenario(), seed);
+    if (types.every((type) => events.some((e) => e.type === type))) {
+      return events;
+    }
+  }
+  return undefined;
+}
+
 describe('Scenario: AC/20 ammo cook-off (Phase 4 task 4.7)', () => {
   it('AmmoExplosion fires after ComponentDestroyed when crit lands on loaded RT ammo bin', () => {
     // Sweep seeds — when RT receives a crit (with the ammo-only
     // manifest the slot-selection roll always picks ammo), AmmoExplosion
     // MUST follow ComponentDestroyed.
-    let foundExplosion = false;
-    let observedEvents: IGameEvent[] = [];
-    for (let seed = 1; seed <= 200; seed++) {
-      const scenario = buildAmmoCookoffScenario();
-      const events = runAttack(scenario, seed);
-      const expl = events.find((e) => e.type === GameEventType.AmmoExplosion);
-      if (expl) {
-        foundExplosion = true;
-        observedEvents = events;
-        break;
-      }
-    }
-    expect(foundExplosion).toBe(true);
+    const observedEvents =
+      firstRunWith([GameEventType.AmmoExplosion], 200) ?? [];
+    expect(observedEvents).not.toHaveLength(0);
 
     // 1. ComponentDestroyed { component: 'ammo' } MUST precede AmmoExplosion.
     const componentDestroyedIdx = observedEvents.findIndex(
@@ -345,19 +306,8 @@ describe('Scenario: AC/20 ammo cook-off (Phase 4 task 4.7)', () => {
     // With armor STRIPPED on the target (test fixture), RT has 0
     // armor + 21 structure = 21; overflow = 79 → CT zero armor + 31
     // structure = 31 → CT destroyed → UnitDestroyed cascade.
-    let foundExplosion = false;
-    let observedEvents: IGameEvent[] = [];
-    for (let seed = 1; seed <= 200; seed++) {
-      const scenario = buildAmmoCookoffScenario();
-      const events = runAttack(scenario, seed);
-      const expl = events.find((e) => e.type === GameEventType.AmmoExplosion);
-      if (expl) {
-        foundExplosion = true;
-        observedEvents = events;
-        break;
-      }
-    }
-    if (!foundExplosion) {
+    const observedEvents = firstRunWith([GameEventType.AmmoExplosion], 200);
+    if (!observedEvents) {
       // Vacuous-pass fallback — if 200 seeds did not produce a hit
       // landing on RT, the structural assertion holds trivially.
       // Test hardness is bounded by the seed sweep ceiling.
@@ -391,20 +341,11 @@ describe('Scenario: AC/20 ammo cook-off (Phase 4 task 4.7)', () => {
   });
 
   it('UnitDestroyed cause is "ammo_explosion" when cookoff destroys the unit', () => {
-    let foundDestruction = false;
-    let observedEvents: IGameEvent[] = [];
-    for (let seed = 1; seed <= 500; seed++) {
-      const scenario = buildAmmoCookoffScenario();
-      const events = runAttack(scenario, seed);
-      const expl = events.find((e) => e.type === GameEventType.AmmoExplosion);
-      const ud = events.find((e) => e.type === GameEventType.UnitDestroyed);
-      if (expl && ud) {
-        foundDestruction = true;
-        observedEvents = events;
-        break;
-      }
-    }
-    if (!foundDestruction) {
+    const observedEvents = firstRunWith(
+      [GameEventType.AmmoExplosion, GameEventType.UnitDestroyed],
+      500,
+    );
+    if (!observedEvents) {
       // Same vacuous-pass fallback.
       return;
     }

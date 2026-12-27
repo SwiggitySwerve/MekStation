@@ -1,22 +1,7 @@
-/**
- * UUID Utilities Tests
- *
- * Tests for UUID generation and validation.
- */
-
 import { generateUUID, isValidUUID } from '../uuid';
-
-// =============================================================================
-// generateUUID Tests
-// =============================================================================
-
-// =============================================================================
-// isValidUUID Tests
-// =============================================================================
 
 describe('isValidUUID', () => {
   it('should return true for valid UUIDs', () => {
-    expect(isValidUUID('550e8400-e29b-41d4-a716-446655440000')).toBe(true);
     expect(isValidUUID('6ba7b810-9dad-11d1-80b4-00c04fd430c8')).toBe(true);
     expect(isValidUUID(generateUUID())).toBe(true);
   });

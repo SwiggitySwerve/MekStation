@@ -4,8 +4,6 @@ const { ActuatorType, buildMovementCommands, makeComponentDamage, makeCtx } = H;
 
 type ITacticalCommandContext = H.ITacticalCommandContext;
 describe('movementCommands', () => {
-  const commands = buildMovementCommands();
-
   it('gates LAM conversion controls by gyro and actuator damage', () => {
     const ctx = makeCtx({
       activeUnitProne: false,

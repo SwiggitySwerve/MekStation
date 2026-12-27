@@ -12,9 +12,8 @@
  * - units/Entity.java:4607-4626,4724-4732 (initializeArmor, getTotalArmor, getTotalInternal)
  * - battleValue/BVCalculator.java:492-514; battleValue/CombatVehicleBVCalculator.java:85-110,139-159
  */
-import { readFileSync } from 'fs';
-import * as path from 'path';
 
+import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { UnitContract } from '@/types/contracts';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -25,7 +24,6 @@ import { calculateUnitBV } from '../../bvAdapter';
 import {
   contractUnitToBVUnit,
   contractVehicleToBVUnit,
-  type IContractBVSource,
   type IContractBVVehicle,
 } from '../../contractBVUnitAdapter';
 import {
@@ -35,31 +33,10 @@ import {
   type VehicleBVStateSubset,
   type VehicleBVUnitSubset,
 } from '../vehicleBVAdapter';
+import { toVehicleSource } from './vehicleBV.contractSource.test-helpers';
 
 function loadVehicleContract(id: string) {
-  const base = path.join(process.cwd(), 'public/data/units/vehicles');
-  const index: { units: { id: string; path: string }[] } = JSON.parse(
-    readFileSync(path.join(base, 'index.json'), 'utf8'),
-  );
-  const entry = index.units.find((unit) => unit.id === id);
-  if (!entry) throw new Error(`Missing vehicle fixture ${id}`);
-  return UnitContract.parse(
-    JSON.parse(readFileSync(path.join(base, entry.path), 'utf8')),
-  );
-}
-
-function toVehicleSource(
-  contract: ReturnType<typeof loadVehicleContract>,
-): IContractBVSource {
-  if (contract.tonnage === undefined || !contract.movement || !contract.armor) {
-    throw new Error(`Missing construction facts for ${contract.id}`);
-  }
-  return {
-    ...contract,
-    tonnage: contract.tonnage,
-    movement: contract.movement as IContractBVSource['movement'],
-    armor: contract.armor,
-  };
+  return UnitContract.parse(catalogUnitById(id, 'vehicles'));
 }
 
 function baseDomainVehicle(

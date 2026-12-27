@@ -10,7 +10,6 @@ import type {
   IHexCoordinate,
 } from '@/types/gameplay';
 
-import { createRunnerOpening } from '@/simulation/runner/SimulationRunnerOpening';
 import { GameEventType, TerrainType } from '@/types/gameplay';
 import {
   CORE_C3_UNDER_ECM,
@@ -26,7 +25,6 @@ import {
   catalogBattle,
   type CatalogUnitFile,
   type ICatalogBattle,
-  type ICatalogBattleSetting,
 } from './catalogBattle';
 import { find, payloads, plain } from './catalogQuirks.test-helpers';
 import {
@@ -170,20 +168,17 @@ describe('an active probe and smoke', () => {
       rules = [CORE_PROBE_SMOKE],
       distance = 4,
       onTarget = false,
-      setting = {},
       ecm,
     }: {
       readonly shooter?: CatalogUnitFile;
       readonly rules?: readonly string[];
       readonly distance?: number;
       readonly onTarget?: boolean;
-      readonly setting?: ICatalogBattleSetting;
       readonly ecm?: string;
     } = {},
   ) => {
     const { target } = stateOf(catalogBattle(shooter, distance)).units;
     const battle = catalogBattle(shooter, distance, undefined, rules, {
-      ...setting,
       ...(ecm && { foe: ecm }),
       terrain: [
         {

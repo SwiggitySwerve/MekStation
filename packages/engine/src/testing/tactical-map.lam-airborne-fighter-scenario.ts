@@ -1,6 +1,5 @@
 import type {
   IHexGrid,
-  IMovementCapability,
   IMovementRangeHex,
   IUnitGameState,
   IUnitToken,
@@ -20,51 +19,19 @@ import {
   requireTacticalMapMovementProjection,
 } from './tactical-map.fixture-helpers';
 import {
+  tacticalMapLamBaseCapability,
   tacticalMapLamConversionSelectedHex,
   tacticalMapLamFighterConversionHexTerrain,
 } from './tactical-map.lam-conversion-scenario';
+import { tacticalMapWalkLegend } from './tactical-map.scenario-helpers';
 
 const tacticalMapLamAirborneFighterDestination = { q: 1, r: 0 } as const;
 
-const tacticalMapLamAirborneFighterCapability: IMovementCapability = {
-  walkMP: 4,
-  runMP: 6,
-  jumpMP: 2,
-  movementMode: 'walk',
-  movementHeatProfile: 'mek',
-  unitHeight: 1,
-  unitHeightProfile: { kind: 'lam', standingHeight: 1 },
-};
+const tacticalMapLamAirborneFighterCapability = tacticalMapLamBaseCapability();
 
-const tacticalMapLamAirborneFighterUnit: IUnitGameState =
-  createTacticalMapUnitState({
-    id: 'attacker',
-    side: GameSide.Player,
-    position: tacticalMapLamConversionSelectedHex,
-    facing: Facing.Northeast,
-    conversionMode: 'fighter',
-    combatState: {
-      kind: 'aero',
-      state: createAerospaceCombatState({
-        maxSI: 3,
-        armorByArc: { nose: 1, leftWing: 1, rightWing: 1, aft: 1 },
-        heatSinks: 10,
-        fuelPoints: 20,
-        safeThrust: 2,
-        maxThrust: 3,
-        altitude: 1,
-        currentVelocity: 2,
-        nextVelocity: 2,
-        airborneState: 'airborne',
-      }),
-    },
-  });
-
-const tacticalMapLamAirborneAirMekUnit: IUnitGameState = {
-  ...tacticalMapLamAirborneFighterUnit,
-  conversionMode: 'airmek',
-  combatState: {
-    kind: 'aero',
+function tacticalMapLamAirborneCombatState() {
+  return {
+    kind: 'aero' as const,
     state: createAerospaceCombatState({
       maxSI: 3,
       armorByArc: { nose: 1, leftWing: 1, rightWing: 1, aft: 1 },
@@ -77,7 +44,23 @@ const tacticalMapLamAirborneAirMekUnit: IUnitGameState = {
       nextVelocity: 2,
       airborneState: 'airborne',
     }),
-  },
+  };
+}
+
+const tacticalMapLamAirborneFighterUnit: IUnitGameState =
+  createTacticalMapUnitState({
+    id: 'attacker',
+    side: GameSide.Player,
+    position: tacticalMapLamConversionSelectedHex,
+    facing: Facing.Northeast,
+    conversionMode: 'fighter',
+    combatState: tacticalMapLamAirborneCombatState(),
+  });
+
+const tacticalMapLamAirborneAirMekUnit: IUnitGameState = {
+  ...tacticalMapLamAirborneFighterUnit,
+  conversionMode: 'airmek',
+  combatState: tacticalMapLamAirborneCombatState(),
 };
 
 function tacticalMapLamAirborneFighterGrid(): IHexGrid {
@@ -133,29 +116,17 @@ export const tacticalMapLamAirborneAirMekMovementRange: readonly IMovementRangeH
   ];
 
 export const tacticalMapLamAirborneFighterMpLegend: MapMovementPointLegendState =
-  {
-    active: 'walk',
-    movementMode: tacticalMapLamAirborneFighterResolvedCapability.movementMode,
-    walkMP: tacticalMapLamAirborneFighterResolvedCapability.walkMP,
-    runMP: tacticalMapLamAirborneFighterResolvedCapability.runMP,
-    jumpMP: tacticalMapLamAirborneFighterResolvedCapability.jumpMP,
-    jumpAvailable: tacticalMapLamAirborneFighterResolvedCapability.jumpMP > 0,
-  };
+  tacticalMapWalkLegend(tacticalMapLamAirborneFighterResolvedCapability);
 
 export const tacticalMapLamAirborneAirMekMpLegend: MapMovementPointLegendState =
-  {
-    active: 'walk',
-    movementMode: tacticalMapLamAirborneAirMekResolvedCapability.movementMode,
-    walkMP: tacticalMapLamAirborneAirMekResolvedCapability.walkMP,
-    runMP: tacticalMapLamAirborneAirMekResolvedCapability.runMP,
-    jumpMP: tacticalMapLamAirborneAirMekResolvedCapability.jumpMP,
-    jumpAvailable: tacticalMapLamAirborneAirMekResolvedCapability.jumpMP > 0,
-  };
+  tacticalMapWalkLegend(tacticalMapLamAirborneAirMekResolvedCapability);
 
-export function tacticalMapLamAirborneFighterCommitInput(): ICommittedMovementValidationInput {
+function tacticalMapLamAirborneCommitInput(
+  unit: IUnitGameState,
+): ICommittedMovementValidationInput {
   return {
     grid: tacticalMapLamAirborneFighterGrid(),
-    unit: tacticalMapLamAirborneFighterUnit,
+    unit,
     to: tacticalMapLamAirborneFighterDestination,
     facing: Facing.Northeast,
     movementType: MovementType.Walk,
@@ -167,17 +138,10 @@ export function tacticalMapLamAirborneFighterCommitInput(): ICommittedMovementVa
   };
 }
 
+export function tacticalMapLamAirborneFighterCommitInput(): ICommittedMovementValidationInput {
+  return tacticalMapLamAirborneCommitInput(tacticalMapLamAirborneFighterUnit);
+}
+
 export function tacticalMapLamAirborneAirMekCommitInput(): ICommittedMovementValidationInput {
-  return {
-    grid: tacticalMapLamAirborneFighterGrid(),
-    unit: tacticalMapLamAirborneAirMekUnit,
-    to: tacticalMapLamAirborneFighterDestination,
-    facing: Facing.Northeast,
-    movementType: MovementType.Walk,
-    capability: tacticalMapLamAirborneFighterCapability,
-    path: [
-      tacticalMapLamConversionSelectedHex,
-      tacticalMapLamAirborneFighterDestination,
-    ],
-  };
+  return tacticalMapLamAirborneCommitInput(tacticalMapLamAirborneAirMekUnit);
 }

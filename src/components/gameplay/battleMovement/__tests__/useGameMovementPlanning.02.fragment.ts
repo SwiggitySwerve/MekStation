@@ -22,7 +22,6 @@ describe('getEffectiveMovementMps', () => {
     ).toEqual({
       walkMP: 0,
       runMP: 0,
-      // Audit 2026-06-09 C-2: heat never reduces jump MP.
       jumpMP: 1,
     });
   });

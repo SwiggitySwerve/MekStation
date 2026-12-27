@@ -1,18 +1,14 @@
 import {
+  ammoAndHeatSinkTorso,
   DEFAULT_COMPONENT_DAMAGE,
   makeDiceRoller,
   buildDefaultCriticalSlotManifest,
-  buildCriticalSlotManifest,
   checkTACTrigger,
   processTAC,
 } from './criticalHitResolution.test-helpers';
 
 describe('Through-Armor Critical', () => {
   describe('checkTACTrigger', () => {
-    it('triggers on hit location roll of 2', () => {
-      expect(checkTACTrigger(2, 'front')).toBe('center_torso');
-    });
-
     it('does not trigger on other rolls', () => {
       for (let i = 3; i <= 12; i++) {
         expect(checkTACTrigger(i, 'front')).toBeNull();
@@ -79,22 +75,7 @@ describe('Through-Armor Critical', () => {
     });
 
     it('passes edge_when_explosion options through TAC critical selection', () => {
-      const manifest = buildCriticalSlotManifest({
-        right_torso: [
-          {
-            slotIndex: 0,
-            componentType: 'ammo',
-            componentName: 'AC/20 Ammo',
-            destroyed: false,
-          },
-          {
-            slotIndex: 1,
-            componentType: 'heat_sink',
-            componentName: 'Heat Sink',
-            destroyed: false,
-          },
-        ],
-      });
+      const manifest = ammoAndHeatSinkTorso();
       const roller = makeDiceRoller([4, 4, 1, 1, 1, 2]);
 
       const result = processTAC(

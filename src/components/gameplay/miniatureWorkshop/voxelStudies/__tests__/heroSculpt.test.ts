@@ -6,7 +6,6 @@ import { detailBody } from '../../loadout/bodyDetail';
 import { studyRuns } from '../../loadout/surfaces/studyDetail';
 import { ATLAS_STUDY, MARAUDER_STUDY } from '../../recipe';
 import { atlasStudy } from '../atlas';
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import {
   bounds,
   getBox as get,

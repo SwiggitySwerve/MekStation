@@ -8,7 +8,6 @@ import {
   normalizeRoomCode,
   isValidRoomCode,
   parseRoomCode,
-  getRoomCodePlaceholder,
   ROOM_CODE_LENGTH,
 } from '../roomCodes';
 
@@ -143,9 +142,3 @@ describe('parseRoomCode', () => {
 // =============================================================================
 // Display Helpers Tests
 // =============================================================================
-
-describe('getRoomCodePlaceholder', () => {
-  it('should return formatted placeholder', () => {
-    expect(getRoomCodePlaceholder()).toBe('ABC-DEF');
-  });
-});

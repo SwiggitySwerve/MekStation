@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- */
 import sharp from 'sharp';
 
 import { silhouetteTrace } from '../silhouetteTrace';

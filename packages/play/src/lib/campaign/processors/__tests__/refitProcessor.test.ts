@@ -1,7 +1,3 @@
-/**
- * Tests for the refit day processor.
- */
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRefitOrder } from '@/types/campaign/Refit';

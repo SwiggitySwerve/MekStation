@@ -9,14 +9,7 @@ import {
 
 import { createTestCampaign } from './fixtures/campaign';
 import { deleteIdentities, seedIdentity } from './helpers/gmTwoPlayerMatchFlow';
-
-async function waitForHydration(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => (window as { __E2E_MODE__?: boolean }).__E2E_MODE__ === true,
-    undefined,
-    { timeout: 15_000 },
-  );
-}
+import { waitForHydration } from './helpers/wait';
 
 function collectNextAssetFailures(page: Page): string[] {
   const failures: string[] = [];

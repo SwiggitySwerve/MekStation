@@ -1,27 +1,5 @@
-/**
- * EncounterService.hydrateEncounter — Orphaned-Reference Repair Tests
- *
- * Pin the contract from the
- * `repair-broken-encounter-drafts → Hydration-Boundary Orphaned-Reference Replacement`
- * requirement:
- *   - Valid stored forceId resolves to IForceReference; no warn fires.
- *   - Stored forceId pointing at a deleted force returns null + warns once
- *     per `${encounterId}:${forceId}:${side}` key.
- *   - Repeated reads of the same orphan stay quiet (dedup).
- *   - `resetEncounterService()` clears the dedup so a fresh test boundary
- *     re-warns on the same orphan.
- *   - Both player + opponent missing → both nulls, two warn calls (one
- *     per side, distinct keys).
- *
- * Uses jest module mocks so the hydration logic runs against an in-memory
- * encounter row + a stub force repo that returns null for the deleted ids.
- */
+import type { IUpdateEncounterInput } from '@/types/encounter';
 
-import {
-  EncounterStatus,
-  type IEncounter,
-  TerrainPreset,
-} from '@/types/encounter';
 import {
   type IForce,
   ForcePosition,
@@ -30,7 +8,6 @@ import {
 } from '@/types/force';
 import { logger } from '@/utils/logger';
 
-const mockEncounters = new Map<string, IEncounter>();
 const mockForces = new Map<string, IForce>();
 
 jest.mock('@/services/forces/ForceRepository', () => ({
@@ -41,47 +18,27 @@ jest.mock('@/services/forces/ForceRepository', () => ({
   }),
 }));
 
-jest.mock('@/services/encounter/EncounterRepository', () => ({
-  getEncounterRepository: () => ({
-    getEncounterById: (id: string) => mockEncounters.get(id) ?? null,
-    getAllEncounters: () => Array.from(mockEncounters.values()),
-    initialize: jest.fn(),
-  }),
-  EncounterRepository: class {},
-}));
-
-jest.mock('@/services/pilots/PilotService', () => ({
-  getPilotService: () => ({ getPilot: () => null }),
-}));
-
-// Import AFTER mocks
+import {
+  getEncounterRepository,
+  resetEncounterRepository,
+} from '@/services/encounter/EncounterRepository';
 import {
   getEncounterService,
   resetEncounterService,
 } from '@/services/encounter/EncounterService';
 import { calculateStats } from '@/services/forces/ForceRepository.helpers';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 
-function makeEncounter(overrides: Partial<IEncounter> = {}): IEncounter {
-  return {
-    id: 'encounter-fix',
-    name: 'Hydration Fixture',
-    status: EncounterStatus.Draft,
-    template: undefined,
-    playerForce: undefined,
-    opponentForce: undefined,
-    opForConfig: undefined,
-    mapConfig: {
-      radius: 6,
-      terrain: TerrainPreset.Clear,
-      playerDeploymentZone: 'south',
-      opponentDeploymentZone: 'north',
-    },
-    victoryConditions: [],
-    optionalRules: [],
-    createdAt: '2026-04-01T00:00:00.000Z',
-    updatedAt: '2026-04-01T00:00:00.000Z',
-    ...overrides,
-  };
+/** A stored encounter that names these forces, with or without their rows. */
+function storedEncounter(input: IUpdateEncounterInput): string {
+  const repository = getEncounterRepository();
+  const { id } = repository.createEncounter({ name: 'Hydration Fixture' });
+  if (!id || !repository.updateEncounter(id, input).success)
+    throw new Error('Could not store the encounter');
+  return id;
 }
 
 function makeForce(id: string, name: string): IForce {
@@ -109,7 +66,7 @@ describe('EncounterService.hydrateEncounter — orphaned reference repair', () =
   let warnSpy: jest.SpyInstance;
 
   beforeEach(() => {
-    mockEncounters.clear();
+    getSQLiteService({ path: ':memory:' }).initialize();
     mockForces.clear();
     resetEncounterService();
     warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -117,24 +74,15 @@ describe('EncounterService.hydrateEncounter — orphaned reference repair', () =
 
   afterEach(() => {
     warnSpy.mockRestore();
+    resetEncounterRepository();
+    resetSQLiteService();
   });
 
   it('hydrates a valid forceId without warning', () => {
     mockForces.set('force-good', makeForce('force-good', 'Alpha Lance'));
-    mockEncounters.set(
-      'enc-1',
-      makeEncounter({
-        id: 'enc-1',
-        playerForce: {
-          forceId: 'force-good',
-          forceName: '',
-          totalBV: 0,
-          unitCount: 0,
-        },
-      }),
-    );
+    const id = storedEncounter({ playerForceId: 'force-good' });
 
-    const result = getEncounterService().getEncounter('enc-1');
+    const result = getEncounterService().getEncounter(id);
 
     expect(result?.playerForce).toEqual({
       forceId: 'force-good',
@@ -163,22 +111,14 @@ describe('EncounterService.hydrateEncounter — orphaned reference repair', () =
         tonnage: 10,
       })),
     });
-    const encounter = makeEncounter({
-      id: 'enc-aboard',
-      playerForce: {
-        forceId: 'force-good',
-        forceName: '',
-        totalBV: 0,
-        unitCount: 0,
-      },
-    });
-    const { mapConfig } = encounter;
+    const id = storedEncounter({ playerForceId: 'force-good' });
+    const { mapConfig } = getEncounterService().getEncounter(id)!;
     for (const aboard of [undefined, { 'slot-platoon': 'slot-carrier' }]) {
-      mockEncounters.set('enc-aboard', {
-        ...encounter,
-        mapConfig: { ...mapConfig, ...(aboard && { aboard }) },
-      });
-      const read = getEncounterService().getEncounter('enc-aboard');
+      if (aboard)
+        getEncounterRepository().updateEncounter(id, {
+          mapConfig: { ...mapConfig, aboard },
+        });
+      const read = getEncounterService().getEncounter(id);
       expect(read?.mapConfig.aboard).toEqual(aboard);
       expect(read?.playerForce).toMatchObject({ totalBV: 1830, unitCount: 3 });
     }
@@ -186,27 +126,16 @@ describe('EncounterService.hydrateEncounter — orphaned reference repair', () =
 
   it('replaces an orphaned playerForce with null and warns once', () => {
     // No mockForces.set — getForceById will return null for the stored id.
-    mockEncounters.set(
-      'enc-orphan-p',
-      makeEncounter({
-        id: 'enc-orphan-p',
-        playerForce: {
-          forceId: 'force-deleted',
-          forceName: '',
-          totalBV: 0,
-          unitCount: 0,
-        },
-      }),
-    );
+    const id = storedEncounter({ playerForceId: 'force-deleted' });
 
-    const result = getEncounterService().getEncounter('enc-orphan-p');
+    const result = getEncounterService().getEncounter(id);
 
     expect(result?.playerForce).toBeNull();
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy).toHaveBeenCalledWith(
       '[encounter] orphaned force reference',
       {
-        encounterId: 'enc-orphan-p',
+        encounterId: id,
         forceId: 'force-deleted',
         side: 'player',
       },
@@ -214,71 +143,35 @@ describe('EncounterService.hydrateEncounter — orphaned reference repair', () =
   });
 
   it('dedups the warn — second read of the same orphan stays quiet', () => {
-    mockEncounters.set(
-      'enc-orphan-dedup',
-      makeEncounter({
-        id: 'enc-orphan-dedup',
-        playerForce: {
-          forceId: 'force-deleted',
-          forceName: '',
-          totalBV: 0,
-          unitCount: 0,
-        },
-      }),
-    );
+    const id = storedEncounter({ playerForceId: 'force-deleted' });
 
     const service = getEncounterService();
-    service.getEncounter('enc-orphan-dedup');
-    service.getEncounter('enc-orphan-dedup');
-    service.getEncounter('enc-orphan-dedup');
+    service.getEncounter(id);
+    service.getEncounter(id);
+    service.getEncounter(id);
 
     expect(warnSpy).toHaveBeenCalledTimes(1);
   });
 
   it('re-warns after resetEncounterService() clears the dedup Set', () => {
-    mockEncounters.set(
-      'enc-orphan-reset',
-      makeEncounter({
-        id: 'enc-orphan-reset',
-        playerForce: {
-          forceId: 'force-deleted',
-          forceName: '',
-          totalBV: 0,
-          unitCount: 0,
-        },
-      }),
-    );
+    const id = storedEncounter({ playerForceId: 'force-deleted' });
 
-    getEncounterService().getEncounter('enc-orphan-reset');
+    getEncounterService().getEncounter(id);
     expect(warnSpy).toHaveBeenCalledTimes(1);
 
     resetEncounterService();
 
-    getEncounterService().getEncounter('enc-orphan-reset');
+    getEncounterService().getEncounter(id);
     expect(warnSpy).toHaveBeenCalledTimes(2);
   });
 
   it('null-replaces both sides and warns once per side when both are orphans', () => {
-    mockEncounters.set(
-      'enc-orphan-both',
-      makeEncounter({
-        id: 'enc-orphan-both',
-        playerForce: {
-          forceId: 'force-deleted-p',
-          forceName: '',
-          totalBV: 0,
-          unitCount: 0,
-        },
-        opponentForce: {
-          forceId: 'force-deleted-o',
-          forceName: '',
-          totalBV: 0,
-          unitCount: 0,
-        },
-      }),
-    );
+    const id = storedEncounter({
+      playerForceId: 'force-deleted-p',
+      opponentForceId: 'force-deleted-o',
+    });
 
-    const result = getEncounterService().getEncounter('enc-orphan-both');
+    const result = getEncounterService().getEncounter(id);
 
     expect(result?.playerForce).toBeNull();
     expect(result?.opponentForce).toBeNull();

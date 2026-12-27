@@ -5,13 +5,6 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-/**
- * Campaign Navigation — Bays group tests
- *
- * Covers the spec scenario "Bay surfaces are reachable": the campaign
- * navigation exposes a "Bays" group linking to the four post-battle bay
- * surfaces (CP2a — `add-campaign-bay-ui`).
- */
 import React from 'react';
 
 import { axe } from '@/__tests__/helpers/axe';
@@ -45,22 +38,14 @@ beforeEach(() => {
 });
 
 describe('CampaignNavigation — Bays group', () => {
-  it('renders a "Bays" navigation group', () => {
-    render(
-      <CampaignNavigation campaignId="campaign-1" currentPage="dashboard" />,
-    );
-    expect(screen.getByTestId('campaign-nav-bays-group')).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Bays' })).toBeInTheDocument();
-    expect(screen.getByTestId('campaign-nav-bays-group')).toHaveTextContent(
-      'Bays',
-    );
-  });
-
   it('links to all four bay surfaces', () => {
     render(
       <CampaignNavigation campaignId="campaign-1" currentPage="dashboard" />,
     );
     const baysGroup = screen.getByRole('group', { name: 'Bays' });
+    expect(screen.getByTestId('campaign-nav-bays-group')).toHaveTextContent(
+      'Bays',
+    );
     expect(within(baysGroup).getByText('Mech Bay')).toHaveAttribute(
       'href',
       '/gameplay/campaigns/campaign-1/mech-bay',
@@ -105,11 +90,6 @@ describe('CampaignNavigation — Bays group', () => {
   });
 });
 
-/**
- * Covers the spec scenario "Command surfaces are reachable": the campaign
- * navigation exposes a "Command" group linking to the three command-tier
- * surfaces (CP2b — `add-campaign-command-ui`).
- */
 describe('CampaignNavigation — Command group', () => {
   it('links to all command surfaces', () => {
     render(

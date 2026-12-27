@@ -1,8 +1,8 @@
+import { PHYSICAL_ATTACK_TYPES } from './physicalAttacks.rows.test-helpers';
 import {
   makeInput,
   calculatePhysicalToHit,
   calculatePhysicalDamage,
-  type IPhysicalAttackInput,
 } from './physicalAttacks.test-helpers';
 
 describe('physicalAttacks', () => {
@@ -19,45 +19,22 @@ describe('physicalAttacks', () => {
       expect(calculatePhysicalToHit(makeInput(base)).modifiers).toContainEqual(
         expect.objectContaining({ name: 'Environmental Specialist (Light)' }),
       );
-      expect(
-        calculatePhysicalToHit(
-          makeInput({ ...base, designatedEnvironment: 'snow' }),
-        ).modifiers,
-      ).not.toContainEqual(
-        expect.objectContaining({ name: 'Environmental Specialist (Light)' }),
-      );
-      expect(
-        calculatePhysicalToHit(
-          makeInput({ ...base, environmentalLight: 'night' }),
-        ).modifiers,
-      ).not.toContainEqual(
-        expect.objectContaining({ name: 'Environmental Specialist (Light)' }),
-      );
-      expect(
-        calculatePhysicalToHit(makeInput({ ...base, targetIlluminated: true }))
-          .modifiers,
-      ).not.toContainEqual(
-        expect.objectContaining({ name: 'Environmental Specialist (Light)' }),
-      );
+
+      for (const override of [
+        { designatedEnvironment: 'snow' },
+        { environmentalLight: 'night' },
+        { targetIlluminated: true },
+      ] as const) {
+        expect(
+          calculatePhysicalToHit(makeInput({ ...base, ...override })).modifiers,
+        ).not.toContainEqual(
+          expect.objectContaining({ name: 'Environmental Specialist (Light)' }),
+        );
+      }
     });
 
     it('applies source-backed target evasion to every physical to-hit path', () => {
-      const attackTypes = [
-        'punch',
-        'kick',
-        'charge',
-        'dfa',
-        'push',
-        'hatchet',
-        'sword',
-        'mace',
-        'lance',
-        'retractable-blade',
-        'flail',
-        'wrecking-ball',
-      ] as const satisfies readonly IPhysicalAttackInput['attackType'][];
-
-      for (const attackType of attackTypes) {
+      for (const attackType of PHYSICAL_ATTACK_TYPES) {
         const baseline = calculatePhysicalToHit(
           makeInput({
             attackType,
@@ -107,35 +84,20 @@ describe('physicalAttacks', () => {
       });
     });
 
-    it('suppresses explicit zero Skilled Evasion target bonuses for physical to-hit', () => {
+    it.each([
+      ['an explicit zero Skilled Evasion bonus', { targetEvasionBonus: 0 }, 3],
+      ['a prone target', { targetProne: true }, 1],
+    ])('suppresses target evasion for %s', (_label, extra, finalToHit) => {
       const result = calculatePhysicalToHit(
         makeInput({
           attackType: 'kick',
           pilotingSkill: 5,
           targetEvading: true,
-          targetEvasionBonus: 0,
+          ...extra,
         }),
       );
 
-      expect(result.finalToHit).toBe(3);
-      expect(result.modifiers).not.toContainEqual(
-        expect.objectContaining({
-          name: 'Target Evasion',
-        }),
-      );
-    });
-
-    it('suppresses source-backed target evasion against prone physical targets', () => {
-      const result = calculatePhysicalToHit(
-        makeInput({
-          attackType: 'kick',
-          pilotingSkill: 5,
-          targetEvading: true,
-          targetProne: true,
-        }),
-      );
-
-      expect(result.finalToHit).toBe(1);
+      expect(result.finalToHit).toBe(finalToHit);
       expect(result.modifiers).not.toContainEqual(
         expect.objectContaining({
           name: 'Target Evasion',
@@ -203,38 +165,19 @@ describe('physicalAttacks', () => {
       expect(result.hitTable).toBe('punch');
     });
 
-    it('should return melee weapon damage on the full table when level', () => {
-      const result = calculatePhysicalDamage(
-        makeInput({ attackerTonnage: 70, attackType: 'hatchet' }),
-      );
-      expect(result.targetDamage).toBe(14);
-      expect(result.hitTable).toBe('normal');
-    });
-
-    it('should return retractable blade damage on the full table when level', () => {
-      const result = calculatePhysicalDamage(
-        makeInput({
-          attackerTonnage: 70,
-          attackType: 'retractable-blade',
-        }),
-      );
-      expect(result.targetDamage).toBe(7);
-      expect(result.hitTable).toBe('normal');
-    });
-
-    it('should return flail and wrecking ball damage on the full table when level', () => {
-      expect(
-        calculatePhysicalDamage(makeInput({ attackType: 'flail' })),
-      ).toMatchObject({
-        targetDamage: 9,
-        hitTable: 'normal',
-      });
-      expect(
-        calculatePhysicalDamage(makeInput({ attackType: 'wrecking-ball' })),
-      ).toMatchObject({
-        targetDamage: 8,
-        hitTable: 'normal',
-      });
-    });
+    it.each([
+      [{ attackType: 'hatchet', attackerTonnage: 70 }, 14],
+      [{ attackType: 'retractable-blade', attackerTonnage: 70 }, 7],
+      [{ attackType: 'flail' }, 9],
+      [{ attackType: 'wrecking-ball' }, 8],
+    ] as const)(
+      'rolls %j on the full table when level',
+      (input, targetDamage) => {
+        expect(calculatePhysicalDamage(makeInput(input))).toMatchObject({
+          targetDamage,
+          hitTable: 'normal',
+        });
+      },
+    );
   });
 });

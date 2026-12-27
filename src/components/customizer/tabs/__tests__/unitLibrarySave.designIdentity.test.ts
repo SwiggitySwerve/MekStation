@@ -9,10 +9,8 @@ import {
   projectEditableMech,
 } from '@/services/construction/editableMechProjection';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
 import {
   byPosition,
   draftBeforeFrameSlots,
@@ -34,16 +32,12 @@ import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 
 import crewCells from '../../../../../e2e/fixtures/mech-crew-save-losses.json';
 import {
-  open,
   save as saveTab,
   writes,
+  editor,
+  openCanonical,
+  reopen,
 } from './unitLibraryIdentity.test-support';
-
-function editor(tabId: string) {
-  const store = getUnitStore(tabId);
-  if (!store) throw new Error(`no editor for ${tabId}`);
-  return store;
-}
 
 function equipment(id: string) {
   const item = getEquipmentLookupService().getById(id);
@@ -78,14 +72,6 @@ async function save(tabId: string) {
   return outcome;
 }
 
-async function reopen(libraryId: string) {
-  const entry = (await customUnitApiService.list()).find(
-    (item) => item.id === libraryId,
-  );
-  if (!entry) throw new Error('Library entry missing');
-  return (await open(mapCustomUnitIndexEntry(entry), 'custom')).id;
-}
-
 /** A new 50-ton design with two copies of one weapon in the left arm and one in the right torso. */
 function createDesign() {
   const tabId = useTabManagerStore
@@ -116,20 +102,10 @@ const ARM_PAIR = [
   },
 ];
 
-async function openCatalogMech(id: string) {
-  const entries = await getCanonicalUnitService().getIndex({
-    family: 'battlemechs',
-    strict: true,
-  });
-  const entry = entries.find((row) => row.id === id);
-  if (!entry) throw new Error(`Missing catalog design ${id}`);
-  return open(entry, 'canonical');
-}
-
 it.each(['locust-lct-1l', 'commando-com-2d'])(
   'assigns the saved %s revision with the exact reopened installations',
   async (id) => {
-    const tab = await openCatalogMech(id);
+    const tab = await openCanonical(id);
     const original = placements(editor(tab.id).getState());
     expect(original.length).toBeGreaterThan(0);
     await save(tab.id);
@@ -173,7 +149,7 @@ it.each([
 ])(
   'keeps read-only positions on %s through a role edit and resave',
   async (id, token) => {
-    const tab = await openCatalogMech(id);
+    const tab = await openCanonical(id);
     const state = editor(tab.id).getState();
     const source = state.bvContext!.source.criticalSlots;
     const cells = (value: typeof source) =>
@@ -216,7 +192,7 @@ function bvInput(state: UnitState) {
 it.each(['dasher-ii-4', 'caesar-ces-5d', 'quickdraw-qkd-8x'])(
   'keeps the BV inputs of %s equivalent through an unedited library save',
   async (id) => {
-    const tab = await openCatalogMech(id);
+    const tab = await openCanonical(id);
     const before = bvInput(editor(tab.id).getState());
     await save(tab.id);
     const [entry] = await customUnitApiService.list();
@@ -237,7 +213,7 @@ it.each(['dasher-ii-4', 'caesar-ces-5d', 'quickdraw-qkd-8x'])(
 it.each(Object.keys(crewCells.units) as (keyof typeof crewCells.units)[])(
   'retains all previously lost crew-design positions on %s',
   async (id) => {
-    const tab = await openCatalogMech(id);
+    const tab = await openCanonical(id);
     const store = editor(tab.id);
     const expected = crewCells.units[id].entries;
     expect(store.getState().unrecoveredCriticalSlots).toEqual([]);
@@ -253,7 +229,7 @@ it.each(Object.keys(crewCells.units) as (keyof typeof crewCells.units)[])(
 );
 
 it('refuses a frame change until its incompatible source markers are replaced', async () => {
-  const tab = await openCatalogMech('triskelion-trk-4v');
+  const tab = await openCanonical('triskelion-trk-4v');
   const store = editor(tab.id);
   store.setState(draftBeforeFrameSlots(store.getState()));
   store.getState().setTonnage(105);
@@ -272,7 +248,7 @@ it('refuses a frame change until its incompatible source markers are replaced', 
 });
 
 it('removes superseded structure markers without dropping other cells', async () => {
-  const tab = await openCatalogMech('hachiwara-hca-6p');
+  const tab = await openCanonical('hachiwara-hca-6p');
   const state = editor(tab.id).getState();
   expect(
     Object.values(state.bvContext!.source.criticalSlots!).flat(),
@@ -287,7 +263,7 @@ it('removes superseded structure markers without dropping other cells', async ()
 });
 
 it('refuses an edit that overlaps a read-only position', async () => {
-  const tab = await openCatalogMech('hachiwara-hca-6p');
+  const tab = await openCanonical('hachiwara-hca-6p');
   const store = editor(tab.id);
   const state = store.getState();
   const item = state.equipment.find(
@@ -311,7 +287,7 @@ it('refuses an edit that overlaps a read-only position', async () => {
 });
 
 it('refuses to retain old read-only jump jets after jump movement is removed', async () => {
-  const tab = await openCatalogMech('dasher-ii-4');
+  const tab = await openCanonical('dasher-ii-4');
   const store = editor(tab.id);
   expect(store.getState().jumpMP).toBeGreaterThan(0);
   store.getState().setJumpMP(0);
@@ -325,7 +301,7 @@ it('refuses to retain old read-only jump jets after jump movement is removed', a
 });
 
 it('refuses a second installation over a read-only enhancement', async () => {
-  const tab = await openCatalogMech('daedalus-dad-4a');
+  const tab = await openCanonical('daedalus-dad-4a');
   editor(tab.id).getState().setEnhancement(MovementEnhancementType.TSM);
   await expect(saveTab(tab.id, 'DAD-4A')).resolves.toMatchObject({
     kind: 'refused',

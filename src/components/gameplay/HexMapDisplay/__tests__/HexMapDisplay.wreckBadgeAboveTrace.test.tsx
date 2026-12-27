@@ -9,15 +9,10 @@ import { effectAnchorForLocation } from '@/components/gameplay/effects/damageEff
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
 const {
-  GameEventType,
-  GameSide,
   HexMapDisplay,
-  act,
-  makeEvent,
-  makeToken,
-  render,
   screen,
-  useAnimationQueue,
+  resetAnimationQueueAroundEach,
+  renderDelayedKillShot,
 } = H;
 
 function translateOf(element: Element): { x: number; y: number } {
@@ -78,71 +73,10 @@ function contrastRatio(a: string, b: string): number {
 }
 
 describe('HexMapDisplay WRECK badge above shot traces', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('paints the WRECK text and its contrast backing above the shot trace', () => {
-    const attacker = makeToken({
-      unitId: 'attacker',
-      position: { q: 0, r: 0 },
-    });
-    const target = makeToken({
-      unitId: 'target',
-      name: 'Target',
-      side: GameSide.Opponent,
-      position: { q: 1, r: 0 },
-    });
-    const events = [
-      makeEvent(
-        GameEventType.AttackResolved,
-        {
-          attackerId: 'attacker',
-          targetId: 'target',
-          weaponId: 'medium-laser',
-          roll: 9,
-          toHitNumber: 7,
-          hit: true,
-          damage: 5,
-          location: 'centerTorso',
-          visualCategory: 'laser',
-          visualSubtype: 'medium-laser',
-          projectileCount: 1,
-        },
-        1,
-      ),
-      makeEvent(
-        GameEventType.UnitDestroyed,
-        { unitId: 'target', cause: 'damage', killerUnitId: 'attacker' },
-        2,
-      ),
-    ];
-
-    const map = (log: typeof events) => (
-      <HexMapDisplay
-        mapId="map-1"
-        radius={1}
-        tokens={[attacker, target]}
-        events={log}
-        selectedHex={null}
-      />
-    );
-    // The shot must arrive after the battle opens, or no trace is drawn.
-    const start = makeEvent(
-      GameEventType.GameStarted,
-      { firstSide: GameSide.Player },
-      0,
-    );
-    const { rerender } = render(map([start]));
-    rerender(map([start, ...events]));
+    renderDelayedKillShot('Target');
 
     const trace = screen.getByTestId('attack-effect-event-attack_resolved-1');
     const marker = screen.getByTestId('wreck-marker-target');

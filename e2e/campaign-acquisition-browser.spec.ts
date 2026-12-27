@@ -10,6 +10,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { waitForCampaignSave } from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 
 const CAMPAIGN_ACQUISITION_NAVIGATION_TIMEOUT_MS = 90_000;
@@ -127,13 +128,7 @@ test.describe(
           // navigation: the acquisitions page shell GETs the server copy on
           // mount, and an un-PUT-ed campaign 404s (console-error guard)
           // while in-flight equipment fetches abort (requestfailed noise).
-          const seedSaved = page.waitForResponse(
-            (response) =>
-              response.request().method() === 'PUT' &&
-              response.url().includes(`/api/campaigns/${seeded.campaignId}`) &&
-              response.ok(),
-            { timeout: 30_000 },
-          );
+          const seedSaved = waitForCampaignSave(page, seeded.campaignId);
           await page.evaluate(async () => {
             const stores = (
               window as unknown as {
@@ -177,13 +172,7 @@ test.describe(
           // refetch the server copy, so each mutation must be durably PUT
           // first (the same debounce-vs-hydration race fixed suite-wide on
           // 2026-08-21).
-          const addSaved = page.waitForResponse(
-            (response) =>
-              response.request().method() === 'PUT' &&
-              response.url().includes(`/api/campaigns/${seeded.campaignId}`) &&
-              response.ok(),
-            { timeout: 30_000 },
-          );
+          const addSaved = waitForCampaignSave(page, seeded.campaignId);
           await page.getByTestId('acquisition-part-name').fill('PPC');
           await page.getByRole('option', { name: /^PPC/ }).click();
           await page.getByTestId('acquisition-quantity').fill('2');
@@ -224,13 +213,7 @@ test.describe(
             page.getByTestId(`acquisition-status-${addedRequestId}`),
           ).toContainText('pending');
 
-          const advanceSaved = page.waitForResponse(
-            (response) =>
-              response.request().method() === 'PUT' &&
-              response.url().includes(`/api/campaigns/${seeded.campaignId}`) &&
-              response.ok(),
-            { timeout: 30_000 },
-          );
+          const advanceSaved = waitForCampaignSave(page, seeded.campaignId);
           await page.getByTestId('acquisitions-advance-day').click();
           await openDeliveries(page);
           await expect(

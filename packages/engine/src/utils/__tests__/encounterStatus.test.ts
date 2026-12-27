@@ -1,8 +1,3 @@
-/**
- * @file encounterStatus.test.ts
- * @description Tests for encounter status utility functions
- */
-
 import { EncounterStatus } from '@/types/encounter';
 
 import { getStatusColor, getStatusLabel } from '../encounterStatus';

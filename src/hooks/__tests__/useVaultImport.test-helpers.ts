@@ -7,6 +7,8 @@ import {
   validateBundleFile,
 } from '@/services/vault/ImportService';
 
+import { createMockBundle } from './vaultBundle.test-helpers';
+
 jest.mock('@/services/vault/ImportService');
 
 export const mockImportFromString = importFromString as jest.MockedFunction<
@@ -22,10 +24,8 @@ export const mockPreviewBundle = previewBundle as jest.MockedFunction<
   typeof previewBundle
 >;
 
-export const createMockFile = (name: string, _size: number = 1000): File => {
-  const blob = new Blob(['test content'], { type: 'application/json' });
-  return new File([blob], name, { type: 'application/json' });
-};
+export const createMockFile = (name: string): File =>
+  new File(['test content'], name, { type: 'application/json' });
 
 export const createMockHandlers = <T>(): IImportHandlers<T> => ({
   checkExists: jest.fn().mockResolvedValue(false),
@@ -44,22 +44,7 @@ export const createMockConflict = (
   resolution,
 });
 
-export const mockBundleContent = JSON.stringify({
-  metadata: {
-    version: '1.0.0',
-    contentType: 'unit',
-    itemCount: 1,
-    author: {
-      displayName: 'Test Author',
-      publicKey: 'abc123',
-      friendCode: 'TEST-1234',
-    },
-    createdAt: '2024-01-01T00:00:00Z',
-    appVersion: '0.1.0',
-  },
-  payload: JSON.stringify([{ id: 'unit-1', name: 'Test Unit' }]),
-  signature: 'test-signature',
-});
+export const mockBundleContent = JSON.stringify(createMockBundle());
 
 export const setupVaultImportTest = () => {
   jest.clearAllMocks();
@@ -67,18 +52,7 @@ export const setupVaultImportTest = () => {
   mockReadBundleFromFile.mockResolvedValue(mockBundleContent);
   mockPreviewBundle.mockResolvedValue({
     valid: true,
-    metadata: {
-      version: '1.0.0',
-      contentType: 'unit',
-      itemCount: 1,
-      author: {
-        displayName: 'Test Author',
-        publicKey: 'abc123',
-        friendCode: 'TEST-1234',
-      },
-      createdAt: '2024-01-01T00:00:00Z',
-      appVersion: '0.1.0',
-    },
+    metadata: createMockBundle().metadata,
     itemCount: 1,
   });
   mockImportFromString.mockResolvedValue({

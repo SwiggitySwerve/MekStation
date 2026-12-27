@@ -86,9 +86,7 @@ function seedWith(roll: number): number {
 }
 
 describe('the enemy skill in the morale check', () => {
-  beforeAll(async () => {
-    await loadStarMap();
-  });
+  beforeAll(loadStarMap);
 
   /** The level a check with a raw roll of 7 leaves a stalemate at. */
   const after = (over: Partial<IContract>): string | undefined =>

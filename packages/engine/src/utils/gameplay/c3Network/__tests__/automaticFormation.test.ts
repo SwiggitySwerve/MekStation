@@ -1,11 +1,6 @@
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  type IUnitGameState,
-} from '@/types/gameplay';
+import { GameSide, type IUnitGameState } from '@/types/gameplay';
 
+import { unitWith } from '../../__tests__/unitFlagDomain.test-helpers';
 import {
   buildConservativeC3NetworkStateFromUnits,
   evaluateConservativeC3NetworkFormationFromUnits,
@@ -20,22 +15,7 @@ function buildUnit(
   abilities: readonly string[] = [],
 ): IUnitGameState {
   return {
-    id,
-    side,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
+    ...unitWith(id, side),
     ...(abilities.length > 0 ? { abilities } : {}),
     ...(roles.length > 0
       ? {
@@ -88,53 +68,40 @@ describe('evaluateConservativeC3NetworkFormationFromUnits', () => {
     );
   });
 
-  it('forms a single unambiguous mounted C3i peer network', () => {
-    const result = evaluateConservativeC3NetworkFormationFromUnits({
-      c3iA: buildUnit('c3iA', GameSide.Player, ['c3i']),
-      c3iB: buildUnit('c3iB', GameSide.Player, ['c3i']),
-      opponent: buildUnit('opponent', GameSide.Opponent, []),
-    });
+  it.each<[string, string, readonly C3UnitRole[], readonly string[]]>([
+    ['mounted C3i', 'c3i', ['c3i'], []],
+    ['Boosted Comm Implant C3i', 'implant', [], ['boost_comm_implant']],
+  ])(
+    'forms a single unambiguous %s peer network',
+    (_source, prefix, roles, abilities) => {
+      const result = evaluateConservativeC3NetworkFormationFromUnits({
+        [`${prefix}A`]: buildUnit(
+          `${prefix}A`,
+          GameSide.Player,
+          roles,
+          abilities,
+        ),
+        [`${prefix}B`]: buildUnit(
+          `${prefix}B`,
+          GameSide.Player,
+          roles,
+          abilities,
+        ),
+        opponent: buildUnit('opponent', GameSide.Opponent, []),
+      });
 
-    expect(result.denials).toEqual([]);
-    expect(result.state?.networks).toHaveLength(1);
-    expect(result.state?.networks[0]).toMatchObject({
-      networkId: 'player-c3i-1',
-      type: 'improved',
-      teamId: GameSide.Player,
-    });
-    expect(
-      result.state?.networks[0].members.map((member) => member.role),
-    ).toEqual(['c3i', 'c3i']);
-  });
-
-  it('forms a single unambiguous Boosted Comm Implant C3i peer network', () => {
-    const result = evaluateConservativeC3NetworkFormationFromUnits({
-      implantA: buildUnit(
-        'implantA',
-        GameSide.Player,
-        [],
-        ['boost_comm_implant'],
-      ),
-      implantB: buildUnit(
-        'implantB',
-        GameSide.Player,
-        [],
-        ['boost_comm_implant'],
-      ),
-      opponent: buildUnit('opponent', GameSide.Opponent, []),
-    });
-
-    expect(result.denials).toEqual([]);
-    expect(result.state?.networks).toHaveLength(1);
-    expect(result.state?.networks[0]).toMatchObject({
-      networkId: 'player-c3i-1',
-      type: 'improved',
-      teamId: GameSide.Player,
-    });
-    expect(
-      result.state?.networks[0].members.map((member) => member.role),
-    ).toEqual(['c3i', 'c3i']);
-  });
+      expect(result.denials).toEqual([]);
+      expect(result.state?.networks).toHaveLength(1);
+      expect(result.state?.networks[0]).toMatchObject({
+        networkId: 'player-c3i-1',
+        type: 'improved',
+        teamId: GameSide.Player,
+      });
+      expect(
+        result.state?.networks[0].members.map((member) => member.role),
+      ).toEqual(['c3i', 'c3i']);
+    },
+  );
 
   it('keeps singleton Boosted Comm Implant C3i access non-networked', () => {
     const result = evaluateConservativeC3NetworkFormationFromUnits({
@@ -203,18 +170,14 @@ describe('evaluateConservativeC3NetworkFormationFromUnits', () => {
   });
 
   it('explicitly denies ambiguous mounted roles instead of guessing membership', () => {
-    const result = evaluateConservativeC3NetworkFormationFromUnits({
+    const roster = {
       ambiguous: buildUnit('ambiguous', GameSide.Player, ['master', 'slave']),
       slave: buildUnit('slave', GameSide.Player, ['slave']),
-    });
+    };
+    const result = evaluateConservativeC3NetworkFormationFromUnits(roster);
 
     expect(result.state).toBeUndefined();
-    expect(
-      buildConservativeC3NetworkStateFromUnits({
-        ambiguous: buildUnit('ambiguous', GameSide.Player, ['master', 'slave']),
-        slave: buildUnit('slave', GameSide.Player, ['slave']),
-      }),
-    ).toBeUndefined();
+    expect(buildConservativeC3NetworkStateFromUnits(roster)).toBeUndefined();
     expect(result.denials).toEqual([
       expect.objectContaining({
         teamId: GameSide.Player,
@@ -282,115 +245,69 @@ describe('evaluateConservativeC3NetworkFormationFromUnits', () => {
     ]);
   });
 
-  it('explicitly denies singleton mounted C3i equipment instead of forming a non-beneficial network', () => {
-    const result = evaluateConservativeC3NetworkFormationFromUnits({
-      c3i: buildUnit('c3i', GameSide.Player, ['c3i']),
-    });
+  it.each([
+    ['c3i', 'insufficient-c3i-members'],
+    ['nova', 'insufficient-nova-members'],
+    ['master', 'incomplete-master-slave-network'],
+    ['slave', 'incomplete-master-slave-network'],
+  ] as const)(
+    'explicitly denies a lone mounted %s instead of forming a network',
+    (role, reason) => {
+      const result = evaluateConservativeC3NetworkFormationFromUnits({
+        [role]: buildUnit(role, GameSide.Player, [role]),
+      });
 
-    expect(result.state).toBeUndefined();
-    expect(result.denials).toEqual([
-      expect.objectContaining({
-        teamId: GameSide.Player,
-        reason: 'insufficient-c3i-members',
-        unitIds: ['c3i'],
-        roles: ['c3i'],
-      }),
-    ]);
-  });
-
-  it('explicitly denies singleton mounted Nova CEWS equipment instead of forming a non-beneficial network', () => {
-    const result = evaluateConservativeC3NetworkFormationFromUnits({
-      nova: buildUnit('nova', GameSide.Player, ['nova']),
-    });
-
-    expect(result.state).toBeUndefined();
-    expect(result.denials).toEqual([
-      expect.objectContaining({
-        teamId: GameSide.Player,
-        reason: 'insufficient-nova-members',
-        unitIds: ['nova'],
-        roles: ['nova'],
-      }),
-    ]);
-  });
-
-  it('explicitly denies incomplete mounted master/slave equipment instead of guessing a partner', () => {
-    const masterOnly = evaluateConservativeC3NetworkFormationFromUnits({
-      master: buildUnit('master', GameSide.Player, ['master']),
-    });
-    const slaveOnly = evaluateConservativeC3NetworkFormationFromUnits({
-      slave: buildUnit('slave', GameSide.Player, ['slave']),
-    });
-
-    expect(masterOnly.state).toBeUndefined();
-    expect(masterOnly.denials).toEqual([
-      expect.objectContaining({
-        teamId: GameSide.Player,
-        reason: 'incomplete-master-slave-network',
-        unitIds: ['master'],
-        roles: ['master'],
-      }),
-    ]);
-    expect(slaveOnly.state).toBeUndefined();
-    expect(slaveOnly.denials).toEqual([
-      expect.objectContaining({
-        teamId: GameSide.Player,
-        reason: 'incomplete-master-slave-network',
-        unitIds: ['slave'],
-        roles: ['slave'],
-      }),
-    ]);
-  });
-
-  it('explicitly denies oversized mounted C3i groups instead of splitting networks', () => {
-    const result = evaluateConservativeC3NetworkFormationFromUnits(
-      Object.fromEntries(
-        Array.from({ length: C3I_MAX_UNITS + 1 }, (_, index) => {
-          const unitId = `c3i-${index + 1}`;
-          return [unitId, buildUnit(unitId, GameSide.Player, ['c3i'])];
+      expect(result.state).toBeUndefined();
+      expect(result.denials).toEqual([
+        expect.objectContaining({
+          teamId: GameSide.Player,
+          reason,
+          unitIds: [role],
+          roles: [role],
         }),
-      ),
-    );
+      ]);
+    },
+  );
 
-    expect(result.state).toBeUndefined();
-    expect(result.denials).toEqual([
-      expect.objectContaining({
-        teamId: GameSide.Player,
-        reason: 'oversized-c3i-network',
-        unitIds: [
-          'c3i-1',
-          'c3i-2',
-          'c3i-3',
-          'c3i-4',
-          'c3i-5',
-          'c3i-6',
-          'c3i-7',
-        ],
-        roles: ['c3i'],
-      }),
-    ]);
-  });
+  // The expected ids are literals: they guard the size limits.
+  it.each([
+    [
+      'C3i',
+      'c3i',
+      C3I_MAX_UNITS,
+      'oversized-c3i-network',
+      ['c3i-1', 'c3i-2', 'c3i-3', 'c3i-4', 'c3i-5', 'c3i-6', 'c3i-7'],
+    ],
+    [
+      'Nova CEWS',
+      'nova',
+      C3_NOVA_MAX_UNITS,
+      'oversized-nova-network',
+      ['nova-1', 'nova-2', 'nova-3', 'nova-4'],
+    ],
+  ] as const)(
+    'explicitly denies oversized mounted %s groups instead of splitting networks',
+    (_name, role, limit, reason, unitIds) => {
+      const result = evaluateConservativeC3NetworkFormationFromUnits(
+        Object.fromEntries(
+          Array.from({ length: limit + 1 }, (_, index) => {
+            const unitId = `${role}-${index + 1}`;
+            return [unitId, buildUnit(unitId, GameSide.Player, [role])];
+          }),
+        ),
+      );
 
-  it('explicitly denies oversized mounted Nova CEWS groups instead of splitting networks', () => {
-    const result = evaluateConservativeC3NetworkFormationFromUnits(
-      Object.fromEntries(
-        Array.from({ length: C3_NOVA_MAX_UNITS + 1 }, (_, index) => {
-          const unitId = `nova-${index + 1}`;
-          return [unitId, buildUnit(unitId, GameSide.Player, ['nova'])];
+      expect(result.state).toBeUndefined();
+      expect(result.denials).toEqual([
+        expect.objectContaining({
+          teamId: GameSide.Player,
+          reason,
+          unitIds,
+          roles: [role],
         }),
-      ),
-    );
-
-    expect(result.state).toBeUndefined();
-    expect(result.denials).toEqual([
-      expect.objectContaining({
-        teamId: GameSide.Player,
-        reason: 'oversized-nova-network',
-        unitIds: ['nova-1', 'nova-2', 'nova-3', 'nova-4'],
-        roles: ['nova'],
-      }),
-    ]);
-  });
+      ]);
+    },
+  );
 
   it('explicitly denies oversized mounted master/slave groups', () => {
     const result = evaluateConservativeC3NetworkFormationFromUnits({

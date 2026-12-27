@@ -1,11 +1,6 @@
 /**
- * Disposable campaign and match stores for the link inventory tests.
- * `SQLiteService` runs the full migration ladder, the force and encounter
- * repositories create their tables, the solo stores, construction store
- * and assigned-construction resolver write their own rows, and
- * `DurableMatchStore` creates the hosted match. Tables those owners fill
- * only through gameplay are filled with plain rows that satisfy their
- * constraints. Everything lives in one temporary directory.
+ * Stores for the link tests. Rows that only play would write are inserted by
+ * hand, as plain rows that satisfy their constraints.
  */
 import Database from 'better-sqlite3';
 import path from 'node:path';

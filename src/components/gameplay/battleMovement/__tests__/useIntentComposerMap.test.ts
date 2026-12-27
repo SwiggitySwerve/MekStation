@@ -24,6 +24,7 @@ import {
 } from '@/lib/battle-session/planning/movementIntent';
 import { deriveHoveredMovementProjection } from '@/lib/battle-session/planning/movementRange';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
   Facing,
   GamePhase,
@@ -33,6 +34,7 @@ import {
   MovementType,
   TerrainType,
 } from '@/types/gameplay';
+import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { createHexGrid, placeUnit } from '@/utils/gameplay/hexGrid';
 import {
   setHex,
@@ -47,26 +49,27 @@ import { useIntentComposerMap } from '../useIntentComposerMap';
 
 const grid = createHexGrid({ radius: 6 });
 const capability: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
-const unit: IUnitGameState = {
+const unit: IUnitGameState = createTacticalMapUnitState({
   id: 'unit-a',
   side: GameSide.Player,
   position: { q: 0, r: 0 },
   facing: Facing.North,
-  heat: 0,
-  movementThisTurn: MovementType.Stationary,
-  hexesMovedThisTurn: 0,
-  armor: {},
-  structure: {},
-  destroyedLocations: [],
-  destroyedEquipment: [],
-  ammo: {},
-  pilotWounds: 0,
-  pilotConscious: true,
-  destroyed: false,
-  lockState: LockState.Pending,
-};
+});
 
 describe('useIntentComposerMap facing picker', () => {
+  const renderPicker = () =>
+    renderHook(() =>
+      useIntentComposerMap({
+        active: true,
+        unitId: unit.id,
+        unit,
+        capability,
+        grid,
+        environmentalConditions: undefined,
+        optionalRules: [],
+      }),
+    );
+
   beforeEach(() => {
     const leg = routeLeg({
       unitId: unit.id,
@@ -90,17 +93,7 @@ describe('useIntentComposerMap facing picker', () => {
   });
 
   it('prices a facing past the path end into the ledger (Walk 4 straight, then Northeast: 5)', () => {
-    const { result } = renderHook(() =>
-      useIntentComposerMap({
-        active: true,
-        unitId: unit.id,
-        unit,
-        capability,
-        grid,
-        environmentalConditions: undefined,
-        optionalRules: [],
-      }),
-    );
+    const { result } = renderPicker();
 
     expect(result.current.finalFacing).toBe(Facing.North);
     act(() => result.current.handleFacingSelect(Facing.Northeast));
@@ -143,17 +136,7 @@ describe('useIntentComposerMap facing picker', () => {
   );
 
   it('pops one waypoint per Backspace press, leaving chords, held keys, dialogs and handled events alone', () => {
-    renderHook(() =>
-      useIntentComposerMap({
-        active: true,
-        unitId: unit.id,
-        unit,
-        capability,
-        grid,
-        environmentalConditions: undefined,
-        optionalRules: [],
-      }),
-    );
+    renderPicker();
     const waypoints = () =>
       useGameplayStore.getState().movementIntent.items.length;
     const before = waypoints();
@@ -211,17 +194,19 @@ describe('useIntentComposerMap facing picker', () => {
   });
 });
 
-const MOONLESS_CONDITIONS: IEnvironmentalConditions = {
-  light: 'moonless',
-  precipitation: 'none',
-  fog: 'none',
-  blowingSand: false,
-  wind: 'none',
-  gravity: 1,
-  atmosphere: 'standard',
-  temperature: 'normal',
-};
+/** Starts a test with an empty movement draft and no plan. */
+const resetPlanning = () =>
+  useGameplayStore.setState({
+    movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
+    plannedMovement: null,
+  });
 
+const MOONLESS_CONDITIONS = createEnvironmentalConditions({
+  light: 'moonless',
+});
+
+const N1: IHexCoordinate = { q: 0, r: -1 };
+const N2: IHexCoordinate = { q: 0, r: -2 };
 const ROUGH_TERRAIN = terrainStringFromFeatures([
   { type: TerrainType.Rough, level: 1 },
 ]);
@@ -232,7 +217,6 @@ const WATER_DEPTH_1 = terrainStringFromFeatures([
 function buildSessionForHook(options: {
   readonly unitState: IUnitGameState;
   readonly environmentalConditions?: IEnvironmentalConditions;
-  readonly optionalRules?: readonly string[];
 }): IGameSession {
   return {
     id: 'hook-parity-session',
@@ -242,7 +226,7 @@ function buildSessionForHook(options: {
       mapRadius: 6,
       turnLimit: 0,
       victoryConditions: [],
-      optionalRules: [...(options.optionalRules ?? [])],
+      optionalRules: [],
       environmentalConditions: options.environmentalConditions,
     },
     units: [
@@ -272,8 +256,6 @@ function buildSessionForHook(options: {
 }
 
 describe('useIntentComposerMap environment, optionalRules, and memo invalidation', () => {
-  const N1: IHexCoordinate = { q: 0, r: -1 };
-  const N2: IHexCoordinate = { q: 0, r: -2 };
   const N3: IHexCoordinate = { q: 0, r: -3 };
   const mekWalk3: IMovementCapability = {
     walkMP: 3,
@@ -283,12 +265,7 @@ describe('useIntentComposerMap environment, optionalRules, and memo invalidation
     movementHeatProfile: 'mek',
   };
 
-  beforeEach(() => {
-    useGameplayStore.setState({
-      movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
-      plannedMovement: null,
-    });
-  });
+  beforeEach(resetPlanning);
 
   it('threads environmentalConditions into hover preview and waypoint clicks and invalidates when changed (MoveStep.java:3344-3350)', () => {
     const { result, rerender } = renderHook(
@@ -475,11 +452,10 @@ describe('useIntentComposerMap environment, optionalRules, and memo invalidation
           optionalRules: [],
         });
         const { resolveHoverPreview } = composer;
-        const renderHover = useMemo(
+        return useMemo(
           () => resolveHoverPreview(hoveredHex),
           [resolveHoverPreview, hoveredHex],
         );
-        return { composer, renderHover };
       },
       {
         initialProps: {
@@ -490,36 +466,28 @@ describe('useIntentComposerMap environment, optionalRules, and memo invalidation
     );
 
     rerender({ activeGrid: clearGrid, hoveredHex: N1 });
-    expect(result.current.renderHover).toMatchObject({
+    expect(result.current).toMatchObject({
       unreachable: false,
       cumulativeMpCost: 1,
     });
 
     // Terrain at N1 changes to Rough (+1 MP -> total 2 MP): render-time hover must NOT read stale 1 MP cache.
     rerender({ activeGrid: roughGrid, hoveredHex: N1 });
-    expect(result.current.renderHover).toMatchObject({
+    expect(result.current).toMatchObject({
       unreachable: false,
       cumulativeMpCost: 2,
     });
 
     // Another unit moves onto N1: render-time hover must immediately report unreachable.
     rerender({ activeGrid: occupiedGrid, hoveredHex: N1 });
-    expect(result.current.renderHover).toMatchObject({
+    expect(result.current).toMatchObject({
       unreachable: true,
     });
   });
 });
 
 describe('useGameMovementPlanning hover projection, environment, and live capability parity', () => {
-  const N1: IHexCoordinate = { q: 0, r: -1 };
-  const N2: IHexCoordinate = { q: 0, r: -2 };
-
-  beforeEach(() => {
-    useGameplayStore.setState({
-      movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
-      plannedMovement: null,
-    });
-  });
+  beforeEach(resetPlanning);
 
   it('threads environmentalConditions into deriveHoveredMovementProjection and composer hoverMovementInfo', () => {
     const walk2Cap: IMovementCapability = {

@@ -5,11 +5,7 @@ import {
   createSoloWorkspace,
   sendSoloCommand,
 } from '../soloClient';
-const respond = (json: unknown, status = 200) => ({
-  ok: status === 200,
-  status,
-  json: async () => json,
-});
+import { respond } from './jsonReply.test-support';
 const campaignId = 'local:company';
 const path = '/api/campaigns/local%3Acompany/solo';
 const input = { name: 'Steel Rain' } as SoloEnrollment;

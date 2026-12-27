@@ -55,7 +55,9 @@ import {
   advanceDayInUi,
   campaignDateText,
   openDashboard,
+  recordCampaignPuts,
   seedSavedCampaign,
+  waitForCampaignPut,
 } from './helpers/campaignFlow';
 import {
   enqueueUnloadOutcome,
@@ -109,29 +111,6 @@ async function serverRecord(
   } finally {
     await response.dispose();
   }
-}
-
-function waitForCampaignPut(page: Page, campaignId: string) {
-  return page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' &&
-      response.url().includes(`/api/campaigns/${campaignId}`),
-    { timeout: 30_000 },
-  );
-}
-
-/** Every campaign PUT this page issues from now on (a count, in order). */
-function recordCampaignPuts(page: Page, campaignId: string): number[] {
-  const issuedAt: number[] = [];
-  page.on('request', (request) => {
-    if (
-      request.method() === 'PUT' &&
-      request.url().includes(`/api/campaigns/${campaignId}`)
-    ) {
-      issuedAt.push(Date.now());
-    }
-  });
-  return issuedAt;
 }
 
 /**

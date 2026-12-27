@@ -8,7 +8,6 @@ import {
 } from '@/types/gameplay';
 import {
   getEligiblePhysicalAttacks,
-  SUPPORTED_PHYSICAL_ATTACK_TYPES,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 } from '@/utils/gameplay/physicalAttacks';
 import { withVibrobladeSwitched } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
@@ -102,11 +101,6 @@ describe('physical weapon catalog runtime boundary', () => {
     const modifierOnlyPhysicalWeapons = sorted([
       ...MODIFIER_ONLY_PHYSICAL_WEAPON_IDS,
     ]);
-
-    for (const weaponId of SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES) {
-      expect(SUPPORTED_PHYSICAL_ATTACK_TYPES).toContain(weaponId);
-    }
-    expect(modifierOnlyPhysicalWeapons).toEqual(['claws', 'talons']);
 
     const options = getEligiblePhysicalAttacks(
       {

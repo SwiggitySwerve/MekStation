@@ -97,6 +97,12 @@ describe('structure mass caller characterization', () => {
   });
 });
 
+const aresInput = [
+  135,
+  InternalStructureType.ENDO_COMPOSITE,
+  MechConfiguration.TRIPOD,
+] as const;
+
 // Literal observations from pinned MegaMek 48fcb2f64 Structure.java:65-108.
 // Provenance: parity-3.1-b/pr3-preflight/donor-matrix-provenance.json (72 cases).
 describe('configuration-aware native structure mass', () => {
@@ -107,6 +113,7 @@ describe('configuration-aware native structure mass', () => {
     [InternalStructureType.STANDARD, 50, MechConfiguration.TRIPOD, 5.5],
     [InternalStructureType.STANDARD, 65, MechConfiguration.BIPED, 6.5],
     [InternalStructureType.STANDARD, 65, MechConfiguration.TRIPOD, 7.5],
+    // Superheavy starts strictly above 100t: at 100t a biped stays light.
     [InternalStructureType.STANDARD, 100, MechConfiguration.BIPED, 10.0],
     [InternalStructureType.STANDARD, 100, MechConfiguration.TRIPOD, 11.0],
     [InternalStructureType.STANDARD, 105, MechConfiguration.BIPED, 21.0],
@@ -198,41 +205,11 @@ describe('configuration-aware native structure mass', () => {
       MechConfiguration.BIPED,
       30.0,
     ],
-    [
-      'Ares ARS-V1 Aphrodite',
-      135,
-      InternalStructureType.ENDO_COMPOSITE,
-      MechConfiguration.TRIPOD,
-      22.5,
-    ],
-    [
-      'Ares ARS-V1 Hades',
-      135,
-      InternalStructureType.ENDO_COMPOSITE,
-      MechConfiguration.TRIPOD,
-      22.5,
-    ],
-    [
-      'Ares ARS-V1 Hephaestus',
-      135,
-      InternalStructureType.ENDO_COMPOSITE,
-      MechConfiguration.TRIPOD,
-      22.5,
-    ],
-    [
-      'Ares ARS-V1 Hera',
-      135,
-      InternalStructureType.ENDO_COMPOSITE,
-      MechConfiguration.TRIPOD,
-      22.5,
-    ],
-    [
-      'Ares ARS-V1 Zeus',
-      135,
-      InternalStructureType.ENDO_COMPOSITE,
-      MechConfiguration.TRIPOD,
-      22.5,
-    ],
+    ['Ares ARS-V1 Aphrodite', ...aresInput, 22.5],
+    ['Ares ARS-V1 Hades', ...aresInput, 22.5],
+    ['Ares ARS-V1 Hephaestus', ...aresInput, 22.5],
+    ['Ares ARS-V1 Hera', ...aresInput, 22.5],
+    ['Ares ARS-V1 Zeus', ...aresInput, 22.5],
     [
       'Poseidon PSD-V2',
       125,
@@ -240,13 +217,7 @@ describe('configuration-aware native structure mass', () => {
       MechConfiguration.TRIPOD,
       14.0,
     ],
-    [
-      'Ares ARS-V1E Apollo',
-      135,
-      InternalStructureType.ENDO_COMPOSITE,
-      MechConfiguration.TRIPOD,
-      22.5,
-    ],
+    ['Ares ARS-V1E Apollo', ...aresInput, 22.5],
     [
       'OMEGA SHP-4X',
       150,
@@ -339,64 +310,33 @@ const weighted = (
     configuration,
     frankenStructure: structure,
   });
+const sneedeStructure = (): ISerializedStructure => ({
+  type: 'STANDARD',
+  locationTonnage: {
+    LEFT_ARM: 70,
+    RIGHT_ARM: 60,
+    LEFT_TORSO: 65,
+    RIGHT_TORSO: 60,
+    CENTER_TORSO: 60,
+    HEAD: 60,
+    LEFT_LEG: 60,
+    RIGHT_LEG: 60,
+  },
+  typeByLocation: {
+    LEFT_ARM: 'STANDARD',
+    RIGHT_ARM: 'STANDARD',
+    LEFT_TORSO: 'STANDARD',
+    RIGHT_TORSO: 'STANDARD',
+    CENTER_TORSO: 'STANDARD',
+    HEAD: 'STANDARD',
+    LEFT_LEG: 'STANDARD',
+    RIGHT_LEG: 'STANDARD',
+  },
+});
 describe('native section weighting and compatibility boundary', () => {
   it.each([
-    [
-      'Hybrid Rifleman RFL-3N (Sneede II)',
-      60,
-      {
-        type: 'STANDARD',
-        locationTonnage: {
-          LEFT_ARM: 70,
-          RIGHT_ARM: 60,
-          LEFT_TORSO: 65,
-          RIGHT_TORSO: 60,
-          CENTER_TORSO: 60,
-          HEAD: 60,
-          LEFT_LEG: 60,
-          RIGHT_LEG: 60,
-        },
-        typeByLocation: {
-          LEFT_ARM: 'STANDARD',
-          RIGHT_ARM: 'STANDARD',
-          LEFT_TORSO: 'STANDARD',
-          RIGHT_TORSO: 'STANDARD',
-          CENTER_TORSO: 'STANDARD',
-          HEAD: 'STANDARD',
-          LEFT_LEG: 'STANDARD',
-          RIGHT_LEG: 'STANDARD',
-        },
-      },
-      6.5,
-    ],
-    [
-      'Hybrid Rifleman RFL-3N (Sneede)',
-      60,
-      {
-        type: 'STANDARD',
-        locationTonnage: {
-          LEFT_ARM: 70,
-          RIGHT_ARM: 60,
-          LEFT_TORSO: 65,
-          RIGHT_TORSO: 60,
-          CENTER_TORSO: 60,
-          HEAD: 60,
-          LEFT_LEG: 60,
-          RIGHT_LEG: 60,
-        },
-        typeByLocation: {
-          LEFT_ARM: 'STANDARD',
-          RIGHT_ARM: 'STANDARD',
-          LEFT_TORSO: 'STANDARD',
-          RIGHT_TORSO: 'STANDARD',
-          CENTER_TORSO: 'STANDARD',
-          HEAD: 'STANDARD',
-          LEFT_LEG: 'STANDARD',
-          RIGHT_LEG: 'STANDARD',
-        },
-      },
-      6.5,
-    ],
+    ['Hybrid Rifleman RFL-3N (Sneede II)', 60, sneedeStructure(), 6.5],
+    ['Hybrid Rifleman RFL-3N (Sneede)', 60, sneedeStructure(), 6.5],
     [
       'Temax Cat Ninjabolt TMC-NB',
       65,
@@ -627,23 +567,6 @@ describe('native section weighting and compatibility boundary', () => {
         },
         MechConfiguration.TRIPOD,
       ),
-    ).toBe(5.5);
-  });
-  it('retains material-specific superheavy behavior and the strict 100t boundary', () => {
-    expect(
-      calculateStructureWeight(100, InternalStructureType.STANDARD, {
-        configuration: MechConfiguration.BIPED,
-      }),
-    ).toBe(10);
-    expect(
-      calculateStructureWeight(105, InternalStructureType.REINFORCED, {
-        configuration: MechConfiguration.BIPED,
-      }),
-    ).toBe(21);
-    expect(
-      calculateStructureWeight(105, InternalStructureType.COMPOSITE, {
-        configuration: MechConfiguration.BIPED,
-      }),
     ).toBe(5.5);
   });
 });

@@ -1,14 +1,6 @@
 /**
- * Durable per-viewer delivery mapping (leaf 3.1).
- *
- * The in-memory record (`ViewerDeliveryCursors`) is the mapping a
- * reconnecting player quotes. Until this slice it died with the
- * process, so a post-restart SessionJoin fell back to a full replay.
- * These rows pin the store-backed survival of that same record:
- * restart resumes from the first missed frame, a viewer with no rows
- * still starts at 0, write-through matches the in-memory slots
- * including send-failure (-1), and a store without the port stays
- * byte-identical to today.
+ * A viewer's delivery numbers survive a restart on a store with the delivery
+ * port; the in-memory store has none.
  */
 
 import Database from 'better-sqlite3';
@@ -16,13 +8,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { IAdaptedUnit } from '@/engine/types';
-
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { connect, type IClientWebSocket } from '@/lib/multiplayer/client';
 import {
   hasViewerDeliveryStore,
-  type IMatchMeta,
   type IMatchStore,
   type IViewerDeliveryRecord,
 } from '@/lib/multiplayer/server/IMatchStore';
@@ -39,15 +28,8 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { DurableMatchStore } from '../DurableMatchStore';
@@ -55,148 +37,13 @@ import { bindViewerDeliveryPersist } from '../DurableMatchStore.viewerDelivery';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { deliveredEvents, matchMeta } from './deliveryFixtures';
+import {
+  isolationAdaptedUnit as adapted,
+  isolationGameUnit as gameUnit,
+  isolationProbeSocket as makeSocket,
+} from './matchIsolationFixtures';
 import { headOf } from './viewerHead.test-helpers';
-
-function adapted(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-): IAdaptedUnit {
-  return {
-    id,
-    side,
-    position,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  } as unknown as IAdaptedUnit;
-}
-
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
-function makeSocket() {
-  const sent: unknown[] = [];
-  return {
-    send(data: string) {
-      sent.push(JSON.parse(data));
-    },
-    close() {},
-    readyState: 1,
-    sent,
-  };
-}
-
-function deliveredEvents(socket: { sent: unknown[] }): {
-  sequence?: number;
-  deliverySequence?: number;
-  id?: string;
-}[] {
-  const out: {
-    sequence?: number;
-    deliverySequence?: number;
-    id?: string;
-  }[] = [];
-  for (const raw of socket.sent as {
-    kind?: string;
-    event?: { sequence?: number; id?: string };
-    events?: { sequence?: number; id?: string }[];
-    deliverySequence?: number;
-    deliverySequences?: number[];
-  }[]) {
-    if (raw?.kind === 'Event' && raw.event !== undefined) {
-      out.push({
-        sequence: raw.event.sequence,
-        deliverySequence: raw.deliverySequence,
-        id: raw.event.id,
-      });
-      continue;
-    }
-    if (raw?.kind === 'ReplayChunk' && Array.isArray(raw.events)) {
-      for (let index = 0; index < raw.events.length; index += 1) {
-        const event = raw.events[index];
-        out.push({
-          sequence: event.sequence,
-          deliverySequence: raw.deliverySequences?.[index],
-          id: event.id,
-        });
-      }
-    }
-  }
-  return out;
-}
-
-function matchMeta(matchId: string, hostPlayerId = 'pA'): IMatchMeta {
-  const now = new Date().toISOString();
-  return {
-    matchId,
-    hostPlayerId,
-    playerIds: [hostPlayerId, 'pB'],
-    sideAssignments: [
-      { playerId: hostPlayerId, side: 'player' },
-      { playerId: 'pB', side: 'opponent' },
-    ],
-    status: 'active',
-    createdAt: now,
-    updatedAt: now,
-    config: { mapRadius: 6, turnLimit: 5 },
-    layout: '1v1',
-    seats: defaultSeats('1v1').map((seat) => {
-      if (seat.slotId === 'alpha-1') {
-        return {
-          ...seat,
-          occupant: { playerId: hostPlayerId, displayName: 'A' },
-        };
-      }
-      if (seat.slotId === 'bravo-1') {
-        return { ...seat, occupant: { playerId: 'pB', displayName: 'B' } };
-      }
-      return seat;
-    }),
-    roomCode: matchId.slice(0, 6).toUpperCase(),
-  };
-}
 
 /** Connect seat `pB`: a seated player who is away would pause the battle. */
 async function connectRival(host: ServerMatchHost): Promise<void> {
@@ -225,8 +72,7 @@ async function seatedDurableHost(
     ],
     diceSeed: 9,
   });
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
   const sockA = makeSocket();
   expect(await host.admitSocket(sockA, 'pA')).not.toBeNull();
   await connectRival(host);
@@ -271,7 +117,7 @@ function persistThroughAssign(
   store: DurableMatchStore,
   matchId: string,
 ): ViewerDeliveryCursors {
-  const cursors = new ViewerDeliveryCursors(
+  return new ViewerDeliveryCursors(
     (playerId, deliverySequence, authoritySequence) => {
       void store.appendViewerDeliveryRecord({
         matchId,
@@ -281,7 +127,6 @@ function persistThroughAssign(
       });
     },
   );
-  return cursors;
 }
 
 describe('durable viewer delivery mapping', () => {
@@ -452,8 +297,7 @@ describe('durable viewer delivery mapping', () => {
     const live = deliveredEvents(sockA);
     expect(live.length).toBeGreaterThan(1);
 
-    // A second match with the same player id: loading its rows for
-    // matchId would shift the resume start (mutation M2).
+    // Rows of another match with the same player id must not be read.
     const other = await seatedDurableHost(otherId, store);
     for (let n = 0; n < 5; n += 1) await advance(other.host, otherId, n);
 
@@ -691,32 +535,15 @@ describe('durable viewer delivery mapping', () => {
       deliverySequence: 0,
       authoritySequence: 4,
     });
-    // Self-diagnosing form. This row failed twice ("did not throw") in
-    // full-scale runs and never reproduced in isolation, in-band, or
-    // 25 isolated iterations. If the first row is somehow absent when
-    // the duplicate runs, the assertion below names that state instead
-    // of the bare non-throw - the instrumented-failure rule.
-    const beforeDuplicate = await store.listViewerDeliveryRecords(matchId);
-    expect(beforeDuplicate).toHaveLength(1);
-    let duplicateError: unknown = null;
-    try {
-      await store.appendViewerDeliveryRecord({
+    expect(await store.listViewerDeliveryRecords(matchId)).toHaveLength(1);
+    await expect(
+      store.appendViewerDeliveryRecord({
         matchId,
         playerId: 'p1',
         deliverySequence: 0,
         authoritySequence: 99,
-      });
-    } catch (error) {
-      duplicateError = error;
-    }
-    if (duplicateError === null) {
-      const after = await store.listViewerDeliveryRecords(matchId);
-      throw new Error(
-        `duplicate insert did not throw; rows before=${JSON.stringify(
-          beforeDuplicate,
-        )} after=${JSON.stringify(after)}`,
-      );
-    }
+      }),
+    ).rejects.toThrow();
 
     const rows = await store.listViewerDeliveryRecords(matchId);
     expect(rows).toEqual([
@@ -876,16 +703,13 @@ describe('a first join late in a long match', () => {
     await advance(host, matchId, 101);
 
     const total = (await store.getEvents(matchId)).length;
-    for (const socket of [first, second]) {
-      const byId = new Map(
-        deliveredEvents(socket).map((e) => [e.id, e.deliverySequence]),
-      );
-      expect(Array.from(byId.values()).sort((a, b) => a! - b!)).toEqual(
-        upTo(total),
-      );
-    }
     const pairs = (socket: { sent: unknown[] }) =>
       new Map(deliveredEvents(socket).map((e) => [e.id, e.deliverySequence]));
+    for (const socket of [first, second]) {
+      expect(
+        Array.from(pairs(socket).values()).sort((a, b) => a! - b!),
+      ).toEqual(upTo(total));
+    }
     expect(pairs(second)).toEqual(pairs(first));
     expect(storedRows('watcher').map((row) => row.d)).toEqual(upTo(total));
   });

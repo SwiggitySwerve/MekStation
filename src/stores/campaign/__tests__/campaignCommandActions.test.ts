@@ -1,13 +1,3 @@
-/**
- * Campaign Command Actions — integration tests
- *
- * Covers: (hire invokes existing logic + marks dirty),
- * (take-loan credits the balance + records the loan), (accept
- * invokes existing acceptance logic + marks dirty, decline hides the
- * offer), and (every command action marks the campaign dirty so the
- * persistence store auto-saves).
- */
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ILoan } from '@/types/campaign/Loan';
@@ -69,12 +59,7 @@ const lastLogged = () =>
 describe('campaignCommandActions', () => {
   beforeEach(() => {
     jest.useFakeTimers();
-    // Clear persisted state BEFORE resetting the singleton: the next
-    // useCampaignStore() call rehydrates from localStorage, and since the
-    // D-1 persistence fix the round-trip preserves personnelMarket /
-    // contractMarket / loans — a prior test's campaign would otherwise
-    // leak into "no campaign loaded" assertions through the persist
-    // middleware's merge().
+    // Clear storage first: the campaign store reloads from localStorage.
     window.localStorage.clear();
     resetCampaignStore();
     useCampaignRosterStore.getState().reset();
@@ -85,10 +70,6 @@ describe('campaignCommandActions', () => {
     jest.useRealTimers();
     resetCampaignStore();
   });
-
-  // ===========================================================================
-  // acquisition requests
-  // ===========================================================================
 
   describe('acquisition requests', () => {
     it('does not reuse request IDs after removing and adding the same part', () => {

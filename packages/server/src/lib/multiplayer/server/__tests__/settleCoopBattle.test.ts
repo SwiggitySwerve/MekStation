@@ -33,6 +33,7 @@ import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnect
 import { readCoopMissionOutcome } from '../coopMissionOutcome';
 import { getMatchHostRegistry } from '../MatchHostRegistry';
 import { retryMatchReplay } from '../publishMatchReplay';
+import { MockWireSocket } from './campaignGrantChannel.test-helpers';
 import { openRouteFixture } from './coopMissionCreate.harness';
 import {
   askToSettle,
@@ -239,24 +240,17 @@ it('lets nobody in and starts no second match while it runs', async () => {
     state: 'running',
     step: 'saving',
   });
-  const sent: { kind: string; code?: string }[] = [];
-  const socket = {
-    readyState: 1,
-    send: (frame: string) => sent.push(JSON.parse(frame)),
-    close: jest.fn(),
-    on: jest.fn(),
-    off: jest.fn(),
-  };
+  const socket = new MockWireSocket();
   const bound = await bindMultiplayerSocketConnection({
-    socket: socket as never,
+    socket,
     matchId,
     verifiedPlayerId: guest.playerId,
     registry: getMatchHostRegistry(),
   });
   expect(bound).toBeNull();
-  expect(sent.map(({ kind, code }) => [kind, code])).toEqual([
-    ['Error', 'MATCH_SETTLING'],
-    ['Close', 'MATCH_SETTLING'],
+  expect(socket.sent).toMatchObject([
+    { kind: 'Error', code: 'MATCH_SETTLING' },
+    { kind: 'Close', code: 'MATCH_SETTLING' },
   ]);
   const { matches } = fixture.census();
   expect(await launch(fixture)).toBe(matchId);

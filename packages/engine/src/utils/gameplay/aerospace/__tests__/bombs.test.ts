@@ -2,7 +2,7 @@
 import { adapted } from '@/engine/__tests__/catalogBattle';
 import { GameSide } from '@/types/gameplay';
 import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { createHexGrid, getHex } from '@/utils/gameplay/hexGrid';
 
 import { bombBlast, scatteredHex } from '../bombBlast';
 import { bombsToLoad, loadBlockedReason } from '../bombs';
@@ -18,9 +18,7 @@ it('takes one bomb for each 5 tons, or for each hardpoint', () => {
 
 describe('bombBlast', () => {
   const grid = createHexGrid({ radius: 5 });
-  const [middle] = Array.from(grid.hexes.values()).filter(
-    ({ coord }) => coord.q === 2 && coord.r === 1,
-  );
+  const middle = getHex(grid, { q: 2, r: 1 });
   if (!middle) throw new Error('No middle hex');
   const on = (terrain: string) => ({
     ...grid,

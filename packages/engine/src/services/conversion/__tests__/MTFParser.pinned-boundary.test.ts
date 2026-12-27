@@ -35,8 +35,6 @@ const armorNames: Record<string, string> = {
 
 // Pinned Java 48fcb2f64a1b3f2d575707ce5653dad64927b587: MtfFile.java:414-531.
 // MegaMek loaded the same SHA-256-checked original bytes.
-// Armor tech bases are absent from parser output for all six; Patchwork also
-// lacks per-location types.
 const newlyAcceptedArmor = [
   // Probe output: java-Jenner JR7-K Grace.json
   {
@@ -184,6 +182,18 @@ const newlyAcceptedArmor = [
   },
 ];
 
+/** A pinned row's text and parsed unit, once its length and digest match. */
+function readPinnedRow(source: (typeof fixtures.rows)[number]) {
+  const bytes = Buffer.from(source.base64, 'base64');
+  expect(bytes.length).toBe(source.bytes);
+  expect(createHash('sha256').update(bytes).digest('hex')).toBe(source.sha256);
+  const text = bytes.toString('utf8');
+  const parsed = new MTFParserService().parse(text);
+  expect(parsed.success).toBe(true);
+  if (!parsed.unit) throw new Error(parsed.errors.join('; '));
+  return { text, parsed, unit: parsed.unit };
+}
+
 describe('pinned original-byte MTF construction boundary', () => {
   it.each(newlyAcceptedArmor)(
     'matches pinned Java armor type and points: $name',
@@ -214,39 +224,24 @@ describe('pinned original-byte MTF construction boundary', () => {
     (name, engine, armor) => {
       const source = fixtures.rows.find((row) => row.path.endsWith(`/${name}`));
       if (!source) throw new Error(`Missing pinned fixture: ${name}`);
-      const bytes = Buffer.from(source.base64, 'base64');
-      expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-        source.sha256,
-      );
+      const { unit } = readPinnedRow(source);
       const parser = new MTFParserService();
-      const parsed = parser.parse(bytes.toString('utf8'));
-      expect(parsed.success).toBe(true);
-      if (!parsed.unit) throw new Error(parsed.errors.join('; '));
-      expect(UnitContract.safeParse(parsed.unit).success).toBe(true);
-      expect(parsed.unit.engine.type).toBe(engine);
-      expect(parsed.unit.armor.type).toBe(armor);
+      expect(UnitContract.safeParse(unit).success).toBe(true);
+      expect(unit.engine.type).toBe(engine);
+      expect(unit.armor.type).toBe(armor);
 
-      const exported = new MTFExportService().export(parsed.unit);
+      const exported = new MTFExportService().export(unit);
       expect(exported.success).toBe(true);
       if (!exported.content) throw new Error(exported.errors.join('; '));
       const roundtrip = parser.parse(exported.content);
       expect(roundtrip.success).toBe(true);
-      expect(roundtrip.unit?.engine).toEqual(parsed.unit.engine);
+      expect(roundtrip.unit?.engine).toEqual(unit.engine);
       expect(roundtrip.unit?.armor.type).toBe(armor);
     },
   );
 
   it.each(fixtures.rows)('$path', async (source) => {
-    const bytes = Buffer.from(source.base64, 'base64');
-    expect(bytes.length).toBe(source.bytes);
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-      source.sha256,
-    );
-    const text = bytes.toString('utf8');
-    const parsed = new MTFParserService().parse(text);
-    expect(parsed.success).toBe(true);
-    if (!parsed.unit) throw new Error(parsed.errors.join('; '));
-    const unit = parsed.unit;
+    const { text, parsed, unit } = readPinnedRow(source);
     const baseArmor = source.fields.Armor.replace(/\(.*\)$/, '').trim();
     let expectedArmor = armorNames[baseArmor];
     if (source.fields.Armor.includes('(Clan)')) {
@@ -307,9 +302,7 @@ describe('pinned original-byte MTF construction boundary', () => {
       expect(unit.engine.type).toBe('CLAN_XL');
     }
     if (loaded.success) {
-      expect(loaded.definition.mtfSource).toEqual(
-        Reflect.get(unit, 'mtfSource'),
-      );
+      expect(loaded.definition.mtfSource).toEqual(unit.mtfSource);
       expect(loaded.definition.isOmni).toBe(unit.isOmni);
     }
   });

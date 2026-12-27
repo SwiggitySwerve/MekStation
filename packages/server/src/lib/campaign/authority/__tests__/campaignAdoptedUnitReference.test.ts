@@ -140,6 +140,24 @@ function saveEditedVersion(unitRef: string): void {
   if (!edited.success) throw new Error('fixture update failed');
 }
 
+/** Save a campaign whose roster pins these units, capturing each design. */
+function assignCampaign(units: readonly IRosterUnitProjection[]): string {
+  const campaign = buildPopulatedCampaign();
+  const saved = saveCampaign(
+    buildSerializedCampaign(campaign, 'device-1', 0, {
+      campaignId: campaign.id,
+      units: [...units],
+      pilots: [],
+      missions: [],
+      activeMissionId: null,
+      missionCount: 0,
+    }),
+    0,
+  );
+  expect(saved.kind).toBe('ok');
+  return campaign.id;
+}
+
 describe('canonical adoption of a customized unit', () => {
   let dir: string;
 
@@ -242,18 +260,15 @@ describe('canonical adoption of a customized unit', () => {
     // provably later instant, then bump the record through the shipped
     // update path (which is also what moves currentVersion off 1).
     jest.useFakeTimers();
-    jest.setSystemTime(new Date(CUSTOM_UNIT_CREATED_AT));
-    const unitRef = persistCustomUnit();
-    jest.setSystemTime(new Date(CUSTOM_UNIT_UPDATED_AT));
-    const edited = getUnitRepository().update(unitRef, {
-      data: {
-        ...customizedPayload(),
-        engine: { type: 'XL', rating: 300 },
-        gyro: { type: 'Heavy Duty' },
-      },
-    });
-    jest.useRealTimers();
-    if (!edited.success) throw new Error('fixture update failed');
+    let unitRef: string;
+    try {
+      jest.setSystemTime(new Date(CUSTOM_UNIT_CREATED_AT));
+      unitRef = persistCustomUnit();
+      jest.setSystemTime(new Date(CUSTOM_UNIT_UPDATED_AT));
+      saveEditedVersion(unitRef);
+    } finally {
+      jest.useRealTimers();
+    }
 
     const stored = getUnitRepository().getById(unitRef);
     if (!stored) throw new Error('edited record did not persist');
@@ -265,20 +280,9 @@ describe('canonical adoption of a customized unit', () => {
     expect(stored.updatedAt).toBe(CUSTOM_UNIT_UPDATED_AT);
     expect(stored.currentVersion).toBe(2);
 
-    const campaign = buildPopulatedCampaign();
-    const saved = saveCampaign(
-      buildSerializedCampaign(campaign, 'device-1', 0, {
-        campaignId: campaign.id,
-        units: [{ ...customProjection(unitRef), sourceVersion: 2 }],
-        pilots: [],
-        missions: [],
-        activeMissionId: null,
-        missionCount: 0,
-      }),
-      0,
+    const read = readCampaign(
+      assignCampaign([{ ...customProjection(unitRef), sourceVersion: 2 }]),
     );
-    expect(saved.kind).toBe('ok');
-    const read = readCampaign(campaign.id);
     if (read.kind !== 'ok') throw new Error(`campaign read was ${read.kind}`);
     const projection = read.record.body.rosterProjection?.units[0];
     if (!projection) throw new Error('roster projection did not survive');
@@ -299,27 +303,16 @@ describe('canonical adoption of a customized unit', () => {
     saveEditedVersion(unitRef);
     expect(getUnitRepository().getById(unitRef)?.currentVersion).toBe(2);
 
-    const campaign = buildPopulatedCampaign();
-    const saved = saveCampaign(
-      buildSerializedCampaign(campaign, 'device-1', 0, {
-        campaignId: campaign.id,
-        units: [
-          customProjection(unitRef),
-          {
-            ...customProjection(unitRef),
-            unitId: 'roster-unit-2',
-            sourceVersion: 2,
-          },
-        ],
-        pilots: [],
-        missions: [],
-        activeMissionId: null,
-        missionCount: 0,
-      }),
-      0,
+    const read = readCampaign(
+      assignCampaign([
+        customProjection(unitRef),
+        {
+          ...customProjection(unitRef),
+          unitId: 'roster-unit-2',
+          sourceVersion: 2,
+        },
+      ]),
     );
-    expect(saved.kind).toBe('ok');
-    const read = readCampaign(campaign.id);
     if (read.kind !== 'ok') throw new Error(`campaign read was ${read.kind}`);
     const [original, edited] = read.record.body.rosterProjection?.units ?? [];
     if (!original || !edited) throw new Error('roster projection was lost');
@@ -435,24 +428,6 @@ describe('canonical adoption of a customized unit', () => {
   });
 
   describe('against the campaign assignment', () => {
-    /** Save a campaign whose roster pins `pins`, capturing each design. */
-    function assignCampaign(units: readonly IRosterUnitProjection[]): string {
-      const campaign = buildPopulatedCampaign();
-      const saved = saveCampaign(
-        buildSerializedCampaign(campaign, 'device-1', 0, {
-          campaignId: campaign.id,
-          units: [...units],
-          pilots: [],
-          missions: [],
-          activeMissionId: null,
-          missionCount: 0,
-        }),
-        0,
-      );
-      expect(saved.kind).toBe('ok');
-      return campaign.id;
-    }
-
     function adoptAssigned(
       campaignId: string,
       projection: IRosterUnitProjection,

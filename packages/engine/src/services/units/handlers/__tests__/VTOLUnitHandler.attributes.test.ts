@@ -26,10 +26,6 @@ describe('VTOLUnitHandler', () => {
     handler = createVTOLHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('parse - tonnage limit', () => {
     it('should load tonnage over 60 and retain construction errors', () => {
       const doc = createOverweightVTOLDocument();
@@ -221,8 +217,4 @@ describe('VTOLUnitHandler', () => {
       ).toBe(false);
     });
   });
-
-  // ==========================================================================
-  // Calculations - Weight
-  // ==========================================================================
 });

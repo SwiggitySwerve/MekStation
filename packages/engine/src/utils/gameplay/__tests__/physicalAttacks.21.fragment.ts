@@ -127,53 +127,19 @@ describe('physicalAttacks', () => {
   });
 
   describe('calculateMeleeWeaponToHit', () => {
-    it('should apply -1 for hatchet', () => {
+    it.each([
+      ['hatchet', 4],
+      ['sword', 3],
+      ['mace', 6],
+      ['lance', 6],
+      ['retractable-blade', 3],
+      ['flail', 5],
+      ['wrecking-ball', 6],
+    ] as const)('applies the %s modifier', (attackType, finalToHit) => {
       const result = calculateMeleeWeaponToHit(
-        makeInput({ pilotingSkill: 5, attackType: 'hatchet' }),
+        makeInput({ pilotingSkill: 5, attackType }),
       );
-      expect(result.finalToHit).toBe(4);
-    });
-
-    it('should apply -2 for sword', () => {
-      const result = calculateMeleeWeaponToHit(
-        makeInput({ pilotingSkill: 5, attackType: 'sword' }),
-      );
-      expect(result.finalToHit).toBe(3);
-    });
-
-    it('should apply +1 for mace', () => {
-      const result = calculateMeleeWeaponToHit(
-        makeInput({ pilotingSkill: 5, attackType: 'mace' }),
-      );
-      expect(result.finalToHit).toBe(6);
-    });
-
-    it('should apply +1 for lance', () => {
-      const result = calculateMeleeWeaponToHit(
-        makeInput({ pilotingSkill: 5, attackType: 'lance' }),
-      );
-      expect(result.finalToHit).toBe(6);
-    });
-
-    it('should apply -2 for retractable blade', () => {
-      const result = calculateMeleeWeaponToHit(
-        makeInput({ pilotingSkill: 5, attackType: 'retractable-blade' }),
-      );
-      expect(result.finalToHit).toBe(3);
-    });
-
-    it('should apply 0 for flail', () => {
-      const result = calculateMeleeWeaponToHit(
-        makeInput({ pilotingSkill: 5, attackType: 'flail' }),
-      );
-      expect(result.finalToHit).toBe(5);
-    });
-
-    it('should apply +1 for wrecking ball', () => {
-      const result = calculateMeleeWeaponToHit(
-        makeInput({ pilotingSkill: 5, attackType: 'wrecking-ball' }),
-      );
-      expect(result.finalToHit).toBe(6);
+      expect(result.finalToHit).toBe(finalToHit);
     });
 
     // ClubAttackAction.java:532-539 (48fcb2f64).

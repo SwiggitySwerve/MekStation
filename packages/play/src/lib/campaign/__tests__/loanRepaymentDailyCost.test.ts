@@ -8,7 +8,6 @@
  * `repaid` once its balance is exhausted (design D4).
  */
 
-import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import { processDailyCosts } from '@/lib/campaign/dailyCostsProcessing';
@@ -42,16 +41,22 @@ function loanOnlyCampaign(): ICampaignWithCommand {
   };
 }
 
+/** The loan-only campaign after its ten days of repayments. */
+function repaidAfterTenDays(): ICampaignWithCommand {
+  let campaign = loanOnlyCampaign();
+  for (let day = 0; day < 10; day++) {
+    const { finances, loans } = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
+    campaign = { ...campaign, finances, loans };
+  }
+  return campaign;
+}
+
 describe('loan repayment via the daily-cost pipeline', () => {
   beforeEach(() => {
-    useCampaignRosterStore.setState({
-      campaignId: null,
-      units: [],
-      pilots: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-    });
+    useCampaignRosterStore.getState().reset();
   });
 
   it('debits the loan dailyRepayment from the balance', () => {
@@ -87,41 +92,16 @@ describe('loan repayment via the daily-cost pipeline', () => {
   });
 
   it('settles the loan to repaid once the balance is exhausted', () => {
-    let campaign: ICampaign = loanOnlyCampaign();
+    // The 10-day, 100k loan repays fully.
+    const campaign = repaidAfterTenDays();
 
-    // Advance ten days — the 10-day, 100k loan repays fully.
-    for (let day = 0; day < 10; day++) {
-      const result = processDailyCosts(
-        campaign,
-        useCampaignRosterStore.getState().pilots,
-      );
-      campaign = {
-        ...campaign,
-        finances: result.finances,
-        loans: result.loans,
-      } as ICampaign;
-    }
-
-    const loan = (campaign as ICampaignWithCommand).loans?.[0];
+    const loan = campaign.loans?.[0];
     expect(loan?.status).toBe('repaid');
     expect(loan?.remainingBalance).toBe(0);
   });
 
   it('stops debiting once the loan is repaid', () => {
-    let campaign: ICampaign = loanOnlyCampaign();
-
-    // Run the loan to completion.
-    for (let day = 0; day < 10; day++) {
-      const result = processDailyCosts(
-        campaign,
-        useCampaignRosterStore.getState().pilots,
-      );
-      campaign = {
-        ...campaign,
-        finances: result.finances,
-        loans: result.loans,
-      } as ICampaign;
-    }
+    const campaign = repaidAfterTenDays();
     const balanceAfterRepayment = campaign.finances.balance.amount;
 
     // One more day — a repaid loan contributes nothing further.

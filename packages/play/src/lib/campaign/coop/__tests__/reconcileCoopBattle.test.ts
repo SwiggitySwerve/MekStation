@@ -25,6 +25,7 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
+import { outcomeFixture } from '../../processors/__tests__/planBattleOutcome.scenarios';
 import {
   deriveCoopBattleConsequences,
   reconcileCoopBattle,
@@ -122,10 +123,7 @@ describe('deriveCoopBattleConsequences — from a combat outcome', () => {
       scenarioId: 'scenario-1',
       endReason: CombatEndReason.Destruction,
       // Every persisted outcome carries the session log; exits are read from it.
-      report: {
-        winner: GameSide.Player,
-        log: [],
-      } as unknown as ICombatOutcome['report'],
+      report: outcomeFixture({ matchId: 'match-derive-1' }).report,
       capturedAt: '2026-05-19T12:00:00.000Z',
       unitDeltas: [
         {

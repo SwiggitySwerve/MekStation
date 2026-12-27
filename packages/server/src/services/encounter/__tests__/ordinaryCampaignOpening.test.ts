@@ -15,10 +15,12 @@ import {
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { replayCampaignLink } from '@/lib/replay-library/eventMetadata';
+import battleRules from '@/pages/api/encounters/[id]/battle-rules';
 import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { getForceRepository } from '@/services/forces/ForceRepository';
@@ -127,6 +129,16 @@ function fixture(pending = false) {
   return { id, service, encounter, create, config, assign };
 }
 
+/** A fixture whose battle is launched and linked. */
+function linkedFixture() {
+  const linked = fixture();
+  const session = linked.create();
+  expect(
+    linked.service.linkGameSession(linked.id, session.id, session.events),
+  ).toMatchObject({ success: true });
+  return { ...linked, session };
+}
+
 function changed(
   events: readonly IGameEvent[],
   patch: Partial<IGameCreatedPayload['config']>,
@@ -174,9 +186,6 @@ it('never mints a replacement host identity while reading the rules', () => {
   const { id, encounter } = fixture();
   const db = getSQLiteService().getDatabase();
   db.prepare('DELETE FROM campaign_host_instance').run();
-  const { getEncounterRepository } = jest.requireActual<
-    typeof import('@/services/encounter/EncounterRepository')
-  >('@/services/encounter/EncounterRepository');
   expect(() =>
     getEncounterRepository().battleRules(encounter, campaignId),
   ).toThrow();
@@ -203,11 +212,7 @@ it('requires a stored campaign assignment before accepting an arbitrary claimed 
 });
 
 it('refuses an ordinary exact retry once the campaign loses source authority', () => {
-  const { service, id, create } = fixture();
-  const session = create();
-  expect(service.linkGameSession(id, session.id, session.events).success).toBe(
-    true,
-  );
+  const { service, id, session } = linkedFixture();
   const db = getSQLiteService().getDatabase();
   const before = record();
   const next = {
@@ -247,11 +252,7 @@ it('refuses an intervening selection edit at commit without consuming the launch
 });
 
 it('reuses the accepted match after an edit and checks the opening before a replay write', () => {
-  const { service, id, create } = fixture();
-  const session = create();
-  expect(service.linkGameSession(id, session.id, session.events)).toMatchObject(
-    { success: true },
-  );
+  const { service, id, create, session } = linkedFixture();
   edit();
   const terminal = endGame(session, GameSide.Player, 'concede').events;
   expect(service.linkGameSession(id, session.id, session.events).success).toBe(
@@ -276,11 +277,7 @@ it('reuses the accepted match after an edit and checks the opening before a repl
 });
 
 it('refuses a re-signed opening whose rules or campaign the owner rejects, then accepts the stored one', () => {
-  const { service, id, create } = fixture();
-  const session = create();
-  expect(service.linkGameSession(id, session.id, session.events)).toMatchObject(
-    { success: true },
-  );
+  const { service, id, session } = linkedFixture();
   const terminal = endGame(session, GameSide.Player, 'concede').events;
   const db = getSQLiteService().getDatabase();
   const stored = db
@@ -361,11 +358,7 @@ function deleteForces(...forceIds: readonly string[]) {
  * stored opening is the only thing that can keep it launched.
  */
 it('keeps a stored campaign battle launched and linked after both forces are deleted, and deletable only once it completes', () => {
-  const { service, id, encounter, create } = fixture();
-  const session = create();
-  expect(service.linkGameSession(id, session.id, session.events)).toMatchObject(
-    { success: true },
-  );
+  const { service, id, encounter, session } = linkedFixture();
   const stored = storedOpenings(id);
   expect(stored).toMatchObject([
     { match_id: session.id, campaign_id: campaignId },
@@ -408,11 +401,7 @@ it('keeps a stored campaign battle launched and linked after both forces are del
  * in the same database must not keep this other encounter launched.
  */
 it('returns a launched encounter with no stored match to draft and clears its link beside a stored campaign battle', () => {
-  const { service, id, create } = fixture();
-  const bound = create();
-  expect(service.linkGameSession(id, bound.id, bound.events)).toMatchObject({
-    success: true,
-  });
+  const { service, id, session: bound } = linkedFixture();
   const unbound = (name: string) => {
     const force = getForceRepository().createForce({
       name,
@@ -516,17 +505,15 @@ it('binds the server-created opening without trusting supplied overrides', async
   });
 });
 
-it('previews the stored selection only for the local campaign and blocks a protected assignment', async () => {
+it('previews the stored selection only for the local campaign and blocks a protected assignment', () => {
   const { id, assign } = fixture();
-  const preview = (await import('@/pages/api/encounters/[id]/battle-rules'))
-    .default;
   function request(campaign: string, host = 'localhost:3600') {
     const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
       method: 'GET',
       headers: { host },
       query: { id, campaignId: campaign },
     });
-    preview(req, res);
+    battleRules(req, res);
     return res;
   }
   edit();

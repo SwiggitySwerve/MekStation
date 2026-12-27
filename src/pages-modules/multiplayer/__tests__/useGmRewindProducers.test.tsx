@@ -96,11 +96,8 @@ function mockFetch(
 }
 
 /**
- * A head outcome the adapter cannot produce today: `undefined` is the
- * pre-U5h shape (no digest field at all) and `''` an empty claim. Both are
- * heads the producer must refuse rather than post - the correction lease
- * compares expectedDigest against the journal head and refuses an empty
- * claim as correction-lease-held.
+ * A head with a missing (`undefined`) or empty digest must be refused, never
+ * posted.
  */
 function headOutcomeWithDigest(
   digest: string | undefined,

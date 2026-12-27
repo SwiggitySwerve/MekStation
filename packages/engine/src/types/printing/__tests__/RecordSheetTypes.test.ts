@@ -1,10 +1,3 @@
-/**
- * Tests for RecordSheetTypes - Location Mappings and Constants
- *
- * Verifies that all mech locations have correct abbreviations and names
- * for use in record sheet rendering.
- */
-
 import { LOCATION_ABBREVIATION_MAP } from '@/types/construction/MechConfigurationSystem';
 
 describe('RecordSheetTypes', () => {

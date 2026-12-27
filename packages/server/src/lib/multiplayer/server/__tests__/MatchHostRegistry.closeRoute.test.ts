@@ -19,30 +19,17 @@ import {
   _resetDefaultMatchStore,
   getDefaultMatchStore,
 } from '../getDefaultMatchStore';
+import { loadRegistryModuleInNewGraph } from './MatchHostRegistry.load.test-helpers';
 
 const authMock = jest.fn();
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: (...args: unknown[]) => authMock(...args),
 }));
 
-type RegistryModule = typeof import('../MatchHostRegistry');
 type RouteModule = typeof import('@/pages/api/multiplayer/matches/[id]');
 
 const MATCH_ID = 'close-route-match';
 const HOST_PLAYER_ID = 'pid_host';
-
-/** Loads MatchHostRegistry in a fresh module graph and returns its exports. */
-function loadRegistryModuleInNewGraph(): RegistryModule {
-  let loaded: RegistryModule | undefined;
-  jest.isolateModules(() => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    loaded = require('../MatchHostRegistry') as RegistryModule;
-  });
-  if (!loaded) {
-    throw new Error('isolated MatchHostRegistry load returned nothing');
-  }
-  return loaded;
-}
 
 /**
  * Loads the pages route in a fresh module graph, so it imports its own

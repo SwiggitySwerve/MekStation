@@ -19,27 +19,11 @@ import {
 import { FacingPickerOverlay } from '@/components/gameplay/overlays/FacingPickerOverlay';
 import { Facing } from '@/types/gameplay';
 
+import { ALL_FACINGS, LABELS, pressed } from './facingPicker.test-helpers';
+
 const DESKTOP = { desktop: true } as unknown as React.ContextType<
   typeof BattleSurface
 >;
-
-const ALL_FACINGS = [
-  Facing.North,
-  Facing.Northeast,
-  Facing.Southeast,
-  Facing.South,
-  Facing.Southwest,
-  Facing.Northwest,
-] as const;
-
-const LABELS: Record<Facing, string> = {
-  [Facing.North]: 'N',
-  [Facing.Northeast]: 'NE',
-  [Facing.Southeast]: 'SE',
-  [Facing.South]: 'S',
-  [Facing.Southwest]: 'SW',
-  [Facing.Northwest]: 'NW',
-};
 
 const HEX: IHexCoordinate = { q: 0, r: 0 };
 
@@ -52,13 +36,6 @@ function renderTabletop(
     <TabletopProjectionContext.Provider value={projection}>
       {ui}
     </TabletopProjectionContext.Provider>,
-  );
-}
-
-function pressed(): Facing[] {
-  return ALL_FACINGS.filter(
-    (f) =>
-      screen.getByTestId(`facing-${f}`).getAttribute('aria-pressed') === 'true',
   );
 }
 
@@ -102,11 +79,10 @@ describe('FacingPickerOverlay', () => {
         expect(Number(button.getAttribute('data-screen-heading'))).toBe(
           expected,
         );
-        const arrow = button.querySelector('[data-facing-arrow]');
-        expect(arrow).not.toBeNull();
-        expect((arrow as HTMLElement).style.transform).toBe(
-          `rotate(${expected}deg)`,
+        const arrow = button.querySelector<SVGSVGElement>(
+          'svg[data-facing-arrow]',
         );
+        expect(arrow?.style.transform).toBe(`rotate(${expected}deg)`);
       }
     },
   );

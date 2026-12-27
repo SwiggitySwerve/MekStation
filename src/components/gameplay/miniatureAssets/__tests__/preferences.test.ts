@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { act, renderHook } from '@testing-library/react';
 
 import { armMountTrial, weaponMounts } from '../catalog';

@@ -7,35 +7,23 @@
  * gives Clan MASC (CLMASC) that flag; `MPBoosters.java:79-91` runs a mech with
  * both at ceil(walk * 2.5).
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import type { UnitState } from '@/unit-editor/unitState';
 
-import {
-  buildEditableMechBVInput,
-  buildEditableMechProjectionInput,
-  projectEditableMech,
-} from '@/services/construction/editableMechProjection';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { Era } from '@/types/temporal/Era';
-import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
-
-import type { IRawSerializedUnit } from '../types';
 
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { mechJson as catalog } from './mechCatalog.test-helpers';
+import { unitStateBV } from './unitStateBV.helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -44,13 +32,6 @@ beforeAll(async () => {
 
 type Grid = Record<string, (string | null)[]>;
 const loader = new UnitLoaderService();
-const catalog = (file: string): IRawSerializedUnit =>
-  JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/units/battlemechs', `${file}.json`),
-      'utf8',
-    ),
-  );
 const save = (state: UnitState) =>
   JSON.parse(
     JSON.stringify(
@@ -63,13 +44,7 @@ const save = (state: UnitState) =>
     ),
   );
 const runMPAndBV = (state: UnitState) => {
-  const input = buildEditableMechBVInput(
-    projectEditableMech(
-      buildEditableMechProjectionInput(state),
-      Math.floor(state.engineRating / state.tonnage),
-    ),
-  );
-  const result = calculateUnitBV(input, input.id);
+  const result = unitStateBV(state);
   return { runMP: result.breakdown?.runMP, bv: result.bv };
 };
 const mobility = (state: UnitState) =>

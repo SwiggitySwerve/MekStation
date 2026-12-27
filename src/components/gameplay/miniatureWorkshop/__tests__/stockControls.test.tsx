@@ -1,4 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
@@ -44,7 +43,6 @@ jest.mock('../../tabletop/miniatureRendering/miniatureImage', () => ({
 jest.mock('../Sculpt', () => ({
   Sculpt: (props: {
     current?: boolean;
-    silhouette?: boolean;
     mapScale?: number;
     loadout?: IMiniatureLoadout;
   }) => (

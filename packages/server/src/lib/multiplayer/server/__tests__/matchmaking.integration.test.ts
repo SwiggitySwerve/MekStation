@@ -1,24 +1,9 @@
 /**
- * Matchmaking + spectator integration tests — M3 (tasks 8.1, 8.2).
- *
- * 8.1 — a player discovers a lobby through the joinable-lobby query,
- *       joins it via the room-code path, and the match launches.
- * 8.2 — a spectator connects to an active fog-on match and observes it
- *       without receiving what neither side may tell it.
- *
- * These exercise the durable store query, the lobby launch path, and
- * the spectator broadcast path end-to-end against the production
- * `ServerMatchHost` wiring.
+ * A spectator of an active fog-on match, through the production
+ * `ServerMatchHost`, sees neither sealed orders nor designs.
  */
 
-import type {
-  IMatchMeta,
-  MatchStatus,
-} from '@/lib/multiplayer/server/IMatchStore';
-import type {
-  IEventMessage,
-  IServerMessage,
-} from '@/types/multiplayer/Protocol';
+import type { IEventMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { getSpectatableMatches } from '@/lib/multiplayer/server/joinableLobbies';
@@ -34,36 +19,15 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-import {
-  defaultSeats,
-  type IMatchSeat,
-  type TeamLayout,
-} from '@/types/multiplayer/Lobby';
+import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-import { recordOnHost } from './viewerHead.test-helpers';
-
-interface IRecordedSend {
-  parsed: IServerMessage;
-}
-
-function makeSocket(): IMatchSocket & { sent: IRecordedSend[] } {
-  const sent: IRecordedSend[] = [];
-  let closed = false;
-  return {
-    send(data: string) {
-      sent.push({ parsed: JSON.parse(data) as IServerMessage });
-    },
-    close() {
-      closed = true;
-    },
-    get readyState() {
-      return closed ? 3 : 1;
-    },
-    sent,
-  } as IMatchSocket & { sent: IRecordedSend[] };
-}
+import { ServerMatchHost } from '../ServerMatchHost';
+import {
+  recordingSocket,
+  recordOnHost,
+  type IWireFrame,
+} from './viewerHead.test-helpers';
 
 function makeUnit(id: string, side: GameSide): IGameUnit {
   return {
@@ -77,33 +41,6 @@ function makeUnit(id: string, side: GameSide): IGameUnit {
   };
 }
 
-function meta(opts: {
-  matchId: string;
-  status: MatchStatus;
-  layout: TeamLayout;
-  seats: readonly IMatchSeat[];
-  roomCode?: string;
-  fogOfWar?: boolean;
-}): IMatchMeta {
-  const now = new Date().toISOString();
-  return {
-    matchId: opts.matchId,
-    hostPlayerId: 'pid_host',
-    playerIds: ['pid_host'],
-    sideAssignments: [
-      { playerId: 'pid_host', side: 'player' },
-      { playerId: 'pid_guest', side: 'opponent' },
-    ],
-    status: opts.status,
-    createdAt: now,
-    updatedAt: now,
-    config: { mapRadius: 12, turnLimit: 5, fogOfWar: opts.fogOfWar ?? false },
-    layout: opts.layout,
-    seats: opts.seats,
-    roomCode: opts.status === 'lobby' ? opts.roomCode : undefined,
-  };
-}
-
 describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
   it('a spectator observes a fog-on match without its sealed orders or designs', async () => {
     const store = new InMemoryMatchStore({ quiet: true });
@@ -114,15 +51,22 @@ describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
         ? { ...s, occupant: { playerId: 'pid_host', displayName: 'Host' } }
         : { ...s, occupant: { playerId: 'pid_guest', displayName: 'Guest' } },
     );
-    await store.createMatch(
-      meta({
-        matchId: 'mm-spec',
-        status: 'active',
-        layout: '1v1',
-        seats,
-        fogOfWar: true,
-      }),
-    );
+    const now = new Date().toISOString();
+    await store.createMatch({
+      matchId: 'mm-spec',
+      hostPlayerId: 'pid_host',
+      playerIds: ['pid_host'],
+      sideAssignments: [
+        { playerId: 'pid_host', side: 'player' },
+        { playerId: 'pid_guest', side: 'opponent' },
+      ],
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+      config: { mapRadius: 12, turnLimit: 5, fogOfWar: true },
+      layout: '1v1',
+      seats,
+    });
 
     // The match shows up in the spectatable-match query.
     const spectatable = await getSpectatableMatches(store, {
@@ -153,15 +97,15 @@ describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
         ),
       ],
     });
-    await Promise.resolve();
-    await Promise.resolve();
+    await host.whenOpeningSaved();
 
-    const watcherSock = makeSocket();
-    const ownerSock = makeSocket();
-    for (const [sock, playerId] of [
-      [watcherSock, 'pid_watcher'],
-      [ownerSock, 'pid_guest'],
+    const watcherFrames: IWireFrame[] = [];
+    const ownerFrames: IWireFrame[] = [];
+    for (const [frames, playerId] of [
+      [watcherFrames, 'pid_watcher'],
+      [ownerFrames, 'pid_guest'],
     ] as const) {
+      const sock = recordingSocket(frames);
       host.attachSocket(sock, playerId);
       await host.handleSessionJoin(
         sock,
@@ -171,11 +115,11 @@ describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
         undefined,
         REPLAY_FIDELITY_READER_MAX_VERSION,
       );
-      expect(sock.sent.some((s) => s.parsed.kind === 'ReplayEnd')).toBe(true);
+      expect(frames.some((s) => s.kind === 'ReplayEnd')).toBe(true);
     }
     const before = {
-      watcher: watcherSock.sent.length,
-      owner: ownerSock.sent.length,
+      watcher: watcherFrames.length,
+      owner: ownerFrames.length,
     };
 
     // An opponent unit's order, sealed until both sides have ordered.
@@ -215,10 +159,10 @@ describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
     });
 
     // The owner is told of the order; the spectator is sent nothing.
-    expect(ownerSock.sent.length).toBeGreaterThan(before.owner);
-    expect(watcherSock.sent).toHaveLength(before.watcher);
+    expect(ownerFrames.length).toBeGreaterThan(before.owner);
+    expect(watcherFrames).toHaveLength(before.watcher);
     // What the spectator did get names no design or pilot.
-    expect(JSON.stringify(watcherSock.sent)).not.toMatch(
+    expect(JSON.stringify(watcherFrames)).not.toMatch(
       /(opp-\d|player-1)-pilot|"(name|unitRef)":"(opp-|player-1)/,
     );
   });

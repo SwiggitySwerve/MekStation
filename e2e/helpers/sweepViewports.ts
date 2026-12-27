@@ -1,17 +1,9 @@
 /**
  * The four canonical sweep viewports, in their own Playwright-free module.
  *
- * This lived in `layout.ts` until the pack-seeded sweep-coverage guard
- * needed it. That guard is a JEST test (the Playwright suites need a dev
- * server the guard worktree cannot start), and it has to load the screen
- * inventory through the SAME module path the sweep spec does -- but
- * `screenInventory.types.ts` only wanted `SWEEP_VIEWPORTS` from `layout.ts`,
- * and importing `layout.ts` drags in `@playwright/test` and `sharp`, which
- * blows up under Jest before a single row runs.
- *
- * So the constant moves down here, where it depends on nothing but a `src`
- * constant, and `layout.ts` re-exports it -- every existing importer is
- * untouched. Nothing else about the values changed.
+ * Keep it free of Playwright and sharp: a JEST guard of sweep coverage loads
+ * the screen inventory, which takes `SWEEP_VIEWPORTS` from here; `layout.ts`
+ * re-exports it.
  *
  * Design D4: the four historical project widths; three bind
  * `BREAKPOINTS.MD/LG/XL` by import (never copied), 375 is a documented

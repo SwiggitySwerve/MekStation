@@ -18,10 +18,6 @@ describe('SupportVehicleUnitHandler', () => {
     handler = createSupportVehicleHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('calculateWeight', () => {
     it('keeps small residuals from becoming a second half-ton charge', () => {
       const parsed = handler.parse(
@@ -132,8 +128,4 @@ describe('SupportVehicleUnitHandler', () => {
       expect(highBarBV).toBeGreaterThan(lowBarBV);
     });
   });
-
-  // ==========================================================================
-  // Serialization
-  // ==========================================================================
 });

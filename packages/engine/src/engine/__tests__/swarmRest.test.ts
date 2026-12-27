@@ -15,10 +15,7 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import { resolveSwarmDamage } from '@/utils/gameplay/battlearmor/swarmSession';
-import {
-  createUnitDestroyedEvent,
-  createVTOLCrashCheckEvent,
-} from '@/utils/gameplay/gameEvents';
+import { createVTOLCrashCheckEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { resolveAllAttacks } from '@/utils/gameplay/gameSessionAttackResolution';
 import { hexNeighbors } from '@/utils/gameplay/hexMath';
@@ -38,6 +35,7 @@ import {
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
+import { attach } from './swarmBattle.test-helpers';
 
 const ELEMENTAL = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const PLATOON = 'infantry/clan-foot-point-anti-mech-flamer';
@@ -63,18 +61,6 @@ const WALKERS = 'battlearmor/Angerona Scout Suit (Sqd5)';
 const session = (battle: ICatalogBattle): IGameSession =>
   battle.session.getSession();
 const units = (battle: ICatalogBattle) => session(battle).currentState.units;
-
-function attach(battle: ICatalogBattle): ICatalogBattle {
-  if (units(battle).target.combatState?.kind === 'vehicle') {
-    // A vehicle acts before infantry and holds its fire.
-    battle.session.applyVolley('target', []);
-  }
-  battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
-  battle.load([6, 3, 6, 3]);
-  battle.session.advancePhase();
-  expect(units(battle).target.swarmedByUnitId).toBe('attacker');
-  return battle;
-}
 
 /** The log with the flyer `altitude` levels over its hex. */
 function lifted(log: IGameSession, altitude: number): IGameSession {
@@ -320,7 +306,6 @@ describe('beast mounts and anti-Mek attacks', () => {
   });
 });
 
-/** What the computer on `side` declares in this phase. */
 function computerDeclares(battle: ICatalogBattle) {
   const from = session(battle).events.length;
   battle.session.runAITurn(GameSide.Player);

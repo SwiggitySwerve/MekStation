@@ -1,30 +1,10 @@
 /**
- * Task 1.9 — 100-batch win-rate variance: asymmetric skills vs symmetric baseline.
- *
- * Covers:
- *   MODIFIED Requirement: "Pilot Skills Drive AI Decisions"
- *   Scenario: "Skill delta produces measurable battle outcome"
- *
- * GIVEN 100-run batch: side A (player) gunnery 2, side B (opponent) gunnery 5
- * WHEN the batch completes
- * THEN side A's win rate SHALL exceed side B's win rate by ≥10 percentage points
- * AND the win-rate delta between asymmetric and symmetric (gunnery-4 vs gunnery-4)
- *     baseline SHALL be ≥10 percentage points.
- *
- * Implementation note: `BatchRunner` / `SimulationRunner` construct units via
- * `createMinimalUnitState` which does not set gunnery/piloting. To inject real
- * skills we build the initial game state via `createInitialState` and then patch
- * the gunnery field on every unit per side BEFORE running the turn loop. The turn
- * loop is replicated inline (mirrors `SimulationRunner.run`) — this is intentional
- * test-only depth so we can control the skill injection seam without modifying
- * production code.
- *
- * Turn-limit note: `MAX_TURNS` is 10 which is too short for the minimal units to
- * reach a destroyed state (they have ~270 total HP). This test uses a test-only
- * turn cap of `BATTLE_TURN_CAP = 100` — production code is unchanged. At ~100ms per
- * game × 200 games (two batches), wall-clock is ≈ 20s, well within the 120s limit.
- * PR CI can lower the batch count through SIMULATION_PILOT_SKILL_BATCH_COUNT;
- * the default remains the full 100+100 proof.
+ * Pilot skills change battle outcomes: over a batch where side A has gunnery 2
+ * and side B gunnery 5, side A's win rate leads by at least 10 points, and
+ * that lead exceeds a gunnery-4 against gunnery-4 baseline by at least 10
+ * points. The game loop runs inline so each side's gunnery can be set on the
+ * initial state. The batch is 100 games because a small batch quantizes win
+ * rates too coarsely to prove a 10-point lead.
  */
 
 import {
@@ -88,13 +68,6 @@ const BATTLE_TURN_CAP = readPositiveIntEnv(
 // Use jest.setTimeout to allow 100 × ~250ms without hitting the default 30s timeout.
 jest.setTimeout(120_000);
 
-/**
- * Test-only turn cap. MAX_TURNS (10) is too short for units with the default
- * ~270 total HP to reach a destroyed state. 100 turns gives ~700 expected
- * damage to each unit at a 70% hit rate with a medium laser — more than twice
- * the ~270 total HP, guaranteeing near-universal game completion and a clean
- * skill-delta signal. Production MAX_TURNS is not changed.
- */
 /**
  * Run a single simulation with per-side gunnery values patched onto every unit.
  *
@@ -163,6 +136,7 @@ function runWithSkills(
 
     currentState = runPhysicalAttackPhase({
       state: currentState,
+      botPlayer,
       invariantRunner,
       violations,
       events,

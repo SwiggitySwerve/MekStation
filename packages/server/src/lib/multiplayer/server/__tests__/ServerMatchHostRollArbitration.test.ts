@@ -14,7 +14,6 @@ import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
-  type IGameUnit,
   type IInitiativeRolledPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
@@ -26,7 +25,6 @@ import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { quotingHead } from './viewerHead.test-helpers';
 
 interface IRecordedSend {
-  payload: string;
   parsed: { kind: string; matchId: string };
 }
 
@@ -35,7 +33,6 @@ function makeMockSocket(): IMatchSocket & { sent: IRecordedSend[] } {
   return {
     send(data: string) {
       sent.push({
-        payload: data,
         parsed: JSON.parse(data) as { kind: string; matchId: string },
       });
     },
@@ -71,7 +68,7 @@ async function bootHost(diceSeed?: number): Promise<{
     grid: createMinimalGrid(4),
     playerUnits: [],
     opponentUnits: [],
-    gameUnits: [] as readonly IGameUnit[],
+    gameUnits: [],
     diceSeed,
   });
   await Promise.resolve();
@@ -81,34 +78,33 @@ async function bootHost(diceSeed?: number): Promise<{
 
 afterEach(() => jest.restoreAllMocks());
 
+/**
+ * Advances once and reads the first InitiativeRolled payload. The opening
+ * carries no rolls; the first advance rolls initiative.
+ */
+async function firstRoll({
+  host,
+  store,
+}: Awaited<ReturnType<typeof bootHost>>): Promise<
+  IInitiativeRolledPayload | undefined
+> {
+  await host.handleIntent({
+    kind: 'Intent',
+    matchId: host.matchId,
+    ts: nowIso(),
+    playerId: 'p1',
+    intent: { kind: 'AdvancePhase' },
+  });
+  const events = await store.getEvents(host.matchId);
+  return events.find((e) => e.type === GameEventType.InitiativeRolled)
+    ?.payload as IInitiativeRolledPayload | undefined;
+}
+
 describe('ServerMatchHost — Wave 3a roll arbitration', () => {
   it('stamps captured rolls onto InitiativeRolled when AdvancePhase fires from Initiative', async () => {
-    const { host, store } = await bootHost();
-
-    // Initial events are GameCreated + GameStarted (no rolls). The first
-    // AdvancePhase from the Setup phase moves to Initiative; the second
-    // call (Initiative → Movement) is what consumes dice via
-    // rollInitiative.
-    const advance = (): IIntent => ({
-      kind: 'Intent',
-      matchId: host.matchId,
-      ts: nowIso(),
-      playerId: 'p1',
-      intent: { kind: 'AdvancePhase' },
-    });
-
-    // First AdvancePhase: Setup → Initiative (no dice).
-    await host.handleIntent(advance());
-    // Second AdvancePhase: Initiative → Movement (rollInitiative fires).
-    await host.handleIntent(advance());
-
-    const events = await store.getEvents(host.matchId);
-    const initEvt = events.find(
-      (e) => e.type === GameEventType.InitiativeRolled,
-    );
-    expect(initEvt).toBeDefined();
-    if (!initEvt) return;
-    const payload = initEvt.payload as IInitiativeRolledPayload;
+    const payload = await firstRoll(await bootHost());
+    expect(payload).toBeDefined();
+    if (!payload) return;
     // Two 2d6 rolls = 4 individual d6 per attempt; a tie rolls all four again
     // (TurnOrdered.java:512-547).
     expect(payload.rolls).toBeDefined();
@@ -143,25 +139,8 @@ describe('ServerMatchHost — Wave 3a roll arbitration', () => {
     const a = await bootHost(seed);
     const b = await bootHost(seed);
 
-    const advance = (matchId: string): IIntent => ({
-      kind: 'Intent',
-      matchId,
-      ts: nowIso(),
-      playerId: 'p1',
-      intent: { kind: 'AdvancePhase' },
-    });
-
-    await a.host.handleIntent(advance(a.host.matchId));
-    await a.host.handleIntent(advance(a.host.matchId));
-    await b.host.handleIntent(advance(b.host.matchId));
-    await b.host.handleIntent(advance(b.host.matchId));
-
-    const eventsA = await a.store.getEvents(a.host.matchId);
-    const eventsB = await b.store.getEvents(b.host.matchId);
-    const initA = eventsA.find((e) => e.type === GameEventType.InitiativeRolled)
-      ?.payload as IInitiativeRolledPayload | undefined;
-    const initB = eventsB.find((e) => e.type === GameEventType.InitiativeRolled)
-      ?.payload as IInitiativeRolledPayload | undefined;
+    const initA = await firstRoll(a);
+    const initB = await firstRoll(b);
     expect(initA).toBeDefined();
     expect(initB).toBeDefined();
     expect(initA?.rolls).toEqual(initB?.rolls);

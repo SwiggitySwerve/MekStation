@@ -1,15 +1,11 @@
 import { describe, it, expect } from '@jest/globals';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import {
   calculateTaxes,
@@ -17,64 +13,11 @@ import {
   calculateMonthlyOverhead,
   calculateFoodAndHousing,
 } from '../taxService';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-/**
- * Builds a minimal valid ICampaignRosterEntry for tax/overhead/food tests.
- */
-function makeRosterEntry(
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId: 'pilot-1',
-    pilotName: 'Test Pilot',
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    hireDate: new Date('3025-01-01'),
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    ...overrides,
-  };
-}
-
-/**
- * Builds a minimal IPilot for overhead (salary) calculations.
- */
-function makeVaultPilot(id: string, totalXpEarned = 500): IPilot {
-  return {
-    id,
-    name: 'Test Pilot',
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery: 4, piloting: 5 },
-    wounds: 0,
-    abilities: [],
-    career: {
-      missionsCompleted: 0,
-      victories: 0,
-      defeats: 0,
-      draws: 0,
-      totalKills: 0,
-      xp: totalXpEarned,
-      totalXpEarned,
-      rank: 'MechWarrior',
-    },
-    createdAt: '3025-01-01T00:00:00Z',
-    updatedAt: '3025-01-01T00:00:00Z',
-  };
-}
+import { oldCampaignOptions } from './oldCampaignOptions.test-support';
+import { makeRosterEntry, makeVaultPilot } from './rosterFixtures.test-support';
 
 describe('taxService', () => {
-  // Helper to create a minimal campaign — used for calculateTaxes / calculateProfits
-  // which still take ICampaign directly (finances + options only).
+  // A minimal campaign for calculateTaxes / calculateProfits.
   function createTestCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
     return {
       id: 'test-campaign',
@@ -90,236 +33,68 @@ describe('taxService', () => {
       },
       factionStandings: {},
       shoppingList: { items: [] },
-      options: {
-        healingRateMultiplier: 1.0,
-        salaryMultiplier: 1.0,
-        healingWaitingPeriod: 1,
-        medicalSystem: MedicalSystem.STANDARD,
-        maxPatientsPerDoctor: 25,
-        doctorsUseAdministration: false,
-        xpPerMission: 1,
-        xpPerKill: 1,
-        xpCostMultiplier: 1.0,
-        trackTimeInService: true,
-        useEdge: true,
-        startingFunds: 100000,
-        maintenanceCostMultiplier: 1.0,
-        repairCostMultiplier: 1.0,
-        acquisitionCostMultiplier: 1.0,
-        payForMaintenance: true,
-        payForRepairs: true,
-        payForSalaries: true,
-        payForAmmunition: true,
-        maintenanceCycleDays: 7,
-        useLoanSystem: true,
-        useTaxes: true,
-        taxRate: 10,
-        overheadPercent: 5,
-        useRoleBasedSalaries: false,
-        payForSecondaryRole: true,
-        maxLoanPercent: 50,
-        defaultLoanRate: 5,
-        taxFrequency: 'annually',
-        useFoodAndHousing: true,
-        clanPriceMultiplier: 2.0,
-        mixedTechPriceMultiplier: 1.5,
-        usedEquipmentMultiplier: 0.5,
-        damagedEquipmentMultiplier: 0.33,
-        allowPilotCapture: true,
-        autoEject: true,
-        maxUnitsPerLance: 4,
-        maxLancesPerCompany: 3,
-        enforceFormationRules: false,
-        allowMixedFormations: true,
-        requireForceCommanders: false,
-        useCombatTeams: false,
-        dateFormat: 'yyyy-MM-dd',
-        useFactionRules: false,
-        techLevel: 1,
-        limitByYear: true,
-        allowClanEquipment: false,
-        useRandomEvents: false,
-        enableDayReportNotifications: true,
-        useTurnover: true,
-        turnoverFixedTargetNumber: 3,
-        turnoverCheckFrequency: 'monthly',
-        turnoverCommanderImmune: true,
-        turnoverPayoutMultiplier: 12,
-        trackFactionStanding: true,
-        regardChangeMultiplier: 1.0,
-      },
+      options: { ...oldCampaignOptions(), startingFunds: 100000 },
       createdAt: '2025-01-01T00:00:00Z',
       updatedAt: '2025-01-01T00:00:00Z',
       ...overrides,
       campaignType: CampaignType.MERCENARY,
-      // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
       unitCombatStates: overrides.unitCombatStates ?? {},
     };
   }
 
+  const withBalance = (balance: number, useTaxes = true) => {
+    const { options } = createTestCampaign();
+    return createTestCampaign({
+      finances: { transactions: [], balance: new Money(balance) },
+      options: { ...options, useTaxes },
+    });
+  };
+
   describe('calculateTaxes', () => {
-    it('should calculate tax on positive profit', () => {
-      const campaign = createTestCampaign({
-        finances: {
-          transactions: [],
-          balance: new Money(110000),
-        },
-        options: {
-          ...createTestCampaign().options,
-          startingFunds: 100000,
-          taxRate: 10,
-          useTaxes: true,
-        },
-      });
-
-      const tax = calculateTaxes(campaign);
-      expect(tax.amount).toBe(1000);
-    });
-
-    it('should return zero tax when useTaxes is false', () => {
-      const campaign = createTestCampaign({
-        finances: {
-          transactions: [],
-          balance: new Money(110000),
-        },
-        options: {
-          ...createTestCampaign().options,
-          startingFunds: 100000,
-          taxRate: 10,
-          useTaxes: false,
-        },
-      });
-
-      const tax = calculateTaxes(campaign);
-      expect(tax.isZero()).toBe(true);
-    });
-
-    it('should return zero tax on negative profit', () => {
-      const campaign = createTestCampaign({
-        finances: {
-          transactions: [],
-          balance: new Money(90000),
-        },
-        options: {
-          ...createTestCampaign().options,
-          startingFunds: 100000,
-          taxRate: 10,
-          useTaxes: true,
-        },
-      });
-
-      const tax = calculateTaxes(campaign);
-      expect(tax.isZero()).toBe(true);
-    });
-
-    it('should return zero tax on zero profit', () => {
-      const campaign = createTestCampaign({
-        finances: {
-          transactions: [],
-          balance: new Money(100000),
-        },
-        options: {
-          ...createTestCampaign().options,
-          startingFunds: 100000,
-          taxRate: 10,
-          useTaxes: true,
-        },
-      });
-
-      const tax = calculateTaxes(campaign);
-      expect(tax.isZero()).toBe(true);
+    it.each([
+      ['calculate tax on positive profit', 110000, true, 1000],
+      ['return zero tax when useTaxes is false', 110000, false, 0],
+      ['return zero tax on negative profit', 90000, true, 0],
+      ['return zero tax on zero profit', 100000, true, 0],
+    ])('should %s', (_name, balance, useTaxes, expected) => {
+      const tax = calculateTaxes(withBalance(balance, useTaxes));
+      expect(tax.amount).toBe(expected);
     });
   });
 
   describe('calculateProfits', () => {
-    it('should calculate positive profit', () => {
-      const campaign = createTestCampaign({
-        finances: {
-          transactions: [],
-          balance: new Money(150000),
-        },
-        options: {
-          ...createTestCampaign().options,
-          startingFunds: 100000,
-        },
-      });
-
-      const profit = calculateProfits(campaign);
-      expect(profit.amount).toBe(50000);
-    });
-
-    it('should calculate negative profit', () => {
-      const campaign = createTestCampaign({
-        finances: {
-          transactions: [],
-          balance: new Money(50000),
-        },
-        options: {
-          ...createTestCampaign().options,
-          startingFunds: 100000,
-        },
-      });
-
-      const profit = calculateProfits(campaign);
-      expect(profit.amount).toBe(-50000);
-    });
-
-    it('should calculate zero profit', () => {
-      const campaign = createTestCampaign({
-        finances: {
-          transactions: [],
-          balance: new Money(100000),
-        },
-        options: {
-          ...createTestCampaign().options,
-          startingFunds: 100000,
-        },
-      });
-
-      const profit = calculateProfits(campaign);
-      expect(profit.isZero()).toBe(true);
+    it.each([
+      ['positive', 150000, 50000],
+      ['negative', 50000, -50000],
+      ['zero', 100000, 0],
+    ])('should calculate %s profit', (_name, balance, expected) => {
+      expect(calculateProfits(withBalance(balance)).amount).toBe(expected);
     });
   });
 
   describe('calculateMonthlyOverhead', () => {
-    it('should calculate overhead as 5% of salary total', () => {
-      // One PILOT at regular XP (500) = 1500 salary; 5% overhead = 75
+    // One PILOT at regular XP (500) = 1500 salary; 5% overhead = 75
+    it.each([
+      ['calculate overhead as 5% of salary total', true, 75],
+      ['return zero overhead when salaries are disabled', false, 0],
+    ])('should %s', (_name, payForSalaries, expected) => {
       const entries = [
         makeRosterEntry({
           pilotId: 'pilot-1',
           primaryRole: CampaignPersonnelRole.PILOT,
         }),
       ];
-      const pilotsMap = new Map([['pilot-1', makeVaultPilot('pilot-1', 500)]]);
+      const pilotsMap = new Map([
+        ['pilot-1', makeVaultPilot(500, { id: 'pilot-1' })],
+      ]);
       const options = {
         ...createTestCampaign().options,
-        payForSalaries: true,
-        salaryMultiplier: 1.0,
+        payForSalaries,
         overheadPercent: 5,
       };
 
       const overhead = calculateMonthlyOverhead(entries, pilotsMap, options);
-      const expectedSalary = 1500;
-      const expectedOverhead = expectedSalary * 0.05;
-      expect(overhead.amount).toBeCloseTo(expectedOverhead, 2);
-    });
-
-    it('should return zero overhead when salaries are disabled', () => {
-      const entries = [
-        makeRosterEntry({
-          pilotId: 'pilot-1',
-          primaryRole: CampaignPersonnelRole.PILOT,
-        }),
-      ];
-      const pilotsMap = new Map([['pilot-1', makeVaultPilot('pilot-1', 500)]]);
-      const options = {
-        ...createTestCampaign().options,
-        payForSalaries: false,
-        overheadPercent: 5,
-      };
-
-      const overhead = calculateMonthlyOverhead(entries, pilotsMap, options);
-      expect(overhead.isZero()).toBe(true);
+      expect(overhead.amount).toBe(expected);
     });
   });
 
@@ -386,8 +161,7 @@ describe('taxService', () => {
       expect(cost.amount).toBe(552);
     });
 
-    it('should include Wounded, Critical, and MIA personnel (all alive statuses)', () => {
-      // CampaignPilotStatus has no POW/RETIRED/DESERTED. All non-KIA incur costs.
+    it('should include Wounded, Critical, and MIA personnel', () => {
       const entries = [
         makeRosterEntry({
           pilotId: 'p1',

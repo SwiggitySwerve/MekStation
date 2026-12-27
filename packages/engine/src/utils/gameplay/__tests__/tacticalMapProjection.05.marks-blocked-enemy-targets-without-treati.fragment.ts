@@ -8,7 +8,6 @@ import {
   combat,
   formatTacticalProjectionRuleReferences,
   formatTacticalProjectionSourceReferences,
-  movement,
   terrain,
 } from './tacticalMapProjection.test-helpers';
 
@@ -192,18 +191,13 @@ describe('tacticalMapProjection', () => {
       combatStatus: 'none',
       inAttackRange: false,
     });
-    expect(
-      formatTacticalProjectionSourceReferences(
-        projection?.sourceReferences ?? [],
-      ),
-    ).toContain(
+    const sources = formatTacticalProjectionSourceReferences(
+      projection?.sourceReferences ?? [],
+    );
+    expect(sources).toContain(
       'combat:megamek:MegaMek weapon range projection:range envelope out_of_range 8 hexes LOS clear',
     );
-    expect(
-      formatTacticalProjectionSourceReferences(
-        projection?.sourceReferences ?? [],
-      ),
-    ).not.toContain('legacy-attack-range');
+    expect(sources).not.toContain('legacy-attack-range');
     expect(projection?.explanation).not.toContain(
       'legacy attackRange fallback only',
     );

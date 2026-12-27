@@ -12,14 +12,15 @@
  *   - `BAEnhancementView.java:79,135,161-162` (Mechanical Jump Booster checkbox -> equipment sync)
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
+import {
+  readCatalogBA,
+  saveIdentity,
+  stripEditorWrappers,
+} from '@/services/units/unitLoaderService/__tests__/battleArmorPortableContract.roundTrip.test-helpers';
 import { projectBattleArmorDefinition } from '@/services/units/unitLoaderService/battleArmorDefinitionProjection';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -30,35 +31,11 @@ import {
 } from '@/unit-editor/battleArmorState';
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
-import {
-  getEditorSaveEra,
-  serializeCustomSmallUnitState,
-} from '@/utils/serialization/CustomUnitSerializer';
-
-const BA_DIR = 'public/data/units/battlearmor';
-
-function readCatalogBA(filename: string): IUnitContract {
-  return UnitContract.parse(
-    JSON.parse(fs.readFileSync(path.join(BA_DIR, filename), 'utf8')),
-  );
-}
+import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 function saveAndReopen(state: BattleArmorState, id = 'custom-ba-propulsion') {
-  const saved = serializeCustomSmallUnitState(state, {
-    id,
-    chassis: state.chassis,
-    variant: state.model,
-    era: getEditorSaveEra(state),
-  });
-  const clone = JSON.parse(JSON.stringify(saved)) as Record<string, unknown>;
-  for (const wrapper of [
-    'smallUnitEditor',
-    'sourceDefinition',
-    'librarySource',
-  ]) {
-    delete clone[wrapper];
-  }
-  const portable = UnitContract.parse(clone);
+  const saved = serializeCustomSmallUnitState(state, saveIdentity(state, id));
+  const portable = stripEditorWrappers(saved);
   const fullReopened = mapBattleArmorDefinitionToState(saved);
   const portableReopened = mapBattleArmorDefinitionToState(portable);
   return { saved, portable, fullReopened, portableReopened };
@@ -131,7 +108,6 @@ describe('Battle Armor propulsion & mechanical jump booster edits — live mass 
     );
   });
 
-  // §2c repro 1: Achileus setMotionType(UMU) + setUmuMP(2) -> 720 kg (not 765 kg)
   it('switches Achileus from Jump 3 to UMU 2 without stale jumpMP mass inflation across live, full, and detached portable reopen', () => {
     const store = createBattleArmorStore(
       mapBattleArmorDefinitionToState(

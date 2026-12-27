@@ -195,7 +195,6 @@ it('credits nobody with a platoon that a cargo hit kills, but its side feels it'
   expect(
     applyMoralePass(after)
       .events.slice(after.events.length)
-      .map(({ payload }) => (payload as { side: GameSide }).side)
-      .sort(),
+      .map(({ payload }) => (payload as { side: GameSide }).side),
   ).toContain(GameSide.Player);
 });

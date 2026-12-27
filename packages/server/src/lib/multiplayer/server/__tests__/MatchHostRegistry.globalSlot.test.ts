@@ -14,21 +14,7 @@ import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '../getDefaultMatchStore';
-
-type RegistryModule = typeof import('../MatchHostRegistry');
-
-/** Loads MatchHostRegistry in a fresh module graph and returns its exports. */
-function loadRegistryModuleInNewGraph(): RegistryModule {
-  let loaded: RegistryModule | undefined;
-  jest.isolateModules(() => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    loaded = require('../MatchHostRegistry') as RegistryModule;
-  });
-  if (!loaded) {
-    throw new Error('isolated MatchHostRegistry load returned nothing');
-  }
-  return loaded;
-}
+import { loadRegistryModuleInNewGraph } from './MatchHostRegistry.load.test-helpers';
 
 describe('MatchHostRegistry process slot', () => {
   let listActiveMatches: jest.Mock;

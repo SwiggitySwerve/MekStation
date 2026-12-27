@@ -91,7 +91,6 @@ describe('consultCampaignArtifactUse', () => {
       }
     }
     const branches = new SQLiteEventHistoryBranchStore(db);
-    branches.backfillGenesisBranches();
     const leases = new SQLiteEventHistoryCorrectionLeaseStore(db, branches, {
       nowMs: () => Date.parse(TS),
     });

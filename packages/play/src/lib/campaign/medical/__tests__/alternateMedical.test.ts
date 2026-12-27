@@ -13,62 +13,13 @@ import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { processHealing } from '../../healingProcessing';
 import { alternateInjuriesAfterBattle } from '../alternateInjuries';
 import { alternateMedicalCheck, healingEffect } from '../alternateMedical';
+import { injury, MONDAY, patient, person } from './medicalPeople.test-helpers';
 
-/** A Monday in the campaign calendar, and the day after. */
-const MONDAY = new Date('3025-01-03T00:00:00Z');
+/** The day after MONDAY. */
 const TUESDAY = new Date('3025-01-04T00:00:00Z');
 
 /** The random number that rolls `face` on a die. */
 const die = (face: number) => (face - 0.5) / 6;
-
-function person(
-  pilotId: string,
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId,
-    pilotName: pilotId,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    hireDate: MONDAY,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    ...overrides,
-  };
-}
-
-const injury = (
-  id: string,
-  daysToHeal: number,
-  extra: Partial<IInjury> = {},
-): IInjury => ({
-  id,
-  type: 'Left Elbow Fracture (Compound)',
-  location: 'Left Elbow',
-  severity: 1,
-  daysToHeal,
-  originalDays: 21,
-  permanent: false,
-  acquired: MONDAY,
-  ...extra,
-});
-
-const patient = (
-  injuries: IInjury[],
-  overrides: Partial<ICampaignRosterEntry> = {},
-) =>
-  person('ann', {
-    status: CampaignPilotStatus.Wounded,
-    wounds: injuries.length,
-    recoveryTime: Math.max(0, ...injuries.map((one) => one.daysToHeal)),
-    injuries,
-    ...overrides,
-  });
 
 /** A Veteran doctor: Surgery 11 less level 4, so 7. */
 const doctor = person('doc', {

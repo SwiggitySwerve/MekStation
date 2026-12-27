@@ -1,8 +1,4 @@
-import type {
-  ICommandCommitResult,
-  ICommandStateSummary,
-  ICommandSubjectRef,
-} from '@/types/command-screen';
+import type { ICommandSubjectRef } from '@/types/command-screen';
 
 import {
   disableDiagnosticCapture,
@@ -12,9 +8,7 @@ import {
 
 import {
   COMMAND_DIAGNOSTIC_SERVICE,
-  logCommandCommitResult,
   logCommandDiagnostic,
-  logCommandReloadValidated,
   logInvalidCommandAction,
   logMalformedCommandPayload,
 } from '../commandDiagnostics';
@@ -24,33 +18,6 @@ const subject: ICommandSubjectRef = {
   type: 'unit',
   label: 'Atlas AS7-D',
 };
-
-const stateSummary = (label: string): ICommandStateSummary => ({
-  label,
-  entityRefs: [subject],
-  fields: {
-    heat: 8,
-  },
-});
-
-const makeCommitResult = (
-  overrides: Partial<ICommandCommitResult<{ summary: string }>> = {},
-): ICommandCommitResult<{ summary: string }> => ({
-  commandId: 'combat.move.walk',
-  previewId: 'preview-move-1',
-  domain: 'combat',
-  status: 'committed',
-  authority: 'player',
-  subjectRefs: [subject],
-  publicEffect: {
-    summary: 'Atlas moved to 0505.',
-  },
-  resultingState: stateSummary('Atlas at 0505'),
-  ledgerRef: 'ledger-move-1',
-  diagnosticEvent: 'command_commit_succeeded',
-  committedAt: '2026-06-30T00:01:00.000Z',
-  ...overrides,
-});
 
 describe('command diagnostics', () => {
   beforeEach(() => {
@@ -115,45 +82,33 @@ describe('command diagnostics', () => {
     );
   });
 
-  it('logs commits and reload validation with ledger and persistence refs', () => {
-    logCommandCommitResult(makeCommitResult(), {
-      persistenceRef: 'event-command-result-1',
-    });
-    logCommandReloadValidated({
+  it('preserves reload validation metadata and links to the persisted result', () => {
+    logCommandDiagnostic({
+      event: 'command_reload_validated',
       commandId: 'combat.move.walk',
-      previewId: 'preview-move-1',
       domain: 'combat',
       status: 'committed',
-      authority: 'player',
-      subjectRefs: [subject],
-      reasonCodes: [],
       userVisibleStateChanged: true,
       ledgerRef: 'ledger-move-1',
       persistenceRef: 'event-command-result-1',
-      resultingStateSummary: 'Atlas at 0505',
-      resultCount: 1,
+      metadata: { resultCount: 1 },
     });
 
-    expect(getCapturedDiagnostics()).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          event: 'command_commit_succeeded',
-          metadata: expect.objectContaining({
-            ledgerRef: 'ledger-move-1',
-            persistenceRef: 'event-command-result-1',
-            resultingStateSummary: 'Atlas at 0505',
-            userVisibleStateChanged: true,
-          }),
-        }),
-        expect.objectContaining({
-          event: 'command_reload_validated',
-          metadata: expect.objectContaining({
-            resultCount: 1,
-            persistenceRef: 'event-command-result-1',
-          }),
-        }),
-      ]),
-    );
+    expect(getCapturedDiagnostics()).toMatchObject([
+      {
+        event: 'command_reload_validated',
+        level: 'info',
+        entityIds: {
+          ledgerRef: 'ledger-move-1',
+          persistenceRef: 'event-command-result-1',
+        },
+        metadata: {
+          resultCount: 1,
+          ledgerRef: 'ledger-move-1',
+          persistenceRef: 'event-command-result-1',
+        },
+      },
+    ]);
   });
 
   it('logs malformed payload and invalid action rejection without mutation claims', () => {

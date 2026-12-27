@@ -23,7 +23,6 @@ import { getMatchHostRegistry, MatchHostRegistry } from '../MatchHostRegistry';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
 import {
   acceptFixtureParticipation,
-  archiveRouteFixture,
   expectedOpponents,
   loadOpponentTables,
   missionRequest,
@@ -52,7 +51,6 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
     fixture = await openRouteFixture();
   });
   afterEach(async () => {
-    archiveRouteFixture(fixture.root);
     await fixture.close();
     jest.restoreAllMocks();
   });
@@ -673,8 +671,3 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
     expect(getMatchHostRegistry().size()).toBe(0);
   });
 });
-
-/**
- * P2CG1C: the prepared create is callable and not route-reached. Readiness
- * comes only from P2CA offer acceptance on the real campaign handle.
- */

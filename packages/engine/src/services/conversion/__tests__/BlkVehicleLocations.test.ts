@@ -3,9 +3,12 @@
  * LargeSupport) armor, dual-turret (Turret 2) and VTOL Rotor armor.
  *
  * Fixtures are pinned mm-data sources; the expected per-location armor is
- * MegaMek's own `Entity.getOArmor(i)` at the pinned commit (see the JSON).
+ * MegaMek's own `Entity.getOArmor(i)` at the pinned commit (see the JSON files
+ * of the handler tests).
  */
 
+import supportFixtures from '@/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
+import vehicleFixtures from '@/services/units/handlers/__tests__/fixtures/vehicle-handler-locations.pinned-sources.json';
 import {
   BLK_SUPERHEAVY_ARMOR_LOCATIONS,
   BLK_VEHICLE_ARMOR_LOCATIONS,
@@ -17,7 +20,8 @@ import {
   isSuperHeavyTank,
   resolveBlkVehicleArmor,
 } from '../blkVehicleArmorLayout';
-import fixtures from './BlkVehicleLocations.pinned-sources.json';
+
+const rows = [...vehicleFixtures.rows, ...supportFixtures.rows];
 
 /** MegaMek names the dual-turret pair Rear Turret / Front Turret (Tank.java). */
 const JAVA_TO_KEY: Record<string, string> = {
@@ -25,11 +29,11 @@ const JAVA_TO_KEY: Record<string, string> = {
   'Front Turret': 'Turret 2',
 };
 
-function javaArmorByKey(row: (typeof fixtures.rows)[number]) {
+function javaArmorByKey(row: (typeof rows)[number]) {
   const expected: Record<string, number> = {};
-  row.javaLocationNames.forEach((name, index) => {
+  row.javaLocations.forEach(({ name, oArmor }, index) => {
     if (index === 0) return; // Body carries no armor
-    expected[JAVA_TO_KEY[name] ?? name] = row.javaOArmor[index];
+    expected[JAVA_TO_KEY[name] ?? name] = oArmor;
   });
   return expected;
 }
@@ -37,7 +41,7 @@ function javaArmorByKey(row: (typeof fixtures.rows)[number]) {
 describe('BLK vehicle location model', () => {
   const parser = new BlkParserService();
 
-  describe.each(fixtures.rows)('$path', (row) => {
+  describe.each(rows)('$path', (row) => {
     it('parses and projects armor per location like MegaMek getOArmor', () => {
       const result = parser.parse(row.content);
       expect(result.success).toBe(true);
@@ -50,7 +54,7 @@ describe('BLK vehicle location model', () => {
   });
 
   it('parses LargeSupportTank as a support vehicle', () => {
-    const row = fixtures.rows.find((r) => r.family === 'LargeSupportTank')!;
+    const row = rows.find((r) => r.family === 'LargeSupportTank')!;
     const parsed = parser.parse(row.content);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
@@ -59,7 +63,7 @@ describe('BLK vehicle location model', () => {
   });
 
   it('keeps six-side and dual-turret equipment blocks by their own locations', () => {
-    const superHeavyDual = fixtures.rows.find((r) =>
+    const superHeavyDual = rows.find((r) =>
       r.path.includes('Gulltoppr OmniMonitor (A)'),
     )!;
     const parsed = parser.parse(superHeavyDual.content);

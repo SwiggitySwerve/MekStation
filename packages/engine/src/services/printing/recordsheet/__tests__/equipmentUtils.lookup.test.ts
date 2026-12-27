@@ -87,11 +87,5 @@ describe('lookupWeapon', () => {
       const result = lookupWeapon(mockWeapons, 'Gauss Rifle');
       expect(result).toBeUndefined();
     });
-
-    it('should handle empty search string', () => {
-      const result = lookupWeapon(mockWeapons, '');
-      // Partial match should work - every name contains empty string
-      expect(result).toBeDefined();
-    });
   });
 });

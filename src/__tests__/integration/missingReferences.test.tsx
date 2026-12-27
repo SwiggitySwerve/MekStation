@@ -26,9 +26,8 @@ afterEach(() => {
 });
 
 function savedForce() {
-  const repository = new ForceRepository({
-    canonicalUnitStatsResolver: resolveNodeCanonicalUnitStats,
-  });
+  const repository = new ForceRepository();
+  repository.setCanonicalUnitStatsResolver(resolveNodeCanonicalUnitStats);
   const created = repository.createForce({
     name: 'Saved References',
     forceType: ForceType.Lance,
@@ -43,9 +42,9 @@ function savedForce() {
   ].forEach((unitId, slot) => {
     repository.updateAssignment(force.assignments[slot].id, { unitId });
   });
-  const reloaded = new ForceRepository({
-    canonicalUnitStatsResolver: resolveNodeCanonicalUnitStats,
-  }).getForceById(created.id);
+  const second = new ForceRepository();
+  second.setCanonicalUnitStatsResolver(resolveNodeCanonicalUnitStats);
+  const reloaded = second.getForceById(created.id);
   if (!reloaded) throw new Error('Missing reloaded force');
   return reloaded;
 }

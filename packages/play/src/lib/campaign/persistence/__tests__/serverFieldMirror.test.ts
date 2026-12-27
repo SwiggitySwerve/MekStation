@@ -7,7 +7,10 @@
  */
 
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
-import type { IDailyBattleAuditEntry } from '@/types/campaign/IDailyBattleAuditEntry';
+import type {
+  IDailyBattleAuditEntry,
+  IDailyBattleAuditExtensions,
+} from '@/types/campaign/IDailyBattleAuditEntry';
 import type { ILoan } from '@/types/campaign/Loan';
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
@@ -34,15 +37,10 @@ import { buildPopulatedCampaign } from './campaignFixture';
 // =============================================================================
 // Compile-time drift guard
 //
-// Every key of `ICampaignWithCommand` (= `ICampaign` + the command-tier
-// extension fields the server serializer widens to) must be carried by
-// `SerializedCampaignBody`. If the campaign gains a field the server
-// serializer drops, `DroppedCampaignKeys` stops being `never` and
-// `npx tsc --noEmit` fails — the same convention the store-path test
-// (campaignPersistenceRoundTrip.test.ts) enforces over
-// `SerializedCampaignState`. Unlike the store path, the server body
-// carries `forces` / `missions` inline (as pair arrays), so there is no
-// separately-persisted-key escape hatch.
+// Every declared key of `ICampaignWithCommand` must be a key of
+// `SerializedCampaignBody`, or `DroppedCampaignKeys` stops being `never` and the
+// typecheck fails. `forces` / `missions` are inline, with no escape hatch. This
+// compares keys only; the tests below check that values survive.
 // =============================================================================
 
 type DroppedCampaignKeys = Exclude<
@@ -181,12 +179,6 @@ function buildExtendedCampaign(): ICampaignWithCommand & {
           updatedAt: '3025-02-03T00:00:00.000Z',
           currentSystemId: 'new-avalon',
         },
-        afterCampaign: {
-          ...base,
-          currentDate: new Date('3025-02-03T00:00:00.000Z'),
-          updatedAt: '3025-02-03T00:00:00.000Z',
-          currentSystemId: 'new-avalon',
-        },
         daySummaries: [],
         generatedEvents: [],
         changedStateRefs: [
@@ -266,14 +258,16 @@ function buildExtendedCampaign(): ICampaignWithCommand & {
   };
 }
 
+type IAuditedCampaign = ICampaignWithCommand & IDailyBattleAuditExtensions;
+
 /**
  * Round-trip helper: serialize, force through real JSON (the wire/storage
  * step — this is what actually drops undefined-valued keys), deserialize.
  */
-function roundTrip(campaign: ICampaignWithCommand): ICampaignWithCommand {
+function roundTrip(campaign: ICampaignWithCommand): IAuditedCampaign {
   const body = serializeCampaign(campaign);
   const wire = JSON.parse(JSON.stringify(body)) as SerializedCampaignBody;
-  return deserializeCampaignBody(wire) as ICampaignWithCommand;
+  return deserializeCampaignBody(wire) as IAuditedCampaign;
 }
 
 // =============================================================================
@@ -303,8 +297,7 @@ describe('T3 — server-side campaign serialization field mirror', () => {
     expect(restored.refitOrders).toHaveLength(1);
     expect(restored.refitOrders![0].id).toBe('refit-001');
     expect(restored.refitOrders![0].hoursCompleted).toBe(12);
-    expect(restored.unitConfigurations).toBeDefined();
-    expect(restored.unitConfigurations!['unit-a']).toEqual({
+    expect(restored.unitConfigurations?.['unit-a']).toEqual({
       name: 'Current Config',
     });
     expect(restored.unitPrestige).toHaveLength(1);
@@ -345,19 +338,14 @@ describe('T3 — server-side campaign serialization field mirror', () => {
     });
     expect(restored.unitMarket).toHaveLength(1);
     expect(restored.unitMarket![0].unitName).toBe('Atlas AS7-D');
-    const auditRestored = restored as ICampaignWithCommand & {
-      readonly dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
-    };
-    expect(auditRestored.dailyBattleAudit).toHaveLength(1);
-    expect(auditRestored.dailyBattleAudit![0]).toMatchObject({
+    expect(restored.dailyBattleAudit).toHaveLength(1);
+    expect(restored.dailyBattleAudit![0]).toMatchObject({
       date: '3025-02-01',
       matchesProcessed: 1,
       repairTicketsCreated: 1,
       salvageValueSecured: 250_000,
     });
-    expect(auditRestored.dailyBattleAudit![0].matches[0].matchId).toBe(
-      'match-001',
-    );
+    expect(restored.dailyBattleAudit![0].matches[0].matchId).toBe('match-001');
   });
 
   it('the amortization ledger rehydrates with live Money / Date instances', () => {
@@ -381,23 +369,17 @@ describe('T3 — server-side campaign serialization field mirror', () => {
 
   it('flattens the ledger on the wire — Money as C-bill scalars, Dates as ISO strings', () => {
     const body = serializeCampaign(buildExtendedCampaign());
-    const wire = JSON.parse(JSON.stringify(body)) as Record<string, unknown> &
-      SerializedCampaignBody;
+    const wire = JSON.parse(JSON.stringify(body)) as SerializedCampaignBody;
 
     expect(wire.finances.loans).toHaveLength(1);
     const wireLoan = wire.finances.loans![0];
-    expect(typeof wireLoan.principal).toBe('number');
     expect(wireLoan.principal).toBe(1_000_000);
-    expect(typeof wireLoan.startDate).toBe('string');
     expect(wireLoan.startDate).toBe('3025-01-01T00:00:00.000Z');
   });
 
   it('a pre-fix-shaped payload (none of the new fields) still loads with sane defaults', () => {
-    // A campaign without any extension fields serializes to exactly the
-    // pre-fix body shape: the new keys are undefined and real JSON drops
-    // them — indistinguishable from a payload written by the old
-    // serializer. That equivalence is why the fields are optional and no
-    // schemaVersion bump / migration rung is needed.
+    // JSON drops the absent extension fields, which stands in for an older
+    // payload. The fields are optional, so no schemaVersion bump or migration.
     const body = serializeCampaign(buildPopulatedCampaign());
     const wire = JSON.parse(JSON.stringify(body)) as SerializedCampaignBody;
     expect('refitOrders' in wire).toBe(false);
@@ -405,10 +387,9 @@ describe('T3 — server-side campaign serialization field mirror', () => {
     expect('moraleCountedMatchIds' in wire).toBe(false);
     expect('loans' in wire.finances).toBe(false);
 
-    const restored = deserializeCampaignBody(wire) as ICampaignWithCommand;
+    const restored = deserializeCampaignBody(wire) as IAuditedCampaign;
     expect(restored.id).toBe(body.id);
     expect(restored.finances.balance.amount).toBe(380000);
-    // Missing fields default sanely — no crash, no garbage.
     expect(restored.finances.loans).toBeUndefined();
     expect(restored.refitOrders).toBeUndefined();
     expect(restored.unitPrestige).toBeUndefined();
@@ -422,13 +403,7 @@ describe('T3 — server-side campaign serialization field mirror', () => {
     expect(restored.contractMarket).toBeUndefined();
     expect(restored.activeContract).toBeUndefined();
     expect(restored.unitMarket).toBeUndefined();
-    expect(
-      (
-        restored as ICampaignWithCommand & {
-          readonly dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
-        }
-      ).dailyBattleAudit,
-    ).toBeUndefined();
+    expect(restored.dailyBattleAudit).toBeUndefined();
   });
 
   it('compile-time: SerializedCampaignBody covers every ICampaignWithCommand field (drift guard)', () => {

@@ -428,7 +428,7 @@ describe('Orbit sculpt selection', () => {
     const miniature = {
       parts: FIGURE,
       pose: STANDING,
-      palette: {} as never,
+      palette: MATERIAL_HEX,
     };
     const miniatures = new Map(
       ['mech', 'dim', 'tank', 'contact', 'squad'].map((id) => [id, miniature]),

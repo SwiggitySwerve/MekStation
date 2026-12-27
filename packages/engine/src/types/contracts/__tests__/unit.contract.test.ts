@@ -10,16 +10,6 @@
  * service's runtime shape guard accepts every bundled unit. The non-mech
  * branches stay permissive (additionalProperties: true) so those types pass
  * the universal id+unitType check.
- *
- * `knownDriftIds` mirrors the weapon test pattern. PR-A2 closed the
- * 138 unit-corpus failures surfaced by an initial walk:
- *   - 8 mojibake unit IDs got ASCII-fied (Götterdämmerung x3, Gùn x3,
- *     Araña x1, Dökkálfar x1)
- *   - 3 infantry files had lowercase techBase / rulesLevel values
- *   - Schema added missing armor types (HEAVY_INDUSTRIAL, COMMERCIAL,
- *     IMPACT_RESISTANT, FERRO_LAMELLOR), cockpit (PRIMITIVE_INDUSTRIAL),
- *     structure (ENDO_COMPOSITE_CLAN), unitType (BATTLEARMOR uppercase)
- *   - Schema relaxed mech-only required fields via conditional `allOf`
  */
 
 import fs from 'node:fs';

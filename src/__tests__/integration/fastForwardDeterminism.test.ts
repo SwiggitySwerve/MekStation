@@ -23,7 +23,6 @@ import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
-import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import {
   assertRunStatesEqual,
   buildComparableRunState,
@@ -31,13 +30,12 @@ import {
 } from '@/lib/campaign/fastForward/invariants/comparableRunState';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { GameSide } from '@/types/gameplay';
 
 import type { CapturedBattleOutcome } from './fastForwardTestSupport';
 
 import {
   createCapturingRunner,
-  makeAdaptedUnit,
+  primeWorld,
   resetWorld,
 } from './fastForwardTestSupport';
 
@@ -46,16 +44,6 @@ jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
 }));
 
 const adaptUnitMock = adaptUnit as jest.MockedFunction<typeof adaptUnit>;
-
-/** Fresh world + mock wiring, identical every call — the "full singleton + DB reset between runs" the task text requires. */
-function primeWorld(): void {
-  resetWorld();
-  initializeInProcessApiDatabase();
-  adaptUnitMock.mockReset();
-  adaptUnitMock.mockImplementation(async (unitRef, options) =>
-    makeAdaptedUnit(unitRef, options?.side ?? GameSide.Player),
-  );
-}
 
 /**
  * Run the group-1 fixture through `fastForwardCampaign()` once and reduce
@@ -113,7 +101,7 @@ async function runOnceAndSnapshot(): Promise<{
 
 describe('fastForwardCampaign — determinism: run-twice invariant-level equality', () => {
   beforeEach(() => {
-    primeWorld();
+    primeWorld(adaptUnitMock);
   });
 
   afterEach(() => {
@@ -124,7 +112,7 @@ describe('fastForwardCampaign — determinism: run-twice invariant-level equalit
   it('two independent runs of the identical fixture + day count produce equal invariant-level end states', async () => {
     const { state: snapshotA, people: peopleA } = await runOnceAndSnapshot();
 
-    primeWorld();
+    primeWorld(adaptUnitMock);
 
     const { state: snapshotB, people: peopleB } = await runOnceAndSnapshot();
 

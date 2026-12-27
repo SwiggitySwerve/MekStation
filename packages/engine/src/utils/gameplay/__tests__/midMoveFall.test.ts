@@ -5,46 +5,30 @@
  */
 import { describe, expect, it } from '@jest/globals';
 
-import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-
 import {
-  AXIAL_DIRECTION_DELTAS,
   GameEventType,
   GameSide,
-  MovementType,
   type IGameSession,
-  type IGameUnit,
   type IHexCoordinate,
-  type IPSRTriggeredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
   advancePhase,
   createGameSession,
-  declareMovement,
   startGame,
 } from '@/utils/gameplay/gameSession';
-import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
+import {
+  routeBoard,
+  walkingUnit,
+  walkThreeHexes,
+} from './midMove.test-helpers';
+
 const WATER = JSON.stringify([{ type: TerrainType.Water, level: 1 }]);
 const RUBBLE = JSON.stringify([{ type: TerrainType.Rubble, level: 1 }]);
-
-function makeUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-    unitType: 'BattleMech',
-    tonnage: 50,
-  } as IGameUnit;
-}
 
 /** Walk three hexes straight ahead; `dice` are drawn first, then fours. */
 function walk(
@@ -59,50 +43,13 @@ function walk(
       victoryConditions: ['elimination'],
       optionalRules: [],
     },
-    [makeUnit('m1', GameSide.Player), makeUnit('opp', GameSide.Opponent)],
+    [walkingUnit('m1', GameSide.Player), walkingUnit('opp', GameSide.Opponent)],
   );
   session = advancePhase(startGame(session, GameSide.Player));
-  const { position, facing } = session.currentState.units.m1;
-  const delta = AXIAL_DIRECTION_DELTAS[facing];
-  const route = [0, 1, 2, 3].map((i) => ({
-    q: position.q + delta.q * i,
-    r: position.r + delta.r * i,
-  }));
-  const hexes = new Map<string, IHex>();
-  for (let q = -12; q <= 12; q++) {
-    for (let r = -12; r <= 12; r++) {
-      const at = route.findIndex((hex) => hex.q === q && hex.r === r);
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: terrain[at] ?? TerrainType.Clear,
-        elevation: 0,
-      });
-    }
-  }
-  const grid: IHexGrid = { config: { radius: 12 }, hexes };
-  session = declareMovement(
-    session,
-    'm1',
-    route[0],
-    route[3],
-    facing,
-    MovementType.Walk,
-    3,
-    1,
-    route,
-    { hexesMoved: 3, backwardHexes },
-  );
-  const queue = [...dice];
+  const board = routeBoard(session, 3, terrain);
   return {
-    session: appendInteractiveMovementTerrainEffects(session, {
-      grid,
-      unitId: 'm1',
-      fromFacing: facing,
-      capability: { walkMP: 6, runMP: 9, jumpMP: 0 },
-      d6Roller: () => queue.shift() ?? 4,
-    }),
-    route,
+    session: walkThreeHexes(session, board, dice, backwardHexes),
+    route: board.route,
   };
 }
 
@@ -113,10 +60,8 @@ const typesAfterDeclaration = (session: IGameSession): GameEventType[] => {
   return session.events.slice(from + 1).map((event) => event.type);
 };
 
-const checkedReasons = (session: IGameSession): string[] =>
-  session.events
-    .filter((event) => event.type === GameEventType.PSRTriggered)
-    .map((event) => String((event.payload as IPSRTriggeredPayload).reasonCode));
+const checksRolled = (session: IGameSession) =>
+  session.events.filter((event) => event.type === GameEventType.PSRTriggered);
 
 describe('a movement check rolled where the unit meets it', () => {
   it('drops the unit in the water it failed in and leaves the rest of the move undone', () => {
@@ -129,7 +74,7 @@ describe('a movement check rolled where the unit meets it', () => {
       GameEventType.MovementInterrupted,
       GameEventType.UnitFell,
     ]);
-    expect(checkedReasons(session)).toHaveLength(1);
+    expect(checksRolled(session)).toHaveLength(1);
     expect(coordToKey(unit.position)).toBe(coordToKey(route[1]));
     expect(unit.hexesMovedThisTurn).toBe(1);
     expect(unit.prone).toBe(true);
@@ -175,7 +120,7 @@ describe('a movement check rolled where the unit meets it', () => {
     const { session, route } = walk({ 1: WATER, 2: RUBBLE }, [6, 6, 1, 1]);
     const unit = session.currentState.units.m1;
 
-    expect(checkedReasons(session)).toHaveLength(2);
+    expect(checksRolled(session)).toHaveLength(2);
     expect(coordToKey(unit.position)).toBe(coordToKey(route[2]));
     expect(unit.hexesMovedThisTurn).toBe(2);
     expect(unit.prone).toBe(true);

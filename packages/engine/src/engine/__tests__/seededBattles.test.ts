@@ -6,7 +6,6 @@
  */
 import type { IAdaptedUnit } from '@/engine/types';
 
-import { SimulationRunner } from '@/simulation/runner/SimulationRunner';
 import {
   GameEventType,
   GameSide,
@@ -18,6 +17,7 @@ import { SKIRMISH_UNIT_FAMILIES } from '@/types/unit/CombatUnitFamily';
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { GameEngine } from '../GameEngine';
 import { catalogUnitFiles, readCatalogUnit } from './catalogBattle';
+import { catalogHydration, simulatedEvents } from './simulatedDuel';
 
 let mockPlantUnseededDraw = false;
 
@@ -91,37 +91,7 @@ function battleLog(
   const session = engine.runToCompletion([player], [opponent], crews);
   if (play !== 'simulator') return session.events;
 
-  const hydration = new Map(
-    [player, opponent].map((unit, i) => {
-      const id = `${sides[i]}-1`;
-      return [
-        id,
-        {
-          runnerUnitId: id,
-          side: sides[i],
-          position: { q: 0, r: i === 0 ? -2 : 2 },
-          fullUnit: readCatalogUnit(files[i]),
-          gunnery: 2,
-          piloting: 5,
-          sourceUnit: session.units[i],
-        },
-      ];
-    }),
-  );
-  const runner = new SimulationRunner(
-    seed,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    hydration,
-  );
-  return runner.run({
-    seed,
-    mapRadius: 5,
-    turnLimit: 8,
-    unitCount: { player: 1, opponent: 1 },
-  }).events;
+  return simulatedEvents(seed, catalogHydration(files, session.units, 2));
 }
 
 /** The log without the ids and clock times that belong to one run only. */

@@ -1,40 +1,20 @@
-import { EventEmitter } from 'node:events';
-
-import type {
-  IClientMessage,
-  IServerMessage,
-} from '@/types/multiplayer/Protocol';
+import type { IClientMessage } from '@/types/multiplayer/Protocol';
 
 import { logger } from '@/utils/logger';
-
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
 
 import {
   bindMultiplayerSocketConnection,
   type IMatchHostRegistryLike,
 } from '../bindMultiplayerSocketConnection';
+import {
+  MockWireSocket as SharedWireSocket,
+  quietLogger,
+} from './campaignGrantChannel.test-helpers';
 
-class MockWireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readonly closes: Array<{ code?: number; reason?: string }> = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(code?: number, reason?: string): void {
-    if (this.readyState === 3) return;
-    this.readyState = 3;
-    this.closes.push({ code, reason });
-    this.emit('close');
-  }
-
-  inbound(message: IClientMessage | string): void {
-    this.emit(
-      'message',
-      typeof message === 'string' ? message : JSON.stringify(message),
-    );
+/** The shared wire socket, narrowed to the frames a client can send here. */
+class MockWireSocket extends SharedWireSocket {
+  override inbound(message: IClientMessage | string): void {
+    super.inbound(message);
   }
 }
 
@@ -74,15 +54,23 @@ function makeRegistry(
   };
 }
 
-const quietLogger = {
-  error: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-};
-
 async function flushAsyncHandlers(): Promise<void> {
   await Promise.resolve();
   await Promise.resolve();
+}
+
+async function bindHost(
+  socket: MockWireSocket,
+  host: ReturnType<typeof makeHost>,
+): Promise<void> {
+  await bindMultiplayerSocketConnection({
+    socket,
+    registry: makeRegistry(host),
+    matchId: 'match-live',
+    verifiedPlayerId: 'pid_host',
+    connectionKey: 'conn-host',
+    logger: quietLogger,
+  });
 }
 
 describe('bindMultiplayerSocketConnection', () => {
@@ -315,14 +303,7 @@ describe('bindMultiplayerSocketConnection', () => {
     const socket = new MockWireSocket();
     const host = makeHost();
 
-    await bindMultiplayerSocketConnection({
-      socket,
-      registry: makeRegistry(host),
-      matchId: 'match-live',
-      verifiedPlayerId: 'pid_host',
-      connectionKey: 'conn-host',
-      logger: quietLogger,
-    });
+    await bindHost(socket, host);
 
     expect(host.attachSocket).toHaveBeenCalledWith(socket, 'pid_host');
 
@@ -396,14 +377,7 @@ describe('bindMultiplayerSocketConnection', () => {
     const socket = new MockWireSocket();
     const host = makeHost();
 
-    await bindMultiplayerSocketConnection({
-      socket,
-      registry: makeRegistry(host),
-      matchId: 'match-live',
-      verifiedPlayerId: 'pid_host',
-      connectionKey: 'conn-host',
-      logger: quietLogger,
-    });
+    await bindHost(socket, host);
 
     const intent = {
       kind: 'Intent',
@@ -607,19 +581,11 @@ describe('bindMultiplayerSocketConnection', () => {
   );
 
   it('refuses an Intent that smuggles a client roll at the door, with the intentId, and dispatches nothing', async () => {
-    // The same envelope without a dice key already reaches handleIntent
-    // in the row above; this row is the raw-wire refusal only.
+    // The per-connection key case reaches handleIntent; this is the refusal only.
     const socket = new MockWireSocket();
     const host = makeHost();
 
-    await bindMultiplayerSocketConnection({
-      socket,
-      registry: makeRegistry(host),
-      matchId: 'match-live',
-      verifiedPlayerId: 'pid_host',
-      connectionKey: 'conn-host',
-      logger: quietLogger,
-    });
+    await bindHost(socket, host);
 
     socket.inbound(
       JSON.stringify({
@@ -676,14 +642,7 @@ describe('bindMultiplayerSocketConnection', () => {
     const socket = new MockWireSocket();
     const host = makeHost();
 
-    await bindMultiplayerSocketConnection({
-      socket,
-      registry: makeRegistry(host),
-      matchId: 'match-live',
-      verifiedPlayerId: 'pid_host',
-      connectionKey: 'conn-host',
-      logger: quietLogger,
-    });
+    await bindHost(socket, host);
 
     socket.emit('close');
 

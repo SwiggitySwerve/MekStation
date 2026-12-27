@@ -4,7 +4,6 @@
  * number, and across a server restart from the recorded events.
  */
 
-import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -35,6 +34,7 @@ import { DurableMatchStore } from '../DurableMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';
 import { recoverStoredMatchSession } from '../matchUnitBootstrap';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 const ATTACKER = 'player-atlas';
 const TARGET = 'opponent-atlas';
@@ -70,18 +70,7 @@ describe('hosted match pilot abilities', () => {
     getSQLiteService({ path: path.join(dir, 'journal.db') }).initialize();
     store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
     registry = new MatchHostRegistry({ store });
-    global.fetch = (async (input) => {
-      const url = new URL(String(input), 'http://localhost');
-      const body = readFileSync(
-        path.join(process.cwd(), 'public', decodeURIComponent(url.pathname)),
-        'utf8',
-      );
-      return {
-        ok: true,
-        status: 200,
-        json: async () => JSON.parse(body) as unknown,
-      } as Response;
-    }) as typeof fetch;
+    global.fetch = strictCatalogFetch();
   });
 
   afterEach(async () => {

@@ -6,38 +6,42 @@
  * routes read the same lineage block.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
-import type { IViewerHistoryLineage } from '@/lib/multiplayer/server/history/ViewerHistoryLineage';
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IVaultIdentity } from '@/types/vault';
 
 import exportHandler from '@/api-routes/matchHistoryExportRoute';
-import timelineHandler from '@/api-routes/matchHistoryTimelineRoute';
+import timelineHandler, {
+  type IMatchHistoryTimelineBody,
+} from '@/api-routes/matchHistoryTimelineRoute';
+import { viewerProjectionHash } from '@/lib/campaign/sync/campaignViewerProjection';
 import { activateCandidateBranch } from '@/lib/events/journal/EventHistoryActivation';
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { _branchCreationSeamForTests } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
-import { viewerTimelineDigest } from '@/lib/multiplayer/server/history/viewerTimelineDigest';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import type { IRecordedAnswer } from '../../__tests__/api/nextApiMocks';
+
+import {
+  type IHolder,
+  mintMatchHolder,
+} from '../../__tests__/api/holders.test-helpers';
+import {
+  activeMatchMeta,
+  bearerRequest,
+} from '../../__tests__/api/matchFixtures.test-helpers';
 
 const MATCH_ID = 'match-history-lineage-http';
 const STREAM_TYPE = 'match';
@@ -46,14 +50,9 @@ const DIGEST = 'a'.repeat(64);
 const REASON = 'authorized rewind to turn 2';
 const BASE_REVISION = 2;
 
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-interface IResult {
-  statusCode: number;
-  body: unknown;
+/** The captured body as the timeline route types it; export holds these too. */
+function timelineBodyOf(body: unknown): IMatchHistoryTimelineBody {
+  return body as IMatchHistoryTimelineBody;
 }
 
 describe('GET /api/matches/:id/timeline and /export lineage', () => {
@@ -70,7 +69,7 @@ describe('GET /api/matches/:id/timeline and /export lineage', () => {
     player = await mintHolder('player');
     store = new DurableMatchStore({ path: ':memory:' });
     _setDefaultMatchStoreForTests(store);
-    await store.createMatch(activeMeta());
+    await store.createMatch(activeMatchMeta(MATCH_ID, host, player, AT));
     seedActivatedLineage();
   });
 
@@ -81,56 +80,8 @@ describe('GET /api/matches/:id/timeline and /export lineage', () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  async function mintHolder(name: string): Promise<IHolder> {
-    const keys = await generateKeyPair();
-    const identity: IVaultIdentity = {
-      id: `identity-${name}`,
-      displayName: name,
-      publicKey: Buffer.from(keys.publicKey).toString('base64'),
-      privateKey: Buffer.from(keys.privateKey).toString('base64'),
-      friendCode: 'AAAA-BBBB-CCCC-DDDD',
-      createdAt: '2026-08-23T00:00:00.000Z',
-    };
-    const token = await issuePlayerToken(identity, {
-      scope: { kind: 'match', id: MATCH_ID },
-    });
-    return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-  }
-
-  function activeMeta(): IMatchMeta {
-    const seats = defaultSeats('1v1').map((seat) => {
-      if (seat.slotId === 'alpha-1') {
-        return {
-          ...seat,
-          occupant: { playerId: host.playerId, displayName: 'Host' },
-          ready: true,
-        };
-      }
-      if (seat.slotId === 'bravo-1') {
-        return {
-          ...seat,
-          occupant: { playerId: player.playerId, displayName: 'Player' },
-          ready: true,
-        };
-      }
-      return seat;
-    });
-    return {
-      matchId: MATCH_ID,
-      hostPlayerId: host.playerId,
-      playerIds: [host.playerId, player.playerId],
-      sideAssignments: [
-        { playerId: host.playerId, side: 'player' },
-        { playerId: player.playerId, side: 'opponent' },
-      ],
-      status: 'active',
-      createdAt: AT,
-      updatedAt: AT,
-      config: { mapRadius: 4, turnLimit: 5 },
-      layout: '1v1',
-      seats,
-    };
-  }
+  /** A match-scoped bearer of a new identity. */
+  const mintHolder = (name: string) => mintMatchHolder(name, MATCH_ID);
 
   function seedActivatedLineage(): void {
     const db = getSQLiteService().getDatabase();
@@ -195,64 +146,14 @@ describe('GET /api/matches/:id/timeline and /export lineage', () => {
     });
   }
 
-  function mockReqRes(
-    query: Record<string, unknown>,
-    wire: string,
-  ): { req: NextApiRequest; res: NextApiResponse; result: IResult } {
-    const result: IResult = { statusCode: 0, body: undefined };
-    const req = {
-      method: 'GET',
-      headers: { authorization: `Bearer ${wire}` },
-      query,
-    } as unknown as NextApiRequest;
-    const res = {
-      status(code: number) {
-        result.statusCode = code;
-        return this;
-      },
-      json(payload: unknown) {
-        result.body = payload;
-        return this;
-      },
-      setHeader() {
-        return this;
-      },
-    } as unknown as NextApiResponse;
-    return { req, res, result };
-  }
-
-  /**
-   * Type the captured handler json() at the read point.
-   *
-   * Sibling route tests cast `_getJSONData()` to the known body shape.
-   * This mock stores that payload on `result.body`; asserting the whole
-   * object (not Record-to-IViewerHistoryLineage) avoids TS2352 without
-   * a double cast through unknown.
-   */
-  function readLineageHttpBody(body: unknown): {
-    lineage: IViewerHistoryLineage;
-    timeline: unknown[];
-    timelineDigest: string;
-  } {
-    return body as {
-      lineage: IViewerHistoryLineage;
-      timeline: unknown[];
-      timelineDigest: string;
-    };
-  }
-
-  function lineageOf(body: unknown): IViewerHistoryLineage {
-    return readLineageHttpBody(body).lineage;
-  }
-
-  async function getTimeline(wire: string): Promise<IResult> {
-    const { req, res, result } = mockReqRes({ id: MATCH_ID }, wire);
+  async function getTimeline(wire: string): Promise<IRecordedAnswer> {
+    const { req, res, result } = bearerRequest({ id: MATCH_ID }, wire);
     await timelineHandler(req, res);
     return result;
   }
 
-  async function getExport(wire: string): Promise<IResult> {
-    const { req, res, result } = mockReqRes(
+  async function getExport(wire: string): Promise<IRecordedAnswer> {
+    const { req, res, result } = bearerRequest(
       { id: MATCH_ID, streamType: STREAM_TYPE },
       wire,
     );
@@ -263,13 +164,9 @@ describe('GET /api/matches/:id/timeline and /export lineage', () => {
   it('timeline body carries lineage and timelineDigest ignores it', async () => {
     const result = await getTimeline(host.wire);
     expect(result.statusCode).toBe(200);
-    const body = readLineageHttpBody(result.body);
+    const body = timelineBodyOf(result.body);
     const digest = body.timelineDigest;
-    expect(digest).toBe(
-      viewerTimelineDigest(
-        body.timeline as Parameters<typeof viewerTimelineDigest>[0],
-      ),
-    );
+    expect(digest).toBe(viewerProjectionHash(body.timeline));
     const transition = body.lineage.transitions[0];
     if (transition === undefined || !('reason' in transition)) {
       throw new Error('expected a GM lineage transition');
@@ -282,12 +179,14 @@ describe('GET /api/matches/:id/timeline and /export lineage', () => {
     const exported = await getExport(host.wire);
     expect(timeline.statusCode).toBe(200);
     expect(exported.statusCode).toBe(200);
-    expect(lineageOf(exported.body)).toEqual(lineageOf(timeline.body));
+    expect(timelineBodyOf(exported.body).lineage).toEqual(
+      timelineBodyOf(timeline.body).lineage,
+    );
   });
 
   it('player bearer lineage has no reason key while the GM lineage does', async () => {
-    const gm = lineageOf((await getTimeline(host.wire)).body);
-    const guest = lineageOf((await getTimeline(player.wire)).body);
+    const gm = timelineBodyOf((await getTimeline(host.wire)).body).lineage;
+    const guest = timelineBodyOf((await getTimeline(player.wire)).body).lineage;
     expect(gm.transitions).toHaveLength(1);
     expect(guest.transitions).toHaveLength(1);
     expect('reason' in (gm.transitions[0] ?? {})).toBe(true);

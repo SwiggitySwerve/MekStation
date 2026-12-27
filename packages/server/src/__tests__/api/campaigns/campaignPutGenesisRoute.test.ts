@@ -1,25 +1,21 @@
 /**
  * Campaign PUT genesis through the live item route (U35's admission row
  * (a), pinned by U35d). Journal authority is on in production with no
- * override, so with campaign/combat E2E arms disarmed a create at
+ * override, so a create at
  * baseVersion 0 appends the genesis snapshot, writes a journal-native
  * marker with no imported baseline and leaves exactly one effective
  * campaign branch row.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 import fs from 'node:fs';
 import path from 'node:path';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { campaignPackSchema } from '@/lib/scenarioPacks/packSchemas';
 import { stampPackIds } from '@/lib/scenarioPacks/packStamping';
-import idHandler from '@/pages/api/campaigns/[id]';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
@@ -27,60 +23,8 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
-
-type Mocks = ReturnType<typeof createMocks<NextApiRequest, NextApiResponse>>;
-
-/** Invoke the item route with the same contract as the persistence suite. */
-function callId(
-  method: RequestMethod,
-  id: string,
-  body?: Body,
-): Promise<Mocks> {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method,
-    query: { id },
-    body,
-  });
-  return idHandler(req, res).then(() => ({ req, res }));
-}
-
-/**
- * Disjoint force membership so the genesis projection accepts the
- * envelope (the shared fixture double-claims the same unit ids).
- */
-function disjointEnvelope(campaignId: string): SerializedCampaign {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
-  return buildSerializedCampaign(
-    {
-      ...campaign,
-      id: campaignId,
-      forces: new Map(
-        forces.map((force, index) => [
-          force.id,
-          { ...force, unitIds: [`unit-${index}`] },
-        ]),
-      ),
-    },
-    'device-genesis-route',
-    1,
-  );
-}
-
-/** The campaign stream's committed journal event types in revision order. */
-function campaignEventTypes(campaignId: string): string[] {
-  return (
-    getSQLiteService()
-      .getDatabase()
-      .prepare(
-        `SELECT event_type AS type FROM event_journal_events
-          WHERE stream_type = 'campaign' AND stream_id = ?
-          ORDER BY stream_revision`,
-      )
-      .all(campaignId) as { readonly type: string }[]
-  ).map((row) => row.type);
-}
+import { callId } from './campaignItemRoute';
+import { disjointCampaign, eventTypes } from './campaignJournalEffectsFixture';
 
 /** Counts the campaign stream's effective event_history_branches rows. */
 function effectiveCampaignBranchRows(campaignId: string): number {
@@ -98,8 +42,19 @@ function effectiveCampaignBranchRows(campaignId: string): number {
   return row.count;
 }
 
+/**
+ * Disjoint force membership so the genesis projection accepts the
+ * envelope (the shared fixture double-claims the same unit ids).
+ */
+function disjointEnvelope(campaignId: string): SerializedCampaign {
+  return buildSerializedCampaign(
+    disjointCampaign(campaignId),
+    'device-genesis-route',
+    1,
+  );
+}
+
 describe('campaign PUT genesis', () => {
-  useCampaignE2eEnvironment();
   beforeEach(() => {
     resetSQLiteService();
     getSQLiteService({ path: ':memory:' }).initialize();
@@ -122,7 +77,8 @@ describe('campaign PUT genesis', () => {
     if (stored.kind !== 'ok') return;
     expect(stored.marker.state).toBe('journal');
     expect(stored.marker.importedBaseline).toBeNull();
-    expect(campaignEventTypes(id)).toEqual(['CampaignSnapshotPublished']);
+    expect(CAMPAIGN_STREAM_TYPE).toBe('campaign');
+    expect(eventTypes(id)).toEqual(['CampaignSnapshotPublished']);
     expect(effectiveCampaignBranchRows(id)).toBe(1);
   });
 
@@ -183,9 +139,7 @@ describe('campaign PUT genesis', () => {
 
       expect(put.res._getJSONData()).not.toHaveProperty('error');
       expect(put.res._getStatusCode()).toBe(200);
-      expect(campaignEventTypes(ids.campaignId)).toEqual([
-        'CampaignSnapshotPublished',
-      ]);
+      expect(eventTypes(ids.campaignId)).toEqual(['CampaignSnapshotPublished']);
       expect(effectiveCampaignBranchRows(ids.campaignId)).toBe(1);
     },
   );

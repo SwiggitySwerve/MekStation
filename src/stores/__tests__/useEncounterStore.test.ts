@@ -1,14 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-/**
- * useEncounterStore — rawForceIds Slot Tests
- *
- * Pin the Phase D contract from `repair-broken-encounter-drafts` PR 2:
- *   - `loadEncounters()` reads `data.rawForceIds` from the API response and
- *     populates the store's `rawForceIds` slot.
- *   - `getEncounterRawForceIds(id)` returns the entry or null if not loaded.
- *   - Older server builds that omit `rawForceIds` from the GET response
- *     leave the slot empty without crashing the loader.
- */
+/** A response without rawForceIds leaves the slot empty. */
 
 import {
   EncounterStatus,
@@ -17,7 +8,6 @@ import {
   VictoryConditionType,
   type IEncounter,
 } from '@/types/encounter';
-import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 
 import type { EncounterStore } from '../useEncounterStoreTypes';
 
@@ -191,16 +181,6 @@ describe('encounter request identity', () => {
 
 describe('encounter mutation refresh outcomes', () => {
   const encounter = makeEncounter('enc-1', 'Cached encounter');
-  const session = createGameSession(
-    {
-      mapRadius: 6,
-      turnLimit: 10,
-      victoryConditions: [],
-      optionalRules: [],
-      encounterId: encounter.id,
-    },
-    [],
-  );
   type MutationResult = boolean | string | readonly string[] | null;
   const mutations: ReadonlyArray<{
     name: string;
@@ -283,7 +263,6 @@ describe('encounter mutation refresh outcomes', () => {
           success: true,
           id: 'new-id',
           ids: ['new-id'],
-          gameSessionId: 'session-id',
         });
         const reloaded =
           list === 'empty' ? [] : [makeEncounter('new-id', 'Reloaded')];
@@ -304,7 +283,6 @@ describe('encounter mutation refresh outcomes', () => {
           success: true,
           id: 'new-id',
           ids: ['new-id'],
-          gameSessionId: 'session-id',
         });
         const detail = 'Reload unavailable';
         if (fault === 'http') {

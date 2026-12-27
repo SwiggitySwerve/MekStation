@@ -238,6 +238,13 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       { q: 1, r: 0 },
       { terrain: TerrainType.Clear, elevation: 3 },
     );
-    expect(findPath(grid, { q: 0, r: 0 }, { q: 1, r: 0 }, 10)).toBeNull();
+    expect(
+      findPath({
+        grid,
+        start: { q: 0, r: 0 },
+        end: { q: 1, r: 0 },
+        maxCost: 10,
+      }),
+    ).toBeNull();
   });
 });

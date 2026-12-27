@@ -8,7 +8,6 @@ import { describe, it, expect } from '@jest/globals';
 import {
   GameEventType,
   GameSide,
-  type IGameConfig,
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay';
@@ -21,32 +20,11 @@ import {
   applyForcedWithdrawalCheck,
   declarePlayerWithdrawal,
 } from '../withdrawalProcessing';
+import { config, gameUnit } from './morale.test-helpers';
 
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
-
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: 'atlas-as7-d',
-    pilotRef: `pilot-${id}`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
-function config(forcedWithdrawal = false): IGameConfig {
-  return {
-    mapRadius: 5,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    forcedWithdrawal,
-  };
-}
 
 const UNITS: IGameUnit[] = [
   gameUnit('player-1', GameSide.Player),
@@ -78,10 +56,6 @@ function breakSideMorale(session: IGameSession, side: GameSide): IGameSession {
 }
 
 const nearestEdge = () => 'south' as const;
-
-// ---------------------------------------------------------------------------
-// Forced-withdrawal predicates
-// ---------------------------------------------------------------------------
 
 describe('isSideMoraleBroken', () => {
   it('is true at BROKEN and ROUTED', () => {

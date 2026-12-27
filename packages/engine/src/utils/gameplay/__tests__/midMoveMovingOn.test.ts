@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from '@jest/globals';
 
-import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
 
 import { executeAuthoritativeAIMovement } from '@/engine/aiMovementResolution';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
@@ -17,7 +17,6 @@ import { COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/Combat
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { runMovementUnitTurn } from '@/simulation/runner/phases/movementUnitTurn';
 import {
-  AXIAL_DIRECTION_DELTAS,
   GameEventType,
   GameSide,
   LockState,
@@ -25,11 +24,9 @@ import {
   MovementType,
   type IGameEvent,
   type IGameSession,
-  type IGameUnit,
   type IMovementDeclaredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { createUnitFellEvent } from '@/utils/gameplay/gameEvents/statusChecksUnitState';
 import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents/statusCritical';
 import { createHeatGeneratedEvent } from '@/utils/gameplay/gameEvents/statusHeat';
@@ -47,26 +44,14 @@ import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredH
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
 import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
-const unit = (id: string, side: GameSide): IGameUnit =>
-  ({
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: id,
-    gunnery: 4,
-    piloting: 5,
-    unitType: 'BattleMech',
-    tonnage: 50,
-  }) as IGameUnit;
+import {
+  dice,
+  orderingPlayer,
+  plainUnit,
+  routeBoard,
+} from './midMove.test-helpers';
 
 const WATER = JSON.stringify([{ type: TerrainType.Water, level: 1 }]);
-
-/** d6 results in order, then `rest` for ever. */
-const dice = (first: readonly number[], rest = 6) => {
-  const queue = [...first];
-  return diceRollerFromD6(() => queue.shift() ?? rest);
-};
 
 interface IScene {
   readonly capability?: { walkMP: number; runMP: number; jumpMP: number };
@@ -123,7 +108,7 @@ function scene({
       victoryConditions: ['elimination'],
       optionalRules,
     },
-    [unit('m1', GameSide.Player), unit('opp', GameSide.Opponent)],
+    [plainUnit('m1', GameSide.Player), plainUnit('opp', GameSide.Opponent)],
     sequencedTurns ? { sequencedTurns } : undefined,
   );
   session = startGame(session, GameSide.Player);
@@ -149,25 +134,11 @@ function scene({
       ),
     );
   }
-  const { position, facing } = session.currentState.units.m1;
-  const delta = AXIAL_DIRECTION_DELTAS[facing];
-  const route = [0, 1, 2, 3, 4].map((i) => ({
-    q: position.q + delta.q * i,
-    r: position.r + delta.r * i,
-  }));
-  const hexes = new Map<string, IHex>();
-  for (let q = -12; q <= 12; q++) {
-    for (let r = -12; r <= 12; r++) {
-      const wet = water.some((i) => route[i].q === q && route[i].r === r);
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: wet ? WATER : TerrainType.Clear,
-        elevation: 0,
-      });
-    }
-  }
-  const grid: IHexGrid = { config: { radius: 12 }, hexes };
+  const { facing, route, grid } = routeBoard(
+    session,
+    4,
+    Object.fromEntries(water.map((index) => [index, WATER])),
+  );
   const movementByUnit = new Map([['m1', capability]]);
   const order = (
     from: IGameSession,
@@ -187,11 +158,9 @@ function scene({
           ? from.currentState.units.m1.facing
           : facing,
       movementType: type,
-      ...(to > 1 && from !== session
-        ? { path: route.slice(1, to + 1) }
-        : to > 1
-          ? { path: route.slice(0, to + 1) }
-          : {}),
+      ...(to > 1
+        ? { path: route.slice(from === session ? 0 : 1, to + 1) }
+        : {}),
       diceRoller: roller,
     });
   // Each die of the terrain roll reads a pair; 1 + 1 fails in shallow water.
@@ -200,15 +169,37 @@ function scene({
 }
 
 const m1 = (session: IGameSession) => session.currentState.units.m1;
-const declarations = (session: IGameSession) =>
-  session.events
+const declaredIn = (events: readonly IGameEvent[]) =>
+  events
     .filter((event) => event.type === GameEventType.MovementDeclared)
     .map((event) => event.payload as IMovementDeclaredPayload);
+const declarations = (session: IGameSession) => declaredIn(session.events);
 const heatOf = (session: IGameSession) =>
   declaredMovementHeatForUnit(session.events, 'm1');
 
 /** A computer that finds nowhere to go. */
 const idle = { playMovementPhase: () => null } as never;
+
+/** The computer's turn for `m1` as it stands in `from`. */
+function computerTurn(
+  made: Pick<ReturnType<typeof scene>, 'grid' | 'movementByUnit'>,
+  from: IGameSession,
+  botPlayer: IAIPlayer,
+  d6Roller: () => number,
+) {
+  return executeAuthoritativeAIMovement({
+    session: from,
+    grid: made.grid,
+    movementByUnit: made.movementByUnit,
+    unitId: 'm1',
+    unit: m1(from),
+    capability: made.movementByUnit.get('m1')!,
+    botPlayer,
+    weaponsByUnit: new Map(),
+    gunneryByUnit: new Map(),
+    d6Roller,
+  });
+}
 
 describe('moving on after a fall', () => {
   it('stands up and walks on with the MP left, counted once', () => {
@@ -372,20 +363,9 @@ describe('moving on after a fall', () => {
   });
 
   it('has the computer try to stand with what is left', () => {
-    const { fell, grid, movementByUnit } = scene();
+    const made = scene();
 
-    const acted = executeAuthoritativeAIMovement({
-      session: fell,
-      grid,
-      movementByUnit,
-      unitId: 'm1',
-      unit: m1(fell),
-      capability: movementByUnit.get('m1')!,
-      botPlayer: idle,
-      weaponsByUnit: new Map(),
-      gunneryByUnit: new Map(),
-      d6Roller: () => 6,
-    });
+    const acted = computerTurn(made, made.fell, idle, () => 6);
 
     expect(acted.events.map((event) => event.type)).toContain(
       GameEventType.UnitStood,
@@ -403,41 +383,26 @@ describe('moving on after a fall', () => {
    * none after the fall.
    */
   const walker = ({ route, facing }: ReturnType<typeof scene>) =>
-    ({
-      playMovementPhase: ({ mpSpent }: { readonly mpSpent?: number }) =>
-        mpSpent
-          ? null
-          : {
-              type: GameEventType.MovementDeclared,
-              payload: {
-                unitId: 'm1',
-                from: route[0],
-                to: route[2],
-                facing,
-                movementType: MovementType.Walk,
-                path: route.slice(0, 3),
-                mpUsed: 3,
-                heatGenerated: 1,
-              },
-            },
-    }) as never;
+    orderingPlayer({
+      unitId: 'm1',
+      from: route[0]!,
+      to: route[2]!,
+      facing,
+      movementType: MovementType.Walk,
+      mpUsed: 3,
+      heatGenerated: 1,
+    });
 
   it('has the computer only stand when it finds nowhere to go', () => {
     const made = scene();
     const queue = [1, 1, 1, 1];
 
-    const acted = executeAuthoritativeAIMovement({
-      session: made.session,
-      grid: made.grid,
-      movementByUnit: made.movementByUnit,
-      unitId: 'm1',
-      unit: m1(made.session),
-      capability: made.movementByUnit.get('m1')!,
-      botPlayer: walker(made),
-      weaponsByUnit: new Map(),
-      gunneryByUnit: new Map(),
-      d6Roller: () => queue.shift() ?? 6,
-    });
+    const acted = computerTurn(
+      made,
+      made.session,
+      walker(made),
+      () => queue.shift() ?? 6,
+    );
 
     expect(m1(acted)).toMatchObject({
       prone: false,
@@ -678,18 +643,7 @@ describe('turning while prone', () => {
       LockState.Locked,
     );
 
-    const acted = executeAuthoritativeAIMovement({
-      session: made.fell,
-      grid: made.grid,
-      movementByUnit: made.movementByUnit,
-      unitId: 'm1',
-      unit: m1(made.fell),
-      capability: made.movementByUnit.get('m1')!,
-      botPlayer: idle,
-      weaponsByUnit: new Map(),
-      gunneryByUnit: new Map(),
-      d6Roller: () => 1,
-    });
+    const acted = computerTurn(made, made.fell, idle, () => 1);
     expect(added(made.fell, acted)).toEqual([GameEventType.MovementLocked]);
   });
 });
@@ -759,25 +713,10 @@ it('records a stand in the simulator as the computer records it', () => {
     movementCapabilitiesByUnit: made.movementByUnit,
     d6Roller: () => 6,
   });
-  const live = executeAuthoritativeAIMovement({
-    session: made.lying,
-    grid: made.grid,
-    movementByUnit: made.movementByUnit,
-    unitId: 'm1',
-    unit: m1(made.lying),
-    capability: made.movementByUnit.get('m1')!,
-    botPlayer: { playMovementPhase: () => null } as never,
-    weaponsByUnit: new Map(),
-    gunneryByUnit: new Map(),
-    d6Roller: () => 6,
-  });
+  const live = computerTurn(made, made.lying, idle, () => 6);
 
-  const recorded = (list: readonly IGameEvent[]) =>
-    list
-      .filter((event) => event.type === GameEventType.MovementDeclared)
-      .map((event) => event.payload);
-  expect(recorded(events)).toHaveLength(1);
-  expect(recorded(events)).toEqual(recorded(live.events));
+  expect(declaredIn(events)).toHaveLength(1);
+  expect(declaredIn(events)).toEqual(declarations(live));
   expect(after.units.m1).toMatchObject({
     prone: false,
     movementThisTurn: MovementType.Walk,

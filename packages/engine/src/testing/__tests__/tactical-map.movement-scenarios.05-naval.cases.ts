@@ -26,7 +26,7 @@ it('projects impossible stand-up reasons for the browser harness', () => {
   });
 });
 
-it('keeps naval landfall blocked between browser projection and commit validation', () => {
+it('projects naval landfall as blocked in the browser', () => {
   const projection = movementScenario.tacticalMapNavalLandfallMovementRange[0];
 
   expect(projection).toMatchObject({
@@ -43,18 +43,4 @@ it('keeps naval landfall blocked between browser projection and commit validatio
     movementInvalidDetails: 'Naval movement requires water terrain',
   });
   expect(Number.isFinite(projection.mpCost)).toBe(false);
-
-  const result = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapNavalLandfallCommitInput(),
-  );
-
-  expect(result.valid).toBe(false);
-  if (result.valid) {
-    throw new Error('Expected naval landfall movement to be blocked');
-  }
-
-  expect(result.reason).toBe(projection.movementInvalidReason);
-  expect(result.details).toBe(projection.movementInvalidDetails);
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
 });

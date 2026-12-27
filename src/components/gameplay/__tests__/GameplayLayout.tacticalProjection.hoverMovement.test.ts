@@ -8,7 +8,6 @@
 import { renderHook } from '@testing-library/react';
 
 import type {
-  IGameState,
   IHexCoordinate,
   IHexTerrain,
   IMovementRangeHex,
@@ -33,6 +32,7 @@ import {
   movementOptionTerrainCostsAttribute,
   movementOptionsForBadge,
 } from '../HexMapDisplay/HexCell.movementOptionSummaries';
+import { makeState } from './GameplayLayout.commandPreview.test-helpers';
 
 const FIRST: IHexCoordinate = { q: -2, r: -4 };
 const SECOND: IHexCoordinate = { q: -3, r: -4 };
@@ -70,10 +70,7 @@ function projectedMovement(
   const frame = buildGameplayTacticalProjectionFrame({
     sessionId: 'hover-movement',
     mapRadius: 8,
-    currentState: {
-      phase: GamePhase.Movement,
-      units: {},
-    } as unknown as IGameState,
+    currentState: makeState({ phase: GamePhase.Movement, units: {} }),
     selectedUnitId: 'wolverine',
     activeTargetId: null,
     playerSide: GameSide.Player,
@@ -195,10 +192,7 @@ describe('useGameplayTacticalProjection against a full rebuild', () => {
   ];
 
   it('gives every hex the facts a rebuild from nothing gives it', () => {
-    const currentState = {
-      phase: GamePhase.Movement,
-      units: {},
-    } as unknown as IGameState;
+    const currentState = makeState({ phase: GamePhase.Movement, units: {} });
     const { result, rerender } = renderHook(
       (step: (typeof steps)[number]) =>
         useGameplayTacticalProjection({

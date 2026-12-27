@@ -209,8 +209,7 @@ export interface IEvidenceBundle {
  * Fills every declared (kind × role) cell with a tiny JSON body.
  *
  * WHAT: writes the 9×3 matrix the completeness gate requires.
- * WHY: jest and the E2E-78 control must share one filling convention
- * so a cell cannot be omitted in one suite and still count as present.
+ * Synthetic filler for the Jest control only.
  */
 export function writeCompleteEvidenceMatrix(bundle: IEvidenceBundle): void {
   for (const kind of EVIDENCE_KINDS) {

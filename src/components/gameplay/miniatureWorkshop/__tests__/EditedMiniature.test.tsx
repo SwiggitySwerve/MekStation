@@ -2,7 +2,6 @@
  * Customizer 3D preview renders real artist models (or live custom hot-swap on
  * v2 bare bodies) and a clean unavailable notice when no artist model exists —
  * zero blocky procedural fallbacks.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
@@ -52,21 +51,9 @@ jest.mock('../../miniatureAssets/load', () => {
 jest.mock('../../miniatureAssets/useSelectedModel', () => ({
   useSelectedModel: jest.fn(),
 }));
-jest.mock('../../tabletop/miniatureRendering/miniatureImage', () => ({
-  ...jest.requireActual('../../tabletop/miniatureRendering/miniatureImage'),
-  useMiniatureCanvas: () => true,
-  useMiniatureImage: (parts?: readonly unknown[]) =>
-    parts?.length
-      ? {
-          href: 'data:image/png;base64,AA==',
-          x: -10,
-          y: -48,
-          width: 20,
-          height: 48,
-          outline: 'M0 0H10V10Z',
-        }
-      : undefined,
-}));
+jest.mock('../../tabletop/miniatureRendering/miniatureImage', () =>
+  jest.requireActual('./miniatureImageMock.test-support').miniatureImageMock(),
+);
 
 const artistPart: IAuthoredPart = {
   assetId: 'atlas-r3',
@@ -155,15 +142,16 @@ it('renders the gallery artist model for a matched chassis without procedural fa
   expect(screen.queryByText(/Custom frame/i)).toBeNull();
 });
 
+const bareBody: IMountBodyFiles = {
+  id: 'panther-alley-cat-1-bare',
+  baseId: 'panther-alley-cat-1',
+  board: { sha256: 'a', bytes: 1, surfaceHash: 's' },
+  studio: { sha256: 'b', bytes: 1, surfaceHash: 's' },
+  boardPieces: { sha256: 'c', bytes: 1 },
+  studioPieces: { sha256: 'd', bytes: 1 },
+};
+
 it('live-assembles custom weapons on a v2 bare body via assembleCustomMount when available', async () => {
-  const bareBody: IMountBodyFiles = {
-    id: 'panther-alley-cat-1-bare',
-    baseId: 'panther-alley-cat-1',
-    board: { sha256: 'a', bytes: 1, surfaceHash: 's' },
-    studio: { sha256: 'b', bytes: 1, surfaceHash: 's' },
-    boardPieces: { sha256: 'c', bytes: 1 },
-    studioPieces: { sha256: 'd', bytes: 1 },
-  };
   jest.mocked(mountBodyForBase).mockReturnValue(bareBody);
   jest.mocked(loadBodySurfaces).mockResolvedValue(bareSurfaces());
 
@@ -192,10 +180,7 @@ it('live-assembles custom weapons on a v2 bare body via assembleCustomMount when
 
 it('shows the artist print when the bare body cannot be loaded', async () => {
   const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
-  jest.mocked(mountBodyForBase).mockReturnValue({
-    id: 'panther-alley-cat-1-bare',
-    baseId: 'panther-alley-cat-1',
-  } as IMountBodyFiles);
+  jest.mocked(mountBodyForBase).mockReturnValue(bareBody);
   jest.mocked(loadBodySurfaces).mockRejectedValue(Error('Unavailable body'));
   jest.mocked(useSelectedModel).mockImplementation((asset) => ({
     parts: asset ? [{ ...artistPart, assetId: asset.id }] : undefined,

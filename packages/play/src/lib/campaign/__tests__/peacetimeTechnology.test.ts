@@ -2,20 +2,15 @@
  * MekHQ's extended parts modifier (unit/Unit.java:9056-9105) and spare parts
  * quirks (SparePartsQuirkMultiplier.java), on real unit files.
  */
-import { readFileSync } from 'node:fs';
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IForce } from '@/types/campaign/Force';
-import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { monthlyPeacetimeCosts } from '@/lib/finances/peacetimeCost';
-import { unitRunningCosts } from '@/lib/unit-cost/runningCosts';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { maintenanceQuirksOf } from '@/utils/gameplay/quirkModifiers';
 
-const design = (path: string): object =>
-  JSON.parse(readFileSync(`public/data/units/${path}.json`, 'utf8')) as object;
+import { limits } from './peacetimeLimits.test-helpers';
 
 const MAD_CAT = 'battlemechs/3-succession-wars/advanced/Mad Cat Prime';
 const ATLAS_K = 'battlemechs/3-succession-wars/advanced/Atlas AS7-K';
@@ -40,19 +35,13 @@ function parts(
     subForceIds: [],
     unitIds: ['unit'],
   } as unknown as IForce;
-  const limits = {
-    maintenanceQuirks: maintenanceQuirksOf(set.quirks ?? []),
-    newPrice: {
-      cBills: 1,
-      upkeep: { tons: 1, runningCosts: unitRunningCosts(design(path)) },
-    },
-  } as unknown as IUnitMaxState;
+  const quirks = [...maintenanceQuirksOf(set.quirks ?? [])];
   const campaign: ICampaign = {
     ...base,
     campaignType: set.type ?? base.campaignType,
     currentDate: new Date(`${year}-02-01T00:00:00.000Z`),
     forces: new Map([[root.id, root]]),
-    unitMaxStates: { unit: limits },
+    unitMaxStates: { unit: limits(path, quirks) },
     options: {
       ...base.options,
       runningCostsByTechnology: set.off ? undefined : true,

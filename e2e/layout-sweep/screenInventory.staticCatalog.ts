@@ -1,3 +1,4 @@
+import { RULES_ANCHOR_TARGETS } from './screenInventory.standalone-catalog';
 import {
   affordance,
   quarantineAllViewports,
@@ -51,15 +52,7 @@ export const staticCatalogEntries: readonly SweptScreenEntry[] = [
         name: /^Engine$/i,
       }),
     ],
-    overlapTargets: [
-      affordance({
-        label: 'internal structure anchor',
-        role: 'button',
-        name: /Internal Structure/i,
-      }),
-      affordance({ label: 'engine anchor', role: 'button', name: /^Engine$/i }),
-      affordance({ label: 'armor anchor', role: 'button', name: /^Armor$/i }),
-    ],
+    overlapTargets: RULES_ANCHOR_TARGETS,
     quarantine: [],
   },
   {

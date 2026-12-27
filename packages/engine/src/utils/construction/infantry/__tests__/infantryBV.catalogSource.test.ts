@@ -3,17 +3,12 @@
  * not from a second name→BV table: change the catalog entry and the unit's BV
  * follows it.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import type { IUnitContract } from '@/types/contracts';
+import { computeInfantryStateBV } from '@/unit-editor/infantryState';
 
 import {
-  computeInfantryStateBV,
-  createDefaultInfantryState,
-} from '@/unit-editor/infantryState';
-
-import { mapInfantryDefinition } from '../libraryMapping';
+  loadCatalogDoc,
+  openFromContract,
+} from './infantryContract.test-helpers';
 
 const overrides = new Map<string, number>();
 
@@ -30,20 +25,9 @@ jest.mock('@/utils/construction/equipmentBVResolver', () => {
 });
 
 function camelGyrojetBV(): number {
-  const definition = JSON.parse(
-    readFileSync(
-      join(
-        process.cwd(),
-        'public/data/units/infantry/beast-infantry-camel-gyrojet.json',
-      ),
-      'utf8',
-    ),
-  ) as IUnitContract;
-  const config = mapInfantryDefinition(definition);
-  return computeInfantryStateBV({
-    ...createDefaultInfantryState(config),
-    ...config,
-  }).final;
+  return computeInfantryStateBV(
+    openFromContract(loadCatalogDoc('beast-infantry-camel-gyrojet.json')),
+  ).final;
 }
 
 describe('source-fact infantry BV', () => {

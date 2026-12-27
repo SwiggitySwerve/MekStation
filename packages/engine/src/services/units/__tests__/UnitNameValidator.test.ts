@@ -9,18 +9,12 @@ import { unitNameValidator } from '@/services/units/UnitNameValidator';
 jest.mock('@/services/units/CanonicalUnitService', () => {
   const _mock_canonicalUnitService = {
     getIndex: jest.fn(),
-    getById: jest.fn(),
-    query: jest.fn(),
   };
   return { getCanonicalUnitService: () => _mock_canonicalUnitService };
 });
 jest.mock('@/services/units/CustomUnitApiService', () => {
   const _mock_customUnitService = {
     list: jest.fn(),
-    create: jest.fn(),
-    saveUnit: jest.fn(),
-    deleteUnit: jest.fn(),
-    getUnit: jest.fn(),
   };
   return { customUnitApiService: _mock_customUnitService };
 });

@@ -1,8 +1,6 @@
 /**
  * ServerMatchHost integration test.
  *
- * Drives the host with a mock socket set, asserts intent dispatch +
- * broadcast + store write-through. Uses the same `createMinimalGrid`
  * helper as the engine tests so we exercise a real `InteractiveSession`
  * boot rather than a stub.
  */
@@ -14,47 +12,17 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   type IGameEvent,
-  type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { ServerMatchHost } from '../ServerMatchHost';
+import { socket as makeMockSocket } from './sequencedHost.test-helpers';
 
 // =============================================================================
 // Test helpers
 // =============================================================================
-
-interface IRecordedSend {
-  payload: string;
-  parsed: { kind: string; matchId: string };
-}
-
-function makeMockSocket(): IMatchSocket & {
-  sent: IRecordedSend[];
-  closed: boolean;
-} {
-  const sent: IRecordedSend[] = [];
-  let closed = false;
-  return {
-    send(data: string) {
-      const parsed = JSON.parse(data) as { kind: string; matchId: string };
-      sent.push({ payload: data, parsed });
-    },
-    close() {
-      closed = true;
-    },
-    get readyState() {
-      // 1 == OPEN in standard WebSocket spec
-      return closed ? 3 : 1;
-    },
-    sent,
-    get closed() {
-      return closed;
-    },
-  } as IMatchSocket & { sent: IRecordedSend[]; closed: boolean };
-}
 
 async function makeHost(): Promise<{
   host: ServerMatchHost;
@@ -81,7 +49,7 @@ async function makeHost(): Promise<{
     grid: createMinimalGrid(4),
     playerUnits: [],
     opponentUnits: [],
-    gameUnits: [] as readonly IGameUnit[],
+    gameUnits: [],
   });
 
   // Wait one microtask so the host's persistInitialEvents() has had a
@@ -128,7 +96,7 @@ describe('ServerMatchHost', () => {
     host.attachSocket(socket, 'p1');
     await host.sendReplay(socket);
 
-    const kinds = socket.sent.map((s) => s.parsed.kind);
+    const kinds = socket.sent.map((s) => s.kind);
     expect(kinds[0]).toBe('ReplayStart');
     expect(kinds).toContain('ReplayEnd');
     // Should have at least one chunk for the initial events.
@@ -142,14 +110,11 @@ describe('ServerMatchHost', () => {
     await host.handleSessionJoin(socket, 'p1', undefined, 'other-match');
 
     expect(socket.sent.length).toBe(1);
-    const parsed = JSON.parse(socket.sent[0].payload) as {
-      kind: string;
-      code?: string;
-      reason?: string;
-    };
-    expect(parsed.kind).toBe('Error');
-    expect(parsed.code).toBe('UNKNOWN_MATCH');
-    expect(parsed.reason).toBe('wrong-match');
+    expect(socket.sent[0]).toMatchObject({
+      kind: 'Error',
+      code: 'UNKNOWN_MATCH',
+      reason: 'wrong-match',
+    });
   });
 
   it('answers original guest reconnect-request with replay-stream events newer than lastLocalSeq', async () => {
@@ -230,8 +195,8 @@ describe('ServerMatchHost', () => {
       intent: { kind: 'Concede', side: GameSide.Player },
     });
 
-    const aBroadcasts = a.sent.filter((s) => s.parsed.kind === 'Event');
-    const bBroadcasts = b.sent.filter((s) => s.parsed.kind === 'Event');
+    const aBroadcasts = a.sent.filter((s) => s.kind === 'Event');
+    const bBroadcasts = b.sent.filter((s) => s.kind === 'Event');
     expect(aBroadcasts.length).toBe(0);
     expect(bBroadcasts.length).toBeGreaterThan(0);
   });
@@ -246,7 +211,7 @@ describe('ServerMatchHost', () => {
     expect(meta.status).toBe('completed');
     expect(host.socketCount()).toBe(0);
     // The socket should have received a Close envelope.
-    const kinds = socket.sent.map((s) => s.parsed.kind);
+    const kinds = socket.sent.map((s) => s.kind);
     expect(kinds).toContain('Close');
   });
 

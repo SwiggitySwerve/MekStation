@@ -1,67 +1,42 @@
 /**
- * Phase 6a — `add-combat-fidelity-suite` test pyramid (Task 6.2).
- *
- * GATOR matrix coverage: 12 tests across the five GATOR axes
- *   G — Gunnery (base TN)
- *   A — Attacker movement (stationary / walk / run / jump)
- *   T — Target movement (stationary / walk / run / jump / immobile / prone)
- *   O — Other (range bracket — short / medium / long / extreme / out)
- *   R — terRain (light woods / heavy woods / urban / partial cover)
- *
- * Covers "GATOR Modifier Matrix"
- *  (and the to-hit pipeline at `packages/engine/src/utils/gameplay/toHit/`).
- *
- * **API under test**: the production GATOR utility is `calculateToHit`
- * at `packages/engine/src/utils/gameplay/toHit/calculate.ts:46` plus its constituent
- * modifier functions (`createBaseModifier`, `getRangeModifierForBracket`,
- * `calculateAttackerMovementModifier`, `calculateTMM`, `calculateProneModifier`,
- * `calculateImmobileModifier`, `calculatePartialCoverModifier`,
- * `getTerrainToHitModifier`).
- *
- * **Coverage philosophy**: each test pins ONE axis (or one cell in the
- * intersection matrix) at a known fixture. We don't try to enumerate
- * all 8 × 6 × 5 × 4 = 960 combinations — that's the Monte Carlo /
- * scenario tier's job. Here we lock the per-axis contracts so a future
- * refactor that breaks (say) the heavy-woods modifier surfaces in
- * milliseconds.
- *
- * **Movement modifier model note**: the live `calculateAttackerMovementModifier`
- * uses a flat lookup (stationary +0 / walk +1 / run +2 / jump +3); the
- * target-side `calculateTMM` uses a hex-bracket table where the +0
- * baseline applies at 0-2 hexes moved, +1 at 3-4, +2 at 5-6, +3 at 7-9,
- * +4 at 10-17, +5 at 18-24, +6 at 25+. Jump movement adds +1 on top of
- * the bracket result. The brief named "stationary / walk / run / jump"
- * categories — we encode each by feeding a representative hexesMoved
- * count for the named movement type so the ASSERTED TMM lines up with
- * the canonical `Total Warfare` table.
+ * To-hit modifier and line-of-sight tests: gunnery, attacker and target
+ * movement, immobile and prone targets, range bracket, intervening woods and
+ * partial cover.
  */
-
-import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
 import { MovementType, RangeBracket } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { createHexGrid, setTerrain } from '@/utils/gameplay/hexGrid';
+import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import {
   calculateAttackerMovementModifier,
   calculateImmobileModifier,
+  calculateInterveningTerrainModifier,
   calculatePartialCoverModifier,
   calculateProneModifier,
   calculateTMM,
   createBaseModifier,
   getRangeModifierForBracket,
-  getTerrainToHitModifier,
 } from '@/utils/gameplay/toHit';
 
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
 
-function feature(type: TerrainType, level = 1): ITerrainFeature {
-  return { type, level } as ITerrainFeature;
+// MegaMek 48fcb2f64 LosEffects.java:1104-1123,1686-1730.
+function throughWoods(terrain: TerrainType): number {
+  const grid = setTerrain(
+    createHexGrid({ radius: 1 }),
+    { q: 0, r: 0 },
+    terrain,
+  );
+  const los = calculateLOS({ q: -1, r: 0 }, { q: 1, r: 0 }, grid);
+  expect(los.hasLOS).toBe(true);
+  return (
+    calculateInterveningTerrainModifier(los.interveningTerrainEffects)?.value ??
+    0
+  );
 }
-
-// ---------------------------------------------------------------------------
-// Tests — 12 total covering all five GATOR axes.
-// ---------------------------------------------------------------------------
 
 describe('combat-fidelity / GATOR matrix (G/A/T/O/R)', () => {
   // -------------------------------------------------------------------------
@@ -143,16 +118,11 @@ describe('combat-fidelity / GATOR matrix (G/A/T/O/R)', () => {
   // R — terRain (cover + woods)
   // -------------------------------------------------------------------------
   it('Light woods adds +1 to-hit when intervening between attacker and target', () => {
-    // Light woods has +1 toHitInterveningModifier
-    const intervening = [[feature(TerrainType.LightWoods)]];
-    const mod = getTerrainToHitModifier([], intervening);
-    expect(mod).toBe(1);
+    expect(throughWoods(TerrainType.LightWoods)).toBe(1);
   });
 
   it('Heavy woods adds +2 to-hit when intervening', () => {
-    const intervening = [[feature(TerrainType.HeavyWoods)]];
-    const mod = getTerrainToHitModifier([], intervening);
-    expect(mod).toBe(2);
+    expect(throughWoods(TerrainType.HeavyWoods)).toBe(2);
   });
 
   it('Partial cover adds +1 to-hit (target-on-hex modifier path)', () => {
@@ -170,7 +140,7 @@ describe('combat-fidelity / GATOR matrix (G/A/T/O/R)', () => {
     const g = createBaseModifier(4).value;
     const a = calculateAttackerMovementModifier(MovementType.Walk).value;
     const o = getRangeModifierForBracket(RangeBracket.Medium).value;
-    const r = getTerrainToHitModifier([], [[feature(TerrainType.LightWoods)]]);
+    const r = throughWoods(TerrainType.LightWoods);
     expect(g + a + o + r).toBe(8);
   });
 
@@ -179,7 +149,7 @@ describe('combat-fidelity / GATOR matrix (G/A/T/O/R)', () => {
     const g = createBaseModifier(4).value;
     const a = calculateAttackerMovementModifier(MovementType.Run).value;
     const o = getRangeModifierForBracket(RangeBracket.Extreme).value;
-    const r = getTerrainToHitModifier([], [[feature(TerrainType.HeavyWoods)]]);
+    const r = throughWoods(TerrainType.HeavyWoods);
     expect(g + a + o + r).toBe(14);
     expect(g + a + o + r).toBeGreaterThan(12);
   });

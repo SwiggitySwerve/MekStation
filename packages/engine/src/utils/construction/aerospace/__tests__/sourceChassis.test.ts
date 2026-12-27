@@ -164,30 +164,20 @@ describe('aerospaceStructureTons (TestAero.java:1202-1223)', () => {
   });
 
   it('computes aerodyne (/200) and spheroid (/500) structure for SmallCraft and DropShip', () => {
-    expect(
-      aerospaceStructureTons({
-        family: 'smallCraft',
-        tonnage: 150,
-        structuralIntegrity: 10,
-        spheroid: false,
-      }),
-    ).toBe(7.5);
-    expect(
-      aerospaceStructureTons({
-        family: 'dropShip',
-        tonnage: 1500,
-        structuralIntegrity: 12,
-        spheroid: true,
-      }),
-    ).toBe(36);
-    expect(
-      aerospaceStructureTons({
-        family: 'dropShip',
-        tonnage: 1900,
-        structuralIntegrity: 11,
-        spheroid: false,
-      }),
-    ).toBe(104.5);
+    for (const [family, tonnage, structuralIntegrity, spheroid, tons] of [
+      ['smallCraft', 150, 10, false, 7.5],
+      ['dropShip', 1500, 12, true, 36],
+      ['dropShip', 1900, 11, false, 104.5],
+    ] as const) {
+      expect(
+        aerospaceStructureTons({
+          family,
+          tonnage,
+          structuralIntegrity,
+          spheroid,
+        }),
+      ).toBe(tons);
+    }
   });
 
   it('computes SpaceStation (/100), WarShip (si*t/1000), and JumpShip (/150) rounded up to half ton', () => {
@@ -213,18 +203,16 @@ describe('aerospaceStructureTons (TestAero.java:1202-1223)', () => {
 describe('aerospaceControlsTons (TestAero/TestSmallCraft/TestAdvancedAerospace)', () => {
   // TestAero.java:523-541
   it('computes fighter controls by cockpit type and ConvFighter 10% rounded to half ton', () => {
-    expect(
-      aerospaceControlsTons({ family: 'aerospaceFighter', cockpitType: 0 }),
-    ).toBe(3);
-    expect(
-      aerospaceControlsTons({ family: 'aerospaceFighter', cockpitType: 1 }),
-    ).toBe(2);
-    expect(
-      aerospaceControlsTons({ family: 'aerospaceFighter', cockpitType: 2 }),
-    ).toBe(6);
-    expect(
-      aerospaceControlsTons({ family: 'aerospaceFighter', cockpitType: 3 }),
-    ).toBe(5);
+    for (const [cockpitType, tons] of [
+      [0, 3],
+      [1, 2],
+      [2, 6],
+      [3, 5],
+    ]) {
+      expect(
+        aerospaceControlsTons({ family: 'aerospaceFighter', cockpitType }),
+      ).toBe(tons);
+    }
     expect(
       aerospaceControlsTons({ family: 'conventionalFighter', tonnage: 20 }),
     ).toBe(2);
@@ -252,22 +240,7 @@ describe('aerospaceControlsTons (TestAero/TestSmallCraft/TestAdvancedAerospace)'
     ['dropShip', 1000, true, 2201, 12], // 0.0120 * 1000 = 12
     ['dropShip', 1000, true, 2151, 14], // 0.0135 * 1000 = 13.5 -> 14
     ['dropShip', 1000, true, 2150, 15], // 0.015 * 1000 = 15
-  ] as const)(
-    '%s tonnage=%s primitive=%s year=%s controls=%s t',
-    (family, tonnage, primitive, originalBuildYear, expected) => {
-      expect(
-        aerospaceControlsTons({
-          family,
-          tonnage,
-          primitive,
-          originalBuildYear,
-        }),
-      ).toBe(expected);
-    },
-  );
-
-  // TestAdvancedAerospace.java:361-388
-  it.each([
+    // TestAdvancedAerospace.java:361-388
     ['spaceStation', 50000, false, 2200, 50],
     ['jumpShip', 100000, false, 2700, 250],
     ['warShip', 700000, true, 2310, 1750], // >=2300: 0.0025
@@ -276,7 +249,7 @@ describe('aerospaceControlsTons (TestAero/TestSmallCraft/TestAdvancedAerospace)'
     ['warShip', 100000, true, 2151, 500], // 2151..2200: 0.005
     ['warShip', 100000, true, 2148, 625], // Aquilla (<2151: 0.00625)
   ] as const)(
-    'capital %s tonnage=%s primitive=%s year=%s controls=%s t',
+    '%s tonnage=%s primitive=%s year=%s controls=%s t',
     (family, tonnage, primitive, originalBuildYear, expected) => {
       expect(
         aerospaceControlsTons({
@@ -469,69 +442,25 @@ describe('capitalStructure drive, LF, sail, and grav deck owners', () => {
   });
 
   it('computes jump sail weight across WarShip, JumpShip/Station, and primitive year bands', () => {
-    expect(
-      capitalSailWeight({
-        family: 'warShip',
-        tonnage: 700000,
-        hasSail: true,
-        primitive: true,
-        originalBuildYear: 2310,
-      }),
-    ).toBe(65); // Conestoga
-    expect(
-      capitalSailWeight({
-        family: 'warShip',
-        tonnage: 100000,
-        hasSail: false,
-        primitive: true,
-        originalBuildYear: 2148,
-      }),
-    ).toBe(0); // Aquilla (sail=0)
-    expect(
-      capitalSailWeight({
-        family: 'warShip',
-        tonnage: 100000,
-        hasSail: true,
-        primitive: true,
-        originalBuildYear: 2229,
-      }),
-    ).toBe(350); // <2230: ceil(100000/2000) + 300
-    expect(
-      capitalSailWeight({
-        family: 'warShip',
-        tonnage: 100000,
-        hasSail: true,
-        primitive: true,
-        originalBuildYear: 2259,
-      }),
-    ).toBe(175); // <2260: ceil(100000/4000) + 150
-    expect(
-      capitalSailWeight({
-        family: 'warShip',
-        tonnage: 100000,
-        hasSail: true,
-        primitive: true,
-        originalBuildYear: 2299,
-      }),
-    ).toBe(88); // <2300: ceil(100000/8000) + 75 = 13 + 75
-    expect(
-      capitalSailWeight({
-        family: 'jumpShip',
-        tonnage: 150000,
-        hasSail: true,
-        primitive: false,
-        originalBuildYear: 2850,
-      }),
-    ).toBe(50); // ceil(150000/7500) + 30
-    expect(
-      capitalSailWeight({
-        family: 'spaceStation',
-        tonnage: 150000,
-        hasSail: true,
-        primitive: false,
-        originalBuildYear: 2850,
-      }),
-    ).toBe(50); // SpaceStation with sail uses JumpShip formula
+    for (const [family, tonnage, hasSail, primitive, year, tons] of [
+      ['warShip', 700000, true, true, 2310, 65], // Conestoga
+      ['warShip', 100000, false, true, 2148, 0], // Aquilla (sail=0)
+      ['warShip', 100000, true, true, 2229, 350], // <2230: ceil(100000/2000) + 300
+      ['warShip', 100000, true, true, 2259, 175], // <2260: ceil(100000/4000) + 150
+      ['warShip', 100000, true, true, 2299, 88], // <2300: ceil(100000/8000) + 75 = 13 + 75
+      ['jumpShip', 150000, true, false, 2850, 50], // ceil(150000/7500) + 30
+      ['spaceStation', 150000, true, false, 2850, 50], // SpaceStation with sail uses JumpShip formula
+    ] as const) {
+      expect(
+        capitalSailWeight({
+          family,
+          tonnage,
+          hasSail,
+          primitive,
+          originalBuildYear: year,
+        }),
+      ).toBe(tons);
+    }
   });
 
   // Jumpship.java:85-87,449-496: standard < 100, large 100..250, huge > 250

@@ -1,14 +1,3 @@
-/**
- * Cutover-marker store over a real migrated SQLite database (task 5.2).
- *
- * Pins: migration 9 creates the table on a fresh database; markers
- * round-trip through upsert; a missing row reads as not_found (implicit
- * legacy); corrupt payload surfaces as the tagged variant; and the marker
- * survives a service restart over the same file.
- */
-
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
@@ -19,6 +8,7 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 
 import {
   readCampaignMigrationMarker,
@@ -26,19 +16,16 @@ import {
 } from '../CampaignMigrationMarkerStore';
 
 describe('CampaignMigrationMarkerStore', () => {
-  let directory: string;
   let dbPath: string;
 
   beforeEach(() => {
-    directory = mkdtempSync(path.join(tmpdir(), 'campaign-marker-'));
-    dbPath = path.join(directory, 'markers.db');
+    dbPath = path.join(makeTempFolder('campaign-marker-'), 'markers.db');
     resetSQLiteService();
     getSQLiteService({ path: dbPath }).initialize();
   });
 
   afterEach(() => {
     resetSQLiteService();
-    rmSync(directory, { recursive: true, force: true });
   });
 
   it('reads not_found for a campaign with no marker (implicit legacy)', () => {

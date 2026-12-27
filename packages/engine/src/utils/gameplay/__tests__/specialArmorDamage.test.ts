@@ -48,6 +48,7 @@ import {
   createVehicleCombatState,
   vehicleResolveDamage,
 } from '../vehicleDamage';
+import { d6Stream } from './d6Stream.test-helpers';
 
 interface IScenario {
   readonly type: string;
@@ -114,12 +115,6 @@ function sessionFor(scenario: IScenario): IGameSession {
     ),
     GameSide.Player,
   );
-}
-
-/** The listed dice, then ones. */
-function d6Stream(dice: readonly number[]): () => number {
-  let index = 0;
-  return () => dice[index++] ?? 1;
 }
 
 const HIT_LOCATION_DICE = { center_torso: [3, 4], head: [6, 6] } as const;
@@ -276,11 +271,11 @@ const WEAPON_SITES: ReadonlyArray<readonly [string, Site]> = [
   ['interactive weapon', interactiveWeapon],
   ['runner weapon', runnerWeapon],
 ];
-const SITES: ReadonlyArray<readonly [string, Site]> = [
-  ...WEAPON_SITES,
+const PHYSICAL_SITES: ReadonlyArray<readonly [string, Site]> = [
   ['interactive physical', interactivePhysical],
   ['runner physical', runnerPhysical],
 ];
+const SITES = [...WEAPON_SITES, ...PHYSICAL_SITES];
 
 const damageApplied = (outcome: IOutcome) =>
   outcome.events
@@ -289,15 +284,19 @@ const damageApplied = (outcome: IOutcome) =>
 
 describe.each(SITES)('special armor: %s', (_name, hit) => {
   it.each([
-    // [damage, armor left, structure left, damage toward the 20 point roll]
-    [10, 15, 21, 5],
-    [7, 16.5, 21, 3],
-    [40, 0, 21, 20],
-    [45, 0, 16, 45],
+    // [type, damage, armor left, structure left, damage toward the 20 point roll]
+    ['HARDENED', 10, 15, 21, 5],
+    ['HARDENED', 7, 16.5, 21, 3],
+    ['HARDENED', 40, 0, 21, 20],
+    ['HARDENED', 45, 0, 16, 45],
+    ['FERRO_LAMELLOR', 10, 12, 21, 8],
+    ['FERRO_LAMELLOR', 7, 15, 21, 5],
+    // Reduced to 24: 20 armor (counted twice toward the roll) and 4 structure.
+    ['FERRO_LAMELLOR', 30, 0, 17, 44],
   ])(
-    'hardened armor of 20 against %i damage keeps %f armor and %i structure',
-    (damage, armor, structure, phaseDamage) => {
-      const outcome = hit({ type: 'HARDENED', armor: 20, damage });
+    '%s armor of 20 against %i damage keeps %f armor and %i structure',
+    (type, damage, armor, structure, phaseDamage) => {
+      const outcome = hit({ type, armor: 20, damage });
 
       expect(outcome.unit.armor.center_torso).toBe(armor);
       expect(outcome.unit.structure.center_torso).toBe(structure);
@@ -311,22 +310,6 @@ describe.each(SITES)('special armor: %s', (_name, hit) => {
     expect(outcome.unit.armor.center_torso).toBe(0);
     expect(outcome.unit.structure.center_torso).toBe(20);
   });
-
-  it.each([
-    [10, 12, 21, 8],
-    [7, 15, 21, 5],
-    // Reduced to 24: 20 armor (counted twice toward the roll) and 4 structure.
-    [30, 0, 17, 44],
-  ])(
-    'Ferro-Lamellor armor of 20 against %i damage keeps %i armor and %i structure',
-    (damage, armor, structure, phaseDamage) => {
-      const outcome = hit({ type: 'FERRO_LAMELLOR', armor: 20, damage });
-
-      expect(outcome.unit.armor.center_torso).toBe(armor);
-      expect(outcome.unit.structure.center_torso).toBe(structure);
-      expect(outcome.unit.damageThisPhase).toBe(phaseDamage);
-    },
-  );
 
   it('leaves Ferro-Lamellor protection behind once the armor is gone', () => {
     const outcome = hit({ type: 'FERRO_LAMELLOR', armor: 0, damage: 10 });
@@ -359,32 +342,32 @@ describe.each(SITES)('special armor: %s', (_name, hit) => {
   });
 });
 
-describe.each([
-  ['interactive physical', interactivePhysical],
-  ['runner physical', runnerPhysical],
-] as const)('impact and reflective armor: %s', (_name, hit) => {
-  it.each([
-    // [type, damage, armor left, structure left, damage toward the 20 point roll]
-    // Two points for every three: TWRulesArmor.java:163.
-    ['IMPACT_RESISTANT', 10, 13, 21, 7],
-    ['IMPACT_RESISTANT', 5, 16, 21, 4],
-    ['IMPACT_RESISTANT', 1, 19, 21, 1],
-    ['IMPACT_RESISTANT', 33, 0, 19, 22],
-    // Extra damage up to half the armor: TWDamageManager.java:3520-3534.
-    ['REFLECTIVE', 6, 8, 21, 12],
-    // Broken armor stops half of itself, counted twice: :3698-3708.
-    ['REFLECTIVE', 16, 0, 15, 26],
-  ])(
-    '%s armor of 20 against %i damage keeps %i armor and %i structure',
-    (type, damage, armor, structure, phaseDamage) => {
-      const outcome = hit({ type, armor: 20, damage });
+describe.each(PHYSICAL_SITES)(
+  'impact and reflective armor: %s',
+  (_name, hit) => {
+    it.each([
+      // [type, damage, armor left, structure left, damage toward the 20 point roll]
+      // Two points for every three: TWRulesArmor.java:163.
+      ['IMPACT_RESISTANT', 10, 13, 21, 7],
+      ['IMPACT_RESISTANT', 5, 16, 21, 4],
+      ['IMPACT_RESISTANT', 1, 19, 21, 1],
+      ['IMPACT_RESISTANT', 33, 0, 19, 22],
+      // Extra damage up to half the armor: TWDamageManager.java:3520-3534.
+      ['REFLECTIVE', 6, 8, 21, 12],
+      // Broken armor stops half of itself, counted twice: :3698-3708.
+      ['REFLECTIVE', 16, 0, 15, 26],
+    ])(
+      '%s armor of 20 against %i damage keeps %i armor and %i structure',
+      (type, damage, armor, structure, phaseDamage) => {
+        const outcome = hit({ type, armor: 20, damage });
 
-      expect(outcome.unit.armor.center_torso).toBe(armor);
-      expect(outcome.unit.structure.center_torso).toBe(structure);
-      expect(outcome.unit.damageThisPhase).toBe(phaseDamage);
-    },
-  );
-});
+        expect(outcome.unit.armor.center_torso).toBe(armor);
+        expect(outcome.unit.structure.center_torso).toBe(structure);
+        expect(outcome.unit.damageThisPhase).toBe(phaseDamage);
+      },
+    );
+  },
+);
 
 describe.each(WEAPON_SITES)('impact and reflective armor: %s', (_name, hit) => {
   it.each([
@@ -422,19 +405,24 @@ describe('impact and reflective armor: falls', () => {
   });
 });
 
+/** The target after a runner mine hits both legs of 20 armor. */
+function minedTarget(type: string, damagePerLeg: number): IUnitGameState {
+  const events: IGameEvent[] = [];
+  const state = sessionFor({ type, armor: 20, damage: 0 }).currentState;
+  return applyMineDamageToBattleMech({
+    currentState: state,
+    events,
+    gameId: state.gameId,
+    unitId: 'target',
+    damagePerLeg,
+    phase: GamePhase.Movement,
+    d6Roller: () => 1,
+  }).units.target;
+}
+
 describe('impact and reflective armor: mines are not impact damage', () => {
   it.each(['IMPACT_RESISTANT', 'REFLECTIVE'])('%s legs', (type) => {
-    const events: IGameEvent[] = [];
-    const state = sessionFor({ type, armor: 20, damage: 0 }).currentState;
-    const { target } = applyMineDamageToBattleMech({
-      currentState: state,
-      events,
-      gameId: state.gameId,
-      unitId: 'target',
-      damagePerLeg: 6,
-      phase: GamePhase.Movement,
-      d6Roller: () => 1,
-    }).units;
+    const target = minedTarget(type, 6);
 
     expect(target.armor).toMatchObject({ left_leg: 14, right_leg: 14 });
   });
@@ -501,21 +489,7 @@ describe.each(WEAPON_SITES)('through-armor hits: %s', (_name, hit) => {
 
 describe('special armor: runner mines', () => {
   it('halves mine damage on hardened legs', () => {
-    const events: IGameEvent[] = [];
-    const state = sessionFor({
-      type: 'HARDENED',
-      armor: 20,
-      damage: 0,
-    }).currentState;
-    const { target } = applyMineDamageToBattleMech({
-      currentState: state,
-      events,
-      gameId: state.gameId,
-      unitId: 'target',
-      damagePerLeg: 5,
-      phase: GamePhase.Movement,
-      d6Roller: () => 1,
-    }).units;
+    const target = minedTarget('HARDENED', 5);
 
     expect(target.armor).toMatchObject({ left_leg: 17.5, right_leg: 17.5 });
     expect(target.damageThisPhase).toBe(4);
@@ -532,45 +506,14 @@ const vehiclePoints = (
 });
 
 describe('special armor: vehicles', () => {
-  it.each([
-    ['HARDENED', 10, 15],
-    ['FERRO_LAMELLOR', 10, 12],
+  it.each<[string, number, number, string | undefined]>([
+    ['HARDENED', 10, 15, undefined],
+    ['FERRO_LAMELLOR', 10, 12, undefined],
+    ['REFLECTIVE', 10, 15, 'Medium Laser'],
+    ['REFLECTIVE', 10, 10, 'Test Gun'],
   ])(
-    '%s front armor of 20 against %i damage keeps %i',
-    (type, damage, left) => {
-      const session = sessionFor({ type, armor: 20, damage });
-      const vehicle: IGameUnit = {
-        ...session.units[1],
-        unitType: 'Vehicle' as IGameUnit['unitType'],
-        armorTypeByLocation: { [VehicleLocation.FRONT]: type },
-        vehicleInit: {
-          motionType: GroundMotionType.TRACKED,
-          originalCruiseMP: 4,
-          armor: vehiclePoints(20),
-          structure: vehiclePoints(5),
-        },
-      };
-      const started = startGame(
-        createGameSession(session.config, [session.units[0], vehicle]),
-        GameSide.Player,
-      );
-      const outcome = sessionWeaponHit(started, damage, [3, 4]);
-
-      expect(damageApplied(outcome)).toMatchObject([
-        { location: 'Front', armorRemaining: left },
-      ]);
-    },
-  );
-});
-
-describe('reflective armor: vehicles', () => {
-  it.each([
-    ['Medium Laser', 10, 15],
-    ['Test Gun', 10, 10],
-  ])(
-    'front armor of 20 hit by a %s for %i keeps %i',
-    (weapon, damage, left) => {
-      const type = 'REFLECTIVE';
+    '%s front armor of 20 against %i damage keeps %i (%s)',
+    (type, damage, left, weapon) => {
       const session = sessionFor({ type, armor: 20, damage });
       const vehicle: IGameUnit = {
         ...session.units[1],
@@ -644,7 +587,6 @@ describe('special armor: units from the catalog', () => {
       armor: 1,
       damage: 0,
     }).units[1];
-    expect([armorByLocation, armorTypeByLocation]).toBeDefined();
     const units = gameUnitsWithAdaptedCombatSeeds([unit], [adapted], []);
     return createGameSession(
       {
@@ -706,27 +648,21 @@ describe('special armor: units from the catalog', () => {
   });
 
   it('takes one MP off the run of a unit with hardened legs', () => {
-    const capabilities = [
-      toMovementCapability(adaptUnitFromData(titan)),
-      toMovementCapability(adaptUnitFromData(titan)),
-    ];
+    const capability = toMovementCapability(adaptUnitFromData(titan));
 
-    for (const capability of capabilities) {
-      expect(capability).toMatchObject({ walkMP: 3, runMP: 4 });
-      expect(getMaxMP(capability, MovementType.Sprint)).toBe(5);
-      // Two MP of heat: walk 1, run 2 - 1.
-      expect(getMaxMP(capability, MovementType.Run, 2)).toBe(1);
-      expect(applyActiveMPBoosters(capability, true, false)).toMatchObject({
-        runMP: 5,
-        sprintMP: 7,
-      });
-      expect(applyActiveMPBoosters(capability, true, true)).toMatchObject({
-        runMP: 7,
-        sprintMP: 8,
-      });
-    }
-    expect(adaptUnitFromData(cephalus).runMP).toBe(
-      calculateRunMP(adaptUnitFromData(cephalus).walkMP),
-    );
+    expect(capability).toMatchObject({ walkMP: 3, runMP: 4 });
+    expect(getMaxMP(capability, MovementType.Sprint)).toBe(5);
+    // Two MP of heat: walk 1, run 2 - 1.
+    expect(getMaxMP(capability, MovementType.Run, 2)).toBe(1);
+    expect(applyActiveMPBoosters(capability, true, false)).toMatchObject({
+      runMP: 5,
+      sprintMP: 7,
+    });
+    expect(applyActiveMPBoosters(capability, true, true)).toMatchObject({
+      runMP: 7,
+      sprintMP: 8,
+    });
+    const { runMP, walkMP } = adaptUnitFromData(cephalus);
+    expect(runMP).toBe(calculateRunMP(walkMP));
   });
 });

@@ -1,152 +1,90 @@
 import type { IAttackerState, ITargetState } from '@/types/gameplay';
 
-import { RangeBracket, MovementType } from '@/types/gameplay';
+import { RangeBracket } from '@/types/gameplay';
 
 import { UNIT_QUIRK_IDS, QUIRK_CATALOG } from '../quirkModifiers';
 import { calculateToHit } from '../toHit';
-
-// =============================================================================
-// Targeting Quirks (Task 12.3)
-// =============================================================================
+import {
+  createTestAttackerState,
+  createTestTargetState,
+} from './toHit.test-helpers';
 
 describe('calculateToHit integration with quirks', () => {
-  const baseAttacker: IAttackerState = {
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    heat: 0,
-    damageModifiers: [],
-  };
+  const baseAttacker = createTestAttackerState();
+  const baseTarget = createTestTargetState();
 
-  const baseTarget: ITargetState = {
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    prone: false,
-    immobile: false,
-    partialCover: false,
-  };
-
-  const integratedToHitQuirkCases: readonly {
-    readonly id: string;
-    readonly modifierName: string;
-    readonly attacker: IAttackerState;
-    readonly target: ITargetState;
-    readonly rangeBracket: RangeBracket;
-    readonly range: number;
-    readonly expectedFinalToHit: number;
-  }[] = [
-    {
-      id: UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT,
-      modifierName: 'Improved Targeting',
-      attacker: {
+  // Quirk, modifier name, bracket, range, final number, front-arc secondary.
+  it.each<[string, string, RangeBracket, number, number, boolean]>([
+    [
+      UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT,
+      'Improved Targeting',
+      RangeBracket.Short,
+      3,
+      3,
+      false,
+    ],
+    [
+      UNIT_QUIRK_IDS.IMPROVED_TARGETING_MEDIUM,
+      'Improved Targeting',
+      RangeBracket.Medium,
+      6,
+      5,
+      false,
+    ],
+    [
+      UNIT_QUIRK_IDS.IMPROVED_TARGETING_LONG,
+      'Improved Targeting',
+      RangeBracket.Long,
+      9,
+      7,
+      false,
+    ],
+    [
+      UNIT_QUIRK_IDS.POOR_TARGETING_SHORT,
+      'Poor Targeting',
+      RangeBracket.Short,
+      3,
+      5,
+      false,
+    ],
+    [
+      UNIT_QUIRK_IDS.POOR_TARGETING_MEDIUM,
+      'Poor Targeting',
+      RangeBracket.Medium,
+      6,
+      7,
+      false,
+    ],
+    [
+      UNIT_QUIRK_IDS.POOR_TARGETING_LONG,
+      'Poor Targeting',
+      RangeBracket.Long,
+      9,
+      9,
+      false,
+    ],
+    [
+      UNIT_QUIRK_IDS.SENSOR_GHOSTS,
+      'Sensor Ghosts',
+      RangeBracket.Short,
+      3,
+      5,
+      false,
+    ],
+    [UNIT_QUIRK_IDS.MULTI_TRAC, 'Multi-Trac', RangeBracket.Short, 3, 4, true],
+  ])(
+    'applies catalog to-hit quirk %s through full calculateToHit',
+    (id, modifierName, rangeBracket, range, expectedFinalToHit, secondary) => {
+      const attacker: IAttackerState = {
         ...baseAttacker,
-        unitQuirks: [UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT],
-      },
-      target: baseTarget,
-      rangeBracket: RangeBracket.Short,
-      range: 3,
-      expectedFinalToHit: 3,
-    },
-    {
-      id: UNIT_QUIRK_IDS.IMPROVED_TARGETING_MEDIUM,
-      modifierName: 'Improved Targeting',
-      attacker: {
-        ...baseAttacker,
-        unitQuirks: [UNIT_QUIRK_IDS.IMPROVED_TARGETING_MEDIUM],
-      },
-      target: baseTarget,
-      rangeBracket: RangeBracket.Medium,
-      range: 6,
-      expectedFinalToHit: 5,
-    },
-    {
-      id: UNIT_QUIRK_IDS.IMPROVED_TARGETING_LONG,
-      modifierName: 'Improved Targeting',
-      attacker: {
-        ...baseAttacker,
-        unitQuirks: [UNIT_QUIRK_IDS.IMPROVED_TARGETING_LONG],
-      },
-      target: baseTarget,
-      rangeBracket: RangeBracket.Long,
-      range: 9,
-      expectedFinalToHit: 7,
-    },
-    {
-      id: UNIT_QUIRK_IDS.POOR_TARGETING_SHORT,
-      modifierName: 'Poor Targeting',
-      attacker: {
-        ...baseAttacker,
-        unitQuirks: [UNIT_QUIRK_IDS.POOR_TARGETING_SHORT],
-      },
-      target: baseTarget,
-      rangeBracket: RangeBracket.Short,
-      range: 3,
-      expectedFinalToHit: 5,
-    },
-    {
-      id: UNIT_QUIRK_IDS.POOR_TARGETING_MEDIUM,
-      modifierName: 'Poor Targeting',
-      attacker: {
-        ...baseAttacker,
-        unitQuirks: [UNIT_QUIRK_IDS.POOR_TARGETING_MEDIUM],
-      },
-      target: baseTarget,
-      rangeBracket: RangeBracket.Medium,
-      range: 6,
-      expectedFinalToHit: 7,
-    },
-    {
-      id: UNIT_QUIRK_IDS.POOR_TARGETING_LONG,
-      modifierName: 'Poor Targeting',
-      attacker: {
-        ...baseAttacker,
-        unitQuirks: [UNIT_QUIRK_IDS.POOR_TARGETING_LONG],
-      },
-      target: baseTarget,
-      rangeBracket: RangeBracket.Long,
-      range: 9,
-      expectedFinalToHit: 9,
-    },
-    {
-      id: UNIT_QUIRK_IDS.SENSOR_GHOSTS,
-      modifierName: 'Sensor Ghosts',
-      attacker: {
-        ...baseAttacker,
-        unitQuirks: [UNIT_QUIRK_IDS.SENSOR_GHOSTS],
-      },
-      target: baseTarget,
-      rangeBracket: RangeBracket.Short,
-      range: 3,
-      expectedFinalToHit: 5,
-    },
-    {
-      id: UNIT_QUIRK_IDS.MULTI_TRAC,
-      modifierName: 'Multi-Trac',
-      attacker: {
-        ...baseAttacker,
-        unitQuirks: [UNIT_QUIRK_IDS.MULTI_TRAC],
-        secondaryTarget: { isSecondary: true, inFrontArc: true },
-      },
-      target: baseTarget,
-      rangeBracket: RangeBracket.Short,
-      range: 3,
-      expectedFinalToHit: 4,
-    },
-  ];
-
-  it.each(integratedToHitQuirkCases)(
-    'applies catalog to-hit quirk $id through full calculateToHit',
-    ({
-      id,
-      modifierName,
-      attacker,
-      target,
-      rangeBracket,
-      range,
-      expectedFinalToHit,
-    }) => {
+        unitQuirks: [id],
+        ...(secondary && {
+          secondaryTarget: { isSecondary: true, inFrontArc: true },
+        }),
+      };
       expect(QUIRK_CATALOG[id].pipelines).toContain('to-hit');
 
-      const result = calculateToHit(attacker, target, rangeBracket, range);
+      const result = calculateToHit(attacker, baseTarget, rangeBracket, range);
 
       expect(result.finalToHit).toBe(expectedFinalToHit);
       expect(result.modifiers.map((modifier) => modifier.name)).toContain(
@@ -173,10 +111,6 @@ describe('calculateToHit integration with quirks', () => {
     expect(toHit([quirk])).toEqual(toHit());
   });
 });
-
-// =============================================================================
-// Quirk Catalog
-// =============================================================================
 
 describe('Quirk Catalog', () => {
   it('all catalog entries have required fields', () => {

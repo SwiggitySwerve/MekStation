@@ -17,103 +17,29 @@ import {
   resetShareLinkRepository,
 } from '@/services/vault/ShareLinkRepository';
 
-// =============================================================================
-// Mock Setup
-// =============================================================================
+import {
+  createShareLinkTestSubject,
+  mockDb,
+  mockSQLiteService,
+  restoreCrypto,
+  createMockStoredLink,
+} from './shareLinkRepository.test-helpers';
 
-// Mock statement for prepared statements
-const createMockStatement = () => ({
-  run: jest.fn().mockReturnValue({ changes: 1 }),
-  get: jest.fn().mockReturnValue(undefined),
-  all: jest.fn().mockReturnValue([]),
-});
-
-// Mock database
-const mockDb = {
-  exec: jest.fn(),
-  prepare: jest.fn().mockReturnValue(createMockStatement()),
-};
-
-// Mock SQLite service
-const mockSQLiteService = {
-  initialize: jest.fn().mockResolvedValue(undefined),
-  getDatabase: jest.fn().mockReturnValue(mockDb),
-};
-
-// Mock getSQLiteService
 jest.mock('@/services/persistence', () => ({
   getSQLiteService: () => mockSQLiteService,
 }));
 
-// Mock crypto.randomUUID
-const mockUUID = 'test-uuid-12345678';
-const originalCrypto = global.crypto;
-
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
-/**
- * Creates a mock stored share link row
- */
-function createMockStoredLink(
-  overrides: Partial<IStoredShareLink> = {},
-): IStoredShareLink {
-  return {
-    id: 'link-test-id',
-    token: 'test-token-abc123',
-    scope_type: 'item',
-    scope_id: 'unit-123',
-    scope_category: null,
-    level: 'read',
-    expires_at: null,
-    max_uses: null,
-    use_count: 0,
-    created_at: '2024-01-01T00:00:00.000Z',
-    label: null,
-    is_active: 1,
-    ...overrides,
-  };
-}
-
-// =============================================================================
-// Tests
-// =============================================================================
-
 describe('ShareLinkRepository', () => {
   let repository: ShareLinkRepository;
-  let mockStatement: ReturnType<typeof createMockStatement>;
+  let mockStatement: ReturnType<
+    typeof createShareLinkTestSubject
+  >['mockStatement'];
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    resetShareLinkRepository();
-
-    // Create fresh mock statement for each test
-    mockStatement = createMockStatement();
-    mockDb.prepare.mockReturnValue(mockStatement);
-
-    repository = new ShareLinkRepository();
-
-    // Mock crypto
-    global.crypto = {
-      ...originalCrypto,
-      randomUUID: jest.fn().mockReturnValue(mockUUID),
-      getRandomValues: jest.fn((arr: Uint8Array) => {
-        for (let i = 0; i < arr.length; i++) {
-          arr[i] = i % 256;
-        }
-        return arr;
-      }),
-    } as Crypto;
+    ({ repository, mockStatement } = createShareLinkTestSubject());
   });
 
-  afterEach(() => {
-    global.crypto = originalCrypto;
-  });
-
-  // ===========================================================================
-  // Initialization
-  // ===========================================================================
+  afterEach(restoreCrypto);
 
   describe('initialize', () => {
     it('should initialize the database table on first call', async () => {
@@ -358,6 +284,24 @@ describe('ShareLinkRepository', () => {
       expect(mockDb.prepare).toHaveBeenCalledWith(
         expect.stringContaining('ORDER BY created_at DESC'),
       );
+    });
+  });
+
+  describe('token generation', () => {
+    beforeEach(() => {
+      // 0xfb 0xff encode to '+' and '/' in plain base64.
+      ({ repository } = createShareLinkTestSubject((i) =>
+        i % 2 === 0 ? 0xfb : 0xff,
+      ));
+    });
+
+    it('should generate a 32 character base64url token', async () => {
+      const result = await repository.create('item', 'unit-123', null, {
+        level: 'read',
+      });
+
+      // 24 bytes give 32 characters without padding.
+      expect(result.token).toMatch(/^[A-Za-z0-9_-]{32}$/);
     });
   });
 });

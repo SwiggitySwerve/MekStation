@@ -1,11 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
-import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
 
 import banshee from '../../../../../../../public/data/units/battlemechs/1-age-of-war/standard/Banshee BNC-1E.json';
 import cestus from '../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/Cestus CTS-6Y-EC.json';
@@ -27,15 +23,12 @@ import scarecrow from '../../../../../../../public/data/units/battlemechs/6-dark
 import { resolveEquipmentId } from '../equipmentResolution';
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { issuesFor } from './slotIssues.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -87,17 +80,7 @@ it.each([
   );
   expect(torpedoes.length).toBeGreaterThan(0);
   expect(torpedoes.every((item) => (item.slots?.length ?? 0) > 0)).toBe(true);
-  expect(
-    getEquipmentSlotIssues(
-      state.equipment,
-      state.configuration,
-      state.engineType,
-      state.engineRating,
-      state.gyroType,
-      state.armActuators,
-      state.cockpitType,
-    ),
-  ).toEqual([]);
+  expect(issuesFor(state)).toEqual([]);
 });
 
 // One-shot launchers: the list id (srm-2-i-os) collapsed to the plain launcher
@@ -137,17 +120,7 @@ it.each([
   );
   expect(oneShots.length).toBeGreaterThan(0);
   expect(oneShots.every((item) => (item.slots?.length ?? 0) > 0)).toBe(true);
-  expect(
-    getEquipmentSlotIssues(
-      state.equipment,
-      state.configuration,
-      state.engineType,
-      state.engineRating,
-      state.gyroType,
-      state.armActuators,
-      state.cockpitType,
-    ),
-  ).toEqual([]);
+  expect(issuesFor(state)).toEqual([]);
 });
 
 // Prototypes: the converter's list slug collapsed to the production item while
@@ -182,17 +155,7 @@ it.each([
   );
   expect(prototypes.length).toBeGreaterThan(0);
   expect(prototypes.every((item) => (item.slots?.length ?? 0) > 0)).toBe(true);
-  expect(
-    getEquipmentSlotIssues(
-      state.equipment,
-      state.configuration,
-      state.engineType,
-      state.engineRating,
-      state.gyroType,
-      state.armActuators,
-      state.cockpitType,
-    ),
-  ).toEqual([]);
+  expect(issuesFor(state)).toEqual([]);
 });
 
 // Emperor EMP-6A-EC (mixed tech) also mounts Clan LB-X ACs whose list ids still
@@ -273,17 +236,7 @@ it.each([
     expect(arrays.length).toBeGreaterThan(0);
     expect(arrays.every((item) => (item.slots?.length ?? 0) > 0)).toBe(true);
     expect(arrays.every((item) => item.weight === weight)).toBe(true);
-    expect(
-      getEquipmentSlotIssues(
-        state.equipment,
-        state.configuration,
-        state.engineType,
-        state.engineRating,
-        state.gyroType,
-        state.armActuators,
-        state.cockpitType,
-      ),
-    ).toEqual([]);
+    expect(issuesFor(state)).toEqual([]);
   },
 );
 

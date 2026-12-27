@@ -2,12 +2,9 @@
  * T1 — battle damage must land on the ROSTER unit, not a session-shaped id.
  *
  * A fought campaign battle builds session units with the id
- * `player-<slot+1>-<unitRef>` (`preBattleSessionBuilder.ts`), and
- * `deriveCombatOutcome` copies that id into `delta.unitId`.
- * `postBattleProcessor` then writes `campaign.unitCombatStates[delta.unitId]`,
- * while every reader (`selectUnitReadiness`, `repairQueueBuilderProcessor`,
- * the roster damage bar) looks the unit up by its ROSTER `unitId`
- * (`ff-roster-unit-N`). The damage lands under a key nobody reads.
+ * `player-<slot+1>-<unitRef>` (`preBattleSessionBuilder.ts`). Damage was once
+ * written under that id, where no reader of the roster `unitId` saw it; the
+ * launch manifest now supplies the roster id.
  *
  * This test drives the real chain end to end — fixture, `fastForwardCampaign`,
  * the real API handlers, `materializeCampaignMissionEncounter`,
@@ -25,9 +22,6 @@
  * `adaptUnit`). `adaptUnit` is the mocked catalog boundary, so it resolves
  * in-process with the same sheets the battle uses; this keeps the repair-queue
  * assertion about the id mismatch, not about missing maxima.
- *
- * Expected to FAIL on main until the session-unit-id → roster-unit-id remap
- * exists.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';

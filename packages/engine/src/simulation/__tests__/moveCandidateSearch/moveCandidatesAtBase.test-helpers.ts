@@ -44,14 +44,14 @@ export function moveCandidatesAtBase(
 
     const path =
       movementType !== MovementType.Jump && distance > 0
-        ? findPath(
+        ? findPath({
             grid,
-            position.coord,
-            destination,
-            Infinity,
-            toGroundUnitMovementType(movementType),
-            movementContext,
-          )
+            start: position.coord,
+            end: destination,
+            maxCost: Infinity,
+            movementType: toGroundUnitMovementType(movementType),
+            context: movementContext,
+          })
         : null;
     if (movementType !== MovementType.Jump && distance > 0 && !path) {
       continue;

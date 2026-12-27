@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- */
 import { readFileSync } from 'node:fs';
 
 import type { IMiniatureIdentity, IMiniatureSurface } from '../format';

@@ -1,20 +1,9 @@
 /** A co-op player whose units all arrive later: the others play on meanwhile. */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
-import { CrewBattle, refusals } from './coopUnitControl.test-helpers';
-
-// The browser match log does not exist on the server.
-jest.mock('@/lib/p2p/matchLogStorage', () => {
-  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
-    '@/lib/p2p/matchLogStorage',
-  );
-  return {
-    ...actual,
-    matchLogStorage: {
-      ...actual.matchLogStorage,
-      appendEvent: jest.fn(async () => undefined),
-    },
-  };
-});
+import {
+  CrewBattle,
+  fakeTimeouts,
+  refusals,
+} from './coopUnitControl.test-helpers';
 
 const LATE = ['unit-guest', 'unit-guest-2'];
 let battle: CrewBattle;
@@ -44,19 +33,7 @@ const open = async (authority: boolean) => {
     authority,
     arrivals: { 'unit-guest': 2, 'unit-guest-2': 2 },
   });
-  jest.useFakeTimers({
-    doNotFake: [
-      'Date',
-      'hrtime',
-      'nextTick',
-      'performance',
-      'queueMicrotask',
-      'setImmediate',
-      'clearImmediate',
-      'setInterval',
-      'clearInterval',
-    ],
-  });
+  fakeTimeouts();
 };
 
 describe.each([true, false])('late co-op units, journal=%s', (authority) => {

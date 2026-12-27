@@ -39,6 +39,12 @@ function parseBlk(content: string) {
   return parsed.data.document;
 }
 
+function parseUnit(content: string) {
+  const parsed = handler.parse(parseBlk(content));
+  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
+  return parsed.data.unit;
+}
+
 function fixtureBlk(fragment: string): string {
   const row = personnelFixtures.rows.find((r) => r.path.includes(fragment));
   if (!row) throw new Error(`Missing fixture ${fragment}`);
@@ -47,36 +53,38 @@ function fixtureBlk(fragment: string): string {
 
 describe('Battle Armor F4 — Actual suit mass vs class cap vs squad transport mass', () => {
   it('populates actual measured per-suit kg (not class cap) when mapping canonical library units', () => {
-    const ailette = mapBattleArmorDefinitionToState(
-      readCanonicalBA('Ailette Zero-G Engineering Exoskeleton (Sqd4).json'),
-    );
-    expect(ailette.weightClass).toBe(BattleArmorWeightClass.PA_L);
-    expect(ailette.weightPerTrooper).toBe(235);
-
-    const aerie = mapBattleArmorDefinitionToState(
-      readCanonicalBA('Aerie PA(L) (Salvage)(Sqd4).json'),
-    );
-    expect(aerie.weightClass).toBe(BattleArmorWeightClass.PA_L);
-    expect(aerie.weightPerTrooper).toBe(395);
-
-    const achileus = mapBattleArmorDefinitionToState(
-      readCanonicalBA('Achileus Light Battle Armor [David](Sqd4).json'),
-    );
-    expect(achileus.weightClass).toBe(BattleArmorWeightClass.LIGHT);
-    expect(achileus.weightPerTrooper).toBe(640);
-
-    const golem = mapBattleArmorDefinitionToState(
-      readCanonicalBA('Golem Assault Armor (Rock Golem)(Sqd4).json'),
-    );
-    expect(golem.weightClass).toBe(BattleArmorWeightClass.ASSAULT);
-    expect(golem.weightPerTrooper).toBe(1988);
-    expect(golem.armorPerTrooper).toBe(18);
-
-    const fenrir = mapBattleArmorDefinitionToState(
-      readCanonicalBA('Fenrir Battle Armor [ERML](Sqd4).json'),
-    );
-    expect(fenrir.weightClass).toBe(BattleArmorWeightClass.ASSAULT);
-    expect(fenrir.weightPerTrooper).toBe(2000);
+    const suit = (file: string) =>
+      mapBattleArmorDefinitionToState(readCanonicalBA(file));
+    for (const [file, weightClass, kg] of [
+      [
+        'Ailette Zero-G Engineering Exoskeleton (Sqd4).json',
+        BattleArmorWeightClass.PA_L,
+        235,
+      ],
+      ['Aerie PA(L) (Salvage)(Sqd4).json', BattleArmorWeightClass.PA_L, 395],
+      [
+        'Achileus Light Battle Armor [David](Sqd4).json',
+        BattleArmorWeightClass.LIGHT,
+        640,
+      ],
+      [
+        'Golem Assault Armor (Rock Golem)(Sqd4).json',
+        BattleArmorWeightClass.ASSAULT,
+        1988,
+      ],
+      [
+        'Fenrir Battle Armor [ERML](Sqd4).json',
+        BattleArmorWeightClass.ASSAULT,
+        2000,
+      ],
+    ] as const) {
+      const state = suit(file);
+      expect(state.weightClass).toBe(weightClass);
+      expect(state.weightPerTrooper).toBe(kg);
+    }
+    expect(
+      suit('Golem Assault Armor (Rock Golem)(Sqd4).json').armorPerTrooper,
+    ).toBe(18);
 
     // Heavy canonical BA + explicit denominator separation
     const corona = mapBattleArmorDefinitionToState(
@@ -127,9 +135,7 @@ describe('Battle Armor F4 — Reject zero, negative, non-finite, and overweight 
 
   it('parses real BA BLKs with actual suit kg and squad transport tonnage (squadSize), and marks incomplete BLKs unavailable', () => {
     const achileusBlk = fixtureBlk('Achileus BA (Sqd 4) [David]');
-    const parsed = handler.parse(parseBlk(achileusBlk));
-    expect(parsed.success).toBe(true);
-    const unit = parsed.data!.unit;
+    const unit = parseUnit(achileusBlk);
     // Actual suit mass (640 kg), squad transport mass (4 t), squad actual mass (2.56 t), remaining vs 3.0 t class budget (0.44 t)
     expect(unit.weightPerTrooper).toBe(640);
     expect(unit.tonnage).toBe(4);
@@ -142,9 +148,7 @@ describe('Battle Armor F4 — Reject zero, negative, non-finite, and overweight 
       '</Squad Equipment>',
       'NonexistentSuperWeapon:Body\n</Squad Equipment>',
     );
-    const brokenParsed = handler.parse(parseBlk(brokenBlk));
-    expect(brokenParsed.success).toBe(true);
-    const brokenUnit = brokenParsed.data!.unit;
+    const brokenUnit = parseUnit(brokenBlk);
     expect(Number.isNaN(brokenUnit.weightPerTrooper)).toBe(true);
     expect(Number.isNaN(brokenUnit.totalWeight)).toBe(true);
     expect(brokenUnit.isValid).toBe(false);
@@ -154,9 +158,7 @@ describe('Battle Armor F4 — Reject zero, negative, non-finite, and overweight 
       /<motion_type>\s*Jump\s*<\/motion_type>/i,
       '',
     );
-    const missingMotionParsed = handler.parse(parseBlk(missingMotionBlk));
-    expect(missingMotionParsed.success).toBe(true);
-    const missingMotionUnit = missingMotionParsed.data!.unit;
+    const missingMotionUnit = parseUnit(missingMotionBlk);
     expect(Number.isNaN(missingMotionUnit.weightPerTrooper)).toBe(true);
     expect(Number.isNaN(missingMotionUnit.totalWeight)).toBe(true);
     expect(missingMotionUnit.isValid).toBe(false);
@@ -180,10 +182,7 @@ describe('Battle Armor F4 — Reject zero, negative, non-finite, and overweight 
   });
 
   it('fails validation as an ERROR (not warning-only) when BattleArmorUnitHandler validates overweight or zero per-suit mass', () => {
-    const achileusParsed = handler.parse(
-      parseBlk(fixtureBlk('Achileus BA (Sqd 4) [David]')),
-    );
-    const achileus = achileusParsed.data!.unit;
+    const achileus = parseUnit(fixtureBlk('Achileus BA (Sqd 4) [David]'));
 
     // Overweight edited suit (1500 kg on 750 kg Light) -> MUST be error, isValid: false (TestBattleArmor.java:1052)
     const overweight = handler.validate({
@@ -217,8 +216,7 @@ describe('Battle Armor F4 — Reject zero, negative, non-finite, and overweight 
       '<Trooper 1 Equipment>',
       '<Trooper 1 Equipment>\nMission Equipment Storage:Body:SIZE:200.0',
     );
-    const overloadedParsed = handler.parse(parseBlk(overloadedBlk));
-    const overloadedUnit = overloadedParsed.data!.unit;
+    const overloadedUnit = parseUnit(overloadedBlk);
     expect(overloadedUnit.weightPerTrooper).toBe(840);
     expect(overloadedUnit.tonnage).toBe(4);
     expect(overloadedUnit.isValid).toBe(false);

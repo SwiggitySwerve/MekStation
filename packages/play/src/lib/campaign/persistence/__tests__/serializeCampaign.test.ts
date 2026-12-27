@@ -61,7 +61,6 @@ describe('serializeCampaign / deserializeCampaignBody', () => {
 
   it('represents Date fields as ISO 8601 strings', () => {
     const body = serializeCampaign(buildPopulatedCampaign());
-    expect(typeof body.currentDate).toBe('string');
     expect(body.currentDate).toBe('3025-07-04T00:00:00.000Z');
     expect(body.campaignStartDate).toBe('3025-01-01T00:00:00.000Z');
   });
@@ -142,16 +141,7 @@ describe('serializeCampaign / deserializeCampaignBody', () => {
       processedBattleIds: ['match-processed'],
     } as unknown as ReturnType<typeof buildPopulatedCampaign>;
 
-    const restored = deserializeCampaignBody(
-      serializeCampaign(original),
-    ) as ReturnType<typeof buildPopulatedCampaign> & {
-      readonly partsInventory?: readonly unknown[];
-      readonly repairQueue?: readonly unknown[];
-      readonly salvageAllocations?: Record<string, unknown>;
-      readonly salvageReports?: Record<string, unknown>;
-      readonly pendingBattleOutcomes?: readonly unknown[];
-      readonly processedBattleIds?: readonly string[];
-    };
+    const restored = deserializeCampaignBody(serializeCampaign(original));
 
     expect(restored.partsInventory).toEqual(
       expect.arrayContaining([

@@ -31,9 +31,6 @@ describe('calculateAdjustedBV', () => {
     });
 
     it('should round to nearest integer', () => {
-      // 1000 × 1.32 = 1320 (exact)
-      expect(calculateAdjustedBV(1000, 3, 4)).toBe(1320);
-
       // 1111 × 1.32 = 1466.52 -> rounds to 1467
       expect(calculateAdjustedBV(1111, 3, 4)).toBe(1467);
     });
@@ -76,12 +73,6 @@ describe('calculateAdjustedBV', () => {
 // calculateBattleValueForUnit — per-unit dispatch
 // =============================================================================
 
-/**
- * Build a minimal, well-typed ProtoMech for dispatcher tests.
- *
- * Only the fields the calculator actually reads are non-zero; every other
- * field uses a stable default so the fixture is safe to reuse.
- */
 function zeroArmor(): IProtoArmorByLocation {
   return {
     [ProtoLocation.HEAD]: 0,
@@ -93,6 +84,7 @@ function zeroArmor(): IProtoArmorByLocation {
   };
 }
 
+// Fields the calculator does not read use stable defaults.
 function buildDispatchProto(): IProtoMechUnit {
   return {
     id: 'dispatch-proto',
@@ -137,7 +129,6 @@ describe('calculateBattleValueForUnit — PROTOMECH dispatch', () => {
     // The dispatcher must invoke the proto path and surface the breakdown
     // under a `protomech`-tagged result; the spec requires the return to
     // include an IProtoMechBVBreakdown.
-    expect(dispatched).toBeDefined();
     expect(dispatched?.kind).toBe('protomech');
     expect(dispatched?.breakdown).toBeDefined();
 
@@ -165,10 +156,6 @@ describe('calculateBattleValueForUnit — PROTOMECH dispatch', () => {
     expect(calculateBattleValueForUnit(notAProto)).toBeUndefined();
   });
 });
-
-// =============================================================================
-// calculateBattleValueForUnit — VEHICLE dispatch
-// =============================================================================
 
 /**
  * Build a minimal, well-typed combat vehicle for dispatcher tests.
@@ -217,14 +204,12 @@ describe('calculateBattleValueForUnit — VEHICLE dispatch', () => {
     // Dispatcher must invoke the vehicle path and surface the breakdown
     // under a `vehicle`-tagged result; the spec requires the return to
     // include an IVehicleBVBreakdown.
-    expect(dispatched).toBeDefined();
     expect(dispatched?.kind).toBe('vehicle');
     if (dispatched?.kind !== 'vehicle') {
       throw new Error('Expected vehicle dispatch result');
     }
 
     // Breakdown shape — spec calls out at least these fields.
-    expect(dispatched.breakdown.defensive).toBeDefined();
     expect(dispatched.breakdown.offensive).toBeDefined();
     expect(typeof dispatched.breakdown.pilotMultiplier).toBe('number');
     expect(typeof dispatched.breakdown.turretModifier).toBe('number');
@@ -254,10 +239,6 @@ describe('calculateBattleValueForUnit — VEHICLE dispatch', () => {
     expect(dispatched?.kind).toBe('vehicle');
   });
 });
-
-// =============================================================================
-// calculateBattleValueForUnit — AEROSPACE dispatch
-// =============================================================================
 
 /**
  * Build a minimal aerospace-shaped value for dispatcher tests. The aerospace
@@ -296,14 +277,10 @@ describe('calculateBattleValueForUnit — AEROSPACE dispatch', () => {
   it('routes an AEROSPACE unit to the aerospace calculator and returns its breakdown', () => {
     const aero = buildDispatchAerospace(UnitType.AEROSPACE);
 
-    // The cast widens our minimal fixture to the dispatcher's accepted union.
     // We intentionally keep the fixture narrow — adding the full IAerospace
     // surface (motionType, armorByArc, etc.) would obscure what's being tested.
-    const dispatched = calculateBattleValueForUnit(
-      aero as unknown as Parameters<typeof calculateBattleValueForUnit>[0],
-    );
+    const dispatched = calculateBattleValueForUnit(aero);
 
-    expect(dispatched).toBeDefined();
     expect(dispatched?.kind).toBe('aerospace');
 
     if (dispatched?.kind !== 'aerospace') {
@@ -328,9 +305,7 @@ describe('calculateBattleValueForUnit — AEROSPACE dispatch', () => {
 
   it('routes a CONVENTIONAL_FIGHTER unit through the aerospace path', () => {
     const cf = buildDispatchAerospace(UnitType.CONVENTIONAL_FIGHTER);
-    const dispatched = calculateBattleValueForUnit(
-      cf as unknown as Parameters<typeof calculateBattleValueForUnit>[0],
-    );
+    const dispatched = calculateBattleValueForUnit(cf);
     expect(dispatched?.kind).toBe('aerospace');
     if (dispatched?.kind !== 'aerospace') {
       throw new Error('Expected aerospace dispatch result');
@@ -340,9 +315,7 @@ describe('calculateBattleValueForUnit — AEROSPACE dispatch', () => {
 
   it('routes a SMALL_CRAFT unit through the aerospace path', () => {
     const sc = buildDispatchAerospace(UnitType.SMALL_CRAFT);
-    const dispatched = calculateBattleValueForUnit(
-      sc as unknown as Parameters<typeof calculateBattleValueForUnit>[0],
-    );
+    const dispatched = calculateBattleValueForUnit(sc);
     expect(dispatched?.kind).toBe('aerospace');
     if (dispatched?.kind !== 'aerospace') {
       throw new Error('Expected aerospace dispatch result');

@@ -8,17 +8,7 @@
  * transaction, so we don't need to fake BroadcastChannel + the WebRTC
  * layer — same convention used by `p2pSessionSync.integration.test.ts`.
  *
- * Covers:
- *   §10.1 host creates lobby → guest joins → both pick loadouts → both
- *         ready → host launches → both peers' state contains a matchId
- *         and the resulting session contains units from both sides
- *         (combat-page navigation is React-router driven and lives in
- *         the lobby page test).
- *   §10.2 host disconnect closes the lobby (`closed: true` flag).
- *   §10.3 guest cannot modify the host's loadout (rejection envelope
- *         with `unauthorized-slot`).
- *   §10.4 third peer joining the room cannot claim a 1v1 lobby slot
- *         (`lobby-full` rejection).
+ * The combat-page navigation after launch is tested with the lobby page.
  */
 
 import * as Y from 'yjs';
@@ -42,15 +32,11 @@ const HOST_PEER = 'host-peer-1';
 const GUEST_PEER = 'guest-peer-1';
 const THIRD_PEER = 'third-peer-1';
 
-function unit(
-  unitId: string,
-  designation: string,
-  tonnage = 50,
-): ISelectedUnit {
+function unit(unitId: string, designation: string): ISelectedUnit {
   return {
     unitId,
     designation,
-    tonnage,
+    tonnage: 50,
     bv: 1000,
     source: 'canonical',
   };
@@ -82,10 +68,6 @@ function setupSharedDoc() {
   const lobbyMap = doc.getMap<unknown>(LOBBY_MAP_NAME);
   return { doc, lobbyMap };
 }
-
-// =============================================================================
-// §10.1 Happy path: host + guest → ready → launch → session built
-// =============================================================================
 
 describe('§10.1 networked 1v1 happy path: lobby → ready → launch → session', () => {
   it('host creates, guest joins, both ready, host launches, session uses both loadouts', () => {
@@ -153,7 +135,6 @@ describe('§10.1 networked 1v1 happy path: lobby → ready → launch → sessio
       // because both parsed the same lobby state from the shared doc.
       // (`sideOwners` is optional on IGameSession to support hot-seat
       // play; for networked sessions the builder always populates it.)
-      expect(fromHost.sideOwners).toBeDefined();
       expect(fromHost.sideOwners?.[GameSide.Player]).toBe(HOST_PEER);
       expect(fromHost.sideOwners?.[GameSide.Opponent]).toBe(GUEST_PEER);
       expect(fromGuest.sideOwners).toEqual(fromHost.sideOwners);
@@ -169,10 +150,6 @@ describe('§10.1 networked 1v1 happy path: lobby → ready → launch → sessio
     }
   });
 });
-
-// =============================================================================
-// §10.2 Host disconnect closes the lobby
-// =============================================================================
 
 describe('§10.2 host disconnect closes the lobby', () => {
   it('handlePeerDisconnect(host) marks the lobby `closed` for the guest', () => {
@@ -241,10 +218,6 @@ describe('§10.2 host disconnect closes the lobby', () => {
   });
 });
 
-// =============================================================================
-// §10.3 Guest cannot modify host's loadout
-// =============================================================================
-
 describe('§10.3 guest cannot modify the host loadout', () => {
   it('guest.updateLoadout("host", ...) is rejected with `unauthorized-slot`', () => {
     const { doc, lobbyMap } = setupSharedDoc();
@@ -291,10 +264,6 @@ describe('§10.3 guest cannot modify the host loadout', () => {
     }
   });
 });
-
-// =============================================================================
-// §10.4 Third peer cannot join a 1v1 lobby
-// =============================================================================
 
 describe('§10.4 third peer joining the room cannot claim the 1v1 lobby', () => {
   it('joinGuest from a third peer is rejected with `lobby-full`', () => {

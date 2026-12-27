@@ -1,40 +1,8 @@
-import type { IUnitGameState } from '@/types/gameplay';
-import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
-
 import {
   resolveAmmoExplosion,
   caseProtectionForLocation,
 } from '../ammoTracking';
-
-// =============================================================================
-// Test Helpers
-// =============================================================================
-
-function makeAmmoBin(overrides: Partial<IAmmoSlotState> = {}): IAmmoSlotState {
-  return {
-    binId: 'bin-1',
-    weaponType: 'AC/10',
-    location: 'right_torso',
-    remainingRounds: 10,
-    maxRounds: 10,
-    isExplosive: true,
-    ...overrides,
-  };
-}
-
-function makeCaseUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    caseProtection: {},
-    ...overrides,
-  } as IUnitGameState;
-}
-
-// =============================================================================
-// Task 6.3: Initialize Ammo State
-// =============================================================================
+import { makeAmmoBin } from './ammoTracking.test-helpers';
 
 describe('resolveAmmoExplosion', () => {
   it('calculates damage as remainingRounds × damagePerRound', () => {
@@ -84,7 +52,7 @@ describe('resolveAmmoExplosion', () => {
 
 describe('CASE-adjusted ammo explosion damage', () => {
   it('reports no protection when a location has no CASE entry', () => {
-    const unit = makeCaseUnit();
+    const unit = { caseProtection: {} };
 
     expect(caseProtectionForLocation(unit, 'right_torso')).toBe('none');
   });

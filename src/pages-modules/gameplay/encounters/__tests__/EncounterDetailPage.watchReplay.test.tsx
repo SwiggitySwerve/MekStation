@@ -1,21 +1,4 @@
-/**
- * EncounterWatchReplayButton — unit tests for the 4 spec scenarios in
- * `add-replay-step-and-effect-animations` (encounter-system delta —
- * "Encounter Detail Watch Replay Link"):
- *
- *  - Launched encounter with gameSessionId shows the link
- *  - Draft encounter without gameSessionId hides the link
- *  - Click navigates to the replay route
- *  - Button hides immediately when encounter is unlaunched
- *
- * The tests target the standalone `EncounterWatchReplayButton`
- * component (the actual rendering surface) rather than the full
- * encounter-detail page so the assertion surface stays focused on the
- * spec contract: visibility on `gameSessionId`, click → router.push
- * with the literal expected string.
- */
-
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { EncounterWatchReplayButton } from '../EncounterDetailPage.actions';
@@ -40,10 +23,6 @@ jest.mock('next/router', () => ({
 describe('EncounterWatchReplayButton', () => {
   beforeEach(() => {
     mockRouterPush.mockReset();
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   describe('spec scenario: Launched encounter with gameSessionId shows the link', () => {

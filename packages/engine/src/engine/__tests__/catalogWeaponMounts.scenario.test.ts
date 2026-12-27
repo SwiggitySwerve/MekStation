@@ -1,15 +1,10 @@
 /** Which way a catalog 'Mech's weapons point in battle. */
-import { GameEventType, type IGameEvent } from '@/types/gameplay';
 import { FiringArc } from '@/types/gameplay/HexGridInterfaces';
 
 import { catalogBattle } from './catalogBattle';
+import { fired } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
-
-const fired = (events: readonly IGameEvent[]): readonly string[] =>
-  events
-    .filter(({ type }) => type === GameEventType.AttackResolved)
-    .map(({ payload }) => (payload as { weaponId: string }).weaponId);
 
 describe('Weapon mounts of a catalog BattleMech in battle', () => {
   it('cannot fire a rear weapon at a target in front', () => {

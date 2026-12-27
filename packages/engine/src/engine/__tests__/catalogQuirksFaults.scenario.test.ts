@@ -27,17 +27,23 @@ import {
 } from './catalogBattle';
 import { ATLAS, payloads, reach } from './catalogQuirks.test-helpers';
 
-describe('a mis-repaired or mis-replaced weapon', () => {
-  const SWORDSMAN = 'battlemechs/1-age-of-war/standard/Swordsman SWD-1';
+const SWORDSMAN = 'battlemechs/1-age-of-war/standard/Swordsman SWD-1';
 
+/** A Swordsman with these quirks on its autocannon, facing an Atlas. */
+function swordsman(quirks: readonly string[], rules: readonly string[]) {
+  const file = {
+    ...readCatalogUnit(SWORDSMAN),
+    weaponQuirks: { 'LT:1:Autocannon/5': quirks },
+  } as CatalogUnitFile;
+  const battle = catalogBattle(file, 3, ATLAS, rules);
+  const gun = battle.attacker.weapons.find((w) => /ac\/5/i.test(w.name))!;
+  return { battle, gun };
+}
+
+describe('a mis-repaired or mis-replaced weapon', () => {
   /** The autocannon's target number with these quirks on it. */
   function toHit(quirks: readonly string[], rules: readonly string[] = []) {
-    const file = {
-      ...readCatalogUnit(SWORDSMAN),
-      weaponQuirks: { 'LT:1:Autocannon/5': quirks },
-    } as CatalogUnitFile;
-    const battle = catalogBattle(file, 3, ATLAS, rules);
-    const gun = battle.attacker.weapons.find((w) => /ac\/5/i.test(w.name))!;
+    const { battle, gun } = swordsman(quirks, rules);
     battle.fire([gun.id], []);
     return payloads<IAttackDeclaredPayload>(
       battle,
@@ -159,8 +165,6 @@ describe('Power Reverse', () => {
 });
 
 describe('Ammo Feed Problem', () => {
-  const SWORDSMAN = 'battlemechs/1-age-of-war/standard/Swordsman SWD-1';
-
   /**
    * The autocannon fired on an attack roll of `attack`, then `check` as the
    * two dice of the feed.
@@ -169,12 +173,7 @@ describe('Ammo Feed Problem', () => {
     check: readonly number[],
     { quirks = ['ammo_feed_problems'], attack = [1, 1], rules = [''] } = {},
   ) {
-    const file = {
-      ...readCatalogUnit(SWORDSMAN),
-      weaponQuirks: { 'LT:1:Autocannon/5': quirks },
-    } as CatalogUnitFile;
-    const battle = catalogBattle(file, 3, ATLAS, rules.filter(Boolean));
-    const gun = battle.attacker.weapons.find((w) => /ac\/5/i.test(w.name))!;
+    const { battle, gun } = swordsman(quirks, rules.filter(Boolean));
     battle.fire([gun.id], [...attack, ...check]);
     const unit = battle.session.getSession().currentState.units.attacker;
     return {

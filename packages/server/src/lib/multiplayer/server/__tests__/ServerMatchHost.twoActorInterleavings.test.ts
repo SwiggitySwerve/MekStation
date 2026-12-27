@@ -45,7 +45,7 @@
  * front, and the run must agree with both.
  *
  * After the schedule a refused seat resyncs and issues a new order if it
- * owns one, the guest rejoins if it is away, and the owner of the next
+ * owns one, and the owner of the next
  * step commits one more order to demonstrate finite progress.
  *
  * - exactly once: each commit receipt is unchanged by every later retry,
@@ -79,7 +79,6 @@ import { GameSide } from '@/types/gameplay';
 import type {
   IAdmittedViewer,
   IViewerHead,
-  IViewerSocket,
   IWireFrame,
 } from './viewerHead.test-helpers';
 
@@ -95,6 +94,9 @@ import {
   expectStaleBeforeMutation,
   MATCH_ID,
   registerViewerHeadMatch,
+  framesSince,
+  intentIdOf,
+  markAllSockets,
 } from './viewerHeadMatch.test-helpers';
 import { untilHostIdle } from './warmReconnectEnvironment.test-helpers';
 
@@ -252,11 +254,6 @@ function pausedAsSeenBy(viewer: IAdmittedViewer): boolean {
   return paused;
 }
 
-function intentIdOf(envelope: IIntent): string {
-  if (envelope.intentId === undefined) throw new Error('Order has no id');
-  return envelope.intentId;
-}
-
 /** The refusal or commit a client can predict from its own frames. */
 function predict(actor: Actor, envelope: IIntent): readonly Verdict[] {
   const viewer = viewerOf(actor);
@@ -296,7 +293,6 @@ interface IRun {
   readonly retired: Set<Actor>;
   readonly verdicts: Verdict[];
   sequence: number;
-  guestOnline: boolean;
 }
 
 function planOrder(run: IRun, actor: Actor): IOrder {
@@ -326,23 +322,6 @@ function recordRefusal(run: IRun, order: IOrder, verdict: Verdict): void {
   run.verdicts.push(verdict);
 }
 
-/** Frame counts of every socket except the submitter's newest. */
-function bystanderMarks(
-  submitter: IAdmittedViewer,
-): Map<IViewerSocket, number> {
-  const { guest, gm } = current();
-  const submitting = submitter.latest();
-  const marks = new Map<IViewerSocket, number>();
-  for (const viewer of [guest, gm])
-    for (const entry of viewer.sockets)
-      if (entry !== submitting) marks.set(entry, entry.frames.length);
-  return marks;
-}
-
-function framesAfter(marks: Map<IViewerSocket, number>): IWireFrame[] {
-  return [...marks].flatMap(([entry, mark]) => entry.frames.slice(mark));
-}
-
 /** A refusal with any of `codes`, to the submitter alone, with no mutation. */
 async function expectRefusalAmong(
   order: IOrder,
@@ -350,7 +329,8 @@ async function expectRefusalAmong(
 ): Promise<string> {
   const viewer = viewerOf(order.actor);
   const before = await counts();
-  const marks = bystanderMarks(viewer);
+  const submitting = viewer.latest();
+  const marks = markAllSockets();
   const result = await viewer.submit(order.envelope);
   const refusals = errorsOf(result.all);
   expect(refusals.length).toBeGreaterThan(0);
@@ -359,7 +339,7 @@ async function expectRefusalAmong(
   expect(codes).toContain(seen[0]);
   expect(intentAcks(result.all)).toEqual([]);
   expect(
-    framesAfter(marks).filter((frame) =>
+    framesSince(marks, submitting).filter((frame) =>
       ['Error', 'IntentAck', 'Event'].includes(frame.kind),
     ),
   ).toEqual([]);
@@ -479,14 +459,12 @@ async function runOp(run: IRun, op: Op): Promise<void> {
       dropGuest();
       // The last socket's drop handling runs on the command queue.
       await untilHostIdle(host);
-      run.guestOnline = false;
       expect(pausedAsSeenBy(current().gm)).toBe(true);
       expect(host.isPausedForReconnect()).toBe(true);
       return;
     case 'rejoinGuest':
       await current().guest.join(true);
       await untilHostIdle(host);
-      run.guestOnline = true;
       expect(pausedAsSeenBy(current().gm)).toBe(false);
       expect(host.isPausedForReconnect()).toBe(false);
       return;
@@ -526,7 +504,6 @@ async function runOp(run: IRun, op: Op): Promise<void> {
 
 /** A refused seat resyncs and reissues; then the next step's owner moves. */
 async function recover(run: IRun): Promise<void> {
-  if (!run.guestOnline) await runOp(run, { op: 'rejoinGuest' });
   for (const actor of ['guest', 'gm'] as const) {
     if (!run.retired.has(actor)) continue;
     run.retired.delete(actor);
@@ -698,7 +675,6 @@ async function explore(schedule: ISchedule): Promise<void> {
     retired: new Set(),
     verdicts: [],
     sequence: 0,
-    guestOnline: true,
   };
   for (const op of schedule.ops) await runOp(run, op);
   expect(run.planned.size).toBe(0);

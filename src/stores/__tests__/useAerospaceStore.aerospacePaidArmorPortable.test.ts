@@ -14,10 +14,7 @@
  * - `BLKAeroSpaceFighterFile.java:212`, `BLKConvFighterFile.java:174`, `BLKFixedWingSupportFile.java:168`
  */
 
-import {
-  loadCatalogAerospace,
-  withPortableArmorFields,
-} from '@/services/units/unitLoaderService/__tests__/aerospacePaidArmorPortable.test-helpers';
+import { loadCatalogAerospace } from '@/services/units/unitLoaderService/__tests__/aerospacePaidArmorPortable.test-helpers';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
@@ -30,6 +27,17 @@ import { resolveAerospaceSourceArmor } from '@/utils/construction/aerospace/sour
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
 import { aerospaceSupportSaveFields } from '@/utils/serialization/CustomUnitSerializer.aerospace';
 import { ARMOR_TYPE } from '@/utils/serialization/CustomUnitSerializer.tags';
+
+/** The paid armor tonnage that a save of this state writes, if any. */
+function savedPaidTonnage(
+  state: Parameters<typeof aerospaceSupportSaveFields>[0],
+): number | undefined {
+  const armor: { readonly paidTonnage?: number } = aerospaceSupportSaveFields(
+    state,
+    ARMOR_TYPE[state.armorType],
+  ).armor;
+  return armor.paidTonnage;
+}
 
 describe('portable uniform aerospace armor.paidTonnage serialization and reopen', () => {
   describe('save-side divergence gating (CustomUnitSerializer.aerospace)', () => {
@@ -62,12 +70,7 @@ describe('portable uniform aerospace armor.paidTonnage serialization and reopen'
       const clearedStore = createAerospaceStore(ahab);
       clearedStore.getState().clearAllArmor();
       const cleared = clearedStore.getState();
-      expect(
-        (
-          aerospaceSupportSaveFields(cleared, ARMOR_TYPE[cleared.armorType])
-            .armor as { paidTonnage?: number }
-        ).paidTonnage,
-      ).toBe(15.5);
+      expect(savedPaidTonnage(cleared)).toBe(15.5);
 
       // Zero paid + zero installed -> matches, omit paidTonnage
       clearedStore.getState().setArmorTonnage(0);
@@ -84,12 +87,7 @@ describe('portable uniform aerospace armor.paidTonnage serialization and reopen'
       const heavyStore = createAerospaceStore(ahab);
       heavyStore.getState().setArmorType(ArmorTypeEnum.HEAVY_FERRO);
       const heavy = heavyStore.getState();
-      expect(
-        (
-          aerospaceSupportSaveFields(heavy, ARMOR_TYPE[heavy.armorType])
-            .armor as { paidTonnage?: number }
-        ).paidTonnage,
-      ).toBe(15.5);
+      expect(savedPaidTonnage(heavy)).toBe(15.5);
 
       // Explicit paidTonnage = 0 with allocated points > 0 -> emits paidTonnage: 0
       const zeroPaidStore = createAerospaceStore(ahab);
@@ -100,9 +98,7 @@ describe('portable uniform aerospace armor.paidTonnage serialization and reopen'
         ARMOR_TYPE[zeroPaid.armorType],
       );
       expect(Object.hasOwn(zeroPaidSupport.armor, 'paidTonnage')).toBe(true);
-      expect(
-        (zeroPaidSupport.armor as { paidTonnage?: number }).paidTonnage,
-      ).toBe(0);
+      expect(zeroPaidSupport.armor.paidTonnage).toBe(0);
     });
 
     it('writes paidTonnage on uniform ConventionalFighter when divergent (including explicit 0)', () => {
@@ -112,21 +108,11 @@ describe('portable uniform aerospace armor.paidTonnage serialization and reopen'
       const store = createAerospaceStore(cf);
       store.getState().setArmorTonnage(cf.armorTonnage + 2);
       const higher = store.getState();
-      expect(
-        (
-          aerospaceSupportSaveFields(higher, ARMOR_TYPE[higher.armorType])
-            .armor as { paidTonnage?: number }
-        ).paidTonnage,
-      ).toBe(cf.armorTonnage + 2);
+      expect(savedPaidTonnage(higher)).toBe(cf.armorTonnage + 2);
 
       store.getState().setArmorTonnage(0);
       const zeroPaid = store.getState();
-      expect(
-        (
-          aerospaceSupportSaveFields(zeroPaid, ARMOR_TYPE[zeroPaid.armorType])
-            .armor as { paidTonnage?: number }
-        ).paidTonnage,
-      ).toBe(0);
+      expect(savedPaidTonnage(zeroPaid)).toBe(0);
     });
 
     it('writes paidTonnage on SmallCraft when divergent from SI-bonus installed allocation (including 0 and SI-only arcs)', () => {
@@ -139,12 +125,7 @@ describe('portable uniform aerospace armor.paidTonnage serialization and reopen'
       store.getState().clearAllArmor();
       const cleared = store.getState();
       expect(cleared.armorTonnage).toBeGreaterThan(0);
-      expect(
-        (
-          aerospaceSupportSaveFields(cleared, ARMOR_TYPE[cleared.armorType])
-            .armor as { paidTonnage?: number }
-        ).paidTonnage,
-      ).toBe(astrolux.armorTonnage);
+      expect(savedPaidTonnage(cleared)).toBe(astrolux.armorTonnage);
 
       // With SI-bonus-only points (<= 4 * SI -> installed = 0 t) and paid = 0 t, omit paidTonnage
       store
@@ -166,107 +147,11 @@ describe('portable uniform aerospace armor.paidTonnage serialization and reopen'
       const zeroPaidStore = createAerospaceStore(astrolux);
       zeroPaidStore.getState().setArmorTonnage(0);
       const zeroPaid = zeroPaidStore.getState();
-      expect(
-        (
-          aerospaceSupportSaveFields(zeroPaid, ARMOR_TYPE[zeroPaid.armorType])
-            .armor as { paidTonnage?: number }
-        ).paidTonnage,
-      ).toBe(0);
+      expect(savedPaidTonnage(zeroPaid)).toBe(0);
     });
   });
 
   describe('portable reopen restoration (aerospaceDefinitionMapper)', () => {
-    it('round-trips divergent paidTonnage (including 0) idempotently through save-fields and portable reopen without aerospaceEditor', () => {
-      const cases = [
-        {
-          fileName: 'Ahab AHB-443b.json',
-          mutate: (store: ReturnType<typeof createAerospaceStore>) => {
-            store.getState().clearAllArmor();
-          },
-          expectedPaid: 15.5,
-          expectedAllocated: 0,
-        },
-        {
-          fileName: 'Ahab AHB-443b.json',
-          mutate: (store: ReturnType<typeof createAerospaceStore>) => {
-            store.getState().setArmorTonnage(0);
-          },
-          expectedPaid: 0,
-          expectedAllocated: 15.5,
-        },
-        {
-          fileName: 'Bluehawk Combat Support Fighter MSF-42.json',
-          mutate: (store: ReturnType<typeof createAerospaceStore>) => {
-            store.getState().setArmorTonnage(7.5);
-          },
-          expectedPaid: 7.5,
-          expectedAllocated: 3,
-        },
-        {
-          fileName: "'Astrolux' Staryacht LC-100.json",
-          mutate: (store: ReturnType<typeof createAerospaceStore>) => {
-            store.getState().setArmorTonnage(0);
-          },
-          expectedPaid: 0,
-          expectedAllocated: 5,
-        },
-      ] as const;
-
-      for (const scenario of cases) {
-        const baseDef = loadCatalogAerospace(scenario.fileName);
-        const store = createAerospaceStore(
-          mapAerospaceDefinitionToState(baseDef),
-        );
-        scenario.mutate(store);
-        const edited = store.getState();
-
-        const firstSave = aerospaceSupportSaveFields(
-          edited,
-          ARMOR_TYPE[edited.armorType],
-        );
-        const paidTonnage = (firstSave.armor as { paidTonnage?: number })
-          .paidTonnage;
-        expect(paidTonnage).toBe(scenario.expectedPaid);
-
-        const isSmallCraft = baseDef.subType === 'SmallCraft';
-        const byArc: Record<string, number> = isSmallCraft
-          ? {
-              NOSE: edited.armorAllocation[AerospaceLocation.NOSE],
-              LEFT_SIDE: edited.armorAllocation[AerospaceLocation.LEFT_WING],
-              RIGHT_SIDE: edited.armorAllocation[AerospaceLocation.RIGHT_WING],
-              AFT: edited.armorAllocation[AerospaceLocation.AFT],
-            }
-          : {
-              NOSE: edited.armorAllocation[AerospaceLocation.NOSE],
-              LEFT_WING: edited.armorAllocation[AerospaceLocation.LEFT_WING],
-              RIGHT_WING: edited.armorAllocation[AerospaceLocation.RIGHT_WING],
-              AFT: edited.armorAllocation[AerospaceLocation.AFT],
-            };
-        const reopened = mapAerospaceDefinitionToState(
-          withPortableArmorFields(baseDef, { byArc, paidTonnage }),
-        );
-        expect(reopened.armorTonnage).toBe(scenario.expectedPaid);
-
-        const reopenedMass = computeAerospaceEditorMass(reopened);
-        expect(reopenedMass.available).toBe(true);
-        if (reopenedMass.available) {
-          expect(reopenedMass.terms.getWeightArmor).toBe(scenario.expectedPaid);
-          const armor = resolveAerospaceSourceArmor(reopenedMass.document);
-          expect(armor.supported).toBe(true);
-          if (armor.supported) {
-            expect(armor.weight).toBe(scenario.expectedPaid);
-            expect(armor.allocatedWeight).toBe(scenario.expectedAllocated);
-          }
-        }
-
-        const secondSave = aerospaceSupportSaveFields(
-          reopened,
-          ARMOR_TYPE[reopened.armorType],
-        );
-        expect(secondSave.armor).toEqual(firstSave.armor);
-      }
-    });
-
     it('round-trips divergent paidTonnage (including 0) through real serializeCustomAerospaceState + UnitContract.parse with aerospaceEditor stripped', () => {
       const cases = [
         {
@@ -291,6 +176,14 @@ describe('portable uniform aerospace armor.paidTonnage serialization and reopen'
             store.getState().setArmorTonnage(0);
           },
           expectedPaid: 0,
+          expectedAllocated: 3,
+        },
+        {
+          fileName: 'Bluehawk Combat Support Fighter MSF-42.json',
+          mutate: (store: ReturnType<typeof createAerospaceStore>) => {
+            store.getState().setArmorTonnage(7.5);
+          },
+          expectedPaid: 7.5,
           expectedAllocated: 3,
         },
         {
@@ -357,7 +250,7 @@ describe('portable uniform aerospace armor.paidTonnage serialization and reopen'
           variant: reopened.model,
           era: Era.DARK_AGE,
         });
-        expect(reSaved.armor?.paidTonnage).toBe(scenario.expectedPaid);
+        expect(reSaved.armor).toEqual(saved.armor);
       }
 
       // FWS & Patchwork saves stay schema-valid with paidTonnage omitted

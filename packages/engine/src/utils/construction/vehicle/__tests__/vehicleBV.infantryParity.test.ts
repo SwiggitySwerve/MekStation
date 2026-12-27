@@ -9,7 +9,6 @@ import { baseInput } from './vehicleBV.test.helpers';
 // InfantryWeapon.java:83-87 sets the inherited flag. Source pins in RULES.md.
 it('native Outrider keeps Java 17 BV without a caller-supplied infantry flag', () => {
   const unit = catalogUnitById('vehicles:outrider');
-  expect(unit).not.toBeNull();
   expect(calculateUnitBV(unit)).toBe(17);
 });
 

@@ -16,7 +16,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { createEncounterWithForces } from './fixtures/encounter';
-import { assignPilotAndUnit, createTestLance } from './fixtures/force';
+import {
+  assignPilotAndUnit,
+  createTestLance,
+  assignmentIdsForForce,
+} from './fixtures/force';
 import { createRegularPilot } from './fixtures/pilot';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from './helpers/replayFidelity';
 
@@ -35,10 +39,6 @@ test.setTimeout(120_000);
 // =============================================================================
 // Types
 // =============================================================================
-
-interface AssignmentSlot {
-  readonly id: string;
-}
 
 /** One auto-resolved run's outcome, read straight from the gameplay store. */
 interface SeedRunProof {
@@ -74,45 +74,6 @@ async function waitForE2EStores(page: Page): Promise<void> {
     },
     undefined,
     { timeout: 15_000 },
-  );
-}
-
-async function assignmentIdsForForce(
-  page: Page,
-  forceId: string,
-  count: number,
-): Promise<string[]> {
-  return page.evaluate(
-    ({ id, requestedCount }) => {
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: {
-            force?: {
-              getState: () => {
-                forces: Array<{
-                  id: string;
-                  assignments: readonly AssignmentSlot[];
-                }>;
-              };
-            };
-          };
-        }
-      ).__ZUSTAND_STORES__;
-
-      const force = stores?.force
-        ?.getState()
-        .forces.find((candidate) => candidate.id === id);
-      const assignmentIds =
-        force?.assignments.slice(0, requestedCount).map((slot) => slot.id) ??
-        [];
-      if (assignmentIds.length < requestedCount) {
-        throw new Error(
-          `Force ${id} only has ${assignmentIds.length} assignment slots; ${requestedCount} required`,
-        );
-      }
-      return assignmentIds;
-    },
-    { id: forceId, requestedCount: count },
   );
 }
 
@@ -236,26 +197,7 @@ async function runAutoResolveOnce(
   });
 
   return page.evaluate(() => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          gameplay?: {
-            getState: () => {
-              session: {
-                id: string;
-                config: { seed?: number | null };
-                events: readonly unknown[];
-                currentState: {
-                  turn: number;
-                  result?: { winner?: string | null };
-                };
-              } | null;
-            };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__;
-    const session = stores?.gameplay?.getState().session;
+    const session = window.__ZUSTAND_STORES__?.gameplay?.getState().session;
     if (!session) {
       throw new Error('Gameplay session not available after auto-resolve');
     }

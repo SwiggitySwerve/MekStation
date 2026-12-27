@@ -12,7 +12,9 @@ import { getEquipmentEntry } from '../../equipmentBVResolver';
 import { computeSupportVehicleWeight } from '../supportWeight';
 import { resolveVehicleVariableMass } from '../variableEquipmentMass';
 import { supportChassisBlk } from './supportChassisBlk.test.helpers';
-import sources from './supportSmallVehicle.pinned.json';
+import mechanismSources from './supportMechanisms.pinned.json';
+import { unitFromBlk, weighBlk } from './supportMiscMasses.test.helpers';
+import smallSources from './supportSmallVehicle.pinned.json';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -29,22 +31,12 @@ beforeAll(async () => {
 });
 
 const handler = new SupportVehicleUnitHandler();
-const unitFor = (content: string) => {
-  const parsed = new BlkParserService().parse(content);
-  if (!parsed.success) throw new Error('fixture parse');
-  const result = handler.parse(parsed.data.document);
-  if (!result.success) throw new Error('handler parse');
-  return result.data.unit;
-};
-// The handler's own wiring: the service-built registry lookup feeds the pure rule.
-const weigh = (content: string) => {
-  const unit = unitFor(content);
-  return computeSupportVehicleWeight(
-    unit,
-    createSupportRegistryMass(unit.techBase),
-  );
-};
-
+const sources = [
+  ...smallSources,
+  ...mechanismSources.filter((r) =>
+    r.path.includes('Ibex RV (Militarized MG)'),
+  ),
+];
 /**
  * Construction excerpts: mm-data 50f7efef, CC BY-NC-SA 4.0 (prose removed; the
  * paths and hashes identify the complete pinned sources). Expected terms are
@@ -55,7 +47,7 @@ const weigh = (content: string) => {
  * fixed chassis fire-control mass (MiscType.java:707-711).
  */
 it.each(sources)('$path equals the pinned Java small-vehicle terms', (row) => {
-  const weight = weigh(row.content);
+  const weight = weighBlk(row.content);
   expect(weight.unresolved).toEqual([]);
   expect(weight.weapons).toBeCloseTo(row.java.weapons, 9);
   expect(weight.miscEquipment).toBeCloseTo(row.java.miscEquipment, 9);
@@ -66,7 +58,7 @@ it('charges one extra clip per pintle without adding its mass to the mechanism',
   const row = sources.find((r) => r.path.includes('Ibex RV (Militarized MG)'));
   if (!row) throw new Error('fixture');
   // InfantrySupportMGLightWeapon.java:72,77 (MegaMek 48fcb2f64).
-  const weight = weigh(row.content.replaceAll(':SIZE:1.0', ':SIZE:2.0'));
+  const weight = weighBlk(row.content.replaceAll(':SIZE:1.0', ':SIZE:2.0'));
   expect(weight.unresolved).toEqual([]);
   expect(weight.weapons).toBe(0.014);
   expect(weight.miscEquipment).toBe(0.002);
@@ -80,7 +72,7 @@ it('charges one extra clip per pintle without adding its mass to the mechanism',
 it('reads the Ibex RV machine guns as the 1950 infantry support gun', () => {
   const row = sources.find((r) => r.path.includes('Ibex RV (Militarized MG)'));
   if (!row) throw new Error('fixture');
-  const unit = unitFor(row.content);
+  const unit = unitFromBlk(row.content);
   expect(unit.metadata.year).toBe(3049);
   expect(handler.validate(unit).errors.filter((e) => /intro/i.test(e))).toEqual(
     [],
@@ -97,9 +89,9 @@ it('reads the Ibex RV machine guns as the 1950 infantry support gun', () => {
 it('charges only the second clip of a size-2 Support Laser (InfantrySupportLaserWeapon.java:77)', () => {
   const row = sources.find((r) => r.path.includes('RRV (Speed)'));
   if (!row) throw new Error('fixture');
-  const weight = weigh(row.content);
+  const weight = weighBlk(row.content);
   expect(weight.ammo).toBe(0.003);
-  expect(weigh(row.content.replace(':SIZE:2.0', '')).ammo).toBe(0);
+  expect(weighBlk(row.content.replace(':SIZE:2.0', '')).ammo).toBe(0);
 });
 
 // internal_type -1 is MegaMek's T_STRUCTURE_UNKNOWN. A support vehicle's structure
@@ -112,7 +104,7 @@ it.each(['-1', '0'])(
       '<fuel>',
       `<internal_type>\n${type}\n</internal_type>\n\n<fuel>`,
     );
-    const unit = unitFor(content);
+    const unit = unitFromBlk(content);
     const weight = computeSupportVehicleWeight(
       unit,
       createSupportRegistryMass(unit.techBase),

@@ -95,6 +95,13 @@ const order = (
       (skill === undefined || o.title.toLowerCase().includes(skill)),
   );
 
+const criticalPatient = () =>
+  wounded({
+    status: CampaignPilotStatus.Critical,
+    wounds: 5,
+    recoveryTime: 35,
+  });
+
 describe('recoverPilotOverTime', () => {
   it('lowers the recovery counter by the elapsed days and keeps the wounds', () => {
     const out = recoverPilotOverTime(wounded(), 5);
@@ -112,11 +119,7 @@ describe('recoverPilotOverTime', () => {
   });
 
   it('heals Critical pilots the same way', () => {
-    const critical = wounded({
-      status: CampaignPilotStatus.Critical,
-      wounds: 5,
-      recoveryTime: 35,
-    });
+    const critical = criticalPatient();
     expect(recoverPilotOverTime(critical, 34)).toEqual({
       ...critical,
       recoveryTime: 1,
@@ -290,11 +293,7 @@ describe('soloPilotOrders: care', () => {
   });
 
   it('treats a Critical pilot', () => {
-    const critical = wounded({
-      status: CampaignPilotStatus.Critical,
-      wounds: 5,
-      recoveryTime: 35,
-    });
+    const critical = criticalPatient();
     const care = soloPilotOrders(critical, pilot, options)[0];
     expect(care).toMatchObject({ kind: 'care', days: 5, cost: 5000 });
     expect(care.pilot?.status).toBe(CampaignPilotStatus.Active);

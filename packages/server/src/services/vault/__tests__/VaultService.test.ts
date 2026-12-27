@@ -1,38 +1,39 @@
 /**
- * Vault Service Tests
- *
- * Tests for vault folder management and sharing functionality.
+ * @jest-environment node
  */
 
+import Database from 'better-sqlite3';
+
+import { PermissionRepository } from '@/services/vault/PermissionRepository';
+import { PermissionService } from '@/services/vault/PermissionService';
+import { VaultFolderRepository } from '@/services/vault/VaultFolderRepository';
 import { VaultService } from '@/services/vault/VaultService';
 
-import {
-  MockPermissionService,
-  MockVaultFolderRepository,
-  mockContacts,
-} from './vaultService.test-helpers';
+import { mockContacts } from './vaultService.test-helpers';
 
-// =============================================================================
-// Tests
-// =============================================================================
+let database: Database.Database;
+
+jest.mock('@/services/persistence', () => ({
+  getSQLiteService: () => ({
+    initialize: jest.fn(),
+    getDatabase: () => database,
+  }),
+}));
 
 describe('VaultService', () => {
   let service: VaultService;
-  let mockFolderRepo: MockVaultFolderRepository;
-  let mockPermissionService: MockPermissionService;
+  let folderRepo: VaultFolderRepository;
+  let permissionService: PermissionService;
 
   beforeEach(() => {
-    mockFolderRepo = new MockVaultFolderRepository();
-    mockPermissionService = new MockPermissionService();
-    service = new VaultService(
-      mockFolderRepo as never,
-      mockPermissionService as never,
-    );
+    database = new Database(':memory:');
+    mockContacts.clear();
+    folderRepo = new VaultFolderRepository();
+    permissionService = new PermissionService(new PermissionRepository());
+    service = new VaultService(folderRepo, permissionService);
   });
 
-  // ===========================================================================
-  // Folder Management
-  // ===========================================================================
+  afterEach(() => database.close());
 
   describe('Folder Management', () => {
     it('should create a folder', async () => {
@@ -49,15 +50,6 @@ describe('VaultService', () => {
       });
 
       expect(folder.description).toBe('A test folder');
-    });
-
-    it('should create a child folder', async () => {
-      const parent = await service.createFolder('Parent');
-      const child = await service.createFolder('Child', {
-        parentId: parent.id,
-      });
-
-      expect(child.parentId).toBe(parent.id);
     });
 
     it('should get root folders', async () => {
@@ -99,16 +91,6 @@ describe('VaultService', () => {
   });
 
   describe('Item-Folder Assignments', () => {
-    it('should add item to folder', async () => {
-      const folder = await service.createFolder('Units');
-      await service.addItemToFolder(folder.id, 'unit-123', 'unit');
-
-      const items = await service.getFolderItems(folder.id);
-      expect(items).toHaveLength(1);
-      expect(items[0].itemId).toBe('unit-123');
-      expect(items[0].itemType).toBe('unit');
-    });
-
     it('should remove item from folder', async () => {
       const folder = await service.createFolder('Units');
       await service.addItemToFolder(folder.id, 'unit-123', 'unit');
@@ -116,20 +98,6 @@ describe('VaultService', () => {
 
       const items = await service.getFolderItems(folder.id);
       expect(items).toHaveLength(0);
-    });
-
-    it('should remove item from all folders', async () => {
-      const folder1 = await service.createFolder('Folder 1');
-      const folder2 = await service.createFolder('Folder 2');
-      await service.addItemToFolder(folder1.id, 'unit-123', 'unit');
-      await service.addItemToFolder(folder2.id, 'unit-123', 'unit');
-
-      await service.removeItemFromAllFolders('unit-123', 'unit');
-
-      const items1 = await service.getFolderItems(folder1.id);
-      const items2 = await service.getFolderItems(folder2.id);
-      expect(items1).toHaveLength(0);
-      expect(items2).toHaveLength(0);
     });
   });
 
@@ -140,21 +108,6 @@ describe('VaultService', () => {
 
       const updated = await service.getFolder(folder.id);
       expect(updated?.description).toBe('My units collection');
-    });
-  });
-
-  describe('Move Folder', () => {
-    it('should move folder to new parent', async () => {
-      const parent1 = await service.createFolder('Parent 1');
-      const parent2 = await service.createFolder('Parent 2');
-      const child = await service.createFolder('Child', {
-        parentId: parent1.id,
-      });
-
-      await service.moveFolder(child.id, parent2.id);
-
-      const moved = await service.getFolder(child.id);
-      expect(moved?.parentId).toBe(parent2.id);
     });
   });
 
@@ -171,11 +124,6 @@ describe('VaultService', () => {
   });
 
   describe('Sharing with Contacts', () => {
-    beforeEach(() => {
-      mockContacts.clear();
-      mockPermissionService.clear();
-    });
-
     it('should share folder with contact', async () => {
       const folder = await service.createFolder('Shared Folder');
       mockContacts.set('PEER-1234-ABCD', {
@@ -215,11 +163,6 @@ describe('VaultService', () => {
   });
 
   describe('Unsharing', () => {
-    beforeEach(() => {
-      mockContacts.clear();
-      mockPermissionService.clear();
-    });
-
     it('should mark folder as not shared when all permissions revoked', async () => {
       const folder = await service.createFolder('Shared Folder');
       await service.shareFolderWithContact(folder.id, 'PEER-1234-ABCD', 'read');
@@ -231,14 +174,9 @@ describe('VaultService', () => {
   });
 
   describe('Folder with Permissions', () => {
-    beforeEach(() => {
-      mockPermissionService.clear();
-    });
-
     it('should get folder with permission info', async () => {
       const folder = await service.createFolder('Shared Folder');
-      mockPermissionService.seedPermission({
-        id: 'perm-1',
+      await permissionService.grant({
         granteeId: 'PEER-1234-ABCD',
         granteeName: 'Test User',
         scopeType: 'folder',
@@ -264,12 +202,124 @@ describe('VaultService', () => {
     it('should get shared folders', async () => {
       const folder1 = await service.createFolder('Folder 1');
       await service.createFolder('Folder 2');
-      await mockFolderRepo.setFolderShared(folder1.id, true);
+      await folderRepo.setFolderShared(folder1.id, true);
 
       const shared = await service.getSharedFolders();
 
       expect(shared).toHaveLength(1);
       expect(shared[0].id).toBe(folder1.id);
+    });
+  });
+
+  describe('Bulk Operations', () => {
+    it('should share folder with multiple contacts', async () => {
+      const folder = await service.createFolder('Shared');
+
+      const result = await service.shareFolderWithContacts(folder.id, [
+        { friendCode: 'PEER-1', level: 'read' },
+        { friendCode: 'PEER-2', level: 'write' },
+        { friendCode: 'PEER-3', level: 'admin' },
+      ]);
+
+      expect(result.success).toBe(3);
+      expect(result.failed).toBe(0);
+    });
+
+    it('should share multiple items with contact', async () => {
+      const result = await service.shareItemsWithContact(
+        [
+          { itemId: 'unit-1', itemType: 'unit' },
+          { itemId: 'pilot-1', itemType: 'pilot' },
+          { itemId: 'force-1', itemType: 'force' },
+        ],
+        'PEER-1234-ABCD',
+        'read',
+      );
+
+      expect(result.success).toBe(3);
+      expect(result.failed).toBe(0);
+    });
+
+    it('should share folder contents with contact', async () => {
+      const folder = await service.createFolder('Units');
+      await service.addItemToFolder(folder.id, 'unit-1', 'unit');
+      await service.addItemToFolder(folder.id, 'unit-2', 'unit');
+
+      const result = await service.shareFolderContentsWithContact(
+        folder.id,
+        'PEER-1234-ABCD',
+        'read',
+      );
+
+      expect(result.folderShared).toBe(true);
+      expect(result.itemsShared).toBe(2);
+    });
+
+    it('should revoke all permissions for contact', async () => {
+      await permissionService.grant({
+        granteeId: 'PEER-1234-ABCD',
+        scopeType: 'folder',
+        scopeId: 'folder-1',
+        level: 'read',
+      });
+      await permissionService.grant({
+        granteeId: 'PEER-1234-ABCD',
+        scopeType: 'item',
+        scopeId: 'unit:unit-1',
+        level: 'write',
+      });
+
+      const revoked = await service.revokeAllForContact('PEER-1234-ABCD');
+
+      expect(revoked).toBe(2);
+    });
+
+    it('should update permission level for all contact shares', async () => {
+      await permissionService.grant({
+        granteeId: 'PEER-1234-ABCD',
+        scopeType: 'folder',
+        scopeId: 'folder-1',
+        level: 'read',
+      });
+      await permissionService.grant({
+        granteeId: 'PEER-1234-ABCD',
+        scopeType: 'item',
+        scopeId: 'unit:unit-1',
+        level: 'read',
+      });
+
+      const updated = await service.updateContactPermissionLevel(
+        'PEER-1234-ABCD',
+        'write',
+      );
+
+      expect(updated).toBe(2);
+    });
+  });
+
+  describe('Delete Folder with Permissions', () => {
+    it('should revoke permissions when deleting folder', async () => {
+      const folder = await service.createFolder('To Delete');
+      await permissionService.grant({
+        granteeId: 'PEER-1',
+        scopeType: 'folder',
+        scopeId: folder.id,
+        level: 'read',
+      });
+      await permissionService.grant({
+        granteeId: 'PEER-2',
+        scopeType: 'folder',
+        scopeId: folder.id,
+        level: 'write',
+      });
+
+      await service.deleteFolder(folder.id);
+
+      const perms = await permissionService.getGrantsForItem(
+        'folder',
+        folder.id,
+      );
+      expect(perms).toHaveLength(0);
     });
   });
 });

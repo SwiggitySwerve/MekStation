@@ -18,26 +18,17 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
-import { IDBFactory } from 'fake-indexeddb';
-import { deserialize, serialize } from 'node:v8';
-import * as Y from 'yjs';
-
 import type { IAdaptedUnit } from '@/engine/types';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
-import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
-import {
-  createHostIntentRouter,
-  type HostIntentRouterResult,
-} from '@/lib/p2p/hostIntentRouter';
+import { createHostIntentRouter } from '@/lib/p2p/hostIntentRouter';
 import {
   buildDeclareMovementIntent,
   type IIntentTranslationAuthorityContext,
   translateIntentToEvents,
 } from '@/lib/p2p/intentTranslation';
-import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { createReplayStreamEnvelopes } from '@/lib/p2p/reconnectResponse';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
@@ -61,7 +52,6 @@ import {
   type IPSRTriggeredPayload,
 } from '@/types/gameplay';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
-import { roll2d6, type DiceRoller } from '@/utils/gameplay/diceTypes';
 import {
   createCriticalHitResolvedEvent,
   createUnitDestroyedEvent,
@@ -80,17 +70,17 @@ import {
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import { applyReplayStreamEvents } from '../gameSessionChannel';
 import {
-  applyReplayStreamEvents,
-  createGameSessionChannel,
-  GAME_SESSION_EVENTS_ARRAY,
-} from '../gameSessionChannel';
-import { p2pCommandAvailability } from '../p2pCommandGate';
-import { linkPeers } from './linkedDocs.test-helpers';
+  advanceToNextMovementPhase,
+  countingDiceRoller,
+  GUEST_PEER,
+  HOST_PEER,
+  openColdRecoveryPeers,
+  wireMovementPeers,
+} from './p2pRecovery.test-helpers';
 
 const FIXED_TIMESTAMP = '2026-12-12T00:00:00.000Z';
-const HOST_PEER = 'host-peer';
-const GUEST_PEER = 'guest-peer';
 const ROGUE_PEER = 'rogue-peer';
 
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
@@ -169,18 +159,6 @@ interface IUnitPlacementSetup {
   readonly destroyedGyro?: boolean;
 }
 
-function advanceToNextMovementPhase(session: IGameSession): IGameSession {
-  let next = session;
-  // Movement -> WeaponAttack -> PhysicalAttack -> Heat -> End -> Initiative -> Movement
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = rollInitiative(next, GameSide.Player, () => 6);
-  return advancePhase(next);
-}
-
 /**
  * Build a 100% event-sourced owned Movement-phase session with exact unit
  * placements, facings, prone/destroyed/gyro state, and fog-of-war config.
@@ -189,7 +167,6 @@ function movementSession(options?: {
   readonly units?: readonly IGameUnit[];
   readonly guestUnitOverrides?: Partial<IGameUnit>;
   readonly placements?: Readonly<Record<string, IUnitPlacementSetup>>;
-  readonly mapRadius?: number;
   readonly fogOfWar?: boolean;
   readonly completed?: boolean;
 }): IGameSession {
@@ -198,7 +175,7 @@ function movementSession(options?: {
     makeUnits({ guestUnitOverrides: options?.guestUnitOverrides });
   let session = createGameSession(
     {
-      mapRadius: options?.mapRadius ?? 14,
+      mapRadius: 14,
       turnLimit: 30,
       victoryConditions: ['destroy_all'],
       optionalRules: [],
@@ -308,28 +285,6 @@ function movementSession(options?: {
   }
 
   return session;
-}
-
-function countingDiceRoller(
-  die1: number,
-  die2: number,
-): {
-  readonly roller: DiceRoller;
-  readonly count: () => number;
-} {
-  let calls = 0;
-  return {
-    roller: () => {
-      calls += 1;
-      let first = true;
-      return roll2d6(() => {
-        if (!first) return die2;
-        first = false;
-        return die1;
-      });
-    },
-    count: () => calls,
-  };
 }
 
 describe('Phase 2 P2P fallback movement authority', () => {
@@ -1086,7 +1041,7 @@ describe('Phase 2 P2P fallback movement authority', () => {
         // 2. Host router WITHOUT applyMovement callback rejects explicitly (no silent drop).
         const rejections: Array<{ reason: string; detail?: string }> = [];
         const appended: IGameEvent[] = [];
-        const routerWithoutMoveCmd = createHostIntentRouter({
+        const routerOptions: Parameters<typeof createHostIntentRouter>[0] = {
           getSession: () => proneSession,
           getTranslationAuthority: () => ({
             grid: cleanGrid,
@@ -1101,7 +1056,8 @@ describe('Phase 2 P2P fallback movement authority', () => {
           advancePhase: () => undefined,
           broadcastRejection: (r) =>
             rejections.push({ reason: String(r.reason), detail: r.detail }),
-        });
+        };
+        const routerWithoutMoveCmd = createHostIntentRouter(routerOptions);
         const rejectedResult = routerWithoutMoveCmd.handleIntent(intent);
         expect(rejectedResult).toMatchObject({
           outcome: 'rejected',
@@ -1113,21 +1069,8 @@ describe('Phase 2 P2P fallback movement authority', () => {
         // 3. Host router WITH applyMovement callback routes cleanly to host command.
         const moveCommands: unknown[] = [];
         const routerWithMoveCmd = createHostIntentRouter({
-          getSession: () => proneSession,
-          getTranslationAuthority: () => ({
-            grid: cleanGrid,
-            movementByUnit: new Map([['guest-0', WALK4_RUN6_JUMP4]]),
-          }),
-          appendEvent: (event) => appended.push(event),
+          ...routerOptions,
           applyMovement: (cmd) => moveCommands.push(cmd),
-          concede: () => undefined,
-          stand: () => undefined,
-          goProne: () => undefined,
-          changeAltitude: () => undefined,
-          activateMovementEnhancement: () => undefined,
-          advancePhase: () => undefined,
-          broadcastRejection: (r) =>
-            rejections.push({ reason: String(r.reason), detail: r.detail }),
         });
         const appliedResult = routerWithMoveCmd.handleIntent(intent);
         expect(appliedResult).toEqual({
@@ -1150,8 +1093,8 @@ describe('Phase 2 P2P fallback movement authority', () => {
     });
   });
 
-  describe('explicit authority absence, assigned gameplay controls & deprecation posture', () => {
-    it('rejects explicitly when host grid or capability authority is missing, enforces side ownership and active status, and preserves P2P command gate + disabled mode posture', () => {
+  describe('explicit authority absence & assigned gameplay controls', () => {
+    it('rejects explicitly when host grid or capability authority is missing and enforces side ownership and active status', () => {
       const session = movementSession();
       const moveIntent = buildDeclareMovementIntent(GUEST_PEER, {
         unitId: 'guest-0',
@@ -1164,30 +1107,17 @@ describe('Phase 2 P2P fallback movement authority', () => {
       });
 
       // Missing authority entirely, missing grid, missing unit capability -> explicit rejection.
-      expect(translateIntentToEvents(moveIntent, session)).toEqual({
-        ok: false,
-        reason: 'unsupported-intent',
-        detail: 'Host movement authority is unavailable',
-      });
-      expect(
-        translateIntentToEvents(moveIntent, session, {
-          movementByUnit: new Map([['guest-0', WALK4_RUN6_JUMP4]]),
-        }),
-      ).toEqual({
-        ok: false,
-        reason: 'unsupported-intent',
-        detail: 'Host movement authority is unavailable',
-      });
-      expect(
-        translateIntentToEvents(moveIntent, session, {
-          grid: makeGrid(8),
-          movementByUnit: new Map(),
-        }),
-      ).toEqual({
-        ok: false,
-        reason: 'unsupported-intent',
-        detail: 'Host movement authority is unavailable',
-      });
+      for (const missing of [
+        undefined,
+        { movementByUnit: new Map([['guest-0', WALK4_RUN6_JUMP4]]) },
+        { grid: makeGrid(8), movementByUnit: new Map() },
+      ]) {
+        expect(translateIntentToEvents(moveIntent, session, missing)).toEqual({
+          ok: false,
+          reason: 'unsupported-intent',
+          detail: 'Host movement authority is unavailable',
+        });
+      }
 
       // Assigned gameplay controls: rogue peer & host peer trying to command guest unit rejected.
       const authority: IIntentTranslationAuthorityContext = {
@@ -1233,45 +1163,13 @@ describe('Phase 2 P2P fallback movement authority', () => {
         ok: false,
         reason: 'unsupported-intent',
       });
-
-      // P2P command gate & deprecation posture remain intact.
-      expect(modeAvailability.p2p.status).toBe('disabled');
-      expect(p2pCommandAvailability('live')).toEqual({ available: true });
-      expect(p2pCommandAvailability('hostPending').available).toBe(false);
-      expect(p2pCommandAvailability('guestPending').available).toBe(false);
-      expect(p2pCommandAvailability('aborted').available).toBe(false);
     });
   });
 
   describe('end-to-end InteractiveSession prone movement sync & cold recovery', () => {
     it('routes guest prone Walk through InteractiveSession.applyMovement with exact seeded dice count, live mirror convergence, replay stream convergence, and IndexedDB cold recovery without host stamps', async () => {
-      const originalClone = Object.getOwnPropertyDescriptor(
-        globalThis,
-        'structuredClone',
-      );
-      if (!originalClone) {
-        Object.defineProperty(globalThis, 'structuredClone', {
-          configurable: true,
-          value: <T>(value: T): T => deserialize(serialize(value)) as T,
-        });
-      }
-      matchLogStorage.close();
-      const indexedDB = new IDBFactory();
-      Object.defineProperty(globalThis, 'indexedDB', {
-        configurable: true,
-        value: indexedDB,
-      });
-      const hostLog = new MatchLogStorage({
-        dbName: 'p2p-move-host-recovery',
-        indexedDB,
-      });
-      const guestLog = new MatchLogStorage({
-        dbName: 'p2p-move-guest-recovery',
-        indexedDB,
-      });
-      const hostDoc = new Y.Doc();
-      const guestDoc = new Y.Doc();
-      linkPeers(hostDoc, guestDoc);
+      const pair = openColdRecoveryPeers('p2p-move');
+      const { hostLog, guestLog } = pair;
 
       const matchId = 'p2p-prone-move-recovery';
       const units = makeUnits();
@@ -1348,69 +1246,13 @@ describe('Phase 2 P2P fallback movement authority', () => {
         suppressOutcomePublication: true,
       });
 
-      const hostChannel = createGameSessionChannel({
-        localPeerId: HOST_PEER,
-        eventArray: hostDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-        matchId,
-        matchLog: hostLog,
-      });
-      const guestChannel = createGameSessionChannel({
-        localPeerId: GUEST_PEER,
-        eventArray: guestDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-        matchId,
-        matchLog: guestLog,
-      });
-
-      let guestMirror = createGameSession(config, units, sessionOptions);
-      const unsubscribeGuest = guestChannel.onPeerEvent((event) => {
-        if (event.sequence === 0) return;
-        guestMirror = appendEvent(guestMirror, event);
-      });
-
-      const outcomes: HostIntentRouterResult[] = [];
-      const broadcastNew = (command: () => void): void => {
-        const head = source.getSession().events.length;
-        command();
-        for (const event of source.getSession().events.slice(head)) {
-          hostChannel.broadcastEvent(event);
-        }
-      };
-
-      const router = createHostIntentRouter({
-        getSession: () => source.getSession(),
-        getTranslationAuthority: () => {
-          const cap = source.getMovementCapability('guest-0');
-          return {
-            grid: source.getGrid(),
-            movementByUnit: cap ? new Map([['guest-0', cap]]) : new Map(),
-          };
-        },
-        appendEvent: (event) => broadcastNew(() => source.appendEvent(event)),
-        applyMovement: (cmd) =>
-          broadcastNew(() =>
-            source.applyMovement(
-              cmd.unitId,
-              cmd.to,
-              cmd.facing,
-              cmd.movementType,
-              cmd.path,
-            ),
-          ),
-        advancePhase: () => broadcastNew(() => source.advancePhase()),
-        stand: (unitId) => broadcastNew(() => source.attemptStandUp(unitId)),
-        goProne: (unitId) => broadcastNew(() => source.goProne(unitId)),
-        changeAltitude: () => undefined,
-        activateMovementEnhancement: (unitId, enhancement) =>
-          broadcastNew(() =>
-            source.activateMovementEnhancement(unitId, enhancement),
-          ),
-        concede: (side) => broadcastNew(() => source.concede(side)),
-        broadcastRejection: (rejection) =>
-          hostChannel.broadcastRejection(rejection),
-      });
-      const unsubscribeIntent = hostChannel.onPeerIntent((intent) => {
-        outcomes.push(router.handleIntent(intent));
-      });
+      const { hostChannel, guestChannel, outcomes, mirror, close } =
+        wireMovementPeers(
+          pair,
+          matchId,
+          source,
+          createGameSession(config, units, sessionOptions),
+        );
 
       try {
         for (const event of source.getSession().events) {
@@ -1447,10 +1289,10 @@ describe('Phase 2 P2P fallback movement authority', () => {
         );
 
         // Live guest mirror matches host byte-identically.
-        expect(JSON.stringify(guestMirror.currentState)).toBe(
+        expect(JSON.stringify(mirror().currentState)).toBe(
           JSON.stringify(source.getState()),
         );
-        expect(guestMirror.events.slice(1)).toEqual(
+        expect(mirror().events.slice(1)).toEqual(
           source.getSession().events.slice(1),
         );
 
@@ -1490,21 +1332,7 @@ describe('Phase 2 P2P fallback movement authority', () => {
           expect(recovery.session.currentState).toEqual(source.getState());
         }
       } finally {
-        unsubscribeIntent();
-        unsubscribeGuest();
-        hostDoc.destroy();
-        guestDoc.destroy();
-        await Promise.all([
-          hostLog.flushPendingWrites(),
-          guestLog.flushPendingWrites(),
-          matchLogStorage.flushPendingWrites(),
-        ]);
-        hostLog.close();
-        guestLog.close();
-        matchLogStorage.close();
-        if (!originalClone) {
-          Reflect.deleteProperty(globalThis, 'structuredClone');
-        }
+        await close();
       }
     });
   });

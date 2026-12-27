@@ -7,23 +7,19 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { skipPauses } from '@/__tests__/integration/storeApi.test-helpers';
-import { getPilotRepository } from '@/services/pilots';
 import {
   drain,
   serverPilot,
   vaultPilot,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
-import {
-  buildBattleWorld,
-  resetDayWorld,
-} from '@/stores/campaign/__tests__/campaignDayWorld.test-helpers';
+import { resetDayWorld } from '@/stores/campaign/__tests__/campaignDayWorld.test-helpers';
 import { trainCommandSkill } from '@/stores/campaign/campaignPersonnelActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { CommandSkills } from '../CommandSkills';
+import { addXpAndReload, openWorld } from './openPilotWorld.test-helpers';
 
 beforeEach(resetDayWorld);
 afterEach(() => {
@@ -41,16 +37,6 @@ const level = () => screen.getByTestId('leadership-level');
 const leadershipButton = () =>
   screen.queryByRole('button', { name: /Leadership/ });
 
-async function openWorld() {
-  const world = await buildBattleWorld('single');
-  await act(async () => {
-    const loading = usePilotStore.getState().loadPilots();
-    await drain(world.held);
-    await loading;
-  });
-  return world;
-}
-
 /** A technician with `xp` to spend and no pilot record. */
 function addTechnician(xp: number): string {
   const [first] = useCampaignRosterStore.getState().pilots;
@@ -66,13 +52,8 @@ function addTechnician(xp: number): string {
 }
 
 it('spends a pilot record’s experience for the next level', async () => {
-  const world = await openWorld();
-  getPilotRepository().addXp(world.pilotId, 100);
-  await act(async () => {
-    const loading = usePilotStore.getState().loadPilots();
-    await drain(world.held);
-    await loading;
-  });
+  const world = await openWorld(0);
+  await addXpAndReload(world, 100);
   const before = serverPilot(world.pilotId)!.career!.xp;
   render(<CommandSkills pilotId={world.pilotId} />);
   expect(level()).toHaveTextContent('0');
@@ -94,13 +75,8 @@ it('spends a pilot record’s experience for the next level', async () => {
 
 it('gives the level when the record was charged but the answer was lost', async () => {
   skipPauses();
-  const world = await openWorld();
-  getPilotRepository().addXp(world.pilotId, 100);
-  await act(async () => {
-    const loading = usePilotStore.getState().loadPilots();
-    await drain(world.held);
-    await loading;
-  });
+  const world = await openWorld(0);
+  await addXpAndReload(world, 100);
   const before = serverPilot(world.pilotId)!.career!.xp;
   const fetchMock = jest.mocked(global.fetch);
   const send = fetchMock.getMockImplementation()!;
@@ -128,7 +104,7 @@ it('gives the level when the record was charged but the answer was lost', async 
 });
 
 it('changes nothing when the record has too little experience', async () => {
-  const world = await openWorld();
+  const world = await openWorld(0);
   const before = serverPilot(world.pilotId)!.career!.xp;
   expect(before).toBeLessThan(30);
 
@@ -145,7 +121,7 @@ it('changes nothing when the record has too little experience', async () => {
 });
 
 it('spends roster experience for staff, at the campaign’s XP price', async () => {
-  const world = await openWorld();
+  const world = await openWorld(0);
   const { campaign } = world.store.getState();
   world.store.getState().updateCampaign({
     options: { ...campaign!.options, xpCostMultiplier: 0.5 },
@@ -166,13 +142,8 @@ it.each([
 ] as const)(
   'raises %s apart from Leadership, by its own record request',
   async (skill, name) => {
-    const world = await openWorld();
-    getPilotRepository().addXp(world.pilotId, 100);
-    await act(async () => {
-      const loading = usePilotStore.getState().loadPilots();
-      await drain(world.held);
-      await loading;
-    });
+    const world = await openWorld(0);
+    await addXpAndReload(world, 100);
     const before = serverPilot(world.pilotId)!.career!.xp;
     render(<CommandSkills pilotId={world.pilotId} />);
 
@@ -188,7 +159,7 @@ it.each([
 );
 
 it('stops at level 10', async () => {
-  await openWorld();
+  await openWorld(0);
   const id = addTechnician(500);
   useCampaignRosterStore
     .getState()
@@ -200,7 +171,7 @@ it('stops at level 10', async () => {
 });
 
 it('shows a co-op guest the level and no way to raise it', async () => {
-  const world = await openWorld();
+  const world = await openWorld(0);
   const id = addTechnician(100);
   world.store.getState().updateCampaign({
     coopSession: createGuestCoopSession('match', 'ABCDEF'),

@@ -21,15 +21,12 @@ import {
   COMBAT_RANGED_BASELINE_SCHEMA_PACK,
   COMBAT_RANGED_EVENT_TYPES,
 } from '../CombatRangedBaselineSchemaPack';
+import { ReplaySchemaRegistry } from '../ReplaySchemaRegistry';
 import {
-  ReplaySchemaRegistry,
-  UnsupportedReplayHistoryError,
-} from '../ReplaySchemaRegistry';
-
-type MutablePayload = Record<string, unknown>;
-
-const clone = (value: unknown): MutablePayload =>
-  JSON.parse(JSON.stringify(value)) as MutablePayload;
+  clone,
+  upcastCode,
+  type MutablePayload,
+} from './replayPackUpcast.test-support';
 
 /**
  * Per-variant mutation matrix: one missing required field, one extra
@@ -175,14 +172,9 @@ describe('combat ranged/indirect baseline schema pack', () => {
     for (const mutate of redactedMutations) {
       const payload = clone(REDACTED_ATTACK_RESOLVED_PAYLOAD);
       mutate(payload);
-      let code: string | null = null;
-      try {
-        registry.upcast('attack_resolved', 1, payload);
-      } catch (error) {
-        if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-        else throw error;
-      }
-      expect(code).toBe('invalid-payload');
+      expect(upcastCode(registry, 'attack_resolved', payload)).toBe(
+        'invalid-payload',
+      );
     }
   });
 
@@ -194,14 +186,9 @@ describe('combat ranged/indirect baseline schema pack', () => {
       for (const mutate of mutations) {
         const payload = clone(VALID_COMBAT_RANGED_EVENT_PAYLOADS[eventType]);
         mutate(payload);
-        let code: string | null = null;
-        try {
-          registry.upcast(eventType, 1, payload);
-        } catch (error) {
-          if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-          else throw error;
-        }
-        expect(code).toBe('invalid-payload');
+        expect(upcastCode(registry, eventType, payload)).toBe(
+          'invalid-payload',
+        );
       }
     },
   );

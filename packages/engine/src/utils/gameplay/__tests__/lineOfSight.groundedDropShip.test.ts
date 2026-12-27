@@ -25,15 +25,14 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  TerrainType,
-} from '@/types/gameplay';
+import { Facing, GameSide, TerrainType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { coordToKey, hexAdd, hexNeighbors } from '@/utils/gameplay/hexMath';
+import {
+  coordToKey,
+  hexAdd,
+  hexesInRange,
+  hexNeighbors,
+} from '@/utils/gameplay/hexMath';
 import {
   calculateLOS,
   type ILOSCalculationOptions,
@@ -43,6 +42,8 @@ import {
   resolveOccupiedLineOfSightContext,
 } from '@/utils/gameplay/lineOfSight.occupied';
 import { groundedDropShipFootprint } from '@/utils/gameplay/unitFootprint';
+
+import { makeUnit } from './lineOfSight.fixtures.test-helpers';
 
 function hex(
   q: number,
@@ -59,12 +60,8 @@ function radiusGrid(
   overrides: readonly IHex[] = [],
 ): IHexGrid {
   const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q += 1) {
-    for (let r = -radius; r <= radius; r += 1) {
-      if (Math.abs(q + r) > radius) continue;
-      const coord = hexAdd({ q, r }, offset);
-      hexes.set(coordToKey(coord), hex(coord.q, coord.r));
-    }
+  for (const coord of hexesInRange(offset, radius)) {
+    hexes.set(coordToKey(coord), hex(coord.q, coord.r));
   }
   for (const override of overrides) {
     const coord = hexAdd(override.coord, offset);
@@ -73,34 +70,11 @@ function radiusGrid(
   return { config: { radius }, hexes };
 }
 
-function unit(
-  id: string,
-  position: IHexCoordinate,
-  overrides: Partial<IUnitGameState> = {},
-): IUnitGameState {
-  return {
-    id,
-    side: GameSide.Opponent,
-    position,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    ...overrides,
-  };
-}
-
 function dropShip(id: string, position: IHexCoordinate): IUnitGameState {
-  return unit(id, position, { unitType: UnitType.DROPSHIP });
+  return makeUnit(id, GameSide.Opponent, position, {
+    facing: Facing.North,
+    unitType: UnitType.DROPSHIP,
+  });
 }
 
 function building(height: number, extra: Record<string, unknown> = {}) {
@@ -272,10 +246,7 @@ describe('seven-hex occupied LOS with endpoint exclusion', () => {
 
 describe('structure precedence in one intervening hex', () => {
   // Attacker on level 9 (height 10), ship hex level 0, target on level 9.
-  function legacyShipLos(
-    terrain: string,
-    options: ILOSCalculationOptions = TW,
-  ) {
+  function legacyShipLos(terrain: string) {
     const grid: IHexGrid = {
       config: { radius: 3 },
       hexes: new Map([
@@ -291,7 +262,7 @@ describe('structure precedence in one intervening hex', () => {
       undefined,
       undefined,
       {
-        ...options,
+        ...TW,
         occupants: { ds: { id: 'ds', unitType: 'DropShip', grounded: true } },
       },
     );
@@ -406,17 +377,22 @@ describe('TacOps LOS1 slope for buildings and grounded DropShips', () => {
 });
 
 describe('cover is never fabricated at distance or on blocked paths', () => {
-  it('a structure level with the target but not adjacent to it gives no cover', () => {
+  /** A level-10 building at q=1 on a four-hex line; only q=2's level varies. */
+  function losPastBuilding(laterElevation: number) {
     const grid: IHexGrid = {
       config: { radius: 4 },
       hexes: new Map([
         ['0,0', hex(0, 0, 9)],
         ['1,0', hex(1, 0, 0, building(10))],
-        ['2,0', hex(2, 0, 0)],
+        ['2,0', hex(2, 0, laterElevation)],
         ['3,0', hex(3, 0, 9)],
       ]),
     };
-    const los = calculateLOS({ q: 0, r: 0 }, { q: 3, r: 0 }, grid, 10, 10, TW);
+    return calculateLOS({ q: 0, r: 0 }, { q: 3, r: 0 }, grid, 10, 10, TW);
+  }
+
+  it('a structure level with the target but not adjacent to it gives no cover', () => {
+    const los = losPastBuilding(0);
     expect(los.hasLOS).toBe(true);
     expect(los.targetPartialCover).toBeUndefined();
     expect(
@@ -425,24 +401,16 @@ describe('cover is never fabricated at distance or on blocked paths', () => {
   });
 
   it('drops attacker-side providers when a later hex blocks', () => {
-    const grid: IHexGrid = {
-      config: { radius: 4 },
-      hexes: new Map([
-        ['0,0', hex(0, 0, 9)],
-        ['1,0', hex(1, 0, 0, building(10))],
-        ['2,0', hex(2, 0, 30)],
-        ['3,0', hex(3, 0, 9)],
-      ]),
-    };
-    const los = calculateLOS({ q: 0, r: 0 }, { q: 3, r: 0 }, grid, 10, 10, TW);
+    const los = losPastBuilding(30);
     expect(los.hasLOS).toBe(false);
     expect(los.blockingElevation).toBe(30);
     expect(los.damageableCoverProviders).toEqual([]);
     expect(los.attackerPartialCover).toBeUndefined();
   });
 
-  it('flags a pure hill level with the target as target cover', () => {
-    const grid: IHexGrid = {
+  /** A bare level-10 hill between two level-9 hexes. */
+  function bareHillGrid(): IHexGrid {
+    return {
       config: { radius: 3 },
       hexes: new Map([
         ['0,0', hex(0, 0, 9)],
@@ -450,6 +418,10 @@ describe('cover is never fabricated at distance or on blocked paths', () => {
         ['2,0', hex(2, 0, 9)],
       ]),
     };
+  }
+
+  it('flags a pure hill level with the target as target cover', () => {
+    const grid = bareHillGrid();
     const los = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid, 10, 10, TW);
     expect(los.hasLOS).toBe(true);
     expect(los.targetPartialCover).toBe(true);
@@ -457,14 +429,7 @@ describe('cover is never fabricated at distance or on blocked paths', () => {
   });
 
   it('does not flag cover for endpoints that cannot take partial cover', () => {
-    const grid: IHexGrid = {
-      config: { radius: 3 },
-      hexes: new Map([
-        ['0,0', hex(0, 0, 9)],
-        ['1,0', hex(1, 0, 10)],
-        ['2,0', hex(2, 0, 9)],
-      ]),
-    };
+    const grid = bareHillGrid();
     const los = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid, 10, 10, {
       ...TW,
       attackerCanTakePartialCover: false,
@@ -485,10 +450,9 @@ describe('divided LOS keeps the defender-favourable side', () => {
   function divided(
     sides: Readonly<Record<string, IHex>>,
     options: ILOSCalculationOptions = TW,
-    attackerElevation = 9,
   ) {
     const hexes = new Map<string, IHex>([
-      ['0,0', hex(0, 0, attackerElevation)],
+      ['0,0', hex(0, 0, 9)],
       ['1,1', hex(1, 1, 9)],
       [ccw, hex(1, 0, 0)],
       [cw, hex(0, 1, 0)],

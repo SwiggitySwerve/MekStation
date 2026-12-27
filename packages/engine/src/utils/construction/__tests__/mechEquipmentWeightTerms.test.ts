@@ -27,53 +27,23 @@ import {
 
 describe('mechEquipmentWeightTerms', () => {
   describe('classifyMechMountedEquipmentTerm', () => {
-    it('classifies fire weapons as weapon and physical weapons as miscEquipment', () => {
-      expect(
-        classifyMechMountedEquipmentTerm(
-          makeMount({
-            equipmentId: 'medium-laser',
-            category: EquipmentCategory.ENERGY_WEAPON,
-            weight: 1,
-          }),
-        ),
-      ).toBe('weapon');
-      expect(
-        classifyMechMountedEquipmentTerm(
-          makeMount({
-            equipmentId: 'ac-10',
-            category: EquipmentCategory.BALLISTIC_WEAPON,
-            weight: 12,
-          }),
-        ),
-      ).toBe('weapon');
-      expect(
-        classifyMechMountedEquipmentTerm(
-          makeMount({
-            equipmentId: 'srm-6',
-            category: EquipmentCategory.MISSILE_WEAPON,
-            weight: 3,
-          }),
-        ),
-      ).toBe('weapon');
-      expect(
-        classifyMechMountedEquipmentTerm(
-          makeMount({
-            equipmentId: 'hatchet',
-            category: EquipmentCategory.PHYSICAL_WEAPON,
-            weight: 3,
-          }),
-        ),
-      ).toBe('miscEquipment');
-      expect(
-        classifyMechMountedEquipmentTerm(
-          makeMount({
-            equipmentId: 'sword',
-            category: EquipmentCategory.PHYSICAL_WEAPON,
-            weight: 2.5,
-          }),
-        ),
-      ).toBe('miscEquipment');
-    });
+    it.each([
+      ['medium-laser', EquipmentCategory.ENERGY_WEAPON, 1, 'weapon'],
+      ['ac-10', EquipmentCategory.BALLISTIC_WEAPON, 12, 'weapon'],
+      ['srm-6', EquipmentCategory.MISSILE_WEAPON, 3, 'weapon'],
+      ['hatchet', EquipmentCategory.PHYSICAL_WEAPON, 3, 'miscEquipment'],
+      ['sword', EquipmentCategory.PHYSICAL_WEAPON, 2.5, 'miscEquipment'],
+    ] as const)(
+      'classifies fire weapons as weapon and physical weapons as miscEquipment: %s (%s, %s t) is %s',
+      (equipmentId, category, weight, term) => {
+        const mount = makeMount({
+          equipmentId,
+          category,
+          weight,
+        });
+        expect(classifyMechMountedEquipmentTerm(mount)).toBe(term);
+      },
+    );
 
     it('respects mounted identity for Java WeaponType items categorized as Electronics or Misc Equipment', () => {
       for (const id of [
@@ -147,35 +117,21 @@ describe('mechEquipmentWeightTerms', () => {
       ).toBe('weapon');
     });
 
-    it('classifies ammunition and Coolant Pod (AmmoType.java:15410-15423) as ammo', () => {
-      expect(
-        classifyMechMountedEquipmentTerm(
-          makeMount({
-            equipmentId: 'ammo-srm-6',
-            category: EquipmentCategory.AMMUNITION,
-            weight: 1,
-          }),
-        ),
-      ).toBe('ammo');
-      expect(
-        classifyMechMountedEquipmentTerm(
-          makeMount({
-            equipmentId: 'coolant-pod',
-            category: EquipmentCategory.MISC_EQUIPMENT,
-            weight: 1,
-          }),
-        ),
-      ).toBe('ammo');
-      expect(
-        classifyMechMountedEquipmentTerm(
-          makeMount({
-            equipmentId: 'coolant-pod-registry',
-            category: EquipmentCategory.AMMUNITION,
-            weight: 1,
-          }),
-        ),
-      ).toBe('ammo');
-    });
+    it.each([
+      ['ammo-srm-6', EquipmentCategory.AMMUNITION, 1, 'ammo'],
+      ['coolant-pod', EquipmentCategory.MISC_EQUIPMENT, 1, 'ammo'],
+      ['coolant-pod-registry', EquipmentCategory.AMMUNITION, 1, 'ammo'],
+    ] as const)(
+      'classifies ammunition and Coolant Pod (AmmoType.java:15410-15423) as ammo: %s (%s, %s t) is %s',
+      (equipmentId, category, weight, term) => {
+        const mount = makeMount({
+          equipmentId,
+          category,
+          weight,
+        });
+        expect(classifyMechMountedEquipmentTerm(mount)).toBe(term);
+      },
+    );
 
     it('excludes component-weight-managed sinks, jumps, structure and armor slots from payload', () => {
       for (const id of [
@@ -202,41 +158,28 @@ describe('mechEquipmentWeightTerms', () => {
       }
     });
 
-    it('retains unallocated equipment (nocrit / unassigned location) in its Java term', () => {
-      expect(
-        classifyMechMountedEquipmentTerm(
-          makeMount({
-            equipmentId: 'smartroboticcontrolsystem',
-            category: EquipmentCategory.MISC_EQUIPMENT,
-            weight: 1.5,
-            location: undefined,
-            slots: undefined,
-          }),
-        ),
-      ).toBe('miscEquipment');
-      expect(
-        classifyMechMountedEquipmentTerm(
-          makeMount({
-            equipmentId: 'medium-laser',
-            category: EquipmentCategory.ENERGY_WEAPON,
-            weight: 1,
-            location: undefined,
-            slots: undefined,
-          }),
-        ),
-      ).toBe('weapon');
-      expect(
-        classifyMechMountedEquipmentTerm(
-          makeMount({
-            equipmentId: 'ammo-ac-10',
-            category: EquipmentCategory.AMMUNITION,
-            weight: 1,
-            location: undefined,
-            slots: undefined,
-          }),
-        ),
-      ).toBe('ammo');
-    });
+    it.each([
+      [
+        'smartroboticcontrolsystem',
+        EquipmentCategory.MISC_EQUIPMENT,
+        1.5,
+        'miscEquipment',
+      ],
+      ['medium-laser', EquipmentCategory.ENERGY_WEAPON, 1, 'weapon'],
+      ['ammo-ac-10', EquipmentCategory.AMMUNITION, 1, 'ammo'],
+    ] as const)(
+      'retains unallocated equipment (nocrit / unassigned location) in its Java term: %s (%s, %s t) is %s',
+      (equipmentId, category, weight, term) => {
+        const mount = makeMount({
+          equipmentId,
+          category,
+          weight,
+          location: undefined,
+          slots: undefined,
+        });
+        expect(classifyMechMountedEquipmentTerm(mount)).toBe(term);
+      },
+    );
   });
 
   describe('installed mass from live editor selections', () => {

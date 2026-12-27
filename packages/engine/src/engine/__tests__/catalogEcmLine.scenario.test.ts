@@ -5,23 +5,9 @@
  * (CoreRulesEquipment.java:125-131). Narc asks about the target's hex alone
  * (MissileWeaponHandler.java:224-226).
  */
-import type {
-  IAttackResolvedPayload,
-  IGameEvent,
-  IGameState,
-  IHexCoordinate,
-} from '@/types/gameplay';
+import type { IGameState, IHexCoordinate } from '@/types/gameplay';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core';
-import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
-import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  MovementType,
-} from '@/types/gameplay';
+import { Facing, GamePhase, MovementType } from '@/types/gameplay';
 import { hydrateC3NetworkStateFromGameState } from '@/utils/gameplay/c3Network/stateHydration';
 import {
   type IECMSuite,
@@ -32,10 +18,9 @@ import {
   missileHitModifier,
   missileShotContext,
 } from '@/utils/gameplay/missileGuidance';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
-import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { damageOf, scriptedShot } from './catalogSupport.test-helpers';
 
 /** An LRM 20 with Artemis IV. */
 const ARTEMIS = 'battlemechs/3-succession-wars/advanced/Charger CGR-3K';
@@ -222,14 +207,6 @@ function jamTheMiddle(battle: ICatalogBattle): void {
   battle.nextWeaponPhase();
 }
 
-const damageOf = (events: readonly IGameEvent[]) =>
-  events
-    .filter((e) => e.type === GameEventType.AttackResolved)
-    .reduce(
-      (sum, e) => sum + ((e.payload as IAttackResolvedPayload).damage ?? 0),
-      0,
-    );
-
 /** A hit whose cluster dice come to 7. */
 const HIT = [6, 6, 3, 4];
 
@@ -255,37 +232,10 @@ describe('the resolved shot', () => {
     const simulated = (rules: string[]): number => {
       const battle = catalogBattle(STREAKS, 8, undefined, rules, { foe: FOX });
       jamTheMiddle(battle);
-      const { session, attacker } = battle;
-      const live = session.getSession();
-      const events: IGameEvent[] = [];
-      const launcher = attacker.weapons.find((w) =>
+      const launcher = battle.attacker.weapons.find((w) =>
         w.id.includes('streak-srm-6'),
       )!;
-      const shooter = new BotPlayer(new SeededRandom(1));
-      shooter.playAttackPhase = () => ({
-        type: GameEventType.AttackDeclared,
-        payload: {
-          attackerId: 'attacker',
-          targetId: 'target',
-          weapons: [launcher.id],
-        },
-      });
-      const dice = [...HIT];
-      runWeaponAttackForUnit({
-        unitId: 'attacker',
-        events,
-        gameId: live.id,
-        grid: createRecoveredGridFromSession(live),
-        currentState: live.currentState,
-        botPlayer: shooter,
-        allAIUnits: [
-          toAIUnitState(live.currentState.units.attacker, attacker.weapons, 4),
-        ],
-        d6Roller: () => dice.shift() ?? 3,
-        weaponsByUnit: new Map([['attacker', attacker.weapons]]),
-        getOrSeedManifest: createWeaponAttackManifestResolver(new Map()),
-      });
-      return damageOf(events);
+      return damageOf(scriptedShot(battle, launcher.id, HIT).events);
     };
     expect(simulated([])).toBe(8);
     expect(simulated(RULE_ON)).toBe(12);

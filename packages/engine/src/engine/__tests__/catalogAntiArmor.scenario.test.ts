@@ -21,6 +21,7 @@ import {
   catalogBattle,
   catalogUnitFiles,
   readCatalogUnit,
+  reloaded,
   type CatalogUnitFile,
   type ICatalogBattle,
 } from './catalogBattle';
@@ -28,18 +29,8 @@ import {
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
 /** The Atlas with its SRM rounds swapped, as a saved design names them. */
-function withRounds(name: string): CatalogUnitFile {
-  const unit = readCatalogUnit(ATLAS);
-  return {
-    ...unit,
-    criticalSlots: Object.fromEntries(
-      Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
-        location,
-        slots.map((slot) => (slot === 'IS Ammo SRM-6' ? name : slot)),
-      ]),
-    ),
-  } as CatalogUnitFile;
-}
+const withRounds = (name: string): CatalogUnitFile =>
+  reloaded(ATLAS, /^IS Ammo SRM-6$/, name);
 
 const ACID = 'SRM 6 Acid Ammo';
 

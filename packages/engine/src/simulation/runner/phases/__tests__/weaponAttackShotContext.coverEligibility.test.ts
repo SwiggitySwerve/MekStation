@@ -10,133 +10,22 @@
  * - `megamek/src/megamek/common/actions/compute/ComputeTerrainMods.java:242-246,287-291`
  */
 
-import type { IAdaptedUnit } from '@/engine/types';
-import type {
-  IAttackDeclaredPayload,
-  IGameUnit,
-  IHex,
-  IHexGrid,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { IHex, IHexGrid, IUnitGameState } from '@/types/gameplay';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  MovementType,
-  TerrainType,
-} from '@/types/gameplay';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { Facing, GameEventType, GameSide, TerrainType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  createMovementDeclaredEvent,
-  createMovementLockedEvent,
-  createPilotHitEvent,
-} from '@/utils/gameplay/gameEvents';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
-import type { IWeapon } from '../../../ai/types';
-
-import { createMinimalUnitState } from '../../SimulationRunnerSupport';
 import { buildWeaponAttackShotContext } from '../weaponAttackShotContext';
-
-const MEDIUM_LASER: IWeapon = {
-  id: 'ml-1',
-  name: 'Medium Laser',
-  damage: 5,
-  heat: 3,
-  minRange: 0,
-  shortRange: 3,
-  mediumRange: 6,
-  longRange: 9,
-  ammoPerTon: 0,
-  destroyed: false,
-  location: 'right_torso',
-};
-
-function makeAdaptedMech(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-  facing: Facing,
-  unitType: UnitType = UnitType.BATTLEMECH,
-): IAdaptedUnit {
-  return {
-    ...createMinimalUnitState(id, side, position),
-    facing,
-    secondaryFacing: facing,
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-    heatSinks: 10,
-    tonnage: 50,
-    weapons: [MEDIUM_LASER],
-    armor: {
-      center_torso: 20,
-      right_torso: 15,
-      left_torso: 15,
-      head: 9,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    structure: {
-      center_torso: 16,
-      right_torso: 12,
-      left_torso: 12,
-      head: 3,
-      left_leg: 12,
-      right_leg: 12,
-    },
-    unitType,
-  };
-}
-
-function makeAdaptedHovercraft(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-  facing: Facing,
-): IAdaptedUnit {
-  const vehicleArmor: Record<string, number> = {
-    [VehicleLocation.FRONT]: 30,
-    [VehicleLocation.LEFT]: 20,
-    [VehicleLocation.RIGHT]: 20,
-    [VehicleLocation.REAR]: 15,
-    [VehicleLocation.TURRET]: 25,
-  };
-  const vehicleStructure: Record<string, number> = {
-    [VehicleLocation.FRONT]: 6,
-    [VehicleLocation.LEFT]: 6,
-    [VehicleLocation.RIGHT]: 6,
-    [VehicleLocation.REAR]: 6,
-    [VehicleLocation.TURRET]: 6,
-  };
-  return {
-    ...createMinimalUnitState(id, side, position),
-    facing,
-    secondaryFacing: facing,
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-    heatSinks: 0,
-    tonnage: 60,
-    weapons: [MEDIUM_LASER],
-    armor: { front: 30, left: 20, right: 20, rear: 15, turret: 25 },
-    structure: { front: 6, left: 6, right: 6, rear: 6, turret: 6 },
-    unitType: UnitType.VEHICLE,
-    vehicleInit: {
-      motionType: GroundMotionType.HOVER,
-      originalCruiseMP: 4,
-      armor: vehicleArmor,
-      structure: vehicleStructure,
-    },
-  };
-}
+import {
+  declaredAttackPayload,
+  makeAdaptedHovercraft,
+  makeAdaptedMech,
+  MEDIUM_LASER,
+  sessionOf,
+} from './weaponAttackSession.test-helpers';
 
 function makeCoverGrid(
   midOverrides: Partial<Pick<IHex, 'elevation' | 'terrain'>>,
@@ -157,140 +46,6 @@ function makeCoverGrid(
     terrain: targetTerrain,
   });
   return grid;
-}
-
-function buildWeaponPhaseSession(options: {
-  readonly grid: IHexGrid;
-  readonly playerAdapted: IAdaptedUnit;
-  readonly opponentAdapted: IAdaptedUnit;
-  readonly gameUnits: readonly IGameUnit[];
-  readonly attackerWounds?: number;
-  readonly targetHullDown: boolean;
-}): InteractiveSession {
-  const session = new InteractiveSession(
-    4,
-    10,
-    new SeededRandom(42),
-    options.grid,
-    [options.playerAdapted],
-    [options.opponentAdapted],
-    options.gameUnits,
-    undefined,
-    () => 3,
-    [],
-    ['elimination'],
-    42,
-  );
-  session.advancePhase();
-
-  const placeAndLock = (
-    unitId: string,
-    to: { q: number; r: number },
-    facing: Facing,
-    hullDownEntryAttempt?: boolean,
-  ) => {
-    const beforeMove = session.getSession();
-    session.appendEvent(
-      createMovementDeclaredEvent(
-        beforeMove.id,
-        beforeMove.events.length,
-        1,
-        unitId,
-        beforeMove.currentState.units[unitId]!.position,
-        to,
-        facing,
-        MovementType.Stationary,
-        0,
-        0,
-        [to],
-        {
-          hexesMoved: 0,
-          ...(hullDownEntryAttempt ? { hullDownEntryAttempt: true } : {}),
-        },
-      ),
-    );
-    const beforeLock = session.getSession();
-    session.appendEvent(
-      createMovementLockedEvent(
-        beforeLock.id,
-        beforeLock.events.length,
-        1,
-        unitId,
-      ),
-    );
-  };
-
-  placeAndLock(options.playerAdapted.id, { q: 0, r: 0 }, Facing.Northeast);
-  placeAndLock(
-    options.opponentAdapted.id,
-    { q: 2, r: 0 },
-    Facing.Southwest,
-    options.targetHullDown,
-  );
-
-  if ((options.attackerWounds ?? 0) > 0) {
-    const beforeHit = session.getSession();
-    session.appendEvent(
-      createPilotHitEvent(
-        beforeHit.id,
-        beforeHit.events.length,
-        1,
-        GamePhase.Movement,
-        options.playerAdapted.id,
-        options.attackerWounds!,
-        options.attackerWounds!,
-        'head_hit',
-        true,
-        true,
-      ),
-    );
-  }
-
-  session.advancePhase();
-  return session;
-}
-
-function makeGameUnits(
-  attacker: { readonly id: string; readonly unitType?: UnitType },
-  target: {
-    readonly id: string;
-    readonly unitType?: UnitType;
-    readonly vehicleInit?: IGameUnit['vehicleInit'];
-  },
-): readonly IGameUnit[] {
-  return [
-    {
-      id: attacker.id,
-      name: attacker.id,
-      side: GameSide.Player,
-      unitRef: 'hunchback-hbk-4g',
-      pilotRef: 'p1',
-      gunnery: 4,
-      piloting: 5,
-      unitType: attacker.unitType,
-    },
-    {
-      id: target.id,
-      name: target.id,
-      side: GameSide.Opponent,
-      unitRef: 'hunchback-hbk-4g',
-      pilotRef: 'p2',
-      gunnery: 4,
-      piloting: 5,
-      unitType: target.unitType,
-      vehicleInit: target.vehicleInit,
-    },
-  ];
-}
-
-function declaredAttackPayload(
-  session: InteractiveSession,
-): IAttackDeclaredPayload {
-  const event = [...session.getSession().events]
-    .reverse()
-    .find((entry) => entry.type === GameEventType.AttackDeclared);
-  expect(event).toBeDefined();
-  return event!.payload as IAttackDeclaredPayload;
 }
 
 function runShotContext(
@@ -363,18 +118,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
     'denies elevation partial cover and hull-down bonus to a hovercraft (hullDown=%s), matching InteractiveSession',
     (targetHullDown) => {
       const grid = makeCoverGrid({ elevation: 1 }, 'clear', 1);
-      const session = buildWeaponPhaseSession({
-        grid,
-        playerAdapted: attackerMech,
-        opponentAdapted: targetVehicle,
-        gameUnits: makeGameUnits(
-          { id: 'p-mech', unitType: UnitType.BATTLEMECH },
-          {
-            id: 'o-veh',
-            unitType: UnitType.VEHICLE,
-            vehicleInit: targetVehicle.vehicleInit,
-          },
-        ),
+      const session = sessionOf(grid, [attackerMech], [targetVehicle], {
         targetHullDown,
       });
 
@@ -401,18 +145,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
     'denies depth-1 water partial cover and hull-down bonus to a hovercraft (hullDown=%s), matching live cover eligibility',
     (targetHullDown) => {
       const grid = makeCoverGrid({ elevation: 0 }, TerrainType.Water);
-      const session = buildWeaponPhaseSession({
-        grid,
-        playerAdapted: attackerMech,
-        opponentAdapted: targetVehicle,
-        gameUnits: makeGameUnits(
-          { id: 'p-mech', unitType: UnitType.BATTLEMECH },
-          {
-            id: 'o-veh',
-            unitType: UnitType.VEHICLE,
-            vehicleInit: targetVehicle.vehicleInit,
-          },
-        ),
+      const session = sessionOf(grid, [attackerMech], [targetVehicle], {
         targetHullDown,
       });
 
@@ -450,20 +183,11 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
     const grid = makeCoverGrid({ elevation: 0, terrain: buildingTerrain });
     const vehicleGrid = makeCoverGrid({ terrain: buildingTerrain }, 'clear', 1);
 
-    const vehicleSession = buildWeaponPhaseSession({
-      grid: vehicleGrid,
-      playerAdapted: attackerMech,
-      opponentAdapted: targetVehicle,
-      gameUnits: makeGameUnits(
-        { id: 'p-mech', unitType: UnitType.BATTLEMECH },
-        {
-          id: 'o-veh',
-          unitType: UnitType.VEHICLE,
-          vehicleInit: targetVehicle.vehicleInit,
-        },
-      ),
-      targetHullDown: false,
-    });
+    const vehicleSession = sessionOf(
+      vehicleGrid,
+      [attackerMech],
+      [targetVehicle],
+    );
     const vehicleShot = runShotContext(
       vehicleSession,
       vehicleGrid,
@@ -473,16 +197,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
     expect(vehicleShot?.targetPartialCover).toBe(false);
     expect(vehicleShot?.damageableCoverProvider).toBeUndefined();
 
-    const mechSession = buildWeaponPhaseSession({
-      grid,
-      playerAdapted: attackerMech,
-      opponentAdapted: targetMech,
-      gameUnits: makeGameUnits(
-        { id: 'p-mech', unitType: UnitType.BATTLEMECH },
-        { id: 'o-mech', unitType: UnitType.BATTLEMECH },
-      ),
-      targetHullDown: false,
-    });
+    const mechSession = sessionOf(grid, [attackerMech], [targetMech]);
     const mechShot = runShotContext(mechSession, grid, 'p-mech', 'o-mech');
     expect(mechShot?.targetPartialCover).toBe(true);
     expect(mechShot?.damageableCoverProvider).toBeDefined();
@@ -491,16 +206,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
   it('keeps BattleMech elevation cover and hull-down parity with InteractiveSession (control)', () => {
     const grid = makeCoverGrid({ elevation: 1 });
 
-    const standingSession = buildWeaponPhaseSession({
-      grid,
-      playerAdapted: attackerMech,
-      opponentAdapted: targetMech,
-      gameUnits: makeGameUnits(
-        { id: 'p-mech', unitType: UnitType.BATTLEMECH },
-        { id: 'o-mech', unitType: UnitType.BATTLEMECH },
-      ),
-      targetHullDown: false,
-    });
+    const standingSession = sessionOf(grid, [attackerMech], [targetMech]);
     const standingShot = runShotContext(
       standingSession,
       grid,
@@ -521,14 +227,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
       ]),
     );
 
-    const hullDownSession = buildWeaponPhaseSession({
-      grid,
-      playerAdapted: attackerMech,
-      opponentAdapted: targetMech,
-      gameUnits: makeGameUnits(
-        { id: 'p-mech', unitType: UnitType.BATTLEMECH },
-        { id: 'o-mech', unitType: UnitType.BATTLEMECH },
-      ),
+    const hullDownSession = sessionOf(grid, [attackerMech], [targetMech], {
       attackerWounds: 2,
       targetHullDown: true,
     });
@@ -563,14 +262,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
     'keeps BattleMech depth-1 water partial cover eligibility (hullDown=%s, control)',
     (targetHullDown) => {
       const grid = makeCoverGrid({ elevation: 0 }, TerrainType.Water);
-      const session = buildWeaponPhaseSession({
-        grid,
-        playerAdapted: attackerMech,
-        opponentAdapted: targetMech,
-        gameUnits: makeGameUnits(
-          { id: 'p-mech', unitType: UnitType.BATTLEMECH },
-          { id: 'o-mech', unitType: UnitType.BATTLEMECH },
-        ),
+      const session = sessionOf(grid, [attackerMech], [targetMech], {
         targetHullDown,
       });
 
@@ -595,20 +287,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
   it('handles non-Mech combatState without unitType, other non-Mech unitTypes, and legacy untyped BattleMechs', () => {
     const grid = makeCoverGrid({ elevation: 1 });
     const lowGrid = makeCoverGrid({ elevation: 1 }, 'clear', 1);
-    const vehSession = buildWeaponPhaseSession({
-      grid: lowGrid,
-      playerAdapted: attackerMech,
-      opponentAdapted: targetVehicle,
-      gameUnits: makeGameUnits(
-        { id: 'p-mech', unitType: UnitType.BATTLEMECH },
-        {
-          id: 'o-veh',
-          unitType: UnitType.VEHICLE,
-          vehicleInit: targetVehicle.vehicleInit,
-        },
-      ),
-      targetHullDown: false,
-    });
+    const vehSession = sessionOf(lowGrid, [attackerMech], [targetVehicle]);
 
     // Vehicle combatState with missing unitType must still be denied Mek cover.
     const combatStateOnlyShot = runShotContext(
@@ -620,16 +299,7 @@ describe('buildWeaponAttackShotContext — family-specific cover eligibility (R2
     );
     expect(combatStateOnlyShot?.targetPartialCover).toBe(false);
 
-    const mechSession = buildWeaponPhaseSession({
-      grid,
-      playerAdapted: attackerMech,
-      opponentAdapted: targetMech,
-      gameUnits: makeGameUnits(
-        { id: 'p-mech', unitType: UnitType.BATTLEMECH },
-        { id: 'o-mech', unitType: UnitType.BATTLEMECH },
-      ),
-      targetHullDown: false,
-    });
+    const mechSession = sessionOf(grid, [attackerMech], [targetMech]);
 
     for (const nonMechType of [
       UnitType.AEROSPACE,

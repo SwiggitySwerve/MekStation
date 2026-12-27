@@ -75,38 +75,7 @@ describe('TurnoverReportPanel', () => {
     expect(screen.getByText('7')).toBeInTheDocument();
   });
 
-  it('should show modifier values with correct signs', () => {
-    render(<TurnoverReportPanel departures={[createDeparture()]} />);
-
-    const expandButton = screen.getByRole('button', { name: /Alice Smith/i });
-    fireEvent.click(expandButton);
-
-    expect(screen.getByText('+3')).toBeInTheDocument();
-    expect(screen.getByText('+2')).toBeInTheDocument();
-    expect(screen.getByText('-1')).toBeInTheDocument();
-  });
-
-  it('hides reasons that did not count', () => {
-    render(<TurnoverReportPanel departures={[createDeparture()]} />);
-
-    const expandButton = screen.getByRole('button', { name: /Alice Smith/i });
-    fireEvent.click(expandButton);
-
-    expect(screen.queryByText('Fatigue')).not.toBeInTheDocument();
-  });
-
-  it('should collapse modifier breakdown on second click', () => {
-    render(<TurnoverReportPanel departures={[createDeparture()]} />);
-
-    const expandButton = screen.getByRole('button', { name: /Alice Smith/i });
-    fireEvent.click(expandButton);
-    expect(screen.getByText('Base Target')).toBeInTheDocument();
-
-    fireEvent.click(expandButton);
-    expect(screen.queryByText('Base Target')).not.toBeInTheDocument();
-  });
-
-  it('should have accessible expand button with aria-expanded', () => {
+  it('expands to the modifiers that counted, and collapses again', () => {
     render(<TurnoverReportPanel departures={[createDeparture()]} />);
 
     const expandButton = screen.getByRole('button', { name: /Alice Smith/i });
@@ -114,5 +83,13 @@ describe('TurnoverReportPanel', () => {
 
     fireEvent.click(expandButton);
     expect(expandButton).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('+3')).toBeInTheDocument();
+    expect(screen.getByText('+2')).toBeInTheDocument();
+    expect(screen.getByText('-1')).toBeInTheDocument();
+    expect(screen.queryByText('Fatigue')).not.toBeInTheDocument();
+    expect(screen.getByText('Base Target')).toBeInTheDocument();
+
+    fireEvent.click(expandButton);
+    expect(screen.queryByText('Base Target')).not.toBeInTheDocument();
   });
 });

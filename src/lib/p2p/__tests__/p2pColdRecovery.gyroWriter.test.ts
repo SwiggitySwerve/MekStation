@@ -4,19 +4,8 @@
  */
 import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
-import { IDBFactory } from 'fake-indexeddb';
-import { deserialize, serialize } from 'node:v8';
-import * as Y from 'yjs';
-
-import { InteractiveSession } from '@/engine/InteractiveSession';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
-import {
-  createHostIntentRouter,
-  type HostIntentRouterResult,
-} from '@/lib/p2p/hostIntentRouter';
 import { buildEndPhaseIntent } from '@/lib/p2p/intentTranslation';
-import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
-import { SeededD6Roller } from '@/simulation/core';
 import {
   GameEventType,
   GamePhase,
@@ -30,46 +19,19 @@ import {
   createCriticalHitResolvedEvent,
   createPSRTriggeredEvent,
 } from '@/utils/gameplay/gameEvents';
-import { createGameSession, startGame } from '@/utils/gameplay/gameSessionCore';
 
 import {
-  createGameSessionChannel,
-  GAME_SESSION_EVENTS_ARRAY,
-} from '../gameSessionChannel';
-import { linkPeers } from './linkedDocs.test-helpers';
+  GUEST_PEER,
+  openColdRecoveryPeers,
+  startStampSession,
+  wirePeers,
+} from './p2pRecovery.test-helpers';
 
 describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
   it('cold-recovers both peers after the real PSR writer resolves the destroyed gyro', async () => {
-    const originalClone = Object.getOwnPropertyDescriptor(
-      globalThis,
-      'structuredClone',
-    );
-    if (!originalClone) {
-      Object.defineProperty(globalThis, 'structuredClone', {
-        configurable: true,
-        value: <T>(value: T): T => deserialize(serialize(value)) as T,
-      });
-    }
-    matchLogStorage.close();
-    const indexedDB = new IDBFactory();
-    Object.defineProperty(globalThis, 'indexedDB', {
-      configurable: true,
-      value: indexedDB,
-    });
-    const hostLog = new MatchLogStorage({
-      dbName: 'p2p-gyro-host-recovery',
-      indexedDB,
-    });
-    const guestLog = new MatchLogStorage({
-      dbName: 'p2p-gyro-guest-recovery',
-      indexedDB,
-    });
-    const hostDoc = new Y.Doc();
-    const guestDoc = new Y.Doc();
-    linkPeers(hostDoc, guestDoc);
+    const pair = openColdRecoveryPeers('p2p-gyro');
+    const { hostLog, guestLog } = pair;
     const matchId = 'p2p-gyro-recovery';
-    const hostPeer = 'host-peer';
-    const guestPeer = 'guest-peer';
     const { armorByLocation, structureByLocation } = turnUnit('p');
     const units: IGameUnit[] = [GameSide.Player, GameSide.Opponent].map(
       (side) => ({
@@ -85,78 +47,10 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
         structureByLocation,
       }),
     );
-    const initial = startGame(
-      createGameSession(
-        {
-          mapRadius: 7,
-          turnLimit: 30,
-          victoryConditions: ['elimination'],
-          optionalRules: [],
-          seed: 8,
-        },
-        units,
-        {
-          id: matchId,
-          hostPeerId: hostPeer,
-          guestPeerId: guestPeer,
-          sideOwners: {
-            [GameSide.Player]: hostPeer,
-            [GameSide.Opponent]: guestPeer,
-          },
-        },
-      ),
-      GameSide.Player,
-    );
-    const consumedDice: number[] = [];
-    const seeded = new SeededD6Roller(8).asD6Roller();
-    const source = InteractiveSession.fromSession(initial, () => {
-      const die = seeded();
-      consumedDice.push(die);
-      return die;
-    });
-    const hostChannel = createGameSessionChannel({
-      localPeerId: hostPeer,
-      eventArray: hostDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-      matchId,
-      matchLog: hostLog,
-    });
-    const guestChannel = createGameSessionChannel({
-      localPeerId: guestPeer,
-      eventArray: guestDoc.getArray<string>(GAME_SESSION_EVENTS_ARRAY),
-      matchId,
-      matchLog: guestLog,
-    });
+    const { source, consumedDice } = startStampSession(matchId, units);
     const guestObserved: IGameEvent[] = [];
-    const unsubscribeGuest = guestChannel.onPeerEvent((event) =>
-      guestObserved.push(event),
-    );
-    const outcomes: HostIntentRouterResult[] = [];
-    const broadcastNew = (command: () => void): void => {
-      const head = source.getSession().events.length;
-      command();
-      for (const event of source.getSession().events.slice(head)) {
-        hostChannel.broadcastEvent(event);
-      }
-    };
-    const router = createHostIntentRouter({
-      getSession: () => source.getSession(),
-      appendEvent: (event) => broadcastNew(() => source.appendEvent(event)),
-      advancePhase: () => broadcastNew(() => source.advancePhase()),
-      stand: (unitId) => broadcastNew(() => source.attemptStandUp(unitId)),
-      goProne: (unitId) => broadcastNew(() => source.goProne(unitId)),
-      changeAltitude: () => undefined,
-      activateMovementEnhancement: (unitId, enhancement) =>
-        broadcastNew(() =>
-          source.activateMovementEnhancement(unitId, enhancement),
-        ),
-      concede: (side) => broadcastNew(() => source.concede(side)),
-      broadcastRejection: (rejection) =>
-        hostChannel.broadcastRejection(rejection),
-    });
-    const unsubscribeIntent = hostChannel.onPeerIntent((intent) => {
-      outcomes.push(router.handleIntent(intent));
-    });
-
+    const { hostChannel, guestChannel, broadcastNew, outcomes, close } =
+      wirePeers(pair, matchId, source, (event) => guestObserved.push(event));
     try {
       for (const event of source.getSession().events)
         hostChannel.broadcastEvent(event);
@@ -167,7 +61,7 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
         steps++
       ) {
         guestChannel.broadcastIntent(
-          buildEndPhaseIntent(guestPeer, { phase: source.getState().phase }),
+          buildEndPhaseIntent(GUEST_PEER, { phase: source.getState().phase }),
         );
         expect(outcomes[outcomes.length - 1]).toMatchObject({
           outcome: 'applied',
@@ -220,7 +114,7 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
       expect(source.getState().units['opponent-0'].pendingPSRs).toHaveLength(2);
       const diceBeforeResolution = consumedDice.length;
       guestChannel.broadcastIntent(
-        buildEndPhaseIntent(guestPeer, { phase: GamePhase.End }),
+        buildEndPhaseIntent(GUEST_PEER, { phase: GamePhase.End }),
       );
       expect(outcomes[outcomes.length - 1]).toMatchObject({
         outcome: 'applied',
@@ -237,7 +131,9 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
           roll: 0,
           passed: false,
           reasonCode: PSRTrigger.GyroHit,
+          automaticFailure: true,
         });
+        expect(event.payload).not.toHaveProperty('targetNumber');
       }
       expect(guestObserved).toHaveLength(source.getSession().events.length);
       await Promise.all([
@@ -260,24 +156,8 @@ describe('P2P channel logs cold-recover after a destroyed-gyro command', () => {
         );
         expect(recovery.session.currentState).toEqual(source.getState());
       }
-      for (const event of resolved) {
-        expect(event.payload).toMatchObject({ automaticFailure: true });
-        expect(event.payload).not.toHaveProperty('targetNumber');
-      }
     } finally {
-      unsubscribeIntent();
-      unsubscribeGuest();
-      hostDoc.destroy();
-      guestDoc.destroy();
-      await Promise.all([
-        hostLog.flushPendingWrites(),
-        guestLog.flushPendingWrites(),
-        matchLogStorage.flushPendingWrites(),
-      ]);
-      hostLog.close();
-      guestLog.close();
-      matchLogStorage.close();
-      if (!originalClone) Reflect.deleteProperty(globalThis, 'structuredClone');
+      await close();
     }
   });
 });

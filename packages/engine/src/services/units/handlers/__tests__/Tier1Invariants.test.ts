@@ -1,33 +1,13 @@
-/**
- * Tier 1 Handler Invariants — Parity-Style Golden Tests
- *
- * Each block locks down a handler's calculate*() output against a hand-derived
- * exact value computed from the production formula. Tests assert RULE INVARIANTS
- * (BV must be a non-negative integer, BV scales linearly with armor, etc.) plus
- * exact golden values for canonical fixtures, NOT internal call shapes.
- *
- * When a handler's BV/weight/cost formula changes intentionally, update the
- * golden value in the relevant block. When it changes UNINTENTIONALLY, the
- * golden trips and surfaces the regression.
- *
- * Capital ships (JumpShip, SpaceStation, WarShip) get extra coverage because
- * they're BV-load-bearing and were recently refactored (#423).
- *
- * @see src/services/units/handlers/__tests__/PR-C2 plan
- */
-
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateVehicleBVFromUnit } from '@/utils/construction/vehicle/vehicleBVAdapter';
 
 import { createSupportVehicleHandler } from '../SupportVehicleUnitHandler';
 import { createVehicleHandler } from '../VehicleUnitHandler';
 import { createVTOLHandler } from '../VTOLUnitHandler';
-
-// ============================================================================
-// Shared invariant assertions
-// ============================================================================
+import { createMockBlkDocument as supportVehicleDocument } from './SupportVehicleUnitHandler.test-helpers';
+import { createMockBlkDocument as vehicleDocument } from './VehicleUnitHandler.test-helpers';
+import { createMockBlkDocument as vtolDocument } from './VTOLUnitHandler.test-helpers';
 
 // ============================================================================
 // VehicleUnitHandler — invariants
@@ -40,24 +20,9 @@ import { createVTOLHandler } from '../VTOLUnitHandler';
 describe('VehicleUnitHandler Tier 1 Invariants', () => {
   const handler = createVehicleHandler();
 
-  function makeDoc(overrides: Partial<IBlkDocument> = {}): IBlkDocument {
-    return {
-      blockVersion: 1,
-      version: 'MAM0',
-      unitType: 'Tank',
-      mappedUnitType: UnitType.VEHICLE,
-      name: 'Scorpion',
-      model: 'Light Tank',
-      year: 2807,
-      type: 'IS Level 1',
-      tonnage: 25,
-      cruiseMP: 4,
-      armor: [16, 12, 12, 10, 8], // 58 total
-      equipmentByLocation: {},
-      rawTags: {},
-      ...overrides,
-    };
-  }
+  // Unarmed, with 58 armor points.
+  const makeDoc = (overrides: Partial<IBlkDocument> = {}) =>
+    vehicleDocument({ equipmentByLocation: {}, ...overrides });
 
   it('matches calculateVehicleBVFromUnit for the Scorpion Light Tank chassis', () => {
     const result = handler.parse(makeDoc());
@@ -98,24 +63,9 @@ describe('VehicleUnitHandler Tier 1 Invariants', () => {
 describe('VTOLUnitHandler Tier 1 Invariants', () => {
   const handler = createVTOLHandler();
 
-  function makeDoc(overrides: Partial<IBlkDocument> = {}): IBlkDocument {
-    return {
-      blockVersion: 1,
-      version: 'MAM0',
-      unitType: 'VTOL',
-      mappedUnitType: UnitType.VTOL,
-      name: 'Warrior',
-      model: 'H-7',
-      year: 2957,
-      type: 'IS Level 1',
-      tonnage: 21,
-      cruiseMP: 10,
-      armor: [16, 10, 10, 8, 2], // 46 total
-      equipmentByLocation: {},
-      rawTags: {},
-      ...overrides,
-    };
-  }
+  // Unarmed, with 46 armor points.
+  const makeDoc = (overrides: Partial<IBlkDocument> = {}) =>
+    vtolDocument({ equipmentByLocation: {}, ...overrides });
 
   it('matches calculateVehicleBVFromUnit for the Warrior H-7 chassis', () => {
     const result = handler.parse(makeDoc());
@@ -148,27 +98,9 @@ describe('VTOLUnitHandler Tier 1 Invariants', () => {
 describe('SupportVehicleUnitHandler Tier 1 Invariants', () => {
   const handler = createSupportVehicleHandler();
 
-  function makeDoc(overrides: Partial<IBlkDocument> = {}): IBlkDocument {
-    return {
-      blockVersion: 1,
-      version: 'MAM0',
-      unitType: 'SupportTank',
-      mappedUnitType: UnitType.SUPPORT_VEHICLE,
-      name: 'Cargo Truck',
-      model: 'Standard',
-      year: 3025,
-      type: 'IS Level 1',
-      tonnage: 20,
-      cruiseMP: 4,
-      armor: [8, 6, 6, 4], // 24 total
-      equipmentByLocation: {},
-      rawTags: {
-        bar: '5',
-        cargo: '5',
-      },
-      ...overrides,
-    };
-  }
+  // No cargo mount, with 24 armor points.
+  const makeDoc = (overrides: Partial<IBlkDocument> = {}) =>
+    supportVehicleDocument({ equipmentByLocation: {}, ...overrides });
 
   it('matches calculateVehicleBVFromUnit for the Cargo Truck chassis', () => {
     const result = handler.parse(makeDoc());
@@ -201,10 +133,4 @@ describe('SupportVehicleUnitHandler Tier 1 Invariants', () => {
   });
 });
 
-// ============================================================================
-// BattleArmorUnitHandler — invariants
-// ============================================================================
-//
 // See Tier1Invariants.personnel.test.ts for pinned Java defensive aggregates.
-// Full squad/offensive totals are pending BA BV part 2; no placeholder golden.
-//

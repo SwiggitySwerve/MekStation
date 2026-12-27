@@ -1,42 +1,10 @@
-/**
- * PR4 Critical→Wounded round-trip regression test.
- *
- * Locks in the lossy-status fix shipped by PR4 of
- * `wire-iperson-hard-cutover`.
- *
- * ## The bug (pre-PR4)
- *
- * Pilots used to be persisted via the legacy `ICampaign.personnel` map,
- * whose shape had no representation for `Critical`. The legacy
- * `personToRosterEntry` bridge collapsed any wounded pilot to
- * `CampaignPilotStatus.Wounded` on load — a Critical pilot saved by
- * the post-battle pipeline reappeared as Wounded after a reload, with
- * no surfaced warning.
- *
- * ## The fix (PR4)
- *
- * The legacy `personnel` map is gone. The roster store
- * (`useCampaignRosterStore`) now persists pilots directly via its own
- * Zustand `persist` middleware, so the on-disk shape preserves
- * `CampaignPilotStatus` values verbatim — Critical stays Critical
- * across save → reload. `postBattleProcessor.pilotFinalToRosterStatus`
- * is also responsible for *escalating* Wounded → Critical when
- * `wounds >= 5` (a separate concern; see postBattleProcessor.test.ts
- * for that branch).
- *
- * This test would FAIL pre-PR4 (status round-trips to Wounded) and
- * PASSES post-PR4 (status round-trips to Critical).
- */
+/** A Critical pilot is still Critical after a reload. */
 
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
-
-// =============================================================================
-// Fixture helper
-// =============================================================================
 
 function makeCriticalPilot(): ICampaignRosterEntry {
   return {
@@ -74,8 +42,6 @@ describe('PR4 — Critical→Wounded round-trip regression', () => {
   });
 
   it('preserves Critical status across persist → rehydrate (no Wounded collapse)', async () => {
-    // 1. Seed the roster store with a Critical pilot. Zustand `persist`
-    //    middleware auto-writes to clientSafeStorage on every set().
     useCampaignRosterStore.setState({
       campaignId: 'campaign-pr4-regression',
       units: [],
@@ -85,9 +51,6 @@ describe('PR4 — Critical→Wounded round-trip regression', () => {
       missionCount: 0,
     });
 
-    // 2. Verify the persist envelope hit localStorage with status=critical
-    //    (sanity check — proves the round-trip *substrate* preserves the
-    //    enum value verbatim).
     const persisted = localStorage.getItem('campaign-roster-store');
     expect(persisted).not.toBeNull();
     const parsed = JSON.parse(persisted!) as {
@@ -95,10 +58,7 @@ describe('PR4 — Critical→Wounded round-trip regression', () => {
     };
     expect(parsed.state.pilots[0].status).toBe(CampaignPilotStatus.Critical);
 
-    // 3. Snapshot the persisted blob, wipe in-memory state (which would
-    //    overwrite localStorage), then restore the snapshot before
-    //    rehydrate — same shape as a fresh page load reading the
-    //    pre-existing campaign-roster-store key.
+    // setState writes storage, so put the snapshot back before rehydrating.
     const persistedSnapshot = persisted!;
     useCampaignRosterStore.setState({
       campaignId: null,
@@ -111,19 +71,34 @@ describe('PR4 — Critical→Wounded round-trip regression', () => {
     localStorage.setItem('campaign-roster-store', persistedSnapshot);
     await useCampaignRosterStore.persist.rehydrate();
 
-    // 4. Critical MUST round-trip back as Critical. Pre-PR4 this asserted
-    //    Wounded due to the legacy personnel-Map bridge collapsing the enum.
     const reloaded = useCampaignRosterStore
       .getState()
       .pilots.find((p) => p.pilotId === 'pilot-critical-001');
 
-    expect(reloaded).toBeDefined();
     expect(reloaded!.status).toBe(CampaignPilotStatus.Critical);
-    expect(reloaded!.status).not.toBe(CampaignPilotStatus.Wounded);
     expect(reloaded!.wounds).toBe(5);
     expect(reloaded!.recoveryTime).toBe(35);
   });
 });
+
+/** Writes a current-version save holding `entry`, then rehydrates from it. */
+async function rehydrateSaved(entry: unknown): Promise<void> {
+  localStorage.setItem(
+    'campaign-roster-store',
+    JSON.stringify({
+      version: 3,
+      state: {
+        campaignId: 'legacy-departure',
+        units: [],
+        pilots: [entry],
+        missions: [],
+        activeMissionId: null,
+        missionCount: 0,
+      },
+    }),
+  );
+  await useCampaignRosterStore.persist.rehydrate();
+}
 
 describe('legacy departure roster hydration', () => {
   it.each(['retired', 'deserted'])(
@@ -135,21 +110,7 @@ describe('legacy departure roster hydration', () => {
         status: CampaignPilotStatus.Active,
         departureReason,
       };
-      localStorage.setItem(
-        'campaign-roster-store',
-        JSON.stringify({
-          version: 3,
-          state: {
-            campaignId: 'legacy-departure',
-            units: [],
-            pilots: [entry],
-            missions: [],
-            activeMissionId: null,
-            missionCount: 0,
-          },
-        }),
-      );
-      await useCampaignRosterStore.persist.rehydrate();
+      await rehydrateSaved(entry);
       expect(useCampaignRosterStore.getState().pilots[0]).toMatchObject({
         status: departureReason,
         departureReason,
@@ -178,21 +139,7 @@ it.each([
       status,
       departureReason: 'unknown',
     };
-    localStorage.setItem(
-      'campaign-roster-store',
-      JSON.stringify({
-        version: 3,
-        state: {
-          campaignId: 'legacy-departure',
-          units: [],
-          pilots: [entry],
-          missions: [],
-          activeMissionId: null,
-          missionCount: 0,
-        },
-      }),
-    );
-    await useCampaignRosterStore.persist.rehydrate();
+    await rehydrateSaved(entry);
     expect(useCampaignRosterStore.getState().pilots[0]).toMatchObject({
       status,
       departureReason: 'unknown',

@@ -5,10 +5,6 @@ import type {
   IGameSession,
 } from '@/types/gameplay';
 
-import {
-  hostedFogBattle,
-  severalSidedBattle,
-} from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { FogViewFold } from '@/lib/battle-session/fogView/fold';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { arrivalHexes, chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
@@ -19,6 +15,7 @@ import { bringReinforcements } from '@/utils/gameplay/reinforcements';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import {
+  battleOf,
   BLUE,
   EYES,
   GREEN,
@@ -28,42 +25,32 @@ import {
   publish,
   RED,
   storeWith,
-  type IFogSeating,
 } from './fogStreams.test-helpers';
 
 const EARLY = 'red-1';
 const LATE = 'red-2';
 const HEX = { q: 2, r: -11 };
-const SEATING: IFogSeating = {
-  layout: 'ffa-3',
-  players: [
-    { playerId: BLUE, side: GameSide.Player, slotId: 'alpha-1' },
-    { playerId: RED, side: GameSide.Opponent, slotId: 'bravo-1' },
-    { playerId: GREEN, side: GameSide.Third, slotId: 'charlie-1' },
-  ],
-};
+const { record, seating: SEATING } = battleOf(3);
 const OTHERS = [BLUE, GREEN, EYES];
 
 /** The opening of a recorded battle, with both units of one side still on their way. */
-const opening = hostedFogBattle(MATCH, severalSidedBattle(3))
-  .slice(0, 2)
-  .map((event): IGameEvent => {
-    if (event.type !== GameEventType.GameCreated) return event;
-    const payload = event.payload as IGameCreatedPayload;
-    return {
-      ...event,
-      payload: {
-        ...payload,
-        units: payload.units.map((unit) =>
-          unit.id === EARLY
-            ? { ...unit, arrivesOnTurn: 2 }
-            : unit.id === LATE
-              ? { ...unit, arrivesOnTurn: 3 }
-              : unit,
-        ),
-      },
-    };
-  });
+const opening = record.slice(0, 2).map((event): IGameEvent => {
+  if (event.type !== GameEventType.GameCreated) return event;
+  const payload = event.payload as IGameCreatedPayload;
+  return {
+    ...event,
+    payload: {
+      ...payload,
+      units: payload.units.map((unit) =>
+        unit.id === EARLY
+          ? { ...unit, arrivesOnTurn: 2 }
+          : unit.id === LATE
+            ? { ...unit, arrivesOnTurn: 3 }
+            : unit,
+      ),
+    },
+  };
+});
 const start = hydrateGameSessionFromEvents(MATCH, opening);
 const board = createRecoveredGridFromSession(start);
 const chosen = chooseArrivalHex(start, board, LATE, HEX);

@@ -5,7 +5,6 @@ import {
   GameSide,
   MovementType,
 } from '@/types/gameplay';
-import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import {
   createCampaignBattle,
@@ -14,6 +13,7 @@ import {
 } from '../campaignBattle';
 import { open, opponentId, playerId } from './campaignBattleFixture';
 import { recoverNewBattle } from './replayCampaignBattle';
+import { holdUntil } from './systemOrders.test-helpers';
 
 const reserve = 'other-defender';
 
@@ -21,7 +21,7 @@ function reach(phase: GamePhase) {
   const base = open({ sequencedTurns: true, damaged: false, mapRadius: 5 });
   const [defender] = base.deployment.opponentAdapted;
   const enemy = base.session.units.find((unit) => unit.id === opponentId)!;
-  let battle = createCampaignBattle({
+  const battle = createCampaignBattle({
     sequencedTurns: true,
     matchId: base.session.id,
     startedAt: base.session.createdAt,
@@ -35,23 +35,7 @@ function reach(phase: GamePhase) {
       opponentAdapted: [defender, { ...defender, id: reserve }],
     },
   });
-  for (let step = 0; step < 20; step++) {
-    const active = campaignActivation(battle.session);
-    if (active === playerId && battle.session.currentState.phase === phase)
-      return battle;
-    battle = resolveCampaignAction(
-      battle,
-      active
-        ? { kind: 'Pass', unitId: active }
-        : {
-            kind: 'AdvancePhase',
-            ...(pendingInitiativeWinner(battle.session)
-              ? { firstMover: GameSide.Player }
-              : {}),
-          },
-    );
-  }
-  throw new Error('Player activation missing');
+  return holdUntil(battle, phase, playerId);
 }
 
 it('recovers one twisted volley across two targets and refuses a bad second group atomically', () => {

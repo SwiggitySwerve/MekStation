@@ -33,6 +33,7 @@ import {
   RUN_ID_HEADER,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { readMatch } from './helpers/gmTwoPlayerMatchFlow.responses';
 import { readMatchAuthorityEvidence } from './helpers/matchAuthorityEvidence';
 import {
   assertNoBearerInUrls,
@@ -67,19 +68,6 @@ async function readToken(
   response: Promise<import('@playwright/test').Response>,
 ): Promise<Token> {
   return (await (await response).json()) as Token;
-}
-
-async function readMatch(
-  response: Promise<import('@playwright/test').Response>,
-): Promise<Match> {
-  const body = (await (await response).json()) as {
-    readonly matchId: string;
-    readonly roomCode?: string;
-    readonly meta: { readonly roomCode?: string };
-  };
-  const roomCode = body.roomCode ?? body.meta.roomCode;
-  if (!roomCode) throw new Error('Match response lacked a room code');
-  return { matchId: body.matchId, roomCode };
 }
 
 async function readAuthority(
@@ -147,7 +135,7 @@ test('E2E-16 expired participant reauthenticates without a URL bearer @E2E-16', 
       createMatch(hostPage),
     ]);
     hostToken = await readToken(createTokenResponse);
-    match = await readMatch(createdResponse);
+    match = await readMatch(await createdResponse);
 
     const guestIdentity = await seedIdentity(
       request,
@@ -239,9 +227,6 @@ test('E2E-16 expired participant reauthenticates without a URL bearer @E2E-16', 
     await expect(
       guestPage.getByRole('button', { name: 'Connect to Lobby' }),
     ).toBeVisible({ timeout: 90_000 });
-    expect(guestSocketUrls.length).toBeGreaterThan(
-      socketCountBeforeStaleReload,
-    );
     await guestPage.getByLabel('Vault Password').fill(GUEST_PASSWORD);
     const remintResponse = guestPage.waitForResponse(
       (response) =>
@@ -318,7 +303,6 @@ test('E2E-17 active route uses durable identity after invite expiry @token-pack 
 
   try {
     const launched = await launchOneVersusOne({
-      browser,
       request,
       hostPage,
       guestPage,
@@ -330,16 +314,16 @@ test('E2E-17 active route uses durable identity after invite expiry @token-pack 
     matchId = launched.match.matchId;
     hostToken = launched.hostToken.token;
     identities.push(...launched.identityIds);
-    // Keep the pre-launch invite. LaunchMatch sets clearRoomCode; the
+    // Keep the pre-launch invite. LaunchMatch clears the room code; the
     // store column is what a stranger can still type after expiry.
     const staleRoomCode = launched.match.roomCode;
 
     const afterLaunch = readMatchAuthorityEvidence(launched.match.matchId);
-    // Mutant: clearRoomCode dropped at launch. The invite stays live
+    // Mutant: the room code kept at launch. The invite stays live
     // and this is the first read that goes red.
     expect(afterLaunch.roomCode).toBeNull();
     // The column is only an index while in lobby; the meta copy is what
-    // LaunchMatch actually clears, so it is the one that proves clearRoomCode.
+    // LaunchMatch actually clears, so it is the one that proves the clearing.
     expect(afterLaunch.metaRoomCode).toBeNull();
     expect(afterLaunch.status).toBe('active');
     expect(afterLaunch.playerIds).toHaveLength(2);

@@ -1,7 +1,6 @@
 /**
  * Reference-stable section omission memo, real artist surface segmentation,
  * BattleMiniatures integration, and zero procedural fallback on section loss.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import { render, waitFor } from '@testing-library/react';
 import React from 'react';
@@ -60,6 +59,7 @@ import {
   resolveBody,
   resolveCustomBody,
 } from '../resolveBody';
+import { torsoAndArmBlocks } from './sculptedParts.test-support';
 
 jest.mock('../resolveBody', () => ({
   ...jest.requireActual('../resolveBody'),
@@ -91,14 +91,7 @@ const part = (id: string, section: SectionId): IMechPart => ({
 });
 
 function syntheticArtistSurfaces(): IMiniatureSurface[] {
-  const upper = surfaces(
-    sculpt(MountLevel.Board, (f) => {
-      f.block('ct', MechPartMaterial.Armor, [0, 0, 36], [8, 8, 12], 0.4, 0.1);
-      f.block('la', MechPartMaterial.Armor, [-12, 0, 35], [5, 5, 10], 0.3, 0.1);
-      f.block('ra', MechPartMaterial.Armor, [12, 0, 35], [5, 5, 10], 0.3, 0.1);
-    }),
-    MechPartGroup.Upper,
-  );
+  const upper = torsoAndArmBlocks();
   const lower = surfaces(
     sculpt(MountLevel.Board, (f) => {
       f.block(

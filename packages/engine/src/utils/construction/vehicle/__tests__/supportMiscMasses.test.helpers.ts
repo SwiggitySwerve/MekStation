@@ -31,14 +31,23 @@ export function blk(row: MiscMassRow): string {
 }
 
 const handler = new SupportVehicleUnitHandler();
-export function weigh(row: MiscMassRow) {
-  const parsed = new BlkParserService().parse(blk(row));
-  if (!parsed.success) throw new Error(`parse ${row.name}`);
+export function unitFromBlk(content: string, label = 'BLK') {
+  const parsed = new BlkParserService().parse(content);
+  if (!parsed.success) throw new Error(`parse ${label}`);
   const result = handler.parse(parsed.data.document);
-  if (!result.success) throw new Error(`handler ${row.name}`);
-  const unit = result.data.unit;
+  if (!result.success) throw new Error(`handler ${label}`);
+  return result.data.unit;
+}
+
+// The handler's own wiring: the service-built registry lookup feeds the pure rule.
+export function weighBlk(content: string, label?: string) {
+  const unit = unitFromBlk(content, label);
   return computeSupportVehicleWeight(
     unit,
     createSupportRegistryMass(unit.techBase),
   );
+}
+
+export function weigh(row: MiscMassRow) {
+  return weighBlk(blk(row), row.name);
 }

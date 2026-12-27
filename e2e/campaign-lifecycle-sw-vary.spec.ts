@@ -28,31 +28,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { storedContractRulesV2 } from './fixtures/lifecycleContract';
+import { adoptAndAwaitSaved } from './helpers/campaignFlow';
 import { openControlledHome } from './helpers/campaignUnload';
 
 const HEADER = 'X-MekStation-Lifecycle-Rules';
 
 test.describe.configure({ timeout: 150_000 });
-
-type CampaignStoreWindow = {
-  __ZUSTAND_STORES__?: {
-    campaign?: {
-      getState: () => {
-        createCampaign: (
-          name: string,
-          factionId: string,
-          options?: { startingFunds?: number },
-        ) => string;
-      };
-    };
-    campaignPersistence?: {
-      getState: () => {
-        legacyUnadopted: boolean;
-        adoptLegacyCampaign: () => Promise<boolean>;
-      };
-    };
-  };
-};
 
 interface CampaignRecord {
   readonly version: number;
@@ -64,12 +45,12 @@ interface CampaignRecord {
 async function seedSavedCampaign(page: Page): Promise<string> {
   await page.goto('/gameplay/campaigns');
   await page.waitForFunction(
-    () => Boolean((window as CampaignStoreWindow).__ZUSTAND_STORES__?.campaign),
+    () => Boolean(window.__ZUSTAND_STORES__?.campaign),
     undefined,
     { timeout: 20_000 },
   );
   const campaignId = await page.evaluate((name: string) => {
-    const store = (window as CampaignStoreWindow).__ZUSTAND_STORES__?.campaign;
+    const store = window.__ZUSTAND_STORES__?.campaign;
     if (!store) throw new Error('campaign store is not exposed');
     return store.getState().createCampaign(name, 'mercenary');
   }, `Lifecycle SW Vary ${Date.now()}`);
@@ -77,23 +58,7 @@ async function seedSavedCampaign(page: Page): Promise<string> {
   await expect(page.getByTestId('campaign-save-status-card')).toBeVisible({
     timeout: 20_000,
   });
-  await expect
-    .poll(
-      async () => {
-        await page.evaluate(async () => {
-          const store = (window as CampaignStoreWindow).__ZUSTAND_STORES__
-            ?.campaignPersistence;
-          if (store?.getState().legacyUnadopted) {
-            await store.getState().adoptLegacyCampaign();
-          }
-        });
-        return (
-          await page.request.get(`/api/campaigns/${campaignId}`)
-        ).status();
-      },
-      { timeout: 30_000 },
-    )
-    .toBe(200);
+  await adoptAndAwaitSaved(page, campaignId);
   return campaignId;
 }
 

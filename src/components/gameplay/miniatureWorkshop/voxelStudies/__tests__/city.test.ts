@@ -1,5 +1,4 @@
 import { type IMechPart } from '../../../tabletop/mechKitParts';
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { bounds, section, top, getBox as get } from '../geometry.test-helpers';
 import { hunchbackStudy } from '../hunchback';
 import { urbanmechStudy } from '../urbanmech';

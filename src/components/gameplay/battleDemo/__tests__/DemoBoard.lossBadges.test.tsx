@@ -7,13 +7,11 @@ import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { GamePhase } from '@/types/gameplay';
-
 import type { IDemoLossFrame } from '../demoContactLayout';
 
 import { DemoBoard } from '../DemoBoard';
 import { DEMO_IMPACT_PROGRESS, type IDemoStep } from '../types';
-import { KILL_STEP, OGRE, SCENARIO, testClock } from './demoBoard.fixture';
+import { OGRE, SCENARIO, testClock, contact } from './demoBoard.fixture';
 
 const mockFrames: IDemoLossFrame[] = [];
 jest.mock('../demoContactLayout', () => {
@@ -29,18 +27,7 @@ jest.mock('../demoContactLayout', () => {
   };
 });
 
-const DFA: IDemoStep = {
-  ...KILL_STEP,
-  phase: GamePhase.PhysicalAttack,
-  after: KILL_STEP.before,
-  melee: {
-    window: 'early',
-    attack: 'dfa',
-    targetId: OGRE.unitId,
-    damage: 10,
-    selfDamage: 4,
-  },
-};
+const DFA: IDemoStep = contact('dfa');
 
 const FOLLOWS = Node.DOCUMENT_POSITION_FOLLOWING;
 

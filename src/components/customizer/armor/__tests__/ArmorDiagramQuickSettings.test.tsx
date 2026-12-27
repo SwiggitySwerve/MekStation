@@ -31,7 +31,6 @@ function createMockState(
     armorDiagramVariant: variant,
     setArmorDiagramVariant: setFn,
     revertCustomizer: revertFn,
-    getEffectiveArmorDiagramVariant: () => variant,
   };
 }
 
@@ -56,7 +55,6 @@ describe('ArmorDiagramQuickSettings', () => {
   it('renders current variant name with silhouette label', () => {
     render(<ArmorDiagramQuickSettings />);
     expect(screen.getByText('Silhouette:')).toBeInTheDocument();
-    // Uses DIAGRAM_VARIANT_INFO name: 'Standard' for 'clean-tech'
     expect(screen.getByText('Standard')).toBeInTheDocument();
   });
 

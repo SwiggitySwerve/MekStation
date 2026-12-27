@@ -14,7 +14,6 @@ import {
   tacticalMapTabletopUrbanHexTerrain,
   tacticalMapTabletopUrbanRadius,
   tacticalMapTabletopUrbanTokens,
-  tacticalMapTabletopUrbanViewProps,
 } from '@/testing/tactical-map.tabletop-urban-scenario';
 import { GameSide, TerrainType } from '@/types/gameplay';
 import { hexesInRange } from '@/utils/gameplay/hexMath';
@@ -114,7 +113,6 @@ describe('tabletop-urban harness config', () => {
       TACTICAL_MAP_TABLETOP_URBAN_SCENARIO,
       legend,
     );
-    expect(TACTICAL_MAP_TABLETOP_URBAN_SCENARIO).toBe('tabletop-urban');
     expect(config.mapRadius).toBe(14);
     expect(config.layout).toBe(TacticalMapHarnessLayout.FullViewport);
     expect(config.tokens).toBe(tacticalMapTabletopUrbanTokens);
@@ -136,32 +134,6 @@ describe('tabletop-urban harness config', () => {
       expect(resolveTacticalMapE2EHarnessConfig(scenario, legend).layout).toBe(
         TacticalMapHarnessLayout.Standard,
       );
-    },
-  );
-});
-
-describe('tabletop-urban play view', () => {
-  it('starts the play view in Tabletop without coordinate labels', () => {
-    expect(
-      tacticalMapTabletopUrbanViewProps(
-        TACTICAL_MAP_TABLETOP_URBAN_SCENARIO,
-        'play',
-      ),
-    ).toEqual({ projectionMode: 'tabletop', showCoordinates: false });
-  });
-
-  it.each([
-    [TACTICAL_MAP_TABLETOP_URBAN_SCENARIO, undefined],
-    [TACTICAL_MAP_TABLETOP_URBAN_SCENARIO, 'Play'],
-    ['', 'play'],
-    ['large-topdown-legibility', 'play'],
-  ])(
-    'keeps the baseline view for scenario %p with view %p',
-    (scenario, view) => {
-      expect(tacticalMapTabletopUrbanViewProps(scenario, view)).toEqual({
-        projectionMode: undefined,
-        showCoordinates: true,
-      });
     },
   );
 });

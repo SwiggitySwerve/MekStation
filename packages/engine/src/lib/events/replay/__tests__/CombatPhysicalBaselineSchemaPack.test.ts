@@ -24,15 +24,12 @@ import {
   createReplayCheckpointMetadata,
   evaluateReplayCheckpointCompatibility,
 } from '../ReplayCheckpointCompatibility';
+import { ReplaySchemaRegistry } from '../ReplaySchemaRegistry';
 import {
-  ReplaySchemaRegistry,
-  UnsupportedReplayHistoryError,
-} from '../ReplaySchemaRegistry';
-
-type MutablePayload = Record<string, unknown>;
-
-const clone = (value: unknown): MutablePayload =>
-  JSON.parse(JSON.stringify(value)) as MutablePayload;
+  clone,
+  upcastCode,
+  type MutablePayload,
+} from './replayPackUpcast.test-support';
 
 /**
  * Per-variant mutation matrix: one missing required field, one extra
@@ -122,14 +119,9 @@ describe('combat physical/PSR/ground-object baseline schema pack', () => {
       for (const mutate of mutations) {
         const payload = clone(VALID_COMBAT_PHYSICAL_EVENT_PAYLOADS[eventType]);
         mutate(payload);
-        let code: string | null = null;
-        try {
-          registry.upcast(eventType, 1, payload);
-        } catch (error) {
-          if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-          else throw error;
-        }
-        expect(code).toBe('invalid-payload');
+        expect(upcastCode(registry, eventType, payload)).toBe(
+          'invalid-payload',
+        );
       }
     },
   );
@@ -148,21 +140,16 @@ describe('combat physical/PSR/ground-object baseline schema pack', () => {
   });
 
   it('rejects a corrupt impossible resolution that claims a hit', () => {
-    let code: string | null = null;
-    try {
-      registry.upcast('physical_attack_resolved', 1, {
+    expect(
+      upcastCode(registry, 'physical_attack_resolved', {
         attackerId: 'atlas-as7-d',
         targetId: 'locust-lct-1v',
         attackType: 'dfa',
         roll: 7,
         toHitNumber: null,
         hit: true,
-      });
-    } catch (error) {
-      if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-      else throw error;
-    }
-    expect(code).toBe('invalid-payload');
+      }),
+    ).toBe('invalid-payload');
   });
 
   describe('swamp-unstuck widening at baseline v1 (C6b)', () => {
@@ -174,16 +161,6 @@ describe('combat physical/PSR/ground-object baseline schema pack', () => {
       'unit_fell',
       'unit_stuck',
     ] as const;
-
-    const upcastCode = (eventType: string, payload: unknown): string | null => {
-      try {
-        registry.upcast(eventType, 1, payload);
-      } catch (error) {
-        if (error instanceof UnsupportedReplayHistoryError) return error.code;
-        throw error;
-      }
-      return null;
-    };
 
     it('accepts a UnitStuck that grants jump eligibility', () => {
       const payload = {
@@ -206,7 +183,7 @@ describe('combat physical/PSR/ground-object baseline schema pack', () => {
       'rejects a UnitStuck eligibility of %p',
       (value) => {
         expect(
-          upcastCode('unit_stuck', {
+          upcastCode(registry, 'unit_stuck', {
             ...clone(VALID_COMBAT_PHYSICAL_EVENT_PAYLOADS['unit_stuck']),
             canUnstickByJumping: value,
           }),

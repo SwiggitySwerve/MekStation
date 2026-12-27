@@ -1,10 +1,3 @@
-/**
- * BLK Export Service Tests
- *
- * Tests for exporting unit state objects to BLK (Building Block) format strings.
- * Covers vehicles, aerospace, battle armor, infantry, and protomechs.
- */
-
 import {
   type BlkExportService,
   getBlkExportService,
@@ -21,57 +14,43 @@ describe('BlkExportService', () => {
     service = getBlkExportService();
   });
 
-  // ============================================================================
-
   describe('Tech Type Formatting', () => {
-    it('should format Introductory rules level as Level 1', () => {
-      const vehicle = createMockVehicleState({
-        techBase: TechBase.INNER_SPHERE,
-        rulesLevel: RulesLevel.INTRODUCTORY,
-      });
+    it.each([
+      [
+        'Introductory rules level as Level 1',
+        TechBase.INNER_SPHERE,
+        RulesLevel.INTRODUCTORY,
+        'IS Level 1',
+      ],
+      [
+        'Standard rules level as Level 2',
+        TechBase.INNER_SPHERE,
+        RulesLevel.STANDARD,
+        'IS Level 2',
+      ],
+      [
+        'Advanced rules level as Level 3',
+        TechBase.INNER_SPHERE,
+        RulesLevel.ADVANCED,
+        'IS Level 3',
+      ],
+      [
+        'Experimental rules level as Level 4',
+        TechBase.INNER_SPHERE,
+        RulesLevel.EXPERIMENTAL,
+        'IS Level 4',
+      ],
+      [
+        'Clan tech base with a Clan prefix',
+        TechBase.CLAN,
+        RulesLevel.STANDARD,
+        'Clan Level 2',
+      ],
+    ])('should format %s', (_case, techBase, rulesLevel, label) => {
+      const vehicle = createMockVehicleState({ techBase, rulesLevel });
       const result = service.export(vehicle);
 
-      expect(result.content).toContain('IS Level 1');
-    });
-
-    it('should format Standard rules level as Level 2', () => {
-      const vehicle = createMockVehicleState({
-        techBase: TechBase.INNER_SPHERE,
-        rulesLevel: RulesLevel.STANDARD,
-      });
-      const result = service.export(vehicle);
-
-      expect(result.content).toContain('IS Level 2');
-    });
-
-    it('should format Advanced rules level as Level 3', () => {
-      const vehicle = createMockVehicleState({
-        techBase: TechBase.INNER_SPHERE,
-        rulesLevel: RulesLevel.ADVANCED,
-      });
-      const result = service.export(vehicle);
-
-      expect(result.content).toContain('IS Level 3');
-    });
-
-    it('should format Experimental rules level as Level 4', () => {
-      const vehicle = createMockVehicleState({
-        techBase: TechBase.INNER_SPHERE,
-        rulesLevel: RulesLevel.EXPERIMENTAL,
-      });
-      const result = service.export(vehicle);
-
-      expect(result.content).toContain('IS Level 4');
-    });
-
-    it('should use Clan prefix for Clan tech base', () => {
-      const vehicle = createMockVehicleState({
-        techBase: TechBase.CLAN,
-        rulesLevel: RulesLevel.STANDARD,
-      });
-      const result = service.export(vehicle);
-
-      expect(result.content).toContain('Clan Level 2');
+      expect(result.content).toContain(label);
     });
   });
 });

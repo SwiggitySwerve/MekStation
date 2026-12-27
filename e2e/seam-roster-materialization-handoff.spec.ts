@@ -12,10 +12,9 @@
  *
  * Entry mechanism deliberately does NOT seed past the seam: the seam IS
  * the client half of `launchSinglePlayerMissionFromPage` ->
- * `materializeCampaignMissionEncounter` -> `router.push(...)`. Every row
- * this spec creates (campaign, forces, encounter) is deleted in
- * `test.afterAll` (spec scenario "Handoff journey cleans up its
- * materialized rows").
+ * `materializeCampaignMissionEncounter` -> `router.push(...)`. `test.afterAll`
+ * tries to delete the tracked rows and reports failures; the two live battles
+ * keep their linked encounters, so only their forces are tracked.
  *
  * @tags @campaign @seam
  */

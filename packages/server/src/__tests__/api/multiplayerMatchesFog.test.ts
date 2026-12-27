@@ -110,9 +110,12 @@ describe('POST /api/multiplayer/matches fog config', () => {
     expect(seats.some((seat) => seat.kind === 'spectator')).toBe(false);
   });
 
-  it('defaults omitted fog config to false in match metadata', async () => {
+  it.each([
+    ['defaults omitted fog config to false', {}, false],
+    ['preserves selected fog config', { fogOfWar: true }, true],
+  ])('%s in match metadata', async (_label, fog, fogOfWar) => {
     const { req, res, result } = createCall({
-      config: { mapRadius: 8, turnLimit: 20 },
+      config: { mapRadius: 8, turnLimit: 20, ...fog },
       layout: '1v1',
       displayName: 'Host',
     });
@@ -122,23 +125,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
     expect(createdMeta(result).config).toMatchObject({
       mapRadius: 8,
       turnLimit: 20,
-      fogOfWar: false,
-    });
-  });
-
-  it('preserves selected fog config in match metadata', async () => {
-    const { req, res, result } = createCall({
-      config: { mapRadius: 8, turnLimit: 20, fogOfWar: true },
-      layout: '1v1',
-      displayName: 'Host',
-    });
-
-    await handler(req, res);
-
-    expect(createdMeta(result).config).toMatchObject({
-      mapRadius: 8,
-      turnLimit: 20,
-      fogOfWar: true,
+      fogOfWar,
     });
   });
 

@@ -8,7 +8,6 @@
 import type {
   IAmmoConsumedPayload,
   IAttackDeclaredPayload,
-  IAttackInvalidPayload,
   IAttackResolvedPayload,
   IGameEvent,
   IWeaponJamChangedPayload,

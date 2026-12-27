@@ -1,13 +1,7 @@
 /**
- * Per-change smoke test for `add-interactive-combat-core-ui`.
- *
- * Covers the four integration scenarios:
- *   12.1 Clicking two different tokens in sequence swaps the action
- *        panel content.
- *   12.2 Emitting a phase change advances the phase tracker.
- *   12.3 Emitting a damage event adds an event log entry.
- *   12.4 Resizing the viewport below 1024px collapses the action
- *        panel into a drawer.
+ * Per-change smoke test for `add-interactive-combat-core-ui`: selection swaps
+ * by prop, attack rings and intent on the map, a damage event's log entry and
+ * the record-sheet drawer on a narrow first render.
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -31,7 +25,7 @@ import {
   type GameplayLayoutProps,
 } from '@/components/gameplay/GameplayLayout';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import {
   Facing,
   GameEventType,
@@ -48,55 +42,68 @@ import {
 // Shared helpers
 // ---------------------------------------------------------------------------
 
+type LayoutOptions = {
+  session?: IGameSession;
+  selectedUnitId?: string | null;
+  onUnitSelect?: (id: string | null) => void;
+  physicalAttackIntent?: PhysicalAttackIntent | null;
+  validTargetIds?: readonly string[];
+  unitWeapons?: Record<string, readonly IWeaponStatus[]>;
+  interactiveSession?: InteractiveSession;
+  resolveMovementHover?: GameplayLayoutProps['resolveMovementHover'];
+  shellMode?: ShellMode;
+  gmIntervention?: IGmTacticalInterventionSurface;
+};
+
+/** Demo data and inert handlers; call once to keep them stable across renders. */
+function createLayoutProps() {
+  return {
+    onUnitSelect: jest.fn(),
+    onAction: jest.fn(),
+    isPlayerTurn: true,
+    unitWeapons: createDemoWeapons(),
+    maxArmor: createDemoMaxArmor(),
+    maxStructure: createDemoMaxStructure(),
+    pilotNames: createDemoPilotNames(),
+    heatSinks: createDemoHeatSinks(),
+    unitSpas: createDemoUnitSpas(),
+    playerSide: GameSide.Player,
+  };
+}
+
+/** `<GameplayLayout>` with demo data, for a first render or a rerender. */
+function layoutElement(opts: LayoutOptions & { session: IGameSession }) {
+  const demo = createLayoutProps();
+  return (
+    <GameplayLayout
+      {...demo}
+      session={opts.session}
+      selectedUnitId={opts.selectedUnitId ?? null}
+      onUnitSelect={opts.onUnitSelect ?? demo.onUnitSelect}
+      unitWeapons={opts.unitWeapons ?? demo.unitWeapons}
+      physicalAttackIntent={opts.physicalAttackIntent}
+      validTargetIds={opts.validTargetIds}
+      interactiveSession={opts.interactiveSession}
+      resolveMovementHover={opts.resolveMovementHover}
+      shellMode={opts.shellMode}
+      gmIntervention={opts.gmIntervention}
+    />
+  );
+}
+
 /**
  * Convenience wrapper: renders `<GameplayLayout>` with demo data
  * and overridable selection. Keeps each scenario terse while
  * exercising the same prop surface the real page uses.
  */
-function renderLayout(
-  opts: {
-    session?: IGameSession;
-    selectedUnitId?: string | null;
-    onUnitSelect?: (id: string | null) => void;
-    physicalAttackIntent?: PhysicalAttackIntent | null;
-    validTargetIds?: readonly string[];
-    unitWeapons?: Record<string, readonly IWeaponStatus[]>;
-    interactiveSession?: InteractiveSession;
-    resolveMovementHover?: GameplayLayoutProps['resolveMovementHover'];
-    shellMode?: ShellMode;
-    gmIntervention?: IGmTacticalInterventionSurface;
-  } = {},
-) {
+function renderLayout(opts: LayoutOptions = {}) {
   const session = opts.session ?? createDemoSession();
-  const selectedUnitId = opts.selectedUnitId ?? null;
   const onUnitSelect = opts.onUnitSelect ?? jest.fn();
-  const unitWeapons = opts.unitWeapons ?? createDemoWeapons();
 
   return {
     session,
     onUnitSelect,
-    ...render(
-      <GameplayLayout
-        session={session}
-        selectedUnitId={selectedUnitId}
-        onUnitSelect={onUnitSelect}
-        onAction={jest.fn()}
-        isPlayerTurn={true}
-        unitWeapons={unitWeapons}
-        maxArmor={createDemoMaxArmor()}
-        maxStructure={createDemoMaxStructure()}
-        pilotNames={createDemoPilotNames()}
-        heatSinks={createDemoHeatSinks()}
-        unitSpas={createDemoUnitSpas()}
-        physicalAttackIntent={opts.physicalAttackIntent}
-        validTargetIds={opts.validTargetIds}
-        interactiveSession={opts.interactiveSession}
-        resolveMovementHover={opts.resolveMovementHover}
-        shellMode={opts.shellMode}
-        gmIntervention={opts.gmIntervention}
-        playerSide={GameSide.Player}
-      />,
-    ),
+    ...render(layoutElement({ ...opts, session, onUnitSelect })),
   };
 }
 
@@ -153,9 +160,53 @@ function createWeaponPhaseSession(targetQ: number): IGameSession {
   };
 }
 
-// ---------------------------------------------------------------------------
-// 12.1 — Token selection swaps action panel content
-// ---------------------------------------------------------------------------
+/** Render below the `lg:` breakpoint for the tests of the calling describe. */
+function registerNarrowViewport(): void {
+  /**
+   * jsdom's default matchMedia mock (defined in jest.setup.js)
+   * answers `matches: false` for every query — i.e., desktop. We
+   * can't redefine the property (not configurable), so instead we
+   * re-wire the existing jest.fn() implementation for this block
+   * and restore it afterward. That keeps the global mock in place
+   * for the rest of the suite.
+   */
+  const mmFn = window.matchMedia as jest.Mock;
+  const originalImpl = mmFn.getMockImplementation();
+  const originalInnerWidth = window.innerWidth;
+
+  beforeEach(() => {
+    mmFn.mockImplementation((query: string) => ({
+      matches: /max-width:\s*1023/.test(query),
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
+    // innerWidth is read on initial state (SSR-safe fallback path);
+    // push it below the breakpoint so the first render is narrow.
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 800,
+    });
+  });
+
+  afterEach(() => {
+    if (originalImpl) {
+      mmFn.mockImplementation(originalImpl);
+    } else {
+      mmFn.mockReset();
+    }
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: originalInnerWidth,
+    });
+  });
+}
 
 export {
   GameEventType,
@@ -171,13 +222,16 @@ export {
   createDemoUnitSpas,
   createDemoWeapons,
   createInteractiveSessionStub,
+  createLayoutProps,
   createMinimalGrid,
   createSmallLaser,
   createWeaponPhaseSession,
   fireEvent,
+  layoutElement,
   renderLayout,
   screen,
   usePhysicalAttackPlanStore,
+  registerNarrowViewport,
 };
 
 export type { IDamageAppliedPayload, IGameEvent, IGameSession };

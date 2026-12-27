@@ -21,6 +21,7 @@ import {
   freshAccess,
   operationSettings,
   twoUnitCompany,
+  deskRequest,
 } from './soloOperationsFixture';
 
 withSoloDatabase();
@@ -45,14 +46,8 @@ const board = {
 function reviewed(commandId = 'prepare', access = freshAccess()) {
   if (commandId === 'prepare')
     enrollSoloWorkspace(access, twoUnitCompany(), 'journal');
-  const { head, offers, forces } = soloOperationDesk(access);
-  const review = prepareSoloOperation(access, {
-    ...operationSettings,
-    commandId,
-    expected: head,
-    offerId: offers[0].id,
-    forceId: forces[0].id,
-  });
+  const desk = soloOperationDesk(access);
+  const review = prepareSoloOperation(access, deskRequest(desk, commandId));
   return { access, review };
 }
 

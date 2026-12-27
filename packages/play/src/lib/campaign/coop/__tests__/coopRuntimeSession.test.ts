@@ -1,13 +1,11 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IGuestProposal } from '@/types/campaign/CoopCampaign';
-import type { IForce } from '@/types/campaign/Force';
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { createCampaign } from '@/types/campaign/Campaign';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
-import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 
 import {
   _resetCoopRuntimeSessions,
@@ -19,19 +17,7 @@ import {
   subscribeCoopParticipation,
   submitGuestProposalToHost,
 } from '../coopRuntimeSession';
-
-function makeForce(id: string, unitIds: string[]): IForce {
-  return {
-    id,
-    name: `Force ${id}`,
-    subForceIds: [],
-    unitIds,
-    forceType: ForceRole.STANDARD,
-    formationLevel: FormationLevel.LANCE,
-    createdAt: '2026-06-21T00:00:00.000Z',
-    updatedAt: '2026-06-21T00:00:00.000Z',
-  };
-}
+import { makeForce } from './coopForce.test-helpers';
 
 function makeHostCampaign(matchId = 'match-runtime-1') {
   const campaign = {
@@ -41,7 +27,11 @@ function makeHostCampaign(matchId = 'match-runtime-1') {
     id: 'campaign-runtime',
     coopSession: createHostCoopSession('ABC234', matchId),
   };
-  const force = makeForce(campaign.rootForceId, ['u-host-1']);
+  const force = makeForce(
+    campaign.rootForceId,
+    ['u-host-1'],
+    '2026-06-21T00:00:00.000Z',
+  );
   return { ...campaign, forces: new Map([[force.id, force]]) };
 }
 

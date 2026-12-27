@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md */
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
@@ -80,7 +79,7 @@ function board(tokens: readonly IMechToken[], roster = open) {
 }
 const result = () => screen.getByTestId('readout').textContent;
 beforeEach(() => load.mockReset().mockResolvedValue([part]));
-it('keeps the procedural fallback outside authorized boards', () => {
+it('loads nothing outside authorized boards', () => {
   render(<Readout />);
   expect(result()).toBe('');
   expect(load).not.toHaveBeenCalled();
@@ -384,15 +383,11 @@ describe('the device mount switch', () => {
     expect(JSON.stringify({ tokens, roster })).toBe(session);
   });
 
-  it('lets an explicit gallery choice beat the switch while ignoring the retired fitted mode', async () => {
+  it('lets an explicit gallery choice beat the switch', async () => {
     act(() => setMiniatureChoice(wasp, base));
     act(() => setMountSwitch(true));
     render(board([token], roster));
     await loads(1);
-    expect(requested()[0].appearance).toBe(base);
-
-    // Legacy 'fitted' preference is dropped, so the switch still applies.
-    act(() => setMiniatureChoice(wasp, 'fitted'));
     expect(requested()[0].appearance).toBe(base);
   });
 

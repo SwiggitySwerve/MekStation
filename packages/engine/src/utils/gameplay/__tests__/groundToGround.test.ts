@@ -27,10 +27,6 @@ function token(
   } as IUnitToken;
 }
 
-function unit(overrides: Partial<IUnitGameState>): IUnitGameState {
-  return overrides as IUnitGameState;
-}
-
 describe('ground-to-ground attack gates', () => {
   it('treats airborne aerospace UI tokens as non-ground combatants', () => {
     expect(
@@ -50,26 +46,22 @@ describe('ground-to-ground attack gates', () => {
 
   it('treats airborne aerospace game units as non-ground combatants', () => {
     expect(
-      isAirborneGameUnit(
-        unit({
-          combatState: {
-            kind: 'aero',
-            state: { altitude: 5 },
-          } as IUnitGameState['combatState'],
-        }),
-      ),
+      isAirborneGameUnit({
+        combatState: {
+          kind: 'aero',
+          state: { altitude: 5 },
+        } as IUnitGameState['combatState'],
+      }),
     ).toBe(true);
     expect(
-      isAirborneGameUnit(
-        unit({
-          combatState: {
-            kind: 'aero',
-            state: { altitude: 0 },
-          } as IUnitGameState['combatState'],
-        }),
-      ),
+      isAirborneGameUnit({
+        combatState: {
+          kind: 'aero',
+          state: { altitude: 0 },
+        } as IUnitGameState['combatState'],
+      }),
     ).toBe(false);
-    expect(isAirborneGameUnit(unit({ combatState: undefined }))).toBe(false);
+    expect(isAirborneGameUnit({ combatState: undefined })).toBe(false);
   });
 
   it('requires both sides to be grounded for ground-to-ground token attacks', () => {
@@ -89,19 +81,19 @@ describe('ground-to-ground attack gates', () => {
   });
 
   it('requires both sides to be grounded for ground-to-ground game attacks', () => {
-    const mech = unit({ combatState: undefined });
-    const landedAero = unit({
+    const mech = { combatState: undefined };
+    const landedAero = {
       combatState: {
         kind: 'aero',
         state: { altitude: 0 },
       } as IUnitGameState['combatState'],
-    });
-    const flyingAero = unit({
+    };
+    const flyingAero = {
       combatState: {
         kind: 'aero',
         state: { altitude: 4 },
       } as IUnitGameState['combatState'],
-    });
+    };
 
     expect(isGroundToGroundGameAttack(mech, landedAero)).toBe(true);
     expect(isGroundToGroundGameAttack(mech, flyingAero)).toBe(false);

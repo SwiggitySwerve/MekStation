@@ -22,6 +22,7 @@ import { appendPhysicalCriticalChecks } from '@/utils/gameplay/gameSessionPhysic
 
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { catalogBattle, readCatalogUnit } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** A Gauss rifle in the right torso: 8 armor, 8 structure, no CASE. */
@@ -37,15 +38,14 @@ function criticals(dice: readonly number[]) {
     .slice(0, 2)
     .map(({ id }) => id);
   const { events } = battle.fire(lasers, [...TORSO, ...dice]);
-  const of = <T>(type: GameEventType) =>
-    events
-      .filter((event) => event.type === type)
-      .map(({ payload }) => payload as T);
   return {
     unit: battle.session.getSession().currentState.units.target,
     gauss: battle.target.weapons.find(({ name }) => /gauss/i.test(name))!.id,
-    crits: of<ICriticalHitResolvedPayload>(GameEventType.CriticalHitResolved),
-    damage: of<IDamageAppliedPayload>(GameEventType.DamageApplied),
+    crits: of<ICriticalHitResolvedPayload>(
+      events,
+      GameEventType.CriticalHitResolved,
+    ),
+    damage: of<IDamageAppliedPayload>(events, GameEventType.DamageApplied),
   };
 }
 
@@ -151,15 +151,14 @@ describe('a gun that explodes only at times (EquipmentType.java:470-501)', () =>
     const battle = catalogBattle(MAULER, 4);
     const { id } = gunOf(battle, /hvac/i);
     const { events } = battle.fire([id], [1, 1]);
-    const of = <T>(type: GameEventType) =>
-      events
-        .filter((event) => event.type === type)
-        .map(({ payload }) => payload as T);
     expect(
-      of<IAttackResolvedPayload>(GameEventType.AttackResolved),
+      of<IAttackResolvedPayload>(events, GameEventType.AttackResolved),
     ).toMatchObject([{ weaponId: id, hit: false }]);
     expect(
-      of<ICriticalHitResolvedPayload>(GameEventType.CriticalHitResolved),
+      of<ICriticalHitResolvedPayload>(
+        events,
+        GameEventType.CriticalHitResolved,
+      ),
     ).toMatchObject([
       { unitId: 'attacker', weaponId: id, explosionDamage: 10 },
     ]);
@@ -205,15 +204,14 @@ describe("the simulator's Hyper-Velocity autocannon (HVACWeaponHandler.java:102-
         ['attacker', state.units.attacker.criticalSlotManifest!],
       ]),
     });
-    const of = <T>(type: GameEventType) =>
-      events
-        .filter((event) => event.type === type)
-        .map(({ payload }) => payload as T);
     expect(
-      of<IAttackResolvedPayload>(GameEventType.AttackResolved),
+      of<IAttackResolvedPayload>(events, GameEventType.AttackResolved),
     ).toMatchObject([{ weaponId: id, hit: false }]);
     expect(
-      of<ICriticalHitResolvedPayload>(GameEventType.CriticalHitResolved)[0],
+      of<ICriticalHitResolvedPayload>(
+        events,
+        GameEventType.CriticalHitResolved,
+      )[0],
     ).toMatchObject({ unitId: 'attacker', weaponId: id, explosionDamage: 10 });
     expect(after.units.attacker.componentDamage?.weaponsDestroyed).toContain(
       id,

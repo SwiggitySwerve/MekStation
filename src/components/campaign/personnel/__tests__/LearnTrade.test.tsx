@@ -6,16 +6,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
-import { getPilotRepository } from '@/services/pilots';
 import {
   drain,
   serverPilot,
   vaultPilot,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
-import {
-  buildBattleWorld,
-  resetDayWorld,
-} from '@/stores/campaign/__tests__/campaignDayWorld.test-helpers';
+import { resetDayWorld } from '@/stores/campaign/__tests__/campaignDayWorld.test-helpers';
 import {
   chooseSecondJob,
   keepLaterTrades,
@@ -23,11 +19,11 @@ import {
   trainCommandSkill,
 } from '@/stores/campaign/campaignPersonnelActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { ServicePanel } from '../ServicePanel';
+import { openWorld } from './openPilotWorld.test-helpers';
 
 beforeEach(resetDayWorld);
 afterEach(resetDayWorld);
@@ -36,17 +32,6 @@ const rosterEntry = (pilotId: string) =>
   useCampaignRosterStore
     .getState()
     .pilots.find((entry) => entry.pilotId === pilotId)!;
-
-async function openWorld(xp: number) {
-  const world = await buildBattleWorld('single');
-  getPilotRepository().addXp(world.pilotId, xp);
-  await act(async () => {
-    const loading = usePilotStore.getState().loadPilots();
-    await drain(world.held);
-    await loading;
-  });
-  return world;
-}
 
 it('spends the record’s experience and makes the trade the second job', async () => {
   const world = await openWorld(500);

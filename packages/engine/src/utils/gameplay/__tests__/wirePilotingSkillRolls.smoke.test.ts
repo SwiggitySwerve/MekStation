@@ -12,139 +12,53 @@ import { describe, it, expect } from '@jest/globals';
 
 import {
   GameEventType,
-  GameSide,
-  type IGameConfig,
   type IGameEvent,
   type IGameSession,
-  type IGameUnit,
   type IPSRResolvedPayload,
   type IPSRTriggeredPayload,
   type IUnitFellPayload,
   type IUnitStoodPayload,
-  MovementType,
 } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay';
 import {
-  advancePhase,
   attemptStandUp,
   checkAndQueueDamagePSRs,
-  createGameSession,
-  declareMovement,
-  type DiceRoller,
-  lockMovement,
   resolvePendingPSRs,
-  startGame,
 } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { createSwampBogDownPSR } from '@/utils/gameplay/pilotingSkillRolls';
 
-const config: IGameConfig = {
-  mapRadius: 10,
-  turnLimit: 10,
-  victoryConditions: ['destruction'],
-  optionalRules: [],
-};
+import { mockDiceRoller } from './diceRoller.test-helpers';
+import {
+  seedDamage,
+  stationaryWeaponPhase,
+  wireConfig,
+  wireRoster,
+} from './wireSession.test-helpers';
 
-const units: IGameUnit[] = [
-  {
-    id: 'attacker',
-    name: 'Attacker',
-    side: GameSide.Player,
-    unitRef: 'hbk-4g',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5, // PSR base TN
-    heatSinks: 10,
-  },
-  {
-    id: 'target',
-    name: 'Target',
-    side: GameSide.Opponent,
-    unitRef: 'mad-3r',
-    pilotRef: 'pilot-2',
-    gunnery: 4,
-    piloting: 5,
-    heatSinks: 10,
-  },
-];
-
-function mockDiceRoller(
-  rolls: Array<{ dice: [number, number]; total: number }>,
-): DiceRoller {
-  let i = 0;
-  return () => {
-    const r = rolls[i] ?? rolls[rolls.length - 1];
-    i++;
-    return {
-      dice: r.dice,
-      total: r.total,
-      isSnakeEyes: r.total === 2,
-      isBoxcars: r.total === 12,
-    };
-  };
-}
-
-/** Inject a synthesized DamageApplied event with N damage to set
- *  damageThisPhase via the reducer, so checkAndQueueDamagePSRs picks
- *  up the 20+ trigger. */
-function seedDamageThisPhase(
-  session: IGameSession,
-  unitId: string,
-  damage: number,
-): IGameSession {
-  const event: IGameEvent = {
-    id: `seed-dmg-${unitId}`,
-    gameId: session.id,
-    sequence: session.events.length,
-    timestamp: new Date().toISOString(),
-    type: GameEventType.DamageApplied,
-    turn: session.currentState.turn,
-    phase: session.currentState.phase,
-    actorId: unitId,
-    payload: {
-      unitId,
-      location: 'center_torso',
-      damage,
-      armorRemaining: 10,
-      structureRemaining: 10,
-      locationDestroyed: false,
-    },
-  };
-  const newEvents = [...session.events, event];
-  return {
-    ...session,
-    events: newEvents,
-    currentState: deriveState(session.id, newEvents),
-  };
-}
+const config = wireConfig();
+const units = wireRoster();
 
 function setupActiveSession(): IGameSession {
-  let session = createGameSession(config, units);
-  session = startGame(session, GameSide.Player);
-  session = advancePhase(session); // movement
-  session = declareMovement(
+  return stationaryWeaponPhase(config, units, [
+    [{ q: 0, r: 0 }, Facing.North],
+    [{ q: 0, r: -3 }, Facing.South],
+  ]);
+}
+
+/** A 20+ damage fall: the PSR fails on 2 and the pilot roll reads 3 per die. */
+function fallenAttacker(): IGameSession {
+  let session = setupActiveSession();
+  session = seedDamage(session, 'attacker', 20, 'seed-dmg-attacker');
+  session = checkAndQueueDamagePSRs(session);
+  session = resolvePendingPSRs(
     session,
-    'attacker',
-    { q: 0, r: 0 },
-    { q: 0, r: 0 },
-    Facing.North,
-    MovementType.Stationary,
-    0,
-    0,
+    mockDiceRoller([
+      { dice: [1, 1], total: 2 },
+      { dice: [3, 0], total: 3 },
+    ]),
   );
-  session = lockMovement(session, 'attacker');
-  session = declareMovement(
-    session,
-    'target',
-    { q: 0, r: -3 },
-    { q: 0, r: -3 },
-    Facing.South,
-    MovementType.Stationary,
-    0,
-    0,
-  );
-  session = lockMovement(session, 'target');
-  session = advancePhase(session); // weapon
+  expect(session.currentState.units['attacker'].prone).toBe(true);
   return session;
 }
 
@@ -152,7 +66,7 @@ describe('wire-piloting-skill-rolls — smoke test', () => {
   it('20+ phase damage queues a PSR that resolvePendingPSRs consumes', () => {
     let session = setupActiveSession();
     // Seed 20+ damage on attacker → triggers TwentyPlusPhaseDamage PSR
-    session = seedDamageThisPhase(session, 'attacker', 20);
+    session = seedDamage(session, 'attacker', 20, 'seed-dmg-attacker');
     session = checkAndQueueDamagePSRs(session);
 
     // After checkAndQueue, attacker should have a PSRTriggered event
@@ -200,7 +114,7 @@ describe('wire-piloting-skill-rolls — smoke test', () => {
 
   it('PSR failure triggers UnitFell + PilotHit chain', () => {
     let session = setupActiveSession();
-    session = seedDamageThisPhase(session, 'attacker', 20);
+    session = seedDamage(session, 'attacker', 20, 'seed-dmg-attacker');
     session = checkAndQueueDamagePSRs(session);
 
     // Roll 2 (snake eyes) — fails TN 5. Expect PSRResolved failure +
@@ -290,18 +204,7 @@ describe('wire-piloting-skill-rolls — smoke test', () => {
   });
 
   it('attemptStandUp succeeds → emits UnitStood and clears prone', () => {
-    let session = setupActiveSession();
-    // Get attacker into prone state via the failure flow above.
-    session = seedDamageThisPhase(session, 'attacker', 20);
-    session = checkAndQueueDamagePSRs(session);
-    session = resolvePendingPSRs(
-      session,
-      mockDiceRoller([
-        { dice: [1, 1], total: 2 },
-        { dice: [3, 0], total: 3 },
-      ]),
-    );
-    expect(session.currentState.units['attacker'].prone).toBe(true);
+    let session = fallenAttacker();
 
     // Now attempt to stand up with a passing roll (10 vs piloting TN 5).
     session = attemptStandUp(
@@ -322,16 +225,7 @@ describe('wire-piloting-skill-rolls — smoke test', () => {
   });
 
   it('attemptStandUp failure leaves the unit prone (no UnitStood)', () => {
-    let session = setupActiveSession();
-    session = seedDamageThisPhase(session, 'attacker', 20);
-    session = checkAndQueueDamagePSRs(session);
-    session = resolvePendingPSRs(
-      session,
-      mockDiceRoller([
-        { dice: [1, 1], total: 2 },
-        { dice: [3, 0], total: 3 },
-      ]),
-    );
+    let session = fallenAttacker();
 
     // Roll 2 — fails the stand-up TN 5. Expect PSRResolved failure but
     // NO UnitStood event, and unit remains prone.

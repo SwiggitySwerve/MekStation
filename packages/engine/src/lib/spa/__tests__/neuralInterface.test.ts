@@ -22,7 +22,6 @@ describe.each(['vdni', 'bvdni', 'proto_dni'])('DNI implant %s', (implant) => {
       expect(
         hasActiveDNI(abilities, { mode, hasDNICockpitMod: hardware }),
       ).toBe(expected);
-      expect(abilities).toEqual([implant]);
     },
   );
 

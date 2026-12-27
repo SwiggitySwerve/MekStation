@@ -3,27 +3,12 @@ import type { IInjury } from '@/types/campaign/Person';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { performSurgery } from '../surgery';
+import { person } from './medicalPeople.test-helpers';
 
 function createMockRosterEntry(id: string, name: string): ICampaignRosterEntry {
-  return {
-    pilotId: id,
-    pilotName: name,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    hireDate: new Date(0),
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    injuries: [],
-  };
+  return person(id, { pilotName: name, hireDate: new Date(0), injuries: [] });
 }
 
 const createMockInjury = (id: string, permanent: boolean = true): IInjury => ({
@@ -35,8 +20,6 @@ const createMockInjury = (id: string, permanent: boolean = true): IInjury => ({
   permanent,
   acquired: new Date('2025-01-15'),
   description: 'Fractured radius from mech ejection',
-  skillModifier: -2,
-  attributeModifier: 0,
 });
 
 describe('performSurgery', () => {
@@ -143,7 +126,7 @@ describe('performSurgery', () => {
     expect(result.margin).toBeLessThan(0);
   });
 
-  it('should use pilotId for patientId and doctorId in result', () => {
+  it('names both pilots and the surgery modifier in the result', () => {
     const patient = createMockRosterEntry('patient-1', 'John Doe');
     const injury = createMockInjury('inj-1', true);
     const surgeon = createMockRosterEntry('surgeon-1', 'Dr. Smith');
@@ -161,28 +144,9 @@ describe('performSurgery', () => {
 
     expect(result.patientId).toBe(patient.pilotId);
     expect(result.doctorId).toBe(surgeon.pilotId);
-  });
-
-  it('should include surgery modifier in modifiers list', () => {
-    const patient = createMockRosterEntry('patient-1', 'John Doe');
-    const injury = createMockInjury('inj-1', true);
-    const surgeon = createMockRosterEntry('surgeon-1', 'Dr. Smith');
-    const options = createDefaultCampaignOptions();
-    const random = () => 0.5;
-
-    const result = performSurgery(
-      patient,
-      injury,
-      surgeon,
-      null,
-      options,
-      random,
-    );
-
     const surgeryModifier = result.modifiers.find(
       (m: { name: string; value: number }) => m.name === 'Surgery Difficulty',
     );
-    expect(surgeryModifier).toBeDefined();
     expect(surgeryModifier?.value).toBe(2);
   });
 });

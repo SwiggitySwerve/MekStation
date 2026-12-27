@@ -15,10 +15,6 @@ beforeEach(() => {
   mockConsoleWarn.mockClear();
 });
 
-afterAll(() => {
-  mockConsoleWarn.mockRestore();
-});
-
 describe('renderCriticalSlots', () => {
   it('should render critical slots for each location', () => {
     const mockDoc = createMockSvgDoc({

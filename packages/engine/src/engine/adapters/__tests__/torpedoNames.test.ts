@@ -4,11 +4,6 @@
  * LRTWeapon.java:54-63 and SRTWeapon.java:58-64 are missile weapons that take
  * Artemis; only the LRT fires indirectly.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import type { IFullUnit } from '@/services/units/CanonicalUnitService';
-
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { extractWeapons } from '@/engine/adapters/CompendiumAdapter.weapons';
 import { mountAmmoWeaponType } from '@/utils/gameplay/ammoTracking/state';
@@ -24,13 +19,10 @@ import {
   isNarcCompatibleMissileWeapon,
 } from '@/utils/gameplay/specialWeaponMechanics/missileMechanics';
 
-const catalog = (file: string): IFullUnit =>
-  JSON.parse(
-    readFileSync(join('public/data/units/battlemechs', file), 'utf8'),
-  ) as IFullUnit;
+import { catalogUnit } from './catalogTurnUnit.test-support';
 
 const torpedoesOf = (file: string) =>
-  adaptUnitFromData(catalog(file))
+  adaptUnitFromData(catalogUnit(`battlemechs/${file}`))
     .weapons.filter((weapon) => weapon.isTorpedo)
     .map((weapon) => weapon.name);
 

@@ -42,38 +42,21 @@ describe('/api/units', () => {
   });
 
   describe('GET method validation', () => {
-    it('should reject non-GET requests', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-      });
+    it.each(['POST', 'PUT', 'DELETE'] as const)(
+      'should reject %s requests',
+      async (method) => {
+        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+          method,
+        });
 
-      await handler(req, res);
+        await handler(req, res);
 
-      expect(res._getStatusCode()).toBe(405);
-      const data = parseErrorResponse(res);
-      expect(data.success).toBe(false);
-      expect(data.error).toContain('Method not allowed');
-    });
-
-    it('should reject PUT requests', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'PUT',
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(405);
-    });
-
-    it('should reject DELETE requests', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'DELETE',
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(405);
-    });
+        expect(res._getStatusCode()).toBe(405);
+        const data = parseErrorResponse(res);
+        expect(data.success).toBe(false);
+        expect(data.error).toContain('Method not allowed');
+      },
+    );
   });
 
   describe('GET by ID', () => {
@@ -227,58 +210,26 @@ describe('/api/units', () => {
       expect(data.count).toBe(1);
     });
 
-    it('should filter by tech base', async () => {
+    it.each([
+      ['tech base', { techBase: TechBase.CLAN }, { techBase: TechBase.CLAN }],
+      [
+        'era',
+        { era: Era.LATE_SUCCESSION_WARS },
+        { era: Era.LATE_SUCCESSION_WARS },
+      ],
+      ['unit type', { unitType: 'BattleMech' }, { unitType: 'BattleMech' }],
+    ])('should filter by %s', async (_name, query, criteria) => {
       mockQuery.mockResolvedValue([]);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
-        query: { techBase: TechBase.CLAN },
+        query,
       });
 
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          techBase: TechBase.CLAN,
-        }),
-      );
-    });
-
-    it('should filter by era', async () => {
-      mockQuery.mockResolvedValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { era: Era.LATE_SUCCESSION_WARS },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          era: Era.LATE_SUCCESSION_WARS,
-        }),
-      );
-    });
-
-    it('should filter by unit type', async () => {
-      mockQuery.mockResolvedValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { unitType: 'BattleMech' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith(
-        expect.objectContaining({
-          unitType: 'BattleMech',
-        }),
-      );
+      expect(mockQuery).toHaveBeenCalledWith(expect.objectContaining(criteria));
     });
 
     it('should combine multiple filters', async () => {
@@ -305,54 +256,17 @@ describe('/api/units', () => {
       });
     });
 
-    it('should ignore invalid techBase values', async () => {
+    it.each<[string, Record<string, string>]>([
+      ['techBase', { techBase: 'INVALID_TECH' }],
+      ['era', { era: 'INVALID_ERA' }],
+      ['weightClass', { weightClass: 'INVALID_CLASS' }],
+      ['unitType', { unitType: 'InvalidType' }],
+    ])('should ignore invalid %s values', async (_name, query) => {
       mockQuery.mockResolvedValue([]);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
-        query: { techBase: 'INVALID_TECH' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith({});
-    });
-
-    it('should ignore invalid era values', async () => {
-      mockQuery.mockResolvedValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { era: 'INVALID_ERA' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith({});
-    });
-
-    it('should ignore invalid weightClass values', async () => {
-      mockQuery.mockResolvedValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { weightClass: 'INVALID_CLASS' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockQuery).toHaveBeenCalledWith({});
-    });
-
-    it('should ignore invalid unitType values', async () => {
-      mockQuery.mockResolvedValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { unitType: 'InvalidType' },
+        query,
       });
 
       await handler(req, res);

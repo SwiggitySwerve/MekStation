@@ -20,6 +20,7 @@ import type {
 } from '@/types/gameplay';
 
 import { ArmorPipRing } from '../ArmorPipRing';
+import { uniformBipedLocations } from './uniformBipedLocations.test-helpers';
 
 // =============================================================================
 // Helpers
@@ -29,22 +30,6 @@ import { ArmorPipRing } from '../ArmorPipRing';
 function renderInSvg(ui: React.ReactElement): { svg: SVGSVGElement } {
   const { container } = render(<svg>{ui}</svg>);
   return { svg: container.querySelector('svg')! };
-}
-
-/** Build a biped location record where every location has the same state. */
-function uniformBipedLocations(
-  state: PipLocationState,
-): Record<BipedPipLocation, PipLocationState> {
-  return {
-    head: state,
-    centerTorso: state,
-    leftTorso: state,
-    rightTorso: state,
-    leftArm: state,
-    rightArm: state,
-    leftLeg: state,
-    rightLeg: state,
-  };
 }
 
 /** Biped state with one location overridden. */

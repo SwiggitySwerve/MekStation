@@ -29,13 +29,13 @@ import atlasJson from '../../../../../../../public/data/units/battlemechs/2-star
 import { DurableMatchStore } from '../DurableMatchStore';
 import { getMatchHostRegistry, MatchHostRegistry } from '../MatchHostRegistry';
 import {
-  CreatedSchema,
   launchedUnits,
   leftArm,
   openRevisionFixture,
   post,
   unbindAssignment,
   type IRevisionFixture,
+  launch,
 } from './coopMissionCreate.revisionFixture';
 
 const ATLAS = 'atlas-as7-d';
@@ -87,12 +87,6 @@ function journalUnits(host: unknown): ReadonlyMap<string, IAdaptedUnit> {
       unit,
     ]),
   );
-}
-
-async function launch(fixture: IRevisionFixture): Promise<string> {
-  const response = await post(fixture.request, fixture.host);
-  assert.equal(response.status, 201, JSON.stringify(response.body));
-  return CreatedSchema.parse(response.body).matchId;
 }
 
 /** A restart: a fresh store connection and registry over the same files. */

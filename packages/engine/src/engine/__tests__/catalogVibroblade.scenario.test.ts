@@ -7,7 +7,6 @@
 import {
   GameEventType,
   GamePhase,
-  MovementType,
   type IHeatPayload,
   type IPhysicalAttackResolvedPayload,
 } from '@/types/gameplay';
@@ -16,25 +15,14 @@ import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
 import { standingHeat } from '@/utils/gameplay/heat';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
 
-import { closeQuarters, type MeleeBattle } from './meleeBattle';
-import { hasMoved } from './unitCircumstances';
+import { duel, type MeleeBattle } from './meleeBattle';
 
-const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** 40 tons, small vibroblade in the left arm. */
 const ASSASSIN = "battlemechs/4-clan-invasion/standard/Assassin 'Servitor'";
 /** 75 tons, medium vibroblade in the left arm, Triple Strength Myomer. */
 const URAEUS = 'battlemechs/6-dark-age/experimental/Uraeus UAE-7R';
 /** 70 tons, large vibroblade in the right arm. */
 const HACHIWARA = 'battlemechs/4-clan-invasion/standard/Hachiwara HCA-3T';
-
-function duel(attacker: string): MeleeBattle {
-  const battle = closeQuarters(attacker, ATLAS);
-  for (const id of ['target', 'attacker']) {
-    hasMoved(battle.session, id, MovementType.Stationary, 0);
-  }
-  battle.session.completePhysicalAttack('target');
-  return battle;
-}
 
 const unit = ({ session }: MeleeBattle) =>
   session.getSession().currentState.units.attacker;

@@ -24,11 +24,9 @@ import {
   type IForwardStep,
   type IJumpStep,
   type IMovementStep,
-  type ITurnStep,
   MovementType,
 } from '@/types/gameplay';
 import {
-  type IMovementDecomposition,
   assertMovementStepConservation,
   decomposeMovementSteps,
 } from '@/utils/gameplay/movement/eventPath';
@@ -97,32 +95,26 @@ describe('decomposeMovementSteps', () => {
       // 3 forwards + 1 turn = 4 total steps.
       expect(result.steps).toHaveLength(4);
 
-      const step0 = result.steps[0] as IForwardStep;
-      expect(step0.kind).toBe('forward');
-      expect(step0.index).toBe(0);
-      expect(step0.from).toEqual({ q: 0, r: 0 });
-      expect(step0.to).toEqual({ q: 0, r: -1 });
-      expect(step0.mpCost).toBe(1);
-
-      const step1 = result.steps[1] as IForwardStep;
-      expect(step1.kind).toBe('forward');
-      expect(step1.index).toBe(1);
-      expect(step1.from).toEqual({ q: 0, r: -1 });
-      expect(step1.to).toEqual({ q: 0, r: -2 });
-
-      const step2 = result.steps[2] as ITurnStep;
-      expect(step2.kind).toBe('turn');
-      expect(step2.index).toBe(2);
-      expect(step2.fromFacing).toBe(Facing.North);
-      expect(step2.toFacing).toBe(Facing.Northeast);
-      expect(step2.mpCost).toBe(1);
-
-      const step3 = result.steps[3] as IForwardStep;
-      expect(step3.kind).toBe('forward');
-      expect(step3.index).toBe(3);
-      expect(step3.from).toEqual({ q: 0, r: -2 });
-      expect(step3.to).toEqual({ q: 1, r: -3 });
-      expect(step3.mpCost).toBe(1);
+      expect(
+        result.steps.map((step) =>
+          step.kind === 'turn'
+            ? [
+                step.kind,
+                step.index,
+                step.fromFacing,
+                step.toFacing,
+                step.mpCost,
+              ]
+            : step.kind === 'forward'
+              ? [step.kind, step.index, step.from, step.to, step.mpCost]
+              : [step.kind],
+        ),
+      ).toEqual([
+        ['forward', 0, { q: 0, r: 0 }, { q: 0, r: -1 }, 1],
+        ['forward', 1, { q: 0, r: -1 }, { q: 0, r: -2 }, 1],
+        ['turn', 2, Facing.North, Facing.Northeast, 1],
+        ['forward', 3, { q: 0, r: -2 }, { q: 1, r: -3 }, 1],
+      ]);
 
       // Decomposition fields match.
       expect(result.hexesMoved).toBe(3);
@@ -134,24 +126,8 @@ describe('decomposeMovementSteps', () => {
       assertMovementStepConservation(result, 4);
     });
 
-    it('produces 7 steps for a 5-MP F+F+TR+F+F+TR+F chain (spec Scenario 1)', () => {
-      // Spec scenario: 5-MP walk = forward 2, turn right, forward 2, turn right, forward 1
-      // Starting facing: North (0). After two right-turns we end at SE (Facing.Southeast = 2).
-      // Path: north 2 hexes, then NE step (after turn), then NE step, then SE turn, then SE step.
-      // For simplicity we use the same path the bot would produce — the
-      // decomposer's contract is "given the path, produce 7 steps with
-      // 5 forwards and 2 turns". We assert the structural shape rather
-      // than the exact axial coordinates.
-      const path = [
-        { q: 0, r: 0 }, // start
-        { q: 0, r: -1 }, // forward N (idx 0)
-        { q: 0, r: -2 }, // forward N (idx 1)
-        // turn N → NE (idx 2)
-        { q: 1, r: -2 }, // forward NE (idx 3)
-        { q: 2, r: -3 }, // forward NE - wait, Facing.NE delta is {q:1, r:-1}
-      ];
-      // Recalibrate: NE delta is {q:1, r:-1}. From (1,-2) NE step → (2,-3).
-      // Then turn NE → SE (delta {q:1, r:0}), then SE step (3,-3).
+    it('produces 7 steps for a 7-MP F+F+TR+F+F+TR+F chain (spec Scenario 1)', () => {
+      // North two hexes, turn right to NE, two hexes, turn right to SE, one hex.
       const fullPath = [
         { q: 0, r: 0 },
         { q: 0, r: -1 },

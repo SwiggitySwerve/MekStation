@@ -2,17 +2,6 @@
  * `assertRunStatesEqual` failure-shape tests (design D7 anti-tautology rule
  * 2, spec "Live-Parity Acceptance on Seam Invariants" scenario "Divergence
  * carries the recorded consequence").
- *
- * Why this file exists (W3 group 6 spec-coverage audit finding): the 5.2
- * and 5.3 integration suites only ever exercise the PASSING branch of
- * `assertRunStatesEqual` (both runs happen to agree) — the spec's
- * "Divergence carries the recorded consequence" scenario is a claim about
- * what happens when they DON'T, and nothing constructed two deliberately
- * divergent `ComparableRunState` snapshots to prove the thrown message
- * actually names the diverging field and appends the council-consequence
- * text. This is that missing case, isolated at the comparator's own unit
- * level (deliberately-violated-fixture style, matching the invariants/
- * suite's own convention) rather than fought through a live end-to-end run.
  */
 import { describe, expect, it } from '@jest/globals';
 

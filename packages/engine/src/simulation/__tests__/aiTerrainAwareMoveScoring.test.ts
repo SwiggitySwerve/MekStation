@@ -9,82 +9,22 @@
  * scorer" and the integration check from tasks 5.1 / 5.2.
  */
 
-import type {
-  IHex,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementCapability,
-} from '@/types/gameplay';
+import type { IMovementCapability } from '@/types/gameplay';
 
-import { Facing, MovementType, TerrainType } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay';
 import { hexDistance, hexLine } from '@/utils/gameplay/hexMath';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 
 import { type IAIPath } from '../ai/AITerrainPathfinder';
 import { getTierParameters } from '../ai/AITierRegistry';
 import { MoveAI, scoreMove, type IScoreMoveContext } from '../ai/MoveAI';
-import {
-  DEFAULT_BEHAVIOR,
-  type IAIUnitState,
-  type IBotBehavior,
-  type IMove,
-} from '../ai/types';
+import { DEFAULT_BEHAVIOR, type IBotBehavior, type IMove } from '../ai/types';
 import { SeededRandom } from '../core/SeededRandom';
+import { gridWith, makeMove, makeUnit } from './botCombatFixtures.test-helpers';
 
 // =============================================================================
 // Fixtures
 // =============================================================================
-
-function makeGrid(
-  radius: number,
-  terrainAt: Record<string, string> = {},
-  occupied: IHexCoordinate[] = [],
-): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  const occupiedSet = new Set(occupied.map((c) => `${c.q},${c.r}`));
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: occupiedSet.has(key) ? 'blocker' : null,
-        terrain: terrainAt[key] ?? 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
-
-function makeUnit(
-  overrides: Partial<IAIUnitState> & { unitId: string },
-): IAIUnitState {
-  return {
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    weapons: [],
-    ammo: {},
-    destroyed: false,
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    ...overrides,
-  };
-}
-
-function makeMove(
-  overrides: Partial<IMove> & { destination: IHexCoordinate },
-): IMove {
-  return {
-    facing: Facing.North,
-    movementType: MovementType.Walk,
-    mpCost: 1,
-    heatGenerated: 1,
-    ...overrides,
-  };
-}
 
 function capability(walk: number, jump = 0): IMovementCapability {
   return { walkMP: walk, runMP: Math.ceil(walk * 1.5), jumpMP: jump };
@@ -99,7 +39,6 @@ const REGULAR_MOVEMENT = getTierParameters('Regular').movement;
 
 describe('Veteran bot seeks cover', () => {
   it('scores a partial-cover destination higher than an open one', () => {
-    // Cover hex at (2,0) is light woods; open hex at (-2,0) is clear.
     // Cover hex (2,0) is light woods; open hex (-2,2) is clear. Both are
     // hex-distance 6 from the single enemy at (0,6) — verified below — so
     // the LOS and closing-distance terms are equal and only the cover
@@ -111,7 +50,7 @@ describe('Veteran bot seeks cover', () => {
       hexDistance(openDest, enemyPos),
     );
 
-    const grid = makeGrid(7, { '2,0': TerrainType.LightWoods });
+    const grid = gridWith(7, { '2,0': TerrainType.LightWoods });
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'e', position: enemyPos });
 
@@ -132,7 +71,7 @@ describe('Veteran bot seeks cover', () => {
   it('selectMove routes a Veteran bot into the cover hex', () => {
     const coverDest = { q: 2, r: 0 };
     const openDest = { q: -2, r: 2 };
-    const grid = makeGrid(7, { '2,0': TerrainType.LightWoods });
+    const grid = gridWith(7, { '2,0': TerrainType.LightWoods });
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 6 } });
 
@@ -192,7 +131,7 @@ describe('Veteran bot breaks enemy line of sight', () => {
       }
     }
 
-    const grid = makeGrid(8, terrainAt);
+    const grid = gridWith(8, terrainAt);
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     const threat = makeUnit({ unitId: 't', position: threatPos });
     // A second, lower-threat enemy that retains LOS to BOTH destinations.
@@ -231,7 +170,7 @@ describe('Veteran bot breaks enemy line of sight', () => {
 
 describe('Wasteful path scores below an efficient path', () => {
   it('penalizes a destination reached by a path whose cost exceeds its distance', () => {
-    const grid = makeGrid(7);
+    const grid = gridWith(7);
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 6 } });
 
@@ -306,7 +245,7 @@ describe('Wasteful path scores below an efficient path', () => {
 
 describe('Regular bot reproduces the legacy scorer', () => {
   it('cover, LOS-denial, and terrain-cost terms contribute zero on Regular', () => {
-    const grid = makeGrid(5, { '2,0': TerrainType.LightWoods });
+    const grid = gridWith(5, { '2,0': TerrainType.LightWoods });
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 3 } });
 
@@ -353,7 +292,7 @@ describe('Regular bot reproduces the legacy scorer', () => {
 
 describe('Integration — terrain-aware routing by tier', () => {
   it('determinism — Veteran selectMove reproduces with the same seed', () => {
-    const grid = makeGrid(6, { '2,0': TerrainType.HeavyWoods });
+    const grid = gridWith(6, { '2,0': TerrainType.HeavyWoods });
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 4 } });
     const moves: IMove[] = [

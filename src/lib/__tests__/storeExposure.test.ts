@@ -26,21 +26,14 @@ describe('exposeStoresForE2E (PT-004)', () => {
   });
 
   beforeEach(() => {
-    delete (window as unknown as { __ZUSTAND_STORES__?: unknown })
-      .__ZUSTAND_STORES__;
-    delete (window as unknown as { __E2E_MODE__?: unknown }).__E2E_MODE__;
+    delete window.__ZUSTAND_STORES__;
+    delete window.__E2E_MODE__;
   });
 
   it('exposes campaign as a StoreApi with `.getState()` directly callable', () => {
     exposeStoresForE2E();
 
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: { getState?: unknown };
-        };
-      }
-    ).__ZUSTAND_STORES__;
+    const stores = window.__ZUSTAND_STORES__;
 
     expect(stores).toBeDefined();
     expect(stores?.campaign).toBeDefined();
@@ -53,15 +46,11 @@ describe('exposeStoresForE2E (PT-004)', () => {
   it('exposes the other stores as raw Zustand hooks (also with `.getState`)', () => {
     exposeStoresForE2E();
 
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: Record<string, { getState?: unknown }>;
-      }
-    ).__ZUSTAND_STORES__;
+    const stores = window.__ZUSTAND_STORES__;
 
     expect(stores).toBeDefined();
     // Awards live in the pilot vault; the award store is not exposed.
-    expect(stores?.award).toBeUndefined();
+    expect(stores).not.toHaveProperty('award');
     // The other six stores in storeExposure.ts are still raw Zustand
     // hooks (functions with `.getState`/`.setState`/`.subscribe`
     // attached). This test guards against a future refactor accidentally
@@ -74,7 +63,7 @@ describe('exposeStoresForE2E (PT-004)', () => {
       'gameplay',
       'quickGame',
       'tabManager',
-    ]) {
+    ] as const) {
       expect(typeof stores?.[key]?.getState).toBe('function');
     }
   });

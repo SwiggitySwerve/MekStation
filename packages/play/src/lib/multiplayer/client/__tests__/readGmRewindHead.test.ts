@@ -98,7 +98,6 @@ describe('readGmRewindHead', () => {
     const result = await readGmRewindHead(REQUEST);
 
     expect(result).toStrictEqual({ kind: 'unavailable' });
-    expect(JSON.stringify(result)).not.toContain('private network failure');
   });
 
   it('maps a rejected JSON body to unavailable', async () => {

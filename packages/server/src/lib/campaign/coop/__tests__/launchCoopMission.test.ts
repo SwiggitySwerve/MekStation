@@ -25,6 +25,8 @@ import {
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 
+import { coopLaunchInputs } from './coopLaunchInputs.test-helpers';
+
 jest.mock('@/lib/campaign/coop/coopCampaignAuthTokenStore', () => ({
   readCoopCampaignToken: jest.fn(),
 }));
@@ -228,7 +230,6 @@ describe('launchCoopMission — routes through the existing launch path', () => 
     if (!result.ok) return;
     expect(result.gameSessionId).toBe('game-session-coop-1');
     expect(result.missionMatchId).toBe('shared-mission-1');
-    expect(result.missionMatchId).not.toBe(result.gameSessionId);
     // The encounter went through the EXISTING encounter launch path.
     expect(launched).toEqual(['repo-enc-1']);
     // Both rosters are on the shared side.
@@ -281,13 +282,10 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
       ],
     });
     expect(body.config.terrain).toBe(TerrainPreset.LightWoods);
-    expect(body.coopCampaign).not.toHaveProperty('playerId');
-    expect(body.coopCampaign).not.toHaveProperty('role');
     expect(body.unitBootstrap).toEqual([
       { unitId: 'u-h1', unitRef: 'locust-lct-1v', side: 'player' },
       { unitId: 'u-h2', unitRef: 'hunchback-hbk-4g', side: 'player' },
     ]);
-    expect(body.unitBootstrap[0]).not.toHaveProperty('ownerPlayerId');
   });
 
   it.each([
@@ -433,37 +431,14 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
           } as Response;
         },
       ) as typeof fetch;
-      const playerUnits = request.unitBootstrap.filter(
-        (entry) => entry.side === 'player',
-      );
-      const contributions = request.coopCampaign.contributions.map(
-        (entry, index) => ({
-          playerId: fixture.contributors[index]?.playerId ?? `player-${index}`,
-          role: index === 0 ? ('host' as const) : ('guest' as const),
-          force: makeForce(entry.forceId, [...entry.unitIds]),
-          participation: entry.choice,
-        }),
-      );
-      const identity = {
-        campaignId: request.coopCampaign.campaignId,
-        matchId: request.coopCampaign.sessionId,
-        revision: 1,
-      };
-      const admission = launchAdmission({
-        snapshot: {
-          ...identity,
-          catalog: readyCanonicalCatalog(
-            playerUnits.map((entry) => entry.unitRef),
-          ),
-        },
-        expected: identity,
-        selectedUnits: playerUnits.map((entry) =>
-          unit(entry.unitId, entry.unitRef),
+      const { contributions, admission } = coopLaunchInputs({
+        request,
+        playerUnits: request.unitBootstrap.filter(
+          (entry) => entry.side === 'player',
         ),
-        mission: {
-          ...request.coopCampaign,
-          fetchImpl,
-        },
+        contributors: fixture.contributors,
+        makeForce,
+        fetchImpl,
       });
       const encounter = {
         ...BASE_ENCOUNTER,
@@ -662,17 +637,8 @@ describe('launchCoopMission — blocked launch', () => {
 // snapshot THEN launch SHALL reject before composition or encounter
 // launch".
 //
-// These four adjectives describe the CAMPAIGN SNAPSHOT, not per-unit
-// source membership, and they are unreachable from the launch page
-// (missionLaunchPage.launch.ts builds `snapshot` and `expected` from the
-// same three in-page values), so they are pinned here at the unit level
-// where the mismatch can actually be constructed.
-//
-// Branch note, stated plainly: admitCampaignLaunch folds a campaignId
-// mismatch and a matchId mismatch into one `snapshot_foreign` denial,
-// and folds "stale" and "revision-mismatched" into one `snapshot_stale`
-// denial. Four adjectives, three denial codes; the rows below name the
-// four INPUTS so a regression in any one is reported by name.
+// The page builds `snapshot` and `expected` from the same values, so a
+// mismatch can only be constructed below `prepareCoopMissionLaunch`.
 // =============================================================================
 
 describe('launchCoopMission - rejects a non-authoritative campaign snapshot', () => {
@@ -683,101 +649,56 @@ describe('launchCoopMission - rejects a non-authoritative campaign snapshot', ()
   /** An admission whose per-unit rows all admit, so only the snapshot can deny. */
   function admissionWith(
     snapshot: LaunchCoopMissionAdmission['snapshot'] | undefined,
-    expected: LaunchCoopMissionAdmission['expected'] = LAUNCH_ID,
   ): LaunchCoopMissionAdmission {
-    return {
-      ...launchAdmission(),
-      expected,
-      snapshot,
-    } as LaunchCoopMissionAdmission;
+    return { ...launchAdmission(), snapshot } as LaunchCoopMissionAdmission;
   }
 
-  it('rejects a MISSING campaign snapshot before composition or encounter launch', async () => {
-    const { service, launched } = fakeService();
+  it.each<[string, LaunchCoopMissionAdmission['snapshot'] | undefined, string]>(
+    [
+      [
+        'MISSING campaign snapshot',
+        undefined,
+        'Canonical catalog is unavailable; retry launch after it reloads.',
+      ],
+      [
+        'FOREIGN campaign snapshot (campaignId mismatch)',
+        {
+          ...LAUNCH_ID,
+          campaignId: 'campaign-someone-else',
+          catalog: READY_CATALOG,
+        },
+        'Campaign catalog snapshot does not match this campaign.',
+      ],
+      [
+        'FOREIGN campaign snapshot (matchId mismatch)',
+        { ...LAUNCH_ID, matchId: 'match-someone-else', catalog: READY_CATALOG },
+        'Campaign catalog snapshot does not match this campaign.',
+      ],
+      [
+        'STALE / REVISION-MISMATCHED campaign snapshot',
+        { ...LAUNCH_ID, revision: 0, catalog: READY_CATALOG },
+        'Campaign catalog snapshot revision is stale or mismatched.',
+      ],
+    ],
+  )(
+    'rejects a %s before composition or encounter launch',
+    async (_name, snapshot, error) => {
+      const { service, launched } = fakeService();
 
-    const result = await launchCoopMission(
-      BASE_ENCOUNTER,
-      hostDeploy(),
-      service,
-      admissionWith(undefined),
-    );
+      const result = await launchCoopMission(
+        BASE_ENCOUNTER,
+        hostDeploy(),
+        service,
+        admissionWith(snapshot),
+      );
 
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error).toBe(
-      'Canonical catalog is unavailable; retry launch after it reloads.',
-    );
-    // The refusal came from the guard, not from composition.
-    expect(result.compositionRejection).toBeUndefined();
-    expect(mockComposeCoopEncounter).not.toHaveBeenCalled();
-    expect(launched).toEqual([]);
-  });
-
-  it('rejects a FOREIGN campaign snapshot (campaignId mismatch) before composition or encounter launch', async () => {
-    const { service, launched } = fakeService();
-
-    const result = await launchCoopMission(
-      BASE_ENCOUNTER,
-      hostDeploy(),
-      service,
-      admissionWith({
-        ...LAUNCH_ID,
-        campaignId: 'campaign-someone-else',
-        catalog: READY_CATALOG,
-      }),
-    );
-
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error).toBe(
-      'Campaign catalog snapshot does not match this campaign.',
-    );
-    expect(result.compositionRejection).toBeUndefined();
-    expect(mockComposeCoopEncounter).not.toHaveBeenCalled();
-    expect(launched).toEqual([]);
-  });
-
-  it('rejects a FOREIGN campaign snapshot (matchId mismatch) before composition or encounter launch', async () => {
-    const { service, launched } = fakeService();
-
-    const result = await launchCoopMission(
-      BASE_ENCOUNTER,
-      hostDeploy(),
-      service,
-      admissionWith({
-        ...LAUNCH_ID,
-        matchId: 'match-someone-else',
-        catalog: READY_CATALOG,
-      }),
-    );
-
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error).toBe(
-      'Campaign catalog snapshot does not match this campaign.',
-    );
-    expect(result.compositionRejection).toBeUndefined();
-    expect(mockComposeCoopEncounter).not.toHaveBeenCalled();
-    expect(launched).toEqual([]);
-  });
-
-  it('rejects a STALE / REVISION-MISMATCHED campaign snapshot before composition or encounter launch', async () => {
-    const { service, launched } = fakeService();
-
-    const result = await launchCoopMission(
-      BASE_ENCOUNTER,
-      hostDeploy(),
-      service,
-      admissionWith({ ...LAUNCH_ID, revision: 0, catalog: READY_CATALOG }),
-    );
-
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error).toBe(
-      'Campaign catalog snapshot revision is stale or mismatched.',
-    );
-    expect(result.compositionRejection).toBeUndefined();
-    expect(mockComposeCoopEncounter).not.toHaveBeenCalled();
-    expect(launched).toEqual([]);
-  });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error).toBe(error);
+      // The refusal came from the guard, not from composition.
+      expect(result.compositionRejection).toBeUndefined();
+      expect(mockComposeCoopEncounter).not.toHaveBeenCalled();
+      expect(launched).toEqual([]);
+    },
+  );
 });

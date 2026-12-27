@@ -7,18 +7,13 @@
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { IViewerDeliveryAcknowledgement } from '@/lib/multiplayer/server/IMatchStore';
+import type { IViewerDeliveryAcknowledgementStore } from '@/lib/multiplayer/server/IMatchStore';
 
+import { gameUnit } from '@/__tests__/helpers/roster';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { MAX_VIEWER_UNACKED } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
@@ -26,24 +21,13 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { adaptedUnit } from './sequencedHost.test-helpers';
 import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-viewer-unacked-bound';
 const GM = 'gm';
 const P1 = 'p1';
 const P2 = 'p2';
-
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
-}
 
 /**
  * Living units far apart, no weapons, enough sinks that Heat is a
@@ -56,47 +40,8 @@ function lastingUnit(
   side: GameSide,
   position: { q: number; r: number },
 ): IAdaptedUnit {
-  return {
-    id,
-    side,
-    position,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    heatSinks: 12,
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  } as IAdaptedUnit;
+  const unit = { id, side, position, weapons: [], armored: true };
+  return { ...adaptedUnit(unit), heatSinks: 12 };
 }
 
 function makeSocket() {
@@ -114,15 +59,8 @@ function makeSocket() {
 function ackingStore() {
   const store = new InMemoryMatchStore({ quiet: true });
   const acks = new Map<string, number>();
-  const withAck = store as InMemoryMatchStore & {
-    acknowledgeViewerDelivery(
-      ack: IViewerDeliveryAcknowledgement,
-    ): Promise<void>;
-    getViewerDeliveryAcknowledgement(
-      matchId: string,
-      playerId: string,
-    ): Promise<IViewerDeliveryAcknowledgement | null>;
-  };
+  const withAck = store as InMemoryMatchStore &
+    IViewerDeliveryAcknowledgementStore;
   withAck.acknowledgeViewerDelivery = async (ack) => {
     const key = `${ack.matchId}:${ack.playerId}`;
     const previous = acks.get(key);
@@ -322,6 +260,23 @@ async function isolateP2(seated: Seated): Promise<IsolationDrive> {
   return { step, lastBurst };
 }
 
+/** P2 joins; the stream generation goes along with a cursor only. */
+function p2Joiner(
+  host: ServerMatchHost,
+  generation: ReturnType<typeof headOf>['streamGeneration'],
+) {
+  return (socket: ReturnType<typeof makeSocket>, cursor?: number) =>
+    host.handleSessionJoin(
+      socket,
+      P2,
+      undefined,
+      undefined,
+      cursor,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+      cursor === undefined ? undefined : generation,
+    );
+}
+
 describe('ServerMatchHost per-viewer unacked bound', () => {
   it("withholding Player 2's acks for MAX_VIEWER_UNACKED frames isolates Player 2 while Player 1's issued keeps growing", async () => {
     const seated = await seatedHost();
@@ -359,7 +314,6 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
     // first refused authority sequence, not a cursor object.
     const firstMissed = host.viewerFirstMissedAuthority(P2, lastHeld);
     const liveHead = host.highestSeq();
-    expect(firstMissed).not.toBeNull();
     expect(typeof firstMissed).toBe('number');
     expect(firstMissed).not.toBe(liveHead);
 
@@ -371,24 +325,16 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
     );
     const replayStart = sockP2.sent.slice(sentBefore).find((raw) => {
       return (raw as { kind?: string }).kind === 'ReplayStart';
-    }) as
-      | {
-          fromSeq?: number;
-          fromDeliverySequence?: number;
-          totalEvents?: number;
-        }
-      | undefined;
+    }) as { totalEvents?: number } | undefined;
 
     expect(replayStart).toBeDefined();
     // Player projections strip authority fromSeq; the resume start we
     // can read is the host mapping (firstMissed) plus the event tail.
-    expect(typeof firstMissed).toBe('number');
     if (typeof firstMissed === 'number') {
       const missedTail = await host.getEventsFromSeq(firstMissed);
       const liveOnly = await host.getEventsFromSeq(liveHead);
       expect(missedTail.length).toBeGreaterThan(liveOnly.length);
       expect(missedTail[0]?.sequence).toBe(firstMissed);
-      expect(missedTail[0]?.sequence).not.toBe(liveHead);
       expect(replayStart?.totalEvents).toBe(missedTail.length);
     }
   });
@@ -503,16 +449,7 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
       const seated = await seatedHost();
       const { host, store, sockP2 } = seated;
       const generation = headOf(sockP2.sent).streamGeneration;
-      const join = (socket: typeof sockP2, cursor?: number) =>
-        host.handleSessionJoin(
-          socket,
-          P2,
-          undefined,
-          undefined,
-          cursor,
-          REPLAY_FIDELITY_READER_MAX_VERSION,
-          cursor === undefined ? undefined : generation,
-        );
+      const join = p2Joiner(host, generation);
       const { step } = await isolateP2(seated);
       const newest = () => host.viewerIssued(P2) - 1;
       if (cause === 'a failed catch-up') {
@@ -598,16 +535,7 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
     const seated = await seatedHost();
     const { host, sockP2: first } = seated;
     const generation = headOf(first.sent).streamGeneration;
-    const join = (socket: typeof first, cursor?: number) =>
-      host.handleSessionJoin(
-        socket,
-        P2,
-        undefined,
-        undefined,
-        cursor,
-        REPLAY_FIDELITY_READER_MAX_VERSION,
-        cursor === undefined ? undefined : generation,
-      );
+    const join = p2Joiner(host, generation);
     const numbers = () =>
       (
         first.sent as {

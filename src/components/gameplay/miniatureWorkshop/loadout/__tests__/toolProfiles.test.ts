@@ -1,6 +1,5 @@
 import type { IMountStyle, VoxelDetail } from '../types';
 
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { moduleGeometry } from '../moduleGeometry';
 import { cellCoordinates, sizes, style, volume } from './moduleGeometryChecks';
 

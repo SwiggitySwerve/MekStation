@@ -1,12 +1,3 @@
-/**
- * SimulationRunner — GameCreated seed-event tests
- *
- * Per `emit-game-created-from-runner` (`simulation-system` delta — "Runner
- * Emits GameCreated as Seed Event"). Covers all 3 spec scenarios plus
- * the runner-vs-hydration path distinctions surfaced during the OMO
- * Council audit on PR A1's replay viewer.
- */
-
 import type { IGameCreatedPayload } from '@/types/gameplay';
 
 import { StandStillAIPlayer } from '@/simulation/ai/StandStillAIPlayer';

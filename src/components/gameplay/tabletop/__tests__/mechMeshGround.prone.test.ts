@@ -367,9 +367,8 @@ function readPose(parts: readonly IMechPart[], pose: IMechPose) {
 
 describeWithModels('prone rest of installed models', () => {
   // Expected kinds follow the preference face down with legs, face down,
-  // face up, side, among rests no taller than the standing figure. Evidence:
-  // .review/mount-rollout-20261218/prone2/explore-board.json. Omega and the
-  // Scorpion quad stand lower than any stable lying rest, so they take their
+  // face up, side, among rests no taller than the standing figure. Omega and
+  // the Scorpion quad stand lower than any stable lying rest, so they take their
   // lowest one, on the side. The Blitzkrieg has no face-down rest that
   // reaches its legs.
   it.each([

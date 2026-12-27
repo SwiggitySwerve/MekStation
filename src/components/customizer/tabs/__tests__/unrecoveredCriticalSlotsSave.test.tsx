@@ -6,8 +6,6 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { TargetedSaveUnitDialog } from '@/components/customizer/tabs/MultiUnitTabs';
 import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabsController.dialogs';
@@ -36,13 +34,9 @@ import daedalus from '../../../../../public/data/units/battlemechs/4-clan-invasi
 import scarecrow from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { create: jest.fn(), save: jest.fn() },
@@ -69,6 +63,19 @@ jest.mock('@/hooks/useUnitValidation', () => ({
 const closeTab = jest.fn();
 const renameTab = jest.fn();
 type Mode = 'create' | 'overwrite' | 'save-on-close';
+
+/** Waits for the mode's one library write and, when saving on close, the close. */
+async function waitForWrite(mode: Mode, tabId: string) {
+  await waitFor(() =>
+    expect(
+      mode === 'overwrite'
+        ? customUnitApiService.save
+        : customUnitApiService.create,
+    ).toHaveBeenCalledTimes(1),
+  );
+  if (mode === 'save-on-close')
+    await waitFor(() => expect(closeTab).toHaveBeenCalledWith(tabId));
+}
 
 function Harness({ tab, mode }: { tab: TabInfo; mode: Mode }) {
   const handlers = useDialogHandlers(closeTab, renameTab, () => tab);
@@ -228,16 +235,8 @@ it.each<Mode>(['create', 'overwrite', 'save-on-close'])(
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
-    await waitFor(() =>
-      expect(
-        mode === 'overwrite'
-          ? customUnitApiService.save
-          : customUnitApiService.create,
-      ).toHaveBeenCalledTimes(1),
-    );
-    if (mode === 'save-on-close')
-      await waitFor(() => expect(closeTab).toHaveBeenCalledWith(before.id));
-    else expect(closeTab).not.toHaveBeenCalled();
+    await waitForWrite(mode, before.id);
+    if (mode !== 'save-on-close') expect(closeTab).not.toHaveBeenCalled();
   },
 );
 
@@ -272,15 +271,7 @@ it.each<Mode>(['create', 'overwrite', 'save-on-close'])(
       screen.getByRole('button', { name: new RegExp(`^${label}$`) }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
-    await waitFor(() =>
-      expect(
-        mode === 'overwrite'
-          ? customUnitApiService.save
-          : customUnitApiService.create,
-      ).toHaveBeenCalledTimes(1),
-    );
-    if (mode === 'save-on-close')
-      await waitFor(() => expect(closeTab).toHaveBeenCalledWith(before.id));
+    await waitForWrite(mode, before.id);
   },
 );
 

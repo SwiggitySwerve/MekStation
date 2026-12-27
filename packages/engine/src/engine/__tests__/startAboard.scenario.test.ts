@@ -26,6 +26,7 @@ import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
 import { gameUnitsWithAdaptedCombatSeeds } from '../InteractiveSession.setup';
 import { adapted, pilot } from './catalogBattle';
+import { of as payloadsOf } from './catalogSupport.test-helpers';
 import { expectReloads } from './expectReloads';
 
 const APC = 'vehicles/Heavy Tracked APC';
@@ -248,9 +249,7 @@ describe('a vehicle lost on turn 1', () => {
     return battle.getSession();
   }
   const events = (session: IGameSession, type: GameEventType) =>
-    session.events
-      .filter((event) => event.type === type)
-      .map(({ payload }) => payload);
+    payloadsOf<IGameEvent['payload']>(session.events, type);
 
   // Out on 1 to 4, as from any wreck (TWGameManager.java:24255-24258).
   it('lets those who started aboard out on 4 or less', () => {

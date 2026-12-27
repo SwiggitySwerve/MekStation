@@ -14,6 +14,10 @@ import {
   opponentId,
   playerId,
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
+import {
+  activation,
+  drive,
+} from '@/lib/campaign/battle/__tests__/driveCampaignBattle.test-helpers';
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import {
   resolveCampaignAction,
@@ -37,27 +41,6 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 
 import { unitNames } from '../../soloUnitDisplay';
 import { SoloBattleBoard } from '../SoloBattleBoard';
-
-type Stop = (battle: ICampaignBattle) => boolean;
-
-/** Accepted Pass/AdvancePhase commands only, until `stop` holds. */
-function drive(battle: ICampaignBattle, stop: Stop): ICampaignBattle {
-  for (let step = 0; step < 80; step += 1) {
-    if (stop(battle)) return battle;
-    const active = campaignActivation(battle.session);
-    battle = resolveCampaignAction(
-      battle,
-      active ? { kind: 'Pass', unitId: active } : { kind: 'AdvancePhase' },
-    );
-  }
-  throw new Error('The battle never reached the requested activation');
-}
-
-const activation =
-  (phase: GamePhase, unitId: string): Stop =>
-  ({ session }) =>
-    session.currentState.phase === phase &&
-    campaignActivation(session) === unitId;
 
 function renderBoard(
   battle: ICampaignBattle,

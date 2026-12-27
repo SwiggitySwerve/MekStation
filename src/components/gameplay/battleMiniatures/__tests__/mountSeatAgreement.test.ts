@@ -2,34 +2,21 @@
  * The battle map seats a loadout on two measured bores as the customizer
  * does, intact and after a section loss. Synthetic seats with the
  * JagerMech's sizes, so no model files.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import type { IMountBodyFiles } from '../../miniatureAssets/pack';
-import type { IChassisHardpointTable } from '../../miniatureHierarchy/hardpoints';
 
 import { assembleCustomMount } from '../../miniatureAssets/assembleCustomMount';
 import { mountBodyForBase } from '../../miniatureAssets/catalog';
 import { loadBodySurfaces } from '../../miniatureAssets/load';
-import { IDENTITY_FRAME } from '../../miniatureHierarchy/frames';
-import {
-  ChassisSource,
-  HardpointAnchorKind,
-  HardpointFacing,
-} from '../../miniatureHierarchy/hardpoints';
 import { PREPARED_HARDPOINTS } from '../../miniatureHierarchy/preparedHardpointRegistry';
-import {
-  omittedSectionsForLocations,
-  SECTION_TREE,
-  SectionId,
-} from '../../miniatureHierarchy/sectionHierarchy';
+import { omittedSectionsForLocations } from '../../miniatureHierarchy/sectionHierarchy';
 import { workshopRoster } from '../../miniatureWorkshop/catalog';
-import { MechPartGroup } from '../../tabletop/mechKitParts';
 import { loadBattleParts } from '../loadBattleParts';
 import { omittedParts } from '../omittedParts';
 import { resolveCustomBody } from '../resolveBody';
+import { twoBoreArms } from './mountSeats.fixture';
 
 jest.mock('../resolveBody', () => ({
   resolveBody: jest.fn(),
@@ -55,39 +42,6 @@ jest.mock('../../miniatureAssets/assembleCustomMount', () => {
 
 const assemble = jest.mocked(assembleCustomMount);
 
-const arms = [
-  ['la', MechLocation.LEFT_ARM, SectionId.LEFT_FOREARM, -12],
-  ['ra', MechLocation.RIGHT_ARM, SectionId.RIGHT_FOREARM, 12],
-] as const;
-const bores = [
-  ['big', 4.29, 38],
-  ['small', 1.93, 32],
-] as const;
-
-const table: IChassisHardpointTable = {
-  version: 1,
-  chassisId: 'jagermech-rangefinder',
-  configuration: MechConfiguration.BIPED,
-  source: ChassisSource.GALLERY_CANDIDATE,
-  sections: SECTION_TREE.map((s) => s.id),
-  joints: [],
-  hardpoints: arms.flatMap(([arm, location, section, x]) =>
-    bores.map(([bore, size, z]) => ({
-      id: arm + '-' + bore,
-      location,
-      section,
-      group: MechPartGroup.Upper,
-      facing: HardpointFacing.FRONT,
-      anchor: {
-        kind: HardpointAnchorKind.SEAT as const,
-        seatId: arm + '-' + bore,
-        rest: { ...IDENTITY_FRAME, origin: [x, 4, z] as const, scale: 1 },
-      },
-      barrelFit: { width: size, height: size, front: 5 },
-    })),
-  ),
-};
-
 // The customizer's rows carry their tonnage; the board's snapshot does not.
 const loadout = [
   ['medium-laser', 'Medium Laser', MechLocation.LEFT_ARM, 'LEFT_ARM', 1],
@@ -100,13 +54,12 @@ const design = 'jagermech-jm6-s';
 const recipe = workshopRoster.find((r) => r.referenceId === design)!;
 
 beforeEach(() => {
-  jest.clearAllMocks();
   jest.mocked(resolveCustomBody).mockResolvedValue(recipe);
   jest
     .mocked(mountBodyForBase)
     .mockReturnValue({ id: 'jagermech-bare' } as IMountBodyFiles);
   jest.mocked(loadBodySurfaces).mockResolvedValue([]);
-  jest.mocked(PREPARED_HARDPOINTS.table).mockReturnValue(table);
+  jest.mocked(PREPARED_HARDPOINTS.table).mockReturnValue(twoBoreArms);
 });
 
 /** Which weapon sits in which seat, whatever each path calls its rows. */
@@ -157,7 +110,7 @@ it('seats a loadout as the customizer does, intact and after a section loss', as
       assetId: 'jagermech-bare',
       level: 'studio',
       bodySurfaces: [],
-      table,
+      table: twoBoreArms,
       loadout: customizer,
       tonnage: 65,
       omittedSections,

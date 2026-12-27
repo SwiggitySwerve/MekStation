@@ -28,16 +28,21 @@ describe('SQLiteEventJournalWriter', () => {
 
   beforeEach(async () => {
     dir = await mkdtemp(path.join(tmpdir(), 'event-journal-writer-'));
-    resetSQLiteService();
-    getSQLiteService({ path: path.join(dir, 'writer.db') }).initialize();
-    db = getSQLiteService().getDatabase();
-    writer = new SQLiteEventJournalWriter(db, () => NOW);
+    reopenWriter();
     sequence = 1;
   });
   afterEach(async () => {
     resetSQLiteService();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
+
+  /** Opens, or reopens, the writer over this test's database file. */
+  function reopenWriter(): void {
+    resetSQLiteService();
+    getSQLiteService({ path: path.join(dir, 'writer.db') }).initialize();
+    db = getSQLiteService().getDatabase();
+    writer = new SQLiteEventJournalWriter(db, () => NOW);
+  }
 
   function command(
     expectedRevision = 0,
@@ -153,11 +158,9 @@ describe('SQLiteEventJournalWriter', () => {
 
   /**
    * Finding #98: a candidate head is planted at the parent event, which
-   * does not exist on this branch. W1/W5 are red today; W2-W4 already
-   * refuse and stay that way unless the seed check is too loose.
+   * does not exist on this branch.
    */
   function plantCandidateSeed(input: {
-    readonly branchId?: string;
     readonly baseRevision: number;
     readonly baseEventId: string;
     readonly baseDigest: string;
@@ -172,7 +175,7 @@ describe('SQLiteEventJournalWriter', () => {
        VALUES ('test', 'alpha', ?, 'root', 1, ?, ?, ?, 'building',
                'host-1', 'correction-rebuild:test:1:writer-seed', ?)`,
     ).run(
-      input.branchId ?? CANDIDATE,
+      CANDIDATE,
       input.baseRevision,
       input.baseEventId,
       input.baseDigest,
@@ -182,7 +185,7 @@ describe('SQLiteEventJournalWriter', () => {
       `INSERT INTO event_journal_stream_heads
          (stream_type, stream_id, branch_id, stream_revision, event_digest)
        VALUES ('test', 'alpha', ?, ?, ?)`,
-    ).run(input.branchId ?? CANDIDATE, input.headRevision, input.headDigest);
+    ).run(CANDIDATE, input.headRevision, input.headDigest);
   }
 
   async function seedRootThenBranchTables() {
@@ -343,13 +346,6 @@ describe('SQLiteEventJournalWriter', () => {
         .get() as RelevantCounts;
     }
 
-    async function reopenWriter(): Promise<void> {
-      resetSQLiteService();
-      getSQLiteService({ path: path.join(dir, 'writer.db') }).initialize();
-      db = getSQLiteService().getDatabase();
-      writer = new SQLiteEventJournalWriter(db, () => NOW);
-    }
-
     function ready(raw: Journal.IAppendEventBatch<Payload>): PreparedReady {
       return { kind: 'ready', context: { sourceId: 'src-1' }, raw };
     }
@@ -445,7 +441,7 @@ describe('SQLiteEventJournalWriter', () => {
         canonicalizeCommandIdentityV1(preparedRaw).digest,
       );
 
-      await reopenWriter();
+      reopenWriter();
       expect(await writer.append(preparedRaw)).toEqual(result);
       expect(await writer.getCommandReceipt(preparedRaw.commandId)).toEqual(
         result.receipt,
@@ -474,7 +470,6 @@ describe('SQLiteEventJournalWriter', () => {
       expect(refused).toEqual({ status: 'blocked' });
       expect(extendCalls).toBe(0);
       expect(relevantCounts()).toEqual(before);
-      expect(await writer.getCommandReceipt('command-missing')).toBeNull();
     });
 
     it('rejects a malformed prepared batch and duplicate event IDs without publishing', async () => {
@@ -589,82 +584,58 @@ describe('SQLiteEventJournalWriter', () => {
       expect(await writer.getCommandReceipt(raw.commandId)).toBeNull();
     });
 
-    it('rejects thenable prepare, refused-result, and extend returns before commit', async () => {
-      const thenableMessage = /thenable results are rejected before commit/;
-      // Prepare is a synchronous callback. Generic TResult does not
-      // statically exclude Promises; the runtime guard enforces that
-      // refused.result and extend returns are not thenable before commit.
-      function callableThenable(value: unknown): unknown {
-        return Object.assign(() => value, {
-          then(
-            onFulfilled?: (result: unknown) => unknown,
-            onRejected?: (reason: unknown) => unknown,
-          ) {
-            return Promise.resolve(value).then(onFulfilled, onRejected);
-          },
-        });
-      }
-      const kinds = ['promise', 'callable'] as const;
-      const seams = ['prepare', 'refused.result', 'extend'] as const;
-      const outcomes: Array<{
-        readonly seam: string;
-        readonly rejected: boolean;
-        readonly message: string;
-        readonly unchanged: boolean;
-        readonly receipt: Journal.ICommandReceipt | null;
-      }> = [];
-      for (const kind of kinds) {
-        const wrap = (value: unknown): unknown =>
-          kind === 'promise' ? Promise.resolve(value) : callableThenable(value);
-        for (const seam of seams) {
-          const raw = command();
-          const snapshot = relevantCounts();
-          let rejected = false;
-          let message = 'resolved';
-          const prepareFn = (seam === 'prepare'
-            ? () => wrap(ready(raw))
-            : seam === 'refused.result'
-              ? () => ({
-                  kind: 'refused' as const,
-                  result: wrap('async-refusal'),
-                })
-              : () => ready(raw)) as unknown as PreparedPrepare<unknown>;
-          const extendFn: PreparedExtend<unknown> =
-            seam === 'extend'
-              ? (handle, _context, append) => {
-                  requireCommitted(append());
-                  insertExtension(handle, `${kind}-thenable-extend`);
-                  return wrap('async-extend');
-                }
-              : unusedExtend(`extend must not run after ${kind} ${seam}`);
-          try {
-            await writer.appendPreparedWithExtension(prepareFn, extendFn);
-          } catch (error) {
-            rejected = true;
-            message = error instanceof Error ? error.message : String(error);
-          }
-          outcomes.push({
-            seam: `${kind}:${seam}`,
-            rejected,
-            message,
-            unchanged:
-              JSON.stringify(relevantCounts()) === JSON.stringify(snapshot),
-            receipt: await writer.getCommandReceipt(raw.commandId),
+    it.each([
+      ['promise', 'prepare'],
+      ['promise', 'refused.result'],
+      ['promise', 'extend'],
+      ['callable', 'prepare'],
+      ['callable', 'refused.result'],
+      ['callable', 'extend'],
+    ] as const)(
+      'rejects a %s thenable from %s before commit',
+      async (kind, seam) => {
+        const thenableMessage = /thenable results are rejected before commit/;
+        // Prepare is a synchronous callback. Generic TResult does not
+        // statically exclude Promises; the runtime guard enforces that
+        // refused.result and extend returns are not thenable before commit.
+        function callableThenable(value: unknown): unknown {
+          return Object.assign(() => value, {
+            then(
+              onFulfilled?: (result: unknown) => unknown,
+              onRejected?: (reason: unknown) => unknown,
+            ) {
+              return Promise.resolve(value).then(onFulfilled, onRejected);
+            },
           });
         }
-      }
-      expect(outcomes).toEqual(
-        kinds.flatMap((kind) =>
-          seams.map((seam) => ({
-            seam: `${kind}:${seam}`,
-            rejected: true,
-            message: expect.stringMatching(thenableMessage),
-            unchanged: true,
-            receipt: null,
-          })),
-        ),
-      );
-    });
+        const wrap = (value: unknown): unknown =>
+          kind === 'promise' ? Promise.resolve(value) : callableThenable(value);
+        const raw = command();
+        const snapshot = relevantCounts();
+        const prepareFn = (seam === 'prepare'
+          ? () => wrap(ready(raw))
+          : seam === 'refused.result'
+            ? () => ({
+                kind: 'refused' as const,
+                result: wrap('async-refusal'),
+              })
+            : () => ready(raw)) as unknown as PreparedPrepare<unknown>;
+        const extendFn: PreparedExtend<unknown> =
+          seam === 'extend'
+            ? (handle, _context, append) => {
+                requireCommitted(append());
+                insertExtension(handle, `${kind}-thenable-extend`);
+                return wrap('async-extend');
+              }
+            : unusedExtend(`extend must not run after ${kind} ${seam}`);
+
+        await expect(
+          writer.appendPreparedWithExtension(prepareFn, extendFn),
+        ).rejects.toThrow(thenableMessage);
+        expect(relevantCounts()).toEqual(snapshot);
+        expect(await writer.getCommandReceipt(raw.commandId)).toBeNull();
+      },
+    );
   });
 
   it('keeps appendWithExtension parse-then-transaction order and typed conflicts', async () => {

@@ -1,5 +1,4 @@
 /** Capture the actual painted pixels in jsdom, which has no Canvas2D.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 export function withMiniatureCanvas(
   check: (frames: Uint8ClampedArray[]) => void,

@@ -3,10 +3,7 @@ import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { TurnoverFrequency } from '@/types/campaign/Campaign';
 
-import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 
 import type { TurnoverReport } from '../../turnover/turnoverCheck';
@@ -15,64 +12,28 @@ import {
   campaignDayStores,
   useCampaignRosterStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
-import { _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
 import { runTurnoverChecks } from '../../turnover/turnoverCheck';
 import {
   createTurnoverProcessor,
   shouldRunTurnover,
   applyTurnoverResults,
 } from '../turnoverProcessor';
+import { createTestCampaign as createProcessorCampaign } from './processorSuite.test-helpers';
+import { makeRosterPilot } from './rosterPilot.test-helpers';
 
 const turnoverProcessor = createTurnoverProcessor(campaignDayStores);
 
-function createTestCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
-  return {
-    id: 'campaign-001',
-    name: 'Test Campaign',
-    currentDate: new Date('3025-06-15T00:00:00Z'),
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'force-root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(1000000) },
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: createDefaultCampaignOptions(),
+const createTestCampaign = (): ICampaign =>
+  createProcessorCampaign({
     createdAt: '3020-01-01T00:00:00Z',
     updatedAt: '3025-06-15T00:00:00Z',
-    ...overrides,
-    campaignType: CampaignType.MERCENARY,
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: overrides.unitCombatStates ?? {},
-  };
-}
+  });
 
-/**
- * Seed a single roster entry with the given pilotId so applyTurnoverResults
- * has a target to patch via applyPilotPatches (per PR4 of
- * `wire-iperson-hard-cutover`). Resets the rest of the store fields to
- * a clean baseline.
- */
 function seedRoster(pilotId: string): void {
   useCampaignRosterStore.setState({
     campaignId: 'campaign-001',
     units: [],
-    pilots: [
-      {
-        pilotId,
-        pilotName: pilotId,
-        status: CampaignPilotStatus.Active,
-        wounds: 0,
-        recoveryTime: 0,
-        xp: 0,
-        campaignXpEarned: 0,
-        campaignKills: 0,
-        campaignMissions: 0,
-        primaryRole: CampaignPersonnelRole.PILOT,
-        rankIndex: 0,
-        hireDate: new Date('3024-01-01'),
-      },
-    ],
+    pilots: [makeRosterPilot(pilotId, { pilotName: pilotId })],
     missions: [],
     activeMissionId: null,
     missionCount: 0,
@@ -80,72 +41,21 @@ function seedRoster(pilotId: string): void {
 }
 
 describe('shouldRunTurnover', () => {
-  it('should return true on Monday for weekly frequency', () => {
-    // 3025-06-20 is a Monday (UTC day 1)
-    const monday = new Date('3025-06-20T00:00:00Z');
-    const options = { turnoverCheckFrequency: 'weekly' as TurnoverFrequency };
-    expect(shouldRunTurnover(options, monday)).toBe(true);
-  });
-
-  it('should return false on Tuesday for weekly frequency', () => {
-    // 3025-06-21 is a Tuesday (UTC day 2)
-    const tuesday = new Date('3025-06-21T00:00:00Z');
-    const options = { turnoverCheckFrequency: 'weekly' as TurnoverFrequency };
-    expect(shouldRunTurnover(options, tuesday)).toBe(false);
-  });
-
-  it('should return true on 1st of month for monthly frequency', () => {
-    const firstOfMonth = new Date('3025-07-01T00:00:00Z');
-    const options = { turnoverCheckFrequency: 'monthly' as TurnoverFrequency };
-    expect(shouldRunTurnover(options, firstOfMonth)).toBe(true);
-  });
-
-  it('should return false on 15th for monthly frequency', () => {
-    const midMonth = new Date('3025-06-15T00:00:00Z');
-    const options = { turnoverCheckFrequency: 'monthly' as TurnoverFrequency };
-    expect(shouldRunTurnover(options, midMonth)).toBe(false);
-  });
-
-  it('should return true on Jan 1st for quarterly frequency', () => {
-    const jan1 = new Date('3025-01-01T00:00:00Z');
-    const options = {
-      turnoverCheckFrequency: 'quarterly' as TurnoverFrequency,
-    };
-    expect(shouldRunTurnover(options, jan1)).toBe(true);
-  });
-
-  it('should return true on Apr 1st for quarterly frequency', () => {
-    const apr1 = new Date('3025-04-01T00:00:00Z');
-    const options = {
-      turnoverCheckFrequency: 'quarterly' as TurnoverFrequency,
-    };
-    expect(shouldRunTurnover(options, apr1)).toBe(true);
-  });
-
-  it('should return false on Feb 1st for quarterly frequency', () => {
-    const feb1 = new Date('3025-02-01T00:00:00Z');
-    const options = {
-      turnoverCheckFrequency: 'quarterly' as TurnoverFrequency,
-    };
-    expect(shouldRunTurnover(options, feb1)).toBe(false);
-  });
-
-  it('should return true on Jan 1st for annually frequency', () => {
-    const jan1 = new Date('3025-01-01T00:00:00Z');
-    const options = { turnoverCheckFrequency: 'annually' as TurnoverFrequency };
-    expect(shouldRunTurnover(options, jan1)).toBe(true);
-  });
-
-  it('should return false on Jun 15 for annually frequency', () => {
-    const midYear = new Date('3025-06-15T00:00:00Z');
-    const options = { turnoverCheckFrequency: 'annually' as TurnoverFrequency };
-    expect(shouldRunTurnover(options, midYear)).toBe(false);
-  });
-
-  it('should return false for never frequency', () => {
-    const anyDate = new Date('3025-06-16T00:00:00Z');
-    const options = { turnoverCheckFrequency: 'never' as TurnoverFrequency };
-    expect(shouldRunTurnover(options, anyDate)).toBe(false);
+  // 3025-06-20 is a Monday and 3025-06-21 a Tuesday (UTC).
+  it.each<[TurnoverFrequency, string, boolean]>([
+    ['weekly', '3025-06-20', true],
+    ['weekly', '3025-06-21', false],
+    ['monthly', '3025-07-01', true],
+    ['monthly', '3025-06-15', false],
+    ['quarterly', '3025-01-01', true],
+    ['quarterly', '3025-04-01', true],
+    ['quarterly', '3025-02-01', false],
+    ['annually', '3025-01-01', true],
+    ['annually', '3025-06-15', false],
+    ['never', '3025-06-16', false],
+  ])('checks %s turnover on %s: %s', (turnoverCheckFrequency, day, due) => {
+    const date = new Date(`${day}T00:00:00Z`);
+    expect(shouldRunTurnover({ turnoverCheckFrequency }, date)).toBe(due);
   });
 
   it('should default to monthly when frequency not set', () => {
@@ -155,38 +65,30 @@ describe('shouldRunTurnover', () => {
   });
 });
 
+const departure: TurnoverReport['results'][number] = {
+  personId: 'p1',
+  personName: 'Alice',
+  roll: 2,
+  targetNumber: 5,
+  modifiers: [],
+  passed: false,
+  departureType: 'retired',
+  payout: new Money(12000),
+};
+const report: TurnoverReport = {
+  results: [departure],
+  totalChecked: 1,
+  totalDepartures: 1,
+  totalPayout: departure.payout,
+};
+
 describe('applyTurnoverResults', () => {
   beforeEach(() => seedRoster('p1'));
   it('should mark departed personnel with departureReason=retired', () => {
-    seedRoster('p1');
-    const campaign = createTestCampaign({});
-
-    const report: TurnoverReport = {
-      results: [
-        {
-          personId: 'p1',
-          personName: 'Alice',
-          roll: 2,
-          targetNumber: 5,
-          modifiers: [],
-          passed: false,
-          departureType: 'retired',
-          payout: new Money(12000),
-        },
-      ],
-      totalChecked: 1,
-      totalDepartures: 1,
-      totalPayout: new Money(12000),
-    };
+    const campaign = createTestCampaign();
 
     const date = new Date('3025-06-15T00:00:00Z');
-    const updated = applyTurnoverResults(
-      campaign,
-      report,
-      date,
-      campaignDayStores,
-    );
-    void updated;
+    applyTurnoverResults(campaign, report, date, campaignDayStores);
     const person = useCampaignRosterStore
       .getState()
       .pilots.find((p) => p.pilotId === 'p1');
@@ -196,8 +98,7 @@ describe('applyTurnoverResults', () => {
   });
 
   it('should mark departed personnel with departureReason=deserted', () => {
-    seedRoster('p1');
-    const campaign = createTestCampaign({});
+    const campaign = createTestCampaign();
 
     const report: TurnoverReport = {
       results: [
@@ -224,7 +125,6 @@ describe('applyTurnoverResults', () => {
       date,
       campaignDayStores,
     );
-    void updated;
     const person = useCampaignRosterStore
       .getState()
       .pilots.find((p) => p.pilotId === 'p1');
@@ -234,25 +134,7 @@ describe('applyTurnoverResults', () => {
   });
 
   it('should record payout as financial transaction', () => {
-    const campaign = createTestCampaign({});
-
-    const report: TurnoverReport = {
-      results: [
-        {
-          personId: 'p1',
-          personName: 'Alice',
-          roll: 2,
-          targetNumber: 5,
-          modifiers: [],
-          passed: false,
-          departureType: 'retired',
-          payout: new Money(12000),
-        },
-      ],
-      totalChecked: 1,
-      totalDepartures: 1,
-      totalPayout: new Money(12000),
-    };
+    const campaign = createTestCampaign();
 
     const date = new Date('3025-06-15T00:00:00Z');
     const updated = applyTurnoverResults(
@@ -267,8 +149,7 @@ describe('applyTurnoverResults', () => {
   });
 
   it('should not modify personnel who passed the check', () => {
-    seedRoster('p1');
-    const campaign = createTestCampaign({});
+    const campaign = createTestCampaign();
 
     const report: TurnoverReport = {
       results: [
@@ -289,13 +170,7 @@ describe('applyTurnoverResults', () => {
     };
 
     const date = new Date('3025-06-15T00:00:00Z');
-    const updated = applyTurnoverResults(
-      campaign,
-      report,
-      date,
-      campaignDayStores,
-    );
-    void updated;
+    applyTurnoverResults(campaign, report, date, campaignDayStores);
     const person = useCampaignRosterStore
       .getState()
       .pilots.find((p) => p.pilotId === 'p1');
@@ -307,23 +182,6 @@ describe('applyTurnoverResults', () => {
 describe('departure settlement lifecycle', () => {
   const date = new Date('3025-07-01T00:00:00Z');
   const nextMonth = new Date('3025-08-01T00:00:00Z');
-  const departure: TurnoverReport['results'][number] = {
-    personId: 'p1',
-    personName: 'Alice',
-    roll: 2,
-    targetNumber: 5,
-    modifiers: [],
-    passed: false,
-    departureType: 'retired',
-    payout: new Money(12000),
-  };
-  const report: TurnoverReport = {
-    results: [departure],
-    totalChecked: 1,
-    totalDepartures: 1,
-    totalPayout: departure.payout,
-  };
-
   beforeEach(() => seedRoster('p1'));
 
   it('does not pay again when the original departure report is replayed', () => {

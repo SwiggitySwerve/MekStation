@@ -13,21 +13,23 @@
  * isolated module registry; no source file changes.
  */
 import {
-  formatModelCheckFailure,
-  type ModelCheckResult,
-} from '@/test-utils/stateMachineModelChecker';
-import {
   GamePhase as Phase,
   GameSide as Side,
   type IUnitGameState,
 } from '@/types/gameplay';
 
-import type { ITurnModelState } from './sequencedTurnModel.invariants.test-helpers';
-
+import {
+  counterexample,
+  expectProved,
+  exploreMutatedModules,
+  type Mutation,
+  type OperabilityModule,
+  type OrderModule,
+  type TimingModule,
+} from './modelCheck.test-helpers';
 import {
   exploreCombatModel,
   openingKey,
-  type CombatAction,
   type ICombatModelBounds,
 } from './sequencedCombatModel.test-helpers';
 
@@ -70,37 +72,11 @@ const REQUIRED_CASUALTIES = [
   'p:destroyed',
 ];
 
-type Result = ModelCheckResult<ITurnModelState, CombatAction>;
-type Exploration = ReturnType<typeof exploreCombatModel>;
-
 const P = Side.Player;
 const O = Side.Opponent;
 const MOVE = Phase.Movement;
 const FIRE = Phase.WeaponAttack;
 const MELEE = Phase.PhysicalAttack;
-
-function formatAction(action: CombatAction): string {
-  return Object.values(action).join(':');
-}
-
-function expectProved(result: Result) {
-  if (!result.proved) {
-    throw new Error(formatModelCheckFailure(result, formatAction));
-  }
-  return result;
-}
-
-function failure(result: Result) {
-  if (result.proved || result.reason === 'truncated') {
-    throw new Error(`expected a counterexample, got ${JSON.stringify(result)}`);
-  }
-  return {
-    reason: result.reason,
-    violation: result.violationName,
-    message: result.message,
-    trace: result.counterexample.map(formatAction),
-  };
-}
 
 describe('version 4 turns with hits and casualties (bounded, exhaustive)', () => {
   it('keeps scheduler, casualty oracle and every replay boundary in step through shooting and melee', () => {
@@ -170,63 +146,15 @@ describe('version 4 turns with hits and casualties (bounded, exhaustive)', () =>
   });
 });
 
-type TimingModule = typeof import('@/utils/gameplay/physicalTiming');
-type OrderModule = typeof import('@/utils/gameplay/alternatingOrder');
-type OperabilityModule = typeof import('@/utils/gameplay/unitOperability');
-type Mutation =
-  | { readonly order: (actual: OrderModule) => Partial<OrderModule> }
-  | { readonly timing: (actual: TimingModule) => Partial<TimingModule> }
-  | {
-      readonly operability: (
-        actual: OperabilityModule,
-      ) => Partial<OperabilityModule>;
-    };
-
 /** Explores NEXT_TURN with one production module patched in isolation. */
-function exploreMutated(mutation: Mutation): Exploration {
-  let explored: Exploration | undefined;
-  try {
-    // Use literal module specifiers in jest.doMock so static mock-path guards
-    // can inspect every mocked target without evaluating variables.
-    jest.isolateModules(() => {
-      if ('order' in mutation) {
-        jest.doMock('@/utils/gameplay/alternatingOrder', () => {
-          const actual = jest.requireActual<OrderModule>(
-            '@/utils/gameplay/alternatingOrder',
-          );
-          return { ...actual, ...mutation.order(actual) };
-        });
-      } else if ('timing' in mutation) {
-        jest.doMock('@/utils/gameplay/physicalTiming', () => {
-          const actual = jest.requireActual<TimingModule>(
-            '@/utils/gameplay/physicalTiming',
-          );
-          return { ...actual, ...mutation.timing(actual) };
-        });
-      } else {
-        jest.doMock('@/utils/gameplay/unitOperability', () => {
-          const actual = jest.requireActual<OperabilityModule>(
-            '@/utils/gameplay/unitOperability',
-          );
-          return { ...actual, ...mutation.operability(actual) };
-        });
-      }
-      const isolated = jest.requireActual<
-        typeof import('./sequencedCombatModel.test-helpers')
-      >('./sequencedCombatModel.test-helpers');
-      explored = isolated.exploreCombatModel(NEXT_TURN);
-    });
-  } finally {
-    if ('order' in mutation) {
-      jest.dontMock('@/utils/gameplay/alternatingOrder');
-    } else if ('timing' in mutation) {
-      jest.dontMock('@/utils/gameplay/physicalTiming');
-    } else {
-      jest.dontMock('@/utils/gameplay/unitOperability');
-    }
-  }
-  return explored!;
-}
+const exploreMutated = (mutation: Mutation) =>
+  exploreMutatedModules(mutation, () =>
+    jest
+      .requireActual<typeof import('./sequencedCombatModel.test-helpers')>(
+        './sequencedCombatModel.test-helpers',
+      )
+      .exploreCombatModel(NEXT_TURN),
+  );
 
 describe('mutation demonstration', () => {
   it('kills a scheduler that drops the surplus unit', () => {
@@ -236,7 +164,9 @@ describe('mutation demonstration', () => {
           .alternatingOrder(leading, replying)
           .slice(0, 2 * Math.min(leading.length, replying.length)),
     });
-    expect(failure(exploreMutated({ order: dropSurplus }).result)).toEqual({
+    expect(
+      counterexample(exploreMutated({ order: dropSurplus }).result),
+    ).toEqual({
       reason: 'invariant-violation',
       violation: 'casualty-oracle',
       message: 'order p,o differs from the opening order p,o,p2',
@@ -264,7 +194,9 @@ describe('mutation demonstration', () => {
         );
       },
     });
-    expect(failure(exploreMutated({ timing: ghostTargets }).result)).toEqual(
+    expect(
+      counterexample(exploreMutated({ timing: ghostTargets }).result),
+    ).toEqual(
       expect.objectContaining({
         reason: 'invariant-violation',
         violation: 'casualty-oracle',
@@ -281,7 +213,7 @@ describe('mutation demonstration', () => {
         )) as OperabilityModule['isPhaseActivationEligible'],
     });
     expect(
-      failure(exploreMutated({ operability: ignoreKnockout }).result),
+      counterexample(exploreMutated({ operability: ignoreKnockout }).result),
     ).toEqual(
       expect.objectContaining({
         reason: 'transition-invariant-violation',

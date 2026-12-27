@@ -1,126 +1,18 @@
+import { GameEventType, type IShutdownCheckPayload } from '@/types/gameplay';
+
+import { resolveHeatPhase } from '../gameSession';
 import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-  type IGameEvent,
-  type IGameUnit,
-  type IShutdownCheckPayload,
-} from '@/types/gameplay';
-
-import {
-  createGameSession,
-  startGame,
-  advancePhase,
-  resolveHeatPhase,
-  type DiceRoller,
-} from '../gameSession';
-
-// =============================================================================
-// Test Helpers
-// =============================================================================
-
-function createDiceRoller(total: number): DiceRoller {
-  return () => ({
-    dice: [Math.ceil(total / 2), Math.floor(total / 2)] as readonly number[],
-    total,
-    isSnakeEyes: total === 2,
-    isBoxcars: total === 12,
-  });
-}
-
-function createTestUnits(): IGameUnit[] {
-  return [
-    {
-      id: 'unit-1',
-      name: 'Atlas AS7-D',
-      side: GameSide.Player,
-      unitRef: 'atlas',
-      pilotRef: 'pilot-1',
-      gunnery: 4,
-      piloting: 5,
-      heatSinks: 20,
-    },
-    {
-      id: 'unit-2',
-      name: 'Hunchback HBK-4G',
-      side: GameSide.Opponent,
-      unitRef: 'hunchback',
-      pilotRef: 'pilot-2',
-      gunnery: 4,
-      piloting: 5,
-      heatSinks: 10,
-    },
-  ];
-}
-
-function setupGameAtHeatPhase() {
-  const config = {
-    mapRadius: 10,
-    turnLimit: 10,
-    victoryConditions: ['destruction'],
-    optionalRules: [],
-  };
-
-  let session = createGameSession(config, createTestUnits());
-  session = startGame(session, GameSide.Player);
-
-  // Advance through Initiative -> Movement -> WeaponAttack -> PhysicalAttack -> Heat
-  session = advancePhase(session); // -> Movement
-  session = advancePhase(session); // -> WeaponAttack
-  session = advancePhase(session); // -> PhysicalAttack
-  session = advancePhase(session); // -> Heat
-
-  return session;
-}
-
-/**
- * Injects heat into a unit by appending a HeatGenerated event.
- * This survives deriveState replay (unlike direct state mutation).
- */
-function setUnitHeat(
-  session: ReturnType<typeof setupGameAtHeatPhase>,
-  unitId: string,
-  targetHeat: number,
-) {
-  const currentHeat = session.currentState.units[unitId]?.heat ?? 0;
-  const delta = targetHeat - currentHeat;
-  if (delta <= 0) return session;
-
-  const event: IGameEvent = {
-    id: `heat-inject-${unitId}`,
-    gameId: session.id,
-    sequence: session.events.length,
-    timestamp: new Date().toISOString(),
-    type: GameEventType.HeatGenerated,
-    turn: session.currentState.turn,
-    phase: GamePhase.Heat,
-    actorId: unitId,
-    payload: {
-      unitId,
-      amount: delta,
-      source: 'external' as const,
-      newTotal: targetHeat,
-    },
-  };
-
-  const events = [...session.events, event];
-  const { deriveState } = require('../gameState');
-  const currentState = deriveState(session.id, events);
-
-  return { ...session, events, currentState };
-}
-
-// =============================================================================
-// constants/heat.ts Formula Tests
-// =============================================================================
+  createDiceRoller,
+  setupGameAtHeatPhase,
+  setUnitHeat,
+} from './heatSystem.test-helpers';
 
 describe('Smoke: ShutdownCheck TN & Replay Fidelity (Tasks 14.5 / 14.6)', () => {
-  it('heat 14 at start-of-heat → ShutdownCheck with TN 4', () => {
-    // Task 14.5: fixture ramps unit to heat 14 BEFORE dissipation; this
-    // must trigger a shutdown check with the canonical threshold TN.
+  it('14 heat after cooling → ShutdownCheck with TN 4', () => {
+    // Task 14.5: heat 14 left after dissipation must trigger a shutdown
+    // check with the canonical threshold TN.
     //
-    // unit-2 has 10 HS. We want heat 14 AFTER dissipation so set to 24.
-    // 24 - 10 = 14 → TN = 4.
+    // unit-2 has 10 HS, so set 24: 24 - 10 = 14 → TN = 4.
     let session = setupGameAtHeatPhase();
     session = setUnitHeat(session, 'unit-2', 24);
 

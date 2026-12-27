@@ -1,72 +1,43 @@
 /**
  * E2E-25 server boundary: a commit preserves the GM's private reason.
- * The durable match, bearer and mirrored journal fixtures follow
- * rewindCommitRoute.test.ts (events committed at combat journal mode
- * `enabled`, so the S1 mirror writes the history the commit reads,
- * U21); private reads use the shipped GM gate.
+ * The match comes from rewindRoute.test-helpers.ts; private reads use the
+ * shipped GM gate.
  */
 
 import type Database from 'better-sqlite3';
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import type { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 
 import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource';
-import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
-import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
-import {
-  _resetDefaultMatchStore,
-  _setDefaultMatchStoreForTests,
-} from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
-import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import exportHandler from '@/pages/api/matches/[id]/export';
 import commitHandler from '@/pages/api/matches/[id]/rewind-commit';
 import timelineHandler from '@/pages/api/matches/[id]/timeline';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
-import {
-  GameEventType,
-  GamePhase,
-} from '@/types/gameplay/GameSessionInterfaces';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
 
-import { type IHolder, mintHolder } from '../campaigns/campaignRouteFixture';
+import type { IHolder } from '../holders.test-helpers';
+
+import { activeMatchMeta } from '../matchFixtures.test-helpers';
+import {
+  callRewindRoute,
+  closeRewindRoom,
+  liveHead,
+  openRewindRoom,
+  rewindBody,
+  seedRewindMatch,
+} from './rewindRoute.test-helpers';
 
 const MATCH_ID = 'match-rewind-commit-reason';
 const AT = '2026-09-19T00:00:00.000Z';
-const HEAD_REVISION = 4;
 const PRIVATE_REASON = 'GM-only: hidden ambush metadata justified correction';
 const DEFAULT_REASON = 'authorized combat rewind';
-
-function gameEvent(sequence: number): IGameEvent {
-  return {
-    id: `event-${sequence}`,
-    gameId: MATCH_ID,
-    sequence,
-    timestamp: AT,
-    type: GameEventType.PhaseChanged,
-    turn: 1,
-    phase: GamePhase.Movement,
-    payload: {
-      fromPhase: GamePhase.Initiative,
-      toPhase: GamePhase.Movement,
-    },
-  } as unknown as IGameEvent;
-}
 
 describe('POST /api/matches/[id]/rewind-commit private reason', () => {
   let dir: string;
@@ -76,94 +47,29 @@ describe('POST /api/matches/[id]/rewind-commit private reason', () => {
   let guest: IHolder;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'rewind-commit-reason-'));
-    resetSQLiteService();
-    const service = getSQLiteService({ path: path.join(dir, 'route.db') });
-    service.initialize();
-    db = service.getDatabase();
-    host = await mintHolder('host');
-    guest = await mintHolder('guest');
-    store = new DurableMatchStore({ path: ':memory:' });
-    _setDefaultMatchStoreForTests(store);
-    _setCombatJournalAuthorityModeForTests('enabled');
-    await store.createMatch(activeMeta());
+    ({ dir, db, store, host, guest } = await openRewindRoom(
+      'rewind-commit-reason-',
+    ));
     // Two orders, the first ending at the revision the rows rewind to.
-    for (const first of [0, 2]) {
-      const committed = await store.appendCommandBatch(MATCH_ID, {
-        commandId: `seed-reason-${first}`,
-        actorId: host.playerId,
-        expectedRevision: first,
-        events: [first, first + 1].map((sequence) => gameEvent(sequence)),
-      });
-      expect(committed.kind).toBe('committed');
-    }
-    expect(liveHead()).toMatchObject({
-      branchId: MATCH_BASELINE_BRANCH_ID,
-      revision: HEAD_REVISION,
-    });
-  });
-
-  afterEach(async () => {
-    // Restored first so no later suite inherits the mode.
-    _setCombatJournalAuthorityModeForTests(null);
-    store.close();
-    _resetDefaultMatchStore();
-    resetSQLiteService();
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  });
-
-  function activeMeta(): IMatchMeta {
-    return {
-      matchId: MATCH_ID,
-      hostPlayerId: host.playerId,
-      playerIds: [host.playerId, guest.playerId],
-      sideAssignments: [
-        { playerId: host.playerId, side: 'player' },
-        { playerId: guest.playerId, side: 'opponent' },
+    await seedRewindMatch(
+      { db, store, host },
+      activeMatchMeta(MATCH_ID, host, guest, AT, 'Guest'),
+      [
+        [0, 1],
+        [2, 3],
       ],
-      status: 'active',
-      createdAt: AT,
-      updatedAt: AT,
-      config: { mapRadius: 4, turnLimit: 5 },
-      layout: '1v1',
-      seats: defaultSeats('1v1').map((seat) => ({
-        ...seat,
-        occupant: {
-          playerId: seat.slotId === 'alpha-1' ? host.playerId : guest.playerId,
-          displayName: seat.slotId === 'alpha-1' ? 'Host' : 'Guest',
-        },
-        ready: true,
-      })),
-    };
-  }
+      'seed-reason',
+    );
+  });
 
-  /** The match's journal head, read the way GET /head reads it. */
-  function liveHead() {
-    return readEffectiveStreamHead(db, new SQLiteEventHistoryBranchStore(db), {
-      streamType: 'match',
-      streamId: MATCH_ID,
-    });
-  }
+  afterEach(() => closeRewindRoom(store, dir));
 
-  async function commit(overrides: Record<string, unknown> = {}) {
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-      method: 'POST',
-      query: { id: MATCH_ID },
-      headers: { authorization: `Bearer ${host.wire}` },
-      body: {
-        targetRevision: 2,
-        expectedBranchId: MATCH_BASELINE_BRANCH_ID,
-        expectedRevision: HEAD_REVISION,
-        expectedDigest: liveHead().digest,
-        expectedGeneration: 1,
-        ...overrides,
-      },
+  function commit(overrides: Record<string, unknown> = {}) {
+    return callRewindRoute(commitHandler, {
+      id: MATCH_ID,
+      bearer: host.wire,
+      body: rewindBody(db, MATCH_ID, overrides),
     });
-    await commitHandler(req, res);
-    return {
-      status: res._getStatusCode(),
-      json: res._getJSONData() as Record<string, unknown>,
-    };
   }
 
   function effectiveHead() {

@@ -5,6 +5,7 @@ import type { StoreApi } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 
 import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
+import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
@@ -18,18 +19,20 @@ export interface StubCampaignStore {
   switchCampaign: (campaign: ICampaign) => void;
 }
 
+export interface MarkedStubCampaignStore extends StubCampaignStore {
+  pendingWrite: IPendingWrite | null;
+  setPendingWrite: (marker: IPendingWrite | null) => void;
+}
+
 /** Make a stand-in that holds the campaign, and register it as the live store. */
 export function registerStubCampaignStore(
   campaign: ICampaign | null,
-  held: Partial<
-    Pick<StubCampaignStore, 'rehydratedCampaignId' | 'cachedCampaignKey'>
-  > = {},
+  held: Partial<StubCampaignStore> = {},
 ): StoreApi<StubCampaignStore> {
   const store = createStore<StubCampaignStore>((set, get) => ({
     campaign,
     rehydratedCampaignId: null,
     cachedCampaignKey: null,
-    ...held,
     setCachedCampaignKey: (key) => set({ cachedCampaignKey: key }),
     updateCampaign: (updates) => {
       const current = get().campaign;
@@ -38,6 +41,7 @@ export function registerStubCampaignStore(
       });
     },
     switchCampaign: (next) => set({ campaign: next }),
+    ...held,
   }));
   registerCampaignStoreAccessor(
     () =>
@@ -45,6 +49,26 @@ export function registerStubCampaignStore(
         Parameters<typeof registerCampaignStoreAccessor>[0]
       >,
   );
+  return store;
+}
+
+/**
+ * The stand-in with a pending-write marker. A store that keeps one sends its
+ * loads through the pending-write decision, so suites ask for it by name.
+ */
+export function registerMarkedStubCampaignStore(
+  campaign: ICampaign | null,
+  held: Partial<StubCampaignStore> = {},
+): StoreApi<MarkedStubCampaignStore> {
+  const marked: Partial<MarkedStubCampaignStore> = {
+    ...held,
+    pendingWrite: null,
+    setPendingWrite: (pendingWrite) => store.setState({ pendingWrite }),
+  };
+  const store = registerStubCampaignStore(
+    campaign,
+    marked,
+  ) as StoreApi<MarkedStubCampaignStore>;
   return store;
 }
 

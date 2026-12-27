@@ -15,9 +15,6 @@
  * - `BLKFile.java:1285-1287` (writes `baseChassisFireConWeight` for Omni support vehicles)
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import { exportVehicleUnit } from '@/services/conversion/BlkExportVehicle';
@@ -41,7 +38,6 @@ import {
 import {
   clearAllVehicleStores,
   createVehicleFromFullState,
-  duplicateVehicle,
   hydrateOrCreateVehicle,
 } from '@/stores/vehicleStoreRegistry';
 import { TechBase } from '@/types/enums/TechBase';
@@ -52,13 +48,9 @@ import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/suppor
 import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -152,13 +144,6 @@ describe('support vehicle baseChassisFireConWeight end-to-end fidelity', () => {
       expect(editedWeight.isComplete).toBe(true);
       expect(editedWeight.exact! - blkWeight.exact!).toBeCloseTo(0.04, 9);
 
-      // Duplicate preserves baseChassisFireConWeight.
-      const dup = duplicateVehicle(editedState.id)!.getState();
-      expect(dup.baseChassisFireConWeight).toBe(0.05);
-      expect(
-        computeVehicleWeightBreakdown(dup, resolveCatalog).exact,
-      ).toBeCloseTo(editedWeight.exact!, 9);
-
       // Draft persistence + hydrate restores baseChassisFireConWeight.
       store.getState().markModified();
       const rawDraft = localStorage.getItem(
@@ -221,7 +206,7 @@ describe('support vehicle baseChassisFireConWeight end-to-end fidelity', () => {
     },
   );
 
-  it('distinguishes explicit zero from optional omission across loader, store, duplicate, draft, serializer, and BLK export', async () => {
+  it('distinguishes explicit zero from optional omission across loader, store, draft, serializer, and BLK export', async () => {
     // Explicit zero: pinned Hesiod Utility Vehicle Prime (Cargo).json has baseChassisFireConWeight: 0.0.
     const hesiodState = mapToVehicleState(
       readCanonicalVehicle('Hesiod Utility Vehicle Prime (Cargo).json'),
@@ -230,9 +215,6 @@ describe('support vehicle baseChassisFireConWeight end-to-end fidelity', () => {
     expect(hesiodState.baseChassisFireConWeight).toBe(0);
 
     const hesiodStore = createVehicleFromFullState(hesiodState);
-    const hesiodDup = duplicateVehicle(hesiodState.id)!.getState();
-    expect(hesiodDup.baseChassisFireConWeight).toBe(0);
-
     hesiodStore.getState().markModified();
     const hesiodDraft = JSON.parse(
       localStorage.getItem(`megamek-vehicle-${hesiodState.id}`)!,
@@ -289,9 +271,6 @@ describe('support vehicle baseChassisFireConWeight end-to-end fidelity', () => {
     ).toBe(0.004);
 
     const omittedStore = createVehicleFromFullState(omittedState);
-    expect(
-      duplicateVehicle(omittedState.id)!.getState().baseChassisFireConWeight,
-    ).toBeUndefined();
     omittedStore.getState().markModified();
     const omittedDraft = JSON.parse(
       localStorage.getItem(`megamek-vehicle-${omittedState.id}`)!,

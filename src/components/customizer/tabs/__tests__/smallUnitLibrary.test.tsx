@@ -50,12 +50,13 @@ beforeEach(async () => {
   await getEquipmentRegistry().initialize();
   resetCanonicalUnitService();
 });
-afterEach(() => {
+function unmountAndClear() {
   cleanup();
   clearAllProtoMechStores(true);
   clearAllBattleArmorStores(true);
   localStorage.clear();
-});
+}
+afterEach(unmountAndClear);
 
 it.each(['protomechs', 'battlearmor'] as const)(
   'opens real %s in its own shell with catalog figures',
@@ -125,13 +126,11 @@ it.each(['protomechs', 'battlearmor'] as const)(
         expect(
           screen.queryByTestId('customizer-workbench'),
         ).not.toBeInTheDocument();
-        const status = () => shell.querySelectorAll('span');
-        const expectFigure = (label: string, value: string | number) => {
-          const term = [...status()].find((el) => el.textContent === label);
-          expect(term?.nextElementSibling?.textContent).toBe(String(value));
-        };
-        if (family === 'protomechs') {
-          const state = getProtoMechStore(tab.id)!.getState();
+        const expectIdentity = (
+          state: Record<'name' | 'chassis' | 'techBase', string> & {
+            year: number;
+          },
+        ) => {
           expect(state.name).toBe(
             `${definition.chassis} ${definition.model ?? ''}`.trim(),
           );
@@ -140,6 +139,15 @@ it.each(['protomechs', 'battlearmor'] as const)(
           );
           expect(state.chassis).toBe(definition.chassis);
           expect(state.year).toBe(definition.year);
+        };
+        const status = () => shell.querySelectorAll('span');
+        const expectFigure = (label: string, value: string | number) => {
+          const term = [...status()].find((el) => el.textContent === label);
+          expect(term?.nextElementSibling?.textContent).toBe(String(value));
+        };
+        if (family === 'protomechs') {
+          const state = getProtoMechStore(tab.id)!.getState();
+          expectIdentity(state);
           expect(state.mulId).toBe(String(definition.mulId ?? -1));
           expect(state.hasMainGun).toBe(definition.hasMainGun);
           if (entry.id === 'centaur') expect(state.engineRating).toBe(45);
@@ -184,14 +192,7 @@ it.each(['protomechs', 'battlearmor'] as const)(
           expectFigure('BV', computeProtoMechBVFromState(state).final);
         } else {
           const state = getBattleArmorStore(tab.id)!.getState();
-          expect(state.name).toBe(
-            `${definition.chassis} ${definition.model ?? ''}`.trim(),
-          );
-          expect(state.techBase).toBe(
-            definition.techBase === 'CLAN' ? 'Clan' : 'Inner Sphere',
-          );
-          expect(state.chassis).toBe(definition.chassis);
-          expect(state.year).toBe(definition.year);
+          expectIdentity(state);
           expect(state.hasAPMount).toBe(definition.hasAntiPersonnelMount);
           if (entry.id === 'ailette-rescue-pal-sqd4')
             expect(state.hasMechanicalJumpBoosters).toBe(true);
@@ -245,10 +246,7 @@ it.each(['protomechs', 'battlearmor'] as const)(
       } catch (error) {
         records.push({ id: entry.id, opened: false, error: String(error) });
       } finally {
-        cleanup();
-        clearAllProtoMechStores(true);
-        clearAllBattleArmorStores(true);
-        localStorage.clear();
+        unmountAndClear();
       }
     }
     if (process.env.SMALL_REPORT)

@@ -27,11 +27,11 @@ import {
   ReplaySchemaRegistry,
   UnsupportedReplayHistoryError,
 } from '../ReplaySchemaRegistry';
-
-type MutablePayload = Record<string, unknown>;
-
-const clone = (value: unknown): MutablePayload =>
-  JSON.parse(JSON.stringify(value)) as MutablePayload;
+import {
+  clone,
+  upcastCode,
+  type MutablePayload,
+} from './replayPackUpcast.test-support';
 
 /**
  * Per-variant mutation matrix: one missing required field, one extra
@@ -170,14 +170,9 @@ describe('combat damage/heat/critical baseline schema pack', () => {
     for (const mutate of redactedMutations) {
       const payload = clone(REDACTED_UNIT_DESTROYED_PAYLOAD);
       mutate(payload);
-      let code: string | null = null;
-      try {
-        registry.upcast('unit_destroyed', 1, payload);
-      } catch (error) {
-        if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-        else throw error;
-      }
-      expect(code).toBe('invalid-payload');
+      expect(upcastCode(registry, 'unit_destroyed', payload)).toBe(
+        'invalid-payload',
+      );
     }
   });
 
@@ -189,14 +184,9 @@ describe('combat damage/heat/critical baseline schema pack', () => {
       for (const mutate of mutations) {
         const payload = clone(VALID_COMBAT_DAMAGE_EVENT_PAYLOADS[eventType]);
         mutate(payload);
-        let code: string | null = null;
-        try {
-          registry.upcast(eventType, 1, payload);
-        } catch (error) {
-          if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-          else throw error;
-        }
-        expect(code).toBe('invalid-payload');
+        expect(upcastCode(registry, eventType, payload)).toBe(
+          'invalid-payload',
+        );
       }
     },
   );

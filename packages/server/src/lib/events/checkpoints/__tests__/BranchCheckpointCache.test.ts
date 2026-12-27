@@ -13,10 +13,6 @@
 
 import type Database from 'better-sqlite3';
 
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
 import type { IReplayEquivalenceEvent } from '@/lib/events/replay/ReplayEquivalenceHarness';
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
@@ -24,10 +20,7 @@ import { ReplayCheckpointError } from '@/lib/events/replay/ReplayCheckpointCompa
 import { runFullReplay } from '@/lib/events/replay/ReplayEquivalenceHarness';
 import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
+import { resetSQLiteService } from '@/services/persistence/SQLiteService';
 import { sha256Sync } from '@/utils/events/hashUtils';
 
 import type {
@@ -39,6 +32,7 @@ import {
   BranchCheckpointCache,
   BranchCheckpointError,
 } from '../BranchCheckpointCache';
+import { useCheckpointDatabase } from './checkpointSuite.test-helpers';
 
 const FINGERPRINT = 'f'.repeat(64);
 const RECORDED_AT = '2026-09-02T00:00:00.000Z';
@@ -161,24 +155,7 @@ function stateAt(revision: number): IProbeState {
 }
 
 describe('branch checkpoint cache', () => {
-  let dir: string;
-  let dbPath: string;
-
-  beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'branch-checkpoint-cache-'));
-    dbPath = path.join(dir, 'checkpoints.db');
-    resetSQLiteService();
-  });
-
-  afterEach(async () => {
-    resetSQLiteService();
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  });
-
-  function database(): Database.Database {
-    getSQLiteService({ path: dbPath }).initialize();
-    return getSQLiteService().getDatabase();
-  }
+  const database = useCheckpointDatabase('branch-checkpoint-cache-');
 
   function cache(db: Database.Database): BranchCheckpointCache {
     return new BranchCheckpointCache(db);
@@ -239,8 +216,7 @@ describe('branch checkpoint cache', () => {
       RECORDED_AT,
     );
 
-    // Same stream, same head, same reducer and pipeline - a DIFFERENT
-    // branch, holding different history and therefore different state.
+    // Same stream, head, pipeline and source digest on a DIFFERENT branch.
     const onCandidate = cache(db).record(
       { ...PIPELINE, branchId: 'candidate-1' },
       4,
@@ -249,12 +225,8 @@ describe('branch checkpoint cache', () => {
       RECORDED_AT,
     );
 
-    // Both stored, under distinct derived ids. Drop the branch from
-    // the key and these two collide: the second record finds the slot
-    // occupied by a state digest that is not its own and rethrows the
-    // duplicate. This row could not exist before migration 27 - with
-    // only 'root' storable there was no second branch to collide with,
-    // which is exactly why the write-key mutant was equivalent then.
+    // Both stored: without the branch in the key these two share one slot,
+    // and `sameHistoryOccupant` would answer with the root row.
     expect(onRoot.kind).toBe('recorded');
     expect(onCandidate.kind).toBe('recorded');
     expect(onCandidate.checkpointId).not.toBe(onRoot.checkpointId);
@@ -496,48 +468,31 @@ describe('branch checkpoint cache', () => {
         )
         .get() as { state_digest: string }
     ).state_digest;
+    /** A raw row on a matching live digest; only its JSON is at fault. */
+    const insertRow = (
+      checkpointId: string,
+      revision: number,
+      stateJson: string,
+    ) =>
+      insertRaw.run(
+        checkpointId,
+        streamKey,
+        PIPELINE.branchId,
+        revision,
+        PIPELINE.schemaPipelineFingerprint,
+        PIPELINE.projectorId,
+        PIPELINE.projectorVersion,
+        CHAIN[revision] as string,
+        validStateDigest,
+        stateJson,
+        RECORDED_AT,
+      );
     // Rev 3: matching live digest, tampered state_json (digest mismatch)
-    insertRaw.run(
-      'ckpt-corrupt-3',
-      streamKey,
-      PIPELINE.branchId,
-      3,
-      PIPELINE.schemaPipelineFingerprint,
-      PIPELINE.projectorId,
-      PIPELINE.projectorVersion,
-      CHAIN[3] as string,
-      validStateDigest,
-      '{"damage":9999,"applied":[]}',
-      RECORDED_AT,
-    );
+    insertRow('ckpt-corrupt-3', 3, '{"damage":9999,"applied":[]}');
     // Rev 4: matching live digest, torn JSON
-    insertRaw.run(
-      'ckpt-torn-4',
-      streamKey,
-      PIPELINE.branchId,
-      4,
-      PIPELINE.schemaPipelineFingerprint,
-      PIPELINE.projectorId,
-      PIPELINE.projectorVersion,
-      CHAIN[4] as string,
-      validStateDigest,
-      '{"damage":',
-      RECORDED_AT,
-    );
+    insertRow('ckpt-torn-4', 4, '{"damage":');
     // Rev 5: matching live digest, lone-surrogate JSON
-    insertRaw.run(
-      'ckpt-surrogate-5',
-      streamKey,
-      PIPELINE.branchId,
-      5,
-      PIPELINE.schemaPipelineFingerprint,
-      PIPELINE.projectorId,
-      PIPELINE.projectorVersion,
-      CHAIN[5] as string,
-      validStateDigest,
-      '"' + '\\ud800' + '"',
-      RECORDED_AT,
-    );
+    insertRow('ckpt-surrogate-5', 5, '"' + '\\ud800' + '"');
     // Rev 6: stale digest
     cache(db).record(
       PIPELINE,

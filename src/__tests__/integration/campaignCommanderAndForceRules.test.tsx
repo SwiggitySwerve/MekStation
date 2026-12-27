@@ -3,13 +3,11 @@
  * switches, through the live campaign store, its day step and its screens.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useStore } from 'zustand';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
-import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { ServicePanel } from '@/components/campaign/personnel/ServicePanel';
 import { holdsCommand } from '@/lib/campaign/personnel/statusRules';
 import { ForceTree } from '@/pages-modules/gameplay/campaigns/ForceTree';
@@ -38,6 +36,8 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
+
+import { open, Page } from './campaignOptions.test-helpers';
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
@@ -448,23 +448,8 @@ describe('healing waiting period', () => {
 });
 
 describe('the options page', () => {
-  function Page(): React.ReactElement {
-    const campaign = useStore(campaignStore(), (state) => state.campaign);
-    return (
-      <CampaignOptionsPanel
-        campaign={campaign!}
-        onChange={(id, value) => changeCampaignOption(id, value)}
-      />
-    );
-  }
   const shown = () =>
     campaignOptionSections(live().options).flatMap((s) => s.fields);
-  /** A section has nothing on the page until it is opened. */
-  const open = (...titles: string[]) => {
-    const jump = screen.getByLabelText('Go To Section');
-    for (const title of titles)
-      fireEvent.change(jump, { target: { value: title } });
-  };
 
   it('offers the new options, each while it does something', () => {
     setOptions({ useTurnover: false });

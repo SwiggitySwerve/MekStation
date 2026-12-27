@@ -1,12 +1,6 @@
 /**
  * Replay Library load-events API route — handler tests.
  *
- * Covers the five scenarios called out in the PR 6 phase A breakdown:
- *   1. Returns parsed events array for valid source+gameId
- *   2. 400 BAD_SOURCE on unrecognized source string
- *   3. 400 BAD_GAME_ID on gameId with `..`, `/`, or other special chars
- *   4. 404 NOT_FOUND when file doesn't exist
- *   5. 200 with empty events array on empty file
  *
  * The handler reads from a tmpdir cwd via `process.cwd()` mock so we
  * exercise the real `fs.readFile` path without polluting the worktree.

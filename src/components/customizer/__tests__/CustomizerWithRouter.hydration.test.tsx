@@ -62,6 +62,14 @@ jest.mock('@/components/customizer/UnitTypeRouter', () => ({
   },
 }));
 
+const unitTab = (id: string, name: string) => ({
+  id,
+  name,
+  tonnage: 50,
+  techBase: 'Inner Sphere',
+  unitType: 'BattleMech',
+});
+
 describe('CustomizerWithRouter hydration recovery', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -150,13 +158,6 @@ describe('CustomizerWithRouter hydration recovery', () => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
     const crashing = '00000000-0000-4000-8000-0000000000e1';
     const healthy = '00000000-0000-4000-8000-0000000000e2';
-    const unitTab = (id: string, name: string) => ({
-      id,
-      name,
-      tonnage: 50,
-      techBase: 'Inner Sphere',
-      unitType: 'BattleMech',
-    });
     localStorage.setItem(
       'megamek-tab-manager',
       JSON.stringify({
@@ -200,13 +201,6 @@ describe('CustomizerWithRouter hydration recovery', () => {
       query: { slug: [oldUnit, 'preview'] },
       asPath: `/customizer/${oldUnit}/preview`,
       push,
-    });
-    const unitTab = (id: string, name: string) => ({
-      id,
-      name,
-      tonnage: 50,
-      techBase: 'Inner Sphere',
-      unitType: 'BattleMech',
     });
     localStorage.setItem(
       'megamek-tab-manager',

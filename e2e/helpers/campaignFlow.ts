@@ -8,6 +8,8 @@
 
 import {
   expect,
+  request as playwrightRequest,
+  test,
   type Page,
   type Request,
   type Response,
@@ -66,11 +68,7 @@ export async function createCampaignViaWizard(
     await expect(page.getByTestId('campaign-name-input')).toBeVisible({
       timeout: 20_000,
     });
-    await page.waitForFunction(
-      () => (window as { __E2E_MODE__?: boolean }).__E2E_MODE__ === true,
-      undefined,
-      { timeout: 15_000 },
-    );
+    await waitForE2EHydration(page);
   });
 
   await recorder.step('name campaign', async () => {
@@ -376,7 +374,7 @@ export async function launchMissionToPreBattle(
   return encounterIdFromUrl(page);
 }
 
-function campaignIdFromUrl(page: Page): string {
+export function campaignIdFromUrl(page: Page): string {
   const match = page.url().match(/\/gameplay\/campaigns\/([^/?#]+)/);
   if (!match) {
     throw new Error(`Could not read campaign id from ${page.url()}`);
@@ -384,7 +382,7 @@ function campaignIdFromUrl(page: Page): string {
   return decodeURIComponent(match[1]);
 }
 
-function encounterIdFromUrl(page: Page): string {
+export function encounterIdFromUrl(page: Page): string {
   const match = page
     .url()
     .match(/\/gameplay\/encounters\/([^/?#]+)(?:\/pre-battle)?/);
@@ -414,23 +412,25 @@ async function selectAvailableRoster(
   }
 }
 
-type CreateCampaign = (
-  name: string,
-  factionId: string,
-  options?: { startingFunds?: number },
-) => string;
+/** Wait until the app has said it runs in E2E mode. */
+export async function waitForE2EHydration(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.__E2E_MODE__ === true, undefined, {
+    timeout: 15_000,
+  });
+}
 
-type CampaignStoreWindow = {
-  __ZUSTAND_STORES__?: {
-    campaign?: { getState: () => { createCampaign: CreateCampaign } };
-    campaignPersistence?: {
-      getState: () => {
-        legacyUnadopted: boolean;
-        adoptLegacyCampaign: () => Promise<boolean>;
-      };
-    };
-  };
-};
+/** Wait until the campaign and roster stores are on the window. */
+export async function waitForCampaignStoresReady(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      Boolean(
+        window.__ZUSTAND_STORES__?.campaign &&
+        window.__ZUSTAND_STORES__?.campaignRoster,
+      ),
+    undefined,
+    { timeout: 15_000 },
+  );
+}
 
 /** The dashboard's rendered campaign date, read from the header block. */
 export function campaignDateText(page: Page): Promise<string> {
@@ -461,18 +461,27 @@ export async function seedSavedCampaign(
 ): Promise<string> {
   await page.goto('/gameplay/campaigns');
   await page.waitForFunction(
-    () => Boolean((window as CampaignStoreWindow).__ZUSTAND_STORES__?.campaign),
+    () => Boolean(window.__ZUSTAND_STORES__?.campaign),
     undefined,
     { timeout: 20_000 },
   );
   const campaignId = await page.evaluate((name: string) => {
-    const store = (window as CampaignStoreWindow).__ZUSTAND_STORES__?.campaign;
+    const store = window.__ZUSTAND_STORES__?.campaign;
     if (!store) throw new Error('campaign store is not exposed');
     return store
       .getState()
       .createCampaign(name, 'mercenary', { startingFunds: 3_000_000 });
   }, `${label} ${Date.now()}`);
   await openDashboard(page, campaignId);
+  await adoptAndAwaitSaved(page, campaignId);
+  return campaignId;
+}
+
+/** Adopt the loaded campaign if it needs it, until the server holds its row. */
+export async function adoptAndAwaitSaved(
+  page: Page,
+  campaignId: string,
+): Promise<void> {
   // Polled rather than fired once: the dashboard's route loader raises
   // `legacyUnadopted` asynchronously, so an adopt attempted before that
   // load lands is a no-op. The server row is the condition, not the call.
@@ -480,8 +489,7 @@ export async function seedSavedCampaign(
     .poll(
       async () => {
         await page.evaluate(async () => {
-          const store = (window as CampaignStoreWindow).__ZUSTAND_STORES__
-            ?.campaignPersistence;
+          const store = window.__ZUSTAND_STORES__?.campaignPersistence;
           if (store?.getState().legacyUnadopted) {
             await store.getState().adoptLegacyCampaign();
           }
@@ -493,7 +501,6 @@ export async function seedSavedCampaign(
       { timeout: 30_000 },
     )
     .toBe(200);
-  return campaignId;
 }
 
 /** Advance the campaign one day and wait for the header to show the change. */
@@ -504,4 +511,261 @@ export async function advanceDayInUi(page: Page): Promise<string> {
     .poll(() => campaignDateText(page), { timeout: 10_000 })
     .not.toBe(before);
   return campaignDateText(page);
+}
+
+/** The next response to a campaign PUT, whatever its status. */
+export function waitForCampaignPut(page: Page, campaignId: string) {
+  return page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().includes(`/api/campaigns/${campaignId}`),
+    { timeout: 30_000 },
+  );
+}
+
+/** Timestamp every campaign PUT the page issues from now on, in order. */
+export function recordCampaignPuts(page: Page, campaignId: string): number[] {
+  const issuedAt: number[] = [];
+  page.on('request', (request) => {
+    if (
+      request.method() === 'PUT' &&
+      request.url().includes(`/api/campaigns/${campaignId}`)
+    ) {
+      issuedAt.push(Date.now());
+    }
+  });
+  return issuedAt;
+}
+
+/**
+ * Delete, after the suite, the server rows of the campaigns whose ids the tests
+ * put in the set. Call it at the file or describe scope the hook belongs to.
+ */
+export function registerCampaignCleanup(campaignIds: Set<string>): void {
+  test.afterAll(async ({}, testInfo) => {
+    if (campaignIds.size === 0) {
+      return;
+    }
+    // page/context fixtures are per-test and unavailable in afterAll
+    // (Playwright 1.57 hard-rejects them); use a standalone request context.
+    const baseURL = testInfo.project.use.baseURL ?? 'http://localhost:3600';
+    const ctx = await playwrightRequest.newContext({ baseURL });
+    for (const campaignId of Array.from(campaignIds)) {
+      try {
+        await ctx.delete(`/api/campaigns/${encodeURIComponent(campaignId)}`);
+      } catch {
+        // Cleanup is best-effort; the campaign may already be deleted.
+      }
+    }
+    campaignIds.clear();
+    await ctx.dispose();
+  });
+}
+
+interface CampaignContractSnapshot {
+  readonly campaignId: string | null;
+  readonly missionIds: readonly string[];
+  readonly missionNames: readonly string[];
+  readonly missionStatuses: readonly string[];
+  readonly missionScenarioIds: readonly string[];
+  readonly contractMarketOfferIds: readonly string[];
+  readonly rosterUnitNames: readonly string[];
+  readonly rosterPilotNames: readonly string[];
+}
+
+export async function getCampaignContractSnapshot(
+  page: Page,
+): Promise<CampaignContractSnapshot> {
+  return page.evaluate(() => {
+    type StoreApi = {
+      getState: () => Record<string, unknown>;
+    };
+    type ExposedStore = StoreApi | (() => StoreApi);
+    type MissionRecord = {
+      id?: unknown;
+      name?: unknown;
+      status?: unknown;
+      scenarioIds?: unknown;
+    };
+    type CampaignRecord = {
+      id?: unknown;
+      missions?: unknown;
+      contractMarket?: {
+        offers?: readonly { id?: unknown }[];
+      };
+    };
+    type RosterState = {
+      units?: readonly { unitName?: unknown }[];
+      pilots?: readonly { pilotName?: unknown }[];
+    };
+
+    const resolveStore = (raw: ExposedStore | undefined): StoreApi => {
+      if (!raw) {
+        throw new Error('Expected E2E store to be exposed');
+      }
+      return 'getState' in raw ? raw : raw();
+    };
+
+    const stores = (
+      window as unknown as {
+        __ZUSTAND_STORES__?: {
+          campaign?: ExposedStore;
+          campaignRoster?: ExposedStore;
+        };
+      }
+    ).__ZUSTAND_STORES__;
+    const campaignState = resolveStore(stores?.campaign).getState() as {
+      getCampaign?: () => CampaignRecord | null;
+    };
+    const rosterState = resolveStore(stores?.campaignRoster).getState() as
+      | RosterState
+      | undefined;
+    const campaign = campaignState.getCampaign?.() ?? null;
+    const missions =
+      campaign?.missions instanceof Map
+        ? (Array.from(campaign.missions.values()) as MissionRecord[])
+        : [];
+
+    return {
+      campaignId: typeof campaign?.id === 'string' ? campaign.id : null,
+      missionIds: missions
+        .map((mission) => mission.id)
+        .filter((id): id is string => typeof id === 'string'),
+      missionNames: missions
+        .map((mission) => mission.name)
+        .filter((name): name is string => typeof name === 'string'),
+      missionStatuses: missions
+        .map((mission) => mission.status)
+        .filter((status): status is string => typeof status === 'string'),
+      missionScenarioIds: missions.flatMap((mission) =>
+        Array.isArray(mission.scenarioIds)
+          ? mission.scenarioIds.filter(
+              (scenarioId): scenarioId is string =>
+                typeof scenarioId === 'string',
+            )
+          : [],
+      ),
+      contractMarketOfferIds:
+        campaign?.contractMarket?.offers
+          ?.map((offer) => offer.id)
+          .filter((id): id is string => typeof id === 'string') ?? [],
+      rosterUnitNames:
+        rosterState?.units
+          ?.map((unit) => unit.unitName)
+          .filter((name): name is string => typeof name === 'string') ?? [],
+      rosterPilotNames:
+        rosterState?.pilots
+          ?.map((pilot) => pilot.pilotName)
+          .filter((name): name is string => typeof name === 'string') ?? [],
+    };
+  });
+}
+
+/**
+ * Save the current campaign to the server through the dashboard save card.
+ * Waits for the actual save PUT to
+ * resolve rather than a loose text match — the card's "Last saved: Never
+ * saved" fallback and its "Unsaved changes" badge both satisfy a bare
+ * /saved|server|sync|clean/i regex even when nothing has persisted, which
+ * would let a holdSafe checkpoint record `ok` with zero evidence of server
+ * persistence (design D3's holdSafe honesty contract). Leaves the save
+ * status synced so a subsequent holdSafe checkpoint reflects server-persisted
+ * state, matching the `saveCampaignThroughDashboard` pattern already used in
+ * campaign-flow.spec.ts / gm-campaign-ledger-control-plane.spec.ts.
+ */
+export async function saveCampaignToServer(
+  page: Page,
+  campaignId: string,
+): Promise<void> {
+  await expect(page.getByTestId('campaign-save-status-card')).toBeVisible({
+    timeout: 20_000,
+  });
+  const saveNow = page.getByTestId('campaign-save-now-btn');
+  if ((await saveNow.count()) > 0 && (await saveNow.first().isVisible())) {
+    await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' &&
+          response.url().includes(`/api/campaigns/${campaignId}`) &&
+          response.status() === 200,
+        { timeout: 30_000 },
+      ),
+      saveNow.click(),
+    ]);
+  }
+  await expect(page.getByTestId('campaign-last-saved')).not.toContainText(
+    'Never saved',
+    { timeout: 5_000 },
+  );
+}
+
+/**
+ * Give the campaign autosave debounce a beat to flush. Campaign command
+ * mutations mark the persistence store dirty and re-arm the debounce
+ * (campaignPersistenceWiring), so a short settle keeps holdSafe checkpoints
+ * honest without racing config collection.
+ */
+export async function settleAutosave(page: Page): Promise<void> {
+  await page
+    .waitForLoadState('networkidle', { timeout: 5_000 })
+    .catch(() => undefined);
+  await page.waitForTimeout(2_000);
+}
+
+export interface SeededTravelCampaign {
+  readonly campaignId: string;
+  readonly initialDate: string;
+  readonly startingFunds: number;
+}
+
+/** A Davion campaign on Terra on 1 January 3025, with its markets off. */
+export async function seedTravelCampaign(
+  page: Page,
+  name = 'E2E Starmap Logistics Company',
+): Promise<SeededTravelCampaign> {
+  await page.goto('/gameplay/campaigns');
+  await waitForCampaignStoresReady(page);
+
+  return page.evaluate((campaignName) => {
+    type StoreApi = {
+      getState: () => Record<string, any>;
+      setState?: (state: Record<string, any>) => void;
+    };
+    type ExposedStore = StoreApi | (() => StoreApi);
+    const resolveStore = (store: ExposedStore): StoreApi =>
+      typeof (store as StoreApi).getState === 'function'
+        ? (store as StoreApi)
+        : (store as () => StoreApi)();
+
+    const stores = (
+      window as unknown as {
+        __ZUSTAND_STORES__?: {
+          campaign?: ExposedStore;
+        };
+      }
+    ).__ZUSTAND_STORES__;
+
+    if (!stores?.campaign) {
+      throw new Error('Campaign store is not exposed');
+    }
+
+    const campaignStore = resolveStore(stores.campaign);
+    const campaignState = campaignStore.getState();
+    const startingFunds = 2_000_000;
+    const campaignId = campaignState.createCampaign(campaignName, 'Davion', {
+      startingFunds,
+      payForMaintenance: false,
+      payForSalaries: false,
+      unitMarketMethod: 'none',
+      personnelMarketStyle: 'disabled',
+      contractMarketMethod: 'none',
+    });
+    const initialDate = '3025-01-01T00:00:00.000Z';
+    campaignState.updateCampaign({
+      currentDate: new Date(initialDate),
+      currentSystemId: 'terra',
+    });
+
+    return { campaignId, initialDate, startingFunds };
+  }, name);
 }

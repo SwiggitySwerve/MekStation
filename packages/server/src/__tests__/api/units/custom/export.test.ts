@@ -17,18 +17,9 @@ import {
   closeTestDb,
   openTestDb,
 } from '../../databaseRoutes.test-helpers';
+import { createUnit } from './customUnit.test-helpers';
 
 const TEST_DB_PATH = './data/test-custom-unit-export-group.db';
-
-function createUnit(variant: string, extra: object = {}): string {
-  const created = getUnitRepository().create({
-    chassis: 'Marauder',
-    variant,
-    data: { chassis: 'Marauder', variant, tonnage: 75, ...extra },
-  });
-  if (!created.success) throw new Error(created.error.message);
-  return created.data.id;
-}
 
 const group = (ids: unknown) => call(groupHandler, 'POST', {}, { ids });
 const withoutDate = (value: unknown) =>

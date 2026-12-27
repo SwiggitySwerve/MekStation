@@ -16,7 +16,6 @@ import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eli
 
 import {
   computerAttacks,
-  declared,
   type MeleeBattle,
   destroySlot,
   duel,

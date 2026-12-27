@@ -3,188 +3,86 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
+
 import { Facing, MovementType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
   runPhase,
-  damageEventsFor,
   resolvedPayload,
-  expectUnmoved,
+  expectRefused,
 } from './physicalAttackRunner.behavior.test-helpers';
 
-it('rejects injected push declarations for explicit non-Mek attackers or targets', () => {
-  const nonMekAttacker = runPhase('push', {
-    attacker: {
-      facing: Facing.Southeast,
-      unitType: UnitType.VEHICLE,
-    },
-  });
-
-  expect(resolvedPayload(nonMekAttacker.events)).toMatchObject({
+it.each<{
+  name: string;
+  attackType: PhysicalAttackType;
+  location: string;
+  options: Parameters<typeof runPhase>[1];
+}>([
+  {
+    name: 'rejects injected push declarations by explicit non-Mek attackers',
     attackType: 'push',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
     location: 'AttackerNotMek',
-  });
-  expect(nonMekAttacker.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(nonMekAttacker.result);
-
-  const nonMekTarget = runPhase('push', {
-    attacker: { facing: Facing.Southeast },
-    target: { unitType: UnitType.BATTLE_ARMOR },
-  });
-
-  expect(resolvedPayload(nonMekTarget.events)).toMatchObject({
-    attackType: 'push',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'TargetNotMek',
-  });
-  expect(nonMekTarget.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(nonMekTarget.result);
-});
-
-it('rejects injected push declarations from quad BattleMechs before side effects', () => {
-  const quadAttacker = runPhase('push', {
-    attacker: {
-      facing: Facing.Southeast,
-      isQuad: true,
+    options: {
+      attacker: { facing: Facing.Southeast, unitType: UnitType.VEHICLE },
     },
-  });
-
-  expect(resolvedPayload(quadAttacker.events)).toMatchObject({
+  },
+  {
+    name: 'rejects injected push declarations against explicit non-Mek targets',
     attackType: 'push',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
+    location: 'TargetNotMek',
+    options: {
+      attacker: { facing: Facing.Southeast },
+      target: { unitType: UnitType.BATTLE_ARMOR },
+    },
+  },
+  {
+    name: 'rejects injected push declarations from quad BattleMechs before side effects',
+    attackType: 'push',
     location: 'AttackerQuad',
-  });
-  expect(quadAttacker.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(quadAttacker.result);
-});
-
-it('rejects injected push declarations from airborne attackers before side effects', () => {
-  const airborneAttacker = runPhase('push', {
-    attacker: {
-      facing: Facing.Southeast,
-      isAirborne: true,
-    },
-  });
-
-  expect(resolvedPayload(airborneAttacker.events)).toMatchObject({
+    options: { attacker: { facing: Facing.Southeast, isQuad: true } },
+  },
+  {
+    name: 'rejects injected push declarations from airborne attackers before side effects',
     attackType: 'push',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
     location: 'AttackerAirborne',
-  });
-  expect(airborneAttacker.result.units['opponent-1'].pendingPSRs).toHaveLength(
-    0,
-  );
-  expectUnmoved(airborneAttacker.result);
-});
-
-it('rejects injected push declarations with rear-flipped arms before side effects', () => {
-  const flippedArms = runPhase('push', {
-    attacker: {
-      facing: Facing.Southeast,
-      armsFlipped: true,
-    },
-  });
-
-  expect(resolvedPayload(flippedArms.events)).toMatchObject({
+    options: { attacker: { facing: Facing.Southeast, isAirborne: true } },
+  },
+  {
+    name: 'rejects injected push declarations with rear-flipped arms before side effects',
     attackType: 'push',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
     location: 'ArmsFlipped',
-  });
-  expect(flippedArms.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(flippedArms.result);
+    options: { attacker: { facing: Facing.Southeast, armsFlipped: true } },
+  },
+  {
+    name: 'rejects injected charge declarations against non-Mek targets before side effects',
+    attackType: 'charge',
+    location: 'TargetNotMek',
+    options: {
+      attacker: { movementThisTurn: MovementType.Run, hexesMovedThisTurn: 5 },
+      target: { unitType: UnitType.BATTLE_ARMOR },
+    },
+  },
+  {
+    name: 'rejects injected charge declarations against prone targets before side effects',
+    attackType: 'charge',
+    location: 'TargetProne',
+    options: {
+      attacker: { movementThisTurn: MovementType.Run, hexesMovedThisTurn: 5 },
+      target: { prone: true },
+    },
+  },
+])('$name', ({ attackType, location, options }) => {
+  expectRefused(runPhase(attackType, options), attackType, location);
 });
 
-it('rejects injected charge declarations against non-Mek or prone targets before side effects', () => {
-  const nonMekTarget = runPhase('charge', {
-    attacker: {
-      movementThisTurn: MovementType.Run,
-      hexesMovedThisTurn: 5,
-    },
-    target: { unitType: UnitType.BATTLE_ARMOR },
-  });
-
-  expect(resolvedPayload(nonMekTarget.events)).toMatchObject({
-    attackType: 'charge',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'TargetNotMek',
-  });
-  expect(damageEventsFor(nonMekTarget.events, 'opponent-1')).toHaveLength(0);
-  expect(damageEventsFor(nonMekTarget.events, 'player-1')).toHaveLength(0);
-  expect(nonMekTarget.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(nonMekTarget.result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(nonMekTarget.result);
-
-  const gunEmplacementTarget = runPhase('charge', {
-    attacker: {
-      movementThisTurn: MovementType.Run,
-      hexesMovedThisTurn: 5,
-    },
+it('gives no automatic hit on a charge against a gun emplacement', () => {
+  const run = runPhase('charge', {
+    attacker: { movementThisTurn: MovementType.Run, hexesMovedThisTurn: 5 },
     target: { unitType: 'Gun Emplacement' },
   });
-  const gunEmplacementResolved = resolvedPayload(gunEmplacementTarget.events);
 
-  expect(gunEmplacementResolved).toMatchObject({
-    attackType: 'charge',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'TargetNotMek',
-  });
-  expect(gunEmplacementResolved.automaticHit).toBeUndefined();
-  expect(
-    damageEventsFor(gunEmplacementTarget.events, 'opponent-1'),
-  ).toHaveLength(0);
-  expect(damageEventsFor(gunEmplacementTarget.events, 'player-1')).toHaveLength(
-    0,
-  );
-  expect(
-    gunEmplacementTarget.result.units['opponent-1'].pendingPSRs,
-  ).toHaveLength(0);
-  expect(
-    gunEmplacementTarget.result.units['player-1'].pendingPSRs,
-  ).toHaveLength(0);
-  expectUnmoved(gunEmplacementTarget.result);
-
-  const proneTarget = runPhase('charge', {
-    attacker: {
-      movementThisTurn: MovementType.Run,
-      hexesMovedThisTurn: 5,
-    },
-    target: { prone: true },
-  });
-
-  expect(resolvedPayload(proneTarget.events)).toMatchObject({
-    attackType: 'charge',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'TargetProne',
-  });
-  expect(damageEventsFor(proneTarget.events, 'opponent-1')).toHaveLength(0);
-  expect(damageEventsFor(proneTarget.events, 'player-1')).toHaveLength(0);
-  expect(proneTarget.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(proneTarget.result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(proneTarget.result);
+  expectRefused(run, 'charge', 'TargetNotMek');
+  expect(resolvedPayload(run.events).automaticHit).toBeUndefined();
 });

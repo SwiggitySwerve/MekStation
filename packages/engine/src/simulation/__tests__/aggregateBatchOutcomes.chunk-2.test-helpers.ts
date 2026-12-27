@@ -1,12 +1,3 @@
-/**
- * Unit tests for `aggregateBatchOutcomes`.
- *
- * Covers every scenario from the combat-resolution + after-combat-report
- * spec deltas: win probability, percentile stats, frequency counters,
- * per-unit survival, most-likely-outcome tie handling, error exclusion,
- * and the empty-input contract.
- */
-
 import { describe, expect, it } from '@jest/globals';
 
 import type {
@@ -304,7 +295,6 @@ describe('aggregateBatchOutcomes', () => {
     });
   });
 
-  // ---- Base seed round-trip -----------------------------------------------
   it('gives the same summary from a report without the events it never counts', () => {
     const counted = makeReport({
       winner: GameSide.Player,

@@ -38,9 +38,10 @@ import {
 } from './attackSessionFixtures';
 import {
   inputFor,
-  plan,
   resolveRecoveredPhase,
   simulate,
+  declaration as declared,
+  volleyPlan,
 } from './rangedAttackAgreementFixtures';
 
 const grid = makeGrid(8);
@@ -114,12 +115,6 @@ function battle(distance: number, spotterQ?: number): IGameSession {
     },
   });
   return hydrateGameSessionFromEvents(session.id, session.events);
-}
-
-function declared(events: readonly IGameEvent[]): IAttackDeclaredPayload {
-  const shots = events.filter((e) => e.type === GameEventType.AttackDeclared);
-  expect(shots).toHaveLength(1);
-  return shots[0].payload as IAttackDeclaredPayload;
 }
 
 function perMount(payload: IAttackDeclaredPayload): Record<string, number> {
@@ -208,14 +203,10 @@ describe.each([
       const live = applyInteractiveSessionAttack(input);
       expect(perMount(declared(newEvents(session, live)))).toEqual(expected);
 
-      const proposal = plan(volley[0]);
       const runner = simulate(
         session,
         volley[0],
-        {
-          ...proposal,
-          payload: { ...proposal.payload, weapons: input.weaponIds },
-        },
+        volleyPlan(volley),
         1,
         grid,
         sorted(volley),

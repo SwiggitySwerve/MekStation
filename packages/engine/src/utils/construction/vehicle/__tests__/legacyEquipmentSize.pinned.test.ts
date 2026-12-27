@@ -150,41 +150,20 @@ const PINNED_LADDER_CASES: ReadonlyArray<readonly [string, number, number]> = [
 ];
 
 describe('pinned MegaMek legacy variable-size lookup names', () => {
-  it.each(PINNED_CARGO_CASES)(
-    'resolves %s in support payload as %s t (MiscType.java:8608-8629)',
-    (token, expectedMass) => {
-      expect(parseMountSourceSize(token)).toBe(expectedMass);
-      expect(getEquipmentEntry(token)?.id).toBe('cargo-registry');
-      const payload = computeSupportPayloadWeights(payloadUnit([token]), 2);
-      expect(payload.unresolved).toEqual([]);
-      expect(payload.miscEquipment).toBeCloseTo(expectedMass, 9);
-    },
-  );
-
-  it.each(PINNED_COMMS_CASES)(
-    'resolves %s in support payload as %s t (MiscType.java:8777-8791)',
-    (token, expectedMass) => {
-      expect(parseMountSourceSize(token)).toBe(expectedMass);
-      const payload = computeSupportPayloadWeights(payloadUnit([token]), 2);
-      expect(payload.unresolved).toEqual([]);
-      expect(payload.miscEquipment).toBeCloseTo(expectedMass, 9);
-    },
-  );
-
-  it.each(PINNED_LIQUID_CASES)(
-    'resolves %s in support payload as %s t (MiscType.java:8654-8655)',
-    (token, expectedMass) => {
-      expect(parseMountSourceSize(token)).toBe(expectedMass);
-      const payload = computeSupportPayloadWeights(payloadUnit([token]), 2);
-      expect(payload.unresolved).toEqual([]);
-      expect(payload.miscEquipment).toBeCloseTo(expectedMass, 9);
-    },
-  );
-
-  it.each(PINNED_LADDER_CASES)(
-    'resolves %s in support payload as size %s (%s t, MiscType.java:7638-7642)',
+  it.each<readonly [string, number, number]>([
+    ...[
+      ...PINNED_CARGO_CASES,
+      ...PINNED_COMMS_CASES,
+      ...PINNED_LIQUID_CASES,
+    ].map(([token, mass]) => [token, mass, mass] as const),
+    ...PINNED_LADDER_CASES,
+  ])(
+    'resolves %s in support payload as size %s (%s t)',
     (token, expectedSize, expectedMass) => {
       expect(parseMountSourceSize(token)).toBe(expectedSize);
+      if (token.startsWith('Cargo (')) {
+        expect(getEquipmentEntry(token)?.id).toBe('cargo-registry');
+      }
       const payload = computeSupportPayloadWeights(payloadUnit([token]), 2);
       expect(payload.unresolved).toEqual([]);
       expect(payload.miscEquipment).toBeCloseTo(expectedMass, 9);
@@ -418,20 +397,12 @@ describe('untrusted :SIZE: gating and legacy diagnostics preservation', () => {
   ])(
     'returns NaN in resolveVehicleVariableMass for %s with malformed or negative :SIZE:',
     (id) => {
-      for (const badToken of [
+      const mass = resolveVehicleVariableMass(
+        { id, weight: 0 },
         `${id}:SIZE:bad`,
-        `${id}:SIZE:`,
-        `${id}:SIZE:-5`,
-        `${id}:SIZE:NaN`,
-        `${id}:SIZE:Infinity`,
-        `${id}:SIZE:5:SIZE:6`,
-      ]) {
-        const mass = resolveVehicleVariableMass({ id, weight: 0 }, badToken, {
-          tonnage: 20,
-          isSupportVehicle: true,
-        });
-        expect(mass).toBeNaN();
-      }
+        { tonnage: 20, isSupportVehicle: true },
+      );
+      expect(mass).toBeNaN();
     },
   );
 

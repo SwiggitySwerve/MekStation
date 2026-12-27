@@ -160,8 +160,6 @@ describe('match recovery blocked verdicts', () => {
     ]);
     expect(result.hosts.has('match-empty')).toBe(false);
     expect(result.hosts.size).toBe(0);
-    // The pre-existing contract is untouched: callers reading `failed`
-    // keep seeing the id they always saw.
     expect(result.failed).toEqual(['match-empty']);
   });
 

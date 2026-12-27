@@ -19,26 +19,12 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
-import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { Money } from '@/types/campaign/Money';
 
 import { buildCampaignAuthoritativeState } from '../campaignAuthoritativeState';
+import { makeForce } from './coopForce.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-coop-authority';
-
-/** Minimal force node; only `id` and `unitIds` drive the projection. */
-function makeForce(id: string, unitIds: string[]): IForce {
-  return {
-    id,
-    name: `Force ${id}`,
-    subForceIds: [],
-    unitIds,
-    forceType: ForceRole.STANDARD,
-    formationLevel: FormationLevel.LANCE,
-    createdAt: '3025-01-01T00:00:00Z',
-    updatedAt: '3025-01-01T00:00:00Z',
-  };
-}
 
 /**
  * Campaign fixture pinned to a 3-day-old start so `day` is deterministic.

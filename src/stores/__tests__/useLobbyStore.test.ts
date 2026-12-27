@@ -53,12 +53,11 @@ describe('useLobbyStore', () => {
     act(() => {
       useLobbyStore
         .getState()
-        .bindChannel(channel, { localPeerId: 'host-peer', roomCode: 'ABC123' });
+        .bindChannel(channel, { localPeerId: 'host-peer' });
       useLobbyStore.getState().initializeHost();
     });
 
     expect(useLobbyStore.getState().lobbyState?.hostPeerId).toBe('host-peer');
-    expect(useLobbyStore.getState().roomCode).toBe('ABC123');
   });
 
   it('updates only the local peer loadout through the channel', () => {
@@ -70,7 +69,7 @@ describe('useLobbyStore', () => {
     act(() => {
       useLobbyStore
         .getState()
-        .bindChannel(guest, { localPeerId: 'guest-peer', roomCode: 'ABC123' });
+        .bindChannel(guest, { localPeerId: 'guest-peer' });
       useLobbyStore.getState().updateLocalLoadout(makeLoadout('guest-1'));
     });
 
@@ -88,11 +87,10 @@ describe('useLobbyStore', () => {
     act(() => {
       useLobbyStore
         .getState()
-        .bindChannel(guest, { localPeerId: 'guest-peer', roomCode: 'ABC123' });
+        .bindChannel(guest, { localPeerId: 'guest-peer' });
       useLobbyStore.getState().launch('match-1');
     });
 
-    expect(useLobbyStore.getState().lastRejection?.reason).toBe('host-only');
     expect(useLobbyStore.getState().error).toBe(
       'Only the host can change that lobby setting',
     );
@@ -106,13 +104,10 @@ describe('useLobbyStore', () => {
     expect(host.getState()?.closed).toBe(true);
 
     act(() => {
-      useLobbyStore
-        .getState()
-        .bindChannel(host, { localPeerId: 'host-peer', roomCode: 'ABC123' });
+      useLobbyStore.getState().bindChannel(host, { localPeerId: 'host-peer' });
       useLobbyStore.getState().setLocalReady(true);
     });
 
-    expect(useLobbyStore.getState().lastRejection?.reason).toBe('lobby-closed');
     expect(useLobbyStore.getState().error).toBe('This lobby is closed');
   });
 });

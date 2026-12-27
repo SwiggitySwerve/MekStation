@@ -1,10 +1,8 @@
 /**
  * Seam pins for the GM private-draft read path (U5a).
  *
- * Drafted as the U5a admission probe by the codex lane and verified
- * green on the U5a baseline by the parent, then kept as a pin because
- * the two facts it measures are the whole reason the read route needs a
- * ref and its own membership source:
+ * The two facts these rows measure are the whole reason the read route
+ * needs a ref and its own membership source (a distinct writer role):
  *
  * 1. `exportForViewer` discovers no private refs by itself, so
  *    includePrivate alone returns an empty `privateRecords` and writes
@@ -21,14 +19,11 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createMocks } from 'node-mocks-http';
 
 import type { IPrivateRecordOpenView } from '@/lib/events/privacy/IPrivateRecordRepository';
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IVaultIdentity } from '@/types/vault';
 
 import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource';
 import exportHandler from '@/api-routes/matchHistoryExportRoute';
 import { createViewerHistoryService } from '@/api-routes/matchHistoryViewerChain';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
@@ -41,36 +36,18 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import {
+  type IHolder,
+  mintMatchHolder,
+} from '../../__tests__/api/holders.test-helpers';
+import { activeMatchMeta } from '../../__tests__/api/matchFixtures.test-helpers';
 
 const MATCH_ID = 'u5a-admission';
 const AT = '2026-09-17T12:00:00.000Z';
 const REQUEST_AT = '2026-09-17T12:01:00.000Z';
 const PREVIEW = { targetRevision: 2, changedViewerIds: ['player'] };
 const SUMMARY = 'GM rewind preview to revision 2';
-
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-async function mintHolder(name: string): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: `identity-${name}`,
-    displayName: name,
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: AT,
-  };
-  const token = await issuePlayerToken(identity, {
-    scope: { kind: 'match', id: MATCH_ID },
-  });
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
 
 describe('U5a admission: production export reachability', () => {
   let store: DurableMatchStore;
@@ -83,33 +60,11 @@ describe('U5a admission: production export reachability', () => {
   beforeEach(async () => {
     resetSQLiteService();
     getSQLiteService({ path: ':memory:' }).initialize();
-    host = await mintHolder('host');
-    player = await mintHolder('player');
+    host = await mintMatchHolder('host', MATCH_ID);
+    player = await mintMatchHolder('player', MATCH_ID);
     store = new DurableMatchStore({ path: ':memory:' });
     _setDefaultMatchStoreForTests(store);
-    const seats = defaultSeats('1v1').map((seat) => ({
-      ...seat,
-      occupant:
-        seat.slotId === 'alpha-1'
-          ? { playerId: host.playerId, displayName: 'Host' }
-          : { playerId: player.playerId, displayName: 'Player' },
-      ready: true,
-    }));
-    const meta: IMatchMeta = {
-      matchId: MATCH_ID,
-      hostPlayerId: host.playerId,
-      playerIds: [host.playerId, player.playerId],
-      sideAssignments: [
-        { playerId: host.playerId, side: 'player' },
-        { playerId: player.playerId, side: 'opponent' },
-      ],
-      status: 'active',
-      createdAt: AT,
-      updatedAt: AT,
-      config: { mapRadius: 4, turnLimit: 5 },
-      layout: '1v1',
-      seats,
-    };
+    const meta = activeMatchMeta(MATCH_ID, host, player, AT);
     await store.createMatch(meta);
     writerResolver = new AuthorizedViewerResolver(
       new HostAsGmMembershipSource(

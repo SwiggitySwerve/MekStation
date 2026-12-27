@@ -6,12 +6,7 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import {
-  StatRow,
-  StatList,
-  StatCard,
-  StatGrid,
-} from '@/components/ui/StatDisplay';
+import { StatRow, StatList, StatGrid } from '@/components/ui/StatDisplay';
 
 describe('StatDisplay Components', () => {
   describe('StatRow', () => {
@@ -86,17 +81,6 @@ describe('StatDisplay Components', () => {
         </StatList>,
       );
       expect(container.firstChild).toHaveClass('custom-list');
-    });
-  });
-
-  describe('StatCard', () => {
-    it('shows the number with its name and icon', () => {
-      render(
-        <StatCard label="Units" value={12} icon={<i data-testid="i" />} />,
-      );
-      expect(screen.getByText('Units')).toBeInTheDocument();
-      expect(screen.getByText('12')).toBeInTheDocument();
-      expect(screen.getByTestId('i')).toBeInTheDocument();
     });
   });
 

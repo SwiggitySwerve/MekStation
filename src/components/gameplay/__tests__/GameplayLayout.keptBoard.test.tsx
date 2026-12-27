@@ -37,18 +37,7 @@ interface IPageState {
 
 const demo = H.createDemoSession();
 const RADIUS = 3;
-const shared = {
-  onUnitSelect: jest.fn(),
-  onAction: jest.fn(),
-  isPlayerTurn: true,
-  unitWeapons: H.createDemoWeapons(),
-  maxArmor: H.createDemoMaxArmor(),
-  maxStructure: H.createDemoMaxStructure(),
-  pilotNames: H.createDemoPilotNames(),
-  heatSinks: H.createDemoHeatSinks(),
-  unitSpas: H.createDemoUnitSpas(),
-  playerSide: H.GameSide.Player,
-};
+const shared = H.createLayoutProps();
 
 function hoverOf({
   range,

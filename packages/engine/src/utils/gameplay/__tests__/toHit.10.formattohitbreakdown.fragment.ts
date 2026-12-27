@@ -8,10 +8,6 @@ import {
   createTestTargetState,
 } from './toHit.test-helpers';
 
-// =============================================================================
-// Integration Tests
-// =============================================================================
-
 describe('Integration: Full to-hit calculations', () => {
   it('should calculate typical medium laser shot', () => {
     const attacker = createTestAttackerState({ gunnery: 4 });

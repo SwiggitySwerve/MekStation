@@ -16,9 +16,9 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import {
   bearerOf,
-  callId,
   mintIdentity,
   replayed,
+  routeCampaignFetch,
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
 import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
@@ -63,30 +63,6 @@ const row = (): SerializedCampaign => {
 };
 const idOf = (name: string) =>
   [...live().forces.values()].find((force) => force.name === name)!.id;
-
-/** Answers `/api/campaigns/:id` with the real route; anything else is 404. */
-async function route(
-  input: RequestInfo | URL,
-  init?: RequestInit,
-): Promise<Response> {
-  const url = String(input);
-  const match = /^\/api\/campaigns\/([^/?]+)$/.exec(url);
-  if (!match) {
-    return { ok: false, status: 404, json: async () => ({}) } as Response;
-  }
-  const headers = (init?.headers ?? {}) as Record<string, string>;
-  const answer = await callId(
-    (init?.method ?? 'GET') as 'GET' | 'PUT',
-    decodeURIComponent(match[1]),
-    init?.body ? JSON.parse(String(init.body)) : undefined,
-    headers.Authorization?.replace('Bearer ', ''),
-  );
-  return {
-    ok: answer.status >= 200 && answer.status < 300,
-    status: answer.status,
-    json: async () => answer.json,
-  } as Response;
-}
 
 const save = () => useCampaignPersistenceStore.getState().saveCampaign();
 
@@ -160,7 +136,7 @@ beforeEach(() => {
   roster().reset();
   useCampaignPersistenceStore.getState().reset();
   _resetCoopRuntimeSessions();
-  jest.spyOn(global, 'fetch').mockImplementation(route);
+  jest.spyOn(global, 'fetch').mockImplementation(routeCampaignFetch);
 });
 
 afterEach(() => {

@@ -18,17 +18,13 @@ const MEDIUM_LASER: IWeaponRangeProfile = {
   long: 9,
 };
 
-// =============================================================================
-// Network Formation
-// =============================================================================
-
 describe('C3 Targeting Benefit', () => {
   function makeC3State(network: IC3Network) {
     return addC3Network(createEmptyC3State(), network);
   }
 
-  it('should use best range bracket from networked spotter', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
+  function farMasterNearSlave() {
+    return createC3MasterSlaveNetwork('net1', [
       createC3Unit({
         entityId: 'A',
         teamId: 'team1',
@@ -42,6 +38,10 @@ describe('C3 Targeting Benefit', () => {
         position: { q: 2, r: 0 },
       }),
     ])!;
+  }
+
+  it('should use best range bracket from networked spotter', () => {
+    const network = farMasterNearSlave();
 
     const result = getC3TargetingBenefit(
       'A',
@@ -58,20 +58,7 @@ describe('C3 Targeting Benefit', () => {
   });
 
   it('should deny range sharing when optional spotter LOS gating excludes the only spotter', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({
-        entityId: 'A',
-        teamId: 'team1',
-        role: 'master',
-        position: { q: 15, r: 0 },
-      }),
-      createC3Unit({
-        entityId: 'B',
-        teamId: 'team1',
-        role: 'slave',
-        position: { q: 2, r: 0 },
-      }),
-    ])!;
+    const network = farMasterNearSlave();
 
     const result = getC3TargetingBenefit(
       'A',
@@ -90,20 +77,7 @@ describe('C3 Targeting Benefit', () => {
   });
 
   it('should still use a C3 spotter when optional LOS gating passes', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({
-        entityId: 'A',
-        teamId: 'team1',
-        role: 'master',
-        position: { q: 15, r: 0 },
-      }),
-      createC3Unit({
-        entityId: 'B',
-        teamId: 'team1',
-        role: 'slave',
-        position: { q: 2, r: 0 },
-      }),
-    ])!;
+    const network = farMasterNearSlave();
 
     const result = getC3TargetingBenefit(
       'A',
@@ -189,20 +163,7 @@ describe('C3 Targeting Benefit', () => {
   });
 
   it('should deny benefit when attacker ECM disrupted via override param', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({
-        entityId: 'A',
-        teamId: 'team1',
-        role: 'master',
-        position: { q: 15, r: 0 },
-      }),
-      createC3Unit({
-        entityId: 'B',
-        teamId: 'team1',
-        role: 'slave',
-        position: { q: 2, r: 0 },
-      }),
-    ])!;
+    const network = farMasterNearSlave();
 
     const result = getC3TargetingBenefit(
       'A',

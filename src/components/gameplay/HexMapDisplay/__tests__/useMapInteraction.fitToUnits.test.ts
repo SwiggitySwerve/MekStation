@@ -2,7 +2,7 @@ import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { HEX_SIZE, hexToPixel, MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
-import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 
 import { projectMapPoint } from '../projection';
 import {
@@ -14,6 +14,7 @@ import {
   type CameraLayerProjection,
   type ViewBox,
 } from '../useMapInteraction.camera';
+import { makeFitToken as token } from './mapTokens.test-helpers';
 
 const TOP_DOWN: CameraLayerProjection = {
   projectionMode: 'topDown',
@@ -74,22 +75,6 @@ function margins(
   };
 }
 
-function token(overrides: Partial<IUnitToken>): IUnitToken {
-  return {
-    unitId: 'u',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'U',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
-
 describe('fitCameraToHexes', () => {
   // Wide enough that the fit, not the token cap, sets the zoom.
   const spread: IHexCoordinate[] = [
@@ -125,10 +110,9 @@ describe('fitCameraToHexes', () => {
       viewBox: BOARD,
       viewport: VIEWPORT,
     })!;
-    const { pxPerUnit } = margins([{ q: 2, r: -1 }], camera);
-    expect(MECH_SPRITE_DIAMETER * pxPerUnit).toBeCloseTo(FIT_MAX_TOKEN_PX, 6);
-    // ...and centred on that unit.
     const m = margins([{ q: 2, r: -1 }], camera);
+    expect(MECH_SPRITE_DIAMETER * m.pxPerUnit).toBeCloseTo(FIT_MAX_TOKEN_PX, 6);
+    // ...and centred on that unit.
     expect(m.left).toBeCloseTo(m.right, 6);
     expect(m.top).toBeCloseTo(m.bottom, 6);
   });

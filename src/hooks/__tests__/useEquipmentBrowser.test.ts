@@ -213,44 +213,19 @@ describe('useEquipmentBrowser', () => {
   });
 
   describe('toggle filter actions', () => {
-    it('should expose toggleHidePrototype action', () => {
+    it.each([
+      'toggleHidePrototype',
+      'toggleHideOneShot',
+      'toggleHideUnavailable',
+      'toggleHideAmmoWithoutWeapon',
+    ] as const)('should expose %s action', (action) => {
       const { result } = renderHook(() => useEquipmentBrowser());
 
       act(() => {
-        result.current.toggleHidePrototype();
+        result.current[action]();
       });
 
-      expect(mockStoreState.toggleHidePrototype).toHaveBeenCalled();
-    });
-
-    it('should expose toggleHideOneShot action', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.toggleHideOneShot();
-      });
-
-      expect(mockStoreState.toggleHideOneShot).toHaveBeenCalled();
-    });
-
-    it('should expose toggleHideUnavailable action', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.toggleHideUnavailable();
-      });
-
-      expect(mockStoreState.toggleHideUnavailable).toHaveBeenCalled();
-    });
-
-    it('should expose toggleHideAmmoWithoutWeapon action', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      act(() => {
-        result.current.toggleHideAmmoWithoutWeapon();
-      });
-
-      expect(mockStoreState.toggleHideAmmoWithoutWeapon).toHaveBeenCalled();
+      expect(mockStoreState[action]).toHaveBeenCalled();
     });
   });
 
@@ -278,7 +253,6 @@ describe('useEquipmentBrowser', () => {
     it('should calculate totalPages correctly', () => {
       const paginatedState = createMockStoreState();
       paginatedState.pagination.pageSize = 2;
-      paginatedState.getFilteredEquipment = jest.fn(() => mockEquipmentList);
       mockUseEquipmentStore.mockReturnValue(paginatedState);
 
       const { result } = renderHook(() => useEquipmentBrowser());
@@ -303,18 +277,6 @@ describe('useEquipmentBrowser', () => {
       });
 
       expect(mockStoreState.setSort).toHaveBeenCalledWith('weight');
-    });
-
-    it('should return current sort column', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      expect(result.current.sortColumn).toBe('name');
-    });
-
-    it('should return current sort direction', () => {
-      const { result } = renderHook(() => useEquipmentBrowser());
-
-      expect(result.current.sortDirection).toBe('asc');
     });
   });
 

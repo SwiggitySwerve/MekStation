@@ -1,17 +1,10 @@
 import {
   GameSide,
-  SeededRandom,
-  InvariantRunner,
-  runAttackPhase,
-  type IGameEvent,
   type IGameState,
-  type IViolation,
   MEDIUM_LASER_ID,
-  DeclaresWeaponAttackAI,
-  createMediumLaser,
   createUnit,
-  createGrid,
   createWeaponAttackState,
+  runModifierScenario,
   attackDeclaredPayloads,
   expectModifier,
 } from './weaponAttackToHitModifiers.behavior.test-helpers';
@@ -38,37 +31,13 @@ describe('runAttackPhase to-hit modifier integration', () => {
         }),
       },
     };
-    const events: IGameEvent[] = [];
-    const violations: IViolation[] = [];
-
-    runAttackPhase({
+    const events = runModifierScenario({
       state: multiTargetState,
-      botPlayer: new DeclaresWeaponAttackAI(
-        MEDIUM_LASER_ID,
-        'opponent-1',
-        [MEDIUM_LASER_ID, secondaryWeaponId],
-        {
-          [MEDIUM_LASER_ID]: 'opponent-1',
-          [secondaryWeaponId]: 'opponent-2',
-        },
-      ),
-      grid: createGrid(),
-      invariantRunner: new InvariantRunner(),
-      violations,
-      events,
-      gameId: multiTargetState.gameId,
-      random: new SeededRandom(12345),
-      weaponsByUnit: new Map([
-        [
-          'player-1',
-          [
-            createMediumLaser(MEDIUM_LASER_ID),
-            createMediumLaser(secondaryWeaponId),
-          ],
-        ],
-        ['opponent-1', []],
-        ['opponent-2', []],
-      ]),
+      weaponIds: [MEDIUM_LASER_ID, secondaryWeaponId],
+      targets: {
+        [MEDIUM_LASER_ID]: 'opponent-1',
+        [secondaryWeaponId]: 'opponent-2',
+      },
     });
 
     const payloads = attackDeclaredPayloads(events);
@@ -121,37 +90,13 @@ describe('runAttackPhase to-hit modifier integration', () => {
         }),
       },
     };
-    const events: IGameEvent[] = [];
-    const violations: IViolation[] = [];
-
-    runAttackPhase({
+    const events = runModifierScenario({
       state: multiTargetState,
-      botPlayer: new DeclaresWeaponAttackAI(
-        MEDIUM_LASER_ID,
-        'opponent-1',
-        [MEDIUM_LASER_ID, secondaryWeaponId],
-        {
-          [MEDIUM_LASER_ID]: 'opponent-1',
-          [secondaryWeaponId]: 'opponent-2',
-        },
-      ),
-      grid: createGrid(),
-      invariantRunner: new InvariantRunner(),
-      violations,
-      events,
-      gameId: multiTargetState.gameId,
-      random: new SeededRandom(12345),
-      weaponsByUnit: new Map([
-        [
-          'player-1',
-          [
-            createMediumLaser(MEDIUM_LASER_ID),
-            createMediumLaser(secondaryWeaponId),
-          ],
-        ],
-        ['opponent-1', []],
-        ['opponent-2', []],
-      ]),
+      weaponIds: [MEDIUM_LASER_ID, secondaryWeaponId],
+      targets: {
+        [MEDIUM_LASER_ID]: 'opponent-1',
+        [secondaryWeaponId]: 'opponent-2',
+      },
     });
 
     const secondaryPayload = attackDeclaredPayloads(events).find(

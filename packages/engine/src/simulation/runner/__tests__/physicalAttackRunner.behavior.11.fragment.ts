@@ -93,49 +93,56 @@ it.each([
   },
 );
 
-it('emits physical-phase talon equipment criticals and removes the hit talon modifier', () => {
-  const manifestsByUnit = new Map<string, CriticalSlotManifest>([
-    [
-      'opponent-1',
-      buildCriticalSlotManifest({
-        right_leg: [
-          {
-            slotIndex: 0,
-            componentType: 'equipment',
-            componentName: 'Talons',
-            destroyed: false,
-          },
-        ],
-      }),
-    ],
-  ]);
-  const { events, result } = runPhase('kick', {
-    target: {
-      armor: {
-        ...createState().units['opponent-1'].armor,
-        right_leg: 0,
+it.each([
+  { ...LOST_ON_PUNCH, noun: 'claw' },
+  { ...LOST_ON_KICK, noun: 'talon' },
+])(
+  'emits physical-phase $noun equipment criticals and removes the hit $noun modifier',
+  ({ attackType, location, componentName, flag, rolls }) => {
+    const manifestsByUnit = new Map<string, CriticalSlotManifest>([
+      [
+        'opponent-1',
+        buildCriticalSlotManifest({
+          [location]: [
+            {
+              slotIndex: 0,
+              componentType: 'equipment',
+              componentName,
+              destroyed: false,
+            },
+          ],
+        }),
+      ],
+    ]);
+    const { events, result } = runPhase(attackType, {
+      target: {
+        armor: {
+          ...createState().units['opponent-1'].armor,
+          [location]: 0,
+        },
+        [flag]: true,
       },
-      rightLegHasTalons: true,
-    },
-    manifestsByUnit,
-    // to-hit 6+6, kick location 1 = RL, crit trigger 4+4,
-    // slot selection 1 = the Talons equipment slot.
-    random: scriptedD6Random([6, 6, 1, 4, 4, 1]),
-  });
+      manifestsByUnit,
+      // to-hit 6+6, the hit location die, crit trigger 4+4,
+      // slot selection 1 = the equipment slot.
+      random: scriptedD6Random([...rolls, 4, 4, 1]),
+    });
 
-  const critical = events.find(
-    (event) =>
-      event.type === GameEventType.CriticalHitResolved &&
-      (event.payload as ICriticalHitResolvedPayload).componentName === 'Talons',
-  );
+    const critical = events.find(
+      (event) =>
+        event.type === GameEventType.CriticalHitResolved &&
+        (event.payload as ICriticalHitResolvedPayload).componentName ===
+          componentName,
+    );
 
-  expect(critical?.phase).toBe(GamePhase.PhysicalAttack);
-  expect(critical?.payload).toMatchObject({
-    unitId: 'opponent-1',
-    location: 'right_leg',
-    componentType: 'equipment',
-    componentName: 'Talons',
-    destroyed: true,
-  });
-  expect(result.units['opponent-1'].rightLegHasTalons).toBe(false);
-});
+    expect(critical?.phase).toBe(GamePhase.PhysicalAttack);
+    expect(critical?.payload).toMatchObject({
+      unitId: 'opponent-1',
+      location,
+      componentType: 'equipment',
+      componentName,
+      destroyed: true,
+    });
+    expect(result.units['opponent-1'][flag]).toBe(false);
+  },
+);

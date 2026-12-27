@@ -20,10 +20,16 @@ import {
 } from '@playwright/test';
 
 import { createGmTwoPlayerCampaignFixture } from './fixtures/gmTwoPlayerCampaign';
+import {
+  readParticipants,
+  type IParticipantRow,
+} from './helpers/authorityRecoveryEvidence';
+import {
+  createSavedCampaign,
+  readIdentity as readFixtureIdentity,
+} from './helpers/gmTwoPlayerAuthorityRecovery';
 
 const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
-
-type CampaignSeat = 'gm' | 'player';
 
 interface IFixtureIdentity {
   readonly playerId: string;
@@ -48,14 +54,6 @@ interface IWireFrame {
 interface IAdmissionAttempt {
   readonly frames: readonly IWireFrame[];
   readonly terminal: 'snapshot' | 'refusal' | 'closed' | 'timeout';
-}
-
-interface ICampaignParticipantRow {
-  readonly campaign_id: string;
-  readonly session_id: string;
-  readonly participant_id: string;
-  readonly seat: CampaignSeat;
-  readonly revoked_at: string | null;
 }
 
 interface ISeededFourthIdentity extends IFixtureIdentity {
@@ -101,7 +99,14 @@ test('binds GM and two tactical seats durably and refuses a fourth identity @mem
     expect(playerOneIdentity.playerId).toBe(playerOne.identity.playerId);
     expect(playerTwoIdentity.playerId).toBe(playerTwo.identity.playerId);
 
-    const campaignId = await createDurableHostCampaign(gm.page);
+    // The production co-op create path persists the host campaign before it
+    // registers the match. Reuse those real browser stores here because the
+    // fixture's already-issued GM token cannot be re-minted through the
+    // password form after P1/P2 have been seeded in the shared vault.
+    const campaignId = await createSavedCampaign(
+      gm.page,
+      'GM Two Player Membership Smoke',
+    );
     const created = await createCampaignSession(
       gm.page,
       gmIdentity,
@@ -154,10 +159,9 @@ test('binds GM and two tactical seats durably and refuses a fourth identity @mem
       'campaign-tactical-seats-full',
     );
 
-    const participants = readDurableParticipants({
+    const participants = readParticipants({
       fixture,
-      campaignId,
-      matchId: created.matchId,
+      session: { campaignId, matchId: created.matchId },
     });
     // The read orders by (seat, participant_id); the ids are random, so
     // the two player rows sort lexicographically, not in join order.
@@ -224,30 +228,6 @@ function findFixtureClient<T extends { readonly role: string }>(
   return client;
 }
 
-async function readFixtureIdentity(
-  page: Page,
-  fixtureSessionId: string,
-): Promise<IFixtureIdentity> {
-  const value = await page.evaluate((sessionId) => {
-    const raw = sessionStorage.getItem(
-      `mekstation.coopCampaign.token.${sessionId}`,
-    );
-    return raw === null ? null : (JSON.parse(raw) as unknown);
-  }, fixtureSessionId);
-  if (!isRecord(value)) {
-    throw new Error(
-      `Fixture wire token missing for session=${fixtureSessionId}`,
-    );
-  }
-  const playerId = readString(value, 'playerId');
-  const wireToken = readString(value, 'wireToken');
-  const displayName = readString(value, 'displayName');
-  if (!playerId || !wireToken || !displayName) {
-    throw new Error('Fixture stored token has an invalid production shape');
-  }
-  return { playerId, wireToken, displayName };
-}
-
 async function createCampaignSession(
   page: Page,
   gm: IFixtureIdentity,
@@ -304,51 +284,6 @@ async function createCampaignSession(
     );
   }
   return { matchId, roomCode };
-}
-
-async function createDurableHostCampaign(page: Page): Promise<string> {
-  // The production co-op create path persists the host campaign before it
-  // registers the match. Reuse those real browser stores here because the
-  // fixture's already-issued GM token cannot be re-minted through the
-  // password form after P1/P2 have been seeded in the shared vault.
-  await page.waitForFunction(
-    () =>
-      window.__ZUSTAND_STORES__?.campaign !== undefined &&
-      window.__ZUSTAND_STORES__?.campaignPersistence !== undefined,
-    undefined,
-    { timeout: 15_000 },
-  );
-  const result = await page.evaluate(async () => {
-    type CampaignStore = {
-      readonly getState: () => {
-        createCampaign: (
-          name: string,
-          factionId: string,
-          config: { readonly startingFunds: number },
-        ) => string;
-      };
-    };
-    type CampaignPersistenceStore = {
-      readonly getState: () => {
-        saveCampaign: () => Promise<{ readonly status?: string }>;
-      };
-    };
-    const stores = window.__ZUSTAND_STORES__ as {
-      readonly campaign: CampaignStore;
-      readonly campaignPersistence: CampaignPersistenceStore;
-    };
-    const campaignId = stores.campaign
-      .getState()
-      .createCampaign('GM Two Player Membership Smoke', 'mercenary', {
-        startingFunds: 1_000_000,
-      });
-    const persisted = await stores.campaignPersistence
-      .getState()
-      .saveCampaign();
-    return { campaignId, status: persisted.status ?? null };
-  });
-  expect(result.status).toBe('saved');
-  return result.campaignId;
 }
 
 async function joinCampaignSession(
@@ -485,34 +420,6 @@ function expectRefused(
   );
 }
 
-function readDurableParticipants({
-  fixture,
-  campaignId,
-  matchId,
-}: {
-  readonly fixture: Awaited<
-    ReturnType<typeof createGmTwoPlayerCampaignFixture>
-  >;
-  readonly campaignId: string;
-  readonly matchId: string;
-}): readonly ICampaignParticipantRow[] {
-  const evidence = fixture.openEvidence('app');
-  try {
-    const before = evidence.fileHash();
-    const rows = evidence.select<ICampaignParticipantRow>(
-      `SELECT campaign_id, session_id, participant_id, seat, revoked_at
-         FROM campaign_session_participant
-         WHERE campaign_id = ? AND session_id = ?
-         ORDER BY seat, participant_id`,
-      [campaignId, matchId],
-    );
-    expect(evidence.fileHash()).toBe(before);
-    return rows;
-  } finally {
-    evidence.close();
-  }
-}
-
 function writeEvidenceBundle({
   fixture,
   campaignId,
@@ -530,7 +437,7 @@ function writeEvidenceBundle({
     readonly identity: IFixtureIdentity;
     readonly result: IAdmissionAttempt;
   }[];
-  readonly participants: readonly ICampaignParticipantRow[];
+  readonly participants: readonly IParticipantRow[];
 }): void {
   const bundle = fixture.openEvidenceBundle();
   for (const admission of admissions) {

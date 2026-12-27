@@ -1,21 +1,3 @@
-/**
- * Tier 1 Handler Invariants — Parity-Style Golden Tests
- *
- * Each block locks down a handler's calculate*() output against a hand-derived
- * exact value computed from the production formula. Tests assert RULE INVARIANTS
- * (BV must be a non-negative integer, BV scales linearly with armor, etc.) plus
- * exact golden values for canonical fixtures, NOT internal call shapes.
- *
- * When a handler's BV/weight/cost formula changes intentionally, update the
- * golden value in the relevant block. When it changes UNINTENTIONALLY, the
- * golden trips and surfaces the regression.
- *
- * Capital ships (JumpShip, SpaceStation, WarShip) get extra coverage because
- * they're BV-load-bearing and were recently refactored (#423).
- *
- * @see src/services/units/handlers/__tests__/PR-C2 plan
- */
-
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -24,35 +6,8 @@ import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCal
 import { createBattleArmorHandler } from '../BattleArmorUnitHandler';
 import { createInfantryHandler } from '../InfantryUnitHandler';
 import { createProtoMechHandler } from '../ProtoMechUnitHandler';
-
-// ============================================================================
-// Shared invariant assertions
-// ============================================================================
-
-/**
- * BV is a non-negative integer (Math.round'd in production).
- * Every Tier 1 handler MUST satisfy this — broken if a handler returns NaN,
- * negative, or non-integer BV.
- */
-function assertBVInvariants(bv: number, label: string): void {
-  expect(Number.isFinite(bv)).toBe(true);
-  expect(Number.isInteger(bv)).toBe(true);
-  expect(bv).toBeGreaterThanOrEqual(0);
-  // BV should be useful, not microscopic — if a unit returns BV<10 it usually
-  // means a missing input was zeroed. Skip this for ProtoMech/Infantry which
-  // delegate to external calc and may yield small values for stub fixtures.
-  if (label !== 'ProtoMech' && label !== 'Infantry') {
-    expect(bv).toBeGreaterThan(0);
-  }
-}
-
-// ============================================================================
-// VehicleUnitHandler — invariants
-// ============================================================================
-//
-// Formula (calculateTypeSpecificBV):
-//   bv = round(armorPts * 2.5 * (1 + (cruiseMP - 1) * 0.1))
-//
+import { createMockBlkDocument as infantryDocument } from './InfantryUnitHandler.test-helpers';
+import { assertPositiveIntegerBV } from './tier1BVInvariants.test-helpers';
 
 describe('BattleArmorUnitHandler Tier 1 Invariants', () => {
   const handler = createBattleArmorHandler();
@@ -118,7 +73,7 @@ describe('BattleArmorUnitHandler Tier 1 Invariants', () => {
 
   it('BV invariants hold for the synthetic unarmed fixture', () => {
     const result = handler.parse(makeDoc());
-    assertBVInvariants(handler.calculateBV(result.data!.unit), 'BattleArmor');
+    assertPositiveIntegerBV(handler.calculateBV(result.data!.unit));
   });
 });
 
@@ -129,38 +84,13 @@ describe('BattleArmorUnitHandler Tier 1 Invariants', () => {
 // Handler delegates BV to calculateInfantryBVFromUnit() which lives in the BV
 // pipeline (PR-C1 territory). At the handler level we lock invariants only:
 //   - BV is finite, non-negative, integer
-//   - BV stays > 0 for a valid platoon
-//   - Cost scales linearly with platoon strength
 //
 
 describe('InfantryUnitHandler Tier 1 Invariants', () => {
   const handler = createInfantryHandler();
 
-  function makeDoc(overrides: Partial<IBlkDocument> = {}): IBlkDocument {
-    return {
-      blockVersion: 1,
-      version: 'MAM0',
-      unitType: 'Infantry',
-      mappedUnitType: UnitType.INFANTRY,
-      name: 'Foot Rifle Platoon',
-      model: 'Standard',
-      year: 2750,
-      type: 'IS Level 1',
-      tonnage: 0.1,
-      motionType: 'Foot',
-      squadSize: 7,
-      squadn: 4,
-      primary: 'Rifle',
-      cruiseMP: 1,
-      armor: [0],
-      equipmentByLocation: {},
-      rawTags: {},
-      ...overrides,
-    };
-  }
-
   it('BV is finite, non-negative, and integer-valued', () => {
-    const result = handler.parse(makeDoc());
+    const result = handler.parse(infantryDocument());
     expect(result.success).toBe(true);
     const bv = handler.calculateBV(result.data!.unit);
     expect(Number.isFinite(bv)).toBe(true);
@@ -210,11 +140,3 @@ describe('ProtoMechUnitHandler Tier 1 Invariants', () => {
     expect(bv).toBeGreaterThanOrEqual(0);
   });
 });
-
-// ============================================================================
-// SmallCraftUnitHandler — invariants
-// ============================================================================
-//
-// Formula:
-//   bv = round((armor*2 + SI*15) * (1 + safeThrust*0.1))
-//

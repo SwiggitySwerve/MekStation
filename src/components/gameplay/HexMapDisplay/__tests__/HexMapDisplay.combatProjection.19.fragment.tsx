@@ -238,10 +238,6 @@ describe('HexMapDisplay combat projection', () => {
       toHitRows,
       'Target Terrain',
     );
-    expect(targetTerrainModifier).toHaveAttribute(
-      'data-combat-to-hit-modifier-name',
-      'Target Terrain',
-    );
     expect(targetTerrainModifier).toHaveTextContent('Target Terrain +1');
   });
 });

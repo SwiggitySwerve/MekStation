@@ -7,13 +7,12 @@ import {
 } from '@/components/customizer/tabs/unitLibrarySave';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
-import { createNewUnitStore } from '@/stores/useUnitStore';
-import { createVehicleStore } from '@/stores/useVehicleStore';
 import { getVehicleStore } from '@/stores/vehicleStoreRegistry';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
+
+import { invalidVehicleStore, mechStore } from './dialogStores.test-support';
 
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { create: jest.fn(), save: jest.fn() },
@@ -45,31 +44,6 @@ const getTab = (tabId: string): TabInfo | undefined =>
       }
     : undefined;
 
-function mechStore() {
-  const store = createNewUnitStore({
-    id: UNIT_ID,
-    name: 'Old Chassis OLD-1',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-  });
-  store.setState({ chassis: 'Old Chassis', model: 'OLD-1', isModified: true });
-  return store;
-}
-
-function invalidVehicleStore() {
-  const store = createVehicleStore(
-    createDefaultVehicleState({
-      id: UNIT_ID,
-      name: 'Carrier C',
-      tonnage: 60,
-      techBase: TechBase.INNER_SPHERE,
-      unitType: UnitType.VEHICLE,
-    }),
-  );
-  store.setState({ crewSize: -1 });
-  return store;
-}
-
 const save = (overwriteId?: string) =>
   saveUnitToLibrary({
     tabId: UNIT_ID,
@@ -88,7 +62,7 @@ beforeEach(() => {
 
 describe('getLibrarySaveTarget', () => {
   it('seeds the dialog from the store, falling back to name then New Mech', () => {
-    const store = mechStore();
+    const store = mechStore(UNIT_ID);
     mockGetUnitStore.mockReturnValue(store);
     expect(getLibrarySaveTarget(UNIT_ID, getTab)).toEqual({
       kind: 'ready',
@@ -111,7 +85,7 @@ describe('getLibrarySaveTarget', () => {
 describe('getLibrarySaveReadiness', () => {
   it('is ready when the draft serializes and not when it throws or is gone', () => {
     tabState.unitType = UnitType.VEHICLE;
-    const store = invalidVehicleStore();
+    const store = invalidVehicleStore(UNIT_ID);
     jest.mocked(getVehicleStore).mockReturnValue(store);
     expect(getLibrarySaveReadiness(UNIT_ID, UnitType.VEHICLE)).toEqual({
       isValid: false,
@@ -134,7 +108,7 @@ describe('saveUnitToLibrary', () => {
   it.each([undefined, 'custom-existing'])(
     'refuses a write that would discard unresolved myomer cells (target %s)',
     async (overwriteId) => {
-      const store = mechStore();
+      const store = mechStore(UNIT_ID);
       store.setState({
         unrecoveredCriticalSlots: [
           {
@@ -177,7 +151,7 @@ describe('saveUnitToLibrary', () => {
       'This unit is no longer available to save.',
     ],
   ])('refuses %s without writing', async (_label, arrange, reason) => {
-    mockGetUnitStore.mockReturnValue(mechStore());
+    mockGetUnitStore.mockReturnValue(mechStore(UNIT_ID));
     arrange();
     await expect(save()).resolves.toEqual({ kind: 'refused', reason });
     expect(mockCreate).not.toHaveBeenCalled();
@@ -185,7 +159,7 @@ describe('saveUnitToLibrary', () => {
   });
 
   it('reports the target closed after saving', async () => {
-    mockGetUnitStore.mockReturnValue(mechStore());
+    mockGetUnitStore.mockReturnValue(mechStore(UNIT_ID));
     mockCreate.mockResolvedValue({ success: true, id: 'lib-1', version: 1 });
     const outcome = await save();
     if (outcome.kind !== 'saved') throw new Error(`unexpected ${outcome.kind}`);
@@ -203,7 +177,7 @@ describe('saveUnitToLibrary', () => {
     };
 
     it('sends the receipt version when overwriting the library unit this tab saved', async () => {
-      const store = mechStore();
+      const store = mechStore(UNIT_ID);
       store.setState({ librarySave: receipt });
       mockGetUnitStore.mockReturnValue(store);
       mockSave.mockResolvedValue({ success: true, id: 'lib-9', version: 4 });
@@ -224,7 +198,7 @@ describe('saveUnitToLibrary', () => {
     });
 
     it('sends no base version when overwriting a different library unit', async () => {
-      const store = mechStore();
+      const store = mechStore(UNIT_ID);
       store.setState({ librarySave: receipt });
       mockGetUnitStore.mockReturnValue(store);
       mockSave.mockResolvedValue({ success: true, id: 'lib-2', version: 8 });
@@ -236,7 +210,7 @@ describe('saveUnitToLibrary', () => {
     });
 
     it('reports a stale overwrite as a conflict and keeps the draft and receipt', async () => {
-      const store = mechStore();
+      const store = mechStore(UNIT_ID);
       store.setState({ librarySave: receipt });
       const before = store.getState();
       mockGetUnitStore.mockReturnValue(store);

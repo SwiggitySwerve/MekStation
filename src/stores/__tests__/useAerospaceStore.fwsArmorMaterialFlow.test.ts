@@ -1,6 +1,6 @@
 /**
- * FixedWingSupport armor material through aerospace store drafts, actions and
- * duplication. The pinned upstream references are on the engine's
+ * FixedWingSupport armor material through aerospace store drafts and actions.
+ * The pinned upstream references are on the engine's
  * `fwsArmorMaterialFlow.test.ts`.
  */
 
@@ -10,7 +10,6 @@ import { isDefinitionForFamily } from '@/services/units/unitLoaderService/defini
 import {
   clearAllAerospaceStores,
   createAerospaceFromFullState,
-  duplicateAerospace,
   hydrateOrCreateAerospace,
 } from '@/stores/aerospaceStoreRegistry';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
@@ -107,8 +106,8 @@ describe('FixedWingSupport armor material, side, protection, and BAR split flow'
     },
   );
 
-  describe('legacy BAR state preservation, store mutations, duplication, and serialization identity', () => {
-    it('updates FWS armor mode cleanly on store actions and retains usesBarArmor & barMaterialRating across duplicate', () => {
+  describe('legacy BAR state preservation, store mutations, and serialization identity', () => {
+    it('updates FWS armor mode cleanly on store actions and retains usesBarArmor & barMaterialRating until the armor mode changes', () => {
       const base = createDefaultAerospaceState({
         name: 'Store Mutator FWS',
         tonnage: 50,
@@ -126,10 +125,9 @@ describe('FixedWingSupport armor material, side, protection, and BAR split flow'
         armorTechRating: 3,
       });
 
-      const dupBar = duplicateAerospace(store.getState().id, 'Copy BAR')!;
-      expect(dupBar.getState().usesBarArmor).toBe(true);
-      expect(dupBar.getState().barRating).toBe(6);
-      expect(dupBar.getState().barMaterialRating).toBe(10);
+      expect(store.getState().usesBarArmor).toBe(true);
+      expect(store.getState().barRating).toBe(6);
+      expect(store.getState().barMaterialRating).toBe(10);
 
       // Selecting Commercial switches off BAR material and assigns BAR 5 (SVArmorTab.java:132-140)
       store.getState().setArmorType(ArmorTypeEnum.COMMERCIAL);
@@ -144,11 +142,7 @@ describe('FixedWingSupport armor material, side, protection, and BAR split flow'
       expect(store.getState().armorType).toBe(ArmorTypeEnum.COMMERCIAL);
       expect(store.getState().barRating).toBe(6);
 
-      const dupNonBar = duplicateAerospace(store.getState().id, 'Copy Comm')!;
-      expect(dupNonBar.getState().usesBarArmor).toBe(false);
-      expect(dupNonBar.getState().armorType).toBe(ArmorTypeEnum.COMMERCIAL);
-      expect(dupNonBar.getState().barRating).toBe(6);
-      expect(dupNonBar.getState().barMaterialRating).toBeUndefined();
+      expect(store.getState().barMaterialRating).toBeUndefined();
 
       // Setting barMaterialRating re-enables BAR material
       store.getState().setSupportRating('barMaterialRating', 8);

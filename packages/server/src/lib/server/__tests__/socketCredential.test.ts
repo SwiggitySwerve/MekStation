@@ -1,9 +1,8 @@
 /**
- * @jest-environment node
- */
-/**
  * `socketCredential.js` verifies the socket upgrade's token in plain
  * CommonJS. These rows hold it to the answers of `auth.ts`.
+ *
+ * @jest-environment node
  */
 
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';

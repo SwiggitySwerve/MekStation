@@ -1,10 +1,3 @@
-/**
- * ProtoMech family adapter — unit tests.
- *
- * Covers `selectProtoMechTemplate` (all 3 keys) and `bindProtoMech`
- * (`PipCounts` for biped, quad, glider).
- */
-
 import type {
   IProtoMechRecordSheetData,
   IProtoMechUnit,

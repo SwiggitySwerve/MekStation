@@ -1,9 +1,5 @@
 /** A rejoin that quotes its last sequence gets the events after it, not a new baseline. */
 
-import { EventEmitter } from 'node:events';
-
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
-
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -11,18 +7,7 @@ import type { ICampaignSessionMembershipPort } from '../bindCampaignSyncConnecti
 
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
-
-class Socket extends EventEmitter {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-  close(): void {
-    this.readyState = 3;
-    this.emit('close');
-  }
-}
+import { MockWireSocket } from './campaignGrantChannel.test-helpers';
 
 const membership: ICampaignSessionMembershipPort = {
   isActive: () => true,
@@ -35,10 +20,13 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe('campaign rejoin from a sequence', () => {
   const registry = new CampaignHostRegistry();
-  const sockets: Socket[] = [];
+  const sockets: MockWireSocket[] = [];
 
-  async function join(playerId: string, lastSeq?: number): Promise<Socket> {
-    const socket = new Socket();
+  async function join(
+    playerId: string,
+    lastSeq?: number,
+  ): Promise<MockWireSocket> {
+    const socket = new MockWireSocket();
     sockets.push(socket);
     await bindCampaignSyncConnection({
       socket,
@@ -64,12 +52,10 @@ describe('campaign rejoin from a sequence', () => {
     return socket;
   }
 
-  const events = (socket: Socket) =>
+  const events = (socket: MockWireSocket) =>
     socket.sent.flatMap((message) =>
       message.kind === 'CampaignSnapshot' || message.kind === 'CampaignEvent'
-        ? [
-            `${message.kind}:${(message.event as { sequence: number }).sequence}`,
-          ]
+        ? [`${message.kind}:${message.event.sequence}`]
         : [],
     );
 

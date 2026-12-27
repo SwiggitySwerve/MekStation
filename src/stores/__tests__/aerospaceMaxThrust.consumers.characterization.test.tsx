@@ -40,7 +40,6 @@ import {
   clearAllAerospaceStores,
   createAerospaceFromFullState,
   createAndRegisterAerospace,
-  duplicateAerospace,
 } from '../aerospaceStoreRegistry';
 import {
   createNewAerospaceStore,
@@ -228,21 +227,17 @@ describe('aerospace max thrust consumers', () => {
   });
 });
 
-describe('aerospace max thrust across duplicated and reopened drafts', () => {
+describe('aerospace max thrust across edited and reopened drafts', () => {
   beforeEach(() => {
     clearAllAerospaceStores();
     localStorage.clear();
   });
   afterEach(() => clearAllAerospaceStores());
 
-  it('duplicating a fighter derives max thrust from the copied safe thrust', () => {
+  it('derives max thrust when the safe thrust of a fighter changes', () => {
     const source = createAndRegisterAerospace(OPTIONS);
     source.getState().setSafeThrust(7);
     expect(source.getState().maxThrust).toBe(11);
-
-    const copy = duplicateAerospace(source.getState().id);
-    expect(copy?.getState().safeThrust).toBe(7);
-    expect(copy?.getState().maxThrust).toBe(11);
   });
 
   it('reopening a saved fighter ignores a stale stored max thrust', () => {

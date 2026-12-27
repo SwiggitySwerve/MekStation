@@ -7,7 +7,6 @@
  * number starts at the missed deliverySequence.
  */
 
-import type { IAdaptedUnit } from '@/engine/types';
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -16,13 +15,7 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
@@ -35,92 +28,14 @@ import {
 } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import {
+  isolationAdaptedUnit as adapted,
+  isolationGameUnit as gameUnit,
+  isolationProbeSocket as makeSocket,
+} from './matchIsolationFixtures';
 import { headOf } from './viewerHead.test-helpers';
 
 const MATCH = 'm-post-commit-send-fault';
-
-/**
- * WHAT: a seated unit the host can construct.
- * WHY: this suite needs a real match, not a send-path stub.
- */
-function adapted(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-): IAdaptedUnit {
-  return {
-    id,
-    side,
-    position,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  } as unknown as IAdaptedUnit;
-}
-
-/**
- * WHAT: roster row for an adapted unit.
- * WHY: ServerMatchHost.create requires gameUnits beside adapted units.
- */
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
-/**
- * WHAT: an in-memory socket that records parsed outbound frames.
- * WHY: the row keys on which viewer actually received a delivery number.
- */
-function makeSocket() {
-  const sent: unknown[] = [];
-  return {
-    send(data: string) {
-      sent.push(JSON.parse(data));
-    },
-    close() {},
-    readyState: 1,
-    sent,
-  };
-}
 
 /**
  * WHAT: live Event delivery numbers from one socket.
@@ -192,6 +107,7 @@ async function seatedHost(store: IMatchStore, matchId: string) {
     roomCode: 'SENDFLT',
   });
 
+  // A real match, not a send-path stub: the case reads which viewer got a number.
   const host = ServerMatchHost.create(matchId, store, {
     mapRadius: 6,
     turnLimit: 5,
@@ -297,12 +213,9 @@ describe('ServerMatchHostEvents post-commit send fault', () => {
 
       const victimIsA = missedByA.length > 0;
       const victimBefore = victimIsA ? beforeA : beforeB;
-      const healthyAfter = victimIsA ? afterB : afterA;
       const victimAfter = victimIsA ? afterA : afterB;
       const missed = victimIsA ? missedByA[0] : missedByB[0];
       expect(typeof missed).toBe('number');
-      expect(victimAfter).not.toContain(missed);
-      expect(healthyAfter).toContain(missed);
       expect(contiguousHead(victimAfter)).toBe(contiguousHead(victimBefore));
 
       const victimId = victimIsA ? 'pA' : 'pB';

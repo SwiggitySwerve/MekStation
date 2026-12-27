@@ -11,6 +11,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
+  type IIntent,
   nowIso,
   ServerMessageSchema,
   type ILobbyUpdated,
@@ -43,6 +44,10 @@ async function flush(): Promise<void> {
   for (let tick = 0; tick < 64; tick++) await Promise.resolve();
 }
 
+let opened: ServerMatchHost | undefined;
+// Also after a failed check.
+afterEach(() => opened?.closeMatch());
+
 async function open(more: Partial<IMatchMeta> = {}) {
   const store = new InMemoryMatchStore({ quiet: true });
   const now = nowIso();
@@ -74,7 +79,16 @@ async function open(more: Partial<IMatchMeta> = {}) {
     opponentUnits: [],
     gameUnits: [] as readonly IGameUnit[],
   });
+  opened = host;
   await host.whenOpeningSaved();
+  const order = (playerId: string, intent: IIntent['intent']) =>
+    host.handleIntent({
+      kind: 'Intent',
+      matchId: MATCH_ID,
+      ts: nowIso(),
+      playerId,
+      intent,
+    });
   const join = async (playerId: string) => {
     const socket = makeSocket();
     host.attachSocket(socket, playerId);
@@ -96,7 +110,7 @@ async function open(more: Partial<IMatchMeta> = {}) {
   const hostSocket = await join('pid_host');
   const friendSocket = await join('pid_friend');
   hostSocket.frames.length = 0;
-  return { host, store, join, drop, hostSocket, friendSocket };
+  return { host, store, order, join, drop, hostSocket, friendSocket };
 }
 
 /** Which seats the latest lobby frame shows as disconnected. */
@@ -119,23 +133,19 @@ describe('lobby presence', () => {
     expect(gone(lobby.hostSocket.frames)).toEqual([]);
     expect(back.frames.length).toBeGreaterThan(0);
     for (const frame of back.frames) expect(gone([frame])).toEqual([]);
-    await lobby.host.closeMatch();
   });
 
   it('keeps the mark on later lobby changes and for a later joiner', async () => {
     const lobby = await open();
     await lobby.drop(lobby.friendSocket);
-    await lobby.host.handleIntent({
-      kind: 'Intent',
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId: 'pid_host',
-      intent: { kind: 'SetReady', slotId: 'alpha-1', ready: true },
+    await lobby.order('pid_host', {
+      kind: 'SetReady',
+      slotId: 'alpha-1',
+      ready: true,
     });
     expect(gone(lobby.hostSocket.frames)).toEqual(['bravo-1']);
     const reloaded = await lobby.join('pid_host');
     expect(gone(reloaded.frames)).toEqual(['bravo-1']);
-    await lobby.host.closeMatch();
   });
 
   it('takes no battle order before the launch', async () => {
@@ -156,7 +166,6 @@ describe('lobby presence', () => {
       expect.objectContaining({ kind: 'Error', code: 'INVALID_INTENT' }),
     ]);
     expect(await lobby.store.getEvents(MATCH_ID)).toHaveLength(events);
-    await lobby.host.closeMatch();
   });
 
   it('names nobody in a co-op campaign, whose players connect elsewhere', async () => {
@@ -184,15 +193,8 @@ describe('lobby presence', () => {
     await lobby.store.updateMatchMeta(MATCH_ID, {
       seats: seats.map((seat) => ({ ...seat, ready: true })),
     });
-    await lobby.host.handleIntent({
-      kind: 'Intent',
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId: 'pid_host',
-      intent: { kind: 'LaunchMatch' },
-    });
+    await lobby.order('pid_host', { kind: 'LaunchMatch' });
     expect((await lobby.store.getMatchMeta(MATCH_ID)).status).toBe('active');
-    await lobby.host.closeMatch();
   });
 
   it('refuses to launch for a player who is gone, says why, and launches when they are back', async () => {
@@ -201,14 +203,7 @@ describe('lobby presence', () => {
     await lobby.store.updateMatchMeta(MATCH_ID, {
       seats: seats.map((seat) => ({ ...seat, ready: true })),
     });
-    const launch = () =>
-      lobby.host.handleIntent({
-        kind: 'Intent',
-        matchId: MATCH_ID,
-        ts: nowIso(),
-        playerId: 'pid_host',
-        intent: { kind: 'LaunchMatch' },
-      });
+    const launch = () => lobby.order('pid_host', { kind: 'LaunchMatch' });
     const status = async () =>
       (await lobby.store.getMatchMeta(MATCH_ID)).status;
 
@@ -225,19 +220,12 @@ describe('lobby presence', () => {
     await lobby.join('pid_friend');
     await launch();
     expect(await status()).toBe('active');
-    await lobby.host.closeMatch();
   });
 
   it('frees the seat of a player who is gone, but not of one who just came back', async () => {
     const lobby = await open();
     const free = () =>
-      lobby.host.handleIntent({
-        kind: 'Intent',
-        matchId: MATCH_ID,
-        ts: nowIso(),
-        playerId: 'pid_host',
-        intent: { kind: 'SetHumanSlot', slotId: 'bravo-1' },
-      });
+      lobby.order('pid_host', { kind: 'SetHumanSlot', slotId: 'bravo-1' });
     const seat = async () =>
       (await lobby.store.getMatchMeta(MATCH_ID)).seats?.find(
         ({ slotId }) => slotId === 'bravo-1',
@@ -257,7 +245,6 @@ describe('lobby presence', () => {
       occupant: null,
       ready: false,
     });
-    await lobby.host.closeMatch();
   });
 
   it('says nothing while the player still has a connection', async () => {
@@ -265,6 +252,5 @@ describe('lobby presence', () => {
     await lobby.join('pid_friend');
     await lobby.drop(lobby.friendSocket);
     expect(lobby.hostSocket.frames).toEqual([]);
-    await lobby.host.closeMatch();
   });
 });

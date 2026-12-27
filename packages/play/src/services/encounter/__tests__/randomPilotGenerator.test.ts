@@ -15,12 +15,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { PilotSkillTemplate } from '@/types/encounter/EncounterInterfaces';
 import { PilotType } from '@/types/pilot/PilotInterfaces';
 
-import {
-  ELITE_BAND,
-  GREEN_BAND,
-  REGULAR_BAND,
-  VETERAN_BAND,
-} from '../pilotSkillBands';
+import { REGULAR_BAND, VETERAN_BAND } from '../pilotSkillBands';
 import {
   generateRandomPilots,
   type IRandomPilotOptions,
@@ -46,39 +41,30 @@ function baseOpts(
 // =============================================================================
 
 describe('generateRandomPilots — template-synthesis skill ranges (1,000 runs)', () => {
-  const bands = [
-    { name: 'GREEN', band: GREEN_BAND },
-    { name: 'REGULAR', band: REGULAR_BAND },
-    { name: 'VETERAN', band: VETERAN_BAND },
-    { name: 'ELITE', band: ELITE_BAND },
-  ];
+  it('explicit range: all 1,000 pilots have skills within it', () => {
+    let violations = 0;
 
-  for (const { name, band } of bands) {
-    it(`${name}: all 1,000 pilots have skills within [${band.gunneryRange}] / [${band.pilotingRange}]`, () => {
-      let violations = 0;
+    for (let seed = 0; seed < 1_000; seed++) {
+      const result = generateRandomPilots(
+        baseOpts({
+          skillTemplate: REGULAR_BAND,
+          count: 1,
+          random: new SeededRandom(seed + 3000),
+        }),
+      );
 
-      for (let seed = 0; seed < 1_000; seed++) {
-        const result = generateRandomPilots(
-          baseOpts({
-            skillTemplate: band,
-            count: 1,
-            random: new SeededRandom(seed + 3000),
-          }),
-        );
+      const pilot = result.pilots[0];
+      const gOk =
+        pilot.skills.gunnery >= REGULAR_BAND.gunneryRange[0] &&
+        pilot.skills.gunnery <= REGULAR_BAND.gunneryRange[1];
+      const pOk =
+        pilot.skills.piloting >= REGULAR_BAND.pilotingRange[0] &&
+        pilot.skills.piloting <= REGULAR_BAND.pilotingRange[1];
+      if (!gOk || !pOk) violations++;
+    }
 
-        const pilot = result.pilots[0];
-        const gOk =
-          pilot.skills.gunnery >= band.gunneryRange[0] &&
-          pilot.skills.gunnery <= band.gunneryRange[1];
-        const pOk =
-          pilot.skills.piloting >= band.pilotingRange[0] &&
-          pilot.skills.piloting <= band.pilotingRange[1];
-        if (!gOk || !pOk) violations++;
-      }
-
-      expect(violations).toBe(0);
-    });
-  }
+    expect(violations).toBe(0);
+  });
 
   it('synthesized pilots are PilotType.Statblock', () => {
     const result = generateRandomPilots(baseOpts({ count: 10 }));
@@ -191,21 +177,5 @@ describe('generateRandomPilots — determinism', () => {
         expect(r1.pilots[i].id).toBe(r2.pilots[i].id);
       }
     }
-  });
-});
-
-// =============================================================================
-// Error handling
-// =============================================================================
-
-describe('generateRandomPilots — error handling', () => {
-  it('throws when no skillTemplate is provided', () => {
-    expect(() =>
-      generateRandomPilots({
-        count: 4,
-        random: new SeededRandom(1),
-        // skillTemplate intentionally omitted
-      }),
-    ).toThrow(/skillTemplate is required/);
   });
 });

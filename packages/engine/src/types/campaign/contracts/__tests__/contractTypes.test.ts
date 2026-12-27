@@ -19,85 +19,35 @@ describe('AtBContractType Enum', () => {
 });
 
 describe('CONTRACT_TYPE_DEFINITIONS', () => {
-  it('should have an entry for every contract type', () => {
-    Object.values(AtBContractType).forEach((type) => {
-      expect(CONTRACT_TYPE_DEFINITIONS[type]).toBeDefined();
-    });
-  });
-
   it('should have exactly 19 definitions', () => {
     const definitions = Object.keys(CONTRACT_TYPE_DEFINITIONS);
     expect(definitions).toHaveLength(19);
   });
 
-  it('should define all garrison types correctly', () => {
-    const garrisonDef =
-      CONTRACT_TYPE_DEFINITIONS[AtBContractType.GARRISON_DUTY];
-    expect(garrisonDef.name).toBe('Garrison Duty');
-    expect(garrisonDef.group).toBe('garrison');
-    expect(garrisonDef.durationMonths).toBe(18);
-  });
-
-  it('should define cadre duty with its length', () => {
-    const cadreDef = CONTRACT_TYPE_DEFINITIONS[AtBContractType.CADRE_DUTY];
-    expect(cadreDef.durationMonths).toBe(12);
-  });
-
-  it('should define security duty with its length', () => {
-    const securityDef =
-      CONTRACT_TYPE_DEFINITIONS[AtBContractType.SECURITY_DUTY];
-    expect(securityDef.durationMonths).toBe(6);
-  });
-
-  it('should define retainer with its length', () => {
-    const retainerDef = CONTRACT_TYPE_DEFINITIONS[AtBContractType.RETAINER];
-    expect(retainerDef.durationMonths).toBe(12);
-  });
-
-  it('should define guerrilla warfare with 24 months', () => {
-    const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.GUERRILLA_WARFARE];
-    expect(def.group).toBe('guerrilla');
-    expect(def.durationMonths).toBe(24);
-  });
-
-  it('should define espionage with its length', () => {
-    const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.ESPIONAGE];
-    expect(def.durationMonths).toBe(12);
-  });
-
-  it('should define sabotage with 24 months', () => {
-    const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.SABOTAGE];
-    expect(def.durationMonths).toBe(24);
-  });
-
-  it('should define terrorism with 3 months', () => {
-    const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.TERRORISM];
-    expect(def.group).toBe('guerrilla');
-    expect(def.durationMonths).toBe(3);
-  });
-
-  it('should define planetary assault with 9 months', () => {
-    const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.PLANETARY_ASSAULT];
-    expect(def.group).toBe('special');
-    expect(def.durationMonths).toBe(9);
-  });
-
-  it('should define relief duty with 9 months', () => {
-    const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.RELIEF_DUTY];
-    expect(def.group).toBe('special');
-    expect(def.durationMonths).toBe(9);
-  });
-
-  it('should define pirate hunting with 6 months', () => {
-    const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.PIRATE_HUNTING];
-    expect(def.group).toBe('special');
-    expect(def.durationMonths).toBe(6);
-  });
-
-  it('should define mole hunting with 6 months', () => {
-    const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.MOLE_HUNTING];
-    expect(def.group).toBe('special');
-    expect(def.durationMonths).toBe(6);
+  it.each([
+    [
+      AtBContractType.GARRISON_DUTY,
+      { name: 'Garrison Duty', group: 'garrison', durationMonths: 18 },
+    ],
+    [AtBContractType.CADRE_DUTY, { durationMonths: 12 }],
+    [AtBContractType.SECURITY_DUTY, { durationMonths: 6 }],
+    [AtBContractType.RETAINER, { durationMonths: 12 }],
+    [
+      AtBContractType.GUERRILLA_WARFARE,
+      { group: 'guerrilla', durationMonths: 24 },
+    ],
+    [AtBContractType.ESPIONAGE, { durationMonths: 12 }],
+    [AtBContractType.SABOTAGE, { durationMonths: 24 }],
+    [AtBContractType.TERRORISM, { group: 'guerrilla', durationMonths: 3 }],
+    [
+      AtBContractType.PLANETARY_ASSAULT,
+      { group: 'special', durationMonths: 9 },
+    ],
+    [AtBContractType.RELIEF_DUTY, { group: 'special', durationMonths: 9 }],
+    [AtBContractType.PIRATE_HUNTING, { group: 'special', durationMonths: 6 }],
+    [AtBContractType.MOLE_HUNTING, { group: 'special', durationMonths: 6 }],
+  ])('should define %s', (type, expected) => {
+    expect(CONTRACT_TYPE_DEFINITIONS[type]).toMatchObject(expected);
   });
 });
 

@@ -35,12 +35,6 @@ describe('Variable Equipment Formulas', () => {
       expect(VARIABLE_EQUIPMENT_FORMULAS['tsm']).toBeDefined();
     });
 
-    it('should contain physical weapon formulas', () => {
-      expect(VARIABLE_EQUIPMENT_FORMULAS['hatchet']).toBeDefined();
-      expect(VARIABLE_EQUIPMENT_FORMULAS['sword']).toBeDefined();
-      expect(VARIABLE_EQUIPMENT_FORMULAS['mace']).toBeDefined();
-    });
-
     it('should have required formula properties', () => {
       const formula = VARIABLE_EQUIPMENT_FORMULAS['targeting-computer-is'];
       expect(formula.weight).toBeDefined();
@@ -76,11 +70,6 @@ describe('Variable Equipment Formulas', () => {
     it('should return undefined for unknown equipment', () => {
       expect(VARIABLE_EQUIPMENT_FORMULAS['unknown']).toBeUndefined();
     });
-
-    it('should return formula matching VARIABLE_EQUIPMENT_FORMULAS', () => {
-      const formula = VARIABLE_EQUIPMENT_FORMULAS['supercharger'];
-      expect(formula).toBe(VARIABLE_EQUIPMENT_FORMULAS['supercharger']);
-    });
   });
 
   // ============================================================================
@@ -91,11 +80,6 @@ describe('Variable Equipment Formulas', () => {
       const formula = VARIABLE_EQUIPMENT_FORMULAS['supercharger'];
       // Fixed(1) creates an object with value 1
       expect(formula.criticalSlots).toBeDefined();
-    });
-
-    it('should have damage formula for physical weapons', () => {
-      const hatchet = VARIABLE_EQUIPMENT_FORMULAS['hatchet'];
-      expect(hatchet.damage).toBeDefined();
     });
 
     it('should have all physical weapon formulas', () => {

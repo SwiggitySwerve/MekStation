@@ -1,5 +1,4 @@
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
-import type { IWeapon } from '@/simulation/ai/types';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type {
   IGameConfig,
@@ -23,7 +22,7 @@ import {
 import { GameEngine } from '@/engine/GameEngine';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
@@ -34,7 +33,7 @@ import {
 } from '@/utils/gameplay/gameSessionCore';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
-import type { IAdaptedUnit } from '../types';
+import { makeRecoveryUnit } from './recoveryUnit.test-helpers';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const adapterModule = require('../adapters/CompendiumAdapter') as {
@@ -49,74 +48,6 @@ interface IInspectableSession {
 
 function inspectSession(session: InteractiveSession): IInspectableSession {
   return session as unknown as IInspectableSession;
-}
-
-function makeWeapon(id: string): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-  };
-}
-
-function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
-  return {
-    id,
-    side,
-    position: side === GameSide.Player ? { q: 0, r: -2 } : { q: 0, r: 2 },
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    startingInternalStructure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [makeWeapon(`${id}-ml`)],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  };
 }
 
 function makeUnits(): readonly IGameUnit[] {
@@ -198,7 +129,7 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
     mockAdaptUnit.mockReset();
     mockAdaptUnit.mockImplementation(
       async (unitRef: string, options: { side: GameSide }) =>
-        makeAdaptedUnit(unitRef, options.side),
+        makeRecoveryUnit(unitRef, options.side, `${unitRef}-ml`),
     );
   });
 
@@ -214,8 +145,10 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
     const viaHydrated = InteractiveSession.fromHydratedSession(persisted, {
       random: new SeededRandom(expectedConfig.seed!),
       d6Roller: defaultD6Roller,
-      playerUnits: [makeAdaptedUnit('unit-p1', GameSide.Player)],
-      opponentUnits: [makeAdaptedUnit('unit-o1', GameSide.Opponent)],
+      playerUnits: [makeRecoveryUnit('unit-p1', GameSide.Player, 'unit-p1-ml')],
+      opponentUnits: [
+        makeRecoveryUnit('unit-o1', GameSide.Opponent, 'unit-o1-ml'),
+      ],
     });
     const viaAsync = await InteractiveSession.fromSessionAsync(persisted);
 
@@ -276,8 +209,8 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
       victoryConditions: ['elimination'],
       houseRules: CAMPAIGN_RULES,
     }).createInteractiveSession(
-      [makeAdaptedUnit('unit-p1', GameSide.Player)],
-      [makeAdaptedUnit('unit-o1', GameSide.Opponent)],
+      [makeRecoveryUnit('unit-p1', GameSide.Player, 'unit-p1-ml')],
+      [makeRecoveryUnit('unit-o1', GameSide.Opponent, 'unit-o1-ml')],
       makeUnits(),
       {
         campaignId: 'camp-exact',

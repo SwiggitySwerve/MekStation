@@ -6,18 +6,15 @@
 import type {
   IAttackDeclaredPayload,
   IEquipmentSwitchedPayload,
-  IGameEvent,
 } from '@/types/gameplay';
 import type { IPilot } from '@/types/pilot';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { unitPick } from '@/lib/multiplayer/matchRoster';
-import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { GameEventType, GamePhase } from '@/types/gameplay';
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
-import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
+import { screenOf } from './battleScreen.test-helpers';
 import { CrewBattle, refusals } from './coopUnitControl.test-helpers';
 import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
 
@@ -83,34 +80,13 @@ async function open(fogOfWar: boolean, mapRadius = 4): Promise<void> {
       })),
     }),
   });
-  while (battle.state.phase !== GamePhase.WeaponAttack) {
-    const winner = pendingInitiativeWinner(battle.host.getSessionForTests());
-    if (winner)
-      await battle.order(winner === GameSide.Player ? 'host' : 'guest', {
-        kind: 'AdvancePhase',
-        firstMover: GameSide.Player,
-      });
-    else await battle.nextPhase('host');
-  }
+  await battle.untilPhase(GamePhase.WeaponAttack);
   await battle.untilActive('unit-host');
 }
 
 /** The battle as the frames sent to this player's screen tell it. */
-function screen(playerId: string) {
-  const events = battle.sockets.get(playerId)!.frames.flatMap((frame) => {
-    if (frame.kind === 'Event')
-      return [
-        { ...(frame.event as IGameEvent), sequence: frame.deliverySequence },
-      ];
-    return frame.kind === 'ReplayChunk'
-      ? frame.events.map((event, index) => ({
-          ...(event as IGameEvent),
-          sequence: frame.deliverySequences?.[index],
-        }))
-      : [];
-  });
-  return buildMirrorSession(events)!;
-}
+const screen = (playerId: string) =>
+  screenOf(battle.sockets.get(playerId)!.frames);
 
 /** The hunts this player's screen offers the unit. */
 const hunts = (playerId = 'host') =>

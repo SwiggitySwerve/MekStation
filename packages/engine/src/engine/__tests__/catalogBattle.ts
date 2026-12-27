@@ -14,6 +14,7 @@ import type {
   IHexCoordinate,
   IHexGrid,
   ITerrainFeature,
+  IUnitGameState,
 } from '@/types/gameplay';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
@@ -43,21 +44,27 @@ export function readCatalogUnit(file: string): CatalogUnitFile {
   ) as CatalogUnitFile;
 }
 
-/** The launcher's rounds are infernos. */
-export function withInfernos(file: string): CatalogUnitFile {
+/** The unit with every bin matching `slotName` refilled. */
+export function reloaded(
+  file: string,
+  slotName: RegExp,
+  rounds: string,
+): CatalogUnitFile {
   const unit = readCatalogUnit(file);
   return {
     ...unit,
     criticalSlots: Object.fromEntries(
       Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
         location,
-        slots.map((slot) =>
-          slot === 'IS Ammo SRM-6' ? 'SRM Inferno Ammo' : slot,
-        ),
+        slots.map((slot) => (slotName.test(slot ?? '') ? rounds : slot)),
       ]),
     ),
   };
 }
+
+/** The launcher's rounds are infernos. */
+export const withInfernos = (file: string): CatalogUnitFile =>
+  reloaded(file, /^IS Ammo SRM-6$/, 'SRM Inferno Ammo');
 
 const unitFiles = new Map<string, readonly string[]>();
 
@@ -89,16 +96,15 @@ export function adapted(
   return { ...unit, id };
 }
 
-export const pilot = (id: string, side: GameSide): IGameUnit =>
-  ({
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: id,
-    gunnery: 4,
-    piloting: 5,
-  }) as IGameUnit;
+export const pilot = (id: string, side: GameSide): IGameUnit => ({
+  id,
+  name: id,
+  side,
+  unitRef: id,
+  pilotRef: id,
+  gunnery: 4,
+  piloting: 5,
+});
 
 export interface ICatalogBattle {
   readonly session: InteractiveSession;
@@ -206,6 +212,45 @@ function gridWith(setting: ICatalogBattleSetting): IHexGrid {
 /** The altitude at which aircraft pass in these battles. */
 const PASSING_ALTITUDE = 4;
 
+/** Change the held session's units without an event: the fold is stamped as
+ * current for the same log, so the next event builds on the change. */
+export function editUnits(
+  session: InteractiveSession,
+  edit: (units: Record<string, IUnitGameState>) => void,
+): void {
+  const held = session as unknown as { session: IGameSession };
+  const { currentState, events } = held.session;
+  const units = { ...currentState.units };
+  edit(units);
+  const edited = { ...currentState, units };
+  stampFoldRevision(edited, events);
+  held.session = { ...held.session, currentState: edited };
+}
+
+/** Change one unit where it stands, as a hit or a loss would have. */
+export function changeUnit(
+  session: InteractiveSession,
+  id: string,
+  to: (unit: IUnitGameState) => Partial<IUnitGameState>,
+): void {
+  editUnits(session, (units) => {
+    const unit = units[id];
+    units[id] = { ...unit, ...to(unit) };
+  });
+}
+
+/** Stand the units where the test wants them; deployment picks its own hexes. */
+export function place(
+  session: InteractiveSession,
+  places: Readonly<Record<string, IHexCoordinate>>,
+): void {
+  editUnits(session, (units) => {
+    for (const [id, unit] of Object.entries(units)) {
+      units[id] = { ...unit, position: places[id] ?? unit.position };
+    }
+  });
+}
+
 /**
  * Show the aircraft `distance` hexes from their enemy after a flight over it,
  * at altitude 4 or what a lost control roll left of it.
@@ -215,47 +260,43 @@ function pose(
   flying: readonly IAdaptedUnit[],
   distance: number,
 ): void {
-  const held = session as unknown as { session: IGameSession };
-  const { currentState, events } = held.session;
-  const units = { ...currentState.units };
-  for (const { id } of flying) {
-    const unit = units[id];
-    const enemy = units[id === 'attacker' ? 'target' : 'attacker'];
-    if (unit.destroyed || unit.combatState?.kind !== 'aero') continue;
-    const { state } = unit.combatState;
-    const facing = id === 'attacker' ? Facing.North : Facing.South;
-    const position = {
-      q: enemy.position.q,
-      r: enemy.position.r + (id === 'attacker' ? distance : -distance),
-    };
-    units[id] = {
-      ...unit,
-      position,
-      facing,
-      combatState: {
-        kind: 'aero',
-        state: {
-          ...state,
-          altitude: Math.min(PASSING_ALTITUDE, state.altitude),
-          currentVelocity: 1,
-          nextVelocity: 1,
-          offMap: false,
-          flight: {
-            // Seen from the enemy it passes nearest at `position`.
-            path: [position, enemy.position],
-            facings: [facing, facing],
-            straightHexes: 0,
-            thrust: 0,
-            thrustInOneHex: 0,
-            descent: 0,
+  editUnits(session, (units) => {
+    for (const { id } of flying) {
+      const unit = units[id];
+      const enemy = units[id === 'attacker' ? 'target' : 'attacker'];
+      if (unit.destroyed || unit.combatState?.kind !== 'aero') continue;
+      const { state } = unit.combatState;
+      const facing = id === 'attacker' ? Facing.North : Facing.South;
+      const position = {
+        q: enemy.position.q,
+        r: enemy.position.r + (id === 'attacker' ? distance : -distance),
+      };
+      units[id] = {
+        ...unit,
+        position,
+        facing,
+        combatState: {
+          kind: 'aero',
+          state: {
+            ...state,
+            altitude: Math.min(PASSING_ALTITUDE, state.altitude),
+            currentVelocity: 1,
+            nextVelocity: 1,
+            offMap: false,
+            flight: {
+              // Seen from the enemy it passes nearest at `position`.
+              path: [position, enemy.position],
+              facings: [facing, facing],
+              straightHexes: 0,
+              thrust: 0,
+              thrustInOneHex: 0,
+              descent: 0,
+            },
           },
         },
-      },
-    };
-  }
-  const posed = { ...currentState, units };
-  stampFoldRevision(posed, events);
-  held.session = { ...held.session, currentState: posed };
+      };
+    }
+  });
 }
 
 /** A battle in its first weapon phase, the target `distance` hexes ahead. */

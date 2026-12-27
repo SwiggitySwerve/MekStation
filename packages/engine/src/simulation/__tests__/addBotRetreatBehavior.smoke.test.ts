@@ -4,7 +4,6 @@
  * Asserts:
  * - resolveEdge returns the explicit edge for explicit configs
  * - resolveEdge('nearest') picks the closest edge by axial distance
- *   with deterministic tie-break (north → east → south → west)
  * - scoreRetreatMove rewards progress toward edge + facing alignment
  * - heatBudgetBeforeSinks drops by 2 when retreating
  * - retreatMovementType prefers Run, falls back to Walk, never Jump
@@ -120,7 +119,6 @@ describe('add-bot-retreat-behavior — smoke test', () => {
       });
       expect(jump).toBe(950);
       expect(run).toBe(1000);
-      expect(run).toBeGreaterThan(jump);
     });
 
     it('returns negative score when move is AWAY from the edge', () => {

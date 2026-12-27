@@ -79,34 +79,22 @@ describe('SimulationRunner GameCreated seed event', () => {
     );
   });
 
-  it('player-N entries have side === GameSide.Player', () => {
+  it('every player-N and opponent-N entry has the side of its id', () => {
     const runner = new SimulationRunner(42);
     const result = runner.run(
-      makeConfig({ unitCount: { player: 2, opponent: 1 } }),
+      makeConfig({ unitCount: { player: 2, opponent: 2 } }),
     );
 
     const payload = result.events[0].payload as IGameCreatedPayload;
-    const playerUnits = payload.units.filter((u) => u.id.startsWith('player-'));
-    expect(playerUnits).toHaveLength(2);
-    for (const unit of playerUnits) {
-      expect(unit.side).toBe(GameSide.Player);
-    }
-  });
-
-  it('opponent-N entries have side === GameSide.Opponent', () => {
-    const runner = new SimulationRunner(42);
-    const result = runner.run(
-      makeConfig({ unitCount: { player: 1, opponent: 2 } }),
-    );
-
-    const payload = result.events[0].payload as IGameCreatedPayload;
-    const opponentUnits = payload.units.filter((u) =>
-      u.id.startsWith('opponent-'),
-    );
-    expect(opponentUnits).toHaveLength(2);
-    for (const unit of opponentUnits) {
-      expect(unit.side).toBe(GameSide.Opponent);
-    }
+    expect(payload.units).toHaveLength(4);
+    expect(
+      Object.fromEntries(payload.units.map((u) => [u.id, u.side])),
+    ).toEqual({
+      'player-1': GameSide.Player,
+      'player-2': GameSide.Player,
+      'opponent-1': GameSide.Opponent,
+      'opponent-2': GameSide.Opponent,
+    });
   });
 
   it('payload.config reflects input config map / turn settings', () => {

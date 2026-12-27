@@ -17,15 +17,12 @@ import {
   COMBAT_VEHICLE_BASELINE_SCHEMA_PACK,
   COMBAT_VEHICLE_EVENT_TYPES,
 } from '../CombatVehicleBaselineSchemaPack';
+import { ReplaySchemaRegistry } from '../ReplaySchemaRegistry';
 import {
-  ReplaySchemaRegistry,
-  UnsupportedReplayHistoryError,
-} from '../ReplaySchemaRegistry';
-
-type MutablePayload = Record<string, unknown>;
-
-const clone = (value: unknown): MutablePayload =>
-  JSON.parse(JSON.stringify(value)) as MutablePayload;
+  clone,
+  upcastCode,
+  type MutablePayload,
+} from './replayPackUpcast.test-support';
 
 /**
  * Per-variant mutation matrix: one missing required field, one extra
@@ -98,14 +95,9 @@ describe('combat vehicle/system-state baseline schema pack', () => {
       for (const mutate of mutations) {
         const payload = clone(VALID_COMBAT_VEHICLE_EVENT_PAYLOADS[eventType]);
         mutate(payload);
-        let code: string | null = null;
-        try {
-          registry.upcast(eventType, 1, payload);
-        } catch (error) {
-          if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-          else throw error;
-        }
-        expect(code).toBe('invalid-payload');
+        expect(upcastCode(registry, eventType, payload)).toBe(
+          'invalid-payload',
+        );
       }
     },
   );

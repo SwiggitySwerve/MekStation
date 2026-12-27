@@ -40,6 +40,7 @@ import { generateKeyPair } from '@/services/vault/IdentityService';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 import { assertPortNotReserved } from '../packages/server/src/lib/server/reservedPorts.js';
+import { waitForServer } from './helpers/campaignJournalTwoProcess';
 
 /** The consuming device's server. Playwright's own webServer is the source. */
 interface ISecondServer {
@@ -87,11 +88,9 @@ async function startSecondServer(
   }
 
   const dataDir = await mkdtemp(path.join(tmpdir(), 'mekstation-device-b-'));
-  // `node server.js` directly, NOT an npm script. `npm run dev` begins
-  // with `kill-port 3600`, which would take down device A - Playwright's
-  // own server - and `npm run start` needs a standalone build the
-  // nightly e2e lane does not produce. The custom server honours PORT
-  // and works with or without a build.
+  // `node server.js` directly, NOT an npm script, so the teardown kill
+  // reaches the server itself. NODE_ENV=production below means it needs a
+  // production build. The custom server honours PORT.
   const child = spawn(process.execPath, ['server.js'], {
     env: {
       ...process.env,
@@ -113,29 +112,6 @@ async function startSecondServer(
     dataDir,
     process: child,
   };
-}
-
-/** Polls the second server until it answers, then gives up loudly. */
-async function waitForServer(
-  request: APIRequestContext,
-  origin: string,
-  timeoutMs = 120_000,
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  let lastError = 'no attempt made';
-  while (Date.now() < deadline) {
-    try {
-      const response = await request.get(`${origin}/api/campaigns`, {
-        timeout: 5_000,
-      });
-      if (response.ok()) return;
-      lastError = `status ${response.status()}`;
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-  }
-  throw new Error(`second server never became ready: ${lastError}`);
 }
 
 /**
@@ -321,7 +297,7 @@ test.describe('live two-device campaign drive', () => {
 
     // --- device B: a genuinely separate process + database ------------
     deviceB = await startSecondServer(request);
-    await waitForServer(request, deviceB.origin);
+    await waitForServer(request, deviceB.origin, 120_000, 'second server');
     expect(deviceB.origin).not.toBe(sourceOrigin);
 
     // The campaign exists on A and NOT on B. Without this, the redeem

@@ -33,10 +33,6 @@ interface ICampaignFinancesState {
   readonly campaign: {
     readonly finances: {
       readonly balance: { readonly cents: number };
-      readonly transactions: ReadonlyArray<{
-        readonly type: string;
-        readonly amount: { readonly cents: number };
-      }>;
     };
   } | null;
 }

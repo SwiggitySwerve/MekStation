@@ -1,6 +1,4 @@
 import { render, screen, within } from '@testing-library/react';
-import * as fs from 'fs';
-import * as path from 'path';
 import React from 'react';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
@@ -17,13 +15,9 @@ import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { VehicleTurretTab } from '../VehicleTurretTab';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

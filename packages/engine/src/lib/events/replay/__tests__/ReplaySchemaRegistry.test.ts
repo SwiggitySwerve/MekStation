@@ -7,20 +7,9 @@ import {
   UnsupportedReplayHistoryError,
   type IReplayEventSchemaRegistration,
 } from '../ReplaySchemaRegistry';
+import { event, registry } from './syntheticRegistry.test-support';
+
 const { schemas: SCHEMAS, transitions: TRANSITIONS } = SYNTHETIC_EVENT;
-function event(
-  patch: Partial<IReplayEventSchemaRegistration> = {},
-): IReplayEventSchemaRegistration {
-  return {
-    ...SYNTHETIC_EVENT,
-    schemas: [...SCHEMAS],
-    transitions: [...TRANSITIONS],
-    ...patch,
-  };
-}
-function registry(...events: IReplayEventSchemaRegistration[]) {
-  return new ReplaySchemaRegistry({ events });
-}
 function invalidPayload(payload: unknown) {
   return () => registry(event()).upcast(SYNTHETIC_EVENT.eventType, 1, payload);
 }

@@ -29,6 +29,7 @@ import { MoveAI } from '../ai/MoveAI';
 import { getValidMoveCandidates } from '../ai/MoveAI.movement';
 import { DEFAULT_BEHAVIOR } from '../ai/types';
 import { createMinimalGrid } from '../runner/SimulationRunnerSupport';
+import { walledGrid } from './walledGrid.test-helpers';
 
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const S1: IHexCoordinate = { q: 0, r: 1 };
@@ -55,23 +56,15 @@ function positionAtOrigin(facing: Facing = Facing.North): IUnitPosition {
 }
 
 function twoCorridorGrid(): IHexGrid {
-  const base = createMinimalGrid(4);
-  const hexes = new Map(base.hexes);
-  for (const [key, hex] of hexes.entries()) {
-    hexes.set(key, { ...hex, terrain: '', elevation: 5 });
-  }
-  const open = (coord: IHexCoordinate, elevation: number): void => {
-    const key = coordToKey(coord);
-    const existing = hexes.get(key);
-    if (!existing) throw new Error(`Missing hex ${key}`);
-    hexes.set(key, { ...existing, terrain: '', elevation });
-  };
-  open(ORIGIN, 0);
-  open(S2, 0);
-  open(S1, 1);
-  open(SE1, 0);
-  open(S1_SE, 0);
-  return { ...base, hexes };
+  return walledGrid(
+    {
+      [coordToKey(S2)]: {},
+      [coordToKey(S1)]: { elevation: 1 },
+      [coordToKey(SE1)]: {},
+      [coordToKey(S1_SE)]: {},
+    },
+    4,
+  );
 }
 
 describe('MoveAI getValidMoveCandidates ground turn rules & standing-up state', () => {

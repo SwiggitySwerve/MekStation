@@ -46,17 +46,10 @@ it('shows a GM correction on the replay map', () => {
   });
 });
 
-it('shows a GM damage correction on the replay pips', () => {
-  const damage = (sequence: number, armor: number, structure: number) =>
-    event(sequence, {
-      family: 'damage',
-      unitId: 'player-1',
-      location: 'left_arm',
-      armor,
-      structure,
-    });
-  const created = {
-    ...event(1, {
+/** The opening of a game of one Atlas with 17 structure in its left arm. */
+const atlasCreated = (sequence: number) =>
+  ({
+    ...event(sequence, {
       config: { mapRadius: 5 },
       units: [
         {
@@ -69,7 +62,18 @@ it('shows a GM damage correction on the replay pips', () => {
       ],
     }),
     type: GameEventType.GameCreated,
-  } as IGameEvent;
+  }) as IGameEvent;
+
+it('shows a GM damage correction on the replay pips', () => {
+  const damage = (sequence: number, armor: number, structure: number) =>
+    event(sequence, {
+      family: 'damage',
+      unitId: 'player-1',
+      location: 'left_arm',
+      armor,
+      structure,
+    });
+  const created = atlasCreated(1);
   const leftArm = (correction: IGameEvent) => {
     const [token] = deriveHexMapStateFromEvents(
       [created, correction],
@@ -133,18 +137,7 @@ it('takes the mark of a critical hit off the replay map with the hit', () => {
     typed(sequence + 1, GameEventType.ComponentDestroyed, slot),
   ];
   const events = [
-    typed(0, GameEventType.GameCreated, {
-      config: { mapRadius: 5 },
-      units: [
-        {
-          id: 'player-1',
-          name: 'Atlas',
-          side: 'player',
-          unitType: 'BattleMech',
-          structureByLocation: { left_arm: 17 },
-        },
-      ],
-    }),
+    atlasCreated(0),
     ...hit(1),
     event(3, {
       family: 'equipment',

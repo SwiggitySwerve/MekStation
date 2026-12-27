@@ -6,7 +6,7 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 
 import { resolveVehicleVariableMass } from '../variableEquipmentMass';
-import { computeVehicleWeightBreakdown } from '../weightComposition';
+import { accessoryMassDelta } from './accessoryMassDelta.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -65,24 +65,9 @@ it('charges the native Strix Stealth VTOL accessory in the editor total', () => 
       ),
     ),
   );
-  const resolve = (id: string) => getEquipmentLookupService().getById(id);
-  const withAccessory = computeVehicleWeightBreakdown(state, resolve);
-  const withoutAccessory = computeVehicleWeightBreakdown(
-    {
-      ...state,
-      equipment: state.equipment.filter(
-        (m) => m.equipmentId !== 'vtoljetbooster',
-      ),
-    },
-    resolve,
+  const delta = accessoryMassDelta(state, ['vtoljetbooster'], (id) =>
+    getEquipmentLookupService().getById(id),
   );
-  if (
-    withAccessory.equipment === null ||
-    withoutAccessory.equipment === null ||
-    withAccessory.remaining === null ||
-    withoutAccessory.remaining === null
-  )
-    throw Error('Native mass must be known');
-  expect(withAccessory.equipment - withoutAccessory.equipment).toBe(0.5);
-  expect(withoutAccessory.remaining - withAccessory.remaining).toBe(0.5);
+  expect(delta.equipment).toBe(0.5);
+  expect(delta.taken).toBe(0.5);
 });

@@ -4,8 +4,8 @@
  * Tests for combat-related UI components: Record Sheet Display,
  * Heat Tracker, Event Log, and unit destruction states.
  *
- * NOTE: Combat LOGIC is extensively unit-tested (4,800+ lines in
- * src/utils/gameplay/__tests__/). These E2E tests focus on verifying
+ * NOTE: Combat LOGIC is extensively unit-tested
+ * (packages/engine/src/utils/gameplay/__tests__/). These E2E tests focus on verifying
  * the UI correctly displays combat data.
  *
  * The demo is a fresh version 4 duel of two undamaged stock designs on the
@@ -27,6 +27,7 @@ import {
   DEMO_WEAPONS,
 } from './fixtures/game';
 import { openBattleRoster } from './helpers/battleRail';
+import { waitForStoreReady } from './helpers/gameplayStore';
 import {
   beginPlayerMovement,
   plotGroundRoute,
@@ -44,20 +45,6 @@ import { GameSessionPage } from './pages/game.page';
 // =============================================================================
 
 test.setTimeout(30000);
-
-// Helper to ensure gameplay store is available before tests
-async function waitForStoreReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const win = window as unknown as {
-        __ZUSTAND_STORES__?: { gameplay?: unknown };
-      };
-      return win.__ZUSTAND_STORES__?.gameplay !== undefined;
-    },
-    undefined,
-    { timeout: 10000 },
-  );
-}
 
 /** Open the demo at its fresh round-1 initiative on the desktop battle. */
 async function openDemo(page: Page): Promise<GameSessionPage> {
@@ -123,24 +110,9 @@ async function walkAtlas(
     )
     .toEqual([DEMO_UNITS.PLAYER.id, DEMO_UNITS.OPPONENT.id].sort());
   const moved = await page.evaluate((id) => {
-    const unit = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          gameplay?: {
-            getState: () => {
-              session: {
-                currentState: {
-                  units: Record<
-                    string,
-                    { movementThisTurn: string; hexesMovedThisTurn: number }
-                  >;
-                };
-              } | null;
-            };
-          };
-        };
-      }
-    ).__ZUSTAND_STORES__?.gameplay?.getState().session?.currentState.units[id];
+    const unit =
+      window.__ZUSTAND_STORES__?.gameplay?.getState().session?.currentState
+        .units[id];
     return unit
       ? {
           movementThisTurn: unit.movementThisTurn,
@@ -204,7 +176,6 @@ test.describe('Record Sheet Display @smoke @combat', () => {
   test('displays pilot status section', async ({ page }) => {
     const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
 
-    // Pilot status should be visible
     await expect(sheet.getByTestId('pilot-status')).toBeVisible();
 
     // Pilot name should be displayed
@@ -216,12 +187,10 @@ test.describe('Record Sheet Display @smoke @combat', () => {
   test('displays gunnery and piloting skills', async ({ page }) => {
     const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
 
-    // Check gunnery
     await expect(sheet.getByTestId('pilot-gunnery')).toContainText(
       String(DEMO_UNITS.PLAYER.gunnery),
     );
 
-    // Check piloting
     await expect(sheet.getByTestId('pilot-piloting')).toContainText(
       String(DEMO_UNITS.PLAYER.piloting),
     );
@@ -232,7 +201,6 @@ test.describe('Record Sheet Display @smoke @combat', () => {
   }) => {
     const sheet = await inspectUnit(page, DEMO_UNITS.PLAYER.id);
 
-    // Check wounds section exists
     await expect(sheet.getByTestId('pilot-wounds')).toBeVisible();
 
     // Player has 0 wounds - all wound indicators should be empty
@@ -311,7 +279,6 @@ test.describe('Armor/Structure Display @combat', () => {
   });
 
   test('displays rear armor for torso locations', async () => {
-    // Check center torso rear armor
     const expectedCurrent = DEMO_ARMOR['unit-player-1'].center_torso_rear;
     await expect(
       sheet.getByTestId('location-armor-center_torso_rear'),
@@ -319,7 +286,6 @@ test.describe('Armor/Structure Display @combat', () => {
   });
 
   test('displays structure values', async () => {
-    // Check center torso structure
     const expected = DEMO_STRUCTURE['unit-player-1'].center_torso;
     // The demo opens undamaged, and an undamaged value stands alone.
     await expect(

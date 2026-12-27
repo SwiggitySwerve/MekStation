@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { WeaponEntry } from '@/utils/construction/validate-bv-calculator-weapons';
 
 import { getCalculationService } from '@/services/construction/CalculationService';
@@ -22,15 +19,12 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { loadMechFile } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -39,18 +33,7 @@ beforeAll(async () => {
 });
 
 const loader = new UnitLoaderService();
-const load = (file: string) =>
-  loader.mapToUnitState(
-    parseUnit(
-      JSON.parse(
-        readFileSync(
-          join(process.cwd(), 'public/data/units/battlemechs', file),
-          'utf8',
-        ),
-      ),
-    ),
-    true,
-  );
+const load = (file: string) => loadMechFile(loader, file);
 const editable = (state: ReturnType<typeof load>) =>
   projectEditableMech(
     buildEditableMechProjectionInput(state),

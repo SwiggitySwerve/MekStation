@@ -12,11 +12,11 @@ import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabs
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { createNewUnitStore } from '@/stores/useUnitStore';
-import { createVehicleStore } from '@/stores/useVehicleStore';
 import { getVehicleStore } from '@/stores/vehicleStoreRegistry';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
+
+import { invalidVehicleStore } from './dialogStores.test-support';
 
 const showToastMock = jest.fn();
 
@@ -279,16 +279,7 @@ describe('library save outcome: failed', () => {
 
   it('a payload the serializer rejects never reaches the API', async () => {
     tabState.unitType = UnitType.VEHICLE;
-    const store = createVehicleStore(
-      createDefaultVehicleState({
-        id: UNIT_ID,
-        name: 'Carrier C',
-        tonnage: 60,
-        techBase: TechBase.INNER_SPHERE,
-        unitType: UnitType.VEHICLE,
-      }),
-    );
-    store.setState({ crewSize: -1 });
+    const store = invalidVehicleStore(UNIT_ID);
     jest.mocked(getVehicleStore).mockReturnValue(store);
     const { result } = renderHandlers();
     openSave(result, false);
@@ -486,14 +477,10 @@ describe('library save outcome: saved with a warning', () => {
 
   it('the browser draft write throws', async () => {
     const real = makeMechStore();
-    const failing = {
-      getState: () => real.getState(),
-      setState: () => {
-        throw new Error('QuotaExceededError');
-      },
-      subscribe: real.subscribe,
-    };
-    mockGetUnitStore.mockReturnValue(failing as unknown as MechStore);
+    jest.spyOn(real, 'setState').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    mockGetUnitStore.mockReturnValue(real);
     mockCreate.mockResolvedValue({ success: true, id: 'lib-1', version: 1 });
     const { result } = renderHandlers();
     openSave(result, true);

@@ -14,14 +14,6 @@
  *   With no LOS/terrain cover the hull-down term is absent.
  *
  * Real callers: every weapon to-hit path builds the target through
- * `buildWeaponAttackTargetToHitState` (toHit/stateHydration.ts:125-155,
- * passing LOS `partialCover` and `unit.hullDown`) and reaches
- * `calculateToHit` -> `collectHeatAndTargetDefenseModifiers`
- * (toHit/calculate.ts:185-193): runner weaponAttackShotContext.ts:152,
- * session gameSessionCore.attackToHit.ts:114, projection
- * combatProjection.toHit.ts:234. The hover projection calls the helper
- * directly at combatProjection.rangeHexState.ts:364.
- *
  * Provisional MekStation rule pending published verification: the combined value for a hull-down Mek WITH
  * partial cover. Pinned MegaMek appends the LOS partial-cover +1
  * (LosEffects.java:1142-1157, appended at ComputeTerrainMods.java:155) and

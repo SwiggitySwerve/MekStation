@@ -25,31 +25,23 @@ import {
   open,
   openPut,
   serverPilot,
-  vaultPilot,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 
 import {
   BATTLE,
-  battleRosterEntry as rosterEntry,
   buildBattleWorld as buildWorld,
   loadServedNow,
   pilotPuts,
+  recordIds,
+  reloadAfterFailedCampaignSave,
   resetDayWorld,
+  nextLoadReplacesFromSqlite,
 } from './campaignDayWorld.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
-
-const matchIds = (records: readonly IPilotBattleRecord[] | undefined) =>
-  (records ?? []).map((r) => r.matchId);
-
-const recordIds = (pilotId: string) => ({
-  vault: matchIds(vaultPilot(pilotId)?.battleRecords),
-  sqlite: matchIds(serverPilot(pilotId)?.battleRecords),
-});
 
 const ELSEWHERE: IPilotBattleRecord = {
   matchId: 'battle-elsewhere',
@@ -64,25 +56,10 @@ const ELSEWHERE: IPilotBattleRecord = {
   result: 'victory',
 };
 
-/**
- * Another client stores a record SQLite has and the vault lacks; a later load
- * replaces the vault's records from SQLite (the pilot is no longer marked).
- */
-async function expectNextLoadReplacesFromSqlite(
-  held: HeldRequest[],
-  pilotId: string,
-): Promise<void> {
-  const pilot = serverPilot(pilotId);
-  getPilotRepository().update(pilotId, {
-    battleRecords: [...(pilot?.battleRecords ?? []), ELSEWHERE],
-  });
-  const load = usePilotStore.getState().loadPilots();
-  await drain(held);
-  await load;
-  const { vault, sqlite } = recordIds(pilotId);
-  expect({ vault }).toEqual({ vault: sqlite });
-  expect(vault).toContain(ELSEWHERE.matchId);
-}
+const expectNextLoadReplacesFromSqlite = nextLoadReplacesFromSqlite(
+  'battleRecords',
+  ELSEWHERE,
+);
 
 describe('PR3a: a day-pipeline battle record is saved only once the day stands', () => {
   beforeEach(resetDayWorld);
@@ -164,34 +141,6 @@ describe('PR3a: a day-pipeline battle record is saved only once the day stands',
     await expectNextLoadReplacesFromSqlite(held, pilotId);
   });
 });
-
-/**
- * A reload after the campaign save failed: the client starts again from what
- * the server holds - the campaign with the battle still pending (its save
- * never landed), the roster as it was, and the pilot list from SQLite.
- */
-async function reloadAfterFailedCampaignSave(
-  world: Awaited<ReturnType<typeof buildWorld>>,
-): Promise<void> {
-  const { store, held, outcome, pilotId } = world;
-  const campaign = store.getState().campaign!;
-  store.setState({
-    campaign: {
-      ...campaign,
-      pendingBattleOutcomes: [outcome],
-      processedBattleIds: [],
-    },
-    pendingBattleOutcomes: [outcome],
-    processedBattleIds: [],
-    reviewedBattleIds: {},
-    outcomeApplyErrors: {},
-  });
-  useCampaignRosterStore.setState({ pilots: [rosterEntry(pilotId)] });
-  usePilotStore.setState({ pilots: [], vaultLoaded: false });
-  const load = usePilotStore.getState().loadPilots();
-  await drain(held);
-  await load;
-}
 
 describe('PR3a: outside the pipeline the record is saved at once, and a re-apply never doubles it (T8)', () => {
   beforeEach(resetDayWorld);

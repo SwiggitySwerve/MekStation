@@ -19,6 +19,46 @@ const makeSource = (
   ...overrides,
 });
 
+const smallCraft200 = makeSource({
+  unitType: 'SmallCraft',
+  tonnage: 200,
+  structuralIntegrity: 8,
+  motionType: 'Aerodyne',
+  type: 'IS Level 2',
+  armorType: 41,
+  armor: [100, 100, 100, 100],
+});
+
+const comitatus = makeSource({
+  unitType: 'Jumpship',
+  tonnage: 250000,
+  structuralIntegrity: 1,
+  type: 'Clan Level 2',
+  armorType: 13,
+  armor: [15, 14, 14, 13, 14, 14],
+  rawTags: { armor_tech_level: '2' },
+});
+
+const aegis = makeSource({
+  unitType: 'Warship',
+  tonnage: 750000,
+  structuralIntegrity: 75,
+  type: 'Clan Level 3',
+  armorType: 11,
+  armor: [91, 101, 101, 91, 101, 101],
+  rawTags: { armor_tech_level: '6', kf_core: '1' },
+});
+
+const pressurizedYard = makeSource({
+  unitType: 'SpaceStation',
+  tonnage: 50000,
+  structuralIntegrity: 1,
+  type: 'IS Level 3',
+  armorType: 40,
+  armor: [5, 5, 5, 5, 5, 5],
+  rawTags: { armor_tech_level: '1' },
+});
+
 interface ArmorRow {
   readonly source: AerospaceArmorSource;
   readonly weight: number;
@@ -350,18 +390,10 @@ describe('resolveAerospaceSourceArmor — TestSmallCraft (MegaMek 48fcb2f64)', (
 
   // BLKSmallCraftFile.java:200-203; BLKDropshipFile.java:220-223.
   it('honors explicit armorWeight tag override when present on large craft', () => {
-    const res = resolveAerospaceSourceArmor(
-      makeSource({
-        unitType: 'SmallCraft',
-        tonnage: 200,
-        structuralIntegrity: 8,
-        motionType: 'Aerodyne',
-        type: 'IS Level 2',
-        armorType: 41,
-        armor: [100, 100, 100, 100],
-        rawTags: { armorWeight: '25.5' },
-      }),
-    );
+    const res = resolveAerospaceSourceArmor({
+      ...smallCraft200,
+      rawTags: { armorWeight: '25.5' },
+    });
     expect(res).toMatchObject({
       supported: true,
       weight: 25.5,
@@ -375,15 +407,7 @@ describe('resolveAerospaceSourceArmor — TestAdvancedAerospace (MegaMek 48fcb2f
   it.each([
     {
       name: 'Clan Imp Ferro-Alum JumpShip (Comitatus 2995, truncation boundary 120.0)',
-      source: makeSource({
-        unitType: 'Jumpship',
-        tonnage: 250000,
-        structuralIntegrity: 1,
-        type: 'Clan Level 2',
-        armorType: 13,
-        armor: [15, 14, 14, 13, 14, 14],
-        rawTags: { armor_tech_level: '2' },
-      }),
+      source: comitatus,
       weight: 120,
       isPrimitiveLargeCraft: false,
       pointsPerTon: 0.7,
@@ -411,15 +435,7 @@ describe('resolveAerospaceSourceArmor — TestAdvancedAerospace (MegaMek 48fcb2f
     },
     {
       name: 'SpaceStation with armor_type=40 is NOT primitive (Pressurized Yard - Small 2200)',
-      source: makeSource({
-        unitType: 'SpaceStation',
-        tonnage: 50000,
-        structuralIntegrity: 1,
-        type: 'IS Level 3',
-        armorType: 40,
-        armor: [5, 5, 5, 5, 5, 5],
-        rawTags: { armor_tech_level: '1' },
-      }),
+      source: pressurizedYard,
       weight: 37.5, // 30 / 0.8 = 37.5 (NO 0.66 divisor!)
       isPrimitiveLargeCraft: false,
       pointsPerTon: 0.8,
@@ -447,15 +463,7 @@ describe('resolveAerospaceSourceArmor — TestAdvancedAerospace (MegaMek 48fcb2f
     },
     {
       name: 'Clan Ferro-Carbide WarShip (Aegis Heavy Cruiser 2843, code 11)',
-      source: makeSource({
-        unitType: 'Warship',
-        tonnage: 750000,
-        structuralIntegrity: 75,
-        type: 'Clan Level 3',
-        armorType: 11,
-        armor: [91, 101, 101, 91, 101, 101],
-        rawTags: { armor_tech_level: '6', kf_core: '1' },
-      }),
+      source: aegis,
       weight: 598,
       isPrimitiveLargeCraft: false,
       pointsPerTon: 0.9,
@@ -636,15 +644,7 @@ describe('resolveAerospaceSourceArmor — strict <armorWeight> parsing & cross-f
   }[] = [
     {
       label: 'SmallCraft (BLKSmallCraftFile.java:200-204)',
-      source: makeSource({
-        unitType: 'SmallCraft',
-        tonnage: 200,
-        structuralIntegrity: 8,
-        motionType: 'Aerodyne',
-        type: 'IS Level 2',
-        armorType: 41,
-        armor: [100, 100, 100, 100],
-      }),
+      source: smallCraft200,
       expectedVerifier: 'TestSmallCraft',
       expectedAllocatedWeight: 23, // (400 - 32) / 16 = 23.0
     },
@@ -664,56 +664,26 @@ describe('resolveAerospaceSourceArmor — strict <armorWeight> parsing & cross-f
     },
     {
       label: 'Jumpship (BLKJumpshipFile.java:260-264)',
-      source: makeSource({
-        unitType: 'Jumpship',
-        tonnage: 250000,
-        structuralIntegrity: 1,
-        type: 'Clan Level 2',
-        armorType: 13,
-        armor: [15, 14, 14, 13, 14, 14],
-        rawTags: { armor_tech_level: '2' },
-      }),
+      source: comitatus,
       expectedVerifier: 'TestAdvancedAerospace',
       expectedAllocatedWeight: 120,
     },
     {
       label: 'Warship (BLKWarshipFile.java:294-298)',
-      source: makeSource({
-        unitType: 'Warship',
-        tonnage: 750000,
-        structuralIntegrity: 75,
-        type: 'Clan Level 3',
-        armorType: 11,
-        armor: [91, 101, 101, 91, 101, 101],
-        rawTags: { armor_tech_level: '6', kf_core: '1' },
-      }),
+      source: aegis,
       expectedVerifier: 'TestAdvancedAerospace',
       expectedAllocatedWeight: 598,
     },
     {
       label: 'SpaceStation (BLKSpaceStationFile.java:251-255)',
-      source: makeSource({
-        unitType: 'SpaceStation',
-        tonnage: 50000,
-        structuralIntegrity: 1,
-        type: 'IS Level 3',
-        armorType: 40,
-        armor: [5, 5, 5, 5, 5, 5],
-        rawTags: { armor_tech_level: '1' },
-      }),
+      source: pressurizedYard,
       expectedVerifier: 'TestAdvancedAerospace',
       expectedAllocatedWeight: 37.5,
     },
     {
       label:
         'Uniform AeroSpaceFighter (TestAero.java:1108 / editor paid budget)',
-      source: makeSource({
-        unitType: 'AeroSpaceFighter',
-        tonnage: 50,
-        type: 'IS Level 2',
-        armorType: 0,
-        armor: [20, 15, 15, 10],
-      }),
+      source: makeSource({ armorType: 0 }),
       expectedVerifier: 'TestAero',
       expectedAllocatedWeight: 4, // 60 / 16 = 3.75 -> 4.0
     },

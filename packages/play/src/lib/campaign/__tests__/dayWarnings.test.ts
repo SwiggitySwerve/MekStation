@@ -1,5 +1,4 @@
 /** Which coming days are worth stopping for, one rule at a time. */
-import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
@@ -10,10 +9,7 @@ import { PrisonerEventType } from '@/types/campaign/events/randomEventTypes';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
-const stores = {
-  roster: { getState: () => ({ pilots: [] }) },
-  vault: { getState: () => ({ pilots: [] }) },
-} as unknown as ICampaignDayStores;
+import { campaignDayStores as stores } from './campaignDayStores.test-helpers';
 
 const base = (over: Partial<ICampaignWithCommand> = {}): ICampaignWithCommand =>
   ({

@@ -636,22 +636,8 @@ describe('map camera gesture preview', () => {
 
     it('scales the board per tick and commits the zoom when the ticks stop', () => {
       const { interaction } = renderMap();
-      const wheel = (): void => {
-        act(() => {
-          grid().dispatchEvent(
-            new WheelEvent('wheel', {
-              bubbles: true,
-              cancelable: true,
-              deltaY: -100,
-              clientX: 300,
-              clientY: 100,
-            }),
-          );
-        });
-      };
-
-      wheel();
-      wheel();
+      wheelAt(300, 100);
+      wheelAt(300, 100);
       expect(layer().style.transform).toMatch(/scale\(1\.21\d*\)$/);
       expect(interaction().zoom).toBe(1);
 

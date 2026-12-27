@@ -1,7 +1,5 @@
-import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
-  IGameCreatedPayload,
   IGameEvent,
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -9,12 +7,12 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  GameEventType,
-  GameSide,
-} from '@/types/gameplay/GameSessionInterfaces';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
-import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
+import {
+  historicalBattleEvents,
+  openingOf,
+} from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import {
@@ -23,6 +21,7 @@ import {
   recoverStoredMatchSession,
 } from '../matchUnitBootstrap';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
+import { runtimeContextOf } from './bootstrapRuntime.test-helpers';
 
 /** A linked battle opens only with the campaign's authorized rules. */
 const BOUND_RULES: RecordedHouseRules = {
@@ -31,10 +30,6 @@ const BOUND_RULES: RecordedHouseRules = {
   sourceRevision: 2,
   values: { rangedPenaltyPerWound: 0, hullDownCover: 'stack' },
 };
-
-interface IInspectableInteractiveSession {
-  readonly runtimeContext: IInteractiveSessionRuntimeContext;
-}
 
 function makeMatchMeta(overrides: Partial<IMatchMeta> = {}): IMatchMeta {
   const now = '2026-12-12T00:00:00.000Z';
@@ -69,10 +64,6 @@ function withBoundRules(overrides: Partial<IMatchMeta>): IMatchMeta {
   return { ...meta, config: { ...meta.config, houseRules: BOUND_RULES } };
 }
 
-function runtimeContextOf(session: unknown): IInteractiveSessionRuntimeContext {
-  return (session as IInspectableInteractiveSession).runtimeContext;
-}
-
 describe('R4a server host bootstrap config preservation and trust boundary', () => {
   it('preserves authorized optionalRules and linkage from meta through bootstrap and GameCreated', async () => {
     const meta = withBoundRules({
@@ -94,27 +85,17 @@ describe('R4a server host bootstrap config preservation and trust boundary', () 
     });
     const { session } = buildHostSession(bootstrap);
     const live = session.getSession();
-    const created = live.events.find(
-      (event) => event.type === GameEventType.GameCreated,
-    );
-    const createdConfig = (created?.payload as IGameCreatedPayload).config;
+    const createdConfig = openingOf(live.events).config;
 
-    expect(live.config.optionalRules).toEqual([
-      'tacops_los1',
-      'tacops_leg_damage',
-    ]);
-    expect(createdConfig.optionalRules).toEqual([
-      'tacops_los1',
-      'tacops_leg_damage',
-    ]);
-    expect(live.config.campaignId).toBe('campaign-coop-1');
-    expect(live.config.contractId).toBe('contract-42');
-    expect(live.config.scenarioId).toBe('scenario-9');
-    expect(live.config.encounterId).toBe('encounter-7');
-    expect(createdConfig.campaignId).toBe('campaign-coop-1');
-    expect(createdConfig.contractId).toBe('contract-42');
-    expect(createdConfig.scenarioId).toBe('scenario-9');
-    expect(createdConfig.encounterId).toBe('encounter-7');
+    const opened = {
+      optionalRules: ['tacops_los1', 'tacops_leg_damage'],
+      campaignId: 'campaign-coop-1',
+      contractId: 'contract-42',
+      scenarioId: 'scenario-9',
+      encounterId: 'encounter-7',
+    };
+    expect(live.config).toMatchObject(opened);
+    expect(createdConfig).toMatchObject(opened);
     expect(createdConfig.houseRules).toEqual(BOUND_RULES);
     // Trust boundary: debug diceSeed never leaks into persisted GameCreated
     // config.seed. Producer 3 records the public simulation seed instead.
@@ -173,10 +154,7 @@ describe('R4a server host bootstrap config preservation and trust boundary', () 
     const bootstrap = await buildMatchHostBootstrapFromMeta(meta);
     mutableRules.push('mutated-after-bootstrap');
     const { session } = buildHostSession(bootstrap);
-    const liveConfig = session.getSession().config as unknown as Record<
-      string,
-      unknown
-    >;
+    const liveConfig = session.getSession().config;
 
     expect(liveConfig.optionalRules).toEqual(['tacops_los1']);
     expect(liveConfig.campaignId).toBe('authorized-campaign');
@@ -185,7 +163,7 @@ describe('R4a server host bootstrap config preservation and trust boundary', () 
     expect(liveConfig.houseRules).toEqual(BOUND_RULES);
     expect(liveConfig.forcedWithdrawal).toBeUndefined();
     expect(liveConfig.victoryConditions).toEqual(['elimination']);
-    expect(liveConfig.injectedAuthorityField).toBeUndefined();
+    expect(liveConfig).not.toHaveProperty('injectedAuthorityField');
   });
 
   it.each(['current', 'legacy'] as const)(

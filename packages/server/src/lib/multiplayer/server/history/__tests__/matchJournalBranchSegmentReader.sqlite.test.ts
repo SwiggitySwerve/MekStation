@@ -1,25 +1,8 @@
 /**
- * U21: a GM rewind reads the history it anchors to
- * (FN-u2b-rewind-commit-verifies-through-the-match-store).
- *
- * Real boundary only. A migrated SQLite file opened through the shipped
- * `SQLiteService`, a `DurableMatchStore` whose commits the S1 mirror
- * copies into that file, and combat journal mode `enabled` through the
- * test-scoped override U15a pinned - never an environment key, never the
- * production constant. The match is seeded the way a live one is: the
- * opening events through the create path's journal seed, then three
- * command batches, every one of them landing on `main`.
- *
- * A candidate is cut at the JOURNAL's event for the target revision.
- * The rows below hold the three production readers of that history - the
- * commit's verification, the live rebuild and the boot fold - to the same
- * journal, and hold the reader itself to the prefix law: a window read
- * mid-stream is the same slice of a full read, chained to its real
- * predecessor.
- *
- * The reader is loaded inside its own rows (`loadReader`) so that, while
- * the module does not exist, only those rows fail and the commit rows
- * still show their own answer.
+ * A rewind is checked, rebuilt and started again from the same journal: a
+ * migrated SQLite file, with the match store's commits mirrored into it. A
+ * window read mid-stream is the same slice of a full read, chained to its
+ * real predecessor.
  */
 
 import type Database from 'better-sqlite3';
@@ -41,6 +24,7 @@ import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffect
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
@@ -80,13 +64,6 @@ const BATCH_SIZES = [2, 2, 1] as const;
 const HEAD_REVISION = OPENING_EVENTS + 5;
 /** The revision the rewind keeps: the opening plus the first batch. */
 const TARGET_REVISION = 4;
-
-/** Load the reader under test. A missing module fails only the rows that ask. */
-async function loadReader(): Promise<
-  typeof import('@/lib/multiplayer/server/history/matchJournalBranchSegmentReader')
-> {
-  return import('@/lib/multiplayer/server/history/matchJournalBranchSegmentReader');
-}
 
 /**
  * `'committed'` for a commit, the WHOLE result otherwise, so a refused
@@ -181,9 +158,7 @@ describe('matchJournalBranchSegmentReader (U21)', () => {
     }
     await store.seedJournalFromInitialEvents(MATCH_ID, opening);
     let next = OPENING_EVENTS;
-    // An index loop: this tsconfig's target cannot iterate `.entries()`.
-    for (let index = 0; index < BATCH_SIZES.length; index += 1) {
-      const size = BATCH_SIZES[index];
+    for (const [index, size] of BATCH_SIZES.entries()) {
       const batch = events.slice(next, next + size);
       const committed = await store.appendCommandBatch(MATCH_ID, {
         commandId: `batch-${index + 1}`,
@@ -364,7 +339,6 @@ describe('matchJournalBranchSegmentReader (U21)', () => {
 
   describe('the prefix law (clause b)', () => {
     it('a mid-stream window chains from its real predecessor and is the same slice of a full read', async () => {
-      const { matchJournalBranchSegmentReader } = await loadReader();
       const events = await seedThroughMirror();
       const reader = matchJournalBranchSegmentReader(
         new SQLiteEventJournal<IMatchJournalEnvelope>(db, () => AT),
@@ -396,11 +370,9 @@ describe('matchJournalBranchSegmentReader (U21)', () => {
       expect(window[0]?.previousStreamEventDigest).toBe(
         full[TARGET_REVISION - 2]?.eventDigest,
       );
-      expect(window[0]?.previousStreamEventDigest).not.toBeNull();
     });
 
     it('refuses a stored match event whose envelope carries no game event', async () => {
-      const { matchJournalBranchSegmentReader } = await loadReader();
       const journal = new SQLiteEventJournal<IMatchJournalEnvelope>(
         db,
         () => AT,

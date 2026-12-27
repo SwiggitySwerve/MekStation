@@ -32,7 +32,6 @@ const canonicalBody = {
 
 function respond(status: number, body: unknown): jest.Mock {
   const fetchMock = jest.fn().mockResolvedValue({
-    ok: status >= 200 && status < 300,
     status,
     json: () =>
       body instanceof Error ? Promise.reject(body) : Promise.resolve(body),

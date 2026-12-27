@@ -1,7 +1,7 @@
 /**
  * Production-path numeric integration tests across the aerospace
  * source -> import/load -> live editor mass -> single-field mutations ->
- * duplicate -> draft/SQLite persistence -> reopen -> BLK export/re-read handoff.
+ * draft/SQLite persistence -> reopen -> BLK export/re-read handoff.
  *
  * Units covered (all pinned `mm-data` `50f7efef0c9f775b0258f8283525ed4f906e1985`,
  * verified against `config/reference-policy/derivation.json` goalPins):
@@ -49,7 +49,6 @@ import { UnitRepository } from '@/services/units/UnitRepository';
 import {
   clearAllAerospaceStores,
   createAerospaceFromFullState,
-  duplicateAerospace,
   hydrateOrCreateAerospace,
 } from '@/stores/aerospaceStoreRegistry';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
@@ -145,6 +144,25 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
     localStorage.clear();
     resetSQLiteService();
   });
+
+  /** Reloads the edited design's draft, then saves and reopens it. */
+  async function reloadAndReopen(
+    edited: AerospaceState,
+    fallback: Parameters<typeof hydrateOrCreateAerospace>[1],
+    savedId: string,
+    variantTag: string,
+  ) {
+    clearAllAerospaceStores(false);
+    const hydrated = hydrateOrCreateAerospace(edited.id, fallback).getState();
+    const { saved, reopened } = await serializePersistAndReopenAerospace(
+      edited,
+      repository,
+      getByIdMock,
+      savedId,
+      variantTag,
+    );
+    return { hydrated, saved, reopened };
+  }
 
   describe('pinned fixture provenance against config/reference/reference-full.jsonl.gz', () => {
     it('matches exact pinned mm-data SHA-256 digests for all tested BLK sources', () => {
@@ -371,7 +389,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
       expectSingleFieldMutations(baselineState, beforeMass, 'ahab', cases);
     });
 
-    it('preserves mutated Ahab AHB-443 numbers across duplicate, draft hydrate, SQLite save/reopen, and BLK export/re-read', async () => {
+    it('preserves mutated Ahab AHB-443 numbers across draft hydrate, SQLite save/reopen, and BLK export/re-read', async () => {
       const { state: baseline } = await importBlkAndLoadThroughPublicLoader(
         PINNED_BLKS.ahab443.content,
         repository,
@@ -398,16 +416,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
       if (!editedMass.available) return;
       expectEditorMassMatchesExpectation(edited, editedMass, expectedEdited);
 
-      // 1. Duplicate
-      const dupStore = duplicateAerospace(edited.id, 'Ahab XL Copy');
-      expect(dupStore).not.toBeNull();
-      const dupState = dupStore!.getState();
-      const dupMass = computeAerospaceEditorMass(dupState);
-      expect(dupMass.available).toBe(true);
-      if (!dupMass.available) return;
-      expectEditorMassMatchesExpectation(dupState, dupMass, expectedEdited);
-
-      // 2. Draft persistence + hydrate
+      // 1. Draft persistence + hydrate
       const draftId = edited.id;
       clearAllAerospaceStores(false);
       const hydrated = hydrateOrCreateAerospace(draftId, {
@@ -424,7 +433,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
         expectedEdited,
       );
 
-      // 3. Serialize -> SQLite UnitRepository -> UnitLoaderService.loadCustomUnit
+      // 2. Serialize -> SQLite UnitRepository -> UnitLoaderService.loadCustomUnit
       const { reopened } = await serializePersistAndReopenAerospace(
         edited,
         repository,
@@ -441,7 +450,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
         expectedEdited,
       );
 
-      // 4. BLK export -> BlkParserService -> computeAerospaceConstructionMass & importBLKDefinition
+      // 3. BLK export -> BlkParserService -> computeAerospaceConstructionMass & importBLKDefinition
       const blkRoundTrip = await exportBlkAndReRead(reopened);
       expect(blkRoundTrip.mass?.available).toBe(true);
       if (!blkRoundTrip.mass?.available) return;
@@ -457,7 +466,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
       expect(blkRoundTrip.reimported.success).toBe(true);
     });
 
-    it('preserves Ahab AHB-443b IS Ferro-Aluminum and Heavy Ferro-Aluminum mass across live edit, duplicate, and SQLite save/reopen', async () => {
+    it('preserves Ahab AHB-443b IS Ferro-Aluminum and Heavy Ferro-Aluminum mass across live edit and SQLite save/reopen', async () => {
       const source = readSourceMassFromBlk(PINNED_BLKS.ahab443b.content);
       expect(source.mass.available).toBe(true);
       if (!source.mass.available) return;
@@ -510,14 +519,6 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
         { getWeightArmor: -1.5 },
         -1.5,
       );
-
-      const dup = duplicateAerospace(edited.id, 'AHB-443b HF Copy')!.getState();
-      const dupMass = computeAerospaceEditorMass(dup);
-      expect(dupMass.available).toBe(true);
-      if (!dupMass.available) return;
-      expect(dupMass.terms).toEqual(editedMass.terms);
-      expect(dupMass.used).toBe(88.5);
-      expect(dupMass.remaining).toBe(1.5);
 
       const { reopened } = await serializePersistAndReopenAerospace(
         edited,
@@ -755,7 +756,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
       expectSingleFieldMutations(baseline, beforeMass, 'kc6', cases);
     });
 
-    it('preserves mutated King Karnov KC-6 armorTechRating across duplicate, draft hydrate, and SQLite save/reopen', async () => {
+    it('preserves mutated King Karnov KC-6 rating, armor and laser across draft hydrate and SQLite save/reopen', async () => {
       const { state: baseline } = await importBlkAndLoadThroughPublicLoader(
         PINNED_BLKS.kingKarnovKc6.content,
         repository,
@@ -764,47 +765,52 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
       );
       const store = createAerospaceFromFullState(baseline);
       store.getState().setSupportRating('armorTechRating', 4);
+      store.getState().setArcArmor(AerospaceLocation.NOSE, 44);
+      store.getState().addEquipment(makeMediumLaser(), AerospaceLocation.NOSE);
       const edited = store.getState();
 
+      // 143 armor points at 0.04 t each are 6.0 t. The laser adds 1 t, 3 t of
+      // heat sinks and a 0.5 t ICE power amplifier.
       const expectedEdited = {
         ...EXPECTED_KING_KARNOV_KC6,
-        exact: 199.5,
-        rounded: 199.5,
-        remaining: 0.5,
+        exact: 204.5,
+        rounded: 204.5,
+        remaining: -4.5,
         terms: {
           ...EXPECTED_KING_KARNOV_KC6.terms,
-          getWeightArmor: 5.5,
+          getWeightWeapon: 1,
+          getWeightHeatSinks: 3,
+          getWeightPowerAmp: 0.5,
         },
       };
 
-      const dupState = duplicateAerospace(
-        edited.id,
-        'KC-6 Tech E Copy',
-      )!.getState();
-      expect(dupState.armorTechRating).toBe(4);
-      expect(dupState.transporters).toEqual(['cargobay:59.5:1:1::-1:0']);
-
-      const draftId = edited.id;
-      clearAllAerospaceStores(false);
-      const hydrated = hydrateOrCreateAerospace(draftId, {
-        name: 'Fallback',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-      }).getState();
-      expect(hydrated.armorTechRating).toBe(4);
-      expect(hydrated.transporters).toEqual(['cargobay:59.5:1:1::-1:0']);
-
-      const { reopened } = await serializePersistAndReopenAerospace(
+      const { hydrated, saved, reopened } = await reloadAndReopen(
         edited,
-        repository,
-        getByIdMock,
+        { name: 'Fallback', tonnage: 50, techBase: TechBase.INNER_SPHERE },
         'custom-kc6-tech-e',
         'KC-6-Tech-E',
       );
-      expect(reopened.armorTechRating).toBe(4);
-      expect(reopened.transporters).toEqual(['cargobay:59.5:1:1::-1:0']);
+      expect(saved).toMatchObject({
+        structuralTechRating: 3,
+        engineTechRating: 3,
+        armorTechRating: 4,
+        transporters: ['cargobay:59.5:1:1::-1:0'],
+      });
 
-      for (const candidate of [dupState, hydrated, reopened]) {
+      for (const candidate of [hydrated, reopened]) {
+        expect(candidate).toMatchObject({
+          isFixedWingSupport: true,
+          barRating: 7,
+          structuralTechRating: 3,
+          engineTechRating: 3,
+          armorTechRating: 4,
+          engineType: EngineType.ICE,
+          aerospaceEngineType: AerospaceEngineType.ICE,
+          engineRating: 500,
+          transporters: ['cargobay:59.5:1:1::-1:0'],
+        });
+        expect(candidate.armorAllocation[AerospaceLocation.NOSE]).toBe(44);
+        expect(candidate.equipment).toHaveLength(edited.equipment.length);
         const mass = computeAerospaceEditorMass(candidate);
         expect(mass.available).toBe(true);
         if (mass.available) {
@@ -1077,7 +1083,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
       expectSingleFieldMutations(baseline, beforeMass, 'dragonstar', cases);
     });
 
-    it('preserves mutated Dragonstar SmallCraft across duplicate, draft hydrate, and SQLite save/reopen', async () => {
+    it('preserves mutated Dragonstar SmallCraft across draft hydrate and SQLite save/reopen', async () => {
       const { state: baseline } = await importBlkAndLoadThroughPublicLoader(
         PINNED_BLKS.dragonstar3060.content,
         repository,
@@ -1102,32 +1108,22 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
         },
       };
 
-      const dupState = duplicateAerospace(
-        edited.id,
-        'Dragonstar 6T Copy',
-      )!.getState();
-      expect(dupState.transporters).toEqual(edited.transporters);
-
-      const draftId = edited.id;
-      clearAllAerospaceStores(false);
-      const hydrated = hydrateOrCreateAerospace(draftId, {
-        name: 'Fallback',
-        tonnage: 100,
-        techBase: TechBase.INNER_SPHERE,
-        isSmallCraft: true,
-      }).getState();
-      expect(hydrated.transporters).toEqual(edited.transporters);
-
-      const { reopened } = await serializePersistAndReopenAerospace(
+      const { hydrated, reopened } = await reloadAndReopen(
         edited,
-        repository,
-        getByIdMock,
+        {
+          name: 'Fallback',
+          tonnage: 100,
+          techBase: TechBase.INNER_SPHERE,
+          isSmallCraft: true,
+        },
         'custom-dragonstar-6t',
         'Dragonstar-6T',
       );
-      expect(reopened.transporters).toEqual(edited.transporters);
+      for (const candidate of [hydrated, reopened]) {
+        expect(candidate.transporters).toEqual(edited.transporters);
+      }
 
-      for (const candidate of [dupState, hydrated, reopened]) {
+      for (const candidate of [hydrated, reopened]) {
         const mass = computeAerospaceEditorMass(candidate);
         expect(mass.available).toBe(true);
         if (mass.available) {

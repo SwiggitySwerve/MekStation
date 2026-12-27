@@ -97,6 +97,27 @@ function holderOf(campaignId: string, forceId: string): string | null {
   });
 }
 
+/** A custom Atlas design with a 285-rated XL engine, built afresh each call. */
+function atlasPayload() {
+  return {
+    chassis: 'Atlas',
+    model: 'AS7-CUSTOM',
+    unitType: 'BattleMech',
+    configuration: 'Biped',
+    techBase: 'Inner Sphere',
+    rulesLevel: 'Standard',
+    era: 'Clan Invasion',
+    year: 3051,
+    tonnage: 95,
+    engine: { type: 'XL', rating: 285 },
+    gyro: { type: 'Compact' },
+    structure: { type: 'Endo Steel' },
+    armor: { type: 'Ferro-Fibrous', allocation: { Head: 9 } },
+    equipment: [],
+    criticalSlots: { Head: ['Cockpit'] },
+  };
+}
+
 describe('campaign creation authority checkpoint', () => {
   let dir: string;
 
@@ -273,23 +294,7 @@ describe('campaign creation authority checkpoint', () => {
     const created = getUnitRepository().create({
       chassis: 'Atlas',
       variant: 'AS7-CUSTOM',
-      data: {
-        chassis: 'Atlas',
-        model: 'AS7-CUSTOM',
-        unitType: 'BattleMech',
-        configuration: 'Biped',
-        techBase: 'Inner Sphere',
-        rulesLevel: 'Standard',
-        era: 'Clan Invasion',
-        year: 3051,
-        tonnage: 95,
-        engine: { type: 'XL', rating: 285 },
-        gyro: { type: 'Compact' },
-        structure: { type: 'Endo Steel' },
-        armor: { type: 'Ferro-Fibrous', allocation: { Head: 9 } },
-        equipment: [],
-        criticalSlots: { Head: ['Cockpit'] },
-      },
+      data: atlasPayload(),
     });
     if (!created.success) throw new Error('fixture create failed');
     const { campaign } = persistCampaign({
@@ -333,23 +338,7 @@ describe('campaign creation authority checkpoint', () => {
   });
 
   it('adopts the pinned custom version after the library saves another', async () => {
-    const payload = {
-      chassis: 'Atlas',
-      model: 'AS7-CUSTOM',
-      unitType: 'BattleMech',
-      configuration: 'Biped',
-      techBase: 'Inner Sphere',
-      rulesLevel: 'Standard',
-      era: 'Clan Invasion',
-      year: 3051,
-      tonnage: 95,
-      engine: { type: 'XL', rating: 285 },
-      gyro: { type: 'Compact' },
-      structure: { type: 'Endo Steel' },
-      armor: { type: 'Ferro-Fibrous', allocation: { Head: 9 } },
-      equipment: [],
-      criticalSlots: { Head: ['Cockpit'] },
-    };
+    const payload = atlasPayload();
     const created = getUnitRepository().create({
       chassis: 'Atlas',
       variant: 'AS7-CUSTOM',
@@ -427,23 +416,7 @@ describe('campaign creation authority checkpoint', () => {
   });
 
   describe('against the campaign assignment', () => {
-    const payload = {
-      chassis: 'Atlas',
-      model: 'AS7-CUSTOM',
-      unitType: 'BattleMech',
-      configuration: 'Biped',
-      techBase: 'Inner Sphere',
-      rulesLevel: 'Standard',
-      era: 'Clan Invasion',
-      year: 3051,
-      tonnage: 95,
-      engine: { type: 'XL', rating: 285 },
-      gyro: { type: 'Compact' },
-      structure: { type: 'Endo Steel' },
-      armor: { type: 'Ferro-Fibrous', allocation: { Head: 9 } },
-      equipment: [],
-      criticalSlots: { Head: ['Cockpit'] },
-    };
+    const payload = atlasPayload();
 
     /** A campaign whose roster pins one saved custom design at version 1. */
     function assignedCampaign() {

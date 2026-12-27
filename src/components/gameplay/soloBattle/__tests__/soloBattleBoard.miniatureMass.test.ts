@@ -2,8 +2,9 @@
  * The solo board passes each session unit's tonnage to the token adapter,
  * so its miniatures keep their weight class.
  *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
+
+import type { IMechToken } from '@/types/gameplay';
 
 import { WeightClass } from '@/types/enums/WeightClass';
 import {
@@ -68,12 +69,8 @@ describe('buildSoloTokens miniature weight', () => {
     });
 
     const weight = (id: string) =>
-      (
-        tokens.find((token) => token.unitId === id) as unknown as Record<
-          string,
-          unknown
-        >
-      )?.weightClass;
+      (tokens.find((token) => token.unitId === id) as IMechToken | undefined)
+        ?.weightClass;
     expect(weight('stinger')).toBe(WeightClass.LIGHT);
     expect(weight('unknown')).toBeUndefined();
   });

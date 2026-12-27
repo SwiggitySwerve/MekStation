@@ -9,45 +9,26 @@ import handler from '@/pages/api/equipment/catalog';
 
 import { parseSuccessResponse, parseErrorResponse } from '../apiTestHelpers';
 
-// Mock the equipment lookup service
-jest.mock('@/services/equipment/EquipmentLookupService', () => {
-  const _mock_equipmentLookupService = {
-    initialize: jest.fn().mockResolvedValue(undefined),
-    getAllEquipment: jest.fn(),
-    getAllWeapons: jest.fn(),
-    getAllAmmunition: jest.fn(),
-    getDataSource: jest.fn().mockReturnValue('json'),
-  };
-  return {
-    getEquipmentLookupService: () => _mock_equipmentLookupService,
-  };
-});
+// Mock the equipment lookup service. The route calls the getter only inside the
+// handler, after `mockLookupService` is set.
+const mockLookupService = {
+  initialize: jest.fn().mockResolvedValue(undefined),
+  getAllEquipment: jest.fn(),
+  getAllWeapons: jest.fn(),
+  getAllAmmunition: jest.fn(),
+  getDataSource: jest.fn().mockReturnValue('json'),
+};
+jest.mock('@/services/equipment/EquipmentLookupService', () => ({
+  getEquipmentLookupService: () => mockLookupService,
+}));
 
-// Type for the mocked service
-interface MockEquipmentLookupService {
-  initialize: jest.Mock;
-  getAllEquipment: jest.Mock;
-  getAllWeapons: jest.Mock;
-  getAllAmmunition: jest.Mock;
-  getDataSource: jest.Mock;
-}
-
-// Import after mocking to get mock references
-import * as EquipmentLookupServiceModule from '@/services/equipment/EquipmentLookupService';
-const { getEquipmentLookupService } =
-  EquipmentLookupServiceModule as unknown as {
-    getEquipmentLookupService: () => MockEquipmentLookupService;
-  };
-
-const mockGetAllEquipment = getEquipmentLookupService().getAllEquipment;
-const mockGetAllWeapons = getEquipmentLookupService().getAllWeapons;
-const mockGetAllAmmunition = getEquipmentLookupService().getAllAmmunition;
+const mockGetAllEquipment = mockLookupService.getAllEquipment;
+const mockGetAllWeapons = mockLookupService.getAllWeapons;
+const mockGetAllAmmunition = mockLookupService.getAllAmmunition;
 
 describe('/api/equipment/catalog', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Re-setup initialize mock after clearing
-    getEquipmentLookupService().initialize.mockResolvedValue(undefined);
   });
 
   describe('GET method validation', () => {
@@ -125,42 +106,30 @@ describe('/api/equipment/catalog', () => {
     });
   });
 
-  describe('GET weapons only', () => {
-    it('should return only weapons when type=weapons', async () => {
-      const mockWeapons = [
+  describe.each([
+    [
+      'weapons',
+      mockGetAllWeapons,
+      [
         { id: 'medium-laser', name: 'Medium Laser' },
         { id: 'ppc', name: 'PPC' },
-      ];
-      mockGetAllWeapons.mockReturnValue(mockWeapons);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { type: 'weapons' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseSuccessResponse(res);
-      expect(data.success).toBe(true);
-      expect(data.data).toEqual(mockWeapons);
-      expect(data.count).toBe(2);
-      expect(mockGetAllWeapons).toHaveBeenCalled();
-      expect(mockGetAllEquipment).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('GET ammunition only', () => {
-    it('should return only ammunition when type=ammunition', async () => {
-      const mockAmmunition = [
+      ],
+    ],
+    [
+      'ammunition',
+      mockGetAllAmmunition,
+      [
         { id: 'srm-ammo', name: 'SRM Ammo' },
         { id: 'lrm-ammo', name: 'LRM Ammo' },
-      ];
-      mockGetAllAmmunition.mockReturnValue(mockAmmunition);
+      ],
+    ],
+  ])('GET %s only', (type, mockGetList, items) => {
+    it(`should return only ${type} when type=${type}`, async () => {
+      mockGetList.mockReturnValue(items);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
-        query: { type: 'ammunition' },
+        query: { type },
       });
 
       await handler(req, res);
@@ -168,9 +137,9 @@ describe('/api/equipment/catalog', () => {
       expect(res._getStatusCode()).toBe(200);
       const data = parseSuccessResponse(res);
       expect(data.success).toBe(true);
-      expect(data.data).toEqual(mockAmmunition);
+      expect(data.data).toEqual(items);
       expect(data.count).toBe(2);
-      expect(mockGetAllAmmunition).toHaveBeenCalled();
+      expect(mockGetList).toHaveBeenCalled();
       expect(mockGetAllEquipment).not.toHaveBeenCalled();
     });
   });

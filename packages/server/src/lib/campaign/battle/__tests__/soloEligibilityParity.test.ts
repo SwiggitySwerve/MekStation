@@ -7,11 +7,6 @@ import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
  * offers must launch, and a refused unit must show the refusal as a blocker.
  */
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import {
-  readSoloSource,
-  soloDatabase,
-} from '@/lib/campaign/authority/soloAuthority';
-import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
@@ -29,6 +24,7 @@ import {
   freshAccess,
   operationSettings,
   twoUnitCompany,
+  saveProgress,
 } from './soloOperationsFixture';
 
 withSoloDatabase();
@@ -88,28 +84,13 @@ function ticket(
   };
 }
 
-/** Save campaign progress through the same writer a settlement uses. */
-function saveProgress(
-  access: ReturnType<typeof freshAccess>,
-  edit: (body: SerializedCampaignBody) => SerializedCampaignBody,
-) {
-  const db = soloDatabase();
-  db.transaction(() => {
-    const source = readSoloSource(db, access);
-    saveSoloProgress(db, access, source, {
-      ...edit(source.record.body),
-      updatedAt: '3025-01-02T00:00:00.000Z',
-    });
-  }).immediate();
-}
-
 function enroll(
   mode: Mode,
   edit: (body: SerializedCampaignBody) => SerializedCampaignBody,
 ) {
   const access = freshAccess(`parity-${mode}`);
   enrollSoloWorkspace(access, catapultCompany(), mode);
-  saveProgress(access, edit);
+  saveProgress(access, edit, '3025-01-02T00:00:00.000Z');
   return access;
 }
 

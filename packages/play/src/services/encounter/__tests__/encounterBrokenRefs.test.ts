@@ -1,11 +1,4 @@
-/**
- * encounterBrokenRefs — pure-helper unit tests
- *
- * Pin the truth-table for the broken-reference predicate so the list page
- * (broken-pill rendering) and the detail page (repair banner) share one
- * source of truth. These tests intentionally do NOT touch the DB or any
- * service layer — the helper is pure.
- */
+/** The broken-force predicate the encounter list and detail pages share. */
 
 import {
   EncounterStatus,
@@ -15,10 +8,6 @@ import {
 } from '@/types/encounter';
 
 import { encounterBrokenRefs } from '../encounterBrokenRefs';
-
-// =============================================================================
-// Test Helpers
-// =============================================================================
 
 /**
  * Minimal IEncounter factory — overrides drive the slot under test. The
@@ -54,10 +43,6 @@ const hydratedForce: IForceReference = {
   totalBV: 4500,
   unitCount: 4,
 };
-
-// =============================================================================
-// Truth-table tests
-// =============================================================================
 
 describe('encounterBrokenRefs', () => {
   it('reports neither side missing when no forceIds were ever stored', () => {
@@ -120,8 +105,7 @@ describe('encounterBrokenRefs', () => {
   it('treats undefined playerForce as NOT missing — slot was never set', () => {
     // The predicate is: stored-id-present AND hydrated-to-null. An
     // undefined playerForce means the slot was never populated, NOT that
-    // the force was deleted. Spec scenario: "broken-pill is for orphans
-    // only".
+    // the force was deleted.
     const encounter = makeEncounter({ playerForce: undefined });
     const result = encounterBrokenRefs(encounter, {
       playerForceId: 'force-1',

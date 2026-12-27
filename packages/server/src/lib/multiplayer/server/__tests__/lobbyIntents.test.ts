@@ -1,12 +1,4 @@
-/**
- * Lobby intent integration test — Wave 3b.
- *
- * Drives a real `ServerMatchHost` through the full lobby flow: host
- * creates the match with `2v2` seats, joiners occupy via OccupySeat,
- * one slot is flipped to AI, host launches. Asserts that broadcasts go
- * out, seats persist on the meta blob, and the host check rejects
- * non-host attempts at host-only intents.
- */
+/** Lobby orders through a real `ServerMatchHost`, up to the launch. */
 
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -84,9 +76,7 @@ async function makeLobbyHost(): Promise<{
     opponentUnits: [],
     gameUnits: [] as readonly IGameUnit[],
   });
-  // Let the constructor's persistInitialEvents() drain.
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
   return { host, store, matchId };
 }
 
@@ -540,40 +530,16 @@ describe('ServerMatchHost lobby intents', () => {
   it('LaunchMatch flips status to active when canLaunch is satisfied', async () => {
     const { host, store, matchId } = await makeLobbyHost();
     // Host marks own ready, fills the rest with AI, then launches.
-    await host.handleIntent(
-      intent(matchId, 'pid_host', {
-        kind: 'SetReady',
-        slotId: 'alpha-1',
-        ready: true,
-      }),
-    );
-    await host.handleIntent(
-      intent(matchId, 'pid_host', {
-        kind: 'SetAiSlot',
-        slotId: 'alpha-2',
-      }),
-    );
-    await host.handleIntent(
-      intent(matchId, 'pid_host', {
-        kind: 'SetAiSlot',
-        slotId: 'bravo-1',
-      }),
-    );
-    await host.handleIntent(
-      intent(matchId, 'pid_host', {
-        kind: 'SetAiSlot',
-        slotId: 'bravo-2',
-      }),
-    );
+    const order = (payload: IIntent['intent']) =>
+      host.handleIntent(intent(matchId, 'pid_host', payload));
+    await order({ kind: 'SetReady', slotId: 'alpha-1', ready: true });
+    await order({ kind: 'SetAiSlot', slotId: 'alpha-2' });
+    await order({ kind: 'SetAiSlot', slotId: 'bravo-1' });
+    await order({ kind: 'SetAiSlot', slotId: 'bravo-2' });
 
-    const broadcasts = await host.handleIntent(
-      intent(matchId, 'pid_host', { kind: 'LaunchMatch' }),
-    );
+    const broadcasts = await order({ kind: 'LaunchMatch' });
     const update = broadcasts.find((b) => b.kind === 'LobbyUpdated');
-    expect(update).toBeDefined();
-    if (update && update.kind === 'LobbyUpdated') {
-      expect(update.status).toBe('active');
-    }
+    expect(update).toMatchObject({ kind: 'LobbyUpdated', status: 'active' });
     const meta = await store.getMatchMeta(matchId);
     expect(meta.status).toBe('active');
     expect(meta.roomCode).toBeUndefined();

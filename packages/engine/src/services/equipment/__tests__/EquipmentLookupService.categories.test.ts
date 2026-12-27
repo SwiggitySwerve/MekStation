@@ -18,13 +18,9 @@ import { parseMiscEquipmentCategory } from '../EquipmentParsers';
 
 // Exercise the official parser and lookup; replace only browser transport.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (filePath: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', filePath),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeEach(() => {

@@ -9,9 +9,7 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { loadOfficialCatalogs } from '@/hooks/__tests__/officialCatalogs.test-helpers';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
@@ -33,16 +31,9 @@ jest.mock('@/hooks/useEquipmentRegistry', () => ({
 }));
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string, basePath: string) => {
-    const fs = await import('node:fs/promises');
-    const path = await import('node:path');
-    return JSON.parse(
-      await fs.readFile(
-        path.join(process.cwd(), 'public', basePath, file),
-        'utf8',
-      ),
-    );
-  },
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 function mounted(equipmentId: string, name: string, id: string) {
@@ -90,14 +81,7 @@ function renderWeightUsedText(equipment: unknown[]): string {
 }
 
 describe('VehicleStatusBar — equipment weight', () => {
-  beforeAll(async () => {
-    const loader = getEquipmentLoader();
-    if (!loader.getIsLoaded()) {
-      await loader.loadOfficialEquipment();
-    }
-    await getEquipmentLookupService().initialize();
-    await getEquipmentRegistry().initialize();
-  }, 30000);
+  beforeAll(loadOfficialCatalogs, 30000);
 
   it('adds the real tonnage of a known loadout to the weight used', () => {
     const empty = renderWeightUsed([]);

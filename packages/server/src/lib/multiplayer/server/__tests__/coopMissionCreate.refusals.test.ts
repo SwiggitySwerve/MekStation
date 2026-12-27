@@ -15,14 +15,13 @@ import {
 import { revokeCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { bindNewSoloOwner } from '@/services/campaignPersistence/SoloCampaignStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
 import { getMatchHostRegistry } from '../MatchHostRegistry';
 import {
   acceptFixtureParticipation,
   reviewFixtureRules,
-  archiveRouteFixture,
+  brokenCockpit,
   expectedOpponents,
   FIXTURE_AT,
   fixtureIdentity,
@@ -54,7 +53,6 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     fixture = await openRouteFixture();
   });
   afterEach(async () => {
-    archiveRouteFixture(fixture.root);
     await fixture.close();
     jest.restoreAllMocks();
   });
@@ -180,8 +178,7 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
 
   it('refuses a direct mission request when stored repair work blocks a deploying unit', async () => {
     const read = readCampaign(fixture.entry.campaignId);
-    assert.equal(read.kind, 'ok');
-    if (read.kind !== 'ok') throw new Error('Campaign fixture is unreadable.');
+    assert.ok(read.kind === 'ok');
     const record = read.record;
     expect(
       saveCampaign(
@@ -298,25 +295,9 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
 
   it('refuses a deploying unit with a broken cockpit and says why', async () => {
     const read = readCampaign(fixture.entry.campaignId);
-    assert.equal(read.kind, 'ok');
-    if (read.kind !== 'ok') throw new Error('Campaign fixture is unreadable.');
+    assert.ok(read.kind === 'ok');
     const record = read.record;
-    const state = {
-      ...createInitialCombatState({
-        unitId: 'unit-host',
-        armorPerLocation: { center_torso: 30 },
-        structurePerLocation: { center_torso: 20, head: 3 },
-      }),
-      destroyedComponents: [
-        {
-          location: 'head',
-          slot: 2,
-          componentType: 'cockpit',
-          name: 'Cockpit',
-          destroyedAt: 'match-1',
-        },
-      ],
-    };
+    const state = brokenCockpit('unit-host');
     expect(
       saveCampaign(
         {

@@ -1,9 +1,3 @@
-/**
- * The rewind owner reads an activated branch path from an explicit campaign
- * read handle, and its defaults still read the global service. Stores are
- * rewound by the production transaction (`rewoundHistoryStores`).
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import Database from 'better-sqlite3';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,6 +13,7 @@ import { GameEventType } from '@/types/gameplay';
 
 import { SqliteLinkReader } from '../../links/sqliteLinkReader';
 import { SqliteLinkStore } from '../../links/sqliteLinkTypes';
+import { readMatchEvents } from './continuationChecks';
 import {
   buildHistoryStores,
   HOSTED_LIVE,
@@ -45,18 +40,7 @@ let scratch = 0;
 beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), 'rewind-copy-reader-'));
   paths = await buildHistoryStores(dir);
-  const db = new Database(paths.matchPath, { readonly: true });
-  try {
-    live = (
-      db
-        .prepare(
-          'SELECT event_json FROM mp_match_events WHERE match_id = ? ORDER BY sequence',
-        )
-        .all(HOSTED_LIVE) as { event_json: string }[]
-    ).map((row) => JSON.parse(row.event_json) as IGameEvent);
-  } finally {
-    db.close();
-  }
+  live = readMatchEvents(paths.matchPath, HOSTED_LIVE);
   const target = path.join(dir, 'continued');
   mkdirSync(target);
   continued = await buildRewoundStores(paths, live, HOSTED_LIVE, target, {
@@ -120,14 +104,6 @@ describe('ServerMatchHostRewindRebuild copy reads', () => {
       expect(activated!.events[2].payload).not.toEqual(
         continued.played[2].payload,
       );
-
-      const explicit = await activatedPath.readActivatedBranchGameEvents(
-        continued.matchId,
-        continued.branchId,
-        3,
-        guarded(db),
-      );
-      expect(explicit).toEqual(activated!.events);
       expect(global).not.toHaveBeenCalled();
     } finally {
       db.close();

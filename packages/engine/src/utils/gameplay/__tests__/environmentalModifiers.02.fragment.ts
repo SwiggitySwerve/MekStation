@@ -129,133 +129,59 @@ describe('calculateEnvironmentalModifiers', () => {
     const moonless = createEnvironmentalConditions({ light: 'moonless' });
     const pitchBlack = createEnvironmentalConditions({ light: 'pitch_black' });
 
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(heavyFog, {
-        isEnergyWeapon: true,
-        pilotAbilities: ['env_specialist'],
-        designatedEnvironment: 'Fog',
-      }),
-    ).toMatchObject({
-      name: 'Environmental Specialist (Fog)',
-      value: -1,
-      source: 'spa',
-    });
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(snow, {
-        pilotAbilities: ['env_specialist'],
-        designatedEnvironment: 'Snow',
-      }),
-    ).toMatchObject({
-      name: 'Environmental Specialist (Snow)',
-      value: -1,
-      source: 'spa',
-    });
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(heavyRain, {
-        pilotAbilities: ['env_specialist'],
-        designatedEnvironment: 'Rain',
-      }),
-    ).toMatchObject({
-      name: 'Environmental Specialist (Rain)',
-      value: -1,
-      source: 'spa',
-    });
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(moderateWind, {
-        isMissileWeapon: true,
-        pilotAbilities: ['env_specialist'],
-        designatedEnvironment: 'Wind',
-      }),
-    ).toMatchObject({
-      name: 'Environmental Specialist (Wind)',
-      value: -1,
-      source: 'spa',
-    });
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(moonless, {
-        pilotAbilities: ['env_specialist'],
-        designatedEnvironment: 'Light',
-        targetIlluminated: false,
-      }),
-    ).toMatchObject({
-      name: 'Environmental Specialist (Light)',
-      value: -1,
-      source: 'spa',
-    });
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(pitchBlack, {
-        pilotAbilities: ['env_specialist'],
-        designatedEnvironment: 'Light',
-        targetIlluminated: true,
-      }),
-    ).toMatchObject({
-      name: 'Environmental Specialist (Light)',
-      value: -1,
-      source: 'spa',
-    });
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(snow, {
-        pilotAbilities: ['env_specialist'],
-        designatedEnvironment: 'vacuum',
-      }),
-    ).toBeNull();
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(
-        createEnvironmentalConditions({
-          fog: 'heavy_fog',
-          precipitation: 'snow',
-          wind: 'moderate',
-          light: 'pitch_black',
+    for (const [conditions, designatedEnvironment, shownName, flags] of [
+      [heavyFog, 'Fog', 'Fog', { isEnergyWeapon: true }],
+      [snow, 'Snow', 'Snow', {}],
+      [heavyRain, 'Rain', 'Rain', {}],
+      [moderateWind, 'Wind', 'Wind', { isMissileWeapon: true }],
+      [moonless, 'Light', 'Light', { targetIlluminated: false }],
+      [pitchBlack, 'Light', 'Light', { targetIlluminated: true }],
+    ] as const) {
+      expect(
+        calculateEnvironmentalSpecialistRangedToHitModifier(conditions, {
+          pilotAbilities: ['env_specialist'],
+          designatedEnvironment,
+          ...flags,
         }),
+      ).toMatchObject({
+        name: `Environmental Specialist (${shownName})`,
+        value: -1,
+        source: 'spa',
+      });
+    }
+    const allAdverse = createEnvironmentalConditions({
+      fog: 'heavy_fog',
+      precipitation: 'snow',
+      wind: 'moderate',
+      light: 'pitch_black',
+    });
+    const lightFog = createEnvironmentalConditions({ fog: 'light_fog' });
+    const strongWind = createEnvironmentalConditions({ wind: 'strong' });
+    for (const [conditions, designatedEnvironment, options] of [
+      [snow, 'vacuum', {}],
+      [
+        allAdverse,
+        'hail',
         {
           isEnergyWeapon: true,
           isMissileWeapon: true,
-          pilotAbilities: ['env_specialist'],
-          designatedEnvironment: 'hail',
           targetIlluminated: true,
         },
-      ),
-    ).toBeNull();
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(snow, {
-        pilotAbilities: [],
-        designatedEnvironment: 'snow',
-      }),
-    ).toBeNull();
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(heavyFog, {
-        isEnergyWeapon: false,
-        pilotAbilities: ['env_specialist'],
-        designatedEnvironment: 'fog',
-      }),
-    ).toBeNull();
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(
-        createEnvironmentalConditions({ fog: 'light_fog' }),
-        {
-          isEnergyWeapon: true,
+      ],
+      [snow, 'snow', { pilotAbilities: [] }],
+      [heavyFog, 'fog', { isEnergyWeapon: false }],
+      [lightFog, 'fog', { isEnergyWeapon: true }],
+      [moderateWind, 'wind', { isMissileWeapon: false }],
+      [strongWind, 'wind', { isMissileWeapon: true }],
+    ] as const) {
+      expect(
+        calculateEnvironmentalSpecialistRangedToHitModifier(conditions, {
           pilotAbilities: ['env_specialist'],
-          designatedEnvironment: 'fog',
-        },
-      ),
-    ).toBeNull();
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(moderateWind, {
-        isMissileWeapon: false,
-        pilotAbilities: ['env_specialist'],
-        designatedEnvironment: 'wind',
-      }),
-    ).toBeNull();
-    expect(
-      calculateEnvironmentalSpecialistRangedToHitModifier(
-        createEnvironmentalConditions({ wind: 'strong' }),
-        {
-          isMissileWeapon: true,
-          pilotAbilities: ['env_specialist'],
-          designatedEnvironment: 'wind',
-        },
-      ),
-    ).toBeNull();
+          designatedEnvironment,
+          ...options,
+        }),
+      ).toBeNull();
+    }
     // A target nothing lights leaves the state unset.
     expect(
       calculateEnvironmentalSpecialistRangedToHitModifier(moonless, {

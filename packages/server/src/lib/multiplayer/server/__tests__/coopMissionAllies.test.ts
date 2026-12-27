@@ -4,7 +4,6 @@
  * The employer's units in a co-op mission: they come from the saved battle,
  * belong to no player, and the server plays them.
  */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import assert from 'node:assert/strict';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
@@ -13,10 +12,6 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
 import { resolveCoopMissionEntry } from '@/lib/campaign/coop/coopMissionEntry';
 import { matchUnitOwners } from '@/lib/multiplayer/unitCommand';
-import {
-  readCampaign,
-  saveCampaign,
-} from '@/services/campaignPersistence/CampaignPersistenceService';
 import { MissionStatus } from '@/types/campaign/enums';
 import { type IContract, createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
@@ -36,20 +31,8 @@ import {
   refusals,
   type ICrewOptions,
 } from './coopUnitControl.test-helpers';
+import { saveMission } from './saveMission.test-helpers';
 import { campaignBody, type Fixture, settle } from './settleCoopBattle.harness';
-
-jest.mock('@/lib/p2p/matchLogStorage', () => {
-  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
-    '@/lib/p2p/matchLogStorage',
-  );
-  return {
-    ...actual,
-    matchLogStorage: {
-      ...actual.matchLogStorage,
-      appendEvent: jest.fn(async () => undefined),
-    },
-  };
-});
 
 jest.setTimeout(120_000);
 
@@ -85,29 +68,11 @@ describe('a contract battle with two of the employer’s units', () => {
       dueOn: '3025-07-10',
       ...(allies && { allies }),
     };
-    const stored = readCampaign(fixture.entry.campaignId);
-    assert.ok(stored.kind === 'ok');
-    const { record } = stored;
-    const saved = saveCampaign(
-      {
-        ...record,
-        body: {
-          ...record.body,
-          missions: record.body.missions.map(([id, mission]) => [
-            id,
-            id === contract.id
-              ? {
-                  ...contract,
-                  ...newContractRules(contract, { useAtBScenarios: true }),
-                  battles: [battle],
-                }
-              : mission,
-          ]),
-        },
-      },
-      record.version,
-    );
-    assert.equal(saved.kind, 'ok', JSON.stringify(saved));
+    saveMission(fixture.entry.campaignId, {
+      ...contract,
+      ...newContractRules(contract, { useAtBScenarios: true }),
+      battles: [battle],
+    });
     const request = missionRequest(fixture.entry);
     const body = {
       ...request,

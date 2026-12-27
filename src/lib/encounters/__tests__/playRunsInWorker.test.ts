@@ -3,41 +3,20 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import type { IBatchOutcome } from '@/simulation/batchOutcome';
 import type { IQuickResolveBattleConfig } from '@/simulation/QuickResolveService';
 
-import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import {
   playRun,
   QuickResolveSystemicFailure,
   runBatch,
 } from '@/simulation/QuickResolveService';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { QuickResolveWorkerMessage } from '../quickResolve.worker';
 
-import locust from '../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
 import { loadWorkerEarly } from '../battleWorker';
 import { playRunsInWorker } from '../playRunsInWorker';
+import { locustDuel } from './workerBattle.test-support';
 
-const design = JSON.parse(JSON.stringify(locust));
-const sides = [
-  ['player-1', GameSide.Player],
-  ['opponent-1', GameSide.Opponent],
-] as const;
-const [player, opponent] = sides.map(([id, side]) => ({
-  ...adaptUnitFromData(design, { side }),
-  id,
-}));
 const battle: IQuickResolveBattleConfig = {
-  playerUnits: [player],
-  opponentUnits: [opponent],
-  gameUnits: sides.map(([id, side]) => ({
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  })),
+  ...locustDuel(),
   engineConfig: { mapRadius: 5, turnLimit: 4 },
 };
 const batch = { runs: 12, baseSeed: 30 };

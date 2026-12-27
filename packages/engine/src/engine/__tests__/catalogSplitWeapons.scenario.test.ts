@@ -2,12 +2,8 @@
  * two locations. */
 import { GameEventType, type IGameEvent } from '@/types/gameplay';
 
-import {
-  catalogBattle,
-  catalogUnitFiles,
-  readCatalogUnit,
-  type CatalogUnitFile,
-} from './catalogBattle';
+import { catalogBattle, catalogUnitFiles } from './catalogBattle';
+import { bare } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 // Each AC/20 has 8 slots in an arm and 2 in that side's torso.
@@ -16,24 +12,12 @@ const KING_CRAB =
     file.endsWith('/King Crab KGC-000'),
   ) ?? '';
 
-/** The King Crab with no armour on its left arm. */
-function bareArmKingCrab(): CatalogUnitFile {
-  const unit = readCatalogUnit(KING_CRAB);
-  const armor = unit.armor as unknown as {
-    allocation: Record<string, unknown>;
-  };
-  return {
-    ...unit,
-    armor: { ...armor, allocation: { ...armor.allocation, LEFT_ARM: 0 } },
-  } as unknown as CatalogUnitFile;
-}
-
 /** Shoot the bare left arm with one Atlas weapon, then let the King Crab fire. */
 function crabFiresAfter(
   weaponId: string,
   dice: readonly number[],
 ): readonly string[] {
-  const battle = catalogBattle(ATLAS, 2, bareArmKingCrab());
+  const battle = catalogBattle(ATLAS, 2, bare(KING_CRAB, 'LEFT_ARM'));
   // Attack 4+4, location 5+5 (left arm).
   battle.fire([weaponId], [4, 4, 5, 5, ...dice]);
   battle.nextWeaponPhase();

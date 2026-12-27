@@ -1,16 +1,3 @@
-/**
- * Phase 4 of `add-combat-fidelity-suite` — per-event-type unit tests
- * for `runHeatPhase`'s heat lifecycle event chain plus the ammo
- * consumption + explosion seam in `runAttackPhase`.
- *
- * Determinism strategy:
- *   - `SeededRandom` controls the to-hit / hit-location / shutdown /
- *     ammo-explosion rolls used inside the runner phases.
- *   - Tests assert structural event-shape (count, ordering, payload
- *     shape) rather than exact-slot-destroyed predicates so they
- *     stay stable across seed sweeps.
- */
-
 import {
   GameEventType,
   GameSide,

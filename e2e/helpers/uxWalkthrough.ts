@@ -410,19 +410,6 @@ export function createWalkthroughRecorder(
   }
 
   /**
-   * Execute one user-visible action, then settle + screenshot + record it.
-   * Strict mode remains the shell-journey default; tolerant mode uses the same
-   * failure evidence path but does not rethrow.
-   */
-  function step(
-    title: string,
-    action: (page: Page) => Promise<void>,
-    options?: WalkthroughStepOptions,
-  ): Promise<number> {
-    return recordStep(title, action, options);
-  }
-
-  /**
    * Execute a named flow checkpoint and record the same evidence as a step.
    * The resulting checkpoint points to its step so runners can join error
    * counts, screenshots, route, and timing from the journey record. Returns
@@ -666,7 +653,9 @@ export function createWalkthroughRecorder(
   attachSurface(DEFAULT_SURFACE, page);
   return {
     attachSurface,
-    step,
+    // Strict mode remains the shell-journey default; tolerant mode uses the
+    // same failure evidence path but does not rethrow.
+    step: (title, action, options) => recordStep(title, action, options),
     checkpoint,
     markCheckpointNotRun,
     finding,

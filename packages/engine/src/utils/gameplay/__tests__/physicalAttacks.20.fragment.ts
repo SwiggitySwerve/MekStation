@@ -26,90 +26,56 @@ describe('physicalAttacks', () => {
       });
     });
 
-    it('disallows DFA using mechanical jump boosters', () => {
+    it.each([
+      [
+        'using mechanical jump boosters',
+        { attackerUsedMechanicalJumpBooster: true },
+        'MechanicalJumpBooster',
+      ],
+      [
+        'by infantry-family attackers',
+        { attackerUnitType: 'Battle Armor' },
+        'AttackerInfantry',
+      ],
+      [
+        'against DropShip targets',
+        { targetUnitType: UnitType.DROPSHIP, targetMovementComplete: true },
+        'TargetDropShip',
+      ],
+    ])('disallows DFA %s', (_label, extra, reasonCode) => {
       expect(
         canDFA(
           makeInput({
             attackType: 'dfa',
             attackerJumpedThisTurn: true,
-            attackerUsedMechanicalJumpBooster: true,
+            ...extra,
           }),
         ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'MechanicalJumpBooster',
-      });
+      ).toMatchObject({ allowed: false, reasonCode });
     });
 
-    it('disallows DFA by infantry-family attackers', () => {
-      expect(
-        canDFA(
-          makeInput({
-            attackType: 'dfa',
-            attackerJumpedThisTurn: true,
-            attackerUnitType: 'Battle Armor',
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'AttackerInfantry',
-      });
-    });
-
-    it('disallows DFA against DropShip targets', () => {
-      expect(
-        canDFA(
-          makeInput({
-            attackType: 'dfa',
-            attackerJumpedThisTurn: true,
-            targetUnitType: UnitType.DROPSHIP,
-            targetMovementComplete: true,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'TargetDropShip',
-      });
-    });
-
-    it('allows DFA against reachable airborne VTOL/WIGE targets', () => {
-      expect(
-        canDFA(
-          makeInput({
-            attackType: 'dfa',
-            attackerJumpedThisTurn: true,
-            attackerHeight: 1,
-            attackerJumpMP: 3,
-            elevationDifference: 4,
-            targetIsAirborne: true,
-            targetIsAirborneVTOLorWIGE: true,
-            targetMovementComplete: true,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: true,
-      });
-    });
-
-    it('disallows DFA when airborne VTOL/WIGE elevation is beyond jump MP', () => {
-      expect(
-        canDFA(
-          makeInput({
-            attackType: 'dfa',
-            attackerJumpedThisTurn: true,
-            attackerHeight: 1,
-            attackerJumpMP: 3,
-            elevationDifference: 5,
-            targetIsAirborne: true,
-            targetIsAirborneVTOLorWIGE: true,
-            targetMovementComplete: true,
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'ElevationMismatch',
-      });
-    });
+    it.each([
+      [4, { allowed: true }],
+      [5, { allowed: false, reasonCode: 'ElevationMismatch' }],
+    ])(
+      'reaches an airborne VTOL/WIGE target %i levels up only within jump MP',
+      (elevationDifference, expected) => {
+        expect(
+          canDFA(
+            makeInput({
+              attackType: 'dfa',
+              attackerJumpedThisTurn: true,
+              attackerHeight: 1,
+              attackerJumpMP: 3,
+              elevationDifference,
+              targetIsAirborne: true,
+              targetIsAirborneVTOLorWIGE: true,
+              targetMovementComplete: true,
+            }),
+          ),
+        ).toMatchObject(expected);
+      },
+    );
   });
 
   describe('calculatePunchToHit', () => {
@@ -176,44 +142,25 @@ describe('physicalAttacks', () => {
       ).toBe(5);
     });
 
-    it('should add +2 for upper arm destroyed', () => {
-      const result = calculatePunchToHit(
-        makeInput({
-          pilotingSkill: 5,
-          componentDamage: {
-            ...DEFAULT_COMPONENT_DAMAGE,
-            actuators: { [ActuatorType.UPPER_ARM]: true },
-          },
-        }),
-      );
-      expect(result.finalToHit).toBe(7);
-    });
-
-    it('should add +2 for lower arm destroyed', () => {
-      const result = calculatePunchToHit(
-        makeInput({
-          pilotingSkill: 5,
-          componentDamage: {
-            ...DEFAULT_COMPONENT_DAMAGE,
-            actuators: { [ActuatorType.LOWER_ARM]: true },
-          },
-        }),
-      );
-      expect(result.finalToHit).toBe(7);
-    });
-
-    it('should add +1 for hand destroyed', () => {
-      const result = calculatePunchToHit(
-        makeInput({
-          pilotingSkill: 5,
-          componentDamage: {
-            ...DEFAULT_COMPONENT_DAMAGE,
-            actuators: { [ActuatorType.HAND]: true },
-          },
-        }),
-      );
-      expect(result.finalToHit).toBe(6);
-    });
+    it.each([
+      ['upper arm', ActuatorType.UPPER_ARM, 7],
+      ['lower arm', ActuatorType.LOWER_ARM, 7],
+      ['hand', ActuatorType.HAND, 6],
+    ])(
+      'should penalize a destroyed %s actuator',
+      (_label, actuator, finalToHit) => {
+        const result = calculatePunchToHit(
+          makeInput({
+            pilotingSkill: 5,
+            componentDamage: {
+              ...DEFAULT_COMPONENT_DAMAGE,
+              actuators: { [actuator]: true },
+            },
+          }),
+        );
+        expect(result.finalToHit).toBe(finalToHit);
+      },
+    );
 
     it('adds the source-backed claw punch modifier for the selected arm', () => {
       const result = calculatePunchToHit(

@@ -12,15 +12,10 @@
  * eligible player renders it.
  * E2E-08: WHEN a client resends the same command and idempotency identity
  * THEN the store SHALL contain one receipt and one event batch and the client
- * SHALL render one effect. NOTE: because guests now sit in the
- * convergence set, the resend is preceded by each guest acknowledging
- * the post-advance revision - otherwise the duplicate would be refused
- * CAMPAIGN_NOT_CONVERGED and the scenario would pass for the wrong
- * reason (refusal, not idempotency). The spec asserts no Error frame
- * reached the GM so the dedupe, not a refusal, carried the row.
- * E2E-17: WHEN a participant cold-reloads an active match after the invite
- * code expired THEN the route SHALL recover by durable session and match
- * identity while a newcomer using the invite is rejected.
+ * SHALL render one effect. Each guest acknowledges the post-advance revision
+ * before the resend, so the row runs in a converged session (an exact resend
+ * of a committed command would be answered without it). The spec asserts no
+ * Error frame reached the GM so the dedupe, not a refusal, carried the row.
  * E2E-18: WHEN the three contexts exchange valid heartbeat traffic without
  * gameplay commands THEN the session SHALL remain connected beyond the
  * liveness timeout interval.
@@ -93,11 +88,6 @@ test('E2E-18 quiet heartbeats keep three campaign clients connected @authority-e
 
     // Page sockets answer production Heartbeat frames; the assertion crosses
     // the imported timeout rather than a guessed duration or fake clock.
-    // The letter asks exactly this: heartbeat traffic flowing, and the
-    // session still connected beyond the liveness timeout interval. A
-    // post-idle command round-trip belongs to the delivery scenarios
-    // (E2E-03/08), which are blocked on the join-arm live-delivery
-    // finding recorded in the umbrella's 21.1 Progress notes.
     // A poll that resolves on first success would pass in seconds and
     // prove nothing. The letter is survival BEYOND the interval, so the
     // three contexts sit quiet for the full timeout plus a server
@@ -172,12 +162,9 @@ test('E2E-08 a resent command identity commits once and renders once @authority-
     await renderedOnce(clients.playerOne.page, 1);
     await renderedOnce(clients.playerTwo.page, 1);
 
-    // Guests sit in the convergence set since the delivery unification,
-    // so the resend must happen from a CONVERGED session: each guest
-    // acknowledges the post-advance revision it was actually delivered.
-    // Without this the duplicate is refused CAMPAIGN_NOT_CONVERGED and
-    // the row would pass for the wrong reason (refusal, not
-    // idempotency).
+    // Both guests acknowledge the delivered revision, so this row resends from
+    // a converged session. An exact resend of a committed command is answered
+    // without that wait.
     await ackDeliveredDay(clients.playerOne, session, 1);
     await ackDeliveredDay(clients.playerTwo, session, 1);
     // The acks travel on the guests' sockets and the resend on the
@@ -664,23 +651,23 @@ async function socketState(page: Page): Promise<SocketState> {
   }, SOCKET_KEY);
 }
 
-async function connected(clients: Clients): Promise<boolean> {
-  const states = await Promise.all([
+function socketStates(clients: Clients) {
+  return Promise.all([
     socketState(clients.gm.page),
     socketState(clients.playerOne.page),
     socketState(clients.playerTwo.page),
   ]);
+}
+
+async function connected(clients: Clients): Promise<boolean> {
+  const states = await socketStates(clients);
   return states.every(
     (state) => state.readyState === WebSocket.OPEN && !state.closed,
   );
 }
 
 async function heartbeatsSeen(clients: Clients): Promise<boolean> {
-  const states = await Promise.all([
-    socketState(clients.gm.page),
-    socketState(clients.playerOne.page),
-    socketState(clients.playerTwo.page),
-  ]);
+  const states = await socketStates(clients);
   return states.every((state) => state.heartbeats > 0);
 }
 

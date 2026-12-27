@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { IUnitTypeHandler } from '@/types/unit/UnitTypeHandler';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
@@ -20,13 +17,9 @@ import {
 // TestSupportVehicle:1618-1640 (ammo starts at 5 t). Synthetic BLKs were
 // loaded by the pinned Java verifier; no Java weight or validity is mocked.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();

@@ -4,7 +4,7 @@ import Database from 'better-sqlite3';
 import { createMocks } from 'node-mocks-http';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
@@ -41,6 +41,7 @@ import {
   seedCoopCampaign,
   vesselRequest,
 } from './coopMissionCreate.fixture';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 export const MissionMetaSchema = z.object({
   matchId: z.string(),
@@ -160,24 +161,13 @@ export async function openRouteFixture(
   const host = fixtureIdentity();
   const guest = fixtureIdentity();
   const ally = fixtureIdentity();
+  const serve = strictCatalogFetch();
   const catalogFetch = jest
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async (input) => {
-      const url =
-        typeof input === 'string'
-          ? input
-          : input instanceof URL
-            ? input.href
-            : input.url;
-      const pathname = new URL(url, 'http://localhost').pathname;
+      const { pathname } = new URL(String(input), 'http://localhost');
       assert.ok(pathname.startsWith('/data/'));
-      const data: unknown = JSON.parse(
-        await readFile(
-          path.join(process.cwd(), 'public', decodeURIComponent(pathname)),
-          'utf8',
-        ),
-      );
-      return { ok: true, status: 200, json: async () => data } as Response;
+      return serve(input);
     });
   const close = async () => {
     for (const meta of await store.listMatches()) {

@@ -48,9 +48,6 @@ import {
 import { aerospaceEngineTypeForEngine } from '@/utils/construction/aerospace/engineRating';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
-// Helper: Create Mock Unit States
-// ============================================================================
-
 export const createMockVehicleState = (
   overrides?: Partial<VehicleState>,
 ): VehicleState => ({

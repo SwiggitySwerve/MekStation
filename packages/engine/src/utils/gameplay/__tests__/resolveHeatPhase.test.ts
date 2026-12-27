@@ -1,18 +1,16 @@
 /**
  * resolveHeatPhase — event-driven heat integration tests.
  *
- * `heatSystem.test.ts` covers `resolveHeatPhase` at the unit level by
- * setting a unit's heat directly (`setUnitHeat`) and asserting dissipation
- * / shutdown / pilot-damage math. It does NOT exercise the event-driven
- * path: `resolveHeatPhase` derives each unit's per-turn heat by scanning
- * the current turn's `MovementDeclared` and `AttackDeclared` events. This
- * suite builds a real `IGameSession` through the public
- * `declareMovement` / `declareAttack` API and verifies that heat is
- * accumulated from those declared events, dissipated, and that the
- * shutdown threshold check fires — the integration angle the previously
- * skipped stub suite never actually asserted.
+ * Heat here comes from the turn's `MovementDeclared` and `AttackDeclared`
+ * events, not from setting a unit's heat as `heatSystem.test.ts` does. The
+ * shots are locked but never resolved, which still counts their firing heat
+ * (`gameSessionHeat.RULES.md`, legacy compatibility).
  */
 
+import {
+  createPpc as ppc,
+  fixedRoller,
+} from '@/simulation/runner/__tests__/heatEnvironmentParity.behavior.test-helpers';
 import {
   GamePhase,
   GameSide,
@@ -26,7 +24,6 @@ import {
   type IHeatPayload,
   RangeBracket,
   type IWeaponAttack,
-  WeaponCategory,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
@@ -44,41 +41,7 @@ import {
   resolveHeatPhase,
 } from '../gameSession';
 import { getTerrainHeatEffect } from '../heat';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-/** Fixed 2d6 roller (always 12) so any shutdown/startup roll is deterministic. */
-const fixedRoller: DiceRoller = () => ({
-  dice: [6, 6],
-  total: 12,
-  isSnakeEyes: false,
-  isBoxcars: true,
-});
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
+import { createTestConfig, createTestUnit } from './game.test-helpers';
 
 function createTestUnits(): readonly IGameUnit[] {
   return [
@@ -91,20 +54,9 @@ function createTestUnits(): readonly IGameUnit[] {
   ];
 }
 
-/** A synthetic PPC — 10 heat per shot. */
-function ppc(weaponId: string): IWeaponAttack {
-  return {
-    weaponId,
-    weaponName: 'PPC',
-    damage: 10,
-    heat: 10,
-    category: WeaponCategory.ENERGY,
-    minRange: 3,
-    shortRange: 6,
-    mediumRange: 12,
-    longRange: 18,
-    isCluster: false,
-  };
+/** ppc-1 to ppc-5: 50 firing heat, well into the shutdown band. */
+function fivePpcs(): IWeaponAttack[] {
+  return [1, 2, 3, 4, 5].map((n) => ppc(`ppc-${n}`));
 }
 
 /**
@@ -176,10 +128,7 @@ function heatGeneratedAmount(
   unitId: string,
   source: IHeatPayload['source'],
 ): number {
-  return session.events
-    .filter(
-      (e) => e.type === GameEventType.HeatGenerated && e.actorId === unitId,
-    )
+  return eventsOfType(session, GameEventType.HeatGenerated, unitId)
     .map((e) => e.payload as IHeatPayload)
     .filter((p) => p.source === source)
     .reduce((sum, p) => sum + p.amount, 0);
@@ -194,10 +143,6 @@ function eventsOfType(
     (e) => e.type === type && (unitId === undefined || e.actorId === unitId),
   );
 }
-
-// =============================================================================
-// Tests
-// =============================================================================
 
 describe('resolveHeatPhase — event-driven heat integration', () => {
   describe('heat accumulation from declared events', () => {
@@ -247,13 +192,7 @@ describe('resolveHeatPhase — event-driven heat integration', () => {
       // 5 PPCs = 50 firing heat − 10 dissipation = 40 net heat, well into
       // the shutdown band.
       const session = resolveHeatPhase(
-        createHeatPhaseSession([
-          ppc('ppc-1'),
-          ppc('ppc-2'),
-          ppc('ppc-3'),
-          ppc('ppc-4'),
-          ppc('ppc-5'),
-        ]),
+        createHeatPhaseSession(fivePpcs()),
         fixedRoller,
       );
       expect(
@@ -273,10 +212,9 @@ describe('resolveHeatPhase — event-driven heat integration', () => {
         isSnakeEyes: true,
         isBoxcars: false,
       });
-      const heatPhaseSession = createHeatPhaseSession(
-        [ppc('ppc-1'), ppc('ppc-2'), ppc('ppc-3'), ppc('ppc-4'), ppc('ppc-5')],
-        { optionalRules: ['maxtech-heat-scale'] },
-      );
+      const heatPhaseSession = createHeatPhaseSession(fivePpcs(), {
+        optionalRules: ['maxtech-heat-scale'],
+      });
       const randomSpy = jest.spyOn(Math, 'random').mockImplementation(() => {
         throw new Error('ambient randomness consumed');
       });

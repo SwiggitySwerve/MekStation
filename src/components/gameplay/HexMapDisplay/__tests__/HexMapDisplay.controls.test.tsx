@@ -4,8 +4,6 @@
  * disclosure that names the icon-only layer toggles.
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import fs from 'fs';
-import path from 'path';
 
 import type { MapInteractionState } from '../useMapInteraction';
 

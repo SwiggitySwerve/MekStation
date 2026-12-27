@@ -14,10 +14,6 @@ const CAMPAIGN_ID = 'camp-seat-role';
 const HOST_ID = 'pid_host';
 const PLAYER_ID = 'pid_player';
 
-/**
- * Occupied 1v1 seats used by the tactical control.
- * WHY: ownedForceIds must stay the human slot, not a spectator.
- */
 function tacticalSeats() {
   return defaultSeats('1v1').map((seat) => {
     if (seat.slotId === 'alpha-1') {
@@ -30,10 +26,7 @@ function tacticalSeats() {
   });
 }
 
-/**
- * Co-op seats: GM on spectator-1, both human seats empty.
- * WHY: this is the post-fix lobby the membership role must read.
- */
+/** Co-op seats: GM on spectator-1, both human seats empty. */
 function coopSpectatorSeats() {
   return [
     ...defaultSeats('1v1'),
@@ -44,11 +37,6 @@ function coopSpectatorSeats() {
   ];
 }
 
-/**
- * Build match meta for membership lookups.
- * WHAT: lobby 1v1, optional coop campaign, optional custom seats.
- * WHY: the three rows share one factory so only the gm-row signal differs.
- */
 function meta(options: {
   readonly coop: boolean;
   readonly seats: IMatchMeta['seats'];
@@ -80,6 +68,9 @@ function meta(options: {
   };
 }
 
+const roleOf = (store: InMemoryMatchStore, playerId: string) =>
+  new MatchSeatMembershipSource(store).lookupMembership(playerId, MATCH_ID);
+
 describe('MatchSeatMembershipSource campaign GM role', () => {
   it('reads role gm with no owned forces for the durable campaign GM', async () => {
     const store = new InMemoryMatchStore({ quiet: true });
@@ -98,10 +89,7 @@ describe('MatchSeatMembershipSource campaign GM role', () => {
       boundAt: '2026-09-03T00:00:00.000Z',
     });
 
-    const row = await new MatchSeatMembershipSource(store).lookupMembership(
-      HOST_ID,
-      MATCH_ID,
-    );
+    const row = await roleOf(store, HOST_ID);
     expect(row?.role).toBe('gm');
     expect(row?.ownedForceIds).toEqual([]);
     expect(row?.participantId).toBe('spectator-1');
@@ -117,10 +105,7 @@ describe('MatchSeatMembershipSource campaign GM role', () => {
       }),
     );
 
-    const row = await new MatchSeatMembershipSource(store).lookupMembership(
-      PLAYER_ID,
-      MATCH_ID,
-    );
+    const row = await roleOf(store, PLAYER_ID);
     expect(row?.role).toBe('player');
     expect(row?.ownedForceIds).toEqual(['alpha-1']);
   });
@@ -144,10 +129,7 @@ describe('MatchSeatMembershipSource campaign GM role', () => {
       boundAt: '2026-09-03T00:00:00.000Z',
     });
 
-    const row = await new MatchSeatMembershipSource(store).lookupMembership(
-      HOST_ID,
-      MATCH_ID,
-    );
+    const row = await roleOf(store, HOST_ID);
     expect(row?.role).toBe('player');
   });
 
@@ -161,10 +143,7 @@ describe('MatchSeatMembershipSource campaign GM role', () => {
       }),
     );
 
-    const row = await new MatchSeatMembershipSource(store).lookupMembership(
-      HOST_ID,
-      MATCH_ID,
-    );
+    const row = await roleOf(store, HOST_ID);
     expect(row?.role).toBe('player');
     expect(row?.ownedForceIds).toEqual([]);
   });

@@ -46,15 +46,16 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
-import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { Money } from '@/types/campaign/Money';
-import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
-import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
 import { appendDurableAcceptContract } from '../campaignAcceptContractCommand';
 import { importCampaignBaseline } from '../campaignAuthorityMigration';
 import { executeCampaignCommand } from '../campaignCommandPipeline';
+import {
+  acceptContractIntent,
+  garrisonOffer,
+} from './campaignContractFixtures.test-helpers';
 
 const NOW = '3025-01-03T00:00:00.000Z';
 const CAMPAIGN_ID = 'campaign-source-row';
@@ -65,48 +66,10 @@ const SEEDED_VERSION = 7;
 const JOURNAL_AUTHORITY: CampaignAuthorityMode = { kind: 'journal' };
 
 /** A market offer, in the PENDING status `buildContractRecord` mints. */
-function offer(id: string, employerId = 'house-davion'): IContract {
-  return {
-    id,
-    name: `Garrison duty (${id})`,
-    status: MissionStatus.PENDING,
-    type: 'contract',
-    systemId: 'galatea',
-    scenarioIds: [],
-    createdAt: NOW,
-    updatedAt: NOW,
-    employerId,
-    targetId: 'house-liao',
-    paymentTerms: createPaymentTerms({
-      basePayment: new Money(1_250_000),
-      successPayment: new Money(500_000),
-      partialPayment: new Money(250_000),
-      failurePayment: new Money(0),
-      salvagePercent: 35,
-      transportPayment: new Money(100_000),
-      supportPayment: new Money(75_000),
-    }),
-    salvageRights: 'Integrated',
-    commandRights: 'Independent',
-    moraleLevel: AtBMoraleLevel.OVERWHELMING,
-    atbContractType: AtBContractType.GARRISON_DUTY,
-  } as IContract;
-}
-
-function acceptContract(contractId: string): ICampaignIntent {
-  return {
-    campaignId: CAMPAIGN_ID,
-    intentId: `intent-${contractId}`,
-    kind: 'AcceptContract',
-    payload: {
-      contract: {
-        contractId,
-        name: 'CALLER SUPPLIED NAME',
-        employerFactionId: 'caller-supplied-employer',
-      },
-    },
-  };
-}
+const offer = (id: string, employerId?: string): IContract =>
+  garrisonOffer(id, MissionStatus.PENDING, NOW, employerId);
+const acceptContract = (contractId: string) =>
+  acceptContractIntent(CAMPAIGN_ID, contractId);
 
 type StoredRow = { readonly version: number; readonly payload: string };
 type StoredBody = {
@@ -293,9 +256,7 @@ describe('accepted contract materializes into the source record', () => {
     // Cold reopen: the row write is durable, not in-process state.
     resetSQLiteService();
     const reopened = new Database(databasePath);
-    const cold = reopened
-      .prepare('SELECT version, payload FROM campaigns WHERE id = ?')
-      .get(CAMPAIGN_ID) as StoredRow;
+    const cold = readRow(reopened);
     reopened.close();
     expect(cold.version).toBe(SEEDED_VERSION + 1);
     expect(bodyOf(cold).missions?.[0]?.[0]).toBe(STORED_ID);
@@ -377,17 +338,15 @@ describe('accepted contract materializes into the source record', () => {
   ])(
     '(a2) lowers the regard of %s, whom the contract is against',
     async (targetId, delta) => {
-      const seed = (trackFactionStanding: boolean) =>
-        seedSourceRecord({
-          missions: [],
-          options: { trackFactionStanding, regardChangeMultiplier: 1 },
-          factionStandings: {},
-          contractMarket: {
-            offers: [{ ...offer(STORED_ID), targetId }],
-            declinedOfferIds: [],
-          },
-        });
-      seed(true);
+      seedSourceRecord({
+        missions: [],
+        options: { trackFactionStanding: true, regardChangeMultiplier: 1 },
+        factionStandings: {},
+        contractMarket: {
+          offers: [{ ...offer(STORED_ID), targetId }],
+          declinedOfferIds: [],
+        },
+      });
       const result = await run(acceptContract(STORED_ID), 'cmd-accept');
       expect(result.kind).toBe('committed');
       const standing = () =>

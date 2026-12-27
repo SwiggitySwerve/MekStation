@@ -33,10 +33,11 @@ import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import {
   Facing,
   GameEventType,
-  GamePhase,
   GameSide,
   TokenUnitType,
 } from '@/types/gameplay';
+
+import { fogEventFactory, fogMechTokenAt } from './battleMapFog.test-helpers';
 
 jest.mock('@/hooks/useReducedMotion', () => ({
   ...jest.requireActual('@/hooks/useReducedMotion'),
@@ -48,49 +49,13 @@ const GHOST_HEX: IHexCoordinate = { q: 1, r: 0 };
 
 const NOT_VISIBLE: readonly UnitFogStatus[] = ['lastKnown', 'hidden'];
 
-function mechToken(
-  unitId: string,
-  overrides: Partial<IUnitToken> = {},
-): IUnitToken {
-  return {
-    unitId,
-    name: unitId,
-    side: GameSide.Opponent,
-    position: LIVE_HEX,
-    facing: Facing.Southwest,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: unitId.toUpperCase(),
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
+const mechToken = fogMechTokenAt(LIVE_HEX);
 
 function fogged(unitId: string, fogStatus: UnitFogStatus): IUnitToken {
   return mechToken(unitId, { fogStatus, lastKnownPosition: GHOST_HEX });
 }
 
-let sequence = 0;
-function gameEvent(
-  id: string,
-  type: GameEventType,
-  payload: Record<string, unknown>,
-  actorId?: string,
-): IGameEvent {
-  sequence += 1;
-  return {
-    id,
-    gameId: 'game',
-    sequence,
-    timestamp: '2026-12-09T00:00:00.000Z',
-    type,
-    turn: 1,
-    phase: GamePhase.WeaponAttack,
-    ...(actorId ? { actorId } : {}),
-    payload,
-  } as unknown as IGameEvent;
-}
+const gameEvent = fogEventFactory();
 
 function attack(
   id: string,

@@ -1,6 +1,7 @@
 import '@/lib/p2p/localBattleHost';
-import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
+import 'fake-indexeddb/auto';
+import { makeGameUnits as makeUnits } from '@/__tests__/helpers/roster';
 
 let mockAppendMatchEvent: jest.Mock;
 let mockToast: jest.Mock;
@@ -46,7 +47,6 @@ import {
   type IGameConfig,
   type IGameEvent,
   type IGameSession,
-  type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
@@ -58,6 +58,7 @@ import {
   createGameSession,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { logger } from '@/utils/logger';
 
 const MATCH_ID = 'sess_rehydrate';
 const APPEND_MATCH_ID = 'sess_append';
@@ -89,29 +90,6 @@ function makeConfig(): IGameConfig {
     victoryConditions: ['elimination'],
     optionalRules: [],
   };
-}
-
-function makeUnits(): readonly IGameUnit[] {
-  return [
-    {
-      id: 'unit-player',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-player',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'unit-opponent',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-opponent',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
 }
 
 function makeWeapon(id: string): IWeapon {
@@ -237,23 +215,24 @@ function buildTwentyEventSession(): IGameSession {
   return session;
 }
 
+let loggerErrorSpy: jest.SpyInstance;
+
+beforeEach(() => {
+  mockAppendMatchEvent = matchLogStorage.appendEvent as jest.Mock;
+  mockToast = toast as jest.Mock;
+  mockAppendMatchEvent.mockReset();
+  mockToast.mockReset();
+  loggerErrorSpy = jest
+    .spyOn(logger, 'error')
+    .mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  loggerErrorSpy.mockRestore();
+});
+
 describe('InteractiveSession.fromMatchLog', () => {
-  let consoleErrorSpy: jest.SpyInstance;
-
-  beforeEach(() => {
-    installFreshIndexedDB();
-    mockAppendMatchEvent = matchLogStorage.appendEvent as jest.Mock;
-    mockToast = toast as jest.Mock;
-    mockAppendMatchEvent.mockReset();
-    mockToast.mockReset();
-    consoleErrorSpy = jest
-      .spyOn(console, 'error')
-      .mockImplementation(() => undefined);
-  });
-
-  afterEach(() => {
-    consoleErrorSpy.mockRestore();
-  });
+  beforeEach(installFreshIndexedDB);
 
   it('hydrates a persisted match log into an equivalent game session', async () => {
     const storage = new MatchLogStorage({
@@ -307,23 +286,11 @@ describe('InteractiveSession.fromMatchLog', () => {
 });
 
 describe('InteractiveSession match log persistence wiring', () => {
-  let consoleErrorSpy: jest.SpyInstance;
-
   beforeEach(() => {
-    mockAppendMatchEvent = matchLogStorage.appendEvent as jest.Mock;
-    mockToast = toast as jest.Mock;
-    mockAppendMatchEvent.mockReset().mockResolvedValue(undefined);
+    mockAppendMatchEvent.mockResolvedValue(undefined);
     (matchLogStorage.markMatchCompleted as jest.Mock)
       .mockReset()
       .mockResolvedValue(undefined);
-    mockToast.mockReset();
-    consoleErrorSpy = jest
-      .spyOn(console, 'error')
-      .mockImplementation(() => undefined);
-  });
-
-  afterEach(() => {
-    consoleErrorSpy.mockRestore();
   });
 
   it('marks a single-player match completed only after its terminal append settles', async () => {
@@ -374,7 +341,7 @@ describe('InteractiveSession match log persistence wiring', () => {
       GameEventType.GameEnded,
     );
     expect(interactiveSession.hasMatchLogDiverged()).toBe(true);
-    expect(consoleErrorSpy).toHaveBeenCalledWith(
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
       MATCH_LOG_DIVERGENCE_MESSAGE,
       error,
     );
@@ -438,10 +405,7 @@ describe('InteractiveSession match log persistence wiring', () => {
     );
     await storage.flushPendingWrites();
     await Promise.all(launchWrites);
-    mockAppendMatchEvent.mockImplementation(
-      (matchId: string, event: IGameEvent) =>
-        storage.appendEvent(matchId, event),
-    );
+    mockAppendMatchEvent.mockImplementation(storage.appendEvent);
 
     interactiveSession.advancePhase();
     await settlePersistence();
@@ -458,18 +422,6 @@ describe('InteractiveSession match log persistence wiring', () => {
   });
 
   it('persists five successful in-memory appends to match log storage by match id and sequence', async () => {
-    const records: { matchId: string; sequence: number }[] = [];
-    mockAppendMatchEvent.mockImplementation(
-      async (matchId: string, event: IGameEvent) => {
-        records.push({ matchId, sequence: event.sequence });
-        return {
-          matchId,
-          sequence: event.sequence,
-          event,
-          savedAt: '2026-04-30T00:00:00.000Z',
-        };
-      },
-    );
     const harness = makeAppendHarness();
 
     for (const event of makeAppendEvents()) {
@@ -478,7 +430,12 @@ describe('InteractiveSession match log persistence wiring', () => {
     await settlePersistence();
 
     expect(harness.session.events).toHaveLength(6);
-    expect(records).toEqual(
+    expect(
+      mockAppendMatchEvent.mock.calls.map(([matchId, event]) => ({
+        matchId,
+        sequence: (event as IGameEvent).sequence,
+      })),
+    ).toEqual(
       Array.from({ length: 5 }, (_, index) => ({
         matchId: APPEND_MATCH_ID,
         sequence: index + 1,
@@ -530,7 +487,7 @@ describe('InteractiveSession match log persistence wiring', () => {
     expect(harness.hasMatchLogDiverged()).toBe(true);
     expect(harness.isMatchLogHealthy()).toBe(false);
     expect(harness.session.events).toContain(event);
-    expect(consoleErrorSpy).toHaveBeenCalledWith(
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
       MATCH_LOG_DIVERGENCE_MESSAGE,
       error,
     );

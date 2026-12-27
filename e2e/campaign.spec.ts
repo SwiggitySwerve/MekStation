@@ -246,11 +246,8 @@ test.describe('Campaign Detail Page @campaign', () => {
     await listPage.clickCampaignCard(campaignId);
     await page.waitForLoadState('networkidle');
 
-    // The tabbed audit-timeline surface was replaced by the
-    // DailyBattleAuditFeed on the dashboard (CampaignDashboardPage.tsx:228),
-    // which "returns null when the ledger is empty so the dashboard layout
-    // doesn't show an empty card" (DailyBattleAuditFeed.tsx:26-33). A fresh
-    // campaign has no audit entries, so the contract here is ABSENCE.
+    // The dashboard's DailyBattleAuditFeed renders nothing while the ledger
+    // is empty, and a fresh campaign has no entries.
     await expect(page.getByTestId('campaign-dashboard')).toBeVisible();
     await expect(page.getByTestId('daily-battle-audit-feed')).toHaveCount(0);
   });
@@ -278,28 +275,5 @@ test.describe('Campaign Detail Page @campaign', () => {
   });
 });
 
-// =============================================================================
-// Campaign Mission Tree Tests — RETIRED (obsolete surface)
-//
-// These tests asserted `mission-tree` / `mission-node-*` /
-// `mission-details-panel` on the campaign detail route after a store-seeded
-// create. That route now mounts CampaignDashboard (command center cards);
-// MissionTreeView and CampaignOverviewTab have been deleted (owner ruling
-// 2026-11-07, D1). Mission launch / readiness
-// coverage lives in flow-audits + seam / playtest helpers that drive the
-// wizard + operations queue, not the retired tree panel.
-// =============================================================================
-
-// =============================================================================
-// Campaign Audit Timeline Tests — RETIRED (obsolete surface)
-//
-// These tests drove the old in-detail "audit tab" (tab-audit on
-// CampaignOverviewTab), which is no longer mounted anywhere — the
-// campaign detail route renders CampaignDashboardPage, where the
-// always-on DailyBattleAuditFeed replaces the tabbed timeline (asserted
-// in "shows the daily battle audit feed on the dashboard" above). The
-// timeline refresh/filter controls live on the standalone
-// /audit/timeline page, covered by replay-player.spec.ts's
-// "Audit Timeline Page" suite (search, category filters, advanced
-// query builder).
-// =============================================================================
+// Mission launch and readiness are covered by the flow audits and playtest
+// helpers, and the /audit/timeline page by replay-player.spec.ts.

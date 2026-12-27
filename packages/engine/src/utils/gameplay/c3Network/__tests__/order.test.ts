@@ -9,6 +9,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import { createMovementLockedEvent } from '@/utils/gameplay/gameEvents/movement';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSessionCore';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -60,23 +61,15 @@ const links = (session: IGameSession) =>
     .filter((network) => network.teamId === GameSide.Player)
     .map((network) => network.members.map((m) => m.entityId));
 
-function event(
-  session: IGameSession,
-  type: GameEventType,
-  more: Partial<IGameEvent>,
-): IGameSession {
-  const next = {
-    id: `${type}-${session.events.length}`,
-    gameId: session.id,
-    sequence: session.events.length,
-    timestamp: session.createdAt,
-    turn: 1,
-    phase: GamePhase.Movement,
-    type,
-    payload: {},
-    ...more,
-  } as IGameEvent;
-  return { ...session, events: [...session.events, next] };
+/** The unit's side has moved; the recorded state is left unfolded. */
+function moved(session: IGameSession, unitId: string): IGameSession {
+  const lock = createMovementLockedEvent(
+    session.id,
+    session.events.length,
+    session.currentState.turn,
+    unitId,
+  );
+  return { ...session, events: [...session.events, lock] };
 }
 
 /** Turn 3, on which `unitId` arrives. */
@@ -179,12 +172,9 @@ describe('the C3 choice given in the battle', () => {
   it('refuses another side, and closes once that side has moved', () => {
     const session = battle();
     expect(chooseC3Network(session, 's1', 'foe-m')).toBe(session);
-    const moved = event(session, GameEventType.MovementLocked, {
-      actorId: 'm1',
-      payload: { unitId: 'm1' },
-    });
-    expect(c3NetworkChoices(moved, 's1')).toEqual([]);
-    expect(chooseC3Network(moved, 's1', 'm1')).toBe(moved);
+    const closed = moved(session, 'm1');
+    expect(c3NetworkChoices(closed, 's1')).toEqual([]);
+    expect(chooseC3Network(closed, 's1', 'm1')).toBe(closed);
   });
 });
 
@@ -217,11 +207,8 @@ describe('the C3 links of a reinforcement', () => {
     expect(deriveState(chosen.id, chosen.events).c3Network).toEqual(
       chosen.currentState.c3Network,
     );
-    const moved = event(arrived, GameEventType.MovementLocked, {
-      actorId: 'm1',
-      turn: 3,
-    });
-    expect(chooseC3Network(moved, 's1', 'm2')).toBe(moved);
+    const closed = moved(arrived, 'm1');
+    expect(chooseC3Network(closed, 's1', 'm2')).toBe(closed);
   });
 
   it('leaves out who was left out, who may then join only the unit that came', () => {

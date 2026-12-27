@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 
@@ -11,17 +8,13 @@ import {
   CriticalSlotEntrySubkind,
   CriticalSlotRecoveryResponsibility,
 } from '../criticalSlotNoticeEffects';
-import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { readMech } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -103,14 +96,7 @@ it.each([
 ] as const)(
   'keeps recovered bays and the notice count for %s',
   (file, bays, noticeCount) => {
-    const source = parseUnit(
-      JSON.parse(
-        readFileSync(
-          join(process.cwd(), 'public/data/units/battlemechs', `${file}.json`),
-          'utf8',
-        ),
-      ),
-    );
+    const source = readMech(file);
     const state = new UnitLoaderService().mapToUnitState(source, true);
     const mounts = state.equipment.filter(
       (item) => item.equipmentId === 'bomb-bay',

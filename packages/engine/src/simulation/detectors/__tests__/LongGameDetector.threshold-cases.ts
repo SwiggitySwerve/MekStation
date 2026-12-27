@@ -69,61 +69,23 @@ export function runLongGameThresholdTests({
   // =========================================================================
 
   describe('battle-level anomaly structure', () => {
-    it('creates battle-level anomaly with turn=null', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 51),
-      ];
-
-      const anomalies = getDetector().detect(events, 50);
-
-      expect(anomalies[0].turn).toBeNull();
-    });
-
-    it('creates battle-level anomaly with unitId=null', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 51),
-      ];
-
-      const anomalies = getDetector().detect(events, 50);
-
-      expect(anomalies[0].unitId).toBeNull();
-    });
-
-    it('includes correct battleId in anomaly', () => {
+    it('creates a battle-level anomaly with its battle, message and key', () => {
       const events: IGameEvent[] = [
         createTurnEndedEvent('game-123', 1),
-        createTurnEndedEvent('game-123', 51),
+        createTurnEndedEvent('game-123', 75),
       ];
 
       const anomalies = getDetector().detect(events, 50);
 
-      expect(anomalies[0].battleId).toBe('game-123');
-    });
-
-    it('includes correct message format', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 75),
-      ];
-
-      const anomalies = getDetector().detect(events, 50);
-
+      expect(anomalies[0]).toMatchObject({
+        turn: null,
+        unitId: null,
+        battleId: 'game-123',
+        configKey: 'longGameThreshold',
+      });
       expect(anomalies[0].message).toContain('exceeded expected duration');
       expect(anomalies[0].message).toContain('turn 75');
       expect(anomalies[0].message).toContain('threshold: 50');
-    });
-
-    it('includes correct configKey', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 51),
-      ];
-
-      const anomalies = getDetector().detect(events, 50);
-
-      expect(anomalies[0].configKey).toBe('longGameThreshold');
     });
   });
 

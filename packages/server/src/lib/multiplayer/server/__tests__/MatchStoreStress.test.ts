@@ -89,10 +89,6 @@ describe('M2 — Durable store stress + rate-limit budget', () => {
     const elapsedMs = performance.now() - start;
     const perAppendMs = elapsedMs / APPEND_COUNT;
 
-    // Generous ceiling — an embedded SQLite append is sub-millisecond
-    // class; 5ms/append catches a pathological regression (e.g. a
-    // missing transaction batching, a full-table scan) without being
-    // flaky on a slow CI runner.
     if (assertAppendBudget) expect(perAppendMs).toBeLessThan(APPEND_BUDGET_MS);
 
     // The full log round-trips intact and in order.

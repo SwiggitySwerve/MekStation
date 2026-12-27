@@ -46,9 +46,6 @@ const UNIT = {
   chassis: 'Atlas',
   variant: 'AS7-D',
   tonnage: 100,
-  techBase: 'Inner Sphere',
-  era: '3025',
-  unitType: 'BattleMech',
 };
 
 function candidateForBattle(unitId = 'enemy-atlas'): ISalvageCandidate {
@@ -245,6 +242,17 @@ async function seed(coop = false): Promise<ICampaign> {
   return campaign;
 }
 
+/** Drops the in-memory and local campaign stores, then loads the saved one. */
+async function coldReload(campaignId: string): Promise<void> {
+  window.localStorage.clear();
+  resetCampaignStore();
+  useCampaignRosterStore.getState().reset();
+  useCampaignPersistenceStore.getState().reset();
+  expect(
+    await useCampaignPersistenceStore.getState().loadCampaign(campaignId),
+  ).toBe(true);
+}
+
 it('accepts into a nonempty roster, saves through the live PUT route, and reloads recovered damage', async () => {
   const campaign = await seed();
   expect(useCampaignRosterStore.getState().units).toHaveLength(1);
@@ -255,7 +263,6 @@ it('accepts into a nonempty roster, saves through the live PUT route, and reload
       `accept -> saveCampaign -> PUT: ${JSON.stringify(lastAnswer)}`,
     );
   expect(statuses.at(-1)).toBe(200);
-  expect(saved.status).toBe('saved');
   const projected = await replayed(campaign.id);
   expect(projected.rosterUnits['enemy-atlas']).toMatchObject({
     unitRef: REF,
@@ -263,13 +270,7 @@ it('accepts into a nonempty roster, saves through the live PUT route, and reload
     status: 'damaged',
   });
   expect(projected.forceUnits?.[campaign.rootForceId]).toContain('enemy-atlas');
-  window.localStorage.clear();
-  resetCampaignStore();
-  useCampaignRosterStore.getState().reset();
-  useCampaignPersistenceStore.getState().reset();
-  expect(
-    await useCampaignPersistenceStore.getState().loadCampaign(campaign.id),
-  ).toBe(true);
+  await coldReload(campaign.id);
   expect(
     useCampaignRosterStore.getState().units.map((unit) => unit.unitId),
   ).toEqual(['existing-unit', 'enemy-atlas']);
@@ -291,13 +292,7 @@ it.each([false, true])(
     expect(
       selectSalvageBay(getCampaignStore().getState().campaign)[0].status,
     ).toBe('accepted');
-    window.localStorage.clear();
-    resetCampaignStore();
-    useCampaignRosterStore.getState().reset();
-    useCampaignPersistenceStore.getState().reset();
-    expect(
-      await useCampaignPersistenceStore.getState().loadCampaign(campaign.id),
-    ).toBe(true);
+    await coldReload(campaign.id);
     const before = getCampaignStore().getState().campaign;
     const requests = statuses.length;
     expect(await setSalvageItemStatus('enemy-atlas', 'declined')).toMatchObject(
@@ -342,13 +337,7 @@ it.each([false, true])(
   async (reload) => {
     const campaign = await seed(true);
     if (reload) {
-      window.localStorage.clear();
-      resetCampaignStore();
-      useCampaignRosterStore.getState().reset();
-      useCampaignPersistenceStore.getState().reset();
-      expect(
-        await useCampaignPersistenceStore.getState().loadCampaign(campaign.id),
-      ).toBe(true);
+      await coldReload(campaign.id);
       // Persisted-store rehydration can leave the child store unattached.
       getCampaignStore().setState({ forcesStore: null });
     }

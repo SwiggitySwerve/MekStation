@@ -25,7 +25,6 @@ import {
 } from './coopMissionAnnouncement.harness';
 import {
   acceptFixtureParticipation,
-  archiveRouteFixture,
   missionRequest,
 } from './coopMissionCreate.fixture';
 import { countDurableRows, post } from './coopMissionCreate.harness';
@@ -39,7 +38,6 @@ describe('durable campaign mission announcements', () => {
   });
   afterEach(async () => {
     jest.restoreAllMocks();
-    archiveRouteFixture(fixture.root);
     await fixture.close();
   });
 
@@ -121,7 +119,6 @@ describe('durable campaign mission announcements', () => {
       expect(wire).not.toContain(fixture.host.wireToken);
       expect(wire).not.toContain(fixture.guest.wireToken);
     }
-    process.stdout.write(`P1B2 live frame ${JSON.stringify(frame)}\n`);
     expect(await fixture.census(matchId)).toEqual(ONE);
   });
 

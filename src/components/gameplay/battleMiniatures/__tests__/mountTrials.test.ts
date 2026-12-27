@@ -1,11 +1,3 @@
-/**
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
- */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
@@ -33,46 +25,28 @@ import {
   mountTrialRoster,
 } from '../mountTrialRoster';
 import { createBodyResolver, resolveBody } from '../resolveBody';
+import { stockRequest } from './mountRequest.test-support';
+import { publicFileFetch } from './serviceMocks.test-support';
 
 jest.mock('../resolveBody', () => ({
   ...jest.requireActual('../resolveBody'),
   resolveBody: jest.fn(),
 }));
 // Stock facing comes from the real unit loader on the real records.
-jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      jest
-        .requireActual<typeof import('node:fs')>('node:fs')
-        .readFileSync(
-          jest
-            .requireActual<typeof import('node:path')>('node:path')
-            .join(process.cwd(), 'public/data/equipment/official', file),
-          'utf8',
-        ),
-    ),
-}));
-jest.mock('@/services/units/CanonicalUnitService', () => {
-  const actual = jest.requireActual<
-    typeof import('@/services/units/CanonicalUnitService')
-  >('@/services/units/CanonicalUnitService');
-  // Resolved on first use: the Node service imports this module itself.
-  const node = () =>
-    jest
-      .requireActual<
-        typeof import('@/services/units/NodeCanonicalUnitService')
-      >('@/services/units/NodeCanonicalUnitService')
-      .getNodeCanonicalUnitService();
-  return {
-    ...actual,
-    getCanonicalUnitService: () => ({
-      getById: async (id: string, options: { family: 'battlemechs' }) =>
-        node().getByIdSync(id, options) ?? null,
-      hasFamily: async () => true,
-      invalidateUnit: () => undefined,
-    }),
-  };
-});
+jest.mock('@/services/equipment/EquipmentFileReader', () =>
+  jest
+    .requireActual<typeof import('./serviceMocks.test-support')>(
+      './serviceMocks.test-support',
+    )
+    .equipmentFileReaderMock(),
+);
+jest.mock('@/services/units/CanonicalUnitService', () =>
+  jest
+    .requireActual<typeof import('./serviceMocks.test-support')>(
+      './serviceMocks.test-support',
+    )
+    .canonicalUnitServiceMock(),
+);
 jest.mock('../../miniatureWorkshop/stockLoadout', () => {
   const actual = jest.requireActual<
     typeof import('../../miniatureWorkshop/stockLoadout')
@@ -121,10 +95,7 @@ const service = getNodeCanonicalUnitService();
 const options = { family: 'battlemechs' as const, strict: true };
 const signal = new AbortController().signal;
 const originalFetch = global.fetch;
-const get = jest.fn().mockImplementation(async (url: string) => {
-  const bytes = readFileSync(join('public', url.split('?')[0]));
-  return { ok: true, arrayBuffer: async () => new Uint8Array(bytes).buffer };
-});
+const get = publicFileFetch();
 const realResolver = createBodyResolver({
   load: async () => service.getIndexSync(options),
 }).resolveBody;
@@ -143,22 +114,13 @@ beforeAll(() => {
 });
 beforeEach(() => {
   mockDepicted.clear();
-  get.mockClear();
-  load.mockClear();
 });
 afterAll(() => {
   global.fetch = originalFetch;
 });
 
-function request(reference: string, appearance?: string) {
-  const stock = service.getByIdSync(reference, options)!;
-  return {
-    reference,
-    appearance,
-    tonnage: stock.tonnage,
-    weapons: adaptUnitFromData(stock, options).weapons,
-  } satisfies IBodyRequest;
-}
+const request = (reference: string, appearance?: string) =>
+  stockRequest(service, reference, appearance);
 
 /** What Automatic draws for the same request: no stored choice at all. */
 async function automatic(source: IBodyRequest) {
@@ -324,7 +286,6 @@ describe('depicted fittings', () => {
       [{ ...drawn, location: 5 }],
     ]) {
       const value = malformed as unknown as IMountTrial['depicted'];
-      expect(() => depictedFittingsShown(value, oneHatchet)).not.toThrow();
       expect(depictedFittingsShown(value, oneHatchet)).toBe(false);
     }
   });

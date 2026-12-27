@@ -70,6 +70,22 @@ function envelope(...units: IRosterUnitProjection[]) {
   );
 }
 
+/** One journal over the database; the first save is the genesis. */
+function journalSaver() {
+  const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
+    db(),
+    () => now,
+  );
+  return (record: ReturnType<typeof envelope>, baseVersion: number) =>
+    saveCampaignRecordThroughJournal(journal, {
+      purpose: baseVersion ? 'checkpoint' : 'genesis',
+      hostInstanceId: getOrCreateHostInstanceId(),
+      occurredAt: now,
+      envelope: record,
+      baseVersion,
+    });
+}
+
 beforeEach(() => {
   resetSQLiteService();
   getSQLiteService({ path: ':memory:', maxVersionHistory: 50 }).initialize();
@@ -140,18 +156,9 @@ it('freezes each built-in at enrollment and ignores client-supplied construction
   const original = server.getByIdSync(atlas.id);
   if (!original) throw new Error('Missing Atlas');
   const read = jest.spyOn(server, 'getByIdSync').mockReturnValue(original);
-  const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
-    db(),
-    () => now,
-  );
+  const save = journalSaver();
   const write = (baseVersion: number, ...units: IRosterUnitProjection[]) =>
-    saveCampaignRecordThroughJournal(journal, {
-      purpose: baseVersion ? 'checkpoint' : 'genesis',
-      hostInstanceId: getOrCreateHostInstanceId(),
-      occurredAt: now,
-      envelope: envelope(...units),
-      baseVersion,
-    });
+    save(envelope(...units), baseVersion);
   expect((await write(0, first)).kind).toBe('ok');
   read.mockReturnValue({ ...original, tonnage: 95 });
   expect((await write(1, unit('b'), first)).kind).toBe('ok');
@@ -203,26 +210,20 @@ it('gives a unit its refit design through the journal, and only with a finished 
     status: 'in-progress',
     createdAt: now,
   };
-  const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
-    db(),
-    () => now,
-  );
+  const save = journalSaver();
   const write = (
     baseVersion: number,
     entry: IRosterUnitProjection,
     status: IRefitOrder['status'],
   ) => {
     const record = envelope(entry);
-    return saveCampaignRecordThroughJournal(journal, {
-      purpose: baseVersion ? 'checkpoint' : 'genesis',
-      hostInstanceId: getOrCreateHostInstanceId(),
-      occurredAt: now,
-      envelope: {
+    return save(
+      {
         ...record,
         body: { ...record.body, refitOrders: [{ ...order, status }] },
       },
       baseVersion,
-    });
+    );
   };
   expect((await write(0, unit('a'), 'in-progress')).kind).toBe('ok');
   expect(assigned('refit:refit-a')?.unitRef).toBe(created.data.id);
@@ -325,25 +326,8 @@ it('keeps unresolved legacy entries unbound and captures a real unversioned cata
 });
 
 it('keeps the journal head, campaign and assignments together when a checkpoint fails', async () => {
-  const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
-    db(),
-    () => now,
-  );
-  const hostInstanceId = getOrCreateHostInstanceId();
-  const initial = {
-    hostInstanceId,
-    occurredAt: now,
-    envelope: envelope(unit('a')),
-    baseVersion: 0,
-  };
-  expect(
-    (
-      await saveCampaignRecordThroughJournal(journal, {
-        ...initial,
-        purpose: 'genesis',
-      })
-    ).kind,
-  ).toBe('ok');
+  const save = journalSaver();
+  expect((await save(envelope(unit('a')), 0)).kind).toBe('ok');
   const heads = () =>
     db()
       .prepare('SELECT * FROM event_journal_stream_heads WHERE stream_id = ?')
@@ -351,12 +335,7 @@ it('keeps the journal head, campaign and assignments together when a checkpoint 
   const before = heads();
   expect(before).toHaveLength(1);
   await expect(
-    saveCampaignRecordThroughJournal(journal, {
-      ...initial,
-      purpose: 'checkpoint',
-      baseVersion: 1,
-      envelope: envelope(unit('a'), unit('b'), unit('c', 'custom-missing', 9)),
-    }),
+    save(envelope(unit('a'), unit('b'), unit('c', 'custom-missing', 9)), 1),
   ).rejects.toThrow(/version 9/);
   expect(heads()).toEqual(before);
   expect(assigned('b')).toBeNull();

@@ -28,13 +28,11 @@ import {
   reconcileCoopBattle,
 } from '@/lib/campaign/coop/reconcileCoopBattle';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { TACTICAL_SEAT_LIMIT } from '@/lib/events/storeCapabilityPorts';
 import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
 import launchAuthority from '@/pages/api/campaigns/[id]/launch-authority';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import {
-  bindCampaignSessionParticipant,
-  TACTICAL_SEAT_LIMIT,
-} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
@@ -98,6 +96,11 @@ const results = async () =>
 
 const rosterPilot = (pilotId: string) =>
   record().body.rosterProjection?.pilots.find((row) => row.pilotId === pilotId);
+
+/** The same unit's result, with the unit destroyed. */
+function destroyed<T extends object>(delta: T) {
+  return { ...delta, destroyed: true, finalStatus: UnitFinalStatus.Destroyed };
+}
 
 /** The roster with one more person in the crew of the guest's unit. */
 function withCrewMember(
@@ -190,13 +193,7 @@ function destroying(isHit: (unitId: string) => boolean): void {
       outcome && {
         ...outcome,
         unitDeltas: outcome.unitDeltas.map((delta) =>
-          isHit(delta.unitId)
-            ? {
-                ...delta,
-                destroyed: true,
-                finalStatus: UnitFinalStatus.Destroyed,
-              }
-            : delta,
+          isHit(delta.unitId) ? destroyed(delta) : delta,
         ),
       }
     );
@@ -634,13 +631,7 @@ describe('the game master corrects a counted battle', () => {
             winner: GameSide.Player,
           },
           unitDeltas: fought.unitDeltas.map((delta) =>
-            delta === wreck
-              ? {
-                  ...delta,
-                  destroyed: true,
-                  finalStatus: UnitFinalStatus.Destroyed,
-                }
-              : delta,
+            delta === wreck ? destroyed(delta) : delta,
           ),
         };
       });

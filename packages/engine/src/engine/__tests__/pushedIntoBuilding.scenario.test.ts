@@ -21,12 +21,10 @@ import {
 } from '@/utils/gameplay/terrainEncoding';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
-
-const of = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events.filter((event) => event.type === type).map((e) => e.payload as T);
 
 interface IPushed {
   readonly battle: ICatalogBattle;
@@ -43,10 +41,7 @@ function pushed(
   const { session } = battle;
   const grid = session.getGrid();
   const { q, r } = session.getSession().currentState.units.target.position;
-  const hexes = grid.hexes as Map<
-    string,
-    { terrain: string; elevation: number }
-  >;
+  const { hexes } = grid;
   const behind = coordToKey({ q, r: r - 1 });
   hexes.set(behind, {
     ...hexes.get(behind)!,
@@ -159,12 +154,11 @@ describe('a unit pushed into a building', () => {
 function jumped(
   cf: number,
   level = 2,
-  source?: string,
   rolls = dice(6),
   ground: readonly ITerrainFeature[] = [],
 ): IPushed {
   const battle = catalogBattle(
-    source ?? 'battlemechs/1-age-of-war/standard/Griffin GRF-1N',
+    'battlemechs/1-age-of-war/standard/Griffin GRF-1N',
     6,
   );
   const { session } = battle;
@@ -222,7 +216,7 @@ describe('a jump onto a roof', () => {
       const pair = [Math.ceil(total / 2), Math.floor(total / 2)];
       const mud = [{ type: TerrainType.Mud, level: 1 }];
       const rolls = Array<number[]>(30).fill(pair).flat();
-      const { events } = jumped(54, 2, undefined, rolls, mud);
+      const { events } = jumped(54, 2, rolls, mud);
       expect(of(events, GameEventType.PilotHit)).toHaveLength(hurt);
     },
   );

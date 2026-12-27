@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
 import type { ISeatHardpoint } from '../../miniatureHierarchy/hardpoints';
@@ -96,10 +95,7 @@ describe.each(LEVELS)('paired torso inserts on %s', (level) => {
       const h = seatHardware(s, styles, level, SIZING);
       return surfaceDigest([...h.supports, ...h.weapons.flat()]);
     };
-    function unchanged(
-      s: ISeatHardpoint,
-      styles: readonly ModuleStyle[] = pair,
-    ) {
+    function unchanged(s: ISeatHardpoint, styles: readonly ModuleStyle[]) {
       expect(digest(s, styles)).toBe(
         digest({ ...s, customOnly: false }, styles),
       );

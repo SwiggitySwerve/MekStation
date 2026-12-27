@@ -110,18 +110,6 @@ describe('ConventionalFighterUnitHandler', () => {
   });
 
   // ============================================================================
-  // Instance Tests
-  // ============================================================================
-
-  describe('new ConventionalFighterUnitHandler', () => {
-    it('should have correct properties on created instance', () => {
-      const newHandler = new ConventionalFighterUnitHandler();
-      expect(newHandler.unitType).toBe(UnitType.CONVENTIONAL_FIGHTER);
-      expect(newHandler.displayName).toBe('Conventional Fighter');
-    });
-  });
-
-  // ============================================================================
   // Edge Cases and Integration Tests
   // ============================================================================
 

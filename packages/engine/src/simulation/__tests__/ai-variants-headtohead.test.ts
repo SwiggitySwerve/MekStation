@@ -50,18 +50,6 @@ function runnerForVariant(
 
 describe('AI behavior variant head-to-head', () => {
   describe('BEHAVIOR_VARIANTS registry', () => {
-    it('contains all four named variants', () => {
-      const names: AIVariantName[] = [
-        'default',
-        'aggressive',
-        'defensive',
-        'skirmisher',
-      ];
-      for (const name of names) {
-        expect(BEHAVIOR_VARIANTS[name]).toBeDefined();
-      }
-    });
-
     it('default preset is byte-identical to DEFAULT_BEHAVIOR', () => {
       // Per spec: "Default preset preserves existing behavior."
       const def = BEHAVIOR_VARIANTS['default'];
@@ -94,12 +82,6 @@ describe('AI behavior variant head-to-head', () => {
   });
 
   describe('aggressive vs defensive — structural divergence', () => {
-    // Note: live-simulation behavioral divergence (different damage totals /
-    // winners) is validated at scale in Phase 6 task 6.9 (200-run H2H swarm).
-    // Here we assert the structural preconditions that guarantee divergence
-    // will occur when unit counts / heat budgets are large enough to exercise
-    // the heat-management code paths.
-
     it('aggressive and defensive have different safeHeatThreshold values', () => {
       // Aggressive fires more heat-intensive weapons; defensive sheds heat
       // before units reach the same temperature.
@@ -108,20 +90,17 @@ describe('AI behavior variant head-to-head', () => {
       );
     });
 
-    it('aggressive runs to the turn limit without error (smoke test)', () => {
-      const result = runnerForVariant(BASE_CONFIG.seed, 'aggressive').run(
-        BASE_CONFIG,
-      );
-      // The run completes with a non-negative turn count.
-      expect(result.turns).toBeGreaterThan(0);
-    });
-
-    it('defensive runs to the turn limit without error (smoke test)', () => {
-      const result = runnerForVariant(BASE_CONFIG.seed, 'defensive').run(
-        BASE_CONFIG,
-      );
-      expect(result.turns).toBeGreaterThan(0);
-    });
+    it.each<AIVariantName>(['aggressive', 'defensive'])(
+      '%s plays to the turn limit or a winner (smoke test)',
+      (variant) => {
+        const result = runnerForVariant(BASE_CONFIG.seed, variant).run(
+          BASE_CONFIG,
+        );
+        expect(
+          result.turns === BASE_CONFIG.turnLimit || result.winner !== null,
+        ).toBe(true);
+      },
+    );
   });
 
   describe('default variant is reproducible (regression guard)', () => {

@@ -5,10 +5,7 @@
  */
 import { act, cleanup, render, screen } from '@testing-library/react';
 
-import type {
-  ICampaignSyncWebSocket,
-  IConnectStoredCampaignSyncOptions,
-} from '@/lib/campaign/coop/campaignSyncTransport';
+import type { IConnectStoredCampaignSyncOptions } from '@/lib/campaign/coop/campaignSyncTransport';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import {
@@ -32,12 +29,18 @@ import {
 } from '@/types/campaign/CoopSession';
 
 import { CampaignCoopRouteSurfaceConnected } from '../CampaignCoopRouteSurfaceConnected';
+import {
+  mockCampaignSocket,
+  type IMockCampaignSocket,
+} from './coopSurfaceSocket.test-helpers';
 
-interface IFakeSocket extends ICampaignSyncWebSocket {
-  inject(message: unknown): void;
+const mockSockets: IMockCampaignSocket[] = [];
+
+function mockSocket(): IMockCampaignSocket {
+  const socket = mockCampaignSocket();
+  mockSockets.push(socket);
+  return socket;
 }
-
-const mockSockets: IFakeSocket[] = [];
 
 jest.mock('../SharedBattleRulesPanelConnected', () => ({
   SharedBattleRulesPanelConnected: (props: {
@@ -62,22 +65,7 @@ jest.mock('@/lib/campaign/coop/campaignSyncTransport', () => {
         actual.connectStoredCampaignSyncTransport({
           ...options,
           socketFactory: () => {
-            const socket: IFakeSocket = {
-              readyState: 1,
-              onopen: null,
-              onmessage: null,
-              onerror: null,
-              onclose: null,
-              send: () => undefined,
-              close() {
-                socket.readyState = 3;
-                socket.onclose?.({});
-              },
-              inject(message: unknown) {
-                socket.onmessage?.({ data: JSON.stringify(message) });
-              },
-            };
-            mockSockets.push(socket);
+            const socket = mockSocket();
             Promise.resolve().then(() => socket.onopen?.({}));
             return socket;
           },

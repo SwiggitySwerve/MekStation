@@ -4,10 +4,6 @@ import {
   offeredMovementType,
   offeredMoves,
 } from '@/lib/multiplayer/hostedMovementModes';
-/**
- * The single owner of the hosted move order's offered modes and the
- * planner's Jump-to-Walk fallback.
- */
 import { MovementType, type IMovementCapability } from '@/types/gameplay';
 import { TACOPS_SPRINT } from '@/utils/gameplay/movement/movementRuleIds';
 

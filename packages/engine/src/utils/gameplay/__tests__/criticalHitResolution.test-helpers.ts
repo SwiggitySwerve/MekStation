@@ -1,18 +1,10 @@
-/**
- * Critical Hit Resolution Tests
- * Comprehensive tests for all component types and critical hit mechanics.
- */
-
 import type { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
+  buildCriticalSlotManifest,
   buildDefaultCriticalSlotManifest,
   type CriticalSlotManifest,
 } from '../criticalHitResolution';
-
-// =============================================================================
-// Test Helpers
-// =============================================================================
 
 export const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState = {
   engineHits: 0,
@@ -25,6 +17,26 @@ export const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState = {
   heatSinksDestroyed: 0,
   jumpJetsDestroyed: 0,
 };
+
+/** A fresh right torso holding one AC/20 ammo slot and one heat sink. */
+export function ammoAndHeatSinkTorso() {
+  return buildCriticalSlotManifest({
+    right_torso: [
+      {
+        slotIndex: 0,
+        componentType: 'ammo',
+        componentName: 'AC/20 Ammo',
+        destroyed: false,
+      },
+      {
+        slotIndex: 1,
+        componentType: 'heat_sink',
+        componentName: 'Heat Sink',
+        destroyed: false,
+      },
+    ],
+  });
+}
 
 export function makeDiceRoller(values: number[]) {
   let idx = 0;
@@ -76,14 +88,8 @@ export function makeManifestWithWeapons(): CriticalSlotManifest {
   };
 }
 
-// =============================================================================
-// rollCriticalHits
-// =============================================================================
-
-export { ArmorTypeEnum } from '@/types/construction/ArmorType';
 export { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 export { CriticalEffectType } from '@/types/gameplay';
-export type { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
 export {
   rollCriticalHits,
   selectCriticalSlot,
@@ -94,7 +100,4 @@ export {
   checkTACTrigger,
   processTAC,
 } from '../criticalHitResolution';
-export type {
-  ICriticalSlotEntry,
-  CriticalSlotManifest,
-} from '../criticalHitResolution';
+export type { ICriticalSlotEntry } from '../criticalHitResolution';

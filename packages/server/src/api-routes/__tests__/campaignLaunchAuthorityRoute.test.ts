@@ -8,20 +8,12 @@
  * recovery action.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 
-import type {
-  EventHistoryBranchStatus,
-  IEventHistoryBranch,
-} from '@/lib/events/journal/EventHistoryBranchContract';
-import type { ICampaignProgressionReaders } from '@/lib/multiplayer/server/CampaignProgressionGate';
-import type { ICoordinatedCorrectionSaga } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import handler from '@/api-routes/campaignLaunchAuthorityRoute';
@@ -41,6 +33,11 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import {
+  branchRecord,
+  readers,
+  sagaRecord,
+} from '@/lib/multiplayer/server/__tests__/campaignProgression.test-helpers';
 import {
   acceptFixtureParticipation,
   missionRequest,
@@ -63,6 +60,9 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 
+import { disjointCampaign } from '../../__tests__/api/campaigns/campaignRouteFixture';
+import { mockReqRes } from '../../__tests__/api/nextApiMocks';
+
 jest.mock('@/lib/campaign/encounter/campaignOwnedForceMaterialization', () => {
   const actual = jest.requireActual<
     typeof import('@/lib/campaign/encounter/campaignOwnedForceMaterialization')
@@ -79,40 +79,18 @@ const MISSION_ID = 'mission-1';
 const PLAYER_1 = 'player-1';
 const PLAYER_2 = 'player-2';
 
-interface IResult {
-  statusCode: number;
-  body: unknown;
-}
-
-function post(
-  id: unknown,
-  body: unknown,
-  method = 'POST',
-): { req: NextApiRequest; res: NextApiResponse; result: IResult } {
-  const result: IResult = { statusCode: 0, body: undefined };
-  const req = {
-    method,
-    headers: {},
-    query: { id },
-    body,
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
+function post(id: string, body: unknown, method = 'POST') {
+  const { req, res, result } = mockReqRes({ method, query: { id }, body });
+  // Without the headers: the evidence files hold the status and body only.
+  const answer = {
+    get statusCode() {
+      return result.statusCode;
     },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
+    get body() {
+      return result.body;
     },
-    setHeader() {
-      return this;
-    },
-    end() {
-      return this;
-    },
-  } as unknown as NextApiResponse;
-  return { req, res, result };
+  };
+  return { req, res, result: answer };
 }
 
 interface IWorld {
@@ -124,18 +102,8 @@ interface IWorld {
 }
 
 /** Campaign + genesis + backfilled branch + one claimed force per slot. */
-async function buildWorld(options: { claim: boolean } = { claim: true }) {
-  const base = buildPopulatedCampaign();
-  const forces = Array.from(base.forces.values());
-  const campaign: ICampaign = {
-    ...base,
-    forces: new Map(
-      forces.map((force, index) => [
-        force.id,
-        { ...force, unitIds: [`unit-${index}`] },
-      ]),
-    ),
-  };
+async function buildWorld() {
+  const campaign = disjointCampaign();
   const unitIds = Array.from(campaign.forces.values()).flatMap(
     (force) => force.unitIds,
   );
@@ -174,18 +142,16 @@ async function buildWorld(options: { claim: boolean } = { claim: true }) {
   const forceIds = Array.from(campaign.forces.keys()).sort((a, b) =>
     a.localeCompare(b),
   );
-  if (options.claim) {
-    forceIds.slice(0, 2).forEach((forceId, index) => {
-      claimCampaignSessionForce({
-        campaignId: campaign.id,
-        sessionId: SESSION_ID,
-        missionId: CAMPAIGN_CREATION_MISSION_ID,
-        forceId,
-        participantId: playerSlotPlaceholderId(index === 0 ? 1 : 2),
-        claimedAt: NOW,
-      });
+  forceIds.slice(0, 2).forEach((forceId, index) => {
+    claimCampaignSessionForce({
+      campaignId: campaign.id,
+      sessionId: SESSION_ID,
+      missionId: CAMPAIGN_CREATION_MISSION_ID,
+      forceId,
+      participantId: playerSlotPlaceholderId(index === 0 ? 1 : 2),
+      claimedAt: NOW,
     });
-  }
+  });
 
   const world: IWorld = {
     campaign,
@@ -215,20 +181,15 @@ function bodyFor(world: IWorld, overrides: Record<string, unknown> = {}) {
  * invisible to the gate and would make the behind row vacuously green.
  */
 function bindPlayers(campaignId: string): void {
-  bindCampaignSessionParticipant({
-    campaignId,
-    sessionId: SESSION_ID,
-    participantId: PLAYER_1,
-    seat: 'player',
-    boundAt: NOW,
-  });
-  bindCampaignSessionParticipant({
-    campaignId,
-    sessionId: SESSION_ID,
-    participantId: PLAYER_2,
-    seat: 'player',
-    boundAt: NOW,
-  });
+  for (const participantId of [PLAYER_1, PLAYER_2]) {
+    bindCampaignSessionParticipant({
+      campaignId,
+      sessionId: SESSION_ID,
+      participantId,
+      seat: 'player',
+      boundAt: NOW,
+    });
+  }
 }
 
 /**
@@ -255,72 +216,6 @@ function seedCursor(
       ackedSequence,
       NOW,
     );
-}
-
-/**
- * CampaignSyncSession.test.ts branch fixture, copied so this suite
- * can inject the same candidate head without opening a host.
- */
-function branchRecord(
-  campaignId: string,
-  branchId: string,
-  status: EventHistoryBranchStatus,
-): IEventHistoryBranch {
-  const isRoot = branchId === 'root';
-  return {
-    streamType: 'campaign',
-    streamId: campaignId,
-    branchId,
-    parentBranchId: isRoot ? null : 'root',
-    ancestorDepth: isRoot ? 0 : 1,
-    baseRevision: isRoot ? 0 : 1,
-    baseEventId: isRoot ? null : 'evt-1',
-    baseDigest: 'digest',
-    status,
-    createdBy: 'gm',
-    reason: 'test',
-    createdAt: '2026-01-01T00:00:00.000Z',
-  };
-}
-
-/**
- * CampaignSyncSession.test.ts saga fixture at the named state.
- * WHY: the route must refuse correction-pending with the same key.
- */
-function sagaRecord(
-  state: ICoordinatedCorrectionSaga['state'],
-): ICoordinatedCorrectionSaga {
-  return {
-    matchId: 'match-1',
-    outcomeId: 'outcome-1',
-    outcomeVersion: 2,
-    targetRevision: 4,
-    state,
-    blockedReason: null,
-    sourceRecordedAt: '2026-01-01T00:00:00.000Z',
-    manifestSealedAt: '2026-01-01T00:00:01.000Z',
-    targetRecordedAt:
-      state === 'target-pending' || state === 'completed'
-        ? '2026-01-01T00:00:02.000Z'
-        : null,
-    updatedAt: '2026-01-01T00:00:03.000Z',
-    candidateBranchId: 'candidate-1',
-  };
-}
-
-/**
- * In-memory progression readers, same shape as CampaignSyncSession.
- */
-function readers(
-  overrides: Partial<ICampaignProgressionReaders>,
-): ICampaignProgressionReaders {
-  return {
-    readEffectiveHead: () => null,
-    readBranch: () => null,
-    readSagaForCampaign: () => null,
-    readManifestVerdict: () => null,
-    ...overrides,
-  };
 }
 
 describe('POST /api/campaigns/:id/launch-authority', () => {
@@ -732,7 +627,7 @@ describe('POST /api/campaigns/:id/launch-authority', () => {
       await handler(request.req, request.res);
 
       const after = durablePreflightCensus();
-      captureClassifierEvidence(`legacy-${override}`, {
+      captureEvidence(`classifier-legacy-${override}`, {
         before,
         after,
         result: request.result,
@@ -896,12 +791,13 @@ function durablePreflightCensus() {
   };
 }
 
-function captureClassifierEvidence(name: string, value: unknown) {
+/** Writes `value` to `<stem>.json` when P2A_EVIDENCE_DIR is set. */
+function captureEvidence(stem: string, value: unknown) {
   const dir = process.env.P2A_EVIDENCE_DIR;
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
   writeFileSync(
-    path.join(dir, `classifier-${name}.json`),
+    path.join(dir, `${stem}.json`),
     JSON.stringify(value, null, 2),
     { flag: 'wx' },
   );
@@ -1039,11 +935,14 @@ describe('launch preflight with real signed campaign claims (P2A)', () => {
           ...durablePreflightCensus(),
           multiplayer: world.census(),
         };
-        captureClassifierEvidence(`${host}-${revoked}-${missionPlaceholders}`, {
-          before,
-          after,
-          result,
-        });
+        captureEvidence(
+          `classifier-${host}-${revoked}-${missionPlaceholders}`,
+          {
+            before,
+            after,
+            result,
+          },
+        );
         expect(after).toEqual(before);
         expect(result.statusCode).toBe(409);
         expect(result.body).toMatchObject({
@@ -1086,15 +985,11 @@ describe('launch preflight with real signed campaign claims (P2A)', () => {
 
         const after = world.census();
         expect(after).toEqual(before);
-        const evidenceDir = process.env.P2A_EVIDENCE_DIR;
-        if (evidenceDir) {
-          mkdirSync(evidenceDir, { recursive: true });
-          writeFileSync(
-            path.join(evidenceDir, `${hostChoice}-${placeholders}.json`),
-            JSON.stringify({ result, before, after }, null, 2),
-            { flag: 'wx' },
-          );
-        }
+        captureEvidence(`${hostChoice}-${placeholders}`, {
+          result,
+          before,
+          after,
+        });
         expect(result.statusCode).toBe(200);
         const body = signedResponse.parse(result.body);
         expect(body.head).toEqual(world.mission.expectedHead);
@@ -1382,9 +1277,3 @@ describe('launch preflight with real signed campaign claims (P2A)', () => {
     }
   });
 });
-
-/**
- * P2CG1E: with the receipt port installed, a session-bearing preflight is
- * keyed on accepted P2CA application receipts through this graph's own
- * P2CB view, prepared outside SQL and revalidated in the read transaction.
- */

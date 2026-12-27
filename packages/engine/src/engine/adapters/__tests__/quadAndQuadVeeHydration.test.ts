@@ -13,8 +13,6 @@
  * - `megamek/src/megamek/common/units/ProtoMek.java:43`, `BattleArmor.java:90`
  */
 import { describe, expect, it } from '@jest/globals';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
@@ -27,7 +25,6 @@ import {
   MovementType,
   type IGameUnit,
   type IMovementDeclaredPayload,
-  type IMovementInvalidPayload,
 } from '@/types/gameplay';
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
@@ -49,20 +46,13 @@ import {
   isTripodUnitData,
   mekChassisIdentityFromUnitData,
 } from '../CompendiumAdapter.unitIdentity';
+import { catalogUnit as loadCatalogJson } from './catalogTurnUnit.test-support';
 
 function requiredMovementCapability(session: InteractiveSession) {
   const capability = session.getMovementCapability('p0');
   if (!capability)
     throw new Error('The adapted unit p0 has no movement capability');
   return capability;
-}
-
-const UNITS_ROOT = path.resolve(process.cwd(), 'public/data/units');
-
-function loadCatalogJson(relativePath: string): IFullUnit {
-  return JSON.parse(
-    readFileSync(path.join(UNITS_ROOT, relativePath), 'utf8'),
-  ) as IFullUnit;
 }
 
 const GOLIATH_PATH = 'battlemechs/2-star-league/standard/Goliath GOL-1H.json';
@@ -79,8 +69,6 @@ function createInteractiveSessionForUnit(
   playerUnitData: IFullUnit,
   options: {
     readonly abilities?: readonly string[];
-    readonly destroyedLocations?: readonly string[];
-    readonly playerUnitOverrides?: Partial<IGameUnit>;
   } = {},
 ): InteractiveSession {
   const player = {
@@ -109,7 +97,6 @@ function createInteractiveSessionForUnit(
       gunnery: 4,
       piloting: 5,
       ...(options.abilities ? { abilities: [...options.abilities] } : {}),
-      ...options.playerUnitOverrides,
     },
     {
       id: 'o1',
@@ -150,7 +137,6 @@ function createInteractiveSessionForUnit(
 function commitForwardRightLateralWalk(session: InteractiveSession): {
   readonly accepted: boolean;
   readonly mpUsed?: number;
-  readonly details?: string;
 } {
   const unit = session.getState().units.p0;
   const rightForwardDir = ((unit.facing + 1) % 6) as Facing;
@@ -169,44 +155,18 @@ function commitForwardRightLateralWalk(session: InteractiveSession): {
       mpUsed: payload.mpUsed,
     };
   }
-  const invalid = added.find((e) => e.type === GameEventType.MovementInvalid);
-  return {
-    accepted: false,
-    details:
-      (invalid?.payload as IMovementInvalidPayload | undefined)?.details ??
-      'no event',
-  };
+  return { accepted: false };
 }
 
 describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', () => {
   it('resolves definitive BattleMech chassis identity through one typed owner without misclassifying non-Meks', () => {
-    const goliath = loadCatalogJson(GOLIATH_PATH) as unknown as Record<
-      string,
-      unknown
-    >;
-    const arion = loadCatalogJson(ARION_PATH) as unknown as Record<
-      string,
-      unknown
-    >;
-    const atlas = loadCatalogJson(ATLAS_PATH) as unknown as Record<
-      string,
-      unknown
-    >;
-    const ares = loadCatalogJson(ARES_PATH) as unknown as Record<
-      string,
-      unknown
-    >;
-    const carrier = loadCatalogJson(AC2_CARRIER_PATH) as unknown as Record<
-      string,
-      unknown
-    >;
-    const buraq = loadCatalogJson(BURAQ_QUAD_BA_PATH) as unknown as Record<
-      string,
-      unknown
-    >;
-    const basiliskQuad = loadCatalogJson(
-      BASILISK_QUAD_PROTO_PATH,
-    ) as unknown as Record<string, unknown>;
+    const goliath = loadCatalogJson(GOLIATH_PATH);
+    const arion = loadCatalogJson(ARION_PATH);
+    const atlas = loadCatalogJson(ATLAS_PATH);
+    const ares = loadCatalogJson(ARES_PATH);
+    const carrier = loadCatalogJson(AC2_CARRIER_PATH);
+    const buraq = loadCatalogJson(BURAQ_QUAD_BA_PATH);
+    const basiliskQuad = loadCatalogJson(BASILISK_QUAD_PROTO_PATH);
 
     expect(mekChassisIdentityFromUnitData(goliath)).toBe('quad');
     expect(isQuadVeeUnitData(goliath)).toBe(false);
@@ -245,18 +205,17 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     expect(capability.unitHeight).toBe(1);
     expect(capability.unitHeightProfile).toBeUndefined();
 
+    const unseeded: IGameUnit = {
+      id: adapted.id,
+      name: 'Goliath',
+      side: GameSide.Player,
+      unitRef: goliath.id,
+      pilotRef: 'pilot-1',
+      gunnery: 4,
+      piloting: 5,
+    };
     const [seeded] = gameUnitsWithAdaptedCombatSeeds(
-      [
-        {
-          id: adapted.id,
-          name: 'Goliath',
-          side: GameSide.Player,
-          unitRef: goliath.id,
-          pilotRef: 'pilot-1',
-          gunnery: 4,
-          piloting: 5,
-        },
-      ],
+      [{ ...unseeded }],
       [adapted],
       [],
     );
@@ -265,18 +224,7 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
 
     // Producer-supplied explicit isQuad: false is preserved over adapted default.
     const [explicitFalse] = gameUnitsWithAdaptedCombatSeeds(
-      [
-        {
-          id: adapted.id,
-          name: 'Goliath Override',
-          side: GameSide.Player,
-          unitRef: goliath.id,
-          pilotRef: 'pilot-1',
-          gunnery: 4,
-          piloting: 5,
-          isQuad: false,
-        },
-      ],
+      [{ ...unseeded, name: 'Goliath Override', isQuad: false }],
       [adapted],
       [],
     );
@@ -567,17 +515,13 @@ describe('CompendiumAdapter & InteractiveSession.setup Quad/QuadVee hydration', 
     // Non-Mek 2 & 3: Quad BattleArmor (chassisType: "QUAD") and Quad ProtoMech (isQuad: true)
     // Must NEVER receive QuadMek stand-up profile or unitHeightProfile.
     const buraq = loadCatalogJson(BURAQ_QUAD_BA_PATH);
-    const buraqMovement = calculateMovement(
-      buraq as unknown as Record<string, unknown>,
-    );
+    const buraqMovement = calculateMovement(buraq);
     expect(buraqMovement.standUpCapability).toBeUndefined();
     expect(buraqMovement.unitHeightProfile).toBeUndefined();
     expect(buraqMovement.turnsAreFree).toBe(true);
 
     const basiliskQuad = loadCatalogJson(BASILISK_QUAD_PROTO_PATH);
-    const basiliskMovement = calculateMovement(
-      basiliskQuad as unknown as Record<string, unknown>,
-    );
+    const basiliskMovement = calculateMovement(basiliskQuad);
     expect(basiliskMovement.standUpCapability).toBeUndefined();
     expect(basiliskMovement.unitHeightProfile).toBeUndefined();
 

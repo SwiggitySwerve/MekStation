@@ -112,6 +112,26 @@ interface IScene {
   readonly boardEdge?: boolean;
 }
 
+function walkOneHex(
+  session: IGameSession,
+  id: string,
+  to: IHex['coord'],
+): IGameSession {
+  const from = session.currentState.units[id]!.position;
+  return declareMovement(
+    session,
+    id,
+    from,
+    to,
+    Facing.North,
+    MovementType.Walk,
+    1,
+    0,
+    [from, to],
+    { hexesMoved: 1 },
+  );
+}
+
 /** Run four hexes down a paved road, turn one hexside, run one more. */
 function drive({
   motionType = GroundMotionType.TRACKED,
@@ -178,19 +198,7 @@ function drive({
   const grid: IHexGrid = { config: { radius: 14 }, hexes };
   if (other) {
     // The other vehicle has moved already, so it cannot get out of the way.
-    const from = session.currentState.units.v2!.position;
-    session = declareMovement(
-      session,
-      'v2',
-      from,
-      past,
-      Facing.North,
-      MovementType.Walk,
-      1,
-      0,
-      [from, past],
-      { hexesMoved: 1 },
-    );
+    session = walkOneHex(session, 'v2', past);
   }
   if (pushedThere) {
     session = appendEvent(
@@ -217,19 +225,7 @@ function drive({
     );
   }
   if (third) {
-    const from = session.currentState.units.v3!.position;
-    session = declareMovement(
-      session,
-      'v3',
-      from,
-      far,
-      Facing.North,
-      MovementType.Walk,
-      1,
-      0,
-      [from, far],
-      { hexesMoved: 1 },
-    );
+    session = walkOneHex(session, 'v3', far);
   }
   const path = [...straight.slice(0, 5), destination];
   session = declareMovement(
@@ -263,7 +259,6 @@ function drive({
     past,
     far,
     destination,
-    turned,
   };
 }
 
@@ -294,6 +289,14 @@ function expectReplay(session: IGameSession, ids: readonly string[]) {
     );
   }
 }
+
+const crashVtol = () =>
+  drive({
+    motionType: GroundMotionType.VTOL,
+    altitude: 1,
+    dice: [1, 1],
+    rise: 3,
+  });
 
 describe('a vehicle that fails its skid or sideslip roll', () => {
   it('slips a hovercraft one hex on, without motive damage or a skid', () => {
@@ -424,12 +427,7 @@ describe('a vehicle that fails its skid or sideslip roll', () => {
   });
 
   it('crashes a VTOL that sideslips into a rise', () => {
-    const { session, past } = drive({
-      motionType: GroundMotionType.VTOL,
-      altitude: 1,
-      dice: [1, 1],
-      rise: 3,
-    });
+    const { session, past } = crashVtol();
     const unit = session.currentState.units.v1!;
 
     expect(unit.position).toEqual(past);
@@ -455,11 +453,11 @@ describe('a vehicle that fails its skid or sideslip roll', () => {
 describe('a sideslip that leaves MP', () => {
   const hover = () =>
     drive({ motionType: GroundMotionType.HOVER, dice: [2, 2] });
+  const capability = { walkMP: 8, runMP: 12, jumpMP: 0 };
 
   it('leaves the vehicle free to move on, and a skid does not', () => {
     const { session } = hover();
     const unit = session.currentState.units.v1!;
-    const capability = { walkMP: 8, runMP: 12, jumpMP: 0 };
 
     expect(unit.movingOnAfterFall).toEqual({
       mpSpent: expect.any(Number),
@@ -476,7 +474,6 @@ describe('a sideslip that leaves MP', () => {
 
   it('has the computer end the move where the sideslip left it', () => {
     const { session, grid } = hover();
-    const capability = { walkMP: 8, runMP: 12, jumpMP: 0 };
 
     const after = executeAuthoritativeAIMovement({
       session,
@@ -498,13 +495,7 @@ describe('a sideslip that leaves MP', () => {
   it('ends the move of a wreck, a grounded flyer or a spent unit', () => {
     const unit = hover().session.currentState.units.v1!;
     const spent = unit.movingOnAfterFall!.mpSpent;
-    const capability = { walkMP: 8, runMP: 12, jumpMP: 0 };
-    const crashed = drive({
-      motionType: GroundMotionType.VTOL,
-      altitude: 1,
-      dice: [1, 1],
-      rise: 3,
-    }).session.currentState.units.v1!;
+    const crashed = crashVtol().session.currentState.units.v1!;
 
     expect(mayMoveOnAfterFall({ ...unit, destroyed: true }, capability)).toBe(
       false,

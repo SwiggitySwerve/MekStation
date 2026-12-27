@@ -1,23 +1,10 @@
+import { smallLaser as laser } from '@/components/customizer/__tests__/smallLaser.test-fixture';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { GyroType } from '@/types/construction/GyroType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
-import { TechBase, RulesLevel } from '@/types/enums';
-import { EquipmentCategory } from '@/types/equipment';
-
-const laser = {
-  id: 'small-laser',
-  name: 'Small Laser',
-  category: EquipmentCategory.ENERGY_WEAPON,
-  techBase: TechBase.INNER_SPHERE,
-  rulesLevel: RulesLevel.STANDARD,
-  weight: 0.5,
-  criticalSlots: 1,
-  costCBills: 11250,
-  battleValue: 9,
-  introductionYear: 2300,
-};
+import { TechBase } from '@/types/enums';
 
 test('configuration changes atomically unassign removed limbs and clear their armor', () => {
   const store = createNewUnitStore({

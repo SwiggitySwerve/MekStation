@@ -9,6 +9,7 @@ import {
   expectTouchTargets,
 } from './helpers/compactLayout';
 import { tabTo } from './helpers/keyboardNavigation';
+import { noDocumentOverflow } from './helpers/noDocumentOverflow';
 import {
   expectPreviewControlsFit,
   expectQuickSheet,
@@ -37,14 +38,6 @@ async function doubleTextSize(page: Page, probes: Locator[]) {
     await expect
       .poll(() => fontSize(probe))
       .toBeGreaterThanOrEqual(before[index] * 1.9);
-}
-
-async function expectNoPageOverflow(page: Page) {
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
 }
 
 async function expectPhoneActions(page: Page) {
@@ -157,7 +150,7 @@ for (const viewport of [
         );
       expect(firstStats.length).toBeGreaterThan(1);
       expect(firstStats[1]).toBe(firstStats[0]);
-      await expectNoPageOverflow(page);
+      await noDocumentOverflow(page);
       await expectNoAxeViolations(page, quick);
       await page.screenshot({
         path: info.outputPath(`quick-200-${viewport.width}.png`),
@@ -197,7 +190,7 @@ for (const viewport of [
       await expect(
         page.getByTestId('battlemech-record-sheet-canvas'),
       ).toBeInViewport({ ratio: 0.25 });
-      await expectNoPageOverflow(page);
+      await noDocumentOverflow(page);
       await expectNoAxeViolations(page, page.locator('.preview-toolbar'));
       await page.screenshot({
         path: info.outputPath(`paper-200-${viewport.width}.png`),
@@ -255,7 +248,7 @@ for (const viewport of [
       await expect(breakdown).toBeInViewport({ ratio: 1 });
       const sources = dialog.getByText(/29 from weapons/);
       await expect(sources).toBeHidden();
-      await expectNoPageOverflow(page);
+      await noDocumentOverflow(page);
       await expectNoAxeViolations(page, dialog);
       await page.screenshot({
         path: info.outputPath(`build-status-200-${viewport.width}.png`),
@@ -264,7 +257,7 @@ for (const viewport of [
       await breakdown.focus();
       await page.keyboard.press('Enter');
       await expect(sources).toBeVisible();
-      await expectNoPageOverflow(page);
+      await noDocumentOverflow(page);
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
     });
@@ -293,7 +286,7 @@ for (const viewport of [
       await expect(
         page.getByRole('tabpanel', { name: 'Structure', exact: true }),
       ).toBeFocused();
-      await expectNoPageOverflow(page);
+      await noDocumentOverflow(page);
     });
   });
 }

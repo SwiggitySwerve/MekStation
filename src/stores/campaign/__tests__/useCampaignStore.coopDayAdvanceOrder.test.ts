@@ -9,6 +9,7 @@
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { toast } from '@/components/shared/Toast';
 import { _resetCampaignSyncTransportsForTest } from '@/lib/campaign/coop/campaignSyncTransport';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
@@ -25,12 +26,9 @@ import {
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
-jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+import { jsonResponse } from './stubCampaignStore.test-helpers';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { toast } = require('@/components/shared/Toast') as {
-  toast: jest.Mock;
-};
+jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 const MATCH_ID = 'match-u96-day';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -46,14 +44,6 @@ interface IStep {
 interface IFakeServer {
   record: SerializedCampaign | null;
   readonly timeline: IStep[];
-}
-
-function jsonResponse(status: number, body: unknown): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => body,
-  } as unknown as Response;
 }
 
 /** Stubs fetch as the item route: GET the record, PUT with the version CAS. */

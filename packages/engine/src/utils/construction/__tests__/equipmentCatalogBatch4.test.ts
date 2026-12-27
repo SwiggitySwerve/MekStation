@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  itMatchesCatalogValues,
+  type CatalogValueRow,
+} from './equipmentCatalog.test-helpers';
 
 // Catalog sweep batch 4: existing values corrected to pinned MegaMek 48fcb2f6.
 // Each row is [field, Java value, Java source under megamek/common/].
-type Row = [string, number | string | boolean, string];
-const cases: Record<string, Record<string, Row[]>> = {
+const cases: Record<string, Record<string, CatalogValueRow[]>> = {
   'ammunition/gauss.json': {
     apgaussrifle: [['isExplosive', false, 'equipment/AmmoType.java:6325']],
     gauss: [['isExplosive', false, 'equipment/AmmoType.java:6194']],
@@ -260,19 +261,5 @@ const cases: Record<string, Record<string, Row[]>> = {
 };
 
 describe('equipment catalog batch 4 matches pinned Java', () => {
-  for (const [file, items] of Object.entries(cases)) {
-    const catalog = JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ) as { items: Array<Record<string, unknown>> };
-    for (const [id, rows] of Object.entries(items)) {
-      it.each(rows)(`${id}.%s is %p (%s)`, (field, value) => {
-        const matches = catalog.items.filter((item) => item.id === id);
-        expect(matches).toHaveLength(1);
-        expect(matches[0][field]).toBe(value);
-      });
-    }
-  }
+  itMatchesCatalogValues(cases);
 });

@@ -1,7 +1,6 @@
 import {
   canTransitionMissionStatus,
   isTerminalMissionStatus,
-  MISSION_TRANSITIONS,
   missionPayoutOutcome,
   MissionStatus,
   parseMissionStatus,

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { readFileSync } from 'node:fs';
 
 import { stockModel, modelBody, mountBodyForBase } from '../catalog';

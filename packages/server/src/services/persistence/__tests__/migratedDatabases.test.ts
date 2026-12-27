@@ -2,8 +2,7 @@
  * A database copied from the file's first migrated one must be what the whole
  * migration ladder would have built.
  */
-import type Database from 'better-sqlite3';
-
+import Database from 'better-sqlite3';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -107,10 +106,7 @@ it('runs the real ladder for a capped database and for a changed catalog', () =>
 it('leaves a database that already holds a table to the real ladder', () => {
   migrate(false);
   const file = path.join(dir, 'foreign.db');
-  const Class = migrate(false).constructor as new (
-    file: string,
-  ) => Database.Database;
-  const foreign = new Class(file);
+  const foreign = new Database(file);
   foreign.exec('CREATE TABLE kept(x); INSERT INTO kept VALUES (1)');
   foreign.close();
   const service = new SQLiteService({ path: file });

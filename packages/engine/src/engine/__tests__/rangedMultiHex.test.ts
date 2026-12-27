@@ -56,7 +56,14 @@ const hill = makeGrid(8, [{ coord: { q: 2, r: 0 }, elevation: 5 }]);
 const flat = makeGrid(8);
 type ShipRole = 'attacker' | 'target' | 'both' | 'neither';
 
-function battle(role: ShipRole, grid: IHexGrid, separation = 4) {
+function battle(
+  role: ShipRole,
+  grid: IHexGrid,
+  separation = 4,
+  details: Omit<typeof ship, 'motionType'> & {
+    motionType: AerospaceMotionType;
+  } = ship,
+) {
   const far = { q: separation, r: 0 };
   const reverse = role === 'attacker';
   return buildWeaponAttackSession({
@@ -67,18 +74,45 @@ function battle(role: ShipRole, grid: IHexGrid, separation = 4) {
         side: GameSide.Player,
         position: reverse ? far : origin,
         facing: reverse ? Facing.Northwest : Facing.Southeast,
-        details: role === 'attacker' || role === 'both' ? ship : undefined,
+        details: role === 'attacker' || role === 'both' ? details : undefined,
       },
       {
         id: 'e1',
         side: GameSide.Opponent,
         position: reverse ? origin : far,
         facing: Facing.North,
-        details: role === 'target' || role === 'both' ? ship : undefined,
+        details: role === 'target' || role === 'both' ? details : undefined,
       },
     ],
   });
 }
+
+/** A shot's input, built mounts and forecast, aimed at e1 unless told. */
+function committed(
+  session: ReturnType<typeof battle>,
+  grid: IHexGrid,
+  weapon = laser,
+  targetHex = session.currentState.units.e1.position,
+) {
+  const input = inputFor(session, [weapon], grid);
+  const mounts = buildWeaponAttacks(input.weaponIds, [weapon]);
+  const projected = projectCommittedAttack({
+    input,
+    weaponAttacks: mounts,
+    targetHex,
+  });
+  return { input, mounts, projected };
+}
+
+/** The laser shot declared by the session, the computer and the simulator. */
+const declarations = (input: ReturnType<typeof inputFor>) => [
+  newEvents(input.session, applyInteractiveSessionAttack(input)),
+  newEvents(
+    input.session,
+    declareAuthoritativeAIAttack({ ...input, attackEvent: plan(laser) }),
+  ),
+  simulate(input.session, laser, plan(laser), 1, input.grid).events,
+];
 
 describe('a grounded DropShip firing or targeted from its seven hexes', () => {
   it.each(['attacker', 'target'] as const)(
@@ -95,13 +129,7 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
         ),
       };
       expect(session.currentState.units[id].unitType).toBeUndefined();
-      const input = inputFor(session, [laser], flat);
-      const mounts = buildWeaponAttacks(input.weaponIds, [laser]);
-      const projected = projectCommittedAttack({
-        input,
-        weaponAttacks: mounts,
-        targetHex: session.currentState.units.e1.position,
-      });
+      const { input, mounts, projected } = committed(session, flat);
       expect(projected?.distance).toBe(3);
       if (role === 'target')
         expect(projected?.attackInvalidReason).toBe('InvalidTarget');
@@ -162,12 +190,12 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
         location: 'center_torso',
         mountingArc: FiringArc.Front,
       });
-      const input = inputFor(session, [front], flat);
-      const projection = projectCommittedAttack({
-        input,
-        weaponAttacks: buildWeaponAttacks(input.weaponIds, [front]),
-        targetHex: coord,
-      });
+      const { input, projected: projection } = committed(
+        session,
+        flat,
+        front,
+        coord,
+      );
       expect(projection).toMatchObject({
         attackable: permitted,
         inArc: permitted,
@@ -230,26 +258,14 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
       );
       expect(result.hasLOS).toBe(true);
       expect(result.interveningHexes).not.toContainEqual({ q: 2, r: 0 });
-      const input = inputFor(session, [laser], hill);
-      const projected = projectCommittedAttack({
-        input,
-        weaponAttacks: buildWeaponAttacks(input.weaponIds, [laser]),
-        targetHex: units.e1.position,
-      });
+      const { input, projected } = committed(session, hill);
       expect(projected).toMatchObject({
         attackable: true,
         distance: 3,
         rangeBracket: RangeBracket.Short,
         toHitNumber: 4,
       });
-      for (const events of [
-        newEvents(session, applyInteractiveSessionAttack(input)),
-        newEvents(
-          session,
-          declareAuthoritativeAIAttack({ ...input, attackEvent: plan(laser) }),
-        ),
-        simulate(session, laser, plan(laser), 1, hill).events,
-      ]) {
+      for (const events of declarations(input)) {
         expect(declaration(events).toHitNumber).toBe(4);
       }
       expect(forecast(session, laser, hill)).toBe(4);
@@ -265,12 +281,7 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
     'measures the nearest pair independently of the first clear line (%s)',
     (role, separation, distance, toHitNumber) => {
       const session = battle(role, flat, separation);
-      const input = inputFor(session, [laser], flat);
-      const projected = projectCommittedAttack({
-        input,
-        weaponAttacks: buildWeaponAttacks(input.weaponIds, [laser]),
-        targetHex: session.currentState.units.e1.position,
-      });
+      const { input, projected } = committed(session, flat);
       expect(projected?.distance).toBe(distance);
       expect(
         declaration(newEvents(session, applyInteractiveSessionAttack(input)))
@@ -306,13 +317,7 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
   // Compute.java:1538-1548 checks effective distance, not just equal centers.
   it('rejects an ordinary laser inside the target footprint before declaring or rolling', () => {
     const session = battle('target', flat, 1);
-    const input = inputFor(session, [laser], flat);
-    const mounts = buildWeaponAttacks(input.weaponIds, [laser]);
-    const projected = projectCommittedAttack({
-      input,
-      weaponAttacks: mounts,
-      targetHex: session.currentState.units.e1.position,
-    });
+    const { input, mounts, projected } = committed(session, flat);
     const runner = simulate(session, laser, plan(laser), 1, flat);
     const details = 'Only infantry weapons shoot at zero range';
     expect(projected).toMatchObject({
@@ -353,7 +358,6 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
     (motionType, height) => {
       for (const shipFires of [true, false]) {
         for (const elevation of [height, height + 1]) {
-          const far = { q: 5, r: 0 };
           const grid = makeGrid(
             8,
             Array.from({ length: 9 }, (_, index) => ({
@@ -361,32 +365,11 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
               elevation,
             })),
           );
-          const details = { ...ship, motionType };
-          const session = buildWeaponAttackSession({
-            setup: { hexTerrain: seedHexTerrainFromGrid(grid) },
-            units: [
-              {
-                id: 'p1',
-                side: GameSide.Player,
-                position: shipFires ? far : origin,
-                facing: shipFires ? Facing.Northwest : Facing.Southeast,
-                details: shipFires ? details : undefined,
-              },
-              {
-                id: 'e1',
-                side: GameSide.Opponent,
-                position: shipFires ? origin : far,
-                facing: Facing.North,
-                details: shipFires ? undefined : details,
-              },
-            ],
+          const session = battle(shipFires ? 'attacker' : 'target', grid, 5, {
+            ...ship,
+            motionType,
           });
-          const input = inputFor(session, [laser], grid);
-          const projection = projectCommittedAttack({
-            input,
-            weaponAttacks: buildWeaponAttacks(input.weaponIds, [laser]),
-            targetHex: session.currentState.units.e1.position,
-          });
+          const { input, projected: projection } = committed(session, grid);
           const visible = elevation === height;
           expect(projection?.attackable).toBe(visible);
           const live = applyInteractiveSessionAttack(input);
@@ -547,22 +530,10 @@ describe('a grounded DropShip firing or targeted from its seven hexes', () => {
           },
         ],
       });
-      const input = inputFor(session, [laser], flat);
-      const projected = projectCommittedAttack({
-        input,
-        weaponAttacks: buildWeaponAttacks(input.weaponIds, [laser]),
-        targetHex: session.currentState.units.e1.position,
-      });
+      const { input, projected } = committed(session, flat);
       expect(projected?.toHitNumber).toBe(tn);
       if (bonus) expect(projected?.c3SpotterRange).toBe(3);
-      for (const events of [
-        newEvents(session, applyInteractiveSessionAttack(input)),
-        newEvents(
-          session,
-          declareAuthoritativeAIAttack({ ...input, attackEvent: plan(laser) }),
-        ),
-        simulate(session, laser, plan(laser), 1, flat).events,
-      ]) {
+      for (const events of declarations(input)) {
         const shot = declaration(events);
         expect(shot.toHitNumber).toBe(tn);
         expect(shot.modifiers.some((m) => m.name === 'C3 Network')).toBe(bonus);

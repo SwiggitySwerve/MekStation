@@ -1,25 +1,14 @@
 import {
   GameEventType,
-  GamePhase,
   GameSide,
   PSRTrigger,
   type IGameEvent,
 } from '@/types/gameplay';
 
 import { replayLog } from '../replayLogRows';
+import { event } from './battleLog.test-helpers';
 
 const T = GameEventType;
-const event = (sequence: number, type: GameEventType, payload: unknown) =>
-  ({
-    id: `e${sequence}`,
-    gameId: 'g',
-    sequence,
-    timestamp: '',
-    turn: 1,
-    phase: GamePhase.WeaponAttack,
-    type,
-    payload,
-  }) as IGameEvent;
 const opening = (unitQuirks?: readonly string[]) =>
   event(0, T.GameCreated, {
     units: [

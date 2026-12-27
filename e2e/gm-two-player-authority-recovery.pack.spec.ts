@@ -35,7 +35,6 @@ import {
 } from './helpers/authorityRecoveryEvidence';
 import {
   fireHostDeath,
-  markPlayersReadyIfVisible,
   openRecoverableCampaign,
   prepareHostDeathTrigger,
   reloadAll,
@@ -90,7 +89,6 @@ test('E2E-02 participant ownership survives restart @authority-recovery @E2E-02'
     baseURL: baseURL ?? '',
   });
   try {
-    await markPlayersReadyIfVisible(drive);
     await prepareHostDeathTrigger(drive);
     const before = snapshotOwnership(drive);
     await fireHostDeath(drive, request);
@@ -125,7 +123,6 @@ test('E2E-02 effective branch remains authoritative @authority-recovery @E2E-02'
     baseURL: baseURL ?? '',
   });
   try {
-    await markPlayersReadyIfVisible(drive);
     await prepareHostDeathTrigger(drive);
     const before = snapshotOwnership(drive);
     await fireHostDeath(drive, request);

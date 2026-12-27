@@ -1,7 +1,5 @@
 import * as Y from 'yjs';
 
-import type { ILoadout } from '@/types/gameplay/GameLobbyInterfaces';
-
 import {
   canLaunchLobby,
   type ILobbyState,
@@ -13,21 +11,7 @@ import {
   createLobbyChannel,
   readLobbyState,
 } from '../lobbyChannel';
-
-function makeLoadout(unitId: string): ILoadout {
-  return {
-    units: [{ unitId, designation: `Unit ${unitId}`, tonnage: 50, bv: 1000 }],
-    pilots: [
-      {
-        pilotId: `pilot-${unitId}`,
-        unitId,
-        callsign: `Pilot ${unitId}`,
-        gunnery: 4,
-        piloting: 5,
-      },
-    ],
-  };
-}
+import { makeLoadout, seedReadyLobby } from './lobbyChannel.test-helpers';
 
 describe('lobbyChannel closed lobby', () => {
   let doc: Y.Doc;
@@ -44,14 +28,7 @@ describe('lobbyChannel closed lobby', () => {
 
   /** A launchable lobby that was then marked closed (e.g. a persisted one). */
   function seedReadyClosedLobby(): ILobbyState {
-    const host = createLobbyChannel({ localPeerId: 'host-peer', lobbyMap });
-    const guest = createLobbyChannel({ localPeerId: 'guest-peer', lobbyMap });
-    host.initializeHost();
-    guest.joinGuest();
-    host.updateLoadout('host', makeLoadout('host-1'));
-    guest.updateLoadout('guest', makeLoadout('guest-1'));
-    host.setReady('host-peer', true);
-    guest.setReady('guest-peer', true);
+    seedReadyLobby(lobbyMap);
     const closed: ILobbyState = {
       ...readLobbyState({ lobbyMap })!,
       closed: true,

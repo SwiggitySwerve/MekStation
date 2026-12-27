@@ -1,6 +1,7 @@
 import type { IGameEvent } from '@/types/gameplay';
 import type { FogDetail } from '@/types/gameplay/FogView';
 
+import { deepFreeze as freeze } from '@/lib/events/replay/eventValues';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
 import type { IFogEventAudience } from '../stateView';
@@ -36,14 +37,6 @@ function audience({
 }
 
 const SIGHT = audience({ seen: { 'foe-seen': 'contact' } });
-
-function freeze<T>(value: T): T {
-  if (typeof value === 'object' && value !== null) {
-    Object.values(value).forEach(freeze);
-    Object.freeze(value);
-  }
-  return value;
-}
 
 function event(
   type: GameEventType,
@@ -506,12 +499,9 @@ describe('a unit and its moves', () => {
 
   it('tells that an enemy took off, not what it did to its gear', () => {
     const takeOff = { kind: 'vertical', gearHit: true };
-    expect(
-      shown(GameEventType.MovementDeclared, { ...move, takeOff }),
-    ).toMatchObject({ takeOff: { kind: 'vertical' } });
-    expect(
-      shown(GameEventType.MovementDeclared, { ...move, takeOff }),
-    ).not.toHaveProperty('takeOff.gearHit');
+    const told = shown(GameEventType.MovementDeclared, { ...move, takeOff });
+    expect(told).toMatchObject({ takeOff: { kind: 'vertical' } });
+    expect(told).not.toHaveProperty('takeOff.gearHit');
     expect(
       shown(GameEventType.MovementDeclared, { ...move, takeOff }, audience()),
     ).toBeNull();

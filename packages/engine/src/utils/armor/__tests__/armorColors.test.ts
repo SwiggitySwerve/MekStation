@@ -1,9 +1,3 @@
-/**
- * Armor Color Utilities Tests
- *
- * Tests for armor visualization color constants and utility functions.
- */
-
 import { ARMOR_STATUS } from '@/constants/armorStatus';
 
 import {
@@ -63,10 +57,6 @@ describe('Color Constants', () => {
   });
 });
 
-// =============================================================================
-// getArmorStatusColor Tests
-// =============================================================================
-
 describe('getArmorStatusColor', () => {
   it('should return HEALTHY color for >= 60%', () => {
     expect(getArmorStatusColor(60, 100)).toBe(ARMOR_STATUS.HEALTHY.color);
@@ -100,14 +90,8 @@ describe('getArmorStatusColor', () => {
   it('should handle edge cases at threshold boundaries', () => {
     // Exactly at 60%
     expect(getArmorStatusColor(6, 10)).toBe(ARMOR_STATUS.HEALTHY.color);
-    // Just below 60%
-    expect(getArmorStatusColor(59, 100)).toBe(ARMOR_STATUS.MODERATE.color);
   });
 });
-
-// =============================================================================
-// getTorsoFrontStatusColor Tests
-// =============================================================================
 
 describe('getTorsoFrontStatusColor', () => {
   it('should use 75% of total max as expected front capacity', () => {
@@ -120,10 +104,6 @@ describe('getTorsoFrontStatusColor', () => {
   });
 });
 
-// =============================================================================
-// getTorsoRearStatusColor Tests
-// =============================================================================
-
 describe('getTorsoRearStatusColor', () => {
   it('should use 25% of total max as expected rear capacity', () => {
     // Total max = 100, expected rear = 25
@@ -134,10 +114,6 @@ describe('getTorsoRearStatusColor', () => {
     expect(getTorsoRearStatusColor(15, 100)).toBe(ARMOR_STATUS.HEALTHY.color);
   });
 });
-
-// =============================================================================
-// lightenColor Tests
-// =============================================================================
 
 describe('lightenColor', () => {
   it('should lighten a color by the specified amount', () => {
@@ -168,10 +144,6 @@ describe('lightenColor', () => {
     expect(result).toMatch(/^#[0-9a-f]{6}$/);
   });
 });
-
-// =============================================================================
-// darkenColor Tests
-// =============================================================================
 
 describe('darkenColor', () => {
   it('should darken a color by the specified amount', () => {

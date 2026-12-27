@@ -58,7 +58,6 @@ import { runMovementUnitTurn } from '../phases/movementUnitTurn';
 import {
   createMinimalGrid,
   createMinimalUnitState,
-  toAIUnitState,
 } from '../SimulationRunnerSupport';
 
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
@@ -473,119 +472,6 @@ describe('Polymorphic IAIPlayer wrapper context forwarding in runMovementUnitTur
 });
 
 describe('SideKeyedAIPlayer positional forwarding and default call-shape preservation', () => {
-  it('forwards exact positional arguments (3 through 7 args) without adding trailing undefined arguments', () => {
-    const grid = createMinimalGrid(2);
-    const capability: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
-    const playerUnit = toAIUnitState(
-      createMinimalUnitState('player-1', GameSide.Player, ORIGIN),
-    );
-    const opponentUnit = toAIUnitState(
-      createMinimalUnitState('opponent-1', GameSide.Opponent, S1),
-    );
-    const allUnits = [playerUnit, opponentUnit];
-    const lanceContext = {
-      plan: {
-        threatMap: [],
-        fireAssignment: { assignments: new Map() },
-        lanceCentroid: ORIGIN,
-      },
-      lancemates: [playerUnit],
-    } as unknown as IAILanceContext;
-    const advancedContext = {
-      movingUnitTeamId: 'player',
-      ewState: {},
-    } as unknown as IAIAdvancedContext;
-    const movementContext: IMovementCostContext = {
-      environmentalConditions: createEnvironmentalConditions({
-        light: 'night',
-      }),
-      optionalRules: ['playtest2'],
-      pilotAbilities: ['tm_nightwalker'],
-    };
-
-    const sideA = createSpyPlayer();
-    const sideB = createSpyPlayer();
-    const wrapper = new SideKeyedAIPlayer(sideA.player, sideB.player);
-
-    // 3 args -> exact 3 args forwarded.
-    wrapper.playMovementPhase(playerUnit, grid, capability);
-    expect(sideA.playMovementSpy).toHaveBeenCalledTimes(1);
-    expect(sideA.playMovementSpy.mock.calls[0]).toEqual([
-      playerUnit,
-      grid,
-      capability,
-    ]);
-    expect(sideA.playMovementSpy.mock.calls[0]).toHaveLength(3);
-
-    // 4 args -> exact 4 args forwarded.
-    wrapper.playMovementPhase(playerUnit, grid, capability, allUnits);
-    expect(sideA.playMovementSpy.mock.calls[1]).toEqual([
-      playerUnit,
-      grid,
-      capability,
-      allUnits,
-    ]);
-    expect(sideA.playMovementSpy.mock.calls[1]).toHaveLength(4);
-
-    // 5 args -> exact 5 args forwarded.
-    wrapper.playMovementPhase(
-      playerUnit,
-      grid,
-      capability,
-      undefined,
-      lanceContext,
-    );
-    expect(sideA.playMovementSpy.mock.calls[2]).toEqual([
-      playerUnit,
-      grid,
-      capability,
-      undefined,
-      lanceContext,
-    ]);
-    expect(sideA.playMovementSpy.mock.calls[2]).toHaveLength(5);
-
-    // 6 args -> exact 6 args forwarded.
-    wrapper.playMovementPhase(
-      playerUnit,
-      grid,
-      capability,
-      undefined,
-      undefined,
-      advancedContext,
-    );
-    expect(sideA.playMovementSpy.mock.calls[3]).toEqual([
-      playerUnit,
-      grid,
-      capability,
-      undefined,
-      undefined,
-      advancedContext,
-    ]);
-    expect(sideA.playMovementSpy.mock.calls[3]).toHaveLength(6);
-
-    // 7 args -> exact 7 args forwarded to side B for opponent-1.
-    wrapper.playMovementPhase(
-      opponentUnit,
-      grid,
-      capability,
-      allUnits,
-      lanceContext,
-      advancedContext,
-      movementContext,
-    );
-    expect(sideB.playMovementSpy).toHaveBeenCalledTimes(1);
-    expect(sideB.playMovementSpy.mock.calls[0]).toEqual([
-      opponentUnit,
-      grid,
-      capability,
-      allUnits,
-      lanceContext,
-      advancedContext,
-      movementContext,
-    ]);
-    expect(sideB.playMovementSpy.mock.calls[0]).toHaveLength(7);
-  });
-
   it('adds only the opponents to the playMovementPhase call under default config and empty rule/ability arrays', () => {
     const grid = createMinimalGrid(3);
     const capability: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };

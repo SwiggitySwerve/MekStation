@@ -1,30 +1,17 @@
-/**
- * Migration 26 fidelity and atomicity (Seam B1).
- *
- * `SQLiteService.branchPin.migration.test` proves what the migrated schema
- * DOES. This proves what the migration did not disturb on the way, which
- * needs something the service cannot give: a database stopped at version
- * 25, so before and after are both observable. The ledger is therefore
- * replayed directly here, exactly as `runMigration` replays it.
- *
- * Pins: every journal trigger and index comes back with a BYTE-IDENTICAL
- * body (names alone are the exhaustive catalogs' job); the parked tables'
- * contents digest the same before and after, so the park-and-reinstate
- * moved rows without changing one; a dangling reference makes the
- * migration REFUSE inside its own transaction; and that refusal rolls the
- * whole thing back to a byte-identical version-25 tree - the proof that
- * keeping the runner's transaction was what made the parking safe.
- */
+/** Migration 26 changes no row, trigger or index, and a failure undoes all of it. */
 
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { sha256Sync } from '@/utils/events/hashUtils';
 
 import { JOURNAL_BRANCH_PIN_MIGRATION } from '../SQLiteService.branchPin.migration';
-import { MIGRATIONS } from '../SQLiteService.migrations';
 
 const NOW = '2026-09-02T00:00:00.000Z';
 const DIGEST_A = 'a'.repeat(64);
@@ -37,22 +24,9 @@ const PARKED = [
   'event_journal_events',
 ] as const;
 
-/** Build a database stopped at version 25, the way the runner would. */
 function openAtVersion25(file: string): Database.Database {
-  const db = new Database(file);
-  db.pragma('foreign_keys = ON');
-  for (const migration of MIGRATIONS) {
-    if (migration.version > 25) continue;
-    const apply = db.transaction((): void => {
-      if (typeof migration.up === 'string') db.exec(migration.up);
-      else migration.up(db);
-      db.prepare(
-        `INSERT INTO migrations (version, name, applied_at) VALUES (?, ?, ?)`,
-      ).run(migration.version, migration.name, NOW);
-    });
-    apply();
-  }
-  return db;
+  getSQLiteService({ path: file, maxMigrationVersion: 25 }).initialize();
+  return getSQLiteService().getDatabase();
 }
 
 /** One committed command with an entity ref and a causation hanging off it. */
@@ -167,11 +141,13 @@ describe('migration 26 fidelity and atomicity', () => {
   let file: string;
 
   beforeEach(async () => {
+    resetSQLiteService();
     dir = await mkdtemp(path.join(tmpdir(), 'branch-pin-fidelity-'));
     file = path.join(dir, 'journal.db');
   });
 
   afterEach(async () => {
+    resetSQLiteService();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
@@ -183,10 +159,7 @@ describe('migration 26 fidelity and atomicity', () => {
 
     applyMigration26(db);
 
-    // Not just the same names - the same SQL text. A rebuild that retypes
-    // a trigger body is how a guard quietly changes meaning.
     expect(schemaObjects(db)).toStrictEqual(before);
-    db.close();
   });
 
   it('the parked tables digest the same before and after', () => {
@@ -201,7 +174,6 @@ describe('migration 26 fidelity and atomicity', () => {
     expect(
       Object.fromEntries(PARKED.map((t) => [t, digestTable(db, t)])),
     ).toStrictEqual(before);
-    db.close();
   });
 
   it('a refusal rolls back to a byte-identical version-25 tree', () => {
@@ -224,14 +196,11 @@ describe('migration 26 fidelity and atomicity', () => {
 
     expect(() => applyMigration26(db)).toThrow(/dangling reference/);
 
-    // The destructive half - dropped triggers, emptied tables, dropped
-    // parent tables - is entirely undone.
     expect(schemaObjects(db)).toStrictEqual(schemaBefore);
     expect(journalSnapshot(db)).toStrictEqual(dataWithDangler);
     expect(
       db.prepare('SELECT MAX(version) AS version FROM migrations').get(),
     ).toStrictEqual(ledgerBefore);
-    // And the pin is still there, because 26 never committed.
     const eventsSql = (
       db
         .prepare(
@@ -240,6 +209,5 @@ describe('migration 26 fidelity and atomicity', () => {
         .get() as { sql: string }
     ).sql;
     expect(eventsSql).toContain("CHECK (branch_id = 'root')");
-    db.close();
   });
 });

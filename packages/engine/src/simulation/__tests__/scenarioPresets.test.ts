@@ -1,4 +1,4 @@
-import { isGameSession, GameSide, type IGameUnit } from '@/types/gameplay';
+import { GameSide, type IGameUnit } from '@/types/gameplay';
 
 import { SeededRandom } from '../core/SeededRandom';
 import {
@@ -8,6 +8,7 @@ import {
   createDefaultUnitWeights,
   createDefaultTerrainWeights,
 } from '../generator';
+import { expectWholeSession } from './expectWholeSession.test-helpers';
 
 describe('Scenario Presets', () => {
   let generator: ScenarioGenerator;
@@ -86,7 +87,7 @@ describe('Scenario Presets', () => {
           const random = new SeededRandom(seed);
           const session = generator.generate(configWithSeed, random);
 
-          expect(isGameSession(session)).toBe(true);
+          expectWholeSession(session);
           expect(session.units.length).toBeGreaterThan(0);
         }
       },

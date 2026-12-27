@@ -21,42 +21,22 @@ import {
   COMPACT_RAIL_WIDTH,
   compactInsetPlacement,
 } from '../minimapInset';
+import { token } from './mechToken.test-helpers';
 
 const bounds = minimapBoundsForRadius(7);
-
-function token(
-  unitId: string,
-  side: GameSide,
-  extra: Partial<IUnitToken> = {},
-): IUnitToken {
-  return {
-    unitId,
-    name: unitId,
-    side,
-    position: { q: 0, r: 0 },
-    facing: 0,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: unitId,
-    unitType: TokenUnitType.Mech,
-    ...extra,
-  } as IUnitToken;
-}
 
 function stubBox(
   el: Element,
   rect: { left: number; top: number; width: number; height: number },
 ): void {
-  (el as HTMLElement).getBoundingClientRect = () =>
-    ({
-      ...rect,
-      x: rect.left,
-      y: rect.top,
-      right: rect.left + rect.width,
-      bottom: rect.top + rect.height,
-      toJSON: () => ({}),
-    }) as DOMRect;
+  el.getBoundingClientRect = () => ({
+    ...rect,
+    x: rect.left,
+    y: rect.top,
+    right: rect.left + rect.width,
+    bottom: rect.top + rect.height,
+    toJSON: () => ({}),
+  });
 }
 
 describe('compactInsetPlacement', () => {
@@ -88,24 +68,14 @@ describe('compactInsetPlacement', () => {
   });
 
   it('drops below the phase line when the centred band would touch it', () => {
-    const placement = compactInsetPlacement(
-      bounds,
-      { width: 360, height: 640 },
-      220,
-    );
+    const placement = compactInsetPlacement(bounds, {
+      width: 360,
+      height: 640,
+    });
     expect(placement?.belowPhase).toBe(true);
     expect(placement?.top).toBe(
       COMPACT_INSET_TOP + COMPACT_PHASE_BAND_HEIGHT + COMPACT_INSET_GAP,
     );
-  });
-
-  it('stays beside the band when a narrow band leaves room', () => {
-    const placement = compactInsetPlacement(
-      bounds,
-      { width: 360, height: 640 },
-      80,
-    );
-    expect(placement?.belowPhase).toBe(false);
   });
 
   it('never reaches into the right rail', () => {

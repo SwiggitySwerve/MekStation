@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { projectTabletopVertex } from '../../../HexMapDisplay/tabletopProjection';
 import {
   MechPartGroup as Group,

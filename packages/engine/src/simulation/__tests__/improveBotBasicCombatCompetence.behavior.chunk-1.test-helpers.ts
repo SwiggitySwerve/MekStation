@@ -21,50 +21,11 @@ import {
   scoreTarget,
 } from '@/simulation/ai/AttackAI';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import {
-  DEFAULT_BEHAVIOR,
-  type IAIUnitState,
-  type IBotBehavior,
-  type IWeapon,
-} from '@/simulation/ai/types';
+import { DEFAULT_BEHAVIOR, type IBotBehavior } from '@/simulation/ai/types';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { Facing, FiringArc, MovementType } from '@/types/gameplay';
+import { Facing, FiringArc } from '@/types/gameplay';
 
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function makeWeapon(overrides: Partial<IWeapon> & { id: string }): IWeapon {
-  return {
-    name: overrides.id,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    ammoPerTon: 0,
-    destroyed: false,
-    ...overrides,
-  };
-}
-
-function makeUnit(
-  overrides: Partial<IAIUnitState> & { unitId: string },
-): IAIUnitState {
-  return {
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    weapons: [],
-    ammo: {},
-    destroyed: false,
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    ...overrides,
-  };
-}
+import { makeUnit, makeWeapon } from './botCombatFixtures.test-helpers';
 
 // =============================================================================
 // Task 1.3 — BotPlayer honors overridden behavior

@@ -1,12 +1,6 @@
 /**
- * setInteractiveSessionLogic supplemental display derivation.
- *
- * A real interactive session (non-demo) must populate the record-sheet
- * supplemental maps — max armor/structure, pilot names, heat sinks — from
- * the session's own GameCreated payload units instead of leaving the
- * demo-fixture-only maps empty (re-audit UXF-06/DC-01: the tactical unit
- * card rendered 0/0 armor+structure and 'Unknown Pilot' for every live
- * unit).
+ * A real interactive session fills max armor/structure, pilot names and heat
+ * sinks from its own first (GameCreated) event.
  *
  * Pilot names: `IGameUnit.name` holds the pilot's display name only for
  * encounter launches, and those are exactly the sessions whose GameCreated

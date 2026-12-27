@@ -6,10 +6,9 @@
  * (verifyChain / verified journal open).
  */
 
-import type Database from 'better-sqlite3';
-
 import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
 import { campaignReplicaStreamId } from '@/lib/campaign/replica/campaignReplicaTypes';
+import { mutateImmutable } from '@/lib/events/journal/__tests__/mutateImmutable.test-helpers';
 import { canonicalizeEventDigestV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -30,28 +29,6 @@ import {
 } from './replicaTestHarness';
 
 const FAKE_DIGEST = 'c'.repeat(64);
-
-/**
- * Drops an immutability trigger, runs a mutation, then restores it.
- */
-function mutateImmutable(
-  db: Database.Database,
-  triggerName: 'event_journal_events_no_update',
-  mutation: () => void,
-): void {
-  const row = db
-    .prepare(
-      `SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?`,
-    )
-    .get(triggerName) as { readonly sql?: unknown } | undefined;
-  if (typeof row?.sql !== 'string') throw new Error('Trigger SQL is missing');
-  db.exec(`DROP TRIGGER ${triggerName}`);
-  try {
-    mutation();
-  } finally {
-    db.exec(row.sql);
-  }
-}
 
 describe('SQLiteCampaignReplicaStore chain integrity', () => {
   it('detects a tampered replica payload through journal digest verification', async () => {

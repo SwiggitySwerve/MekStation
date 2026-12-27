@@ -1,10 +1,9 @@
 import Database from 'better-sqlite3';
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { IDBFactory } from 'fake-indexeddb';
 import { createHash } from 'node:crypto';
 import { promises as fs, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { deserialize, serialize } from 'node:v8';
 
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
@@ -15,25 +14,13 @@ import {
   captureBrowserStores,
   type IBrowserStoreSnapshot,
 } from '@/services/persistence/cutover/browser';
-/**
- * Phase 5 offline join of a browser snapshot with the SQLite link
- * inventory and the file history report, proven on generated copies only:
- * fake-indexeddb factories and in-memory Storage written by the live
- * owners, SQLite stores built by the link inventory's own fixture, and
- * replay files analysed by the file adapter in a fresh temp directory.
- *
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import { memoryStorage } from '@/services/persistence/cutover/browser/__tests__/memoryStorage';
 import {
   getIndexedDBService,
   resetIndexedDBService,
   STORES,
 } from '@/services/persistence/IndexedDBService';
-import {
-  getCustomUnitService,
-  resetCustomUnitService,
-} from '@/services/units/CustomUnitService';
+import { resetCustomUnitService } from '@/services/units/CustomUnitService';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   createGameSession,
@@ -43,11 +30,7 @@ import {
 
 import {
   CampaignJoinStatus,
-  DesignJoinStatus,
   type IBrowserLinkReconciliation,
-  LinkResolution,
-  MatchJoinStatus,
-  ReconcileBlockerCode as Code,
   reconcileBrowserLinks,
 } from '..';
 import { openStoreCopies } from '../../__tests__/storeCopies';
@@ -65,19 +48,13 @@ import {
   HOSTED_MATCH,
   type ILinkStorePaths,
 } from '../../links/__tests__/linkStores';
-
-if (typeof globalThis.structuredClone === 'undefined') {
-  Object.defineProperty(globalThis, 'structuredClone', {
-    value: <T>(value: T): T => deserialize(serialize(value)) as T,
-    configurable: true,
-    writable: true,
-  });
-}
-Object.defineProperty(globalThis, 'IDBKeyRange', {
-  value: IDBKeyRange,
-  configurable: true,
-  writable: true,
-});
+import {
+  DesignJoinStatus,
+  LinkResolution,
+  MatchJoinStatus,
+  ReconcileBlockerCode as Code,
+} from '../reconcileTypes';
+import './browserGlobals.test-helpers';
 
 const SECRET = 'SECRET-sentinel-qq';
 const AT = '2026-12-14T00:00:00.000Z';
@@ -126,8 +103,6 @@ afterAll(() => {
 function caseDir(): string {
   return mkdtempSync(path.join(root, `case-${(caseIndex += 1)}-`));
 }
-
-// ---------------------------------------------------------------- browser
 
 const envelope = (state: unknown, version?: number): string =>
   JSON.stringify(version === undefined ? { state } : { state, version });
@@ -203,8 +178,9 @@ async function snapshotOf(
   });
   resetIndexedDBService();
   resetCustomUnitService();
-  const units = getCustomUnitService();
-  const create = units.create as (unit: unknown, id: string) => Promise<string>;
+  await getIndexedDBService().initialize();
+  const create = (unit: object, id: string) =>
+    getIndexedDBService().put(STORES.CUSTOM_UNITS, id, { ...unit, id });
   await create(SHARED_DESIGN, DESIGN);
   await create(
     { chassis: 'Scout', variant: 'S-1', tonnage: 15, armor: 1 },
@@ -247,8 +223,6 @@ async function snapshotOf(
   return result.snapshot;
 }
 
-// ----------------------------------------------------------------- files
-
 async function filesReport(
   tree: Record<string, string>,
 ): Promise<IFileHistoryReport> {
@@ -273,8 +247,6 @@ async function filesReport(
 
 const ndjson = (events: readonly IGameEvent[]) =>
   events.map((event) => JSON.stringify(event)).join('\n');
-
-// ---------------------------------------------------------------- sqlite
 
 interface ISqliteCase {
   readonly campaign: Database.Database;
@@ -329,8 +301,6 @@ const blockerCodes = (report: IBrowserLinkReconciliation) =>
 
 const sha256 = (bytes: Buffer) =>
   createHash('sha256').update(bytes).digest('hex');
-
-// ----------------------------------------------------------------- tests
 
 describe('reconcileBrowserLinks on consistent stores', () => {
   it('joins designs, campaigns, roster, pilots, outcomes and match logs cleanly', async () => {

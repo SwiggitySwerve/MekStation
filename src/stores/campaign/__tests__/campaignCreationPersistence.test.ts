@@ -6,6 +6,7 @@ import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
+import { campaignCreators as creators } from './campaignCreators.test-helpers';
 
 describe('campaign creation persistence isolation', () => {
   beforeEach(() => {
@@ -22,32 +23,6 @@ describe('campaign creation persistence isolation', () => {
     jest.restoreAllMocks();
     jest.useRealTimers();
   });
-
-  const creators = [
-    [
-      'solo',
-      () => useCampaignStore().getState().createCampaign('Bravo', 'mercenary'),
-    ],
-    [
-      'co-op host',
-      () =>
-        useCampaignStore()
-          .getState()
-          .createCampaign('Bravo', 'mercenary', undefined, {
-            coopSession: createHostCoopSession('ROOMBB', 'match-b'),
-          }),
-    ],
-    [
-      'guest mirror',
-      () =>
-        useCampaignStore().getState().createGuestMirrorCampaign('match-b', {
-          campaignId: 'host-campaign-b',
-          campaignName: 'Bravo',
-          factionId: 'mercenary',
-          roomCode: 'ROOMBB',
-        }),
-    ],
-  ] as const;
 
   describe.each(creators)('%s', (_name, create) => {
     it('refuses dirty A without changing A, its edit sequence, or pending work', () => {
@@ -67,9 +42,6 @@ describe('campaign creation persistence isolation', () => {
 
       expect(store.getState()).toBe(before);
       expect(useCampaignPersistenceStore.getState()).toBe(persistence);
-      expect(useCampaignPersistenceStore.getState().editSeq).toBe(
-        persistence.editSeq,
-      );
       expect(localStorage.getItem('campaign-store')).toBe(storage);
       expect(jest.getTimerCount()).toBe(timerCount);
     });
@@ -115,7 +87,6 @@ describe('campaign creation persistence isolation', () => {
         lastPersistedCampaign: null,
         sourceReplayFence: null,
       });
-      expect(alpha?.name).toBe('Alpha');
     });
 
     it('allows dirty legacy-unadopted A after its skipped save', async () => {

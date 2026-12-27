@@ -7,11 +7,9 @@
  * Every entry is re-validated at module load against `manifestEntrySchema`
  * (`packages/play/src/lib/scenarioPacks/packSchemas.ts`, task 2.1) — a hand-edited entry
  * that drifts from the closed shape fails loud here, before any loader or
- * minter ever reads it. `MANIFEST_VERSION` below is asserted equal to the
- * pack library's own exported `MANIFEST_VERSION` constant by a guard test
- * (`__tests__/manifest.test.ts`) — the two must never silently diverge
- * (design D2: "a registry test asserts the manifest module's declared
- * `manifestVersion` equals this constant, failing loud on mismatch").
+ * minter ever reads it. `MANIFEST_VERSION` below is re-exported as
+ * `manifestVersion`, which the recapture check compares with the library's;
+ * `__tests__/manifest.guard.spec.ts` covers schema pins and payload files.
  */
 
 import {
@@ -26,12 +24,6 @@ export type ScenarioPackManifestEntry = ManifestEntry;
 /** The registry module's own format version — see this file's header comment. */
 export const manifestVersion = MANIFEST_VERSION;
 
-/**
- * One entry per minted pack. Group-3 (this change) registers the three
- * ungated pilot packs (navigation/personnel/experience); groups 4/5 append
- * the W2/W3-gated packs (combat/economy/maintenance) once their upstream
- * artifacts land (design D10).
- */
 export const SCENARIO_PACK_MANIFEST: readonly ManifestEntry[] = [
   {
     id: 'navigation-briefing',

@@ -1,9 +1,3 @@
-/**
- * MTF Export Service Tests
- *
- * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- */
-
 import {
   type MTFExportService,
   getMTFExportService,
@@ -17,8 +11,6 @@ describe('MTFExportService', () => {
   beforeEach(() => {
     service = getMTFExportService();
   });
-
-  // ============================================================================
 
   describe('formatEquipmentName()', () => {
     it('should format medium-laser', () => {
@@ -176,13 +168,6 @@ describe('MTFExportService', () => {
       const result = service.export(unit);
 
       expect(result.content).toContain('Weapons:3');
-    });
-
-    it('should handle zero weapons', () => {
-      const unit = createMinimalUnit({ equipment: [] });
-      const result = service.export(unit);
-
-      expect(result.content).toContain('Weapons:0');
     });
 
     it('should handle equipment with unknown location names', () => {

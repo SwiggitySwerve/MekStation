@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { EquipmentCategory } from '@/types/equipment';
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 
@@ -12,13 +9,9 @@ import {
 
 // Replace only browser file transport; load/convert/cache the real official corpus.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (filePath: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', filePath),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 const PHYSICAL_IDS = [

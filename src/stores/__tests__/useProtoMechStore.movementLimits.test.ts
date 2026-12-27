@@ -4,8 +4,6 @@
  * MegaMekLab 62bf193 limits a ProtoMech's walk and jump spinners only by the minimum
  * walk of its motive, the engine bound, TestProtoMek.maxJumpMP, and a glider's jump of
  * 0 (MovementView.java:224-292, 316-376; PMStructureTab.java:264-276). The weight-class
- * walk and jump caps the store used to apply are not MML's, and made the editor change
- * pinned units it only re-applied values to.
  */
 
 import fs from 'node:fs';

@@ -8,6 +8,10 @@ import {
   GameEventType,
   GamePhase,
   type IToHitModifier,
+  type IAttackResolvedPayload,
+  type IDamageAppliedPayload,
+  type IAttackDeclaredPayload,
+  type IAttacksRevealedPayload,
 } from '@/types/gameplay';
 
 import {
@@ -23,10 +27,6 @@ function createTestModifiers(): readonly IToHitModifier[] {
     { name: 'Target Movement', value: 1, source: 'target_movement' },
   ];
 }
-
-// =============================================================================
-// generateEventId Tests
-// =============================================================================
 
 describe('Combat Event Factories', () => {
   describe('createAttackDeclaredEvent', () => {
@@ -65,13 +65,7 @@ describe('Combat Event Factories', () => {
         9,
         modifiers,
       );
-      const payload = event.payload as {
-        attackerId: string;
-        targetId: string;
-        weapons: readonly string[];
-        toHitNumber: number;
-        modifiers: readonly IToHitModifier[];
-      };
+      const payload = event.payload as IAttackDeclaredPayload;
 
       expect(payload.attackerId).toBe('attacker-1');
       expect(payload.targetId).toBe('target-1');
@@ -125,10 +119,7 @@ describe('Combat Event Factories', () => {
         ['player-1', 'opponent-1'],
         2,
       );
-      const payload = event.payload as {
-        unitIds: readonly string[];
-        attackCount: number;
-      };
+      const payload = event.payload as IAttacksRevealedPayload;
 
       expect(payload.unitIds).toEqual(['player-1', 'opponent-1']);
       expect(payload.attackCount).toBe(2);
@@ -173,16 +164,7 @@ describe('Combat Event Factories', () => {
         'left_arm',
         10,
       );
-      const payload = event.payload as {
-        attackerId: string;
-        targetId: string;
-        weaponId: string;
-        roll: number;
-        toHitNumber: number;
-        hit: boolean;
-        location: string | undefined;
-        damage: number | undefined;
-      };
+      const payload = event.payload as IAttackResolvedPayload;
 
       expect(payload.attackerId).toBe('attacker');
       expect(payload.targetId).toBe('target');
@@ -208,11 +190,7 @@ describe('Combat Event Factories', () => {
         undefined,
         undefined,
       );
-      const payload = event.payload as {
-        hit: boolean;
-        location: string | undefined;
-        damage: number | undefined;
-      };
+      const payload = event.payload as IAttackResolvedPayload;
 
       expect(payload.hit).toBe(false);
       expect(payload.location).toBeUndefined();
@@ -255,15 +233,7 @@ describe('Combat Event Factories', () => {
         locationDestroyed: false,
         criticals: ['ammo_srm6'],
       });
-      const payload = event.payload as {
-        unitId: string;
-        location: string;
-        damage: number;
-        armorRemaining: number;
-        structureRemaining: number;
-        locationDestroyed: boolean;
-        criticals: readonly string[] | undefined;
-      };
+      const payload = event.payload as IDamageAppliedPayload;
 
       expect(payload.unitId).toBe('target');
       expect(payload.location).toBe('right_torso');
@@ -287,12 +257,7 @@ describe('Combat Event Factories', () => {
         locationDestroyed: true,
         criticals: ['hand_actuator', 'medium_laser'],
       });
-      const payload = event.payload as {
-        locationDestroyed: boolean;
-        armorRemaining: number;
-        structureRemaining: number;
-        criticals: readonly string[] | undefined;
-      };
+      const payload = event.payload as IDamageAppliedPayload;
 
       expect(payload.locationDestroyed).toBe(true);
       expect(payload.armorRemaining).toBe(0);
@@ -312,9 +277,7 @@ describe('Combat Event Factories', () => {
         structureRemaining: 3,
         locationDestroyed: false,
       });
-      const payload = event.payload as {
-        criticals: readonly string[] | undefined;
-      };
+      const payload = event.payload as IDamageAppliedPayload;
 
       expect(payload.criticals).toBeUndefined();
     });

@@ -26,7 +26,6 @@ interface IBlkFixture {
   readonly tonnage: number;
   readonly safeThrust: number;
   readonly structuralIntegrity?: number;
-  readonly armor?: readonly number[];
   readonly extraTags?: string;
 }
 
@@ -60,7 +59,10 @@ ${f.safeThrust}
 0
 </engine_type>
 <armor>
-${(f.armor ?? [10, 8, 8, 6]).join('\n')}
+10
+8
+8
+6
 </armor>
 <tonnage>
 ${f.tonnage}
@@ -71,10 +73,14 @@ ${si}${f.extraTags ?? ''}`;
 describe('BLK aerospace structural integrity default', () => {
   const parser = new BlkParserService();
 
-  function si(fixture: IBlkFixture): number {
-    const parsed = parser.parse(blk(fixture));
+  function parseDoc(text: string) {
+    const parsed = parser.parse(text);
     if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-    return resolveAerospaceStructuralIntegrity(parsed.data.document);
+    return parsed.data.document;
+  }
+
+  function si(fixture: IBlkFixture): number {
+    return resolveAerospaceStructuralIntegrity(parseDoc(blk(fixture)));
   }
 
   describe('resolveAerospaceStructuralIntegrity', () => {
@@ -174,47 +180,35 @@ describe('BLK aerospace structural integrity default', () => {
   });
 
   describe('handlers', () => {
-    function parseDoc(text: string) {
-      const parsed = parser.parse(text);
-      if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-      return parsed.data.document;
-    }
-
-    it('aerospace handler: an SI-less Firebird is valid', () => {
-      const handler = createAerospaceHandler();
-      const result = handler.parse(
-        parseDoc(
-          blk({
-            unitType: 'Aero',
-            name: 'Firebird',
-            tonnage: 45,
-            safeThrust: 5,
-          }),
-        ),
-      );
+    it.each([
+      [
+        'aerospace handler: an SI-less Firebird is valid',
+        createAerospaceHandler(),
+        {
+          unitType: 'Aero',
+          name: 'Firebird',
+          tonnage: 45,
+          safeThrust: 5,
+        },
+        5,
+      ],
+      [
+        'conventional fighter handler: an SI-less Boeing Jump Bomber is valid',
+        new ConventionalFighterUnitHandler(),
+        {
+          unitType: 'ConvFighter',
+          name: 'Boeing Jump Bomber',
+          tonnage: 20,
+          safeThrust: 9,
+        },
+        9,
+      ],
+    ])('%s', (_title, handler, fixture, expected) => {
+      const result = handler.parse(parseDoc(blk(fixture)));
       expect(result.success).toBe(true);
       const unit = result.data!.unit;
-      expect(unit.structuralIntegrity).toBe(5);
-      const validation = handler.validate(unit);
-      expect(validation.errors.filter((e) => /SI/.test(e))).toEqual([]);
-    });
-
-    it('conventional fighter handler: an SI-less Boeing Jump Bomber is valid', () => {
-      const handler = new ConventionalFighterUnitHandler();
-      const result = handler.parse(
-        parseDoc(
-          blk({
-            unitType: 'ConvFighter',
-            name: 'Boeing Jump Bomber',
-            tonnage: 20,
-            safeThrust: 9,
-          }),
-        ),
-      );
-      expect(result.success).toBe(true);
-      const unit = result.data!.unit;
-      expect(unit.structuralIntegrity).toBe(9);
-      const validation = handler.validate(unit);
+      expect(unit.structuralIntegrity).toBe(expected);
+      const validation = handler.validate(unit as never);
       expect(validation.errors.filter((e) => /SI/.test(e))).toEqual([]);
     });
 

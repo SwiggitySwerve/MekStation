@@ -12,6 +12,7 @@ import type { IVehicleCombatState } from '@/types/gameplay';
 
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import { createVehicleCombatState } from '../vehicleDamage';
 import { markTurretPivoted } from '../vehicleTurretLifecycle';
 
 // ---------------------------------------------------------------------------
@@ -22,24 +23,13 @@ function makeVehicleState(
   overrides: Partial<IVehicleCombatState> = {},
 ): IVehicleCombatState {
   return {
-    unitId: 'tank-1',
-    motionType: GroundMotionType.TRACKED,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    motive: {
+    ...createVehicleCombatState({
+      unitId: 'tank-1',
+      motionType: GroundMotionType.TRACKED,
       originalCruiseMP: 4,
-      penaltyMP: 0,
-      immobilized: false,
-      sinking: false,
-      turretLocked: false,
-      engineHits: 0,
-      driverHits: 0,
-      commanderHits: 0,
-      crewStunnedPhases: 0,
-    },
-    turretLock: { primaryLocked: false, secondaryLocked: false },
-    destroyed: false,
+      armor: {},
+      structure: {},
+    }),
     ...overrides,
   };
 }

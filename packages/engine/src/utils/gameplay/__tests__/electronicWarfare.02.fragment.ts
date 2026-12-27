@@ -5,10 +5,6 @@ import {
   STEALTH_ARMOR_MODIFIERS,
 } from '../electronicWarfare';
 
-// =============================================================================
-// 14.1: ECM Bubble Tracking
-// =============================================================================
-
 describe('Stealth Armor', () => {
   it.each([
     [RangeBracket.Short, undefined],

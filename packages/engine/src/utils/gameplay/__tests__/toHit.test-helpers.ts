@@ -6,16 +6,10 @@ import type {
   ITargetState,
   IToHitModifierDetail,
 } from '@/types/gameplay';
-import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
-import { FiringArc, MovementType, RangeBracket } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { MovementType, RangeBracket } from '@/types/gameplay';
 
 import {
-  ATTACKER_MOVEMENT_MODIFIERS,
-  HEAT_THRESHOLDS,
-  PROBABILITY_TABLE,
-  RANGE_MODIFIERS,
   aggregateModifiers,
   calculateActuatorDamageModifier,
   calculateAttackerMovementModifier,
@@ -41,28 +35,18 @@ import {
   getProbability,
   getRangeBracket,
   getRangeModifierForBracket,
-  getTerrainToHitModifier,
 } from '../toHit';
 
 export type {
   IActuatorDamage,
-  IAttackerState,
   IIndirectFire,
   ISecondaryTarget,
-  ITargetState,
   IToHitModifierDetail,
-  ITerrainFeature,
 };
 
 export {
-  ATTACKER_MOVEMENT_MODIFIERS,
-  FiringArc,
-  HEAT_THRESHOLDS,
   MovementType,
-  PROBABILITY_TABLE,
-  RANGE_MODIFIERS,
   RangeBracket,
-  TerrainType,
   aggregateModifiers,
   calculateActuatorDamageModifier,
   calculateAttackerMovementModifier,
@@ -88,7 +72,6 @@ export {
   getProbability,
   getRangeBracket,
   getRangeModifierForBracket,
-  getTerrainToHitModifier,
 };
 
 export function createTestAttackerState(

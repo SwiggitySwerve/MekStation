@@ -4,14 +4,8 @@
  * decide, and releases timers on host close.
  */
 
-import { EventEmitter } from 'node:events';
-
 import type { IGuestProposal } from '@/types/campaign/CoopCampaign';
 import type { IForce } from '@/types/campaign/Force';
-import type {
-  IClientMessage,
-  IServerMessage,
-} from '@/types/multiplayer/Protocol';
 
 import {
   _resetCoopRuntimeSessions,
@@ -25,45 +19,17 @@ import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
-
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
+import {
+  MockWireSocket,
+  quietLogger,
+} from './campaignGrantChannel.test-helpers';
 
 const MATCH_ID = 'match-timeout-armed';
 const CAMPAIGN_ID = 'campaign-timeout-prod';
 const RUNTIME_MATCH_ID = 'match-timeout-runtime';
 const RUNTIME_CAMPAIGN_ID = 'campaign-timeout-runtime';
-
-class MockWireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readonly closes: Array<{ code?: number; reason?: string }> = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(code?: number, reason?: string): void {
-    if (this.readyState === 3) return;
-    this.readyState = 3;
-    this.closes.push({ code, reason });
-    this.emit('close');
-  }
-
-  inbound(message: IClientMessage | Record<string, unknown> | string): void {
-    this.emit(
-      'message',
-      typeof message === 'string' ? message : JSON.stringify(message),
-    );
-  }
-}
-
-const quietLogger = {
-  error: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-};
 
 function registrySnapshot(campaignId: string) {
   return {
@@ -88,11 +54,7 @@ function registrySnapshot(campaignId: string) {
   };
 }
 
-function spendProposal(
-  campaignId: string,
-  proposalId: string,
-  amount = 50_000,
-): IGuestProposal {
+function spendProposal(campaignId: string, proposalId: string): IGuestProposal {
   return {
     proposalId,
     campaignId,
@@ -102,7 +64,7 @@ function spendProposal(
       kind: 'SpendFunds',
       campaignId,
       intentId: `${proposalId}-intent`,
-      payload: { amount, reason: 'Ammo' },
+      payload: { amount: 50_000, reason: 'Ammo' },
     },
   };
 }
@@ -143,6 +105,25 @@ function timeoutDecision(socket: MockWireSocket, proposalId: string): boolean {
       error.reason === 'host-review-timeout'
     );
   });
+}
+
+/** Opens a host-review runtime session for a fresh campaign of that name. */
+async function openRuntime(name: string) {
+  const campaign = {
+    ...createCampaign(name, 'mercenary', { startingFunds: 1_000_000 }),
+    id: RUNTIME_CAMPAIGN_ID,
+    coopSession: createHostCoopSession('ABC234', RUNTIME_MATCH_ID),
+  };
+  const force = makeForce(campaign.rootForceId, ['u-host-1']);
+  return openCoopRuntimeSession(
+    { ...campaign, forces: new Map([[force.id, force]]) },
+    {
+      matchId: RUNTIME_MATCH_ID,
+      roomCode: 'ABC234',
+      hostPlayerId: 'host',
+      arbitrationMode: 'host-review',
+    },
+  );
 }
 
 describe('production GM arbiter proposal timeout', () => {
@@ -276,23 +257,7 @@ describe('production GM arbiter proposal timeout', () => {
       registrySnapshot(CAMPAIGN_ID),
     );
 
-    const campaign = {
-      ...createCampaign('Runtime Timeout', 'mercenary', {
-        startingFunds: 1_000_000,
-      }),
-      id: RUNTIME_CAMPAIGN_ID,
-      coopSession: createHostCoopSession('ABC234', RUNTIME_MATCH_ID),
-    };
-    const force = makeForce(campaign.rootForceId, ['u-host-1']);
-    const runtime = await openCoopRuntimeSession(
-      { ...campaign, forces: new Map([[force.id, force]]) },
-      {
-        matchId: RUNTIME_MATCH_ID,
-        roomCode: 'ABC234',
-        hostPlayerId: 'host',
-        arbitrationMode: 'host-review',
-      },
-    );
+    const runtime = await openRuntime('Runtime Timeout');
 
     expect(entry.arbiter.proposalTimeoutMs).toBe(
       PRODUCTION_PROPOSAL_TIMEOUT_MS,
@@ -306,23 +271,7 @@ describe('production GM arbiter proposal timeout', () => {
 
   it('runtime waiters hear the timeout through the existing outcome path', async () => {
     jest.useFakeTimers();
-    const campaign = {
-      ...createCampaign('Runtime Timeout Waiter', 'mercenary', {
-        startingFunds: 1_000_000,
-      }),
-      id: RUNTIME_CAMPAIGN_ID,
-      coopSession: createHostCoopSession('ABC234', RUNTIME_MATCH_ID),
-    };
-    const force = makeForce(campaign.rootForceId, ['u-host-1']);
-    await openCoopRuntimeSession(
-      { ...campaign, forces: new Map([[force.id, force]]) },
-      {
-        matchId: RUNTIME_MATCH_ID,
-        roomCode: 'ABC234',
-        hostPlayerId: 'host',
-        arbitrationMode: 'host-review',
-      },
-    );
+    await openRuntime('Runtime Timeout Waiter');
 
     const pending = submitGuestProposalToHost(
       RUNTIME_MATCH_ID,

@@ -6,23 +6,17 @@
 import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type { IMechToken, IMovementRangeHex } from '@/types/gameplay';
+import type { IMechToken } from '@/types/gameplay';
 
-import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
 import { WeightClass } from '@/types/enums/WeightClass';
-import {
-  Facing,
-  GameSide,
-  MovementType,
-  TokenUnitType,
-} from '@/types/gameplay';
-import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
+import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
 import { MovementBands } from '../../turnSequence/MovementBandsLayer';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { CENTER_EASE_MS } from '../useMapInteraction.constants';
+import { sixHexReach } from './movementBands.test-helpers';
 
 type Layout = Parameters<
   typeof import('@/components/gameplay/tabletop/labelLayout').layoutTabletopScene
@@ -81,20 +75,7 @@ const tokens = [
   mech('b', 'Atlas', { q: 1, r: 2 }, GameSide.Player),
   mech('c', 'Marauder', { q: -1, r: -3 }, GameSide.Opponent),
 ];
-// Running past four hexes, so the board carries evasion marks to avoid.
-const range: readonly IMovementRangeHex[] = hexesInRange(origin, 6)
-  .filter((hex) => hexDistance(hex, origin) > 0)
-  .filter((hex) => hexDistance(hex, { q: 0, r: 0 }) <= 6)
-  .map((hex) => {
-    const mpCost = hexDistance(hex, origin);
-    return {
-      hex,
-      mpCost,
-      reachable: true,
-      movementType: mpCost > 4 ? MovementType.Run : MovementType.Walk,
-    };
-  });
-const bands = buildMovementBands(range, origin);
+const { range, bands } = sixHexReach(origin);
 
 describe('label layouts per camera change', () => {
   let latest: MapInteractionState | null = null;

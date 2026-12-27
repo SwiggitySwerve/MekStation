@@ -61,6 +61,11 @@ import {
   validateMovement,
 } from '../validation';
 import {
+  TRIPOD_TURN_RULES,
+  lcg,
+  twoCorridorGrid,
+} from './commitValidation.turning.test-helpers';
+import {
   createHexGrid,
   deriveMovementRangeHexForDestination,
   deriveReachableHexes,
@@ -79,10 +84,6 @@ const NE = (n: number): IHexCoordinate => ({ q: n, r: -n });
 const FREE_TURN_RULES: IGroundTurnRules = {
   turnsAreFree: true,
   onlyFirstOfConsecutiveTurnsCosts: false,
-};
-const TRIPOD_TURN_RULES: IGroundTurnRules = {
-  turnsAreFree: false,
-  onlyFirstOfConsecutiveTurnsCosts: true,
 };
 const DEFAULT_TURN_RULES: IGroundTurnRules = {
   turnsAreFree: false,
@@ -110,82 +111,6 @@ const LIGHT_WOODS = terrainStringFromFeatures([
 const ROUGH = terrainStringFromFeatures([
   { type: TerrainType.Rough, level: 1 },
 ]);
-
-/**
- * Grid where reaching `(0, 3)` from `(0, 0)` facing North has two corridors:
- * - East detour `(0,0)->(1,-1)->(2,-1)->(2,0)->(2,1)->(1,2)->(0,3)`? No:
- *   Keep it compact and unambiguous using impassable depth-3 water walls!
- *
- * Here we build a tight 2-corridor map from `(0, 0)` facing North to `(0, 2)`:
- * - Straight South corridor: `(0,0) -> (0,1) [elevation 1] -> (0,2) [elevation 0]`
- *   Entries: `(0,1)` costs 2 MP (+1 elev), `(0,2)` costs 2 MP (-1 elev) => 4 entry MP.
- *   Turns: ONE 3-hexside turn N->S before first step:
- *   - Default biped: 3 turning MP => total 7 MP
- *   - Intact tripod: 1 turning MP => total 5 MP
- *   - After standing (`startsAfterStanding`): 0 turning MP => total 4 MP
- * - East zig-zag corridor: `(0,0) -> (1,-1) [NE] -> (1,0) [S] -> (1,1) [S] -> (0,2) [SW]`?
- *   Wait: `(0,0)` to `(1,-1)` is NE (1 turn), `(1,-1)->(1,0)` is S (2 turns).
- *   Instead use a 3-step clear zig-zag with 3 SEPARATE 1-hexside turns, OR
- *   `(0,0)->(0,-1)[N]->(1,-1)[SE]->(1,0)[S]` (3 entry MP, turns: N->SE (2), SE->S (1))!
- *
- * Even cleaner: destination `(1, 1)` from `(0, 0)` facing North:
- * - Corridor A (3 entry MP, clear, 2 separate turns):
- *   `(0,0) -> (1,-1)[NE: 1 turn] -> (2,-1)[SE: 1 turn]?` No, `(1,0)` is SE of `(0,0)`.
- *   Path A: `(0,0) -> (1,-1)[NE, 1 turn] -> (1,0)[S, 2 turns] -> (1,1)[S, 0 turns]` = 3 entry + 3 turns.
- *   Let's construct explicit walls so ONLY two routes exist to `dest = (0, 2)`:
- *   Route A (North-East arc, clear, 3 entry? min dist from (0,0) to (0,2) is 2):
- *   To `(0, 2)` with walls blocking West (`q < 0`) and `(1, 1)` blocked?
- *   Check exact axial neighbors:
- *   - N: `(0, -1)` (facing 0)
- *   - NE: `(1, -1)` (facing 1)
- *   - SE: `(1, 0)` (facing 2)
- *   - S: `(0, 1)` (facing 3)
- *   - SW: `(-1, 1)` (facing 4)
- *   - NW: `(-1, 0)` (facing 5)
- *
- *   Destination `(0, 2)` from `(0, 0)` facing North (0):
- *   - Route S (straight South over hill at `(0,1)` elev 1):
- *     `(0,0) -> (0,1)[S, elev 1: 2 MP] -> (0,2)[S, elev 0: 2 MP]`
- *     Entry = 4 MP.
- *     Turns (toFacing = S):
- *       - Default biped: N->S (3) = 3 MP => total 7 MP
- *       - Intact tripod: N->S (1) = 1 MP => total 5 MP
- *       - After standing (biped): N->S (0) = 0 MP => total 4 MP
- *   - Route E (flat clear arc around hill, 4 hexes? `(0,0)->(1,0)->(1,1)->(0,2)` is 3 hexes!):
- *     `(0,0) -> (1,0)[SE, clear: 1] -> (1,1)[S, clear: 1] -> (0,2)[SW, clear: 1]`
- *     Entry = 3 MP! (Strictly cheaper entry-only than Route S's 4 MP, so entry-only A* ALWAYS picks Route E!)
- *     Directions: SE (2), S (3), SW (4).
- *     Turns ending at path-end facing (SW):
- *       - N->SE (2), SE->S (1), S->SW (1):
- *         - Default biped: 2 + 1 + 1 = 4 MP => total 3 + 4 = 7 MP
- *         - Intact tripod: 1 + 1 + 1 = 3 MP => total 3 + 3 = 6 MP (Route S is 5 MP — STRICTLY CHEAPER!)
- *         - After standing (biped): 0 + 1 + 1 = 2 MP => total 3 + 2 = 5 MP (Route S is 4 MP — STRICTLY CHEAPER!)
- *     Turns ending at declared final facing `Facing.South`:
- *       - N->SE (2), SE->S (1), S->SW (1), SW->S (1):
- *         - Default biped: 2 + 1 + 1 + 1 = 5 MP => total 8 MP (Route S is 7 MP)
- *         - Intact tripod: 1 + 1 + 1 + 1 = 4 MP => total 7 MP (Route S is 5 MP — STRICTLY CHEAPER!)
- *         - After standing (biped): 0 + 1 + 1 + 1 = 3 MP!
- *           NOTE: `turning (3) <= groundTurnMpCost(North, South) (3)`!
- *           So if `cheapestValidatedGroundPath` forgets `startsAfterStanding ? 0 : ...`,
- *           it early-exits and keeps Route E (total 6 MP) instead of Route S (total 4 MP)!!
- */
-function twoCorridorGrid(): IHexGrid {
-  // Deep water (level 3) is impassable for BattleMechs (Mek max water depth is 2? Wait: Meks can walk in depth 3!
-  // Use elevation 4 cliffs (delta > 2 is impassable for ground Mechs) as airtight walls!)
-  let grid = createHexGrid({ radius: 4 });
-  for (const hex of grid.hexes.values()) {
-    grid = setHex(grid, hex.coord, '', 5);
-  }
-  // Open origin and destination at elevation 0
-  grid = setHex(grid, ORIGIN, '', 0);
-  grid = setHex(grid, S(2), '', 0);
-  // Route S: straight South over a level-1 hill at (0, 1) -> entry 2 + 2 = 4 MP
-  grid = setHex(grid, S(1), '', 1);
-  // Route E: flat clear arc (0,0) -> (1,0) -> (1,1) -> (0,2) -> entry 1 + 1 + 1 = 3 MP
-  grid = setHex(grid, SE(1), '', 0);
-  grid = setHex(grid, { q: 1, r: 1 }, '', 0);
-  return grid;
-}
 
 const ROUTE_S: readonly IHexCoordinate[] = [ORIGIN, S(1), S(2)];
 const ROUTE_E: readonly IHexCoordinate[] = [
@@ -1029,14 +954,6 @@ describe('seeded preview / planning / validation / commit agreement invariants a
     Facing.Northwest,
   ];
   const TERRAINS = [LIGHT_WOODS, HEAVY_WOODS, ROUGH, WATER_1] as const;
-
-  function lcg(seed: number): () => number {
-    let s = seed >>> 0;
-    return () => {
-      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
-  }
 
   function randomExceptionalGrid(random: () => number): IHexGrid {
     let grid = createHexGrid({ radius: 5 });

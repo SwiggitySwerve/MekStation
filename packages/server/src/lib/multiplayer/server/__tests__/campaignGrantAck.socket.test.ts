@@ -9,7 +9,7 @@
  * of re-reading the stream from the beginning.
  */
 
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
+import assert from 'node:assert/strict';
 
 import {
   EVENT_TS,
@@ -24,6 +24,7 @@ import { readParticipantDeliveryCursor } from '@/lib/campaign/delivery/participa
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import {
   drain,
+  framesOf,
   harnessGrantChannel,
   issueSignedGrant,
   MATCH_ID,
@@ -37,16 +38,15 @@ const CAMPAIGN_ID = 'campaign-ack-socket';
 
 /** Sequences delivered to one socket, in wire order. */
 function deliveredSequences(socket: MockWireSocket): number[] {
-  return socket.sent
-    .filter(
-      (
-        message: IServerMessage,
-      ): message is Extract<
-        IServerMessage,
-        { kind: 'CampaignGrantDelivery' }
-      > => message.kind === 'CampaignGrantDelivery',
-    )
-    .flatMap((frame) => frame.items.map((item) => item.deliverySequence));
+  return framesOf(socket, 'CampaignGrantDelivery').flatMap((frame) =>
+    frame.items.map((item) => item.deliverySequence),
+  );
+}
+
+function firstDelivery(socket: MockWireSocket) {
+  const [frame] = framesOf(socket, 'CampaignGrantDelivery');
+  assert.ok(frame, 'no delivery reached this socket');
+  return frame;
 }
 
 describe('campaign grant acknowledgement over the socket', () => {
@@ -73,7 +73,6 @@ describe('campaign grant acknowledgement over the socket', () => {
   async function joinedSocket(
     grantId: string,
     token: unknown,
-    cursor: { deliveryEpochId: string; afterSequence: number } | null = null,
   ): Promise<MockWireSocket> {
     const socket = new MockWireSocket();
     await bindCampaignSyncConnection({
@@ -95,7 +94,7 @@ describe('campaign grant acknowledgement over the socket', () => {
       campaignId: CAMPAIGN_ID,
       grantId,
       token,
-      cursor,
+      cursor: null,
     });
     await drain(() => deliveredSequences(socket).length > 0);
     return socket;
@@ -116,11 +115,7 @@ describe('campaign grant acknowledgement over the socket', () => {
       scopes: ['campaign'],
     });
     const socket = await joinedSocket(grant.grantId, token);
-    const epoch = socket.sent.find(
-      (message) => message.kind === 'CampaignGrantDelivery',
-    );
-    expect(epoch?.kind).toBe('CampaignGrantDelivery');
-    if (epoch?.kind !== 'CampaignGrantDelivery') return;
+    const epoch = firstDelivery(socket);
 
     socket.inbound({
       kind: 'CampaignGrantAck',
@@ -152,11 +147,7 @@ describe('campaign grant acknowledgement over the socket', () => {
     // Vacuity guard: the refusal below means nothing unless this socket
     // really did join and really is delivering.
     expect(deliveredSequences(socket)).toEqual([1, 2, 3]);
-    const frame = socket.sent.find(
-      (message) => message.kind === 'CampaignGrantDelivery',
-    );
-    expect(frame?.kind).toBe('CampaignGrantDelivery');
-    if (frame?.kind !== 'CampaignGrantDelivery') return;
+    const frame = firstDelivery(socket);
 
     // A grant this participant genuinely holds - but NOT the one this
     // connection presented a token for. The socket proved one thing and
@@ -187,10 +178,7 @@ describe('campaign grant acknowledgement over the socket', () => {
     });
     const first = await joinedSocket(grant.grantId, token);
     expect(deliveredSequences(first)).toEqual([1, 2, 3]);
-    const frame = first.sent.find(
-      (message) => message.kind === 'CampaignGrantDelivery',
-    );
-    if (frame?.kind !== 'CampaignGrantDelivery') return;
+    const frame = firstDelivery(first);
 
     first.inbound({
       kind: 'CampaignGrantAck',

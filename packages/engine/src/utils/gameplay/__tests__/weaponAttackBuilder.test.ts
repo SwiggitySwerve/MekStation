@@ -14,8 +14,7 @@ import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
-import { GameSide, RangeBracket } from '@/types/gameplay';
-import { FiringArc } from '@/types/gameplay';
+import { FiringArc, GameSide, RangeBracket } from '@/types/gameplay';
 import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import { isMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics/missileMechanics';
 import {
@@ -69,10 +68,14 @@ const lrm10: IWeapon = {
   destroyed: false,
 };
 
+// The warning cases spy on the logger.
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 describe('buildWeaponAttack', () => {
   it('returns real weapon stats when the weapon is found', () => {
     const result = buildWeaponAttack('ml-1', [mediumLaser]);
-    expect(result).not.toBeNull();
     expect(result?.damage).toBe(5);
     expect(result?.heat).toBe(3);
     expect(result?.shortRange).toBe(3);
@@ -96,89 +99,62 @@ describe('buildWeaponAttack', () => {
     expect(result?.extremeRange).toBe(9);
   });
 
-  it('preserves mounted firing arc for engine arc checks', () => {
-    const result = buildWeaponAttack('rear-ml-1', [
+  it.each<[string, string, Partial<IWeapon>]>([
+    [
+      'mounted firing arc for engine arc checks',
+      'rear-ml-1',
+      { mountingArc: FiringArc.Rear },
+    ],
+    [
+      'represented multi-arc mounts for engine arc checks',
+      'sponson-ml-1',
+      { mountingArcs: [FiringArc.Front, FiringArc.Left] },
+    ],
+    [
+      'represented mount location for hull-down attacker gates',
+      'leg-ml-1',
+      { location: 'left_leg' },
+    ],
+    [
+      'vehicle mount metadata for vehicle to-hit modifiers',
+      'chin-ml-1',
       {
-        ...mediumLaser,
-        id: 'rear-ml-1',
-        mountingArc: FiringArc.Rear,
-      },
-    ]);
-    expect(result?.mountingArc).toBe(FiringArc.Rear);
-  });
-
-  it('preserves represented multi-arc mounts for engine arc checks', () => {
-    const result = buildWeaponAttack('sponson-ml-1', [
-      {
-        ...mediumLaser,
-        id: 'sponson-ml-1',
-        mountingArcs: [FiringArc.Front, FiringArc.Left],
-      },
-    ]);
-    expect(result?.mountingArcs).toEqual([FiringArc.Front, FiringArc.Left]);
-  });
-
-  it('preserves represented mount location for hull-down attacker gates', () => {
-    const result = buildWeaponAttack('leg-ml-1', [
-      {
-        ...mediumLaser,
-        id: 'leg-ml-1',
-        location: 'left_leg',
-      },
-    ]);
-
-    expect(result?.location).toBe('left_leg');
-  });
-
-  it('preserves vehicle mount metadata for vehicle to-hit modifiers', () => {
-    const result = buildWeaponAttack('chin-ml-1', [
-      {
-        ...mediumLaser,
-        id: 'chin-ml-1',
         vehicleMountLocation: VehicleLocation.TURRET,
         vehicleIsTurretMounted: true,
       },
-    ]);
-    expect(result?.vehicleMountLocation).toBe(VehicleLocation.TURRET);
-    expect(result?.vehicleIsTurretMounted).toBe(true);
+    ],
+  ])('preserves %s', (_what, id, mount) => {
+    const result = buildWeaponAttack(id, [{ ...mediumLaser, id, ...mount }]);
+    expect(result).toMatchObject(mount);
   });
 
-  it('returns null + warns when the weapon id is not on the unit', () => {
+  it.each([
+    [
+      'the weapon id is not on the unit',
+      'nonexistent',
+      mediumLaser,
+      'Weapon "nonexistent" not found',
+    ],
+    [
+      'the weapon is destroyed',
+      'ml-1',
+      { ...mediumLaser, destroyed: true },
+      'is destroyed',
+    ],
+  ])('returns null + warns when %s', (_case, id, weapon, message) => {
     const warnSpy = jest.spyOn(logger, 'warn').mockImplementation();
-    const result = buildWeaponAttack('nonexistent', [mediumLaser], 'unit-1');
+    const result = buildWeaponAttack(id, [weapon], 'unit-1');
     expect(result).toBeNull();
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Weapon "nonexistent" not found'),
-    );
-    warnSpy.mockRestore();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining(message));
   });
 
-  it('returns null + warns when the weapon is destroyed', () => {
-    const warnSpy = jest.spyOn(logger, 'warn').mockImplementation();
-    const destroyed = { ...mediumLaser, destroyed: true };
-    const result = buildWeaponAttack('ml-1', [destroyed], 'unit-1');
-    expect(result).toBeNull();
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('is destroyed'),
-    );
-    warnSpy.mockRestore();
-  });
-
-  it('infers ENERGY category for energy weapons (ammoPerTon = -1)', () => {
-    expect(buildWeaponAttack('ml-1', [mediumLaser])?.category).toBe(
-      WeaponCategory.ENERGY,
-    );
-  });
-
-  it('infers BALLISTIC category for autocannons', () => {
-    expect(buildWeaponAttack('ac20-1', [ac20])?.category).toBe(
-      WeaponCategory.BALLISTIC,
-    );
-  });
-
-  it('infers MISSILE category for LRM/SRM', () => {
-    expect(buildWeaponAttack('lrm10-1', [lrm10])?.category).toBe(
-      WeaponCategory.MISSILE,
+  it.each([
+    ['ENERGY', 'energy weapons (ammoPerTon = -1)', mediumLaser],
+    ['BALLISTIC', 'autocannons', ac20],
+    ['MISSILE', 'LRM/SRM', lrm10],
+  ] as const)('infers %s category for %s', (category, _what, weapon) => {
+    expect(buildWeaponAttack(weapon.id, [weapon])?.category).toBe(
+      WeaponCategory[category],
     );
   });
 
@@ -227,12 +203,12 @@ describe('buildWeaponAttacks', () => {
     expect(results).toHaveLength(2);
     expect(results.map((r) => r.weaponId)).toEqual(['ml-1', 'ac20-1']);
     expect(warnSpy).toHaveBeenCalled();
-    warnSpy.mockRestore();
   });
 
   it('preserves real damage + heat for every resolved weapon', () => {
     // Per wire-real-weapon-data smoke test: 1 PPC + 2 Medium Lasers.
     // damage should be [10, 5, 5], NOT [5, 5, 5]; heat should be [10, 3, 3].
+    // The old weapons.length*3 bug gave a heat total of 9.
     const ppc: IWeapon = {
       id: 'ppc-1',
       name: 'PPC',
@@ -252,19 +228,16 @@ describe('buildWeaponAttacks', () => {
     );
     expect(results.map((r) => r.damage)).toEqual([10, 5, 5]);
     expect(results.map((r) => r.heat)).toEqual([10, 3, 3]);
-    const totalHeat = results.reduce((sum, r) => sum + r.heat, 0);
-    expect(totalHeat).toBe(16); // was 3*3=9 under the old weapons.length*3 bug
   });
 });
 
 // These are catalog inputs, not a copied category rule. The fixed native-name
 // cases below also challenge the boundary independently of catalog filtering.
+const catalogItems = WEAPON_CATALOG_FILES.flatMap((file) => file.items ?? []);
 const unknownCapacityMissiles = [
   ...new Set(
-    WEAPON_CATALOG_FILES.flatMap((file) =>
-      (file.items ?? []).flatMap((item) =>
-        typeof item.id === 'string' ? [item.id] : [],
-      ),
+    catalogItems.flatMap((item) =>
+      typeof item.id === 'string' ? [item.id] : [],
     ),
   ),
 ].flatMap((id) => {
@@ -281,21 +254,15 @@ describe('missile classification reaches the existing specialist to-hit rule', (
       (row) =>
         row.kind === 'weapons' && isMissileWeapon(String(row.values.name)),
     );
-    for (const { id } of unknownCapacityMissiles.filter((row) =>
+    const addedHere = unknownCapacityMissiles.filter((row) =>
       javaCatalogAdditionById.has(row.id),
-    )) {
-      expectJavaCatalogAddition(
-        WEAPON_CATALOG_FILES.flatMap((file) => file.items ?? []).find(
-          (item) => item.id === id,
-        ),
-      );
+    );
+    for (const { id } of addedHere) {
+      expectJavaCatalogAddition(catalogItems.find((item) => item.id === id));
     }
-    expect(
-      unknownCapacityMissiles
-        .filter((row) => javaCatalogAdditionById.has(row.id))
-        .map((row) => row.id)
-        .sort(),
-    ).toEqual(added.map((row) => String(row.values.id)).sort());
+    expect(addedHere.map((row) => row.id).sort()).toEqual(
+      added.map((row) => String(row.values.id)).sort(),
+    );
     const torpedoes = unknownCapacityMissiles.filter(
       ({ id, data }) =>
         /^[LS]RT \d/.test(data.name) && !javaCatalogAdditionById.has(id),

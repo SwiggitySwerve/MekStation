@@ -5,10 +5,6 @@ import {
   calculatePartialCoverModifier,
 } from './toHit.test-helpers';
 
-// =============================================================================
-// calculateImmobileModifier Tests
-// =============================================================================
-
 describe('calculateImmobileModifier', () => {
   it('should return null when target is not immobile', () => {
     const modifier = calculateImmobileModifier(false);
@@ -16,29 +12,14 @@ describe('calculateImmobileModifier', () => {
   });
 
   it('should return -4 when target is immobile', () => {
-    const modifier = calculateImmobileModifier(true);
-    expect(modifier?.value).toBe(-4);
-  });
-
-  it('should set source to "other"', () => {
-    const modifier = calculateImmobileModifier(true);
-    expect(modifier?.source).toBe('other');
-  });
-
-  it('should include "Immobile" in name', () => {
-    const modifier = calculateImmobileModifier(true);
-    expect(modifier?.name).toContain('Immobile');
-  });
-
-  it('should include "-4" in description', () => {
-    const modifier = calculateImmobileModifier(true);
-    expect(modifier?.description).toContain('-4');
+    expect(calculateImmobileModifier(true)).toMatchObject({
+      value: -4,
+      source: 'other',
+      name: expect.stringContaining('Immobile'),
+      description: expect.stringContaining('-4'),
+    });
   });
 });
-
-// =============================================================================
-// calculatePartialCoverModifier Tests
-// =============================================================================
 
 describe('calculatePartialCoverModifier', () => {
   it('should return null when target is not in partial cover', () => {
@@ -47,22 +28,11 @@ describe('calculatePartialCoverModifier', () => {
   });
 
   it('should return +1 when target is in partial cover', () => {
-    const modifier = calculatePartialCoverModifier(true);
-    expect(modifier?.value).toBe(1);
-  });
-
-  it('should set source to "terrain"', () => {
-    const modifier = calculatePartialCoverModifier(true);
-    expect(modifier?.source).toBe('terrain');
-  });
-
-  it('should include "Cover" in name', () => {
-    const modifier = calculatePartialCoverModifier(true);
-    expect(modifier?.name).toContain('Cover');
-  });
-
-  it('should include "+1" in description', () => {
-    const modifier = calculatePartialCoverModifier(true);
-    expect(modifier?.description).toContain('+1');
+    expect(calculatePartialCoverModifier(true)).toMatchObject({
+      value: 1,
+      source: 'terrain',
+      name: expect.stringContaining('Cover'),
+      description: expect.stringContaining('+1'),
+    });
   });
 });

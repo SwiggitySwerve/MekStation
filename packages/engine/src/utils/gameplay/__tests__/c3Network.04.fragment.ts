@@ -26,10 +26,6 @@ const MEDIUM_LASER: IWeaponRangeProfile = {
   long: 9,
 };
 
-// =============================================================================
-// Network Formation
-// =============================================================================
-
 describe('ECM Disrupts C3', () => {
   it('should allow C3 benefit when ECM not affecting attacker', () => {
     const network = createC3MasterSlaveNetwork('net1', [
@@ -123,8 +119,8 @@ describe('calculateToHitWithC3', () => {
     partialCover: false,
   };
 
-  it('should reduce range bracket modifier when C3 provides benefit', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
+  function attackerWithSpotter() {
+    return createC3MasterSlaveNetwork('net1', [
       createC3Unit({
         entityId: 'attacker',
         teamId: 'team1',
@@ -138,6 +134,10 @@ describe('calculateToHitWithC3', () => {
         position: { q: 2, r: 0 },
       }),
     ])!;
+  }
+
+  it('should reduce range bracket modifier when C3 provides benefit', () => {
+    const network = attackerWithSpotter();
 
     const c3State = addC3Network(createEmptyC3State(), network);
 
@@ -206,20 +206,7 @@ describe('calculateToHitWithC3', () => {
   });
 
   it('should use own bracket when ECM disrupts C3', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({
-        entityId: 'attacker',
-        teamId: 'team1',
-        role: 'master',
-        position: { q: 8, r: 0 },
-      }),
-      createC3Unit({
-        entityId: 'spotter',
-        teamId: 'team1',
-        role: 'slave',
-        position: { q: 2, r: 0 },
-      }),
-    ])!;
+    const network = attackerWithSpotter();
 
     const c3State = addC3Network(createEmptyC3State(), network);
 
@@ -245,20 +232,7 @@ describe('calculateToHitWithC3', () => {
   });
 
   it('should use own bracket when iNARC ECM pod state disrupts C3', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({
-        entityId: 'attacker',
-        teamId: 'team1',
-        role: 'master',
-        position: { q: 8, r: 0 },
-      }),
-      createC3Unit({
-        entityId: 'spotter',
-        teamId: 'team1',
-        role: 'slave',
-        position: { q: 2, r: 0 },
-      }),
-    ])!;
+    const network = attackerWithSpotter();
 
     const disruption = resolveC3ECMDisruption(
       [
@@ -309,10 +283,6 @@ describe('calculateToHitWithC3', () => {
     expect(rangeModifier?.value).toBe(4);
   });
 });
-
-// =============================================================================
-// Helper: isBetterBracket
-// =============================================================================
 
 describe('isBetterBracket', () => {
   it('should rank Short < Medium < Long < Extreme < OutOfRange', () => {

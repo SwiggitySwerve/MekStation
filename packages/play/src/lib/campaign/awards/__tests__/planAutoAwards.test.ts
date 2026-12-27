@@ -8,7 +8,7 @@
  * reads; no catalog award is stackable today.
  */
 
-import type { IAward, IPilotAward } from '@/types/award/AwardInterfaces';
+import type { IPilotAward } from '@/types/award/AwardInterfaces';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
@@ -30,26 +30,13 @@ import {
   stackAwardGrants,
 } from '../planAutoAwards';
 
-jest.mock('@/types/award/AwardCatalog', () => {
-  const actual = jest.requireActual<
-    typeof import('@/types/award/AwardCatalog')
-  >('@/types/award/AwardCatalog');
-  return {
-    ...actual,
-    getAutoGrantableAwards: (): IAward[] =>
-      actual.getAutoGrantableAwards().map((award) =>
-        award.id === 'first-blood'
-          ? {
-              ...award,
-              autoGrantCriteria: {
-                ...award.autoGrantCriteria!,
-                stackable: true,
-              },
-            }
-          : award,
-      ),
-  };
-});
+jest.mock('@/types/award/AwardCatalog', () =>
+  jest
+    .requireActual<typeof import('./stackableAward.test-helpers')>(
+      './stackableAward.test-helpers',
+    )
+    .catalogWithStackableFirstBlood(),
+);
 
 const BATTLE_DATE = '3025-07-01T00:00:00.000Z';
 

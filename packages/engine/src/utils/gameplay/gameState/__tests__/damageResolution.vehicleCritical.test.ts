@@ -1,10 +1,8 @@
 /**
  * applyCriticalHitResolved — vehicle critical replay tests
  *
- * Per `align-vehicle-critical-location-tables` game-state-management delta
- * ("Representable Vehicle Critical Replay Effects"): replaying a
- * `CriticalHitResolved` event against a unit with a vehicle combat-state
- * envelope SHALL mirror the critical effect into that envelope.
+ * Replaying a `CriticalHitResolved` event against a unit with a vehicle
+ * combat-state envelope SHALL mirror the critical effect into that envelope.
  *   - `fuel_tank` destroys the vehicle with cause `fuel_tank_explosion`
  *     (MegaMek TWGameManager Tank.CRIT_FUEL_TANK → destroyEntity
  *     "fuel explosion").

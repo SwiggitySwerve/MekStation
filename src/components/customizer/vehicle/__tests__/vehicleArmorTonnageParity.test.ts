@@ -19,9 +19,6 @@
  *   - `ui/generalUnit/ArmorAllocationView.java:243-279`
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import {
@@ -48,29 +45,18 @@ import {
   serializeCustomVehicleState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
+import { loadCanonicalVehicle } from './vehicleFixtures.test-support';
+
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 type RawDoc = Record<string, unknown> & {
   id: string;
   vehicleEditor?: Record<string, unknown>;
 };
-
-function loadCatalogVehicle(fileName: string): RawDoc {
-  return JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/vehicles', fileName),
-      'utf8',
-    ),
-  ) as RawDoc;
-}
 
 function saveVehicle(state: VehicleState, idSuffix: string): RawDoc {
   return JSON.parse(
@@ -90,50 +76,28 @@ function stripVehicleEditor(saved: RawDoc): RawDoc {
   return portable as RawDoc;
 }
 
-function inspectRoundTrip(state: VehicleState, idSuffix: string) {
-  const liveWeights = calculateWeightBreakdown(state, true);
-  const liveValidation = validateStatusBarState(state, liveWeights);
-  const liveBV = computeVehicleBVFromState(state).final;
+function inspect(state: VehicleState) {
+  const weights = calculateWeightBreakdown(state, true);
+  return {
+    state,
+    weights,
+    validation: validateStatusBarState(state, weights),
+    bv: computeVehicleBVFromState(state).final,
+  };
+}
 
+function inspectRoundTrip(state: VehicleState, idSuffix: string) {
+  const live = inspect(state);
   const saved = saveVehicle(state, idSuffix);
   const detached = stripVehicleEditor(saved);
 
-  const editorReopened = mapToVehicleState(saved);
-  const editorWeights = calculateWeightBreakdown(editorReopened, true);
-  const editorValidation = validateStatusBarState(
-    editorReopened,
-    editorWeights,
-  );
-
-  const portableReopened = mapToVehicleState(detached);
-  const portableWeights = calculateWeightBreakdown(portableReopened, true);
-  const portableValidation = validateStatusBarState(
-    portableReopened,
-    portableWeights,
-  );
-
   return {
-    live: {
-      state,
-      weights: liveWeights,
-      validation: liveValidation,
-      bv: liveBV,
-    },
-    editor: {
-      state: editorReopened,
-      weights: editorWeights,
-      validation: editorValidation,
-      bv: computeVehicleBVFromState(editorReopened).final,
-    },
+    live,
+    editor: inspect(mapToVehicleState(saved)),
     portable: {
-      state: portableReopened,
-      weights: portableWeights,
-      validation: portableValidation,
-      bv: computeVehicleBVFromState(portableReopened).final,
+      ...inspect(mapToVehicleState(detached)),
       contractBV: calculateUnitBV(detached),
     },
-    saved,
-    detached,
   };
 }
 
@@ -148,9 +112,7 @@ beforeEach(() => {
 
 describe('Phase 2 vehicle & support vehicle armor-point vs tonnage parity', () => {
   it('syncs AC-2 Carrier clearAllArmor() across live mass, editor reopen, and detached portable reopen', () => {
-    const store = createVehicleStore(
-      mapToVehicleState(loadCatalogVehicle('AC-2 Carrier.json')),
-    );
+    const store = createVehicleStore(loadCanonicalVehicle('AC-2 Carrier.json'));
     expect(store.getState().armorTonnage).toBe(3);
 
     store.getState().clearAllArmor();
@@ -176,9 +138,7 @@ describe('Phase 2 vehicle & support vehicle armor-point vs tonnage parity', () =
   });
 
   it('keeps AC-2 Carrier point edits (down, redistribute, up into overweight) identical across live, editor, and detached reopen', () => {
-    const store = createVehicleStore(
-      mapToVehicleState(loadCatalogVehicle('AC-2 Carrier.json')),
-    );
+    const store = createVehicleStore(loadCanonicalVehicle('AC-2 Carrier.json'));
 
     // Lower Front 12 -> 0 (36 pts -> 2.5 t, exact 59.5 t)
     store.getState().setLocationArmor(VehicleLocation.FRONT, 0);
@@ -222,7 +182,7 @@ describe('Phase 2 vehicle & support vehicle armor-point vs tonnage parity', () =
 
   it('catches Hi-Scout Drone (NapFind) small-support point increases live, flips overweight, and matches detached reopen', () => {
     const store = createVehicleStore(
-      mapToVehicleState(loadCatalogVehicle('Hi-Scout Drone (NapFind).json')),
+      loadCanonicalVehicle('Hi-Scout Drone (NapFind).json'),
     );
     expect(store.getState().armorTonnage).toBe(0.04);
     expect(store.getState().armorAllocation[VehicleLocation.FRONT]).toBe(1);
@@ -327,7 +287,7 @@ describe('Phase 2 vehicle & support vehicle armor-point vs tonnage parity', () =
 
     // 2. Small support vehicle explicit paid tonnage (Hi-Scout Drone setArmorTonnage(0.24) with 1 pt allocated):
     const droneStore = createVehicleStore(
-      mapToVehicleState(loadCatalogVehicle('Hi-Scout Drone (NapFind).json')),
+      loadCanonicalVehicle('Hi-Scout Drone (NapFind).json'),
     );
     droneStore.getState().setArmorTonnage(0.24);
     const paidWeights = calculateWeightBreakdown(droneStore.getState(), true);
@@ -350,9 +310,7 @@ describe('Phase 2 vehicle & support vehicle armor-point vs tonnage parity', () =
   });
 
   it('prevents bypassing overweight via explicit lower armorTonnage while preserving negative unallocated target during trimming', () => {
-    const store = createVehicleStore(
-      mapToVehicleState(loadCatalogVehicle('AC-2 Carrier.json')),
-    );
+    const store = createVehicleStore(loadCanonicalVehicle('AC-2 Carrier.json'));
     // Explicitly lower paid budget to 2.0 t while 48 pts (3.0 t) are still allocated.
     store.getState().setArmorTonnage(2);
     expect(store.getState().armorTonnage).toBe(2);
@@ -380,9 +338,8 @@ describe('Phase 2 vehicle & support vehicle armor-point vs tonnage parity', () =
     expect(calculateWeightBreakdown(store.getState(), true).armor).toBe(3);
 
     // Pre-fix stale saved document with low vehicleEditor.armorTonnage still fails overweight live.
-    const hiScoutDoc = loadCatalogVehicle('Hi-Scout Drone (NapFind).json');
     const hiScoutSaved = saveVehicle(
-      mapToVehicleState(hiScoutDoc),
+      loadCanonicalVehicle('Hi-Scout Drone (NapFind).json'),
       'stale-legacy',
     );
     const staleLegacy = {
@@ -409,7 +366,7 @@ describe('Phase 2 vehicle & support vehicle armor-point vs tonnage parity', () =
 
   it('syncs armorTonnage on stock turret removal while preserving explicit paid surplus', () => {
     const stockStore = createVehicleStore(
-      mapToVehicleState(loadCatalogVehicle('Scorpion Light Tank.json')),
+      loadCanonicalVehicle('Scorpion Light Tank.json'),
     );
     expect(stockStore.getState().armorTonnage).toBe(4);
     stockStore.getState().setTurretType(TurretType.NONE);
@@ -448,7 +405,7 @@ describe('Phase 2 vehicle & support vehicle armor-point vs tonnage parity', () =
 
     // With explicit paid surplus, removing the turret keeps the explicit paid tonnage.
     const surplusStore = createVehicleStore(
-      mapToVehicleState(loadCatalogVehicle('Scorpion Light Tank.json')),
+      loadCanonicalVehicle('Scorpion Light Tank.json'),
     );
     surplusStore.getState().setArmorTonnage(6);
     surplusStore.getState().setTurretType(TurretType.NONE);
@@ -462,7 +419,7 @@ describe('Phase 2 vehicle & support vehicle armor-point vs tonnage parity', () =
       ['Outrider.json', 0.15, 1.272],
       ['Air Car.json', 2, 42],
     ] as const) {
-      const state = mapToVehicleState(loadCatalogVehicle(file));
+      const state = loadCanonicalVehicle(file);
       const rt = inspectRoundTrip(state, file.replace(/[^a-z0-9]/gi, ''));
       expect(rt.live.state.armorTonnage).toBe(expectedArmor);
       expect(rt.live.weights.armor).toBe(expectedArmor);

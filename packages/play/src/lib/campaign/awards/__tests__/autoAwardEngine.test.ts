@@ -1,23 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
+import { describe, it, expect } from '@jest/globals';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { getEligiblePersonnel } from '@/lib/campaign/awards/planAutoAwards';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
-import {
-  type ICampaign,
-  createDefaultCampaignOptions,
-} from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { Money } from '@/types/campaign/Money';
-
-import {
-  useCampaignRosterStore,
-  usePilotStore,
-} from '../../__tests__/campaignDayStores.test-helpers';
 
 // =============================================================================
 // Fixture helpers
@@ -48,60 +37,11 @@ function makeEntry(
   };
 }
 
-function clearStores(): void {
-  useCampaignRosterStore.setState({
-    pilots: [],
-    units: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-    campaignId: null,
-  });
-  usePilotStore.setState({ pilots: [] });
-}
-
-function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
-  const options = {
-    ...createDefaultCampaignOptions(),
-    automaticAwards: true,
-    autoAwardConfig: createDefaultAutoAwardConfig(),
-  };
-
-  return {
-    id: 'campaign-test',
-    name: 'Test Campaign',
-    currentDate: new Date('3025-06-15'),
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    options,
-    campaignType: CampaignType.MERCENARY,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    ...overrides,
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: overrides?.unitCombatStates ?? {},
-  };
-}
-
 // =============================================================================
 // Tests
 // =============================================================================
 
 describe('autoAwardEngine', () => {
-  let campaign: ICampaign;
-
-  beforeEach(() => {
-    campaign = createTestCampaign();
-  });
-
-  afterEach(() => {
-    clearStores();
-  });
-
   describe('getEligiblePersonnel', () => {
     it('filters correctly — returns { entry, pilot } pairs', () => {
       const config = {
@@ -149,7 +89,6 @@ describe('autoAwardEngine', () => {
       const eligible = getEligiblePersonnel(entries, pilotsByPilotId, config);
 
       expect(eligible.length).toBe(1);
-      // PR2 transitional: vault join not yet wired — pilot always null
       expect(eligible[0].pilot).toBeNull();
     });
 
@@ -244,8 +183,6 @@ describe('autoAwardEngine', () => {
     it('excludes non-active personnel', () => {
       const config = createDefaultAutoAwardConfig();
 
-      // Use non-Active CampaignPilotStatus values (Wounded, MIA — no ON_LEAVE/RETIRED
-      // in CampaignPilotStatus; both map to non-Active for this check).
       const entries: ICampaignRosterEntry[] = [
         makeEntry('person-0', {
           status: CampaignPilotStatus.Wounded,

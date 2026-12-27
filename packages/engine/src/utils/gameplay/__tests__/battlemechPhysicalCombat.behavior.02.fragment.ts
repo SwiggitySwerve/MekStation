@@ -1,3 +1,6 @@
+import type { IUnitGameState } from '@/types/gameplay';
+import type { PhysicalAttackInvalidReason } from '@/utils/gameplay/physicalAttacks/types';
+
 import {
   Facing,
   GameSide,
@@ -143,7 +146,16 @@ describe('BattleMech physical combat behavior validation lane', () => {
     );
   });
 
-  it('removes ejected units from physical target eligibility', () => {
+  it.each<[string, Partial<IUnitGameState>]>([
+    [
+      'removes ejected units from physical target eligibility',
+      { hasEjected: true },
+    ],
+    [
+      'removes retreated units from physical target eligibility',
+      { hasRetreated: true },
+    ],
+  ])('%s', (_name, targetState) => {
     const attacker = unitState(
       'attacker',
       GameSide.Player,
@@ -156,9 +168,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       'target',
       GameSide.Opponent,
       { q: 1, r: 0 },
-      {
-        hasEjected: true,
-      },
+      targetState,
     );
 
     const options = getEligiblePhysicalAttacks(attacker, target, {
@@ -173,87 +183,71 @@ describe('BattleMech physical combat behavior validation lane', () => {
     expect(options).toHaveLength(0);
   });
 
-  it('removes retreated units from physical target eligibility', () => {
+  it.each<
+    [
+      string,
+      Partial<IUnitGameState>,
+      Partial<IUnitGameState>,
+      PhysicalAttackInvalidReason,
+    ]
+  >([
+    [
+      'projects swarming physical targets as restricted options',
+      {},
+      { isSwarming: true },
+      'TargetSwarming',
+    ],
+    [
+      'projects targets making DFA as restricted physical options',
+      {},
+      { isMakingDFA: true },
+      'TargetMakingDFA',
+    ],
+    [
+      'projects targets inside another building as restricted physical options',
+      {},
+      { occupiedBuildingId: 'building-east' },
+      'TargetInsideBuilding',
+    ],
+    [
+      'projects airborne targets as restricted physical options',
+      {},
+      { isAirborne: true },
+      'TargetAirborne',
+    ],
+    [
+      'projects evading attackers as restricted physical options',
+      { isEvading: true },
+      {},
+      'AttackerEvading',
+    ],
+    [
+      'projects cargo-interacting attackers as restricted physical options',
+      { isLoadingOrUnloadingCargo: true },
+      {},
+      'AttackerCargoInteraction',
+    ],
+    [
+      'projects different-board physical targets as restricted options',
+      { boardId: 'board-alpha' },
+      { boardId: 'board-beta' },
+      'DifferentBoard',
+    ],
+  ])('%s', (_name, attackerState, targetState, restriction) => {
     const attacker = unitState(
       'attacker',
       GameSide.Player,
       { q: 0, r: 0 },
       {
         facing: Facing.Southeast,
+        ...attackerState,
       },
     );
     const target = unitState(
       'target',
       GameSide.Opponent,
       { q: 1, r: 0 },
-      {
-        hasRetreated: true,
-      },
-    );
-
-    const options = getEligiblePhysicalAttacks(attacker, target, {
-      attackerTonnage: 80,
-      attackerPilotingSkill: 5,
-      targetTonnage: 75,
-      attackerRanThisTurn: true,
-      attackerJumpedThisTurn: true,
-      pushDestinationValid: true,
-    });
-
-    expect(options).toHaveLength(0);
-  });
-
-  it('projects swarming physical targets as restricted options', () => {
-    const attacker = unitState(
-      'attacker',
-      GameSide.Player,
-      { q: 0, r: 0 },
-      {
-        facing: Facing.Southeast,
-      },
-    );
-    const target = unitState(
-      'target',
-      GameSide.Opponent,
-      { q: 1, r: 0 },
-      {
-        isSwarming: true,
-      },
-    );
-
-    const options = getEligiblePhysicalAttacks(attacker, target, {
-      attackerTonnage: 80,
-      attackerPilotingSkill: 5,
-      targetTonnage: 75,
-      attackerRanThisTurn: true,
-      attackerJumpedThisTurn: true,
-      pushDestinationValid: true,
-    });
-
-    expect(options).toHaveLength(8);
-    expect(
-      options.every((option) =>
-        option.restrictionsFailed.includes('TargetSwarming'),
-      ),
-    ).toBe(true);
-  });
-
-  it('projects targets making DFA as restricted physical options', () => {
-    const attacker = unitState(
-      'attacker',
-      GameSide.Player,
-      { q: 0, r: 0 },
-      {
-        facing: Facing.Southeast,
-      },
-    );
-    const target = unitState(
-      'target',
-      GameSide.Opponent,
-      { q: 1, r: 0 },
-      {
-        isMakingDFA: true,
-      },
+      targetState,
     );
 
     const options = getEligiblePhysicalAttacks(attacker, target, {
@@ -268,7 +262,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
     expect(options).toHaveLength(8);
     expect(
       options.every((option) =>
-        option.restrictionsFailed.includes('TargetMakingDFA'),
+        option.restrictionsFailed.includes(restriction),
       ),
     ).toBe(true);
   });

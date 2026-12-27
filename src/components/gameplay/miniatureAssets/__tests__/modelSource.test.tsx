@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- */
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
@@ -15,29 +12,23 @@ describe('ModelSource', () => {
     (m) => m.id === 'trial-panther-new-kit',
   )! as IMiniatureAsset;
 
-  it('shows Board GLB and Studio GLB download links for a gallery print', () => {
-    render(<ModelSource asset={galleryAsset} designId="atlas-as7-d" />);
-    expect(screen.getByRole('link', { name: 'Board GLB' })).toHaveAttribute(
-      'href',
-      assetUrl(galleryAsset, 'board'),
-    );
-    expect(screen.getByRole('link', { name: 'Studio GLB' })).toHaveAttribute(
-      'href',
-      assetUrl(galleryAsset, 'studio'),
-    );
-  });
-
-  it('shows Board GLB and Studio GLB download links for a complete v1 weapon mount', () => {
-    render(<ModelSource asset={v1Mount} designId="panther-pnt-9r" />);
-    expect(screen.getByRole('link', { name: 'Board GLB' })).toHaveAttribute(
-      'href',
-      assetUrl(v1Mount, 'board'),
-    );
-    expect(screen.getByRole('link', { name: 'Studio GLB' })).toHaveAttribute(
-      'href',
-      assetUrl(v1Mount, 'studio'),
-    );
-  });
+  it.each([
+    ['a gallery print', galleryAsset, 'atlas-as7-d'],
+    ['a complete v1 weapon mount', v1Mount, 'panther-pnt-9r'],
+  ])(
+    'shows Board GLB and Studio GLB download links for %s',
+    (_label, asset, designId) => {
+      render(<ModelSource asset={asset} designId={designId} />);
+      expect(screen.getByRole('link', { name: 'Board GLB' })).toHaveAttribute(
+        'href',
+        assetUrl(asset, 'board'),
+      );
+      expect(screen.getByRole('link', { name: 'Studio GLB' })).toHaveAttribute(
+        'href',
+        assetUrl(asset, 'studio'),
+      );
+    },
+  );
 
   it('hides Board GLB and Studio GLB links for an assembled mount while keeping credits and shared-parts copy', () => {
     const assembledMount: IMiniatureAsset = {

@@ -20,12 +20,7 @@
  * Every row records what it read before asserting (U35E_ROWS_DIR).
  */
 
-import { EventEmitter } from 'node:events';
-
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
-
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
-import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
@@ -41,6 +36,7 @@ import {
   storedRow,
   useTempCampaignDatabase,
 } from './campaignJournalEffectsFixture';
+import { joined, type RowSocket, until } from './campaignRowSocketFixture';
 
 const MATCH_ID = 'match-u92';
 const HOST = 'pid_host';
@@ -48,59 +44,6 @@ const GUEST = 'pid_guest';
 const SUMMARY = 'Merchant charge corrected by +2,500 C-bills.';
 
 const measurements: Record<string, unknown> = {};
-
-/** A socket the binder writes JSON frames to; `sent` holds them parsed. */
-class RowSocket extends EventEmitter {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(): void {
-    if (this.readyState === 3) return;
-    this.readyState = 3;
-    this.emit('close');
-  }
-
-  inbound(message: Record<string, unknown>): void {
-    this.emit('message', JSON.stringify(message));
-  }
-}
-
-/** Resolves once `ready()` holds, or after about 5 s of 5 ms timer turns. */
-async function until(ready: () => boolean): Promise<void> {
-  const deadline = Date.now() + 5000;
-  while (!ready() && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-}
-
-/** Binds a socket for `playerId` and sends its CampaignJoin. */
-async function joined(
-  playerId: string,
-  role: 'host' | 'guest',
-): Promise<RowSocket> {
-  const socket = new RowSocket();
-  await bindCampaignSyncConnection({
-    socket,
-    matchId: MATCH_ID,
-    verifiedPlayerId: playerId,
-    logger: { error: jest.fn(), log: jest.fn(), warn: jest.fn() },
-    grantChannel: null,
-  });
-  socket.inbound({
-    kind: 'CampaignJoin',
-    matchId: MATCH_ID,
-    ts: nowIso(),
-    playerId,
-    role,
-    ...(role === 'guest' ? { roomCode: 'ABC234' } : {}),
-  });
-  await until(() => socket.sent.some((f) => f.kind === 'CampaignSnapshot'));
-  return socket;
-}
 
 /** The ApplyGmIntervention host frame `playerId` sends for one approval. */
 function gmIntervention(
@@ -155,8 +98,8 @@ async function liveSession(id: string): Promise<{
     roomCode: 'ABC234',
     state: authoritativeStateFromSerializedCampaign(record),
   });
-  const host = await joined(HOST, 'host');
-  const guest = await joined(GUEST, 'guest');
+  const host = await joined(MATCH_ID, HOST, 'host');
+  const guest = await joined(MATCH_ID, GUEST, 'guest');
   return { entry, host, guest, before: entry.host.getState().balance };
 }
 

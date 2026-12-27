@@ -8,12 +8,13 @@
  * L62-L77.
  */
 
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 
-import type { BotPlayer } from '@/simulation/ai/BotPlayer';
 import type { IWeapon } from '@/simulation/ai/types';
 
 import { withUnitState } from '@/__tests__/helpers/sessionState';
+import { BotPlayer } from '@/simulation/ai/BotPlayer';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { commitValidatedMovement } from '@/simulation/runner/phases/movementCommit';
 import {
   Facing,
@@ -40,10 +41,12 @@ import {
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { createDiceRoll } from '@/utils/gameplay/hitLocation';
 
 import { runMovementPhase } from '../GameEngine.phases';
 import { applyInteractiveSessionMovement } from '../InteractiveSession.actions';
 import { runInteractiveSessionAITurn } from '../InteractiveSession.ai';
+import { newEvents as appended } from './attackSessionFixtures';
 import {
   HIP_AND_GYRO,
   withDamage,
@@ -99,14 +102,8 @@ function capability(): Map<string, IMovementCapability> {
   return new Map([['m1', { walkMP: 6, runMP: 9, jumpMP: 0 }]]);
 }
 
-function fixed2d6(total: number) {
-  return () => ({
-    dice: total >= 7 ? ([6, total - 6] as const) : ([1, total - 1] as const),
-    total,
-    isSnakeEyes: total === 2,
-    isBoxcars: total === 12,
-  });
-}
+const boxcars = () => createDiceRoll(6, 6);
+const snakeEyes = () => createDiceRoll(1, 1);
 
 function move(
   session: IGameSession,
@@ -130,13 +127,6 @@ function move(
   });
 }
 
-function appended(
-  before: IGameSession,
-  after: IGameSession,
-): readonly IGameEvent[] {
-  return after.events.slice(before.events.length);
-}
-
 describe('interactive running-with-damage PSR wiring', () => {
   it('R-1 a session run with a damaged hip queues one PSR between declare and lock, resolved at End', () => {
     const session = sessionAtMovement(HIP);
@@ -158,7 +148,7 @@ describe('interactive running-with-damage PSR wiring', () => {
     });
     expect(moved.currentState.units.m1.pendingPSRs).toHaveLength(1);
 
-    const passed = appended(moved, resolvePendingPSRs(moved, fixed2d6(12)));
+    const passed = appended(moved, resolvePendingPSRs(moved, boxcars));
     expect(
       passed.find((event) => event.type === GameEventType.PSRResolved)?.payload,
     ).toMatchObject({ reasonCode: PSRTrigger.RunningDamagedHip, passed: true });
@@ -166,7 +156,7 @@ describe('interactive running-with-damage PSR wiring', () => {
       false,
     );
 
-    const failed = appended(moved, resolvePendingPSRs(moved, fixed2d6(2)));
+    const failed = appended(moved, resolvePendingPSRs(moved, snakeEyes));
     expect(failed.some((event) => event.type === GameEventType.UnitFell)).toBe(
       true,
     );
@@ -312,25 +302,22 @@ describe('running-with-damage PSRs on the AI, engine and P2P paths', () => {
     from: IHexCoordinate,
     facing: Facing,
   ): BotPlayer {
-    return {
-      evaluateRetreat: jest.fn(() => null),
-      playMovementPhase: jest.fn((aiUnit: { unitId: string }) =>
-        aiUnit.unitId === unitId
-          ? {
-              type: GameEventType.MovementDeclared,
-              payload: {
-                unitId,
-                from,
-                to,
-                facing,
-                movementType: MovementType.Run,
-                mpUsed: 1,
-                heatGenerated: 2,
-              },
-            }
-          : null,
-      ),
-    } as unknown as BotPlayer;
+    const bot = new BotPlayer(new SeededRandom(1));
+    const run = { unitId, from, to, facing };
+    bot.evaluateRetreat = () => null;
+    bot.playMovementPhase = (aiUnit) =>
+      aiUnit.unitId === unitId
+        ? {
+            type: GameEventType.MovementDeclared,
+            payload: {
+              ...run,
+              movementType: MovementType.Run,
+              mpUsed: 1,
+              heatGenerated: 2,
+            },
+          }
+        : null;
+    return bot;
   }
 
   function oneHexAhead(session: IGameSession, unitId: string) {

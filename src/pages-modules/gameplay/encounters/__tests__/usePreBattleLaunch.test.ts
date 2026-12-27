@@ -229,6 +229,17 @@ describe('pre-battle launch campaign linkage helpers', () => {
   });
 });
 
+/** A started session of the two standard units under `id`. */
+function startedSession(id: string): IGameSession {
+  return startGame(
+    createGameSession(makeConfig(), makeUnits(), {
+      id,
+      createdAt: '2026-06-21T00:00:00.000Z',
+    }),
+    GameSide.Player,
+  );
+}
+
 describe('persistInteractiveLaunchRecoveryLog', () => {
   beforeEach(() => {
     Object.defineProperty(globalThis, 'indexedDB', {
@@ -269,13 +280,7 @@ describe('persistInteractiveLaunchRecoveryLog', () => {
   });
 
   it('rejects launch when recovery storage is unavailable', async () => {
-    const session = startGame(
-      createGameSession(makeConfig(), makeUnits(), {
-        id: 'sess_launch_storage_unavailable',
-        createdAt: '2026-06-21T00:00:00.000Z',
-      }),
-      GameSide.Player,
-    );
+    const session = startedSession('sess_launch_storage_unavailable');
     const storage = {
       appendEvent: jest.fn().mockRejectedValue(new Error('IndexedDB blocked')),
       flushPendingWrites: jest
@@ -292,13 +297,7 @@ describe('persistInteractiveLaunchRecoveryLog', () => {
   });
 
   it('rejects launch when active-match metadata cannot be persisted', async () => {
-    const session = startGame(
-      createGameSession(makeConfig(), makeUnits(), {
-        id: 'sess_launch_metadata_failure',
-        createdAt: '2026-06-21T00:00:00.000Z',
-      }),
-      GameSide.Player,
-    );
+    const session = startedSession('sess_launch_metadata_failure');
     const storage = {
       appendEvent: jest.fn().mockResolvedValue(undefined),
       flushPendingWrites: jest.fn().mockResolvedValue(undefined),
@@ -320,13 +319,7 @@ describe('persistInteractiveLaunchRecoveryLog', () => {
   });
 
   it('rejects launch when appending the recovery log throws synchronously', async () => {
-    const session = startGame(
-      createGameSession(makeConfig(), makeUnits(), {
-        id: 'sess_launch_sync_storage_failure',
-        createdAt: '2026-06-21T00:00:00.000Z',
-      }),
-      GameSide.Player,
-    );
+    const session = startedSession('sess_launch_sync_storage_failure');
     const storage = {
       appendEvent: jest.fn(() => {
         throw new Error('IndexedDB blocked before queueing');

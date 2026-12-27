@@ -39,12 +39,6 @@ describe('InfantryUnitHandler', () => {
       const locations = handler.getLocations();
       expect(locations).toEqual(['Platoon']);
     });
-
-    it('should return a readonly array', () => {
-      const locations = handler.getLocations();
-      expect(Array.isArray(locations)).toBe(true);
-      expect(locations.length).toBe(1);
-    });
   });
 
   // ==========================================================================
@@ -81,8 +75,4 @@ describe('InfantryUnitHandler', () => {
       expect(handler.canHandle(doc)).toBe(false);
     });
   });
-
-  // ==========================================================================
-  // Parsing
-  // ==========================================================================
 });

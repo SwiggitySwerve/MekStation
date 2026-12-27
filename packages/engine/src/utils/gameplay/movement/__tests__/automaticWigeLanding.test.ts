@@ -38,21 +38,41 @@ function unitState(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
   };
 }
 
+function wigeVehicle(altitude: number): IUnitGameState {
+  return unitState({
+    combatState: {
+      kind: 'vehicle',
+      state: createVehicleCombatState({
+        unitId: 'unit',
+        motionType: GroundMotionType.WIGE,
+        originalCruiseMP: 5,
+        armor: {},
+        structure: {},
+        altitude,
+      }),
+    },
+  });
+}
+
+function glider(altitude: number): IUnitGameState {
+  return unitState({
+    combatState: {
+      kind: 'proto',
+      state: createProtoMechCombatState({
+        unitId: 'unit',
+        chassisType: ProtoChassis.GLIDER,
+        hasMainGun: false,
+        armorByLocation: {},
+        structureByLocation: {},
+        altitude,
+      }),
+    },
+  });
+}
+
 describe('automatic WiGE landing', () => {
   it('projects and patches short positive-altitude WiGE vehicle movement', () => {
-    const unit = unitState({
-      combatState: {
-        kind: 'vehicle',
-        state: createVehicleCombatState({
-          unitId: 'unit',
-          motionType: GroundMotionType.WIGE,
-          originalCruiseMP: 5,
-          armor: {},
-          structure: {},
-          altitude: 2,
-        }),
-      },
-    });
+    const unit = wigeVehicle(2);
     const path = [
       { q: 0, r: 0 },
       { q: 1, r: 0 },
@@ -79,19 +99,7 @@ describe('automatic WiGE landing', () => {
   });
 
   it('uses the Glider ProtoMek four-hex threshold', () => {
-    const unit = unitState({
-      combatState: {
-        kind: 'proto',
-        state: createProtoMechCombatState({
-          unitId: 'unit',
-          chassisType: ProtoChassis.GLIDER,
-          hasMainGun: false,
-          armorByLocation: {},
-          structureByLocation: {},
-          altitude: 1,
-        }),
-      },
-    });
+    const unit = glider(1);
 
     expect(
       automaticWigeLandingContext(unit, MovementType.Walk, undefined, {
@@ -111,20 +119,7 @@ describe('automatic WiGE landing', () => {
   });
 
   it('counts represented hexes already moved this turn', () => {
-    const unit = unitState({
-      hexesMovedThisTurn: 3,
-      combatState: {
-        kind: 'vehicle',
-        state: createVehicleCombatState({
-          unitId: 'unit',
-          motionType: GroundMotionType.WIGE,
-          originalCruiseMP: 5,
-          armor: {},
-          structure: {},
-          altitude: 2,
-        }),
-      },
-    });
+    const unit = { ...wigeVehicle(2), hexesMovedThisTurn: 3 };
     const twoHexPath = [
       { q: 0, r: 0 },
       { q: 1, r: 0 },
@@ -151,19 +146,7 @@ describe('automatic WiGE landing', () => {
   });
 
   it('preserves represented hover movement exemptions', () => {
-    const unit = unitState({
-      combatState: {
-        kind: 'proto',
-        state: createProtoMechCombatState({
-          unitId: 'unit',
-          chassisType: ProtoChassis.GLIDER,
-          hasMainGun: false,
-          armorByLocation: {},
-          structureByLocation: {},
-          altitude: 1,
-        }),
-      },
-    });
+    const unit = glider(1);
     const destination = { q: 1, r: 0 };
 
     expect(
@@ -196,20 +179,7 @@ describe('automatic WiGE landing', () => {
   });
 
   it('preserves jump and represented altitude-control exemptions', () => {
-    const unit = unitState({
-      pendingAltitudeControlStepCount: 1,
-      combatState: {
-        kind: 'vehicle',
-        state: createVehicleCombatState({
-          unitId: 'unit',
-          motionType: GroundMotionType.WIGE,
-          originalCruiseMP: 5,
-          armor: {},
-          structure: {},
-          altitude: 1,
-        }),
-      },
-    });
+    const unit = { ...wigeVehicle(1), pendingAltitudeControlStepCount: 1 };
     const destination = { q: 1, r: 0 };
 
     expect(

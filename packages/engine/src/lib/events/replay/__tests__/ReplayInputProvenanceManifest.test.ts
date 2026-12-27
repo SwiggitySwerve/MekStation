@@ -1,13 +1,12 @@
 /**
  * Deterministic replay input provenance contract (replay-safety PR 12).
  *
- * Pins: the manifest covers EXACTLY the canonical 88 discriminants;
- * every valid fixture passes the provenance check unchanged; EVERY
+ * Pins: every valid fixture passes the provenance check unchanged; EVERY
  * manifest-listed field is proven schema-required by a delete-mutant
  * (the strict schema rejects, so a listed-but-optional field cannot
  * exist) AND its absence fails the checker with the typed
  * `missing-required-input` code naming the field - never a repair from
- * current services; and the full 88-fixture sweep replays twice with
+ * current services; and the full fixture sweep replays twice with
  * byte-identical results.
  */
 
@@ -21,9 +20,7 @@ import {
   requiredReplayInputFields,
 } from '../ReplayInputProvenanceManifest';
 import { UnsupportedReplayHistoryError } from '../ReplaySchemaRegistry';
-
-const clone = (value: unknown): Record<string, unknown> =>
-  JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
+import { clone, upcastCode } from './replayPackUpcast.test-support';
 
 describe('replay input provenance manifest', () => {
   const registry = createReplayBaselineDomainRegistry();
@@ -47,14 +44,7 @@ describe('replay input provenance manifest', () => {
         const mutated = clone(VALID_REPLAY_BASELINE_EVENT_PAYLOADS[eventType]);
         delete mutated[field];
 
-        let schemaCode: string | null = null;
-        try {
-          registry.upcast(eventType, 1, mutated);
-        } catch (error) {
-          if (error instanceof UnsupportedReplayHistoryError)
-            schemaCode = error.code;
-          else throw error;
-        }
+        const schemaCode = upcastCode(registry, eventType, mutated);
         if (schemaCode !== 'invalid-payload')
           failures.push(
             `${eventType}.${field}: schema did not reject (listed field must be required)`,

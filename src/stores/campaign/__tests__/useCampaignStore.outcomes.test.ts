@@ -19,8 +19,6 @@ import {
   serializeCampaign as serializeCampaignState,
 } from '@/stores/campaign/useCampaignStore.persistence';
 import {
-  COMBAT_OUTCOME_VERSION,
-  CombatEndReason,
   PilotFinalStatus,
   UnitFinalStatus,
   type ICombatOutcome,
@@ -30,6 +28,8 @@ import { EventCategory } from '@/types/events';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { resetSequence } from '@/utils/events/eventFactory';
 
+import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
+
 jest.mock('@/lib/campaign/processors/postBattleProcessor.helpers', () => {
   const actual = jest.requireActual<
     typeof import('@/lib/campaign/processors/postBattleProcessor.helpers')
@@ -38,55 +38,17 @@ jest.mock('@/lib/campaign/processors/postBattleProcessor.helpers', () => {
 });
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-
-  return {
-    getItem: (key: string) => store[key] ?? null,
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock,
-});
-
-Object.defineProperty(global, 'localStorage', {
-  value: localStorageMock,
-});
-
 function makeOutcome(
   matchId: string,
-  overrides: Partial<ICombatOutcome> = {},
+  overrides: Partial<Pick<ICombatOutcome, 'unitDeltas'>> = {},
 ): ICombatOutcome {
-  return withIdentityManifest({
-    version: COMBAT_OUTCOME_VERSION,
-    matchId,
-    contractId: 'contract-1',
-    scenarioId: 'scenario-1',
-    endReason: CombatEndReason.ObjectiveMet,
-    capturedAt: '2026-04-25T00:00:00.000Z',
-    report: {
-      version: 1,
-      matchId,
-      winner: GameSide.Player,
-      reason: 'objective',
-      turnCount: 1,
-      units: [],
-      mvpUnitId: null,
-      log: [],
-    },
-    unitDeltas: [],
-    ...overrides,
-  });
+  return withIdentityManifest(
+    battleWithoutUnits(matchId, {
+      contractId: 'contract-1',
+      capturedAt: '2026-04-25T00:00:00.000Z',
+      ...overrides,
+    }),
+  );
 }
 
 function makePlayerDelta(unitId: string): IUnitCombatDelta {
@@ -114,7 +76,7 @@ beforeEach(() => {
   jest.mocked(toast).mockClear();
   // An applied outcome is saved at once; that save must not reach the next test.
   useCampaignPersistenceStore.getState().reset();
-  localStorageMock.clear();
+  localStorage.clear();
   resetEventStore();
   resetSequence(0);
 });
@@ -122,21 +84,18 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('useCampaignStore outcome queue persistence/events', () => {
-  it.each(['review'])(
-    'does not resurrect an outcome removed by %s when its campaign is loaded again',
-    () => {
-      const store = createCampaignStore();
-      store.getState().createCampaign('Drain Queue', 'mercenary');
-      store.getState().enqueueOutcome(makeOutcome('drained'));
-      store.getState().markBattleReviewed('drained');
-      // A restarted app: a new store rehydrates the saved campaign.
-      const reloaded = createCampaignStore();
-      expect(reloaded.getState().pendingBattleOutcomes).toEqual([]);
-      expect(reloaded.getState().campaign?.pendingBattleOutcomes).toEqual([]);
-      // Review acknowledgement does not mean effects were applied.
-      expect(reloaded.getState().processedBattleIds).toEqual([]);
-    },
-  );
+  it('does not resurrect an outcome removed by review when its campaign is loaded again', () => {
+    const store = createCampaignStore();
+    store.getState().createCampaign('Drain Queue', 'mercenary');
+    store.getState().enqueueOutcome(makeOutcome('drained'));
+    store.getState().markBattleReviewed('drained');
+    // A restarted app: a new store rehydrates the saved campaign.
+    const reloaded = createCampaignStore();
+    expect(reloaded.getState().pendingBattleOutcomes).toEqual([]);
+    expect(reloaded.getState().campaign?.pendingBattleOutcomes).toEqual([]);
+    // Review acknowledgement does not mean effects were applied.
+    expect(reloaded.getState().processedBattleIds).toEqual([]);
+  });
   it('isolates pending outcomes across campaign create, switch, and load', () => {
     const store = createCampaignStore();
     store.getState().createCampaign('Alpha Queue', 'mercenary');
@@ -182,7 +141,7 @@ describe('useCampaignStore outcome queue persistence/events', () => {
     const serverCampaign = deserializeCampaignBody(
       JSON.parse(JSON.stringify(serializeCampaign(applied))),
     );
-    localStorageMock.clear();
+    localStorage.clear();
     const store = createCampaignStore();
 
     store.getState().switchCampaign(serverCampaign);
@@ -332,7 +291,7 @@ describe('useCampaignStore outcome queue persistence/events', () => {
 
     store.getState().enqueueOutcome(makeOutcome('match-persist'));
 
-    const stored = localStorageMock.getItem('campaign-store');
+    const stored = localStorage.getItem('campaign-store');
     expect(stored).toBeTruthy();
     const parsed = JSON.parse(stored!) as {
       state: { campaign: { pendingBattleOutcomes: ICombatOutcome[] } };

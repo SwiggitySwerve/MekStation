@@ -52,7 +52,6 @@ it('writes each arm as it is set, and nothing for an empty arm', () => {
 it('writes a mounted claw once', () => {
   const state = suit();
   const mount = {
-    ...state.equipment[0],
     id: 'claw',
     equipmentId: 'BABattleClawMagnets',
     name: 'BABattleClawMagnets',

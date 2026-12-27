@@ -60,156 +60,44 @@ describe('aerospaceVariableMass (pinned MegaMek 48fcb2f64)', () => {
   });
 
   describe('resolveAerospaceVariableMass', () => {
-    it('computes Naval C3, Naval Tug Adaptor and SDS Self-Destruct System', () => {
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'nc3', special: ['Variable weight'] },
-          { family: 'dropShip', tonnage: 5000 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 50 });
-
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'navaltugadaptor', special: ['Variable weight'] },
-          { family: 'dropShip', tonnage: 800 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 180 });
-
+    it.each([
+      ['nc3', 'dropShip', 5000, 50],
+      ['navaltugadaptor', 'dropShip', 800, 180],
       // SDS Self-Destruct: min(NEXT_TON(tonnage * 0.1), 10000)
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'sdsselfdestructsystem', special: ['Variable weight'] },
-          { family: 'dropShip', tonnage: 5000 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 500 });
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'sdsselfdestructsystem', special: ['Variable weight'] },
-          { family: 'warShip', tonnage: 500_000 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 10_000 });
-    });
-
-    it('computes Caspar and Caspar II percentages and JumpShip-hierarchy nextTon rounding', () => {
+      ['sdsselfdestructsystem', 'dropShip', 5000, 500],
+      ['sdsselfdestructsystem', 'warShip', 500_000, 10_000],
       // SmallCraft: Caspar 5% / Imp 7%, Caspar II 6% / Imp 8% (NEXT_HALF_TON)
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'caspardronecontrolsystem', special: ['Variable weight'] },
-          { family: 'smallCraft', tonnage: 105 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 5.5 });
-      expect(
-        resolveAerospaceVariableMass(
-          {
-            id: 'improvedcaspardronecontrolsystem',
-            special: ['Variable weight'],
-          },
-          { family: 'smallCraft', tonnage: 100 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 7 });
-
+      ['caspardronecontrolsystem', 'smallCraft', 105, 5.5],
+      ['improvedcaspardronecontrolsystem', 'smallCraft', 100, 7],
       // DropShip: Caspar 4% / Imp 8%, Caspar II 8% / Imp 12% (NEXT_HALF_TON)
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'caspariidronecontrolsystem', special: ['Variable weight'] },
-          { family: 'dropShip', tonnage: 3000 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 240 });
-      expect(
-        resolveAerospaceVariableMass(
-          {
-            id: 'improvedcaspariidronecontrolsystem',
-            special: ['Variable weight'],
-          },
-          { family: 'dropShip', tonnage: 3000 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 360 });
-
+      ['caspariidronecontrolsystem', 'dropShip', 3000, 240],
+      ['improvedcaspariidronecontrolsystem', 'dropShip', 3000, 360],
       // WarShip: Caspar 6% / Imp 10%, Caspar II 12% / Imp 16% (NEXT_TON via ETYPE_JUMPSHIP)
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'caspardronecontrolsystem', special: ['Variable weight'] },
-          { family: 'warShip', tonnage: 100_005 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 6001 });
-      expect(
-        resolveAerospaceVariableMass(
-          {
-            id: 'improvedcaspardronecontrolsystem',
-            special: ['Variable weight'],
-          },
-          { family: 'spaceStation', tonnage: 10_005 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 1201 });
-    });
-
-    it('computes ATAC (capped at 50,000 t base) and DTAC with size * 150', () => {
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'autotacticalanalysiscomputer', special: ['Variable weight'] },
-          { family: 'dropShip', tonnage: 10_000, size: 20 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 3200 });
-
+      ['caspardronecontrolsystem', 'warShip', 100_005, 6001],
+      ['improvedcaspardronecontrolsystem', 'spaceStation', 10_005, 1201],
+      // ATAC (base capped at 50,000 t) and DTAC add size * 150.
+      ['autotacticalanalysiscomputer', 'dropShip', 10_000, 3200, 20],
       // 3,000,000 * 0.02 = 60,000 -> capped at 50,000 + 300 * 150 = 95,000
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'autotacticalanalysiscomputer', special: ['Variable weight'] },
-          { family: 'spaceStation', tonnage: 3_000_000, size: 300 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 95_000 });
-
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'directtacticalanalysissystem', special: ['Variable weight'] },
-          { family: 'warShip', tonnage: 100_000, size: 36 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 8400 });
-    });
-
-    it('delegates MASH, Communications, BoobyTrap, DroneOS, DroneCarrierControl and SRCS', () => {
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'boobytrap', special: ['Variable weight'] },
-          { family: 'conventionalFighter', tonnage: 20 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 2 });
-
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'droneoperatingsystem', special: ['Variable weight'] },
-          { family: 'conventionalFighter', tonnage: 20 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 2.5 });
-
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'dronecarriercontrolsystem', special: ['Variable weight'] },
-          { family: 'dropShip', tonnage: 3000, size: 6 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 5 });
-
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'mash-equipment', special: ['Variable weight'] },
-          { family: 'dropShip', tonnage: 3000, size: 10 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 12.5 });
-
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'communications-equipment', special: ['Variable weight'] },
-          { family: 'dropShip', tonnage: 3000, size: 0 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 0 });
-
-      expect(
-        resolveAerospaceVariableMass(
-          { id: 'improvedshieldedaerosrcs', special: ['Variable weight'] },
-          { family: 'aerospaceFighter', tonnage: 50 },
-        ),
-      ).toEqual({ kind: 'resolved', weight: 3 });
-    });
+      ['autotacticalanalysiscomputer', 'spaceStation', 3_000_000, 95_000, 300],
+      ['directtacticalanalysissystem', 'warShip', 100_000, 8400, 36],
+      // Delegated: MASH, Communications, BoobyTrap, DroneOS, DroneCarrierControl, SRCS.
+      ['boobytrap', 'conventionalFighter', 20, 2],
+      ['droneoperatingsystem', 'conventionalFighter', 20, 2.5],
+      ['dronecarriercontrolsystem', 'dropShip', 3000, 5, 6],
+      ['mash-equipment', 'dropShip', 3000, 12.5, 10],
+      ['communications-equipment', 'dropShip', 3000, 0, 0],
+      ['improvedshieldedaerosrcs', 'aerospaceFighter', 50, 3],
+    ] as const)(
+      'computes %s on a %s of %i t as %d t',
+      (...[id, family, tonnage, weight, size]) => {
+        expect(
+          resolveAerospaceVariableMass(
+            { id, special: ['Variable weight'] },
+            { family, tonnage, ...(size === undefined ? {} : { size }) },
+          ),
+        ).toEqual({ kind: 'resolved', weight });
+      },
+    );
 
     it('reports unsupported variable-weight items explicitly rather than charging zero', () => {
       const result = resolveAerospaceVariableMass(
@@ -277,26 +165,12 @@ describe('aerospaceVariableMass (pinned MegaMek 48fcb2f64)', () => {
       // 3 mass drivers in Nose = 30 slots on WarShip (20 slots/arc) -> excess = trunc(29/20) = 1
       // weight = 300,000 t -> ceil(30000 / 1) = 30,000 t
       const result = computeAerospaceExtraSlotCost(
-        [
-          {
-            arc: 'Nose',
-            weight: 100_000,
-            weaponSlots: 10,
-            usesWeaponSlot: true,
-          },
-          {
-            arc: 'Nose',
-            weight: 100_000,
-            weaponSlots: 10,
-            usesWeaponSlot: true,
-          },
-          {
-            arc: 'Nose',
-            weight: 100_000,
-            weaponSlots: 10,
-            usesWeaponSlot: true,
-          },
-        ],
+        Array.from({ length: 3 }, () => ({
+          arc: 'Nose',
+          weight: 100_000,
+          weaponSlots: 10,
+          usesWeaponSlot: true,
+        })),
         { family: 'warShip', hasNavalC3: false },
       );
       expect(result.slotsPerArc).toBe(20);

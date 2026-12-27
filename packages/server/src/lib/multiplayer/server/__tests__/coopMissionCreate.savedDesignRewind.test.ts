@@ -5,16 +5,10 @@
  * design has been edited since.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
-import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
-import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
-import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
@@ -22,8 +16,6 @@ import { getUnitRepository } from '@/services/units/UnitRepository';
 import { Era } from '@/types/temporal/Era';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
-import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
-import { matchStreamRef } from '../history/GmCombatRewindPreview';
 import { getMatchHostRegistry } from '../MatchHostRegistry';
 import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
 import {
@@ -33,16 +25,13 @@ import {
   post,
   type IRevisionFixture,
 } from './coopMissionCreate.revisionFixture';
+import { rewindMatch } from './gmRewind.test-helpers';
 import { nextRecoveryTurnStep } from './interactiveRecoveryTurn.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 const UNIT = 'unit-quad';
@@ -134,42 +123,12 @@ it('takes a saved quad into a co-op battle and rewinds the battle with it', asyn
     }).success,
   );
 
-  const db = getSQLiteService().getDatabase();
-  const branches = new SQLiteEventHistoryBranchStore(db);
-  const stream = matchStreamRef(matchId);
-  const head = readEffectiveStreamHead(db, branches, stream);
-  const effective = branches.readEffectiveHead(stream);
-  assert.ok(effective);
-  const gm = fixture.host.playerId;
-  const result = await commitGmCombatRewind(
-    buildGmCombatRewindCommitDeps({
-      store: fixture.store,
-      meta,
-      priorHeadRevision: head.revision,
-      nowIso: () => new Date().toISOString(),
-    }),
-    {
-      actorId: gm,
-      role: 'gm',
-      gameId: matchId,
-      ownedStateRefs: [`game:${matchId}`],
-    },
-    {
-      matchId,
-      targetRevision: target,
-      expectedBranchId: head.branchId,
-      expectedRevision: head.revision,
-      expectedDigest: head.digest,
-      expectedGeneration: effective.effectiveGeneration,
-      actor: gm,
-      reason: 'rewind the saved quad',
-    },
-  );
-  assert.ok(result.kind === 'committed', JSON.stringify(result));
-  await host.rebuildFromActivatedBranch({
-    branchId: result.activatedBranchId,
-    effectiveRevision: target,
-    effectiveGeneration: result.effectiveGeneration,
+  await rewindMatch({
+    store: fixture.store,
+    host,
+    matchId,
+    targetRevision: target,
+    nowIso: () => new Date().toISOString(),
   });
 
   const rewound = host.getSessionForTests();

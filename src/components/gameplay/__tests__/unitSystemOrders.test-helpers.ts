@@ -2,9 +2,8 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IUnitGameState } from '@/types/gameplay';
 
-import { pilot, readCatalogUnit } from '@/engine/__tests__/catalogBattle';
+import { adapted as deployed, pilot } from '@/engine/__tests__/catalogBattle';
 import { recordEvent } from '@/engine/__tests__/recordEvent';
-import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { GamePhase, GameSide, TerrainType } from '@/types/gameplay';
@@ -19,12 +18,6 @@ const DEMOLISHER = 'vehicles/Demolisher Heavy Tank (Defensive)';
 
 /** The unit under orders, on the player's side. */
 export const ACTOR = 'actor';
-
-function deployed(file: string, side: GameSide, id: string) {
-  const unit = adaptUnitFromData(readCatalogUnit(file), { side });
-  if (!unit) throw new Error(`Unit did not load: ${file}`);
-  return { ...unit, id };
-}
 
 /** A new live battle, both sides holding until the actor may shoot. */
 function battleOf(

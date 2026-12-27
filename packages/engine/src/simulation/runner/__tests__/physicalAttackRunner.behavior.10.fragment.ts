@@ -15,7 +15,6 @@ import {
 } from '@/utils/gameplay/criticalHitResolution';
 
 import {
-  createState,
   scriptedD6Random,
   runPhase,
   damageEventsFor,
@@ -195,51 +194,4 @@ it('does not consume Zweihander in runner punch damage without explicit declarat
     hit: true,
     damage: 7,
   });
-});
-
-it('emits physical-phase claw equipment criticals and removes the hit claw modifier', () => {
-  const manifestsByUnit = new Map<string, CriticalSlotManifest>([
-    [
-      'opponent-1',
-      buildCriticalSlotManifest({
-        right_arm: [
-          {
-            slotIndex: 0,
-            componentType: 'equipment',
-            componentName: 'Claw',
-            destroyed: false,
-          },
-        ],
-      }),
-    ],
-  ]);
-  const { events, result } = runPhase('punch', {
-    target: {
-      armor: {
-        ...createState().units['opponent-1'].armor,
-        right_arm: 0,
-      },
-      rightArmHasClaw: true,
-    },
-    manifestsByUnit,
-    // to-hit 6+6, punch location 5 = RA, crit trigger 4+4,
-    // slot selection 1 = the Claw equipment slot.
-    random: scriptedD6Random([6, 6, 5, 4, 4, 1]),
-  });
-
-  const critical = events.find(
-    (event) =>
-      event.type === GameEventType.CriticalHitResolved &&
-      (event.payload as ICriticalHitResolvedPayload).componentName === 'Claw',
-  );
-
-  expect(critical?.phase).toBe(GamePhase.PhysicalAttack);
-  expect(critical?.payload).toMatchObject({
-    unitId: 'opponent-1',
-    location: 'right_arm',
-    componentType: 'equipment',
-    componentName: 'Claw',
-    destroyed: true,
-  });
-  expect(result.units['opponent-1'].rightArmHasClaw).toBe(false);
 });

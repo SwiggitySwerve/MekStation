@@ -1,36 +1,4 @@
-/**
- * D-1 (2026-06-09 audit) — campaign store persistence round-trip seam tests.
- *
- * The audit found `useCampaignStore.persistence.ts` silently destroys
- * campaign state on every reload:
- *
- *  - `serializeCampaign` never writes `unitCombatStates`, and
- *    `deserializeCampaign` hard-resets it to `{}` — every reload wipes
- *    unit battle damage.
- *  - `takeLoan` credits the principal as a `finances` transaction (which
- *    IS persisted) and appends to the `campaign.loans` command ledger
- *    (which is NOT persisted) — a reload keeps the borrowed cash and
- *    erases the debt.
- *  - The full-shape sweep found more silently-dropped fields:
- *    `finances.loans` (ILoan amortization ledger), `activePreset`,
- *    `currentSystemId`, `combatTeams`, `refitOrders`,
- *    `unitConfigurations`, `unitPrestige`, `moraleState`,
- *    `moraleTransitions`, `personnelMarket`, `contractMarket`,
- *    `activeContract`.
- *
- * These tests exercise the WIRING (store action → clientSafeStorage →
- * fresh store → reload), not the module in isolation:
- *
- *  1. damage a unit + take a loan → saveCampaign → loadCampaign on a
- *     fresh store → damage AND ledger survive (RED pre-fix),
- *  2. the same survival through the zustand persist partialize → merge
- *     rehydrate cycle (the page-reload path; RED pre-fix),
- *  3. the full-shape sweep round-trip (RED pre-fix),
- *  4. backward compat: a pre-fix saved payload (no new fields) still
- *     loads — missing fields default sanely (GREEN pre- and post-fix),
- *  5. a compile-time drift guard: every `ICampaign` key must be carried
- *     by `SerializedCampaignState` or named as separately persisted.
- */
+/** Every campaign field survives a save and a reload. */
 
 import type { ICampaign, IContract } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
@@ -69,34 +37,6 @@ import {
   deserializeCampaign as deserializeLocal,
   serializeCampaign as serializeLocal,
 } from '../useCampaignStore.persistence';
-
-// =============================================================================
-// localStorage mock — clientSafeStorage delegates to window.localStorage;
-// a deterministic in-memory store lets us snapshot/restore persisted blobs
-// across simulated reloads within one Jest process (same pattern as
-// criticalRoundTrip.test.ts).
-// =============================================================================
-
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: (key: string) => store[key] ?? null,
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock,
-  configurable: true,
-});
 
 describe('K14a compatible market recovery', () => {
   it('both loaders recover the same markets idempotently without changing payments or enrollment', () => {
@@ -180,10 +120,6 @@ type DroppedCampaignKeys = Exclude<
  * distributes over `never` and collapses to `never` instead of `true`.
  */
 type AssertNever<T extends never> = [T] extends [never] ? true : false;
-
-// =============================================================================
-// Fixtures
-// =============================================================================
 
 /** A unit combat state carrying visible battle damage. */
 function makeDamagedCombatState(): IUnitCombatState {
@@ -386,7 +322,7 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
 
   beforeEach(() => {
     jest.useFakeTimers();
-    localStorageMock.clear();
+    localStorage.clear();
     resetCampaignStore();
     useCampaignRosterStore.getState().reset();
     useCampaignPersistenceStore.getState().reset();

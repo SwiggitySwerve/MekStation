@@ -46,6 +46,23 @@ beforeEach(() =>
   ),
 );
 
+/** The player's picker with room for four units. */
+function renderPicker(
+  onAdd = jest.fn(),
+  selectedUnits: readonly ISkirmishUnitSelection[] = [],
+): void {
+  render(
+    <UnitPicker
+      side="player"
+      title="Roster"
+      maxUnits={4}
+      selectedUnits={selectedUnits}
+      onAdd={onAdd}
+      onRemove={jest.fn()}
+    />,
+  );
+}
+
 it('selects aerospace despite an identically named selected Mech and keeps the family on the selection', async () => {
   const selected: ISkirmishUnitSelection = {
     unitId: 'tomahawk-c',
@@ -55,16 +72,7 @@ it('selects aerospace despite an identically named selected Mech and keeps the f
     pilot: null,
   };
   const onAdd = jest.fn();
-  render(
-    <UnitPicker
-      side="player"
-      title="Roster"
-      maxUnits={4}
-      selectedUnits={[selected]}
-      onAdd={onAdd}
-      onRemove={jest.fn()}
-    />,
-  );
+  renderPicker(onAdd, [selected]);
   fireEvent.change(screen.getByRole('combobox', { name: /unit family/i }), {
     target: { value: 'aerospace' },
   });
@@ -80,16 +88,7 @@ it('selects aerospace despite an identically named selected Mech and keeps the f
 
 it('changes families without showing stale catalog rows', async () => {
   const onAdd = jest.fn();
-  render(
-    <UnitPicker
-      side="player"
-      title="Roster"
-      maxUnits={4}
-      selectedUnits={[]}
-      onAdd={onAdd}
-      onRemove={jest.fn()}
-    />,
-  );
+  renderPicker(onAdd);
   await screen.findByRole('button', { name: /Add Tomahawk C/ });
   fireEvent.click(screen.getByRole('button', { name: /Add Tomahawk C/ }));
   expect(onAdd).toHaveBeenCalledWith(
@@ -114,16 +113,7 @@ it('does not expose an unsupported family supplied by the catalog', async () => 
     entry('battlemechs'),
     { ...entry('capital'), chassis: 'Leopard', variant: 'CV' },
   ]);
-  render(
-    <UnitPicker
-      side="player"
-      title="Roster"
-      maxUnits={4}
-      selectedUnits={[]}
-      onAdd={jest.fn()}
-      onRemove={jest.fn()}
-    />,
-  );
+  renderPicker();
   await screen.findByRole('button', { name: /Add Tomahawk C/ });
   expect(
     screen.queryByRole('button', { name: /Add Leopard CV/ }),
@@ -132,16 +122,7 @@ it('does not expose an unsupported family supplied by the catalog', async () => 
 
 it('recovers from a failed catalog when switching to another family', async () => {
   mockGetIndex.mockRejectedValueOnce(new Error('Catalog unavailable'));
-  render(
-    <UnitPicker
-      side="player"
-      title="Roster"
-      maxUnits={4}
-      selectedUnits={[]}
-      onAdd={jest.fn()}
-      onRemove={jest.fn()}
-    />,
-  );
+  renderPicker();
   await screen.findByText(/Catalog error: Catalog unavailable/);
   fireEvent.change(screen.getByRole('combobox', { name: /unit family/i }), {
     target: { value: 'vehicles' },
@@ -155,16 +136,7 @@ it('recovers from a failed catalog when switching to another family', async () =
 // Vehicles size by type and motion mode (3.2.9), so their weight filter drops
 // the Mek tonnage ranges; Mechs keep them.
 it('labels the weight filter without Mek ranges for vehicles only', async () => {
-  render(
-    <UnitPicker
-      side="player"
-      title="Roster"
-      maxUnits={4}
-      selectedUnits={[]}
-      onAdd={jest.fn()}
-      onRemove={jest.fn()}
-    />,
-  );
+  renderPicker();
   await screen.findByRole('button', { name: /Add Tomahawk C/ });
   const weightLabels = (): string[] =>
     Array.from(

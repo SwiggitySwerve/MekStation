@@ -2,26 +2,18 @@
  * Regression tests for `applyTurnStarted` and `applyPhaseChanged` PSR-queue
  * lifecycle behavior.
  *
- * Locks in the canonical clear-on-turn-start semantics: pendingPSRs are
- * cleared at the TurnStarted boundary (per archived `wire-piloting-skill-rolls`
- * task 1.3 and TW p.52), but NOT at intra-turn phase transitions (PSRs
- * accumulate within a turn and resolve in the End phase).
- *
- * Implementation site: packages/engine/src/utils/gameplay/gameState/phaseManagement.ts
- *   - applyTurnStarted: line 60 sets pendingPSRs = [] for every unit
- *   - applyPhaseChanged: deliberately does NOT touch pendingPSRs
+ * pendingPSRs survive phase changes within a turn and are cleared at the End
+ * to Initiative boundary (TW p.52).
  */
 
 import { describe, expect, it } from '@jest/globals';
 
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
   LockState,
-  MovementType,
   type IGameEvent,
   type IGameState,
   type IPendingPSR,
@@ -29,6 +21,7 @@ import {
 } from '@/types/gameplay';
 
 import { applyPhaseChanged, applyTurnStarted } from '../phaseManagement';
+import { runtimeMovementUnit } from './runtimeMovementState.helpers';
 
 // =============================================================================
 // Test fixtures
@@ -50,27 +43,12 @@ function makeUnit(
   weaponsFiredThisTurn: readonly string[] = [],
   overrides: Partial<IUnitGameState> = {},
 ): IUnitGameState {
-  return {
+  return runtimeMovementUnit({
     id,
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
     pendingPSRs,
     weaponsFiredThisTurn,
     ...overrides,
-  };
+  });
 }
 
 function makeState(units: Record<string, IUnitGameState>): IGameState {

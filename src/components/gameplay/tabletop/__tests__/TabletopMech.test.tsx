@@ -1,9 +1,6 @@
 /**
- * TabletopMech: a projected faceted robot on a team base, with a ground
- * facing wedge, selection and wreck states, a base clipped by foreground
- * high ground, no text, and no live detail for fogged contacts.
- *
- *        §Side Tint and Selection Ring
+ * TabletopMech: the tactical marker on a team base, with its facing wedge,
+ * selection and wreck states, clipping by high ground and fog rules.
  */
 
 import { render } from '@testing-library/react';

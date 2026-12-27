@@ -12,10 +12,6 @@
  * the inventory and the sweep's iteration surface agree. A change that meant
  * to ADD two surfaces silently REMOVED two routes.
  *
- * This guard is deliberately a JEST test, for the same reason
- * `coopPackCoverage.test.ts` is: the Playwright suites need a dev server this
- * worktree cannot start, so a red-first proof written there could not be
- * watched failing before the fix -- and an unwatched red is not a red.
  *
  * It loads the grouping through `packSeededGroups.ts`, the SAME module the
  * sweep spec builds its describe blocks from. That is the whole point: a

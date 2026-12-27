@@ -173,16 +173,17 @@ describe('U89 campaign host-intent server time by step and log size', () => {
   // sub-millisecond reads cannot fail it), or when it exceeds 50 ms
   // outright; a missing median grows.
   const [short, long] = [SIZES[0], SIZES[SIZES.length - 1]];
+  /** A measured median, or null when the run did not record it. */
+  const medianAt = (size: number, group: string, step: string): number | null =>
+    (
+      results[String(size)] as
+        | Record<string, Record<string, number | null>>
+        | undefined
+    )?.[group]?.[step] ?? null;
   /** Each [group, step] pair's short and long medians and its verdict. */
   const growth = (pairs: readonly (readonly [string, string])[]) =>
     pairs.map(([group, step]) => {
-      const at = (size: number): number | null =>
-        (
-          results[String(size)] as
-            | Record<string, Record<string, number | null>>
-            | undefined
-        )?.[group]?.[step] ?? null;
-      const [a, b] = [at(short), at(long)];
+      const [a, b] = [short, long].map((size) => medianAt(size, group, step));
       return {
         step,
         short: a,
@@ -222,16 +223,10 @@ describe('U89 campaign host-intent server time by step and log size', () => {
   });
 
   perfIt('the record rewrite stays under the absolute 50 ms ceiling', () => {
-    const at = (size: number): number | null =>
-      (
-        results[String(size)] as
-          | Record<string, Record<string, number | null>>
-          | undefined
-      )?.commandMedians?.recordRewrite ?? null;
     const row = {
       step: 'recordRewrite',
-      short: at(short),
-      long: at(long),
+      short: medianAt(short, 'commandMedians', 'recordRewrite'),
+      long: medianAt(long, 'commandMedians', 'recordRewrite'),
     };
     results.recordRewriteCeiling = { short, long, row };
     expect(short).toBeLessThan(long);

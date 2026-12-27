@@ -237,6 +237,138 @@ describe('Non-BAR uniform over-allocation boundaries (TestSupportVehicle.java:63
       { armorType: 20, tonnage: 1.5, totalArmorPoints: 6 },
       undefined,
     ],
+    // IS FF (17.92 -> 0.056)
+    [
+      'IS FF 4.999 t: 5 pts (0.280 t -> 5) fits',
+      {
+        armorType: 1,
+        techBase: TechBase.INNER_SPHERE,
+        tonnage: 4.999,
+        totalArmorPoints: 5,
+      },
+      undefined,
+    ],
+    [
+      'IS FF 4.999 t: 6 pts (0.335 t -> 5) over-allocates',
+      {
+        armorType: 1,
+        techBase: TechBase.INNER_SPHERE,
+        tonnage: 4.999,
+        totalArmorPoints: 6,
+      },
+      5,
+    ],
+    [
+      'IS FF 100 t: 133 pts (7.5 t -> 133) fits',
+      {
+        armorType: 1,
+        techBase: TechBase.INNER_SPHERE,
+        tonnage: 100,
+        totalArmorPoints: 133,
+      },
+      undefined,
+    ],
+    [
+      'IS FF 100 t: 134 pts (7.5 t -> 133) over-allocates',
+      {
+        armorType: 1,
+        techBase: TechBase.INNER_SPHERE,
+        tonnage: 100,
+        totalArmorPoints: 134,
+      },
+      133,
+    ],
+    // Clan FF (19.2 -> 0.052)
+    [
+      'Clan FF 4.999 t: 6 pts fits',
+      {
+        armorType: 1,
+        techBase: TechBase.CLAN,
+        tonnage: 4.999,
+        totalArmorPoints: 6,
+      },
+      undefined,
+    ],
+    [
+      'Clan FF 100 t: 134 pts fits',
+      {
+        armorType: 1,
+        techBase: TechBase.CLAN,
+        tonnage: 100,
+        totalArmorPoints: 134,
+      },
+      undefined,
+    ],
+    // Authored armorTechLevel overrides chassis techBase in both directions
+    [
+      'Clan armorTechLevel on IS chassis: 6 pts fits',
+      {
+        armorType: 1,
+        techBase: TechBase.INNER_SPHERE,
+        armorTechLevel: 2,
+        tonnage: 4.999,
+        totalArmorPoints: 6,
+      },
+      undefined,
+    ],
+    [
+      'IS armorTechLevel on Clan chassis: 6 pts over-allocates',
+      {
+        armorType: 1,
+        techBase: TechBase.CLAN,
+        armorTechLevel: 1,
+        tonnage: 4.999,
+        totalArmorPoints: 6,
+      },
+      5,
+    ],
+    [
+      'Mixed (Clan Chassis) text resolves a Clan chassis',
+      {
+        armorType: 1,
+        techBase: 'Mixed (Clan Chassis)',
+        tonnage: 4.999,
+        totalArmorPoints: 6,
+      },
+      undefined,
+    ],
+    [
+      'lossless sourceTechnology resolves a Clan chassis',
+      {
+        armorType: 1,
+        techBase: TechBase.INNER_SPHERE,
+        sourceTechnology: {
+          chassisTechBase: TechBase.CLAN,
+          isMixedTech: true,
+        },
+        tonnage: 4.999,
+        totalArmorPoints: 6,
+      },
+      undefined,
+    ],
+    // Fighter Ferro-Aluminum (19) respects authored armorTechLevel
+    [
+      'FA (19) IS armorTechLevel on Clan chassis: 6 pts over-allocates',
+      {
+        armorType: 19,
+        techBase: TechBase.CLAN,
+        armorTechLevel: 1,
+        tonnage: 4.999,
+        totalArmorPoints: 6,
+      },
+      5,
+    ],
+    [
+      'FA (19) Clan armorTechLevel on IS chassis: 6 pts fits',
+      {
+        armorType: 19,
+        techBase: TechBase.INNER_SPHERE,
+        armorTechLevel: 2,
+        tonnage: 4.999,
+        totalArmorPoints: 6,
+      },
+      undefined,
+    ],
   ] as const)('%s', (_label, overrides, expectedAvailable) => {
     const errors = validateSupportVehicleArmorRules(
       armoredNonBarInput(overrides),
@@ -248,156 +380,6 @@ describe('Non-BAR uniform over-allocation boundaries (TestSupportVehicle.java:63
         `Armor allocated (${overrides.totalArmorPoints}) exceeds the ${expectedAvailable} points its armor tonnage provides`,
       ]);
     }
-  });
-
-  it('honors IS vs Clan side, authored armorTechLevel, Mixed chassis, and lossless sourceTechnology on FF (1) and FA (19)', () => {
-    // IS FF (17.92 -> 0.056) at 4.999 t: 5 pts fits (0.280 t -> 5), 6 pts fails (0.335 t -> 5)
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 1,
-          techBase: TechBase.INNER_SPHERE,
-          tonnage: 4.999,
-          totalArmorPoints: 5,
-        }),
-      ),
-    ).toEqual([]);
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 1,
-          techBase: TechBase.INNER_SPHERE,
-          tonnage: 4.999,
-          totalArmorPoints: 6,
-        }),
-      ),
-    ).toEqual([
-      'Armor allocated (6) exceeds the 5 points its armor tonnage provides',
-    ]);
-
-    // IS FF >= 5 t boundary: 133 pts (7.5 t -> 133) fits; 134 pts (7.5 t -> 133) fails
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 1,
-          techBase: TechBase.INNER_SPHERE,
-          tonnage: 100,
-          totalArmorPoints: 133,
-        }),
-      ),
-    ).toEqual([]);
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 1,
-          techBase: TechBase.INNER_SPHERE,
-          tonnage: 100,
-          totalArmorPoints: 134,
-        }),
-      ),
-    ).toEqual([
-      'Armor allocated (134) exceeds the 133 points its armor tonnage provides',
-    ]);
-
-    // Clan FF (19.2 -> 0.052) fits at 4.999 t / 6 pts and 100 t / 134 pts
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 1,
-          techBase: TechBase.CLAN,
-          tonnage: 4.999,
-          totalArmorPoints: 6,
-        }),
-      ),
-    ).toEqual([]);
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 1,
-          techBase: TechBase.CLAN,
-          tonnage: 100,
-          totalArmorPoints: 134,
-        }),
-      ),
-    ).toEqual([]);
-
-    // Authored armorTechLevel overrides chassis techBase in both directions
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 1,
-          techBase: TechBase.INNER_SPHERE,
-          armorTechLevel: 2, // Clan armor on IS chassis
-          tonnage: 4.999,
-          totalArmorPoints: 6,
-        }),
-      ),
-    ).toEqual([]);
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 1,
-          techBase: TechBase.CLAN,
-          armorTechLevel: 1, // IS armor on Clan chassis
-          tonnage: 4.999,
-          totalArmorPoints: 6,
-        }),
-      ),
-    ).toEqual([
-      'Armor allocated (6) exceeds the 5 points its armor tonnage provides',
-    ]);
-
-    // Mixed (Clan Chassis) text and lossless sourceTechnology resolve Clan chassis
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 1,
-          techBase: 'Mixed (Clan Chassis)',
-          tonnage: 4.999,
-          totalArmorPoints: 6,
-        }),
-      ),
-    ).toEqual([]);
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 1,
-          techBase: TechBase.INNER_SPHERE,
-          sourceTechnology: {
-            chassisTechBase: TechBase.CLAN,
-            isMixedTech: true,
-          },
-          tonnage: 4.999,
-          totalArmorPoints: 6,
-        }),
-      ),
-    ).toEqual([]);
-
-    // Fighter Ferro-Aluminum (19) respects authored armorTechLevel
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 19,
-          techBase: TechBase.CLAN,
-          armorTechLevel: 1, // IS FA -> 17.92 -> 0.056
-          tonnage: 4.999,
-          totalArmorPoints: 6,
-        }),
-      ),
-    ).toEqual([
-      'Armor allocated (6) exceeds the 5 points its armor tonnage provides',
-    ]);
-    expect(
-      validateSupportVehicleArmorRules(
-        armoredNonBarInput({
-          armorType: 19,
-          techBase: TechBase.INNER_SPHERE,
-          armorTechLevel: 2, // Clan FA -> 19.2 -> 0.052
-          tonnage: 4.999,
-          totalArmorPoints: 6,
-        }),
-      ),
-    ).toEqual([]);
   });
 });
 

@@ -1,9 +1,3 @@
-/**
- * Focused tests for NodeCatalogBVEnricher equipment dependency revision
- * invalidation, async in-flight family invalidation, explicit report isolation,
- * and cold asset safety on small disposable service catalogs.
- */
-
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -386,7 +380,6 @@ describe('NodeCatalogBVEnricher — passive equipment dependency revision invali
     });
     expect(report3[0].bv).toBe(4321);
 
-    // Cold enricher on empty raw array does not load equipment catalogs.
     resetCatalogCache();
     const enricher = new NodeCatalogBVEnricher();
     expect(

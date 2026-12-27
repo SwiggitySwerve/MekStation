@@ -1,6 +1,4 @@
 import {
-  Facing,
-  GameEventType,
   IGameEvent,
   ILateralStep,
   IMovementStep,
@@ -8,17 +6,12 @@ import {
 } from '@/types/gameplay';
 
 import {
-  act,
   cleanupReplayAnimationTest,
   Harness,
-  makeEvent,
-  makeLegacyMovementEvent,
   makeMovementEvent,
-  mockedUsePrefersReducedMotion,
   render,
   resetReplayAnimationTest,
   snapshotAllAnimations,
-  useAnimationQueue,
 } from './useReplayMovementAnimations.test-helpers';
 
 describe('useReplayMovementAnimations edge and cursor scenarios', () => {
@@ -161,8 +154,6 @@ describe('useReplayMovementAnimations edge and cursor scenarios', () => {
       rerender(<Harness events={events} currentSequence={2} />);
       snap = snapshotAllAnimations();
 
-      // The queue's overlap detection serializes both animations, so we
-      // should now see 2 animations across active+queue.
       expect(snap).toHaveLength(2);
       expect(snap.map((a) => a.unitId).sort()).toEqual([
         'opponent-2',

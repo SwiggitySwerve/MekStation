@@ -1,6 +1,3 @@
-import * as fs from 'fs';
-import * as path from 'path';
-
 import type { VehicleStore } from '@/unit-editor/vehicleState';
 
 import { exportVehicle } from '@/services/conversion/BlkExportServiceCore.exporters';
@@ -18,13 +15,9 @@ import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass'
 import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 it.each(supported)(

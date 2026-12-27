@@ -79,6 +79,29 @@ export function withSoloDatabase() {
   afterEach(disposeDatabase);
 }
 
+/** Freezes Date alone at the current instant; restore with useRealTimers. */
+export function sameInstant() {
+  jest.useFakeTimers({
+    now: Date.now(),
+    doNotFake: [
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+      'setTimeout',
+      'clearTimeout',
+    ],
+  });
+}
+
 /** Run sequential cases with independent files and the same campaign ID. */
 export async function inSoloDatabase<T>(run: () => Promise<T>): Promise<T> {
   startDatabase();
@@ -117,7 +140,11 @@ const forceId = 'command-lance';
 const missionId = 'contract-42';
 const scenarioId = 'scenario-A';
 export const flags = ['terrain:clear', 'tacops_los1'];
-function requireId(result: { success: boolean; id?: string; error?: string }) {
+export function requireId(result: {
+  success: boolean;
+  id?: string;
+  error?: string;
+}) {
   if (!result.success || !result.id)
     throw new Error(result.error ?? 'missing id');
   return result.id;

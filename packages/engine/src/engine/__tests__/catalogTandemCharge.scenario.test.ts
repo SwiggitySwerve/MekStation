@@ -4,11 +4,7 @@
  * at -2 where the armor held, a trooper of a squad killed on 10 or more, and
  * half the usual points against a platoon.
  */
-import type {
-  IDamageAppliedPayload,
-  IGameEvent,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { IDamageAppliedPayload, IGameEvent } from '@/types/gameplay';
 
 import {
   buildScenario,
@@ -25,6 +21,7 @@ import {
   type CatalogUnitFile,
   type ICatalogBattle,
 } from './catalogBattle';
+import { of as payloads } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const PLATOON = 'infantry/clan-foot-point-flamer';
@@ -71,10 +68,6 @@ function fire(
   return { battle, events };
 }
 
-const payloads = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map(({ payload }) => payload as T);
 const damageTo = (events: readonly IGameEvent[]) =>
   payloads<IDamageAppliedPayload>(events, GameEventType.DamageApplied).filter(
     ({ unitId }) => unitId !== 'attacker',
@@ -180,11 +173,7 @@ describe('tandem-charge SRMs', () => {
     ['ATLAS', 0],
     ['TANDEM', 1],
   ] as const)('do so in the simulator: %s, %i', (rounds, killed) => {
-    const inSimulator = (
-      target: string,
-      dice: readonly number[],
-      change: Partial<IUnitGameState> = {},
-    ) => {
+    const inSimulator = (target: string, dice: readonly number[]) => {
       const battle = catalogBattle(
         rounds === 'TANDEM' ? TANDEM : ATLAS,
         3,
@@ -204,7 +193,6 @@ describe('tandem-charge SRMs', () => {
             ...scene.state.units,
             'opponent-1': {
               ...battle.session.getSession().currentState.units.target,
-              ...change,
               id: 'opponent-1',
               position: { q: 3, r: 0 },
             },

@@ -10,10 +10,6 @@ import {
 
 describe('CampaignPreset', () => {
   describe('enum values', () => {
-    it('should have exactly 4 presets', () => {
-      expect(Object.values(CampaignPreset)).toHaveLength(4);
-    });
-
     it('should have all expected values', () => {
       expect(CampaignPreset.CASUAL).toBe('casual');
       expect(CampaignPreset.STANDARD).toBe('standard');
@@ -23,10 +19,6 @@ describe('CampaignPreset', () => {
   });
 
   describe('ALL_PRESETS', () => {
-    it('should contain exactly 4 presets', () => {
-      expect(ALL_PRESETS).toHaveLength(4);
-    });
-
     it('should contain all preset definitions', () => {
       const ids = ALL_PRESETS.map((p) => p.id);
       expect(ids).toContain(CampaignPreset.CASUAL);

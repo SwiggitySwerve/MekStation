@@ -11,7 +11,6 @@ import {
   clearAllAerospaceStores,
   createAerospaceFromFullState,
   createAndRegisterAerospace,
-  duplicateAerospace,
   hydrateOrCreateAerospace,
 } from '@/stores/aerospaceStoreRegistry';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
@@ -104,16 +103,6 @@ describe('aerospace stores built without a setter', () => {
     expect(reopened.fuelTons).toBe(7);
     expect(reopened.heatSinkPool).toBe(32);
     expect(reopened.fuelPoints).toBe(560);
-  });
-
-  it('duplicates with the pool of the copied sinks', () => {
-    const source = editedFighter();
-
-    const copy = duplicateAerospace(source.getState().id)?.getState();
-
-    expect(copy?.heatSinks).toBe(16);
-    expect(copy?.doubleHeatSinks).toBe(true);
-    expect(copy?.heatSinkPool).toBe(32);
   });
 
   it('heals the stale pool an older save carries when the library loads it', () => {

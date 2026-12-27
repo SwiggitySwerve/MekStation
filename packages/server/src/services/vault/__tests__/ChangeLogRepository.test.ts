@@ -5,123 +5,29 @@
  * all CRUD operations, conflict management, and query methods.
  */
 
-import type {
-  IStoredChangeLogEntry,
-  ChangeType,
-  ShareableContentType,
-} from '@/types/vault';
+import type { ChangeType, ShareableContentType } from '@/types/vault';
 
+import { ChangeLogRepository } from '../ChangeLogRepository';
 import {
-  ChangeLogRepository,
-  getChangeLogRepository,
-  resetChangeLogRepository,
-} from '../ChangeLogRepository';
-
-// =============================================================================
-// Mock Setup
-// =============================================================================
-
-interface MockStatement {
-  run: jest.Mock;
-  get: jest.Mock;
-  all: jest.Mock;
-}
-
-const createMockStatement = (
-  returnValue?: unknown,
-  changes = 0,
-): MockStatement => ({
-  run: jest.fn().mockReturnValue({ changes }),
-  get: jest.fn().mockReturnValue(returnValue),
-  all: jest.fn().mockReturnValue(returnValue ?? []),
-});
-
-const mockDb = {
-  exec: jest.fn(),
-  prepare: jest.fn(),
-};
-
-const mockSQLiteService = {
-  initialize: jest.fn().mockResolvedValue(undefined),
-  getDatabase: jest.fn().mockReturnValue(mockDb),
-};
+  createMockStoredEntry,
+  freshRepository,
+  mockDb,
+  mockRecordStatements,
+  mockSQLiteService,
+  mockUUID,
+  type MockStatement,
+} from './changeLogRepository.test-helpers';
 
 jest.mock('@/services/persistence', () => ({
   getSQLiteService: () => mockSQLiteService,
 }));
-
-// Mock crypto.randomUUID
-const mockUUID = 'test-uuid-1234';
-Object.defineProperty(globalThis, 'crypto', {
-  value: {
-    randomUUID: jest.fn().mockReturnValue(mockUUID),
-  },
-});
-
-// =============================================================================
-// Test Data Helpers
-// =============================================================================
-
-const createMockStoredEntry = (
-  overrides: Partial<IStoredChangeLogEntry> = {},
-): IStoredChangeLogEntry => ({
-  id: 'change-test-123',
-  change_type: 'create',
-  content_type: 'unit',
-  item_id: 'unit-atlas-1',
-  timestamp: '2024-01-01T00:00:00.000Z',
-  version: 1,
-  content_hash: 'hash123',
-  data: '{"name":"Atlas"}',
-  synced: 0,
-  source_id: null,
-  ...overrides,
-});
-
-const createMockConflictRow = (
-  overrides: Partial<{
-    id: string;
-    content_type: ShareableContentType | 'folder';
-    item_id: string;
-    item_name: string;
-    local_version: number;
-    local_hash: string;
-    remote_version: number;
-    remote_hash: string;
-    remote_peer_id: string;
-    detected_at: string;
-    resolution: 'pending' | 'local' | 'remote' | 'merged' | 'forked';
-  }> = {},
-) => ({
-  id: 'conflict-test-123',
-  content_type: 'unit' as ShareableContentType | 'folder',
-  item_id: 'unit-atlas-1',
-  item_name: 'Atlas AS7-D',
-  local_version: 1,
-  local_hash: 'localhash123',
-  remote_version: 2,
-  remote_hash: 'remotehash456',
-  remote_peer_id: 'PEER-1234',
-  detected_at: '2024-01-15T10:00:00.000Z',
-  resolution: 'pending' as const,
-  ...overrides,
-});
-
-// =============================================================================
-// Tests
-// =============================================================================
 
 describe('ChangeLogRepository', () => {
   let repository: ChangeLogRepository;
   let mockStatement: MockStatement;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    resetChangeLogRepository();
-    repository = new ChangeLogRepository();
-
-    mockStatement = createMockStatement();
-    mockDb.prepare.mockReturnValue(mockStatement);
+    ({ repository, mockStatement } = freshRepository());
   });
 
   // ===========================================================================
@@ -155,18 +61,7 @@ describe('ChangeLogRepository', () => {
 
   describe('recordChange', () => {
     beforeEach(() => {
-      const maxVersionStmt = createMockStatement({ max: null });
-      const insertStmt = createMockStatement(undefined, 1);
-
-      mockDb.prepare.mockImplementation((sql: string) => {
-        if (sql.includes('MAX(version)')) {
-          return maxVersionStmt;
-        }
-        if (sql.includes('INSERT INTO')) {
-          return insertStmt;
-        }
-        return createMockStatement();
-      });
+      mockRecordStatements(null);
     });
 
     it('should record a local change with version 1 for first entry', async () => {
@@ -190,18 +85,7 @@ describe('ChangeLogRepository', () => {
     });
 
     it('should increment version number for subsequent entries', async () => {
-      const maxVersionStmt = createMockStatement({ max: 5 });
-      const insertStmt = createMockStatement(undefined, 1);
-
-      mockDb.prepare.mockImplementation((sql: string) => {
-        if (sql.includes('MAX(version)')) {
-          return maxVersionStmt;
-        }
-        if (sql.includes('INSERT INTO')) {
-          return insertStmt;
-        }
-        return createMockStatement();
-      });
+      mockRecordStatements(5);
 
       const result = await repository.recordChange(
         'update',

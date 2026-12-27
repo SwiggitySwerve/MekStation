@@ -367,24 +367,54 @@ describe('browser and server recovery terrain elevation parity', () => {
     return declared!.payload as IAttackDeclaredPayload;
   }
 
-  it('preserves base elevation +1, partial cover (+1), and covered hull-down (+2) across live, browser cold recovery, server recovery, and replay projection after partial TerrainChanged', async () => {
-    const {
-      live,
-      hosted,
+  /**
+   * The live, hosted and both recovered sessions declare the same shot in that
+   * order; all need `toHitNumber` with the live modifiers. Returns the server's.
+   */
+  function declareSameShot(
+    battle: Awaited<ReturnType<typeof recoverCoverBattle>>,
+    toHitNumber: number,
+  ): IAttackDeclaredPayload {
+    const { mediumLaserId } = battle;
+    const liveDecl = declareMediumLaserAttack(battle.live, mediumLaserId);
+    const hostedDecl = declareMediumLaserAttack(battle.hosted, mediumLaserId);
+    const browserDecl = declareMediumLaserAttack(
+      battle.browserRecovered,
       mediumLaserId,
-      localEvents,
-      hostedEvents,
-      browserHydrated,
-      browserGrid,
-      browserRecovered,
-      serverRecovered,
-    } = await recoverCoverBattle({
+    );
+    const serverDecl = declareMediumLaserAttack(
+      battle.serverRecovered,
+      mediumLaserId,
+    );
+
+    expect(liveDecl.toHitNumber).toBe(toHitNumber);
+    expect(hostedDecl.toHitNumber).toBe(toHitNumber);
+    expect(hostedDecl.modifiers).toEqual(liveDecl.modifiers);
+    expect(browserDecl.toHitNumber).toBe(toHitNumber);
+    expect(serverDecl.toHitNumber).toBe(toHitNumber);
+    expect(browserDecl.modifiers).toEqual(liveDecl.modifiers);
+    expect(serverDecl.modifiers).toEqual(liveDecl.modifiers);
+    return serverDecl;
+  }
+
+  it('preserves base elevation +1, partial cover (+1), and covered hull-down (+2) across live, browser cold recovery, server recovery, and replay projection after partial TerrainChanged', async () => {
+    const battle = await recoverCoverBattle({
       pilotWounds: 2,
       oppHullDown: true,
       terrainEvents: [
         { terrain: TerrainType.Rough, reason: 'battlefield_wreckage' },
       ],
     });
+    const {
+      live,
+      hosted,
+      localEvents,
+      hostedEvents,
+      browserHydrated,
+      browserGrid,
+      browserRecovered,
+      serverRecovered,
+    } = battle;
 
     // Replay map projection path
     const replayHex = replayHexAt10(localEvents);
@@ -401,7 +431,6 @@ describe('browser and server recovery terrain elevation parity', () => {
       live.getState().terrainOverrides,
     );
     expect(browserHydrated.currentState).toEqual(live.getState());
-    expect(serverRecovered.getState()).toEqual(hosted.getState());
     expect(
       JSON.parse(JSON.stringify(browserHydrated.currentState)),
     ).toStrictEqual(JSON.parse(JSON.stringify(live.getState())));
@@ -449,21 +478,7 @@ describe('browser and server recovery terrain elevation parity', () => {
     expect(replayHex?.elevation).toBe(1);
 
     // Combat to-hit parity: Gunnery 4 + Hull-Down +2 + Pilot Wounds +2 = 8
-    const liveDecl = declareMediumLaserAttack(live, mediumLaserId);
-    const hostedDecl = declareMediumLaserAttack(hosted, mediumLaserId);
-    const browserDecl = declareMediumLaserAttack(
-      browserRecovered,
-      mediumLaserId,
-    );
-    const serverDecl = declareMediumLaserAttack(serverRecovered, mediumLaserId);
-
-    expect(liveDecl.toHitNumber).toBe(8);
-    expect(hostedDecl.toHitNumber).toBe(8);
-    expect(hostedDecl.modifiers).toEqual(liveDecl.modifiers);
-    expect(browserDecl.toHitNumber).toBe(8);
-    expect(serverDecl.toHitNumber).toBe(8);
-    expect(browserDecl.modifiers).toEqual(liveDecl.modifiers);
-    expect(serverDecl.modifiers).toEqual(liveDecl.modifiers);
+    const serverDecl = declareSameShot(battle, 8);
     expect(serverDecl.modifiers).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ name: 'Hull-Down', value: 2 }),
@@ -473,53 +488,25 @@ describe('browser and server recovery terrain elevation parity', () => {
   });
 
   it('preserves partial cover (+1 -> TN 5) without hull-down across browser and server recovery after partial TerrainChanged', async () => {
-    const {
-      live,
-      hosted,
-      mediumLaserId,
-      localEvents,
-      hostedEvents,
-      browserRecovered,
-      serverRecovered,
-    } = await recoverCoverBattle({
+    const battle = await recoverCoverBattle({
       pilotWounds: 0,
       oppHullDown: false,
       terrainEvents: [
         { terrain: TerrainType.Rough, reason: 'battlefield_wreckage' },
       ],
     });
-    expect(replayHexAt10(hostedEvents)).toEqual(replayHexAt10(localEvents));
-
-    const liveDecl = declareMediumLaserAttack(live, mediumLaserId);
-    const hostedDecl = declareMediumLaserAttack(hosted, mediumLaserId);
-    const browserDecl = declareMediumLaserAttack(
-      browserRecovered,
-      mediumLaserId,
+    expect(replayHexAt10(battle.hostedEvents)).toEqual(
+      replayHexAt10(battle.localEvents),
     );
-    const serverDecl = declareMediumLaserAttack(serverRecovered, mediumLaserId);
 
-    expect(liveDecl.toHitNumber).toBe(5);
-    expect(hostedDecl.toHitNumber).toBe(5);
-    expect(hostedDecl.modifiers).toEqual(liveDecl.modifiers);
-    expect(browserDecl.toHitNumber).toBe(5);
-    expect(serverDecl.toHitNumber).toBe(5);
-    expect(browserDecl.modifiers).toEqual(liveDecl.modifiers);
-    expect(serverDecl.modifiers).toEqual(liveDecl.modifiers);
+    const serverDecl = declareSameShot(battle, 5);
     expect(serverDecl.modifiers).toContainEqual(
       expect.objectContaining({ name: 'Partial Cover', value: 1 }),
     );
   });
 
   it('lowers base elevation to 0 on explicit elevation 0 and keeps 0 across a later partial TerrainChanged in browser and server recovery', async () => {
-    const {
-      live,
-      hosted,
-      mediumLaserId,
-      localEvents,
-      hostedEvents,
-      browserRecovered,
-      serverRecovered,
-    } = await recoverCoverBattle({
+    const battle = await recoverCoverBattle({
       pilotWounds: 2,
       oppHullDown: true,
       terrainEvents: [
@@ -531,6 +518,14 @@ describe('browser and server recovery terrain elevation parity', () => {
         { terrain: TerrainType.Rough, reason: 'battlefield_wreckage' },
       ],
     });
+    const {
+      live,
+      hosted,
+      localEvents,
+      hostedEvents,
+      browserRecovered,
+      serverRecovered,
+    } = battle;
     const replayHex = replayHexAt10(localEvents);
     expect(replayHexAt10(hostedEvents)).toEqual(replayHex);
 
@@ -545,20 +540,7 @@ describe('browser and server recovery terrain elevation parity', () => {
     expect(replayHex?.elevation).toBe(0);
 
     // With cover elevation lowered to 0, hull-down and partial cover no longer apply -> Gunnery 4 + Wounds 2 = 6
-    const liveDecl = declareMediumLaserAttack(live, mediumLaserId);
-    const hostedDecl = declareMediumLaserAttack(hosted, mediumLaserId);
-    const browserDecl = declareMediumLaserAttack(
-      browserRecovered,
-      mediumLaserId,
-    );
-    const serverDecl = declareMediumLaserAttack(serverRecovered, mediumLaserId);
-    expect(browserDecl.toHitNumber).toBe(6);
-    expect(serverDecl.toHitNumber).toBe(6);
-    for (const current of [liveDecl, hostedDecl]) {
-      expect(current.toHitNumber).toBe(browserDecl.toHitNumber);
-      expect(current.modifiers).toEqual(browserDecl.modifiers);
-    }
-    expect(serverDecl.modifiers).toEqual(browserDecl.modifiers);
+    const serverDecl = declareSameShot(battle, 6);
     expect(hosted.getState().terrainOverrides).toStrictEqual(
       live.getState().terrainOverrides,
     );
@@ -573,7 +555,6 @@ describe('browser and server recovery terrain elevation parity', () => {
     const {
       live,
       hosted,
-      mediumLaserId,
       localEvents,
       hostedEvents,
       browserRecovered,

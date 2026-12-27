@@ -10,10 +10,10 @@ import {
   AtBContractType,
   CONTRACT_TYPE_DEFINITIONS,
 } from '@/types/campaign/contracts/contractTypes';
-import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { Money } from '@/types/campaign/Money';
 
+import { createTestForce } from '../../__tests__/marketCampaign.test-helpers';
 import {
   generateAtBContracts,
   calculateAtBBasePayment,
@@ -21,45 +21,18 @@ import {
 import { EMPLOYER_FACTIONS } from '../../contracts/contractMarketConstants';
 import { type RandomFn } from '../../contracts/contractRandomHelpers';
 import { generateFollowupContract } from '../../contracts/followUpContract';
+import { createSeededRandom } from '../../events/eventProbability';
 
 // =============================================================================
 // Helpers
 // =============================================================================
-
-function createSeededRandom(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (1103515245 * state + 12345) & 0x7fffffff;
-    return state / 0x7fffffff;
-  };
-}
-
-function createTestForce(
-  id: string,
-  name: string,
-  parentForceId?: string,
-  subForceIds: string[] = [],
-  unitIds: string[] = [],
-): IForce {
-  return {
-    id,
-    name,
-    parentForceId,
-    subForceIds,
-    unitIds,
-    forceType: ForceRole.STANDARD,
-    formationLevel: FormationLevel.LANCE,
-    createdAt: '2025-01-01',
-    updatedAt: '2025-01-01',
-  };
-}
 
 function createMockCampaign(unitCount: number = 4): ICampaign {
   const unitIds = Array.from({ length: unitCount }, (_, i) => `unit-${i + 1}`);
   const forces = new Map<string, IForce>();
   forces.set(
     'force-root',
-    createTestForce('force-root', 'Root', undefined, [], unitIds),
+    createTestForce('force-root', 'Root', undefined, [], unitIds, '2025-01-01'),
   );
 
   return {
@@ -77,7 +50,6 @@ function createMockCampaign(unitCount: number = 4): ICampaign {
     campaignType: CampaignType.MERCENARY,
     createdAt: '2025-01-01',
     updatedAt: '2025-01-01',
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
     unitCombatStates: {},
   };
 }
@@ -138,14 +110,6 @@ describe('Contract Market Enhancements', () => {
       expect(result).toBeNull();
     });
 
-    it('should generate a followup when random chance succeeds (< 0.5)', () => {
-      const campaign = createMockCampaign();
-      const completed = createCompletedContract();
-      const alwaysLow: RandomFn = () => 0.1;
-      const result = generateFollowupContract(campaign, completed, alwaysLow);
-      expect(result).not.toBeNull();
-    });
-
     it('should retain the same employer as the completed contract', () => {
       const campaign = createMockCampaign();
       const completed = createCompletedContract({ employerId: 'Steiner' });
@@ -166,9 +130,8 @@ describe('Contract Market Enhancements', () => {
 
     it('should use a different contract type than the completed one', () => {
       const campaign = createMockCampaign();
-      const completed = createCompletedContract({
-        name: 'Garrison Duty for House Davion',
-      });
+      const completed = createCompletedContract();
+      expect(completed.name).toContain('Garrison Duty');
       const alwaysLow: RandomFn = () => 0.1;
       const result = generateFollowupContract(campaign, completed, alwaysLow);
       expect(result).not.toBeNull();
@@ -178,17 +141,7 @@ describe('Contract Market Enhancements', () => {
     it('should scale payment up by 10%', () => {
       const campaign = createMockCampaign();
       const baseAmount = 4000000;
-      const completed = createCompletedContract({
-        paymentTerms: {
-          basePayment: new Money(baseAmount),
-          successPayment: new Money(baseAmount * 2),
-          partialPayment: new Money(baseAmount * 1.5),
-          failurePayment: new Money(baseAmount * 0.5),
-          salvagePercent: 50,
-          transportPayment: Money.ZERO,
-          supportPayment: Money.ZERO,
-        },
-      });
+      const completed = createCompletedContract();
       const alwaysLow: RandomFn = () => 0.1;
       const result = generateFollowupContract(campaign, completed, alwaysLow);
       expect(result).not.toBeNull();

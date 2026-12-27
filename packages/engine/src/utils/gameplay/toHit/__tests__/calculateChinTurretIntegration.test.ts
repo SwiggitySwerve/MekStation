@@ -1,12 +1,8 @@
 /**
  * Integration tests for `calculateToHit` + chin-turret pivot wiring.
  *
- * Closes the integration gap left by the Tier 5 audit-cleanup wave: the
- * `calculateChinTurretPivotModifier` utility was tested in isolation
- * (`vehicleModifiers.test.ts`) but never composed into the to-hit
- * accumulator. These tests assert that, when the attacker state carries
- * the vehicle-only chin-turret context fields, the +1 modifier appears
- * in the final modifier breakdown and the final to-hit reflects it.
+ * The vehicle chin-turret fields of the attacker state must reach the modifier
+ * breakdown and the final to-hit number as +1.
  */
 
 import { describe, expect, it } from '@jest/globals';

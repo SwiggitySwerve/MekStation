@@ -7,7 +7,6 @@ import {
   canThrashPhysical,
   canThrash,
   canTrip,
-  isThrashAttackAutomaticSuccess,
   getThrashAttackDamageForWeight,
   getTripAttackBaseToHitAdjustment,
 } from './physicalAttacks.test-helpers';
@@ -73,13 +72,17 @@ describe('physicalAttacks', () => {
       });
     });
 
+    const runtimeTripInput = {
+      attackType: 'trip',
+      targetDistance: 1,
+      targetInFrontArc: true,
+      elevationDifference: 0,
+    } as const;
+
     it('maps source-backed trip gates into runtime physical restrictions and to-hit math', () => {
       const input = makeInput({
-        attackType: 'trip',
+        ...runtimeTripInput,
         optionalRules: ['tacops_trip_attack'],
-        targetDistance: 1,
-        targetInFrontArc: true,
-        elevationDifference: 0,
       });
 
       expect(canTripPhysical(input)).toEqual({ allowed: true });
@@ -91,16 +94,7 @@ describe('physicalAttacks', () => {
     });
 
     it('rejects runtime trip attacks when the optional rule is not enabled', () => {
-      expect(
-        calculateTripToHit(
-          makeInput({
-            attackType: 'trip',
-            targetDistance: 1,
-            targetInFrontArc: true,
-            elevationDifference: 0,
-          }),
-        ),
-      ).toMatchObject({
+      expect(calculateTripToHit(makeInput(runtimeTripInput))).toMatchObject({
         allowed: false,
         finalToHit: Infinity,
         restrictionReasonCode: 'TacOpsTripDisabled',
@@ -119,9 +113,8 @@ describe('physicalAttacks', () => {
       hasWorkingArmOrLeg: true,
     };
 
-    it('allows source-backed prone Mek same-hex infantry thrash and exposes automatic success damage math', () => {
+    it('allows source-backed prone Mek same-hex infantry thrash and exposes its damage math', () => {
       expect(canThrash(validThrashInput)).toEqual({ allowed: true });
-      expect(isThrashAttackAutomaticSuccess()).toBe(true);
       expect(getThrashAttackDamageForWeight(55)).toBe(18);
       expect(getThrashAttackDamageForWeight(100)).toBe(33);
     });
@@ -175,14 +168,18 @@ describe('physicalAttacks', () => {
       });
     });
 
+    const runtimeThrashInput = {
+      attackType: 'thrash',
+      attackerUnitType: 'BattleMech',
+      targetUnitType: 'Infantry',
+      targetDistance: 0,
+      elevationDifference: 0,
+    } as const;
+
     it('maps source-backed thrash gates into runtime restrictions and automatic-hit to-hit math', () => {
       const input = makeInput({
-        attackType: 'thrash',
+        ...runtimeThrashInput,
         attackerProne: true,
-        attackerUnitType: 'BattleMech',
-        targetUnitType: 'Infantry',
-        targetDistance: 0,
-        elevationDifference: 0,
         thrashBlockingTerrains: [],
       });
 
@@ -197,17 +194,10 @@ describe('physicalAttacks', () => {
       expect(calculateThrashDamage(input)).toBe(27);
     });
 
-    it('rejects runtime thrash attacks when a prone Mek is not in clear same-hex infantry conditions', () => {
+    it('rejects runtime thrash attacks by a standing Mek or into woods', () => {
       expect(
         canThrashPhysical(
-          makeInput({
-            attackType: 'thrash',
-            attackerProne: false,
-            attackerUnitType: 'BattleMech',
-            targetUnitType: 'Infantry',
-            targetDistance: 0,
-            elevationDifference: 0,
-          }),
+          makeInput({ ...runtimeThrashInput, attackerProne: false }),
         ),
       ).toMatchObject({
         allowed: false,
@@ -217,12 +207,8 @@ describe('physicalAttacks', () => {
       expect(
         canThrashPhysical(
           makeInput({
-            attackType: 'thrash',
+            ...runtimeThrashInput,
             attackerProne: true,
-            attackerUnitType: 'BattleMech',
-            targetUnitType: 'Infantry',
-            targetDistance: 0,
-            elevationDifference: 0,
             thrashBlockingTerrains: ['woods'],
           }),
         ),

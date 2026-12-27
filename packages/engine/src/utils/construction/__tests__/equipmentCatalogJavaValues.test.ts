@@ -43,12 +43,24 @@ describe('equipment catalog values match pinned Java (ruling 2026-11-02 q1)', ()
 // Half-ton MG bins. Java: AmmoType.java createISMGAmmoHalf :6665-6666,
 // createISLightMGAmmoHalf :6799-6800, createISHeavyMGAmmoHalf :6897-6898
 // (bv 0.5, tonnage 0.5; Clan twins :6700-6701, :6831-6832, :6961-6962).
-// The ammo type is shared by IS and Clan weapons, so one record each serves both.
 const HALF_MG = [
   ['machine-gun-ammo-half', 100, ['machine-gun', 'clan-machine-gun']],
   ['light-machine-gun-ammo-half', 100, ['light-machine-gun']],
   ['heavy-machine-gun-ammo-half', 50, ['heavy-machine-gun']],
 ] as const;
+
+/** The ammo BVs a fresh crit scan records for one slot name. */
+function scanAmmoBVs(name: string) {
+  const r = createEmptyCritScan();
+  processCritAmmoSlot({
+    r,
+    clean: name,
+    lo: name.toLowerCase(),
+    loc: 'RT',
+    ml: null,
+  });
+  return r.ammo.map((a) => a.bv);
+}
 
 describe('half-ton MG ammo matches the pinned Java half-ton types', () => {
   it.each(HALF_MG)(
@@ -77,15 +89,7 @@ describe('half-ton MG ammo matches the pinned Java half-ton types', () => {
     'Clan Heavy Machine Gun Ammo - Half',
     'IS Machine Gun Ammo - Half (omnipod)',
   ])('crit scan scores %s at exactly 0.5 BV (no double halving)', (name) => {
-    const r = createEmptyCritScan();
-    processCritAmmoSlot({
-      r,
-      clean: name,
-      lo: name.toLowerCase(),
-      loc: 'RT',
-      ml: null,
-    });
-    expect(r.ammo.map((a) => a.bv)).toEqual([0.5]);
+    expect(scanAmmoBVs(name)).toEqual([0.5]);
   });
 
   // IS LB-X cluster ammo. Java: createISLB2XClusterAmmo bv = 5 (AmmoType.java:5122),
@@ -99,27 +103,11 @@ describe('half-ton MG ammo matches the pinned Java half-ton types', () => {
     ['CLLBXAC2 CL Ammo', 'CLAN', 6],
     ['CLLBXAC5 CL Ammo', 'CLAN', 12],
   ])('crit scan scores %s (%s) at Java BV %s', (name, tech, bv) => {
-    const r = createEmptyCritScan();
-    processCritAmmoSlot({
-      r,
-      clean: name,
-      lo: name.toLowerCase(),
-      loc: 'RT',
-      ml: null,
-    });
-    expect(r.ammo.map((a) => a.bv)).toEqual([bv]);
+    expect(scanAmmoBVs(name)).toEqual([bv]);
   });
 
   it('crit scan still scores a full-ton MG bin at 1 BV', () => {
-    const r = createEmptyCritScan();
-    processCritAmmoSlot({
-      r,
-      clean: 'IS Ammo MG - Full',
-      lo: 'is ammo mg - full',
-      loc: 'RT',
-      ml: null,
-    });
-    expect(r.ammo.map((a) => a.bv)).toEqual([1]);
+    expect(scanAmmoBVs('IS Ammo MG - Full')).toEqual([1]);
   });
 });
 

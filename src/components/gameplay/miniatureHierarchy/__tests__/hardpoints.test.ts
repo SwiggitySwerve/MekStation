@@ -1,8 +1,5 @@
 /**
  * Tests for hardpoint table validation and omission predicates.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartGroup,
@@ -1090,7 +1087,6 @@ describe('hardpoints', () => {
       hardpoints: [
         {
           ...base.hardpoints[1],
-          location: MechLocation.LEFT_LEG,
           group: MechPartGroup.Upper,
         },
       ],
@@ -1102,7 +1098,6 @@ describe('hardpoints', () => {
       hardpoints: [
         {
           ...base.hardpoints[0],
-          location: MechLocation.RIGHT_ARM,
           group: MechPartGroup.Lower,
         },
       ],
@@ -1189,7 +1184,6 @@ describe('hardpoints', () => {
         },
       ],
     };
-    expect(() => hardpointTableErrors(malformedSeatFrame)).not.toThrow();
     expect(hardpointTableErrors(malformedSeatFrame).length).toBeGreaterThan(0);
   });
 

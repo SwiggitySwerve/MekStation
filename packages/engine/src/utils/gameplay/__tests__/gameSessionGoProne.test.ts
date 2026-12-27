@@ -1,3 +1,4 @@
+import { withUnitState } from '@/__tests__/helpers/sessionState';
 import {
   Facing,
   GameEventType,
@@ -5,9 +6,7 @@ import {
   GameSide,
   LockState,
   MovementType,
-  type IGameConfig,
   type IGameSession,
-  type IGameUnit,
   type IMovementDeclaredPayload,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -19,38 +18,7 @@ import {
   rollInitiative,
   startGame,
 } from '../gameSession';
-
-function makeConfig(): IGameConfig {
-  return {
-    mapRadius: 5,
-    turnLimit: 30,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-  };
-}
-
-function makeUnits(): readonly IGameUnit[] {
-  return [
-    {
-      id: 'player-1',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-a',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'opponent-1',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-b',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
-}
+import { makeConfig, makeUnits } from './gameSessionMovementUnits.test-helpers';
 
 function makeMovementSession(): IGameSession {
   let session = createGameSession(makeConfig(), makeUnits());
@@ -111,38 +79,20 @@ describe('goProne', () => {
 
   it('does not emit a duplicate action for an already-prone unit', () => {
     const base = makeMovementSession();
-    const session = {
-      ...base,
-      currentState: {
-        ...base.currentState,
-        units: {
-          ...base.currentState.units,
-          'player-1': {
-            ...base.currentState.units['player-1'],
-            prone: true,
-          },
-        },
-      },
-    };
+    const session = withUnitState(base, 'player-1', {
+      ...base.currentState.units['player-1'],
+      prone: true,
+    });
 
     expect(goProne(session, 'player-1')).toBe(session);
   });
 
   it('does not emit a goProne action for a stuck unit', () => {
     const base = makeMovementSession();
-    const session = {
-      ...base,
-      currentState: {
-        ...base.currentState,
-        units: {
-          ...base.currentState.units,
-          'player-1': {
-            ...base.currentState.units['player-1'],
-            isStuck: true,
-          },
-        },
-      },
-    };
+    const session = withUnitState(base, 'player-1', {
+      ...base.currentState.units['player-1'],
+      isStuck: true,
+    });
 
     expect(goProne(session, 'player-1')).toBe(session);
   });
@@ -202,19 +152,10 @@ describe('goProne', () => {
 
   it('rejects explicit non-Mek go-prone units', () => {
     const base = makeMovementSession();
-    const session = {
-      ...base,
-      currentState: {
-        ...base.currentState,
-        units: {
-          ...base.currentState.units,
-          'player-1': {
-            ...base.currentState.units['player-1'],
-            unitType: UnitType.VEHICLE,
-          },
-        },
-      },
-    };
+    const session = withUnitState(base, 'player-1', {
+      ...base.currentState.units['player-1'],
+      unitType: UnitType.VEHICLE,
+    });
 
     expect(goProne(session, 'player-1')).toBe(session);
   });

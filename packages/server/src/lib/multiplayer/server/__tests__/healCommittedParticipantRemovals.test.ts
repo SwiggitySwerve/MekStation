@@ -1,21 +1,10 @@
 /**
- * The heal pass reads only the log its entry has not read yet (roadmap unit
- * U89) and still heals every committed removal whose durable revoke failed:
- *
- * - (before) a removal the entry's heal already read, whose revoke failed on
- *   the command path AND on that heal, is healed by a later pass whose read
- *   starts after it.
- * - (after) a removal committed after the entry's remembered sequence with no
- *   revoke at all (a crash between append and revoke) is healed by the next
- *   pass's read.
+ * The heal pass reads only the log its entry has not read yet and still heals
+ * every committed removal whose durable revoke failed.
  *
  * In-memory host, a stub membership whose revoke can be made to throw, and
  * the socket binder; each authenticated GM join runs one heal pass.
  */
-
-import { EventEmitter } from 'node:events';
-
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -23,26 +12,10 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
+import { MockWireSocket } from './campaignGrantChannel.test-helpers';
 
 const MATCH = 'match-campaign';
 const CAMPAIGN = 'campaign-sync';
-
-/** A socket the binder writes JSON frames to. */
-class MockWireSocket extends EventEmitter {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-  close(): void {
-    if (this.readyState === 3) return;
-    this.readyState = 3;
-    this.emit('close');
-  }
-  inbound(message: Record<string, unknown>): void {
-    this.emit('message', JSON.stringify(message));
-  }
-}
 
 /** Lets the binder's handler promise chains settle. */
 async function settle(): Promise<void> {
@@ -145,7 +118,7 @@ describe('heal pass over the entry log it has not read', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  it('(before) heals a removal read by an earlier pass whose revoke failed, from a read that starts after it', async () => {
+  it('heals a removal read by an earlier pass whose revoke failed, from a read that starts after it', async () => {
     const { registry, entry } = await liveEntry();
     const membership = stubMembership(2);
     const gm = await gmJoin(registry, membership);
@@ -161,12 +134,11 @@ describe('heal pass over the entry log it has not read', () => {
     await settle();
     const removal = (await entry.host.getEventLog().getCampaignEvents(0)).at(
       -1,
-    );
+    )!;
     expect(removal).toMatchObject({
       type: 'ParticipantRemoved',
       payload: { participantId: 'pid_guest' },
     });
-    if (removal === undefined) return;
 
     // This pass reads the removal and its revoke throws again (failure 2).
     await gmJoin(registry, membership);
@@ -184,7 +156,7 @@ describe('heal pass over the entry log it has not read', () => {
     );
   });
 
-  it('(after) heals a removal committed after the remembered sequence with no revoke at all', async () => {
+  it('heals a removal committed after the remembered sequence with no revoke at all', async () => {
     const { registry, entry } = await liveEntry();
     const membership = stubMembership(0);
     await gmJoin(registry, membership);

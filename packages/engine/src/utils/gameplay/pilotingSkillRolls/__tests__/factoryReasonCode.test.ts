@@ -26,10 +26,8 @@ import {
   createShutdownPSR,
   createStandingUpPSR,
   createRubblePSR,
-  createRunningRoughTerrainPSR,
   createIcePSR,
   createEnteringWaterPSR,
-  createExitingWaterPSR,
   createSkiddingPSR,
   createSwampBogDownPSR,
 
@@ -145,21 +143,11 @@ describe('PSR factory reasonCode population (PR E)', () => {
         PSRTrigger.StandingUp,
       ],
       ['createRubblePSR', createRubblePSR(ENTITY), PSRTrigger.EnteringRubble],
-      [
-        'createRunningRoughTerrainPSR',
-        createRunningRoughTerrainPSR(ENTITY),
-        PSRTrigger.RunningRoughTerrain,
-      ],
       ['createIcePSR', createIcePSR(ENTITY), PSRTrigger.MovingOnIce],
       [
         'createEnteringWaterPSR',
         createEnteringWaterPSR(ENTITY),
         PSRTrigger.EnteringWater,
-      ],
-      [
-        'createExitingWaterPSR',
-        createExitingWaterPSR(ENTITY),
-        PSRTrigger.ExitingWater,
       ],
       ['createSkiddingPSR', createSkiddingPSR(ENTITY), PSRTrigger.Skidding],
       [

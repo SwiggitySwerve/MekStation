@@ -10,11 +10,9 @@ import { join } from 'node:path';
 
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
+import { loadOfficialCatalogs } from '@/hooks/__tests__/officialCatalogs.test-helpers';
 import { useEquipmentCalculations } from '@/hooks/useEquipmentCalculations';
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
-import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   parseUnit,
   UnitLoaderService,
@@ -24,29 +22,13 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string, basePath: string) => {
-    const fs = await import('node:fs/promises');
-    const path = await import('node:path');
-    return JSON.parse(
-      await fs.readFile(
-        path.join(process.cwd(), 'public', basePath, file),
-        'utf8',
-      ),
-    );
-  },
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 describe('useEquipmentCalculations', () => {
-  beforeAll(async () => {
-    // Initialize equipment loader and registry
-    const loader = getEquipmentLoader();
-    if (!loader.getIsLoaded()) {
-      await loader.loadOfficialEquipment();
-    }
-    await getEquipmentLookupService().initialize();
-    const registry = getEquipmentRegistry();
-    await registry.initialize();
-  }, 30000);
+  beforeAll(loadOfficialCatalogs, 30000);
 
   const createMockEquipment = (
     overrides: Partial<IMountedEquipmentInstance> = {},
@@ -169,72 +151,29 @@ describe('useEquipmentCalculations', () => {
 
   describe('Marauder C Equipment', () => {
     it('should calculate correct totals for Marauder C loadout', () => {
-      const marauderCEquipment: IMountedEquipmentInstance[] = [
-        {
-          instanceId: '1',
-          equipmentId: 'clan-large-pulse-laser',
-          name: 'Large Pulse Laser (Clan)',
-          category: EquipmentCategory.ENERGY_WEAPON,
-          weight: 6,
-          criticalSlots: 2,
-          heat: 10,
-          techBase: TechBase.CLAN,
-          location: MechLocation.LEFT_ARM,
-          slots: [4, 5],
-          isRearMounted: false,
-          linkedAmmoId: undefined,
-          isRemovable: true,
-          isOmniPodMounted: false,
-        },
-        {
-          instanceId: '2',
-          equipmentId: 'medium-laser',
-          name: 'Medium Laser',
-          category: EquipmentCategory.ENERGY_WEAPON,
-          weight: 1,
-          criticalSlots: 1,
-          heat: 3,
-          techBase: TechBase.INNER_SPHERE,
-          location: MechLocation.LEFT_ARM,
-          slots: [6],
-          isRearMounted: false,
-          linkedAmmoId: undefined,
-          isRemovable: true,
-          isOmniPodMounted: false,
-        },
-        {
+      const largePulseLaser = {
+        equipmentId: 'clan-large-pulse-laser',
+        name: 'Large Pulse Laser (Clan)',
+        weight: 6,
+        criticalSlots: 2,
+        heat: 10,
+        techBase: TechBase.CLAN,
+        slots: [4, 5],
+      };
+      const marauderCEquipment = [
+        createMockEquipment({ ...largePulseLaser, instanceId: '1' }),
+        createMockEquipment({ instanceId: '2', slots: [6] }),
+        createMockEquipment({
+          ...largePulseLaser,
           instanceId: '3',
-          equipmentId: 'clan-large-pulse-laser',
-          name: 'Large Pulse Laser (Clan)',
-          category: EquipmentCategory.ENERGY_WEAPON,
-          weight: 6,
-          criticalSlots: 2,
-          heat: 10,
-          techBase: TechBase.CLAN,
           location: MechLocation.RIGHT_ARM,
-          slots: [4, 5],
-          isRearMounted: false,
-          linkedAmmoId: undefined,
-          isRemovable: true,
-          isOmniPodMounted: false,
-        },
-        {
+        }),
+        createMockEquipment({
           instanceId: '4',
-          equipmentId: 'medium-laser',
-          name: 'Medium Laser',
-          category: EquipmentCategory.ENERGY_WEAPON,
-          weight: 1,
-          criticalSlots: 1,
-          heat: 3,
-          techBase: TechBase.INNER_SPHERE,
           location: MechLocation.RIGHT_ARM,
           slots: [6],
-          isRearMounted: false,
-          linkedAmmoId: undefined,
-          isRemovable: true,
-          isOmniPodMounted: false,
-        },
-        {
+        }),
+        createMockEquipment({
           instanceId: '5',
           equipmentId: 'clan-uac-5',
           name: 'Ultra AC/5 (Clan)',
@@ -245,27 +184,15 @@ describe('useEquipmentCalculations', () => {
           techBase: TechBase.CLAN,
           location: MechLocation.RIGHT_TORSO,
           slots: [0, 1, 2],
-          isRearMounted: false,
-          linkedAmmoId: undefined,
-          isRemovable: true,
-          isOmniPodMounted: false,
-        },
-        {
+        }),
+        createMockEquipment({
           instanceId: '6',
           equipmentId: 'uac-5-ammo',
           name: 'Ultra AC/5 Ammo',
           category: EquipmentCategory.AMMUNITION,
-          weight: 1,
-          criticalSlots: 1,
           heat: 0,
-          techBase: TechBase.INNER_SPHERE,
           location: MechLocation.LEFT_TORSO,
-          slots: [0],
-          isRearMounted: false,
-          linkedAmmoId: undefined,
-          isRemovable: true,
-          isOmniPodMounted: false,
-        },
+        }),
       ];
 
       const { result } = renderHook(() =>

@@ -1,7 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
-import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -24,28 +20,18 @@ import {
   computeInfantryBVFromState,
   type InfantryStateLike,
 } from '../infantryBVAdapter';
-import { mapInfantryDefinition } from '../libraryMapping';
-
-function loadCatalogInfantry(file: string) {
-  return UnitContract.parse(
-    JSON.parse(
-      readFileSync(
-        path.join(process.cwd(), 'public/data/units/infantry', file),
-        'utf8',
-      ),
-    ),
-  );
-}
+import { state } from './infantryBVAdapter.weaponResolution.test-helpers';
+import {
+  loadCatalogDoc,
+  openFromContract,
+} from './infantryContract.test-helpers';
 
 function makeSavedInfantry(
   editorOverrides: Record<string, unknown> = {},
   sourceFile?: string,
 ) {
   const baseState = sourceFile
-    ? (() => {
-        const config = mapInfantryDefinition(loadCatalogInfantry(sourceFile));
-        return { ...createDefaultInfantryState(config), ...config };
-      })()
+    ? openFromContract(loadCatalogDoc(sourceFile))
     : createDefaultInfantryState({
         chassis: 'Guard Test Platoon',
         model: 'AC5',
@@ -86,9 +72,7 @@ function makeDomainInfantry(
 describe('Infantry construction BV input guards', () => {
   describe('valid baselines, explicit zeros, fractional damageDivisor, and legacy sparse shapes', () => {
     it('accepts canonical 1-trooper infantry and 0.5 damage divisor via calculateUnitBV', () => {
-      const clanSupport = loadCatalogInfantry(
-        'clan-support-person-1-person.json',
-      );
+      const clanSupport = loadCatalogDoc('clan-support-person-1-person.json');
       expect(calculateUnitBV(clanSupport)).toBe(2);
 
       const withLightClothing = {
@@ -322,23 +306,18 @@ describe('Infantry construction BV input guards', () => {
     );
 
     it('rejects missing platoonComposition on computeInfantryBVFromState', () => {
-      const broken = {
-        infantryMotive: InfantryMotive.FOOT,
-        platoonComposition: undefined,
-        armorKit: InfantryArmorKit.NONE,
-        hasAntiMechTraining: false,
-        primaryWeapon: 'Rifle',
-        primaryWeaponId: 'inf-rifle',
-        secondaryWeaponCount: 0,
-        fieldGuns: [],
-      } as unknown as InfantryStateLike;
+      const broken: InfantryStateLike = {
+        ...state({}),
+        platoonComposition:
+          undefined as unknown as InfantryStateLike['platoonComposition'],
+      };
       expect(() => computeInfantryBVFromState(broken)).toThrow(
         /platoonComposition/i,
       );
     });
 
     it('rejects serialized infantry JSON with dropped platoon via calculateUnitBV', () => {
-      const { platoon: _dropped, ...missingPlatoon } = loadCatalogInfantry(
+      const { platoon: _dropped, ...missingPlatoon } = loadCatalogDoc(
         'clan-support-person-1-person.json',
       );
       expect(() => calculateUnitBV(missingPlatoon)).toThrow(/squads/i);

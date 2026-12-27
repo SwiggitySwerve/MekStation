@@ -328,9 +328,7 @@ describe('campaign command pipeline artifact use', () => {
     function release(minted: {
       held: { leaseId: string; owner: string };
     }): void {
-      // A live lease is a rebuild; the pipeline would answer `blocked`
-      // before later-use. Release so this row proves the consult, not
-      // the rebuild gate.
+      // Cleanup of the lease the mint held; `run` stubs the rebuild gate.
       const branches = new SQLiteEventHistoryBranchStore(db);
       new SQLiteEventHistoryCorrectionLeaseStore(
         db,

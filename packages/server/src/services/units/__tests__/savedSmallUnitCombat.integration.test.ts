@@ -4,9 +4,6 @@
  * saved design for combat and adapts it to the battle unit of the catalog
  * original, with the same Battle Value.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { IAdaptedUnit } from '@/engine/types';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
@@ -36,13 +33,9 @@ import {
 } from './savedCustomCombat.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

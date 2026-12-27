@@ -11,14 +11,9 @@ import { TechBase } from '@/types/enums/TechBase';
 
 import { EquipmentNameResolver } from '../EquipmentNameResolver';
 
-// Mock the equipment loader
 jest.mock('@/services/equipment/EquipmentLoaderService', () => ({
   getEquipmentLoader: jest.fn(() => ({
     getIsLoaded: jest.fn().mockReturnValue(false),
-    getAllWeapons: jest.fn().mockReturnValue([]),
-    getAllAmmunition: jest.fn().mockReturnValue([]),
-    getAllElectronics: jest.fn().mockReturnValue([]),
-    getAllMiscEquipment: jest.fn().mockReturnValue([]),
   })),
 }));
 
@@ -28,7 +23,6 @@ describe('EquipmentNameResolver', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     resolver = new EquipmentNameResolver();
-    resolver.initialize();
   });
 
   describe('resolve', () => {
@@ -37,7 +31,6 @@ describe('EquipmentNameResolver', () => {
       // even for valid type mappings, because the equipment lookup fails
       it('should return not found when equipment data is not loaded', () => {
         const result = resolver.resolve('MediumLaser', 'Medium Laser');
-        // Without loaded equipment, the lookup fails after mapping
         expect(result.found).toBe(false);
         expect(result.originalName).toBe('Medium Laser');
         expect(result.originalType).toBe('MediumLaser');
@@ -276,7 +269,6 @@ describe('EquipmentNameResolver', () => {
 
     it('should getById for known equipment', () => {
       const equipment = resolver.getById('medium-laser');
-      expect(equipment).toBeDefined();
       expect(equipment?.name).toBe('Medium Laser');
     });
 

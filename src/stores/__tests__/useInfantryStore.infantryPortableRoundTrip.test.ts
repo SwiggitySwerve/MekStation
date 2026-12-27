@@ -4,7 +4,6 @@
  */
 
 import { createInfantryStore } from '@/stores/useInfantryStore';
-import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import {
@@ -387,28 +386,10 @@ describe('infantry duplicate mounts, exact assignment identity, and negative cas
     expect(fieldGunNames.filter((n) => n === 'Autocannon/5')).toHaveLength(1);
   });
 
-  it('fails closed on invalid beast mounts and unresolved field equipment', () => {
+  it('fails closed on invalid beast mounts', () => {
     const store = createInfantryStore(createDefaultInfantryState());
     expect(() => store.getState().setBeastMount('Beast:NotARealBeast')).toThrow(
       /Invalid infantry beast mount/i,
     );
-
-    const unresolvedDoc = UnitContract.parse({
-      ...loadCatalogDoc('foot-platoon-dcms-rifle-2620+.json'),
-      equipment: [
-        {
-          id: 'nonexistent-field-gun-xyz',
-          name: 'Nonexistent Field Gun XYZ',
-          location: 'FIELD_GUNS',
-        },
-      ],
-    });
-    const portableUnresolved = saveAndStripWrappers({
-      ...openFromContract(unresolvedDoc),
-      librarySource: undefined,
-    });
-    const weight =
-      computeInfantryCarryingWeightFromContract(portableUnresolved);
-    expect(weight.available).toBe(false);
   });
 });

@@ -5,16 +5,7 @@ import {
 } from '../../../tabletop/mechKitParts';
 import { awesomeStudy } from '../awesome';
 import { battlemasterStudy } from '../battlemaster';
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { section, top, getBox as get } from '../geometry.test-helpers';
-
-// Merged spans along one axis of a line through the model at fixed (a, b).
-const line = (
-  parts: readonly IMechPart[],
-  axis: 0 | 1,
-  at: number,
-  z: number,
-) => section(parts, axis, z, at);
 
 describe.each([
   ['awesome', awesomeStudy],
@@ -56,7 +47,7 @@ it('sinks the Awesome helm between neck guards that rise past it', () => {
   const parts = awesomeStudy(false);
   const head = get(parts, 'head');
   // Across the helm: guard, daylight, helm, daylight, guard.
-  const spans = line(parts, 0, 0, 37);
+  const spans = section(parts, 0, 37, 0);
   expect(spans).toHaveLength(3);
   expect(spans[1]).toEqual([head.low[0], head.high[0]]);
   expect(spans[0]![1]).toBeLessThan(head.low[0]!);
@@ -76,7 +67,7 @@ it('glazes the Battlemaster bridge across most of its forward face', () => {
   );
   expect(eye.low[1]).toBeGreaterThan(torso.high[1]!);
   // Two mullions stand proud of the glass, splitting it into three panes.
-  expect(line(parts, 0, 12.5, 47)).toEqual([
+  expect(section(parts, 0, 47, 12.5)).toEqual([
     [-3, -2],
     [2, 3],
   ]);
@@ -84,7 +75,7 @@ it('glazes the Battlemaster bridge across most of its forward face', () => {
 
 it('gives each body its own feet', () => {
   // Awesome: three split toes per pad. Battlemaster: one capped toe.
-  expect(line(awesomeStudy(false), 0, 7.5, 1)).toHaveLength(6);
+  expect(section(awesomeStudy(false), 0, 1, 7.5)).toHaveLength(6);
   const bm = battlemasterStudy(false);
   const awesome = awesomeStudy(false);
   const ratio = (parts: readonly IMechPart[]) => {

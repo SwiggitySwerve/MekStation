@@ -13,21 +13,14 @@ import {
 import { GameEventType } from '@/types/gameplay';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 
-import { catalogBattle, catalogUnitFiles } from './catalogBattle';
+import { catalogBattle } from './catalogBattle';
+import { find } from './catalogSupport.test-helpers';
 
 const HIT = [6, 6];
 const TWELVE = [4, 5, 3];
 
-function find(family: string, name: string): string {
-  const file = catalogUnitFiles(family).find((path) =>
-    path.endsWith(`/${name}`),
-  );
-  if (!file) throw new Error(`No unit file ${name}`);
-  return file;
-}
-
 function battleAgainst(target: string) {
-  const battle = catalogBattle(find('battlemechs', 'Arctic Wolf J'), 6, target);
+  const battle = catalogBattle(find('Arctic Wolf J'), 6, target);
   battle.nextWeaponPhase();
   const cannon = battle.attacker.weapons.find((w) =>
     /plasma cannon/i.test(w.name),
@@ -47,7 +40,7 @@ it.each([
   ['vehicles', 'Demolisher II Heavy Tank'],
   ['aerospace', 'Boeing Jump Bomber'],
 ])('burns %s (%s) for 3D6 in groups of five', (family, name) => {
-  const { fire, cannon } = battleAgainst(find(family, name));
+  const { fire, cannon } = battleAgainst(find(name, family));
 
   const shot = shotOf(fire([cannon.id], [...HIT, ...TWELVE]).events);
 
@@ -59,7 +52,7 @@ it.each([
   ['battlemechs', 'Atlas AS7-D'],
   ['aerospace', 'Ahab AHB-443'],
 ])('does not damage %s (%s), which track heat', (family, name) => {
-  const { fire, cannon } = battleAgainst(find(family, name));
+  const { fire, cannon } = battleAgainst(find(name, family));
 
   expect(shotOf(fire([cannon.id], [...HIT, ...TWELVE]).events)).toMatchObject({
     hit: true,
@@ -72,10 +65,7 @@ it.each([
   ['Arctic Wolf J', /plasma cannon/i, [4, 5, 3], 24],
   ['Battle Cobra BTL-C-2OF', /plasma rifle/i, [4, 3], 34],
 ])('burns woods with the gun of a %s twice over', (name, gun, dice, damage) => {
-  const { session, attacker, load } = catalogBattle(
-    find('battlemechs', name),
-    6,
-  );
+  const { session, attacker, load } = catalogBattle(find(name), 6);
   const { position, facing } = session.getSession().currentState.units.attacker;
   const hex = hexNeighbor(position, facing);
   const key = `${hex.q},${hex.r}`;
@@ -102,7 +92,7 @@ it.each([
 
 it('burns a vehicle in the simulator too', () => {
   const { session, cannon } = battleAgainst(
-    find('vehicles', 'Demolisher II Heavy Tank'),
+    find('Demolisher II Heavy Tank', 'vehicles'),
   );
   const { units } = session.getSession().currentState;
   const scenario = buildScenario({

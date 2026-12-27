@@ -24,6 +24,10 @@ import {
 
 import bellonaLaser from '../../../../../public/data/units/vehicles/Bellona Hover Tank (Laser).json';
 import { VehicleStatusBar } from '../VehicleStatusBar';
+import {
+  shownFree as weightFree,
+  statusItem as item,
+} from './VehicleStatusBar.test-support';
 
 jest.mock('@/stores/useVehicleStore');
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
@@ -89,15 +93,6 @@ function rerenderBar(
   view.rerender(<VehicleStatusBar />);
 }
 
-/** Text of the StatusItem with the given label: [value, subValue?]. */
-function item(label: string): string[] {
-  const root = screen.getByText(label).parentElement as HTMLElement;
-  return Array.from(root.children)
-    .slice(1)
-    .filter((c) => c.getAttribute('aria-hidden') !== 'true')
-    .map((c) => c.textContent ?? '');
-}
-
 /** The element that shows the value of the StatusItem with the given label. */
 function valueElement(label: string): Element | null {
   return screen.getByText(label).nextElementSibling;
@@ -107,12 +102,6 @@ function valueElement(label: string): Element | null {
 function paidArmor(): string {
   const title = screen.getByText('Armor').parentElement?.getAttribute('title');
   return title?.replace(/ available.*$/, '') ?? '';
-}
-
-/** Free tons: the design weight under the Weight cell minus the weight used. */
-function weightFree(): number {
-  const [used, design] = item('Weight');
-  return Number(design.replace(/^\/ | t$/g, '')) - Number(used);
 }
 
 /** What the checks button says, taken from its accessible name. */
@@ -302,10 +291,8 @@ describe('VehicleStatusBar — full layout', () => {
 // owner (validateVehicleSourceRules) from current store facts; crew is derived,
 // so no stated-crew rule remains (STEP-4-ACCEPTANCE A, C; M05, M15, M17).
 describe('VehicleStatusBar — shared vehicle owner (4a)', () => {
-  const bellona = () => mapToVehicleState(bellonaLaser);
-
   it('re-reads the live store: moving Bellona CASE into the Body clears the reason', () => {
-    const state = bellona();
+    const state = mapToVehicleState(bellonaLaser);
     const view = renderBar({ ...state });
     expect(
       screen.getByRole('button', { name: /Review vehicle checks/ }),

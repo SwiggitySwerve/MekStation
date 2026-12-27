@@ -70,19 +70,7 @@ test('mobile loadout is a keyboard modal above navigation @customizer', async ({
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await assertViewport(page);
-  await page.goto('/customizer');
-  await page.getByRole('button', { name: 'Load from Library' }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('combobox')
-    .first()
-    .selectOption('canonical');
-  await page
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill('Atlas AS7-D');
-  await page.getByText('AS7-D', { exact: true }).click();
-  await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await loadStock(page);
   const trigger = page.getByRole('button', {
     name: 'Expand loadout',
     exact: true,
@@ -100,16 +88,7 @@ test('mobile loadout is a keyboard modal above navigation @customizer', async ({
   });
   await expect(close).toBeFocused();
   const footer = drawer.getByRole('button', { name: 'Close', exact: true });
-  await expect
-    .poll(() =>
-      footer.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        return el.contains(
-          document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
-        );
-      }),
-    )
-    .toBe(true);
+  await pointerHits(footer);
   await close.press('Shift+Tab');
   await expect(footer).toBeFocused();
   await footer.press('Tab');
@@ -141,19 +120,7 @@ test('mobile equipment actions retain identity and focus through mounting and re
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await assertViewport(page);
-  await page.goto('/customizer');
-  await page.getByRole('button', { name: 'Load from Library' }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('combobox')
-    .first()
-    .selectOption('canonical');
-  await page
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill('Atlas AS7-D');
-  await page.getByText('AS7-D', { exact: true }).click();
-  await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await loadStock(page);
   await page.getByRole('button', { name: /^Section:/ }).click();
   await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
   await page
@@ -162,18 +129,7 @@ test('mobile equipment actions retain identity and focus through mounting and re
   await page
     .getByRole('button', { name: 'Add Small Laser', exact: true })
     .click();
-  const equipment = () =>
-    page.evaluate(() => {
-      const id = location.pathname.split('/')[2];
-      return JSON.parse(localStorage.getItem(`megamek-unit-${id}`)!).state
-        .equipment as {
-        instanceId: string;
-        equipmentId: string;
-        location?: string;
-        slots?: number[];
-      }[];
-    });
-  const instance = (await equipment()).find(
+  const instance = (await storedEquipment(page)).find(
     (item) => item.equipmentId === 'small-laser',
   )!;
   expect(instance).toBeTruthy();
@@ -197,7 +153,7 @@ test('mobile equipment actions retain identity and focus through mounting and re
   await expect
     .poll(
       async () =>
-        (await equipment()).find(
+        (await storedEquipment(page)).find(
           (item) => item.instanceId === instance.instanceId,
         )?.slots,
     )
@@ -221,8 +177,9 @@ test('mobile equipment actions retain identity and focus through mounting and re
     })
     .press('Enter');
   expect(
-    (await equipment()).find((item) => item.instanceId === instance.instanceId)
-      ?.location,
+    (await storedEquipment(page)).find(
+      (item) => item.instanceId === instance.instanceId,
+    )?.location,
   ).toBe('Left Arm');
   await drawer
     .getByRole('button', {
@@ -239,7 +196,7 @@ test('mobile equipment actions retain identity and focus through mounting and re
   await expect
     .poll(
       async () =>
-        (await equipment()).find(
+        (await storedEquipment(page)).find(
           (item) => item.instanceId === instance.instanceId,
         )?.location,
     )
@@ -252,7 +209,9 @@ test('mobile equipment actions retain identity and focus through mounting and re
     .getByRole('button', { name: 'Remove Small Laser', exact: true })
     .press('Enter');
   expect(
-    (await equipment()).some((item) => item.instanceId === instance.instanceId),
+    (await storedEquipment(page)).some(
+      (item) => item.instanceId === instance.instanceId,
+    ),
   ).toBe(true);
   await drawer
     .getByRole('button', {
@@ -265,7 +224,7 @@ test('mobile equipment actions retain identity and focus through mounting and re
     .toBe(true);
   await expect
     .poll(async () =>
-      (await equipment()).some(
+      (await storedEquipment(page)).some(
         (item) => item.instanceId === instance.instanceId,
       ),
     )
@@ -276,7 +235,9 @@ test('mobile equipment actions retain identity and focus through mounting and re
     page.getByRole('button', { name: 'Section: Equipment, 4 of 7' }),
   ).toBeVisible();
   expect(
-    (await equipment()).some((item) => item.instanceId === instance.instanceId),
+    (await storedEquipment(page)).some(
+      (item) => item.instanceId === instance.instanceId,
+    ),
   ).toBe(false);
 });
 

@@ -1,6 +1,5 @@
-import { describe, expect, it, afterEach, beforeEach } from '@jest/globals';
+import { describe, expect, it, beforeEach } from '@jest/globals';
 import { promises as fs } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 import type { IAdaptedUnit } from '@/engine/types';
@@ -10,6 +9,7 @@ import { GameEngine } from '@/engine/GameEngine';
 import { appendManifestEntry, readReplayIndex } from '@/lib/replay-library';
 import { writeSwarmEventLog } from '@/lib/simulation-files/eventLogPersistence';
 import { buildSwarmManifestEntry } from '@/simulation/runner/swarmManifestEntry';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import {
   Facing,
   GameEventType,
@@ -116,8 +116,6 @@ function runLanceMatch(seed: number) {
   );
 
   return {
-    players,
-    opponents,
     gameUnits,
     session: engine.runToCompletion(players, opponents, gameUnits),
   };
@@ -130,12 +128,8 @@ function countEvents(events: readonly IGameEvent[], type: GameEventType) {
 describe('combat-4v4 journey proof', () => {
   let tmpDir: string;
 
-  beforeEach(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-4v4-proof-'));
-  });
-
-  afterEach(async () => {
-    await fs.rm(tmpDir, { recursive: true, force: true });
+  beforeEach(() => {
+    tmpDir = makeTempFolder('mekstation-4v4-proof-');
   });
 
   it('C9: runToCompletion clears seeded displacement relationships at real exits', () => {

@@ -1,4 +1,4 @@
-import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
+import { GamePhase, type IGameEvent } from '@/types/gameplay';
 import {
   createAttackDeclaredEvent,
   createAttackResolvedEvent,
@@ -71,7 +71,6 @@ it('does not identify a withheld attacker from the event envelope or another mou
   const hidden = shot({ targetId: target.unitId, hit: true, weaponId });
   const text = sentence([declare, hidden], 1, names);
   expect(text).toBe('Unidentified shot hit Raven');
-  expect(text).not.toMatch(/damage|rolled|undefined|Archer|Laser|mount-id/);
 });
 
 it('drops unnamed contacts and unknown mounts without printing their ids', () => {
@@ -102,7 +101,6 @@ it('keeps a readable outcome when an imported declaration is incomplete', () => 
   ]) {
     const broken = {
       ...declare,
-      type: GameEventType.AttackDeclared,
       payload: { ...declare.payload, ...fragment },
     } as IGameEvent;
     const text = sentence([broken, resolved], 1, names);

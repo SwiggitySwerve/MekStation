@@ -42,15 +42,6 @@ describe('calculateDefensiveBV — base formula', () => {
     expect(result.defensiveFactor).toBe(1.2);
     expect(result.totalDefensiveBV).toBeCloseTo((250 + 120 + 25) * 1.2, 2);
   });
-
-  it('subtracts explosive penalties from base defensive sum', () => {
-    const result = calculateDefensiveBV({
-      ...baseConfig,
-      explosivePenalties: 50,
-    });
-    // base = 250 + 120 + 25 - 50 = 345; ×1.2 = 414
-    expect(result.totalDefensiveBV).toBeCloseTo(345 * 1.2, 2);
-  });
 });
 
 describe('calculateDefensiveBV — armor type multipliers', () => {

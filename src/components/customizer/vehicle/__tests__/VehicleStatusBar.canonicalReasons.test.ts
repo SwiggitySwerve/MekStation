@@ -10,27 +10,20 @@
  * TestSupportVehicle.java:630-639 and TestEntity.java:1106-1135 derive the
  * available points from the per-point mass rounded to the nearest kilogram.
  */
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 
 import {
   calculateWeightBreakdown,
   validateStatusBarState,
 } from '../VehicleStatusBar';
+import { loadCanonicalVehicle } from './vehicleFixtures.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -216,14 +209,7 @@ const REQUIRED: ReadonlyArray<
 ];
 
 it.each(REQUIRED)('%s is INVALID with its exact reasons', (file, reasons) => {
-  const state = mapToVehicleState(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/vehicles', file),
-        'utf8',
-      ),
-    ),
-  );
+  const state = loadCanonicalVehicle(file);
   const result = validateStatusBarState(
     state,
     calculateWeightBreakdown(state, true),
@@ -234,8 +220,7 @@ it.each(REQUIRED)('%s is INVALID with its exact reasons', (file, reasons) => {
 });
 
 it('refuses Clan equipment on an Introductory vehicle, and allows it at Standard', () => {
-  const file = 'public/data/units/vehicles/Bulldog Medium Tank.json';
-  const stock = mapToVehicleState(JSON.parse(fs.readFileSync(file, 'utf8')));
+  const stock = loadCanonicalVehicle('Bulldog Medium Tank.json');
   const reasons = (rulesLevel: RulesLevel) => {
     const state = {
       ...stock,

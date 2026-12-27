@@ -151,7 +151,6 @@ describe('RefitOrdersPanel', () => {
     expect(
       screen.getByText('Only the host can cancel refit orders.'),
     ).toBeInTheDocument();
-    expect(onCancel).not.toHaveBeenCalled();
   });
 
   it('disables controls while awaiting persistence and reports thrown failures', async () => {

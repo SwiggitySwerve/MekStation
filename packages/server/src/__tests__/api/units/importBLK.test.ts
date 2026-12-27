@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { IBaseUnit } from '@/types/unit/BaseUnitInterfaces';
-import type { IUnitMountedEquipmentIdentity } from '@/types/unit/MountedEquipmentInterfaces';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 import type {
   IUnitParseData,
@@ -54,15 +53,7 @@ import { readSavedProtoChassis } from '@/utils/construction/protomech';
 
 import fixtures from '../../../../../../scripts/__tests__/fixtures/protomechs.pinned.json';
 import { parseImportResponse } from '../apiTestHelpers';
-
-async function post(sourceText: unknown) {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: 'POST',
-  });
-  req.body = { sourceFormat: 'blk', sourceText };
-  await handler(req, res);
-  return res;
-}
+import { postBlk as post } from './postBlk.test-helpers';
 
 async function reload<F extends UnitFamily>(family: F, id: string) {
   const originalFetch = global.fetch;
@@ -390,20 +381,14 @@ function parseExpected<T extends IBaseUnit>(
   return { ...result.data, diagnostics: handler.validate(result.data.unit) };
 }
 
-type ImportProofUnit = IBaseUnit & {
-  readonly equipment?: readonly (IUnitMountedEquipmentIdentity & {
-    readonly location: string;
-  })[];
-};
-
 async function expectSavedImport<F extends UnitFamily>(
   family: F,
   text: string,
   document: IBlkDocument,
-  expected: IUnitParseData<ImportProofUnit> & {
+  expected: IUnitParseData<IBaseUnit> & {
     readonly diagnostics: IUnitValidateResult;
   },
-  fields: Record<string, unknown>,
+  fields: Record<string, unknown> & { readonly equipment: unknown },
   invalid = false,
   parserWarnings: readonly string[] = [],
 ) {
@@ -434,11 +419,6 @@ async function expectSavedImport<F extends UnitFamily>(
     model: document.model,
     isValid: unit.isValid,
     validationErrors: unit.validationErrors,
-    equipment: unit.equipment?.map((mount) => ({
-      id: mount.equipmentId,
-      name: mount.name,
-      location: mount.location,
-    })),
     ...fields,
   });
   expect(loaded.definition.blkSource).toEqual(
@@ -596,19 +576,6 @@ it('rejects a vehicle name conflict without overwriting its saved source', async
   expect(parseImportResponse(res).error?.suggestedName).toBeTruthy();
   expect(getUnitRepository().list()).toEqual(before);
   expect(getUnitRepository().getById(before[0].id)).toEqual(saved);
-});
-
-it('rejects an unrepresentable vehicle armor code without defaulting or writing', async () => {
-  const text = vehicleText(vehicleSources[0][0]).replace(
-    /<armor_type>[\s\S]*?<\/armor_type>/i,
-    '<armor_type>999</armor_type>',
-  );
-  const res = await post(text);
-  expect(res._getStatusCode()).toBe(400);
-  expect(parseImportResponse(res).error?.validationErrors?.join('; ')).toMatch(
-    /armor/i,
-  );
-  expect(getUnitRepository().list()).toHaveLength(0);
 });
 
 it('preserves the existing ProtoMech armor admission boundary', async () => {
@@ -1050,8 +1017,17 @@ it('saves and reloads a SYNTHETIC modular-mount source (not pinned corpus covera
   });
 });
 
-it('rejects an unrepresentable battle armor code with client diagnostics and no write', async () => {
-  const text = battleArmorSources[0].content.replace(
+it.each([
+  [
+    'rejects an unrepresentable vehicle armor code without defaulting or writing',
+    () => vehicleText(vehicleSources[0][0]),
+  ],
+  [
+    'rejects an unrepresentable battle armor code with client diagnostics and no write',
+    () => battleArmorSources[0].content,
+  ],
+])('%s', async (_name, source) => {
+  const text = source().replace(
     /<armor_type>[\s\S]*?<\/armor_type>/i,
     '<armor_type>999</armor_type>',
   );
@@ -1081,8 +1057,6 @@ const infantrySources = [
       secondaryCount: 0,
       specializations: 0,
       augmentations: [],
-      troopersEquipment: ['Clan Armor Kit (All)'],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Clan Armor Kit (All)',
@@ -1108,11 +1082,6 @@ const infantrySources = [
       secondaryCount: 1,
       specializations: 0,
       augmentations: [],
-      troopersEquipment: [
-        'Free Rasalhague Republic Infantry Kit',
-        'AntiMekGear',
-      ],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Free Rasalhague Republic Infantry Kit',
@@ -1143,8 +1112,6 @@ const infantrySources = [
       secondaryCount: 2,
       specializations: 0,
       augmentations: [],
-      troopersEquipment: ['Flak, Standard'],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Flak, Standard',
@@ -1170,8 +1137,6 @@ const infantrySources = [
       secondaryCount: 0,
       specializations: 0,
       augmentations: [],
-      troopersEquipment: ['Clan Armor Kit (All)'],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Clan Armor Kit (All)',
@@ -1199,8 +1164,6 @@ const infantrySources = [
       augmentations: [],
       // MiscType.java:2844-2856 at 48fcb2f64. This property does not add BV.
       effectiveArmorFlags: ['spacesuit'],
-      troopersEquipment: ['Environment Suit, Marine'],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Environment Suit, Marine',
@@ -1226,8 +1189,6 @@ const infantrySources = [
       secondaryCount: 2,
       specializations: 0,
       augmentations: [],
-      troopersEquipment: ['Generic Infantry Kit'],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Generic Infantry Kit',
@@ -1253,8 +1214,6 @@ const infantrySources = [
       secondaryCount: 0,
       specializations: 0,
       augmentations: [],
-      troopersEquipment: ['Myomer, Vest'],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Myomer, Vest',
@@ -1280,8 +1239,6 @@ const infantrySources = [
       secondaryCount: 1,
       specializations: 4096,
       augmentations: [],
-      troopersEquipment: ['Flak, Standard'],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Flak, Standard',
@@ -1309,8 +1266,6 @@ const infantrySources = [
       augmentations: [],
       // MiscType.java:2844-2856 at 48fcb2f64. This property does not add BV.
       effectiveArmorFlags: ['spacesuit'],
-      troopersEquipment: ['Environment Suit, Marine'],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Environment Suit, Marine',
@@ -1336,21 +1291,6 @@ const infantrySources = [
       secondaryCount: 2,
       specializations: 0,
       augmentations: [],
-      troopersEquipment: ['Taurian Concordat/Calderon Infantry Kit'],
-      fieldEquipment: [
-        'Light Auto Cannon/5',
-        'IS Ammo LAC/5',
-        'Light Auto Cannon/5',
-        'IS Ammo LAC/5',
-        'Light Auto Cannon/5',
-        'IS Ammo LAC/5',
-        'Light Auto Cannon/5',
-        'IS Ammo LAC/5',
-        'Light Auto Cannon/5',
-        'IS Ammo LAC/5',
-        'Light Auto Cannon/5',
-        'IS Ammo LAC/5',
-      ],
       equipment: [
         {
           id: 'Taurian Concordat/Calderon Infantry Kit',
@@ -1436,8 +1376,6 @@ const infantrySources = [
       secondaryCount: 2,
       specializations: 0,
       augmentations: [],
-      troopersEquipment: ['Draconis Combine Infantry Kit'],
-      fieldEquipment: ['ISThumper', 'ISThumperAmmo'],
       equipment: [
         {
           id: 'Draconis Combine Infantry Kit',
@@ -1473,10 +1411,6 @@ const infantrySources = [
       secondaryCount: 2,
       specializations: 512,
       augmentations: [],
-      troopersEquipment: [
-        'Lyran Alliance/Lyran Commonwealth (3060+) Infantry Kit',
-      ],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Lyran Alliance/Lyran Commonwealth (3060+) Infantry Kit',
@@ -1504,8 +1438,6 @@ const infantrySources = [
       augmentations: [],
       // MiscType.java:2844-2856 at 48fcb2f64. This property does not add BV.
       effectiveArmorFlags: ['spacesuit'],
-      troopersEquipment: ['Environment Suit, Marine'],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Environment Suit, Marine',
@@ -1538,8 +1470,6 @@ const infantrySources = [
         'gas_effuser_toxin',
       ],
       effectiveArmorFlags: ['sneakcamo', 'sneakir', 'sneakecm'],
-      troopersEquipment: ['Sneak Suit (Camo/IR/ECM)'],
-      fieldEquipment: [],
       equipment: [
         {
           id: 'Sneak Suit (Camo/IR/ECM)',

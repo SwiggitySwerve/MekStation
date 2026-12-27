@@ -5,9 +5,7 @@
  */
 
 import {
-  AMMO_EXPLOSION_TN_TABLE,
   HEAT_THRESHOLDS,
-  HEAT_TO_HIT_TABLE,
   getActiveHeatEffects,
   getAmmoExplosionTN,
   getHeatMovementPenalty,
@@ -49,7 +47,6 @@ describe('combat-fidelity / Heat math (water, thresholds)', () => {
     expect(getHeatToHitModifier(17)).toBe(3);
     expect(getHeatToHitModifier(24)).toBe(4);
     expect(getHeatToHitModifier(30)).toBe(4); // saturates at +4
-    expect(HEAT_TO_HIT_TABLE.length).toBe(5); // 5 brackets in the SoT
 
     // Shutdown TN ladder: <14 = 0 (no check), 14 = TN 4, 18 = TN 6,
     // 22 = TN 8, 26 = TN 10, 30+ = Infinity (auto).
@@ -67,7 +64,6 @@ describe('combat-fidelity / Heat math (water, thresholds)', () => {
     expect(getAmmoExplosionTN(28)).toBe(8);
     // HeatResolver.java:805-806 (48fcb2f64): 30+ still rolls against 8.
     expect(getAmmoExplosionTN(30)).toBe(8);
-    expect(AMMO_EXPLOSION_TN_TABLE.length).toBe(3);
 
     // The effects in force at heat 30, one of each kind.
     expect(getActiveHeatEffects(30)).toEqual([

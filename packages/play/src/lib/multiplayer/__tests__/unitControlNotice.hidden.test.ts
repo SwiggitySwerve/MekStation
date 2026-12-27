@@ -7,7 +7,7 @@ import type {
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
-import { unitControlNotices } from '../unitControlNotice';
+import { unitControlMessages } from '../unitControlNotice';
 
 const seats = defaultSeats('1v1').map((seat, index) => ({
   ...seat,
@@ -23,7 +23,7 @@ const change = (
 });
 
 const read = (...events: readonly ReturnType<typeof change>[]) =>
-  unitControlNotices({
+  unitControlMessages({
     session: {
       currentState: { units: {}, fogView: {} },
       events,
@@ -33,7 +33,7 @@ const read = (...events: readonly ReturnType<typeof change>[]) =>
     playerId: 'pid_0',
     hostPlayerId: 'pid_0',
     unitName: () => 'a unit',
-  });
+  }).map(({ text }) => text);
 
 it('says who plays for the other side, until they are back', () => {
   const given = change('computer', 'given-to-computer');

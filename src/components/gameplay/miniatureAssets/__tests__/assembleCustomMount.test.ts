@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
@@ -283,11 +279,11 @@ const RACK_PAIR = [
 ] as const;
 
 /** Mount two weapons on two plain measured bores of the test limb and
- * return each weapon's bore. The weapons never share a bore. */
-function tiedBoreSeats(
+ * return each placed weapon with its bore, in placement order. */
+function tiedBorePlacements(
   weapons: typeof GUN_PAIR | typeof RACK_PAIR,
   bores: readonly [Bore, Bore],
-): Record<string, string> {
+): [string, string][] {
   const template = testTable();
   const limb = template.hardpoints[0];
   const { anchor } = limb;
@@ -317,9 +313,15 @@ function tiedBoreSeats(
       name,
     })),
   });
-  const seats = Object.fromEntries(
-    placements.map((p) => [p.instanceId, p.hardpointId]),
-  );
+  return placements.map((p) => [p.instanceId, p.hardpointId]);
+}
+
+/** Each weapon's bore. The weapons never share a bore. */
+function tiedBoreSeats(
+  weapons: typeof GUN_PAIR | typeof RACK_PAIR,
+  bores: readonly [Bore, Bore],
+): Record<string, string> {
+  const seats = Object.fromEntries(tiedBorePlacements(weapons, bores));
   expect(Object.keys(seats).sort()).toEqual(weapons.map(([id]) => id).sort());
   expect(new Set(Object.values(seats)).size).toBe(2);
   return seats;
@@ -626,44 +628,25 @@ describe('assembleCustomMount', () => {
       true,
     );
 
-    const singleRa = assembleCustomMount({
+    const laser = {
+      instanceId: 'ra-1',
+      location: MechLocation.RIGHT_ARM,
+      equipmentId: 'ISMediumLaser',
+      name: 'Medium Laser',
+      category: EquipmentCategory.ENERGY_WEAPON,
+    };
+    const single: Parameters<typeof assembleCustomMount>[0] = {
       assetId: 'custom-panther',
       level: 'board',
       bodySurfaces: body,
       tonnage: TONNAGE,
       table,
-      loadout: [
-        {
-          instanceId: 'ra-1',
-          location: MechLocation.RIGHT_ARM,
-          equipmentId: 'ISMediumLaser',
-          name: 'Medium Laser',
-          category: EquipmentCategory.ENERGY_WEAPON,
-        },
-      ],
-    });
+      loadout: [laser],
+    };
+    const singleRa = assembleCustomMount(single);
     const doubleRa = assembleCustomMount({
-      assetId: 'custom-panther',
-      level: 'board',
-      bodySurfaces: body,
-      tonnage: TONNAGE,
-      table,
-      loadout: [
-        {
-          instanceId: 'ra-1',
-          location: MechLocation.RIGHT_ARM,
-          equipmentId: 'ISMediumLaser',
-          name: 'Medium Laser',
-          category: EquipmentCategory.ENERGY_WEAPON,
-        },
-        {
-          instanceId: 'ra-2',
-          location: MechLocation.RIGHT_ARM,
-          equipmentId: 'ISMediumLaser',
-          name: 'Medium Laser',
-          category: EquipmentCategory.ENERGY_WEAPON,
-        },
-      ],
+      ...single,
+      loadout: [laser, { ...laser, instanceId: 'ra-2' }],
     });
     // A second gun is never squeezed onto the same point.
     expect(doubleRa.surfaces).toEqual(singleRa.surfaces);
@@ -706,7 +689,7 @@ describe('assembleCustomMount', () => {
 
   it('segments bare body first and omits weapons & emptyCovers on destroyed sections', () => {
     const body = testBodySurfaces();
-    const intact = assembleCustomMount({
+    const request: Parameters<typeof assembleCustomMount>[0] = {
       assetId: 'panther-dmg',
       level: 'board',
       bodySurfaces: body,
@@ -728,30 +711,11 @@ describe('assembleCustomMount', () => {
           category: EquipmentCategory.ENERGY_WEAPON,
         },
       ],
-    });
+    };
+    const intact = assembleCustomMount(request);
 
     const damaged = assembleCustomMount({
-      assetId: 'panther-dmg',
-      level: 'board',
-      bodySurfaces: body,
-      tonnage: TONNAGE,
-      table: testTable(),
-      loadout: [
-        {
-          instanceId: 'la-1',
-          location: MechLocation.LEFT_ARM,
-          equipmentId: 'ISLRM15',
-          name: 'LRM 15',
-          category: EquipmentCategory.MISSILE_WEAPON,
-        },
-        {
-          instanceId: 'ra-1',
-          location: MechLocation.RIGHT_ARM,
-          equipmentId: 'ISPPC',
-          name: 'PPC',
-          category: EquipmentCategory.ENERGY_WEAPON,
-        },
-      ],
+      ...request,
       omittedSections: [
         SectionId.LEFT_UPPER_ARM,
         SectionId.LEFT_FOREARM,
@@ -769,51 +733,20 @@ describe('assembleCustomMount', () => {
     expect(tris(damaged.surfaces)).toBeLessThan(tris(intact.surfaces));
   });
   it('moves a larger gun only into a clearly larger tied bore, never across bores equal to measuring noise', () => {
-    const template = testTable();
-    const limb = template.hardpoints[0];
-    const bore = (id: string, width: number, height: number) => ({
-      ...limb,
-      id,
-      customOnly: true as const,
-      emptyCover: undefined,
-      anchor: { ...limb.anchor, seatId: id },
-      barrelFit: { width, height, front: 1 },
-    });
-    const laser = {
-      instanceId: 'laser',
-      location: limb.location,
-      equipmentId: 'medium-laser',
-      name: 'Medium Laser',
-    };
-    const mg = {
-      instanceId: 'mg',
-      location: limb.location,
-      equipmentId: 'machine-gun',
-      name: 'Machine Gun',
-    };
-    const seated = (hardpoints: ReturnType<typeof bore>[]) =>
-      assembleCustomMount({
-        assetId: 'bores',
-        level: 'board',
-        bodySurfaces: testBodySurfaces(),
-        tonnage: TONNAGE,
-        table: { ...template, hardpoints },
-        loadout: [laser, mg],
-      }).placements.map((p) => [p.instanceId, p.hardpointId]);
+    const seated = (...bores: [Bore, Bore]) =>
+      tiedBorePlacements(GUN_PAIR, bores);
     // Catapult K3 right-torso bores measured from the artist's print.
     expect(
-      seated([
-        bore('laser-bore', 1.6455472908, 1.6455470148),
-        bore('mg-bore', 1.6455479934, 1.6455532605),
-      ]),
+      seated(
+        ['laser-bore', 1.6455472908, 1.6455470148],
+        ['mg-bore', 1.6455479934, 1.6455532605],
+      ),
     ).toEqual([
       ['laser', 'laser-bore'],
       ['mg', 'mg-bore'],
     ]);
     // JagerMech-like arm: the second bore is more than twice the first.
-    expect(
-      seated([bore('small-bore', 0.8, 0.8), bore('large-bore', 1.8, 1.8)]),
-    ).toEqual([
+    expect(seated(['small-bore', 0.8, 0.8], ['large-bore', 1.8, 1.8])).toEqual([
       ['laser', 'large-bore'],
       ['mg', 'small-bore'],
     ]);

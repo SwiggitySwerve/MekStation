@@ -23,7 +23,6 @@ describe('wizard representative units', () => {
       prewarmed.catalog.map((entry) => [entry.id, entry]),
     );
 
-    expect(WIZARD_REPRESENTATIVE_UNITS).toHaveLength(4);
     expect(WIZARD_REPRESENTATIVE_UNITS.map((unit) => unit.weightClass)).toEqual(
       [
         WeightClass.LIGHT,
@@ -32,9 +31,7 @@ describe('wizard representative units', () => {
         WeightClass.ASSAULT,
       ],
     );
-    expect(
-      new Set(WIZARD_REPRESENTATIVE_UNITS.map((unit) => unit.unitRef)).size,
-    ).toBe(WIZARD_REPRESENTATIVE_UNITS.length);
+    expect(representativeRefs.size).toBe(WIZARD_REPRESENTATIVE_UNITS.length);
 
     for (const representativeUnit of WIZARD_REPRESENTATIVE_UNITS) {
       const fullUnit = await service.getById(representativeUnit.unitRef);

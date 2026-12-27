@@ -439,42 +439,15 @@ export const VETERAN_MODE_BEHAVIOR: IBotBehavior = {
   tier: 'Veteran',
 };
 
-export class ScriptedAttackAI implements IAIPlayer {
+/** `player-1` declares these weapons at `opponent-1`; nobody else acts. */
+class ScriptedWeaponsAI implements IAIPlayer {
   constructor(
-    private readonly weaponId: string,
-    private readonly modeId?: string,
+    private readonly weaponIds: readonly string[],
+    private readonly declarationExtras: {
+      readonly weaponModes?: Record<string, string>;
+      readonly selectedAMSWeaponIds?: Record<string, string>;
+    } = {},
   ) {}
-
-  evaluateRetreat() {
-    return null;
-  }
-
-  playMovementPhase() {
-    return null;
-  }
-
-  playAttackPhase(attacker: IAIUnitState): IAttackEvent | null {
-    if (attacker.unitId !== 'player-1') return null;
-    return {
-      type: GameEventType.AttackDeclared,
-      payload: {
-        attackerId: attacker.unitId,
-        targetId: 'opponent-1',
-        weapons: [this.weaponId],
-        ...(this.modeId
-          ? { weaponModes: { [this.weaponId]: this.modeId } }
-          : {}),
-      },
-    };
-  }
-
-  playPhysicalAttackPhase() {
-    return null;
-  }
-}
-
-export class ScriptedMultiWeaponAttackAI implements IAIPlayer {
-  constructor(private readonly weaponIds: readonly string[]) {}
 
   evaluateRetreat() {
     return null;
@@ -492,6 +465,7 @@ export class ScriptedMultiWeaponAttackAI implements IAIPlayer {
         attackerId: attacker.unitId,
         targetId: 'opponent-1',
         weapons: [...this.weaponIds],
+        ...this.declarationExtras,
       },
     };
   }
@@ -501,37 +475,19 @@ export class ScriptedMultiWeaponAttackAI implements IAIPlayer {
   }
 }
 
-export class ScriptedSelectedAMSAttackAI implements IAIPlayer {
-  constructor(
-    private readonly weaponId: string,
-    private readonly selectedAMSWeaponId: string,
-  ) {}
-
-  evaluateRetreat() {
-    return null;
+export class ScriptedAttackAI extends ScriptedWeaponsAI {
+  constructor(weaponId: string, modeId?: string) {
+    super([weaponId], modeId ? { weaponModes: { [weaponId]: modeId } } : {});
   }
+}
 
-  playMovementPhase() {
-    return null;
-  }
+export class ScriptedMultiWeaponAttackAI extends ScriptedWeaponsAI {}
 
-  playAttackPhase(attacker: IAIUnitState): IAttackEvent | null {
-    if (attacker.unitId !== 'player-1') return null;
-    return {
-      type: GameEventType.AttackDeclared,
-      payload: {
-        attackerId: attacker.unitId,
-        targetId: 'opponent-1',
-        weapons: [this.weaponId],
-        selectedAMSWeaponIds: {
-          [this.weaponId]: this.selectedAMSWeaponId,
-        },
-      },
-    };
-  }
-
-  playPhysicalAttackPhase() {
-    return null;
+export class ScriptedSelectedAMSAttackAI extends ScriptedWeaponsAI {
+  constructor(weaponId: string, selectedAMSWeaponId: string) {
+    super([weaponId], {
+      selectedAMSWeaponIds: { [weaponId]: selectedAMSWeaponId },
+    });
   }
 }
 
@@ -728,7 +684,3 @@ export function runPhaseWithResult(options: {
 
   return { events, state: result };
 }
-
-// =============================================================================
-// Per-event-type payload-shape assertions
-// =============================================================================

@@ -9,62 +9,18 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
-import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
+import { GamePhase, GameSide } from '@/types/gameplay';
+import { createPhysicalAttackLockedEvent } from '@/utils/gameplay/gameEvents/statusPhysical';
 
 import { PhysicalAttackPanel } from '../PhysicalAttackPanel';
+import { rosterUnit, unitState } from './PhysicalAttackPanel.test-helpers';
 
 const ATTACKER = 'attacker';
 const TARGET = 'target';
-
-function unitState(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-  extra: Partial<IUnitGameState> = {},
-): IUnitGameState {
-  return {
-    id,
-    side,
-    position,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    ...extra,
-  } as IUnitGameState;
-}
-
-function rosterUnit(id: string, name: string, side: GameSide) {
-  return {
-    id,
-    name,
-    side,
-    unitRef: `${id}-ref`,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
 
 function buildSession(attackerAbilities?: readonly string[]): IGameSession {
   return {
@@ -239,7 +195,6 @@ describe('PhysicalAttackPanel inline preview', () => {
     pickTarget();
     const row = firstEligibleRowKey();
     const declare = () => screen.getByTestId(`physical-attack-declare-${row}`);
-    commit.mockReturnValue(null);
     fireEvent.click(declare());
     expect(commit).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('physical-forecast-back-button'));
@@ -269,14 +224,14 @@ describe('PhysicalAttackPanel inline preview', () => {
     const moved = {
       ...session,
       events: [
-        {
-          id: 'other-lock-1',
-          type: GameEventType.PhysicalAttackLocked,
-          sequence: 1,
-          payload: { unitId: 'another-unit' },
-        },
+        createPhysicalAttackLockedEvent(
+          session.id,
+          1,
+          session.currentState.turn,
+          'another-unit',
+        ),
       ],
-    } as unknown as IGameSession;
+    };
     commit.mockReturnValueOnce(moved).mockReturnValue(null);
     usePhysicalAttackPlanStore
       .getState()

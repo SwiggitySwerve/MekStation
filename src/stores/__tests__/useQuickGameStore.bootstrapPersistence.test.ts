@@ -142,7 +142,6 @@ function installLaunchableQuickGame(): void {
     },
     isLoading: false,
     error: null,
-    isDirty: false,
     seedOverride: 42,
   });
 }
@@ -172,91 +171,58 @@ describe('useQuickGameStore bootstrap persistence', () => {
     installLaunchableQuickGame();
   });
 
-  it('persists the interactive bootstrap before adopting the tactical session', async () => {
-    const releaseWrites: (() => void)[] = [];
-    mockAppendEvent.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          releaseWrites.push(resolve);
-        }),
-    );
+  const STARTS = [
+    ['startInteractiveSkirmish', mockSetInteractiveSession, 'interactive'],
+    ['startSpectatorMode', mockSetSpectatorMode, 'spectator'],
+  ] as const;
 
-    const launch = useQuickGameStore.getState().startInteractiveSkirmish();
+  it.each(STARTS)(
+    '%s persists the bootstrap before adopting the tactical session',
+    async (start, adoptSession, mode) => {
+      const releaseWrites: (() => void)[] = [];
+      mockAppendEvent.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            releaseWrites.push(resolve);
+          }),
+      );
 
-    await waitFor(() => expect(mockAppendEvent).toHaveBeenCalledTimes(2));
-    expectBootstrapWrites();
-    expect(mockSetInteractiveSession).not.toHaveBeenCalled();
+      const launch = useQuickGameStore.getState()[start]();
 
-    for (const release of releaseWrites) {
-      release();
-    }
-    await expect(launch).resolves.toBeUndefined();
+      await waitFor(() => expect(mockAppendEvent).toHaveBeenCalledTimes(2));
+      expectBootstrapWrites();
+      expect(adoptSession).not.toHaveBeenCalled();
 
-    expect(mockUpsertMatchMetadata).toHaveBeenCalledWith({
-      matchId: MATCH_ID,
-      status: 'active',
-    });
-    expect(mockSetInteractiveSession).toHaveBeenCalledTimes(1);
-    expect(useQuickGameStore.getState().game?.activeTacticalSession).toEqual({
-      id: MATCH_ID,
-      mode: 'interactive',
-    });
-  });
+      for (const release of releaseWrites) {
+        release();
+      }
+      await expect(launch).resolves.toBeUndefined();
 
-  it('persists the spectator bootstrap before adopting the tactical session', async () => {
-    const releaseWrites: (() => void)[] = [];
-    mockAppendEvent.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          releaseWrites.push(resolve);
-        }),
-    );
+      expect(mockUpsertMatchMetadata).toHaveBeenCalledWith({
+        matchId: MATCH_ID,
+        status: 'active',
+      });
+      expect(adoptSession).toHaveBeenCalledTimes(1);
+      expect(useQuickGameStore.getState().game?.activeTacticalSession).toEqual({
+        id: MATCH_ID,
+        mode,
+      });
+    },
+  );
 
-    const launch = useQuickGameStore.getState().startSpectatorMode();
+  it.each(STARTS)(
+    '%s keeps the session unadopted when bootstrap persistence rejects',
+    async (start, adoptSession) => {
+      mockAppendEvent.mockRejectedValueOnce(new Error('IndexedDB blocked'));
 
-    await waitFor(() => expect(mockAppendEvent).toHaveBeenCalledTimes(2));
-    expectBootstrapWrites();
-    expect(mockSetSpectatorMode).not.toHaveBeenCalled();
+      await expect(
+        useQuickGameStore.getState()[start](),
+      ).resolves.toBeUndefined();
 
-    for (const release of releaseWrites) {
-      release();
-    }
-    await expect(launch).resolves.toBeUndefined();
-
-    expect(mockUpsertMatchMetadata).toHaveBeenCalledWith({
-      matchId: MATCH_ID,
-      status: 'active',
-    });
-    expect(mockSetSpectatorMode).toHaveBeenCalledTimes(1);
-    expect(useQuickGameStore.getState().game?.activeTacticalSession).toEqual({
-      id: MATCH_ID,
-      mode: 'spectator',
-    });
-  });
-
-  it('keeps the interactive session unadopted when bootstrap persistence rejects', async () => {
-    mockAppendEvent.mockRejectedValueOnce(new Error('IndexedDB blocked'));
-
-    await expect(
-      useQuickGameStore.getState().startInteractiveSkirmish(),
-    ).resolves.toBeUndefined();
-
-    expect(mockSetInteractiveSession).not.toHaveBeenCalled();
-    expect(useQuickGameStore.getState().error).toBe(
-      INTERACTIVE_SESSION_LAUNCH_STORAGE_UNAVAILABLE_MESSAGE,
-    );
-  });
-
-  it('keeps the spectator session unadopted when bootstrap persistence rejects', async () => {
-    mockAppendEvent.mockRejectedValueOnce(new Error('IndexedDB blocked'));
-
-    await expect(
-      useQuickGameStore.getState().startSpectatorMode(),
-    ).resolves.toBeUndefined();
-
-    expect(mockSetSpectatorMode).not.toHaveBeenCalled();
-    expect(useQuickGameStore.getState().error).toBe(
-      INTERACTIVE_SESSION_LAUNCH_STORAGE_UNAVAILABLE_MESSAGE,
-    );
-  });
+      expect(adoptSession).not.toHaveBeenCalled();
+      expect(useQuickGameStore.getState().error).toBe(
+        INTERACTIVE_SESSION_LAUNCH_STORAGE_UNAVAILABLE_MESSAGE,
+      );
+    },
+  );
 });

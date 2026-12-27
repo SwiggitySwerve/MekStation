@@ -18,15 +18,10 @@ import type {
 } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
-import {
-  Facing,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  MovementType,
-} from '@/types/gameplay';
+import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 
-import type { IAIUnitState, IWeapon } from '../ai/types';
+import type { IAIUnitState } from '../ai/types';
 
 import { planTurn } from '../ai/AILancePlanner';
 import {
@@ -39,43 +34,11 @@ import {
   INERT_OBJECTIVE_PARAMETERS,
   getTierParameters,
 } from '../ai/AITierRegistry';
+import { unit } from './aiObjectiveAwareness.fixtures.test-helpers';
 
 // =============================================================================
 // Fixtures
 // =============================================================================
-
-function weapon(overrides: Partial<IWeapon> = {}): IWeapon {
-  return {
-    id: 'mlas',
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-    ...overrides,
-  };
-}
-
-function unit(
-  overrides: Partial<IAIUnitState> & { unitId: string },
-): IAIUnitState {
-  return {
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    weapons: [weapon()],
-    ammo: {},
-    destroyed: false,
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    ...overrides,
-  };
-}
 
 function marker(overrides: Partial<IObjectiveMarker> = {}): IObjectiveMarker {
   return {
@@ -124,10 +87,7 @@ function session(objectives?: Record<string, IObjectiveMarker>): IGameSession {
 
 /** Straight hex-distance cost function for role assignment in tests. */
 function hexCost(u: IAIUnitState, hex: IHexCoordinate): number {
-  const dq = hex.q - u.position.q;
-  const dr = hex.r - u.position.r;
-  const ds = -dq - dr;
-  return (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2;
+  return hexDistance(u.position, hex);
 }
 
 // =============================================================================
@@ -135,18 +95,6 @@ function hexCost(u: IAIUnitState, hex: IHexCoordinate): number {
 // =============================================================================
 
 describe('Objective-Awareness Tier Parameters', () => {
-  // Scenario: Every tier resolves an objective block
-  it('every tier returns a populated objective block', () => {
-    for (const name of ['Green', 'Regular', 'Veteran', 'Elite'] as const) {
-      const params = getTierParameters(name);
-      const objective = params.objective;
-      expect(objective).toBeDefined();
-      expect(typeof objective.objectiveAwareness).toBe('boolean');
-      expect(typeof objective.objectiveSeekingWeight).toBe('number');
-      expect(typeof objective.objectiveHoldWeight).toBe('number');
-    }
-  });
-
   it('Green / Regular / Veteran leave objective awareness inert', () => {
     for (const name of ['Green', 'Regular', 'Veteran'] as const) {
       const objective = getTierParameters(name).objective;

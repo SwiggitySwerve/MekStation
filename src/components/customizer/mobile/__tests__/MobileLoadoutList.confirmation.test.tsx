@@ -12,6 +12,7 @@ import { EquipmentCategory } from '@/types/equipment';
 
 import type { MobileEquipmentItem } from '../MobileEquipmentRow';
 
+import { stubDialogElement } from '../../__tests__/dialogElement.test-helpers';
 import { CustomizerConfirmationProvider } from '../../dialogs/CustomizerConfirmationProvider';
 import { MobileLoadoutList } from '../MobileLoadoutList';
 const one: MobileEquipmentItem = {
@@ -50,37 +51,7 @@ function viewOf(current = props, visible = true) {
     </CustomizerConfirmationProvider>
   );
 }
-const show = Object.getOwnPropertyDescriptor(
-  HTMLDialogElement.prototype,
-  'showModal',
-);
-const close = Object.getOwnPropertyDescriptor(
-  HTMLDialogElement.prototype,
-  'close',
-);
-beforeAll(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-    configurable: true,
-    value: function (this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    },
-  });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-    configurable: true,
-    value: function (this: HTMLDialogElement) {
-      this.removeAttribute('open');
-    },
-  });
-});
-afterAll(() => {
-  for (const [name, value] of [
-    ['showModal', show],
-    ['close', close],
-  ] as const) {
-    if (value) Object.defineProperty(HTMLDialogElement.prototype, name, value);
-    else Reflect.deleteProperty(HTMLDialogElement.prototype, name);
-  }
-});
+stubDialogElement();
 beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(window, 'confirm').mockReturnValue(false);

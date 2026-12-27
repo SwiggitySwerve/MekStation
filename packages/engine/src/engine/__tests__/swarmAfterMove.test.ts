@@ -47,6 +47,7 @@ import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
 import { adapted, catalogBattle, pilot } from './catalogBattle';
 import { recordEvent } from './recordEvent';
+import { swarm } from './swarmBattle.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
@@ -57,10 +58,7 @@ function attached(infantry: string, abilities: readonly string[] = []) {
   const battle = catalogBattle(infantry, 0, undefined, [], {
     abilities: { attacker: abilities },
   });
-  battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
-  battle.load([6, 3, 6, 3]);
-  battle.session.advancePhase();
-  return battle;
+  return swarm(battle);
 }
 
 const swarming = (log: IGameSession): boolean =>
@@ -113,12 +111,10 @@ function walk(
     MovementType.Walk,
     2,
     2,
+    path,
   );
   return {
-    log: appendEvent(log, {
-      ...event,
-      payload: { ...event.payload, path },
-    } as typeof event),
+    log: appendEvent(log, event),
     grid: { ...board, hexes },
   };
 }
@@ -394,9 +390,7 @@ it('sets them off when a driver shakes the platoon off too', () => {
       { abilities: { attacker: abilities } },
     );
     battle.session.applyVolley('target', []);
-    battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
-    battle.load([6, 3, 6, 3]);
-    battle.session.advancePhase();
+    swarm(battle);
     const log = battle.session.getSession();
     expect(swarming(log)).toBe(true);
     const after = appendShakeOffSwarm(log, {

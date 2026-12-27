@@ -28,9 +28,6 @@
 
 import type { StoreApi } from 'zustand';
 
-import { createStore } from 'zustand/vanilla';
-
-import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -41,7 +38,6 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 
 import { isPendingWriteConflict } from '../campaignSaveState';
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   AUTO_SAVE_DEBOUNCE_MS,
   useCampaignPersistenceStore,
@@ -52,6 +48,10 @@ import {
   deserializeCampaign as readBrowserCopy,
   serializeCampaign as writeBrowserCopy,
 } from '../useCampaignStore.persistence';
+import {
+  type MarkedStubCampaignStore,
+  registerMarkedStubCampaignStore,
+} from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -68,19 +68,6 @@ const MICROTASK_ROUNDS = 40;
 const RECOVERY_ROUNDS = 8;
 const MAX_REPORTED_FAILURES = 5;
 const EXPLORATION_TIMEOUT_MS = 180_000;
-
-interface IMockCampaignStore {
-  campaign: ICampaign | null;
-  rehydratedCampaignId: string | null;
-  cachedCampaignKey: ICampaignCacheKey | null;
-  setCachedCampaignKey: (key: ICampaignCacheKey | null) => void;
-  pendingWrite: IPendingWrite | null;
-  setPendingWrite: (marker: IPendingWrite | null) => void;
-  updateCampaign: (updates: Partial<ICampaign>) => void;
-  switchCampaign: (campaign: ICampaign) => void;
-}
-
-type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
 
 /** How the fake server answers a GET: held for a later step, at once, or never. */
 type ReadMode = 'defer' | 'answer' | 'fail';
@@ -139,7 +126,7 @@ class ScheduleWorld {
   serverVersion = BASE_VERSION;
   serverRow: SerializedCampaign;
   lastSent?: SerializedCampaign;
-  readonly store: StoreApi<IMockCampaignStore>;
+  readonly store: StoreApi<MarkedStubCampaignStore>;
   /** Bumped by every reload; a request belongs to the document that sent it. */
   document = 0;
   edits = 0;
@@ -170,19 +157,10 @@ class ScheduleWorld {
       instanceId: HOST,
       authority: sourceCampaignAuthority(),
     };
-    this.store = createStore<IMockCampaignStore>((set, get) => ({
-      campaign: CAMPAIGN,
+    this.store = registerMarkedStubCampaignStore(CAMPAIGN, {
       rehydratedCampaignId: CAMPAIGN.id,
       cachedCampaignKey: { instanceId: HOST, revision: BASE_VERSION },
-      setCachedCampaignKey: (key) => set({ cachedCampaignKey: key }),
-      pendingWrite: null,
-      setPendingWrite: (marker) => set({ pendingWrite: marker }),
-      updateCampaign: (updates) => {
-        const current = get().campaign;
-        set({ campaign: current ? { ...current, ...updates } : null });
-      },
-      switchCampaign: (campaign) => set({ campaign }),
-    }));
+    });
   }
 
   step(name: string): void {
@@ -359,7 +337,7 @@ class ScheduleWorld {
   }
 
   /** What storage keeps for the next document: copy, claim and cache key. */
-  private persistedCopy(): Partial<IMockCampaignStore> {
+  private persistedCopy(): Partial<MarkedStubCampaignStore> {
     const state = this.store.getState();
     return {
       campaign:
@@ -644,9 +622,6 @@ async function startRun<S extends string>(
   jest.setSystemTime(START_TIME);
   const world = new ScheduleWorld(family.readMode, family.faultFree, witness);
   active = world;
-  registerCampaignStoreAccessor(
-    () => world.store as unknown as ReturnType<MockAccessor>,
-  );
   useCampaignPersistenceStore.getState().reset();
   __resetCampaignPersistenceCoordinationForTests();
   useCampaignRosterStore.getState().reset();
@@ -740,8 +715,6 @@ describe('pending-write schedules over the real persistence store', () => {
     jest.restoreAllMocks();
   });
 
-  // The rows each mutant in the verification report is expected to fail on,
-  // kept as named replays so a failure points at one schedule.
   describe('named schedules', () => {
     it.each([
       { stage: 'flush', sameBody: true, laterEdit: false },

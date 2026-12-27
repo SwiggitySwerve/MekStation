@@ -1,4 +1,3 @@
-/* @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import {
   MechPartGroup,
   MechPartMaterial,

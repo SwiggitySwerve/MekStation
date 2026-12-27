@@ -15,37 +15,16 @@
  * guards.
  */
 
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 
-import type { IClientWebSocket } from '@/lib/multiplayer/client';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { deriveTacticalLifecyclePosture } from '@/lib/multiplayer/tacticalLifecycleState';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 
-class MockSocket implements IClientWebSocket {
-  sent: string[] = [];
-  readyState = 1;
-  onopen: ((ev: unknown) => void) | null = null;
-  onmessage: ((ev: { data: unknown }) => void) | null = null;
-  onerror: ((ev: unknown) => void) | null = null;
-  onclose: ((ev: unknown) => void) | null = null;
+import { MockSocket, mountSession } from './multiplayerSession.test-helpers';
 
-  send(data: string): void {
-    this.sent.push(data);
-  }
-
-  close(): void {
-    this.readyState = 3;
-  }
-
-  emit(message: IServerMessage): void {
-    this.onmessage?.({ data: JSON.stringify(message) });
-  }
-}
-
-const auth = { playerId: 'pid_host', token: 'token' };
 const ts = '2026-09-02T00:00:00.000Z';
 
 /** One authoritative match event - the frame that clears the signal. */
@@ -58,17 +37,20 @@ const AUTHORITATIVE_EVENT = {
   payload: { fromPhase: 'initiative', toPhase: 'movement' },
 };
 
-function mountSession(sockets: MockSocket[]) {
-  return renderHook(() =>
-    useMultiplayerSession('ws://example.test/socket', 'match-1', auth, {
-      reconnect: false,
-      socketFactory: () => {
-        const socket = new MockSocket();
-        sockets.push(socket);
-        return socket;
-      },
-    }),
-  );
+/** The posture the tactical surface derives from a hook result. */
+function postureOf(session: ReturnType<typeof useMultiplayerSession>) {
+  return deriveTacticalLifecyclePosture({
+    client: session.clientLifecycle ?? {
+      blockedBySequenceCollision: false,
+      pendingIntentCount: 0,
+      ready: true,
+      reconnectScheduled: false,
+      recoveringFromGap: false,
+    },
+    finalizationLanded: false,
+    projectionSignal: session.projectionSignal ?? null,
+    sealedChoiceAwaitingReveal: false,
+  }).state;
 }
 
 describe('useMultiplayerSession projection signal', () => {
@@ -97,20 +79,7 @@ describe('useMultiplayerSession projection signal', () => {
 
     expect(result.current.projectionSignal).toBe('PROJECTION_REBUILDING');
     // The posture the tactical surface actually derives from it.
-    expect(
-      deriveTacticalLifecyclePosture({
-        client: result.current.clientLifecycle ?? {
-          blockedBySequenceCollision: false,
-          pendingIntentCount: 0,
-          ready: true,
-          reconnectScheduled: false,
-          recoveringFromGap: false,
-        },
-        finalizationLanded: false,
-        projectionSignal: result.current.projectionSignal ?? null,
-        sealedChoiceAwaitingReveal: false,
-      }).state,
-    ).toBe('rebuilding');
+    expect(postureOf(result.current)).toBe('rebuilding');
     // The refusal is still a refusal: the toast keeps its own channel.
     expect(result.current.intentError).toStrictEqual({
       code: 'PROJECTION_REBUILDING',
@@ -256,20 +225,7 @@ describe('useMultiplayerSession projection signal', () => {
       conflictHead: { branchId: 'root', revision: 7 },
       recoveryAction: 'resync-to-active-head',
     });
-    expect(
-      deriveTacticalLifecyclePosture({
-        client: result.current.clientLifecycle ?? {
-          blockedBySequenceCollision: false,
-          pendingIntentCount: 0,
-          ready: true,
-          reconnectScheduled: false,
-          recoveringFromGap: false,
-        },
-        finalizationLanded: false,
-        projectionSignal: result.current.projectionSignal ?? null,
-        sealedChoiceAwaitingReveal: false,
-      }).state,
-    ).toBe('blocked');
+    expect(postureOf(result.current)).toBe('blocked');
     unmount();
   });
 });

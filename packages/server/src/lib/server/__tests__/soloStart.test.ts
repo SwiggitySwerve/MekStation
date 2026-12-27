@@ -1,8 +1,6 @@
 /**
  * @jest-environment node
  */
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
@@ -20,6 +18,7 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 
 import { startWithoutMatchServer } from '../soloStart';
 
@@ -28,7 +27,7 @@ let store: DurableMatchStore;
 const environment = { ...process.env };
 
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'solo-start-'));
+  dir = makeTempFolder('solo-start-');
   process.env.MULTIPLAYER_DB_PATH = path.join(dir, 'matches.db');
   process.env.MULTIPLAYER_STORE = 'durable';
   resetSQLiteService();
@@ -43,7 +42,6 @@ afterEach(() => {
   store.close();
   resetSQLiteService();
   process.env = { ...environment };
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 const running: IMatchMeta = {

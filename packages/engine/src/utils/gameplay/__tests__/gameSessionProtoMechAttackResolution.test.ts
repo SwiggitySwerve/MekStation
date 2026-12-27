@@ -159,6 +159,22 @@ function ofType<T>(events: readonly IGameEvent[], type: GameEventType): T[] {
   return events.filter((e) => e.type === type).map((e) => e.payload as T);
 }
 
+/** Torso armor 6 gone, structure 5; one hit that lands two torso criticals. */
+function hitTorsoForTwoCriticals() {
+  const base = protoUnitState();
+  const target = {
+    ...base,
+    armor: { ...base.armor, [ProtoLocation.TORSO]: 0 },
+  };
+  // Crit roll 5+5 = 10: two torso criticals, two wounds (6+6, 6+6 pass).
+  return run({
+    target,
+    location: [3, 4],
+    damage: 1,
+    d6: [5, 5, 1, 6, 6, 1, 6, 6],
+  });
+}
+
 describe('emitProtoMechAttackHit — hit table', () => {
   it('hits the torso on 7 with no critical roll while armor holds', () => {
     const result = run({
@@ -500,12 +516,11 @@ describe('emitProtoMechAttackHit — head sensors and pilot', () => {
     expect(second.state.pilotWounds).toBe(1);
   });
 
-  it('a second head critical without structure loss destroys the head by critical', () => {
+  it('a second critical destroys a head with structure remaining', () => {
     // Head armor 2, structure 2 (fresh) but one prior head crit in history.
     const target = protoUnitState();
     const priorCrit = run({ target, location: [6, 6], damage: 3, d6: [4, 4] });
-    // Repair structure back to 2 in the live view to isolate the crit path:
-    // 1 armor already gone, so give the head 1 more structure point first.
+    // Repair structure back to 2 in the live view to isolate the crit path.
     const live = {
       ...priorCrit.state,
       structure: { ...priorCrit.state.structure, [ProtoLocation.HEAD]: 2 },
@@ -718,18 +733,7 @@ describe('emitProtoMechAttackHit — live state and other locations', () => {
   });
 
   it('the third torso critical destroys the ProtoMech', () => {
-    let target = protoUnitState();
-    // Torso armor 6 gone, structure 5. Two prior torso criticals.
-    target = {
-      ...target,
-      armor: { ...target.armor, [ProtoLocation.TORSO]: 0 },
-    };
-    const first = run({
-      target,
-      location: [3, 4],
-      damage: 1,
-      d6: [5, 5, 1, 6, 6, 1, 6, 6],
-    });
+    const first = hitTorsoForTwoCriticals();
     expect(
       buildProtoMechLiveState(first.state, protoState(first.state)).critsHit[
         ProtoLocation.TORSO
@@ -831,18 +835,7 @@ describe('emitProtoMechAttackHit — criticals carried across hits', () => {
   });
 
   it('the third torso critical records torso destruction even when its pilot hit kills', () => {
-    let target = protoUnitState();
-    target = {
-      ...target,
-      armor: { ...target.armor, [ProtoLocation.TORSO]: 0 },
-    };
-    // Crit roll 5+5 = 10: two torso criticals, two wounds (6+6, 6+6 pass).
-    const first = run({
-      target,
-      location: [3, 4],
-      damage: 1,
-      d6: [5, 5, 1, 6, 6, 1, 6, 6],
-    });
+    const first = hitTorsoForTwoCriticals();
     const wounded: IUnitGameState = { ...first.state, pilotWounds: 5 };
     // Crit roll 4+4 = 8: the third torso critical destroys the ProtoMech
     // first (`TWGameManager.java:21152-21153`), then its shaded pilot hit

@@ -1,10 +1,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
-import {
-  createCampaign,
-  createDefaultCampaignOptions,
-} from '@/types/campaign/Campaign';
+import { createCampaign } from '@/types/campaign/Campaign';
 
 import { dueUnitDeliveries } from '../../markets/unitDelivery';
 import { deliveriesHeld, shownArrival } from '../heldDeliveries';
@@ -16,10 +13,7 @@ function travelling(
   holdDeliveriesInTransit?: boolean,
 ): ICampaignWithCommand {
   return {
-    ...createCampaign('Company', 'mercenary', {
-      ...createDefaultCampaignOptions(),
-      holdDeliveriesInTransit,
-    }),
+    ...createCampaign('Company', 'mercenary', { holdDeliveriesInTransit }),
     currentDate: day(today),
     arrivesOn: day('3025-01-10').toISOString(),
     unitDeliveries: [

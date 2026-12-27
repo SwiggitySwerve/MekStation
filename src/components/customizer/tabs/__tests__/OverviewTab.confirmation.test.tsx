@@ -149,36 +149,20 @@ describe('Overview chassis reset confirmation', () => {
       const view = render(viewOf(store));
       const child = open();
       act(() => {
-        if (change === 'replacement')
+        if (change !== 'omni' && change !== 'readOnly') {
+          const patch = {
+            replacement: { instanceId: 'new-pod' },
+            pod: { isOmniPodMounted: false },
+            removable: { isRemovable: false },
+          }[change];
           store.setState({
             equipment: store
               .getState()
               .equipment.map((item) =>
-                item.instanceId === 'pod'
-                  ? { ...item, instanceId: 'new-pod' }
-                  : item,
+                item.instanceId === 'pod' ? { ...item, ...patch } : item,
               ),
           });
-        if (change === 'pod')
-          store.setState({
-            equipment: store
-              .getState()
-              .equipment.map((item) =>
-                item.instanceId === 'pod'
-                  ? { ...item, isOmniPodMounted: false }
-                  : item,
-              ),
-          });
-        if (change === 'removable')
-          store.setState({
-            equipment: store
-              .getState()
-              .equipment.map((item) =>
-                item.instanceId === 'pod'
-                  ? { ...item, isRemovable: false }
-                  : item,
-              ),
-          });
+        }
         if (change === 'omni') store.setState({ isOmni: false });
       });
       view.rerender(viewOf(store, change === 'readOnly'));

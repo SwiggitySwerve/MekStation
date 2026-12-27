@@ -1,14 +1,4 @@
-/**
- * Seam test for audit finding D-6 (2026-06-09 audit, remediation W3.4).
- *
- * The review page's Apply runs `applyPostBattle` → `updateCampaign` →
- * `markBattleReviewed`. Pre-fix, only the campaign-embedded
- * `processedBattleIds` ledger learned about the applied match — the
- * STORE-level ledger (the one `advanceDay` and the enqueue dedup guard
- * read) was never updated, so the next
- * `advanceDay` rebuilt the campaign from the stale store ledger and a
- * re-published outcome could re-enqueue + double-apply.
- */
+/** Applying a battle from the review page marks it in the store ledger. */
 import type { ICampaignWithBattleState } from '@/lib/campaign/processors/postBattleProcessor';
 import type { ICampaignWithSalvageState } from '@/lib/campaign/processors/salvageProcessor';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -19,37 +9,20 @@ import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
-  COMBAT_OUTCOME_VERSION,
-  CombatEndReason,
   PilotFinalStatus,
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import locust from '../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
+import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
 
 /** Minimal campaign-linked outcome (no unit deltas — ledger-only test). */
-function makeOutcome(matchId: string): ICombatOutcome {
-  return {
-    version: COMBAT_OUTCOME_VERSION,
-    matchId,
+const makeOutcome = (matchId: string): ICombatOutcome =>
+  battleWithoutUnits(matchId, {
     contractId: 'contract-1',
-    scenarioId: 'scenario-1',
-    endReason: CombatEndReason.ObjectiveMet,
     capturedAt: '2026-06-09T00:00:00.000Z',
-    report: {
-      version: 1,
-      matchId,
-      winner: GameSide.Player,
-      reason: 'objective',
-      turnCount: 1,
-      units: [],
-      mvpUnitId: null,
-      log: [],
-    },
-    unitDeltas: [],
-  };
-}
+  });
 
 beforeEach(() => {
   localStorage.clear();

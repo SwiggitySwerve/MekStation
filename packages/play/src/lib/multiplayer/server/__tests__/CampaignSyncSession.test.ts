@@ -7,12 +7,7 @@
  * receives a fresh snapshot; the GM leaving pauses the session.
  */
 
-import type {
-  EventHistoryBranchStatus,
-  IEventHistoryBranch,
-} from '@/lib/events/journal/EventHistoryBranchContract';
 import type { ICampaignProgressionReaders } from '@/lib/multiplayer/server/CampaignProgressionGate';
-import type { ICoordinatedCorrectionSaga } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
@@ -24,6 +19,12 @@ import {
 } from '@/lib/multiplayer/server/CampaignSyncSession';
 import { isValidRoomCode } from '@/lib/p2p/roomCodes';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+
+import {
+  branchRecord,
+  readers,
+  sagaRecord,
+} from './campaignProgression.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-session';
 const HOST_ID = 'host-player';
@@ -120,7 +121,7 @@ describe('CampaignSyncSession — guest join', () => {
     const { host, session } = newSession();
     const code = await session.open();
     // Commit a couple of log events before the guest joins.
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'i1',
@@ -151,7 +152,7 @@ describe('CampaignSyncSession — guest join', () => {
     const result = await session.joinGuest(code, (e) => received.push(e));
     received.length = 0;
 
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'live-1',
@@ -177,7 +178,7 @@ describe('CampaignSyncSession — guest resync', () => {
     await session.open();
     // Commit 4 day-advance events (sequences 1..4, snapshot is 0).
     for (let i = 0; i < 4; i++) {
-      await host.handleIntent({
+      await host.applyHostIntent({
         kind: 'AdvanceDay',
         campaignId: CAMPAIGN_ID,
         intentId: `seq-${i}`,
@@ -199,7 +200,7 @@ describe('CampaignSyncSession — guest resync', () => {
     const { host, session } = newSession();
     await session.open();
     const advance = (intentId: string) =>
-      host.handleIntent({
+      host.applyHostIntent({
         kind: 'AdvanceDay',
         campaignId: CAMPAIGN_ID,
         intentId,
@@ -236,7 +237,7 @@ describe('CampaignSyncSession — guest resync', () => {
     // Commit enough events that a guest stuck at sequence 0 is past
     // the snapshot gap threshold.
     for (let i = 0; i < RESYNC_SNAPSHOT_GAP + 5; i++) {
-      await host.handleIntent({
+      await host.applyHostIntent({
         kind: 'AdvanceDay',
         campaignId: CAMPAIGN_ID,
         intentId: `big-${i}`,
@@ -299,7 +300,7 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
       (e) => playerTwoSaw.push(e),
       'player-2',
     );
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'advance-1',
@@ -345,7 +346,7 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     playerOneSaw.length = 0;
     playerTwoSaw.length = 0;
 
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'advance-2',
@@ -377,7 +378,7 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     two.disconnect();
     playerTwoSaw.length = 0;
 
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'unseen-1',
@@ -415,7 +416,7 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     // Drop the hydration frames; only what arrives LIVE is under test.
     playerTwoSaw.length = 0;
 
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'seen-1',
@@ -453,7 +454,7 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
           raced = true;
           // Commits while the join is mid-hydration: the live
           // subscription is already attached, so this is buffered.
-          await host.handleIntent({
+          await host.applyHostIntent({
             kind: 'AdvanceDay',
             campaignId: CAMPAIGN_ID,
             intentId: 'raced-in',
@@ -553,7 +554,7 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     expect(joined.ok).toBe(true);
     joined.disconnect();
 
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'after-newcomer',
@@ -581,7 +582,7 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
       }, 'half-joined'),
     ).rejects.toThrow('socket died mid-baseline');
 
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'after-failed-join',
@@ -605,7 +606,7 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     const { host, session } = newSession();
     await session.open();
     for (const id of ['pre-1', 'pre-2', 'pre-3']) {
-      await host.handleIntent({
+      await host.applyHostIntent({
         kind: 'AdvanceDay',
         campaignId: CAMPAIGN_ID,
         intentId: id,
@@ -625,60 +626,6 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
     latecomer.disconnect();
   });
 
-  function branchRecord(
-    branchId: string,
-    status: EventHistoryBranchStatus,
-  ): IEventHistoryBranch {
-    const isRoot = branchId === 'root';
-    return {
-      streamType: 'campaign',
-      streamId: CAMPAIGN_ID,
-      branchId,
-      parentBranchId: isRoot ? null : 'root',
-      ancestorDepth: isRoot ? 0 : 1,
-      baseRevision: isRoot ? 0 : 1,
-      baseEventId: isRoot ? null : 'evt-1',
-      baseDigest: 'digest',
-      status,
-      createdBy: 'gm',
-      reason: 'test',
-      createdAt: '2026-01-01T00:00:00.000Z',
-    };
-  }
-
-  function sagaRecord(
-    state: ICoordinatedCorrectionSaga['state'],
-  ): ICoordinatedCorrectionSaga {
-    return {
-      matchId: 'match-1',
-      outcomeId: 'outcome-1',
-      outcomeVersion: 2,
-      targetRevision: 4,
-      state,
-      blockedReason: null,
-      sourceRecordedAt: '2026-01-01T00:00:00.000Z',
-      manifestSealedAt: '2026-01-01T00:00:01.000Z',
-      targetRecordedAt:
-        state === 'target-pending' || state === 'completed'
-          ? '2026-01-01T00:00:02.000Z'
-          : null,
-      updatedAt: '2026-01-01T00:00:03.000Z',
-      candidateBranchId: 'candidate-1',
-    };
-  }
-
-  function readers(
-    overrides: Partial<ICampaignProgressionReaders>,
-  ): ICampaignProgressionReaders {
-    return {
-      readEffectiveHead: () => null,
-      readBranch: () => null,
-      readSagaForCampaign: () => null,
-      readManifestVerdict: () => null,
-      ...overrides,
-    };
-  }
-
   it('refuses branch-not-active when the effective head is still a candidate', async () => {
     const { session, stop } = await twoMembersOneEventBehind(
       readers({
@@ -689,7 +636,7 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
           effectiveGeneration: 1,
           installedAt: '2026-01-01T00:00:00.000Z',
         }),
-        readBranch: () => branchRecord('candidate-1', 'building'),
+        readBranch: () => branchRecord(CAMPAIGN_ID, 'candidate-1', 'building'),
       }),
     );
     session.noteParticipantAcknowledged('player-1', 1);
@@ -776,7 +723,7 @@ describe('CampaignSyncSession — scenario progression requires convergence', ()
           effectiveGeneration: 1,
           installedAt: '2026-01-01T00:00:00.000Z',
         }),
-        readBranch: () => branchRecord('root', 'effective'),
+        readBranch: () => branchRecord(CAMPAIGN_ID, 'root', 'effective'),
         readSagaForCampaign: () => sagaRecord('completed'),
         readManifestVerdict: () => ({ kind: 'verified' }),
       }),
@@ -864,7 +811,7 @@ describe('CampaignSyncSession — a committed removal detaches the live socket',
     const { host, removedSaw, seatedSaw, removedDisconnect, seatedDisconnect } =
       await removedAndSeated();
 
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'advance-after-removal',
@@ -894,7 +841,7 @@ describe('CampaignSyncSession — a committed removal detaches the live socket',
     expect(() => removedDisconnect()).not.toThrow();
     expect(() => removedDisconnect()).not.toThrow();
 
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'advance-after-double-detach',
@@ -919,7 +866,7 @@ describe('CampaignSyncSession — a committed removal detaches the live socket',
       session.applyCommittedParticipantRemoval(removal),
     ).not.toThrow();
 
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'advance-after-replay',
@@ -986,7 +933,7 @@ describe('CampaignSyncSession — a checkpoint the viewer may not see', () => {
 
   it('still waits for an earlier event the player was sent', async () => {
     const { host, session, save } = await migratedSessionWithGuest();
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'day-1',

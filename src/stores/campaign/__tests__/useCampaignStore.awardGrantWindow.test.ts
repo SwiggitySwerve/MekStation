@@ -1,14 +1,7 @@
 /**
- * Row 2.3.44: an award a day grants in the vault before its save is sent must
- * survive a pilot list load answered in between.
- *
- * The awards processor writes a day's grants to the vault (the authoritative
- * `IPilot.awards`) in memory; the save is sent only once the day stands
- * (persistDayAwardGrants). A co-op day waits on its campaign save before it
- * stands. On main a list load answered in
- * that window replaced the vault's awards with the server's, which lacked the
- * grant, and the later save PUT the vault without it: the award was lost from
- * the vault and SQLite alike.
+ * An award a day grants in the vault must survive a pilot list load answered
+ * before its save is sent. The grant is in memory only until the day stands
+ * (persistDayAwardGrants), and a co-op day waits for its campaign save first.
  *
  * The awards processor, the stores and the day commit are the real ones.
  * Pilot requests go to the real Pages Router handlers over the real
@@ -53,6 +46,7 @@ import {
   pilotPuts,
   resetDayWorld,
   type DayWorldMode,
+  nextLoadReplacesFromSqlite,
 } from './campaignDayWorld.test-helpers';
 
 const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
@@ -85,8 +79,6 @@ const rosterEntry = (pilotId: string): ICampaignRosterEntry => ({
   rankIndex: 0,
 });
 
-const resetWorld = resetDayWorld;
-
 /**
  * A campaign on 1 June whose one vault pilot qualifies for monthly kill
  * awards, with only the real awards processor registered.
@@ -113,30 +105,14 @@ const awardIds = (pilotId: string) => ({
   sqlite: Object.keys(awardsOf(serverPilot(pilotId))).sort(),
 });
 
-/**
- * A later load replaces the vault's awards from SQLite: the pilot is not
- * held as "awards changing" any more.
- */
-async function expectNextLoadReplacesFromSqlite(
-  held: HeldRequest[],
-  pilotId: string,
-): Promise<void> {
-  awardElsewhere(pilotId);
-  const load = usePilotStore.getState().loadPilots();
-  await drain(held);
-  await load;
-  const { vault, sqlite } = awardIds(pilotId);
-  expect({ vault }).toEqual({ vault: sqlite });
-  expect(vault).toContain(ELSEWHERE.awardId);
-}
-
-// =============================================================================
-// Tests
-// =============================================================================
+const expectNextLoadReplacesFromSqlite = nextLoadReplacesFromSqlite(
+  'awards',
+  ELSEWHERE,
+);
 
 describe('row 2.3.44: a day grant survives a list load before its save is sent', () => {
-  beforeEach(resetWorld);
-  afterEach(resetWorld);
+  beforeEach(resetDayWorld);
+  afterEach(resetDayWorld);
 
   it('(a) co-op: a load answered while the day save is out keeps the grant, and the save stores it', async () => {
     const { store, held, server, pilotId } = await buildWorld('coop');
@@ -305,8 +281,8 @@ const malformedEventProcessor: IDayProcessor = {
 };
 
 describe('row 2.3.44: a day that throws before its writes are recorded clears the mark', () => {
-  beforeEach(resetWorld);
-  afterEach(resetWorld);
+  beforeEach(resetDayWorld);
+  afterEach(resetDayWorld);
 
   it('co-op: computeDay throws before the day is saved; the next load replaces from SQLite', async () => {
     const { store, held, server, pilotId } = await buildWorld('coop');
@@ -358,8 +334,8 @@ async function loadAfterElsewhere(
 }
 
 describe('row 2.3.44: a rollback clears only the marks of the pilots the advance granted to', () => {
-  beforeEach(resetWorld);
-  afterEach(resetWorld);
+  beforeEach(resetDayWorld);
+  afterEach(resetDayWorld);
 
   it('single player, a throw before the writes are recorded: an earlier mark on another pilot survives', async () => {
     const { store, held, pilotId } = await buildWorld('single');

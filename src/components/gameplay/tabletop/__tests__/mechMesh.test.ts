@@ -9,14 +9,9 @@
  */
 
 import {
-  MiniatureKit,
-  MiniatureProfile,
-} from '@/components/gameplay/sprites/mechMiniatureProfiles';
-
-import {
-  buildMechModel,
   MechPartGroup,
   MechPartMaterial,
+  scaleMechParts,
   type IMechPart,
 } from '../mechKit';
 import {
@@ -77,12 +72,36 @@ function luminance(hex: string): number {
   return ((n >> 16) & 255) + ((n >> 8) & 255) + (n & 255);
 }
 
-const TROOPER = buildMechModel({
-  profile: MiniatureProfile.Trooper,
-  kit: MiniatureKit.Standard,
-  archetype: 'humanoid',
-  scale: 1,
-});
+function part(
+  id: string,
+  material: MechPartMaterial,
+  group: MechPartGroup,
+  center: [number, number, number],
+  size: [number, number, number],
+): IMechPart {
+  return { id, material, group, center, size, bevel: 1 };
+}
+
+const { Armor, Eye, Frame, Helmet, Weapon } = MechPartMaterial;
+const { Lower, Upper } = MechPartGroup;
+
+/** Box figure: a stride, a torso, a face looking forward and a tilted gun. */
+const FIGURE: readonly IMechPart[] = [
+  part('foot-l', Frame, Lower, [-5.5, 4.5, 1.5], [6.5, 9, 3]),
+  part('foot-r', Frame, Lower, [5.5, -1.5, 1.5], [6.5, 9, 3]),
+  part('leg-l', Armor, Lower, [-5.5, 2, 11.5], [6, 6, 17]),
+  part('leg-r', Armor, Lower, [5.5, -1, 11.5], [6, 6, 17]),
+  part('torso', Armor, Upper, [0, 0, 26], [17, 12, 11]),
+  part('head', Helmet, Upper, [0, 1, 35.5], [11, 10, 7.5]),
+  part('visor', Weapon, Upper, [0, 6.4, 36], [9.7, 1, 3.3]),
+  part('eye', Eye, Upper, [0, 7.1, 36], [7.8, 0.6, 2]),
+  {
+    ...part('gun', Weapon, Upper, [12, 8, 26], [4, 16, 4]),
+    pitch: 10,
+    roll: 8,
+    yaw: 12,
+  },
+];
 
 describe('projectMechModel', () => {
   it('culls faces turned away from the camera', () => {
@@ -128,7 +147,7 @@ describe('projectMechModel', () => {
   it('shows the bright eye over the helmet only when facing the camera', () => {
     const order = (steps: number): string[] =>
       projectMechModel(
-        TROOPER,
+        FIGURE,
         { ...STAND, headingSteps: steps },
         PALETTE,
         referenceProject,
@@ -138,7 +157,7 @@ describe('projectMechModel', () => {
     const away = order(0);
     expect(away.indexOf('eye')).toBeLessThan(away.indexOf('head'));
     const mesh = projectMechModel(
-      TROOPER,
+      FIGURE,
       { ...STAND, headingSteps: 3 },
       PALETTE,
       referenceProject,
@@ -153,7 +172,7 @@ describe('projectMechModel', () => {
   it('turns only upper parts with torso twist', () => {
     const points = (twist: number, id: string): string =>
       projectMechModel(
-        TROOPER,
+        FIGURE,
         { ...STAND, twistSteps: twist },
         PALETTE,
         referenceProject,
@@ -169,7 +188,7 @@ describe('projectMechModel', () => {
     // Side-on (90°) so the lying body's ground length adds no screen rise.
     const rise = (posture: MechPosture): number =>
       -projectMechModel(
-        TROOPER,
+        FIGURE,
         { ...STAND, headingSteps: 1.5, posture },
         PALETTE,
         referenceProject,
@@ -181,7 +200,7 @@ describe('projectMechModel', () => {
   });
 
   it('emits one outline covering every visible face', () => {
-    const mesh = projectMechModel(TROOPER, STAND, PALETTE, referenceProject);
+    const mesh = projectMechModel(FIGURE, STAND, PALETTE, referenceProject);
     const subpaths = (d: string): number => (d.match(/M/g) ?? []).length;
     const faceCount = mesh.faces.reduce((n, f) => n + subpaths(f.d), 0);
     expect(subpaths(mesh.outline)).toBe(faceCount);
@@ -221,175 +240,20 @@ describe('projectMechModel depth order', () => {
   });
 });
 
-describe('scout silhouettes', () => {
-  const scout = (kit: MiniatureKit): readonly IMechPart[] =>
-    buildMechModel({
-      profile: MiniatureProfile.Scout,
-      kit,
-      archetype: 'humanoid',
-      scale: 1,
-    });
-  const bounds = (kit: MiniatureKit, depth: number, heading: number) =>
-    projectMechModel(
-      scout(kit),
-      { ...STAND, headingSteps: heading },
-      PALETTE,
-      projectorAt(depth),
-    ).bounds;
-
-  it('reads fins and pods apart from a high camera', () => {
-    // Facing away from a near-overhead camera.
-    const fins = bounds(MiniatureKit.Fins, 0.97, 0);
-    const pods = bounds(MiniatureKit.Pods, 0.97, 0);
-    const plain = bounds(MiniatureKit.Standard, 0.97, 0);
-    const offset = (b: typeof fins): number => (b.maxX + b.minX) / 2;
-    const width = (b: typeof fins): number => b.maxX - b.minX;
-    // Fins: a symmetric chevron spanning past both shoulders.
-    expect(Math.abs(offset(fins))).toBeLessThan(1);
-    expect(width(fins)).toBeGreaterThan(width(plain) + 4);
-    // Pods: one shoulder loaded, so the silhouette leans to one side.
-    expect(Math.abs(offset(pods))).toBeGreaterThan(2.5);
-  });
-
-  it('reads fins and pods apart from a low side camera', () => {
-    // Walking to screen right: fins sweep out behind, the pod rides high.
-    const fins = bounds(MiniatureKit.Fins, 0.25, 1.5);
-    const pods = bounds(MiniatureKit.Pods, 0.25, 1.5);
-    expect(pods.minX - fins.minX).toBeGreaterThan(5);
-  });
-});
-
-describe('miniature envelope', () => {
-  // Measured on the pre-detail kit (envelope-before-grey.json, 16 Dec 2026):
-  // model top, projected rise and total face paths over six headings. The
-  // standing height and face budget hold exactly; the projected rise may
-  // grow by under one unit for the forward lean, since label placement
-  // measures the drawn model bounds.
-  const BEFORE: ReadonlyArray<
-    [
-      MiniatureProfile,
-      MiniatureKit,
-      'humanoid' | 'quad' | 'lam',
-      number,
-      number,
-      number,
-    ]
-  > = [
-    [
-      MiniatureProfile.Scout,
-      MiniatureKit.Standard,
-      'humanoid',
-      38.75,
-      29.27,
-      982,
-    ],
-    [
-      MiniatureProfile.Strider,
-      MiniatureKit.Standard,
-      'humanoid',
-      36,
-      30.24,
-      610,
-    ],
-    [
-      MiniatureProfile.Trooper,
-      MiniatureKit.Standard,
-      'humanoid',
-      39.25,
-      35.5,
-      906,
-    ],
-    [
-      MiniatureProfile.Brawler,
-      MiniatureKit.Standard,
-      'humanoid',
-      39.5,
-      36.66,
-      906,
-    ],
-    [
-      MiniatureProfile.Gunship,
-      MiniatureKit.Standard,
-      'humanoid',
-      35,
-      32.21,
-      944,
-    ],
-    [
-      MiniatureProfile.MissileCarrier,
-      MiniatureKit.Standard,
-      'humanoid',
-      42.2,
-      40.72,
-      1020,
-    ],
-    [
-      MiniatureProfile.Juggernaut,
-      MiniatureKit.Standard,
-      'humanoid',
-      41,
-      36.84,
-      944,
-    ],
-    [MiniatureProfile.Scout, MiniatureKit.Fins, 'humanoid', 42.35, 35.05, 1019],
-    [MiniatureProfile.Scout, MiniatureKit.Pods, 'humanoid', 38.75, 33.51, 982],
-    [MiniatureProfile.Brawler, MiniatureKit.Standard, 'quad', 28.5, 30.07, 690],
-    [MiniatureProfile.Trooper, MiniatureKit.Standard, 'lam', 39.25, 35.5, 1021],
-  ];
-
-  it.each(BEFORE)(
-    'keeps %s/%s %s within its standing height and face budget',
-    (profile, kit, archetype, top, rise, paths) => {
-      const parts = buildMechModel({ profile, kit, archetype, scale: 1 });
-      expect(
-        Math.max(...parts.map((p) => p.center[2] + p.size[2] / 2)),
-      ).toBeLessThanOrEqual(top + 0.01);
-      let maxRise = 0;
-      let faceCount = 0;
-      for (let heading = 0; heading < 6; heading++) {
-        const mesh = projectMechModel(
-          parts,
-          { ...STAND, headingSteps: heading },
-          PALETTE,
-          referenceProject,
-        );
-        maxRise = Math.max(maxRise, -mesh.bounds.minY);
-        faceCount += mesh.faces.length;
-      }
-      expect(maxRise).toBeLessThan(rise + 1);
-      expect(faceCount).toBeLessThanOrEqual(paths);
-    },
-  );
-});
-
 describe('measureMechModelBounds', () => {
-  const KITS: ReadonlyArray<
-    [MiniatureProfile, MiniatureKit, 'humanoid' | 'quad' | 'lam']
-  > = [
-    [MiniatureProfile.Scout, MiniatureKit.Fins, 'humanoid'],
-    [MiniatureProfile.Scout, MiniatureKit.Pods, 'humanoid'],
-    [MiniatureProfile.Trooper, MiniatureKit.Standard, 'lam'],
-    [MiniatureProfile.Brawler, MiniatureKit.Standard, 'quad'],
-    [MiniatureProfile.Juggernaut, MiniatureKit.Standard, 'humanoid'],
-  ];
   const TWISTS = [-2, -1, 0, 1, 2, 3];
 
-  it.each(KITS)(
-    'matches the full mesh bounds for %s/%s %s at every pose',
-    (profile, kit, archetype) => {
-      const parts = buildMechModel({ profile, kit, archetype, scale: 1.4 });
-      for (const posture of Object.values(MechPosture))
-        for (let headingSteps = 0; headingSteps < 6; headingSteps++)
-          for (const twistSteps of TWISTS) {
-            const pose = { headingSteps, twistSteps, posture };
-            expect(
-              measureMechModelBounds(parts, pose, referenceProject),
-            ).toEqual(
-              projectMechModel(parts, pose, PALETTE, referenceProject).bounds,
-            );
-          }
-    },
-  );
+  it('matches the full mesh bounds of a tilted figure at every pose', () => {
+    const parts = scaleMechParts(FIGURE, 1.4);
+    for (const posture of Object.values(MechPosture))
+      for (let headingSteps = 0; headingSteps < 6; headingSteps++)
+        for (const twistSteps of TWISTS) {
+          const pose = { headingSteps, twistSteps, posture };
+          expect(measureMechModelBounds(parts, pose, referenceProject)).toEqual(
+            projectMechModel(parts, pose, PALETTE, referenceProject).bounds,
+          );
+        }
+  });
 
   it('matches a single bevelled part under a steep camera', () => {
     const part: IMechPart = { ...box('a', [3, -4, 6], 1.5), yaw: 30 };

@@ -26,12 +26,6 @@
  * now name it explicitly, matching design D7 rule 1 — rather than living
  * only in this comment.
  *
- * `fastForwardLiveParity.test.ts`'s own "the live-equivalent does not reuse
- * the code under test" check greps THIS FILE's source for an import of
- * either banned module and asserts zero matches — the grep target is this
- * module specifically (not the test file, which legitimately imports the
- * fast-forward driver for the OTHER side of the comparison).
- *
  * This is a deliberate, line-for-line-independent duplication of the
  * per-battle sequence `fastForwardCombatRunner.ts`'s `runFastForwardBattle`
  * implements — see that module for the production chain being mirrored
@@ -157,9 +151,8 @@ function ensureRealPilotIdsLiveEquivalent(
 
 /**
  * Fight one bridged scenario end-to-end via the production primitives,
- * independently of `fastForwardCombatRunner.ts`. Returns `null` (never
- * throws) for a Draft-status bridged encounter with no resolvable player
- * force — the same judgment call `runFastForwardBattle` makes.
+ * independently of `fastForwardCombatRunner.ts`. A Draft-status encounter
+ * with no player force skips the fight without appending to `sink`.
  */
 export async function fightBridgedScenarioLiveEquivalent(
   handoff: LiveEquivalentHandoff,

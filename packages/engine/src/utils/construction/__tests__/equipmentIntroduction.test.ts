@@ -89,41 +89,22 @@ describe('tech-base classification and BOTH / mixed-tech rules (TestEntity.java:
     );
 
     // Counterexample #10: clbaheavyflamer-registry has techBase 'BOTH' and intro 3065.
-    expect(
-      equipmentIntroductionErrors({
-        equipment: ['clbaheavyflamer-registry'],
-        years: [2500],
-        clan: true,
-        mixed: false,
-      }),
-    ).toEqual(['Heavy Flamer [BA] has intro date of 3065']);
-
-    expect(
-      equipmentIntroductionErrors({
-        equipment: ['clbaheavyflamer-registry'],
-        years: [2500],
-        clan: false,
-        mixed: false,
-      }),
-    ).toEqual(['Heavy Flamer [BA] has intro date of 3065']);
-
-    expect(
-      equipmentIntroductionErrors({
-        equipment: ['clbaheavyflamer-registry'],
-        years: [3060],
-        clan: true,
-        mixed: false,
-      }),
-    ).toEqual([]);
-
-    expect(
-      equipmentIntroductionErrors({
-        equipment: ['clbaheavyflamer-registry'],
-        years: [3059],
-        clan: true,
-        mixed: false,
-      }),
-    ).toEqual(['Heavy Flamer [BA] has intro date of 3065']);
+    const refusal = ['Heavy Flamer [BA] has intro date of 3065'];
+    for (const [year, clan, expected] of [
+      [2500, true, refusal],
+      [2500, false, refusal],
+      [3060, true, []],
+      [3059, true, refusal],
+    ] as const) {
+      expect(
+        equipmentIntroductionErrors({
+          equipment: ['clbaheavyflamer-registry'],
+          years: [year],
+          clan,
+          mixed: false,
+        }),
+      ).toEqual(expected);
+    }
   });
 
   it('skips opposite-side items on single-tech units but checks them on actual mixed-tech units', () => {

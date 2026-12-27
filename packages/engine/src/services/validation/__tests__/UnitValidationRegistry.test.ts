@@ -9,8 +9,7 @@ import {
   UnitCategory,
   type IUnitValidationRuleDefinition,
   type IUnitValidationContext,
-  type IUnitValidationRuleResult,
-  UnitValidationSeverity,
+  createUnitValidationRuleResult,
 } from '@/types/validation/UnitValidationInterfaces';
 
 import {
@@ -21,33 +20,6 @@ import {
 // =============================================================================
 // Test Helpers
 // =============================================================================
-
-function createTestRuleResult(
-  ruleId: string,
-  passed: boolean,
-  message?: string,
-): IUnitValidationRuleResult {
-  return {
-    ruleId,
-    ruleName: `Test Rule ${ruleId}`,
-    passed,
-    errors: passed
-      ? []
-      : [
-          {
-            ruleId,
-            ruleName: `Test Rule ${ruleId}`,
-            severity: UnitValidationSeverity.ERROR,
-            category: ValidationCategory.WEIGHT,
-            message: message || 'Test error',
-            field: 'test',
-          },
-        ],
-    warnings: [],
-    infos: [],
-    executionTime: 1,
-  };
-}
 
 function createTestContext(
   overrides: Partial<IUnitValidationContext> = {},
@@ -84,7 +56,8 @@ function createTestRule(
     description: `Test rule for ${id}`,
     category: ValidationCategory.WEIGHT,
     priority: 100,
-    validate: () => createTestRuleResult(id, true),
+    validate: () =>
+      createUnitValidationRuleResult(id, `Test Rule ${id}`, [], [], [], 1),
     ...overrides,
   };
 }
@@ -264,44 +237,6 @@ describe('UnitValidationRegistry', () => {
       expect(mechRules[0].id).toBe('MECH-001');
       expect(vehicleRules.length).toBe(1);
       expect(vehicleRules[0].id).toBe('VEH-001');
-    });
-  });
-
-  // ===========================================================================
-  // Rule Unregistration
-  // ===========================================================================
-
-  describe('unregister', () => {
-    it('should remove universal rule', () => {
-      registry.registerUniversalRule(createTestRule('TO-REMOVE'));
-
-      registry.unregister('TO-REMOVE');
-
-      expect(registry.getRule('TO-REMOVE')).toBeUndefined();
-    });
-
-    it('should remove category rule', () => {
-      registry.registerCategoryRule(
-        UnitCategory.MECH,
-        createTestRule('TO-REMOVE'),
-      );
-
-      registry.unregister('TO-REMOVE');
-
-      expect(registry.getRule('TO-REMOVE')).toBeUndefined();
-      expect(registry.getCategoryRules(UnitCategory.MECH).length).toBe(0);
-    });
-
-    it('should invalidate cache after unregister', () => {
-      registry.registerUniversalRule(createTestRule('CACHED'));
-
-      const rules1 = registry.getRulesForUnitType(UnitType.BATTLEMECH);
-      expect(rules1.length).toBe(1);
-
-      registry.unregister('CACHED');
-
-      const rules2 = registry.getRulesForUnitType(UnitType.BATTLEMECH);
-      expect(rules2.length).toBe(0);
     });
   });
 

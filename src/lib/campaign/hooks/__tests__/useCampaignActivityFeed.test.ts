@@ -206,21 +206,26 @@ describe('useCampaignActivityFeed', () => {
     expect(result.current.source).not.toBe('local');
   });
 
+  async function renderLoadedFeed() {
+    loadCoopPair();
+    fetchMock.mockImplementationOnce(() =>
+      jsonResponse(200, {
+        kind: 'activity',
+        viewerSeat: 'gm',
+        entries: [SERVER_ENTRY],
+      }),
+    );
+    const { result } = renderHook(() => useCampaignActivityFeed(CAMPAIGN_ID));
+    await waitFor(() =>
+      expect(result.current).toMatchObject({ status: 'ready' }),
+    );
+    return result;
+  }
+
   it.each(['network', 'http', 'malformed'] as const)(
     'keeps loaded entries after a %s refresh failure and replaces them on recovery',
     async (failure) => {
-      loadCoopPair();
-      fetchMock.mockImplementationOnce(() =>
-        jsonResponse(200, {
-          kind: 'activity',
-          viewerSeat: 'gm',
-          entries: [SERVER_ENTRY],
-        }),
-      );
-      const { result } = renderHook(() => useCampaignActivityFeed(CAMPAIGN_ID));
-      await waitFor(() =>
-        expect(result.current).toMatchObject({ status: 'ready' }),
-      );
+      const result = await renderLoadedFeed();
       fetchMock.mockImplementationOnce(() =>
         failure === 'network'
           ? Promise.reject(new Error('Offline'))
@@ -260,18 +265,7 @@ describe('useCampaignActivityFeed', () => {
   );
 
   it('drops previously loaded entries when a refresh is forbidden', async () => {
-    loadCoopPair();
-    fetchMock.mockImplementationOnce(() =>
-      jsonResponse(200, {
-        kind: 'activity',
-        viewerSeat: 'gm',
-        entries: [SERVER_ENTRY],
-      }),
-    );
-    const { result } = renderHook(() => useCampaignActivityFeed(CAMPAIGN_ID));
-    await waitFor(() =>
-      expect(result.current).toMatchObject({ status: 'ready' }),
-    );
+    const result = await renderLoadedFeed();
     fetchMock.mockImplementationOnce(() =>
       jsonResponse(403, { error: 'Seat revoked' }),
     );

@@ -10,8 +10,6 @@
  * other graph's DurableMatchStore class.
  */
 
-import type Database from 'better-sqlite3';
-
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -71,10 +69,9 @@ function matchMeta(): IMatchMeta {
 }
 
 /** One inbox receipt on the campaign journal. */
-function seedInboxOutcome(
-  journal: Database.Database = getSQLiteService().getDatabase(),
-): void {
-  journal
+function seedInboxOutcome(): void {
+  getSQLiteService()
+    .getDatabase()
     .prepare(
       `INSERT INTO campaign_combat_outcome_inbox
          (outcome_id, outcome_version, campaign_id, command_id, command_digest,
@@ -83,12 +80,6 @@ function seedInboxOutcome(
        VALUES (?, 1, ?, 'command-cross-graph', ?, 1, 1, 1, 1, ?)`,
     )
     .run(OUTCOME_ID, CAMPAIGN_ID, 'c'.repeat(64), AT);
-}
-
-/** One inbox receipt on the journal and one open correction saga on the match store. */
-async function seedPendingCorrection(store: DurableMatchStore): Promise<void> {
-  seedInboxOutcome();
-  await seedCorrectionSaga(store);
 }
 
 /** One open correction saga on the match store, in the table as it was saved. */
@@ -148,7 +139,8 @@ describe('durable progression readers across module graphs', () => {
       path: path.join(dir, 'matches.db'),
     });
     _setDefaultMatchStoreForTests(store);
-    await seedPendingCorrection(store);
+    seedInboxOutcome();
+    await seedCorrectionSaga(store);
 
     const saga =
       createDurableCampaignProgressionReaders().readSagaForCampaign(

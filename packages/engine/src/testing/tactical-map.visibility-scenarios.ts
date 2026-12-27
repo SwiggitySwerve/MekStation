@@ -16,10 +16,13 @@ import { canPlayerSeeUnit } from '@/utils/gameplay/visibility';
 import { entryAt } from '@/utils/indexed';
 
 import { fogViewOf } from './fogViewOf';
+import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
   requireCombatProjection,
+  tacticalMapAttackCommitInput,
   tacticalMapCombatGrid,
   tacticalMapCombatSession,
+  tacticalMapOutOfRangeAttacker as tacticalMapMixedVisibilityAttacker,
   tacticalMapSelectedWeapons,
   tacticalMapWeaponsByUnit,
 } from './tactical-map.combat-scenarios';
@@ -128,13 +131,6 @@ export const tacticalMapMixedVisibilityCombatState: IGameState =
   });
 
 const tacticalMapMixedVisibilityGrid = tacticalMapCombatGrid();
-const tacticalMapMixedVisibilityAttacker = tacticalMapTokens.find(
-  (token) => token.unitId === 'attacker',
-);
-
-if (!tacticalMapMixedVisibilityAttacker) {
-  throw new Error('Missing tactical-map attacker token');
-}
 
 export const tacticalMapMixedVisibilityCombatProjection =
   requireCombatProjection(
@@ -158,17 +154,13 @@ export const tacticalMapMixedVisibilityCombatProjection =
   );
 
 export function tacticalMapMixedVisibilityCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapMixedVisibilityTokens,
-      combatState: tacticalMapMixedVisibilityCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapMixedVisibilityTokens,
+    combatState: tacticalMapMixedVisibilityCombatState,
     targetId: tacticalMapMixedVisibilityTargetId,
     weaponIds: tacticalMapMixedVisibilitySelectedWeaponIds,
     grid: tacticalMapMixedVisibilityGrid,
-  };
+  });
 }
 
 function fogLosUnitState({
@@ -333,24 +325,15 @@ if (!tacticalMapFogLosAttacker) {
   throw new Error('Missing tactical-map fog LOS attacker token');
 }
 
-export const tacticalMapFogLosCombatProjection = requireCombatProjection(
-  deriveCombatRangeHexes({
-    attacker: tacticalMapFogLosAttacker,
-    targetUnitId: tacticalMapFogLosTargetId,
-    hexes: Array.from(
-      tacticalMapFogLosBlockedGrid.hexes.values(),
-      (hex) => hex.coord,
-    ),
-    grid: tacticalMapFogLosBlockedGrid,
-    tokens: tacticalMapFogLosTokens,
-    weapons: tacticalMapSelectedWeapons(tacticalMapFogLosSelectedWeaponIds),
-    combatState: tacticalMapFogLosCombatState,
-  }).find(
-    (projection) =>
-      projection.hex.q === tacticalMapFogLosTargetHex.q &&
-      projection.hex.r === tacticalMapFogLosTargetHex.r,
-  ),
-);
+export const tacticalMapFogLosCombatProjection = tacticalMapCombatProjection({
+  attacker: tacticalMapFogLosAttacker,
+  targetUnitId: tacticalMapFogLosTargetId,
+  targetHex: tacticalMapFogLosTargetHex,
+  grid: tacticalMapFogLosBlockedGrid,
+  tokens: tacticalMapFogLosTokens,
+  weapons: tacticalMapSelectedWeapons(tacticalMapFogLosSelectedWeaponIds),
+  combatState: tacticalMapFogLosCombatState,
+});
 
 export function tacticalMapFogLosCommitInput(): IApplyAttackInput {
   const session = tacticalMapCombatSession({

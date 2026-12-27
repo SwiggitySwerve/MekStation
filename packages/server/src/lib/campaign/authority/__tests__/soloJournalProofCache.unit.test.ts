@@ -122,11 +122,6 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
         'p',
       ),
       hashSoloJournalRowTuple(
-        { ...base, streamRevision: 1 },
-        EMPTY_SQLITE_EVENT_RELATIONS,
-        'p',
-      ),
-      hashSoloJournalRowTuple(
         { ...base, streamRevision: '1' },
         EMPTY_SQLITE_EVENT_RELATIONS,
         'p',
@@ -138,11 +133,6 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
       ),
       hashSoloJournalRowTuple(
         { ...base, streamRevision: Buffer.from('1', 'utf8') },
-        EMPTY_SQLITE_EVENT_RELATIONS,
-        'p',
-      ),
-      hashSoloJournalRowTuple(
-        { ...base, commandIndex: 0 },
         EMPTY_SQLITE_EVENT_RELATIONS,
         'p',
       ),
@@ -162,22 +152,7 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
         'p',
       ),
     ];
-    // Note: { ...base, streamRevision: 1 }, { ...base, commandIndex: 0 }, and { ...base, previousStreamEventDigest: null } equal base!
-    expect(
-      new Set([
-        hashes[0], // null
-        hashes[1], // undefined
-        hashes[2], // ''
-        hashes[3], // 'null'
-        hashes[4], // Buffer('')
-        hashes[6], // '1'
-        hashes[7], // 1n
-        hashes[8], // Buffer('1')
-        hashes[10], // -0
-        hashes[11], // false
-        hashes[12], // true
-      ]).size,
-    ).toBe(11);
+    expect(new Set(hashes).size).toBe(11);
 
     // Boundary shifts across columns and relation tuples
     expect(
@@ -321,7 +296,6 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
         const after = cache.stats();
         return {
           hits: after.hits - before.hits,
-          misses: after.misses - before.misses,
           size: after.size,
         };
       };
@@ -338,30 +312,30 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
 
   it('retains frequently used proofs across one-off scan pollution and allows turnover after a workload switch', () => {
     const cache = new BoundedProofCache<number>(SOLO_PROOF_CACHE_MAX_ENTRIES);
-    const scanPrefix = (prefix: string, count: number) => {
-      const before = cache.stats();
+    const scanPrefix = (
+      target: BoundedProofCache<number>,
+      prefix: string,
+      count: number,
+    ) => {
+      const before = target.stats();
       for (let i = 1; i <= count; i += 1) {
         const key = `${prefix}-${i}`;
-        if (cache.get(key) === undefined) {
-          cache.set(key, i);
+        if (target.get(key) === undefined) {
+          target.set(key, i);
         }
       }
-      const after = cache.stats();
-      return {
-        hits: after.hits - before.hits,
-        misses: after.misses - before.misses,
-      };
+      return target.stats().hits - before.hits;
     };
 
     // Warm hot working set A (200 entries, 3 passes)
-    for (let p = 0; p < 3; p += 1) scanPrefix('hotA', 200);
+    for (let p = 0; p < 3; p += 1) scanPrefix(cache, 'hotA', 200);
 
     // One-off scan pollution B (520 entries > 512 capacity)
-    scanPrefix('scanB', 520);
+    scanPrefix(cache, 'scanB', 520);
 
     // Hot set A must largely survive the one-off scan
-    const afterPollution = scanPrefix('hotA', 200);
-    expect(afterPollution.hits / 200).toBeGreaterThanOrEqual(0.9);
+    const hitsAfterPollution = scanPrefix(cache, 'hotA', 200);
+    expect(hitsAfterPollution / 200).toBeGreaterThanOrEqual(0.9);
     expect(cache.stats().size).toBeLessThanOrEqual(
       SOLO_PROOF_CACHE_MAX_ENTRIES,
     );
@@ -370,22 +344,11 @@ describe('soloJournalProofCache framing and bounded per-db LRU', () => {
     const switchCache = new BoundedProofCache<number>(
       SOLO_PROOF_CACHE_MAX_ENTRIES,
     );
-    const scanOn = (prefix: string, count: number) => {
-      const before = switchCache.stats();
-      for (let i = 1; i <= count; i += 1) {
-        const key = `${prefix}-${i}`;
-        if (switchCache.get(key) === undefined) {
-          switchCache.set(key, i);
-        }
-      }
-      const after = switchCache.stats();
-      return after.hits - before.hits;
-    };
-    for (let p = 0; p < 15; p += 1) scanOn('oldA', 300);
+    for (let p = 0; p < 15; p += 1) scanPrefix(switchCache, 'oldA', 300);
 
     let peakHitRate = 0;
     for (let p = 1; p <= 20; p += 1) {
-      const hits = scanOn('newC', 300);
+      const hits = scanPrefix(switchCache, 'newC', 300);
       peakHitRate = Math.max(peakHitRate, hits / 300);
     }
     expect(peakHitRate).toBeGreaterThanOrEqual(0.95);

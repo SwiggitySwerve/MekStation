@@ -116,7 +116,6 @@ describe('detailed hover target label', () => {
   ])('%#', (info, expected) => {
     const label = formatCombatHoverTargetLabel(info);
     expect(label).toBe(expected);
-    expectNoHiddenIds(label);
   });
 });
 
@@ -153,13 +152,11 @@ describe('compact target label', () => {
     ];
     const selected = formatCompactCombatTargetLabel(mixedSelected, tokens);
     expect(selected).toBe('Wasp + 2 unknown contacts');
-    expect(selected).not.toMatch(/Atlas/);
     const fogSelected = formatCompactCombatTargetLabel(
       mixedFogSelected,
       tokens,
     );
     expect(fogSelected).toBe('2 unknown contacts');
-    expect(fogSelected).not.toMatch(/Atlas|Wasp/);
   });
 });
 

@@ -160,6 +160,19 @@ async function expectedFor(
   );
 }
 
+/** The game master joins as a member; anyone else with the room code. */
+function joinAs(
+  session: CampaignSyncSession,
+  roomCode: string,
+  participantId: string,
+  sink: ICampaignEvent[],
+) {
+  const hear = (event: ICampaignEvent) => sink.push(event);
+  return participantId === GM_ID
+    ? session.joinMember(hear, participantId)
+    : session.joinGuest(roomCode, hear, participantId);
+}
+
 describe.each(VIEWERS)(
   'campaign surface parity - $label',
   ({ id: participantId }) => {
@@ -219,14 +232,7 @@ describe.each(VIEWERS)(
       await host._commitEventsForTests(script());
 
       const seen: ICampaignEvent[] = [];
-      const join =
-        participantId === GM_ID
-          ? await session.joinMember((event) => seen.push(event), participantId)
-          : await session.joinGuest(
-              roomCode,
-              (event) => seen.push(event),
-              participantId,
-            );
+      const join = await joinAs(session, roomCode, participantId, seen);
       expect(join.ok).toBe(true);
 
       // The snapshot surface has NO events - it is one folded frame - so
@@ -243,19 +249,11 @@ describe.each(VIEWERS)(
       const { host, session, roomCode, store } = await openWorld();
       await host._commitEventsForTests(script());
       const warm: ICampaignEvent[] = [];
-      if (participantId === GM_ID) {
-        await session.joinMember((event) => warm.push(event), participantId);
-      } else {
-        await session.joinGuest(
-          roomCode,
-          (event) => warm.push(event),
-          participantId,
-        );
-      }
+      await joinAs(session, roomCode, participantId, warm);
 
       // The process restarts: the log survives, the host is rebuilt from
       // the persisted authoritative state exactly as CampaignHostRegistry
-      // does (CampaignHostRegistry.ts:279-296).
+      // does in `register`.
       const rebuiltHost = new CampaignMatchHost({
         campaignId: CAMPAIGN_ID,
         hostPlayerId: GM_ID,
@@ -266,14 +264,7 @@ describe.each(VIEWERS)(
       const rebuiltCode = await rebuilt.open(roomCode);
 
       const cold: ICampaignEvent[] = [];
-      const rejoin =
-        participantId === GM_ID
-          ? await rebuilt.joinMember((event) => cold.push(event), participantId)
-          : await rebuilt.joinGuest(
-              rebuiltCode,
-              (event) => cold.push(event),
-              participantId,
-            );
+      const rejoin = await joinAs(rebuilt, rebuiltCode, participantId, cold);
       expect(rejoin.ok).toBe(true);
       expect(campaignViewerStateDigest(baselineState(cold))).toBe(
         campaignViewerStateDigest(baselineState(warm)),

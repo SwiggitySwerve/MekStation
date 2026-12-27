@@ -3,7 +3,6 @@
  * A committed `GameEnded` for the linked match completes the encounter; host
  * teardown without one never does.
  */
-import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -77,6 +76,7 @@ import {
 import { ServerMatchHost } from '../ServerMatchHost';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 const AT = '2026-12-14T00:00:00.000Z';
 let dir: string;
@@ -157,6 +157,18 @@ afterEach(async () => {
     throw new Error('Unexpected cleanup path');
   await rm(dir, { recursive: true, force: true });
 });
+
+function unit(id: string, side: GameSide): IGameUnit {
+  return {
+    id,
+    name: id,
+    side,
+    unitRef: id,
+    pilotRef: `${id}-pilot`,
+    gunnery: 4,
+    piloting: 5,
+  } as IGameUnit;
+}
 
 describe('markMatchCompleted completes the hosted encounter', () => {
   it('completes the linked encounter on a committed terminal', async () => {
@@ -268,18 +280,6 @@ describe('markMatchCompleted completes the hosted encounter', () => {
 });
 
 describe('real host paths', () => {
-  function unit(id: string, side: GameSide): IGameUnit {
-    return {
-      id,
-      name: id,
-      side,
-      unitRef: id,
-      pilotRef: `${id}-pilot`,
-      gunnery: 4,
-      piloting: 5,
-    } as IGameUnit;
-  }
-
   async function host(store: IMatchStore, matchId: string) {
     await store.createMatch(meta(matchId));
     const created = ServerMatchHost.create(matchId, store, {
@@ -295,8 +295,7 @@ describe('real host paths', () => {
       ],
       diceSeed: 42,
     });
-    await Promise.resolve();
-    await Promise.resolve();
+    await created.whenOpeningSaved();
     return created;
   }
 
@@ -432,7 +431,6 @@ describe('real host paths', () => {
           gameSessionId: 'coop-boot-ended',
         });
       } finally {
-        jest.useRealTimers();
         _setCombatJournalAuthorityModeForTests(null);
         resetUnitRepository();
         store.close();
@@ -455,18 +453,6 @@ describe('boot repair of a hosted link whose completion failed', () => {
       capabilityDb: () => getSQLiteService().getDatabase(),
     });
 
-  function unit(id: string, side: GameSide): IGameUnit {
-    return {
-      id,
-      name: id,
-      side,
-      unitRef: id,
-      pilotRef: `${id}-pilot`,
-      gunnery: 4,
-      piloting: 5,
-    } as IGameUnit;
-  }
-
   /** The host's own opening events, then a real concede `GameEnded`. */
   async function hostedLog(matchId: string) {
     const scratch = new InMemoryMatchStore({ quiet: true });
@@ -486,11 +472,7 @@ describe('boot repair of a hosted link whose completion failed', () => {
       ],
       diceSeed: 42,
     });
-    const deadline = Date.now() + 2000;
-    while ((await scratch.getEvents(matchId)).length < 2) {
-      if (Date.now() > deadline) throw new Error('opening did not persist');
-      await Promise.resolve();
-    }
+    await created.whenOpeningSaved();
     // JSON round trip: the journal canonicalizer refuses `undefined` members.
     const opening = JSON.parse(
       JSON.stringify(await scratch.getEvents(matchId)),
@@ -672,18 +654,7 @@ describe('boot repair of a hosted link whose completion failed', () => {
     _setCombatJournalAuthorityModeForTests('enabled');
     const matchId = 'coop-boot-rewound';
     const realFetch = global.fetch;
-    global.fetch = (async (input) => {
-      const url = new URL(String(input), 'http://localhost');
-      const body = readFileSync(
-        path.join(process.cwd(), 'public', decodeURIComponent(url.pathname)),
-        'utf8',
-      );
-      return {
-        ok: true,
-        status: 200,
-        json: async () => JSON.parse(body) as unknown,
-      } as Response;
-    }) as typeof fetch;
+    global.fetch = strictCatalogFetch();
     try {
       const rewound: IMatchMeta = {
         ...meta(matchId),

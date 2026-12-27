@@ -1,7 +1,5 @@
 /**
  * Tests for the anatomical section hierarchy and omission resolver.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

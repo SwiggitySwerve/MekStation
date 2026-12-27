@@ -31,13 +31,10 @@ import {
 
 import {
   catalogBattle,
-  catalogUnitFiles,
-  readCatalogUnit,
   type CatalogUnitFile,
   type ICatalogBattle,
 } from './catalogBattle';
-
-const files = catalogUnitFiles('battlemechs');
+import { unit as mmlUnit } from './catalogSupport.test-helpers';
 
 /** Two hexes of heavy woods in front of the launcher; the friend, a column to
  * the side, sees past them. */
@@ -46,31 +43,19 @@ const WOODS = [
   { q: -2, r: 2 },
 ];
 
-function mmlUnit(name: string): CatalogUnitFile {
-  const file = files.find((path) => path.endsWith(`/${name}`));
-  if (!file) throw new Error(`No unit file ${name}`);
-  return readCatalogUnit(file);
-}
-
-const withoutShortRange = (unit: CatalogUnitFile): CatalogUnitFile => ({
-  ...unit,
-  criticalSlots: Object.fromEntries(
-    Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
-      location,
-      slots.map((slot) => (slot && /MML-\d SRM/.test(slot) ? null : slot)),
-    ]),
-  ),
-});
-
-const withoutLongRange = (unit: CatalogUnitFile): CatalogUnitFile => ({
-  ...unit,
-  criticalSlots: Object.fromEntries(
-    Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
-      location,
-      slots.map((slot) => (slot && /MML-\d LRM/.test(slot) ? null : slot)),
-    ]),
-  ),
-});
+const without =
+  (ammo: RegExp) =>
+  (unit: CatalogUnitFile): CatalogUnitFile => ({
+    ...unit,
+    criticalSlots: Object.fromEntries(
+      Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
+        location,
+        slots.map((slot) => (slot && ammo.test(slot) ? null : slot)),
+      ]),
+    ),
+  });
+const withoutShortRange = without(/MML-\d SRM/);
+const withoutLongRange = without(/MML-\d LRM/);
 
 function outOfIndirectRounds(unit: CatalogUnitFile) {
   const battle = catalogBattle(unit, 8);
@@ -236,12 +221,16 @@ describe.each([
     });
   });
 
-  it('does the same in the simulator', () => {
+  /**
+   * The simulator with a computer that names the long-range missiles. A lobbed
+   * shot goes over blocked ground to a target a friend spots.
+   */
+  function simulatorFires(indirect: boolean) {
     const battle = catalogBattle(unit, 8);
     const { ammoState } =
       battle.session.getSession().currentState.units.attacker;
     const launcher = launcherOf(battle);
-    class Lobbing extends ScriptedAttackAI {
+    class Naming extends ScriptedAttackAI {
       override playAttackPhase(attacker: IAIUnitState) {
         const attack = super.playAttackPhase(attacker);
         return (
@@ -249,8 +238,7 @@ describe.each([
             ...attack,
             payload: {
               ...attack.payload,
-              indirectWeaponIds: [launcher.id],
-              // The computer names the missiles too.
+              ...(indirect && { indirectWeaponIds: [launcher.id] }),
               weaponModes: { [launcher.id]: 'LRM' },
             },
           }
@@ -259,49 +247,23 @@ describe.each([
     }
     const events = runPhase({
       ...buildScenario({
-        includeSpotter: true,
+        includeSpotter: indirect,
         attackerWeapon: launcher,
         attackerOverrides: { gunnery: 0, ammoState: { ...ammoState } },
       }),
-      grid: makeBlockedGrid(),
-      botPlayer: new Lobbing(launcher.id),
+      grid: indirect ? makeBlockedGrid() : makeClearGrid(),
+      botPlayer: new Naming(launcher.id),
       random: new SequenceRandom([6, 6, 6, 6]),
     });
+    return outcome(events, battle);
+  }
 
-    expect(outcome(events, battle)).toEqual(longRange);
+  it('does the same in the simulator', () => {
+    expect(simulatorFires(true)).toEqual(longRange);
   });
 
   it('fires the load the computer player chose in the simulator', () => {
-    const battle = catalogBattle(unit, 8);
-    const { ammoState } =
-      battle.session.getSession().currentState.units.attacker;
-    const launcher = launcherOf(battle);
-    class Choosing extends ScriptedAttackAI {
-      override playAttackPhase(attacker: IAIUnitState) {
-        const attack = super.playAttackPhase(attacker);
-        return (
-          attack && {
-            ...attack,
-            payload: {
-              ...attack.payload,
-              weaponModes: { [launcher.id]: 'LRM' },
-            },
-          }
-        );
-      }
-    }
-    const events = runPhase({
-      ...buildScenario({
-        includeSpotter: false,
-        attackerWeapon: launcher,
-        attackerOverrides: { gunnery: 0, ammoState: { ...ammoState } },
-      }),
-      grid: makeClearGrid(),
-      botPlayer: new Choosing(launcher.id),
-      random: new SequenceRandom([6, 6, 6, 6]),
-    });
-
-    expect(outcome(events, battle)).toEqual(longRange);
+    expect(simulatorFires(false)).toEqual(longRange);
   });
 
   it('turns to long-range missiles in the simulator too', () => {

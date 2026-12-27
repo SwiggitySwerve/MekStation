@@ -36,7 +36,7 @@ import {
 } from '../../campaign/__tests__/campaignArchiveFixture';
 import { verifySqliteCopyRun } from '../../sqlite';
 import { rehearseCutover } from '../rehearseCutover';
-import { makeCopies } from './rehearsalFixture';
+import { makeCopies, ordinarySnapshot } from './rehearsalFixture';
 
 let sample: Awaited<ReturnType<typeof makeCopies>>;
 beforeEach(async () => {
@@ -146,8 +146,9 @@ it('accounts for authorized journal changes and keeps changed and unknown campai
   const copies = { ...input, browser: null, files: null };
   await expect(
     rehearseCutover(copies, {
-      afterCampaign: () => {
-        throw new Error('interrupted');
+      verifiedEvidence: (identity) => {
+        if (identity.campaignId === 'unknown') throw new Error('interrupted');
+        return undefined;
       },
     }),
   ).rejects.toThrow('interrupted');
@@ -299,24 +300,8 @@ it('blocks a replay that survives a faithful byte copy but names another battle'
   );
 });
 
-function ordinarySnapshot() {
-  const db = openArchive(sample.input.campaign);
-  const saved = db
-    .transaction(() =>
-      saveOrdinaryCampaign(
-        buildSoloEnrollment('ordinary', twoUnitCompany()),
-        0,
-      ),
-    )
-    .immediate();
-  if (saved.kind !== 'ok')
-    throw new Error('Could not create an ordinary campaign');
-  expect(saved.record.body.houseRules?.revision).toBe(1);
-  return { db, rules: saved.record.body.houseRules };
-}
-
 it('reports each optional missing battle reference for review without exposing the campaign body', async () => {
-  const { db } = ordinarySnapshot();
+  const { db } = ordinarySnapshot(sample.input.campaign);
   db.prepare(
     "UPDATE campaigns SET payload=json_set(payload,'$.body.processedBattleIds',json_array(?,?)) WHERE id=?",
   ).run('pruned-game', 'archived-game', 'ordinary');
@@ -346,7 +331,7 @@ it('reports each optional missing battle reference for review without exposing t
 });
 
 it('recognizes an ordinary host-created snapshot from its private creation receipt on both copies', async () => {
-  const { rules } = ordinarySnapshot();
+  const { rules } = ordinarySnapshot(sample.input.campaign);
   closeArchive();
   const { paths, report } = await rehearseCutover({
     ...sample.input,
@@ -466,7 +451,7 @@ it.each(['snapshot', 'journal'] as const)(
 );
 
 it('keeps a selection without its ordinary creation receipt unclaimed', async () => {
-  const { db } = ordinarySnapshot();
+  const { db } = ordinarySnapshot(sample.input.campaign);
   db.exec("DELETE FROM solo_rule_receipts WHERE campaign_id='ordinary'");
   closeArchive();
   const { report } = await rehearseCutover({
@@ -487,7 +472,7 @@ it.each([
   "UPDATE solo_rule_receipts SET receipt=json_set(receipt,'$.head.version',7)",
   "UPDATE campaigns SET payload=json_set(payload,'$.body.houseRules.overrides.rangedPenaltyPerWound',0)",
 ])('refuses inconsistent ordinary creation evidence (%s)', async (sql) => {
-  const { db } = ordinarySnapshot();
+  const { db } = ordinarySnapshot(sample.input.campaign);
   db.exec(sql);
   closeArchive();
   await expect(

@@ -7,11 +7,12 @@
  * records the real popup document instead of opening an OS dialog.
  */
 
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // Historical loss lists are the independent placement expectations for a fresh save.
 import saveLosses from './fixtures/mech-crew-save-losses.json';
 import { storedEquipment } from './helpers/customizerStock';
+import { libraryRow } from './helpers/libraryRow';
 import {
   expectPrintWindowClosesAfterPrint,
   installPrintHarness,
@@ -88,23 +89,6 @@ const cases: readonly ICase[] = [
     ],
   },
 ];
-
-function libraryRow(
-  page: Page,
-  dialog: Locator,
-  unit: { chassis: string; model: string },
-) {
-  const cell = (n: number, text: string) =>
-    page.locator(`td:nth-child(${n})`, {
-      hasText: new RegExp(
-        `^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`,
-      ),
-    });
-  return dialog
-    .getByRole('row')
-    .filter({ has: cell(1, unit.chassis) })
-    .filter({ has: cell(2, unit.model) });
-}
 
 async function openFromLibrary(
   page: Page,

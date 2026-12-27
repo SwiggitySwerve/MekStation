@@ -6,21 +6,15 @@ import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '@/lib/campaign/persistence/serializeCampaign';
-import { applyPreset } from '@/lib/campaign/presetService';
-import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
-import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
-import { CampaignPreset } from '@/types/campaign/CampaignPreset';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';
 
 import { RentBaysButton } from '../RentBaysButton';
+import { createRentingCampaign } from './rentingCampaign.test-support';
 
 const units = [
   { unitId: 'atlas', unitName: 'Atlas AS7-D' },
@@ -29,20 +23,7 @@ const units = [
 const state = () => campaignStore().getState();
 
 function open(options: object): void {
-  window.localStorage.clear();
-  resetCampaignStore();
-  useCampaignRosterStore.getState().reset();
-  useCampaignPersistenceStore.getState().reset();
-  registerBuiltinProcessors(campaignDayStores);
-  state().createCampaign('Gray Dawn', 'mercenary', {
-    ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
-    payForSalaries: false,
-    payForMaintenance: false,
-    useRoleBasedSalaries: false,
-    useTurnover: false,
-    useRandomEvents: false,
-    ...options,
-  });
+  createRentingCampaign(options);
   state().switchCampaign({
     ...state().campaign!,
     // A Saturday.

@@ -16,6 +16,7 @@ import { getSupportVehicleMaxTotalArmor } from '@/utils/construction/vehicle/arm
 
 import { SupportVehicleUnitHandler } from '../SupportVehicleUnitHandler';
 import fixtures from './fixtures/support-handler-locations.pinned-sources.json';
+import { loadSupport } from './SupportVehicleUnitHandler.test-helpers';
 
 type Row = (typeof fixtures.rows)[number];
 
@@ -36,15 +37,6 @@ const documentOf = (r: Row): IBlkDocument => {
   const parsed = parser.parse(r.content);
   if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
   return parsed.data.document;
-};
-const load = (document: IBlkDocument) => {
-  const handler = new SupportVehicleUnitHandler();
-  const loaded = handler.parse(document);
-  if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
-  return {
-    unit: loaded.data.unit,
-    validation: handler.validate(loaded.data.unit),
-  };
 };
 const javaArmor = (r: Row) =>
   Object.fromEntries(
@@ -67,7 +59,7 @@ const withArmor = (r: Row, armor: number[]): IBlkDocument => ({
 describe('support vehicle handler matches pinned MegaMek per location', () => {
   describe.each(fixtures.rows)('$path', (r) => {
     it('armor per location equals getOArmor, six sides and Turret included', () => {
-      const { unit } = load(documentOf(r));
+      const { unit } = loadSupport(documentOf(r));
       const got = Object.fromEntries(
         Object.entries(unit.armorByLocation).filter(
           ([name, value]) => name !== 'Body' && value !== 0,
@@ -81,7 +73,7 @@ describe('support vehicle handler matches pinned MegaMek per location', () => {
     });
 
     it('equipment per location equals the pinned mounts', () => {
-      const { unit } = load(documentOf(r));
+      const { unit } = loadSupport(documentOf(r));
       const expected = Object.fromEntries(
         Object.entries(r.javaMountsByLocation).map(([name, n]) => [
           key(name),
@@ -92,7 +84,7 @@ describe('support vehicle handler matches pinned MegaMek per location', () => {
     });
 
     it('armor limit equals TestSupportVehicle.maxArmorFactor and validity follows it', () => {
-      const { unit, validation } = load(documentOf(r));
+      const { unit, validation } = loadSupport(documentOf(r));
       expect(unit.maxArmorPoints).toBe(r.javaSvArmorLimit);
       expect(
         validation.errors.filter((error) => error.startsWith('Total armor')),
@@ -111,7 +103,7 @@ describe('LargeSupportTank six sides (Oppie O-65)', () => {
   const oppie = row('HMRV (Hazardous Materials Recovery Vehicle) Oppie O-65');
 
   it('puts the manipulators, searchlights and sprayers on their own sides, not the Body', () => {
-    const { unit } = load(documentOf(oppie));
+    const { unit } = loadSupport(documentOf(oppie));
     const at = (location: string) =>
       unit.equipment.filter((m) => m.location === location).map((m) => m.name);
     expect(at('Front Right')).toEqual([
@@ -138,7 +130,7 @@ describe('LargeSupportTank six sides (Oppie O-65)', () => {
   });
 
   it('joins every mount to an armor location', () => {
-    const { unit } = load(documentOf(oppie));
+    const { unit } = loadSupport(documentOf(oppie));
     const armorLocations = Object.keys(unit.armorByLocation);
     for (const mount of unit.equipment) {
       expect(armorLocations).toContain(mount.location);
@@ -146,7 +138,7 @@ describe('LargeSupportTank six sides (Oppie O-65)', () => {
   });
 
   it('keeps Turret 2 armor from the eighth value', () => {
-    const { unit } = load(withArmor(oppie, [1, 2, 3, 4, 5, 6, 7, 8]));
+    const { unit } = loadSupport(withArmor(oppie, [1, 2, 3, 4, 5, 6, 7, 8]));
     expect(unit.armorByLocation).toMatchObject({
       Front: 1,
       'Front Right': 2,
@@ -162,7 +154,7 @@ describe('LargeSupportTank six sides (Oppie O-65)', () => {
 
 describe('SupportTank and SupportVTOL turrets', () => {
   it('a SupportTank keeps Turret 2 armor from the sixth value (BLKSupportTankFile.java:119-126)', () => {
-    const { unit } = load(
+    const { unit } = loadSupport(
       withArmor(
         row('Buffel VII Engineering Support Vehicle'),
         [1, 2, 3, 4, 5, 6],
@@ -180,7 +172,7 @@ describe('SupportTank and SupportVTOL turrets', () => {
 
   it('Rear Turret and Front Turret blocks load into Turret and Turret 2, in any letter case', () => {
     const base = documentOf(row('Buffel VII Engineering Support Vehicle'));
-    const { unit } = load({
+    const { unit } = loadSupport({
       ...base,
       equipmentByLocation: {
         ...base.equipmentByLocation,
@@ -197,7 +189,7 @@ describe('SupportTank and SupportVTOL turrets', () => {
 
   it('a SupportVTOL has Rotor armor and chin Turret armor, and Rotor Equipment sits at the Rotor', () => {
     const lexan = documentOf(row('Lexan Surveillance VTOL'));
-    const { unit } = load({
+    const { unit } = loadSupport({
       ...lexan,
       equipmentByLocation: {
         ...lexan.equipmentByLocation,
@@ -222,12 +214,12 @@ describe('support armor arrays MegaMek refuses', () => {
   it('names the extra values and creates no "undefined" location (N1)', () => {
     const buffel = row('Buffel VII Engineering Support Vehicle');
     const armor = [1, 2, 3, 4, 5, 6, 7, 8];
-    const { unit } = load(withArmor(buffel, armor));
-    expect(Object.keys(unit.armorByLocation)).not.toContain('undefined');
-    expect(unit.armor).toEqual(armor);
     const handler = new SupportVehicleUnitHandler();
     const loaded = handler.parse(withArmor(buffel, armor));
     if (!loaded.success) throw new Error('parse failed');
+    const { unit } = loaded.data;
+    expect(Object.keys(unit.armorByLocation)).not.toContain('undefined');
+    expect(unit.armor).toEqual(armor);
     expect(loaded.data.warnings.join('\n')).toMatch(
       /Incorrect armor array length \(8 values\).*7, 8/,
     );

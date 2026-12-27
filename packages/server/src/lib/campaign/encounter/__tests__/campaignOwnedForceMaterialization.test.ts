@@ -14,7 +14,6 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   SerializedCampaign,
@@ -33,6 +32,7 @@ import {
   materializeOwnedPlayerForces,
   ownedPlayerForceUnits,
   type OwnedMissionContext,
+  type IOwnedForceMaterializationPorts,
 } from '@/lib/campaign/encounter/campaignOwnedForceMaterialization';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
@@ -144,8 +144,7 @@ function ports() {
       getUnitRepository().getById(unitRef),
     resolveCustomUnitVersion: (unitRef: string, version: number) =>
       getVersionRepository().getVersion(unitRef, version),
-    readAssignedDesign: (campaignId: string, unit: AssignedDesignUnit) =>
-      readAssignedDesign(campaignId, unit),
+    readAssignedDesign,
   };
 }
 
@@ -206,7 +205,7 @@ async function buildWorld(): Promise<IWorld> {
 function materialize(
   world: IWorld,
   overrides: Record<string, unknown> = {},
-  readers = ports(),
+  readers: IOwnedForceMaterializationPorts = ports(),
 ) {
   return materializeOwnedPlayerForces(readers, {
     campaignId: world.campaign.id,
@@ -221,6 +220,27 @@ function materialize(
     materializedAt: NOW,
     ...overrides,
   });
+}
+
+/** A fresh custom Atlas construction for each row. */
+function atlasPayload() {
+  return {
+    chassis: 'Atlas',
+    model: 'AS7-CUSTOM',
+    unitType: 'BattleMech',
+    configuration: 'Biped',
+    techBase: 'Inner Sphere',
+    rulesLevel: 'Standard',
+    era: 'Clan Invasion',
+    year: 3051,
+    tonnage: 95,
+    engine: { type: 'XL', rating: 285 },
+    gyro: { type: 'Compact' },
+    structure: { type: 'Endo Steel' },
+    armor: { type: 'Ferro-Fibrous', allocation: { Head: 9 } },
+    equipment: [],
+    criticalSlots: { Head: ['Cockpit'] },
+  };
 }
 
 describe('authoritative owned-force materialization', () => {
@@ -436,23 +456,7 @@ describe('authoritative owned-force materialization', () => {
     const created = getUnitRepository().create({
       chassis: 'Atlas',
       variant: 'AS7-CUSTOM',
-      data: {
-        chassis: 'Atlas',
-        model: 'AS7-CUSTOM',
-        unitType: 'BattleMech',
-        configuration: 'Biped',
-        techBase: 'Inner Sphere',
-        rulesLevel: 'Standard',
-        era: 'Clan Invasion',
-        year: 3051,
-        tonnage: 95,
-        engine: { type: 'XL', rating: 285 },
-        gyro: { type: 'Compact' },
-        structure: { type: 'Endo Steel' },
-        armor: { type: 'Ferro-Fibrous', allocation: { Head: 9 } },
-        equipment: [],
-        criticalSlots: { Head: ['Cockpit'] },
-      },
+      data: atlasPayload(),
     });
     if (!created.success) throw new Error('fixture create failed');
     const world = await buildWorld();
@@ -505,23 +509,7 @@ describe('authoritative owned-force materialization', () => {
   });
 
   it('fields the pinned custom version after the library saves another', async () => {
-    const payload = {
-      chassis: 'Atlas',
-      model: 'AS7-CUSTOM',
-      unitType: 'BattleMech',
-      configuration: 'Biped',
-      techBase: 'Inner Sphere',
-      rulesLevel: 'Standard',
-      era: 'Clan Invasion',
-      year: 3051,
-      tonnage: 95,
-      engine: { type: 'XL', rating: 285 },
-      gyro: { type: 'Compact' },
-      structure: { type: 'Endo Steel' },
-      armor: { type: 'Ferro-Fibrous', allocation: { Head: 9 } },
-      equipment: [],
-      criticalSlots: { Head: ['Cockpit'] },
-    };
+    const payload = atlasPayload();
     const created = getUnitRepository().create({
       chassis: 'Atlas',
       variant: 'AS7-CUSTOM',
@@ -626,20 +614,10 @@ function signedContext(world: IWorld, count = 2): SignedContext {
 }
 
 function materializeSigned(world: IWorld, context: OwnedMissionContext) {
-  return materializeOwnedPlayerForces(
+  return materialize(
+    world,
+    {},
     { ...ports(), readMissionContext: () => context },
-    {
-      campaignId: world.campaign.id,
-      sessionId: SESSION_ID,
-      missionId: MISSION_ID,
-      currentRevision: world.revision,
-      materializedAt: NOW,
-      expectedHead: {
-        branchId: world.branchId,
-        revision: world.revision,
-        effectiveGeneration: world.generation,
-      },
-    },
   );
 }
 
@@ -736,6 +714,25 @@ describe('signed mission ownership projection', () => {
       ],
     });
   });
+
+  /** Applies the same patch to every roster unit of the signed state. */
+  function patchRosterUnits(
+    context: SignedContext,
+    patch: Partial<SignedContext['state']['rosterUnits'][string]>,
+  ): SignedContext {
+    return {
+      ...context,
+      state: {
+        ...context.state,
+        rosterUnits: Object.fromEntries(
+          Object.entries(context.state.rosterUnits).map(([id, unit]) => [
+            id,
+            { ...unit, ...patch },
+          ]),
+        ),
+      },
+    };
+  }
 
   const invalidContexts: readonly {
     name: string;
@@ -884,50 +881,17 @@ describe('signed mission ownership projection', () => {
     },
     {
       name: 'destroyed current units',
-      change: (context) => ({
-        ...context,
-        state: {
-          ...context.state,
-          rosterUnits: Object.fromEntries(
-            Object.entries(context.state.rosterUnits).map(([id, unit]) => [
-              id,
-              { ...unit, status: 'destroyed' },
-            ]),
-          ),
-        },
-      }),
+      change: (context) => patchRosterUnits(context, { status: 'destroyed' }),
       code: 'UNRESOLVED_SLOT_UNIT',
     },
     {
       name: 'changed source identity',
-      change: (context) => ({
-        ...context,
-        state: {
-          ...context.state,
-          rosterUnits: Object.fromEntries(
-            Object.entries(context.state.rosterUnits).map(([id, unit]) => [
-              id,
-              { ...unit, unitSource: 'custom' },
-            ]),
-          ),
-        },
-      }),
+      change: (context) => patchRosterUnits(context, { unitSource: 'custom' }),
       code: 'UNRESOLVED_SLOT_UNIT',
     },
     {
       name: 'changed pinned source version',
-      change: (context) => ({
-        ...context,
-        state: {
-          ...context.state,
-          rosterUnits: Object.fromEntries(
-            Object.entries(context.state.rosterUnits).map(([id, unit]) => [
-              id,
-              { ...unit, sourceVersion: 99 },
-            ]),
-          ),
-        },
-      }),
+      change: (context) => patchRosterUnits(context, { sourceVersion: 99 }),
       code: 'UNRESOLVED_SLOT_UNIT',
     },
   ];

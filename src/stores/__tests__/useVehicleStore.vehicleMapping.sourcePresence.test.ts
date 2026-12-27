@@ -4,8 +4,6 @@
  * zero stays zero, an absent fact stays absent, and the editor's own edits
  * are written as edited, through save, reopen and a second save and reopen.
  */
-import * as fs from 'fs';
-import * as path from 'path';
 
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
@@ -28,13 +26,9 @@ import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 function edit(

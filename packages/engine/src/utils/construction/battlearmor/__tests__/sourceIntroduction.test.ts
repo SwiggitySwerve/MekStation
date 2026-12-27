@@ -382,67 +382,34 @@ describe('BattleArmor source introduction-year validation (TestBattleArmor / Tes
       const base = parseBattleArmorBlk(IS_STANDARD_BA_BLK);
       const bareIs: IBattleArmor = { ...base, equipment: [] };
 
-      expect(
-        battleArmorIntroductionErrors({
-          ...withYear(bareIs, 2689),
-          armorType: 31,
-          sourceArmorTech: 3,
-        }),
-      ).toEqual(['BA Stealth (Basic) armor has intro date of 2695']);
-      expect(
-        battleArmorIntroductionErrors({
-          ...withYear(bareIs, 2690),
-          armorType: 31,
-          sourceArmorTech: 3,
-        }),
-      ).toEqual([]);
-
-      expect(
-        battleArmorIntroductionErrors({
-          ...withYear(bareIs, 3047),
-          armorType: 36,
-          sourceArmorTech: 1,
-        }),
-      ).toEqual(['BA Mimetic armor has intro date of 3053']);
-      expect(
-        battleArmorIntroductionErrors({
-          ...withYear(bareIs, 3048),
-          armorType: 36,
-          sourceArmorTech: 1,
-        }),
-      ).toEqual([]);
-
-      expect(
-        battleArmorIntroductionErrors({
-          ...withYear(bareIs, 3068),
-          armorType: 37,
-          sourceArmorTech: 5,
-        }),
-      ).toEqual([
-        'BA Laser Reflective (Reflec/Glazed) armor has intro date of 3074',
-      ]);
-      expect(
-        battleArmorIntroductionErrors({
-          ...withYear(bareIs, 3069),
-          armorType: 37,
-          sourceArmorTech: 5,
-        }),
-      ).toEqual([]);
-
-      expect(
-        battleArmorIntroductionErrors({
-          ...withYear(bareIs, 3069),
-          armorType: 38,
-          sourceArmorTech: 5,
-        }),
-      ).toEqual(['BA Reactive (Blazer) armor has intro date of 3075']);
-      expect(
-        battleArmorIntroductionErrors({
-          ...withYear(bareIs, 3070),
-          armorType: 38,
-          sourceArmorTech: 5,
-        }),
-      ).toEqual([]);
+      // [armor code, source armor tech, year too early, first legal year, error]
+      for (const [armorType, sourceArmorTech, early, legal, error] of [
+        [31, 3, 2689, 2690, 'BA Stealth (Basic) armor has intro date of 2695'],
+        [36, 1, 3047, 3048, 'BA Mimetic armor has intro date of 3053'],
+        [
+          37,
+          5,
+          3068,
+          3069,
+          'BA Laser Reflective (Reflec/Glazed) armor has intro date of 3074',
+        ],
+        [
+          38,
+          5,
+          3069,
+          3070,
+          'BA Reactive (Blazer) armor has intro date of 3075',
+        ],
+      ] as const) {
+        const errorsIn = (year: number) =>
+          battleArmorIntroductionErrors({
+            ...withYear(bareIs, year),
+            armorType,
+            sourceArmorTech,
+          });
+        expect(errorsIn(early)).toEqual([error]);
+        expect(errorsIn(legal)).toEqual([]);
+      }
 
       // Clan Stealth Basic (3054) with absent sourceArmorTech inheriting unit Clan side
       const bareClan: IBattleArmor = {
@@ -601,15 +568,11 @@ describe('BattleArmor source introduction-year validation (TestBattleArmor / Tes
       expect(validateBattleArmorSource(nativeRebuilt)).toEqual([]);
 
       // validationYear <= 0 falls back to unit year; > 0 overrides unit year both upward and downward
-      expect(validateBattleArmorSource(earlyUnit, undefined)).toEqual([
-        'ER Micro Laser has intro date of 3050',
-      ]);
-      expect(validateBattleArmorSource(earlyUnit, -1)).toEqual([
-        'ER Micro Laser has intro date of 3050',
-      ]);
-      expect(validateBattleArmorSource(earlyUnit, 0)).toEqual([
-        'ER Micro Laser has intro date of 3050',
-      ]);
+      for (const override of [undefined, -1, 0]) {
+        expect(validateBattleArmorSource(earlyUnit, override)).toEqual([
+          'ER Micro Laser has intro date of 3050',
+        ]);
+      }
       expect(validateBattleArmorSource(earlyUnit, 3045)).toEqual([]);
 
       // Tightening a legal 3060 unit with validationYear = 3044 rejects it

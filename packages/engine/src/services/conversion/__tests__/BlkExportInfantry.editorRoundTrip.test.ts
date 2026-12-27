@@ -1,10 +1,8 @@
 /**
  * Infantry Editor BLK Round-Trip Tests (`BlkExportInfantry`).
  *
- * Proves detached (`librarySource: undefined`) and edited (`isModified: true`)
- * `InfantryState` BLK export preserves all represented typed facts through
- * single-owner `resolveEffectiveInfantryFacts`, while preserving native
- * `IInfantry` and fresh-draft guards and failing closed on invalid drafts.
+ * Detached and edited editor states keep field guns and ammo, the disposable
+ * weapon and SRM munition; fresh drafts add no tags and invalid drafts fail.
  *
  * Pinned MegaMek authority (`config/reference-policy/derivation.json` goalPins,
  * commit `48fcb2f64a1b3f2d575707ce5653dad64927b587`):
@@ -42,36 +40,32 @@ import {
 import { computeInfantrySourceConstruction } from '@/utils/construction/infantry/sourceWeight';
 
 describe('BlkExportInfantry — detached & edited editor round-trips', () => {
-  describe('mounted installations: retain, reassign, remove, duplicates, and ammo pruning', () => {
-    it('retains non-catalog Clan LBX-10 field guns & ammo when detached and modified', async () => {
-      const doc = loadCatalogDoc(
-        'clan-field-gun-point-tracked-clbx10-advanced.json',
-      );
-      const stockWeight = computeInfantryCarryingWeightFromContract(doc);
-      const stockBV = calculateUnitBV(doc);
+  it('retains non-catalog Clan LBX-10 field guns & ammo when detached and modified', async () => {
+    const doc = loadCatalogDoc(
+      'clan-field-gun-point-tracked-clbx10-advanced.json',
+    );
+    const stockWeight = computeInfantryCarryingWeightFromContract(doc);
+    const stockBV = calculateUnitBV(doc);
 
-      const blk = exportBlkOrThrow(detach(openFromContract(doc), true));
-      const parsed = parseBlkOrThrow(blk);
-      expect(computeInfantrySourceConstruction(parsed)).toEqual(stockWeight);
-      const reimported = await importBlkOrThrow(blk);
-      expect(calculateUnitBV(reimported)).toBe(stockBV);
-    });
+    const blk = exportBlkOrThrow(detach(openFromContract(doc), true));
+    const parsed = parseBlkOrThrow(blk);
+    expect(computeInfantrySourceConstruction(parsed)).toEqual(stockWeight);
+    const reimported = await importBlkOrThrow(blk);
+    expect(calculateUnitBV(reimported)).toBe(stockBV);
   });
 
-  describe('armor kits, custom divisor/name, armor flags, specializations, AntiMekGear, augmentations, prosthetics, and extras', () => {
-    it('emits disposableWeapon and srmMunition when present on detached/edited infantry', () => {
-      const baseFoot = loadCatalogDoc('foot-platoon-dcms-rifle-2620+.json');
-      const withExtras = UnitContract.parse({
-        ...baseFoot,
-        rulesLevel: 'ADVANCED',
-        disposableWeapon: 'InfantryDisposableSRM',
-        srmMunition: 'Inferno',
-      });
-      const blk = exportBlkOrThrow(detach(openFromContract(withExtras), true));
-      const parsed = parseBlkOrThrow(blk);
-      expect(parsed.rawTags['disposableWeapon']).toBe('InfantryDisposableSRM');
-      expect(parsed.rawTags['srmMunition']).toBe('Inferno');
+  it('emits disposableWeapon and srmMunition when present on detached/edited infantry', () => {
+    const baseFoot = loadCatalogDoc('foot-platoon-dcms-rifle-2620+.json');
+    const withExtras = UnitContract.parse({
+      ...baseFoot,
+      rulesLevel: 'ADVANCED',
+      disposableWeapon: 'InfantryDisposableSRM',
+      srmMunition: 'Inferno',
     });
+    const blk = exportBlkOrThrow(detach(openFromContract(withExtras), true));
+    const parsed = parseBlkOrThrow(blk);
+    expect(parsed.rawTags['disposableWeapon']).toBe('InfantryDisposableSRM');
+    expect(parsed.rawTags['srmMunition']).toBe('Inferno');
   });
 
   describe('fresh-draft guards and fail-closed negative controls', () => {

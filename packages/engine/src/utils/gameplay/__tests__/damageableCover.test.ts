@@ -301,85 +301,39 @@ describe('computeDamageableCoverTerrainChange', () => {
       }),
     ).toBeUndefined();
 
-    // Attacker-side provider
-    expect(
-      computeDamageableCoverTerrainChange({
-        grid,
-        provider: {
-          coord: { q: 1, r: 0 },
-          kind: 'building',
-          side: 'attacker',
-          terrain: TerrainType.Building,
-          height: 1,
-          totalElevation: 1,
-          buildingId: 'bldg-a',
-          constructionFactor: 15,
-          buildingClass: 'soft',
-        },
-        attackerId: 'attacker-1',
-        damage: 5,
-      }),
-    ).toBeUndefined();
-
-    // Wrong kind (fuel-tank against building)
-    expect(
-      computeDamageableCoverTerrainChange({
-        grid,
-        provider: {
-          coord: { q: 1, r: 0 },
-          kind: 'fuel-tank',
-          side: 'target',
-          terrain: TerrainType.Building,
-          height: 1,
-          totalElevation: 1,
-          fuelTankId: 'bldg-a',
-          constructionFactor: 15,
-          buildingClass: 'soft',
-        },
-        attackerId: 'attacker-1',
-        damage: 5,
-      }),
-    ).toBeUndefined();
-
-    // Wrong buildingId
-    expect(
-      computeDamageableCoverTerrainChange({
-        grid,
-        provider: {
-          coord: { q: 1, r: 0 },
-          kind: 'building',
-          side: 'target',
-          terrain: TerrainType.Building,
-          height: 1,
-          totalElevation: 1,
-          buildingId: 'bldg-other',
-          constructionFactor: 15,
-          buildingClass: 'soft',
-        },
-        attackerId: 'attacker-1',
-        damage: 5,
-      }),
-    ).toBeUndefined();
-
-    // Stale grid elevation mismatch (provider expects totalElevation 2, hex is 0 + 1 = 1)
-    expect(
-      computeDamageableCoverTerrainChange({
-        grid,
-        provider: {
-          coord: { q: 1, r: 0 },
-          kind: 'building',
-          side: 'target',
-          terrain: TerrainType.Building,
-          height: 1,
-          totalElevation: 2,
-          buildingId: 'bldg-a',
-          constructionFactor: 15,
-          buildingClass: 'soft',
-        },
-        attackerId: 'attacker-1',
-        damage: 5,
-      }),
-    ).toBeUndefined();
+    const building = {
+      coord: { q: 1, r: 0 },
+      terrain: TerrainType.Building,
+      height: 1,
+      totalElevation: 1,
+      constructionFactor: 15,
+      buildingClass: 'soft',
+    } as const;
+    const onTarget = {
+      ...building,
+      kind: 'building',
+      side: 'target',
+      buildingId: 'bldg-a',
+    } as const;
+    for (const provider of [
+      // Attacker-side provider
+      { ...onTarget, side: 'attacker' },
+      // Wrong kind (fuel-tank against building)
+      { ...building, kind: 'fuel-tank', side: 'target', fuelTankId: 'bldg-a' },
+      // Wrong buildingId
+      { ...onTarget, buildingId: 'bldg-other' },
+      // Stale grid elevation mismatch (provider expects totalElevation 2, hex is 0 + 1 = 1)
+      { ...onTarget, totalElevation: 2 },
+    ] as const) {
+      expect(
+        computeDamageableCoverTerrainChange({
+          grid,
+          provider,
+          attackerId: 'attacker-1',
+          damage: 5,
+        }),
+      ).toBeUndefined();
+    }
   });
 });
 

@@ -157,10 +157,7 @@ describe('buildThreatMap — multi-unit threat aggregation', () => {
 
 describe('coordinateFire — focus-fire assignment', () => {
   it('concentrates two units on a target one cannot finish alone', () => {
-    // The target needs ~30 durability; each friendly does ~5 raw damage at
-    // gunnery 4 / range <=3 (hit prob ~0.67) => ~3.3 expected each. One unit
-    // cannot finish it; two still cannot — but a low-durability target makes
-    // the finish reachable. Use a target both can finish together.
+    // Each unit expects about 3.3 damage against a target with 6 points left.
     const target = unit({
       unitId: 'target',
       position: { q: 1, r: 0 },
@@ -296,7 +293,6 @@ describe('planTurn — per-lance turn plan', () => {
     const plan = planTurn(friendly, enemies);
 
     expect(plan.threatMap.length).toBe(2);
-    expect(plan.fireAssignment).toBeDefined();
     expect(plan.lanceCentroid).toEqual({ q: 1, r: 1 });
   });
 

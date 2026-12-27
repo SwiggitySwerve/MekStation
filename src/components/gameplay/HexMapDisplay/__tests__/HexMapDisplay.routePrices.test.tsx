@@ -74,11 +74,11 @@ it('calls a route walked backwards by the name of its order', () => {
     'Walk Backwards total 1 MP',
   );
   // The summary beside Lock In does not say it, so the board still does.
-  const path = {
-    legs: [{}],
+  const path: Parameters<typeof showTipBadge>[0] = {
+    legs: [draft],
     zoom: 1,
     totalInSummary: true,
-  } as never as Parameters<typeof showTipBadge>[0];
+  };
   const facing = Facing.North;
   expect(showTipBadge({ ...path, routeTotal: { ...total, facing } })).toBe(
     false,

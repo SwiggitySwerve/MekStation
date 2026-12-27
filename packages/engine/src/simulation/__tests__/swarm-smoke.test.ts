@@ -34,7 +34,6 @@ const SMOKE_CONFIG: ISimulationConfig = {
   mapRadius: 5,
 };
 
-/** Participants fixture matching the minimal 1v1 config. */
 /** Run a single simulation with a SideKeyedAIPlayer factory. */
 function runSmokeSimulation(seed: number): ISimulationRunResult {
   const behaviorA = getBehaviorVariant('default');
@@ -60,15 +59,6 @@ describe('Swarm smoke — SideKeyedAIPlayer + SimulationRunner (Task 5.11)', () 
 
     beforeAll(() => {
       result = runSmokeSimulation(SMOKE_CONFIG.seed);
-    });
-
-    it('completes without throwing', () => {
-      expect(result).toBeDefined();
-    });
-
-    it('produces a defined winner or null (no crash)', () => {
-      // winner can be 'player', 'opponent', 'draw', or null for turn-limit draws
-      expect(['player', 'opponent', 'draw', null]).toContain(result.winner);
     });
 
     it('runs at least one turn', () => {

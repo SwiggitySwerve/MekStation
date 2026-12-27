@@ -7,12 +7,10 @@ import type {
 import type { ICommittedMovementValidationInput } from '@/utils/gameplay/movement/commitValidation';
 
 import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 import { deriveMovementRangeHexForDestination } from '@/utils/gameplay/movement/reachable';
-import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import {
+  createTacticalMapTerrainGrid,
   createTacticalMapUnitState,
   facingForTacticalMapProjection,
 } from './tactical-map.fixture-helpers';
@@ -21,30 +19,24 @@ const bridgeOrigin = { q: 0, r: 0 } as const;
 const bridgeDestination = { q: 1, r: 0 } as const;
 
 export function tacticalMapInfantryMountStateGrid(): IHexGrid {
-  const grid = createHexGrid({ radius: 2 });
-  const hexes = new Map(grid.hexes);
-
-  for (const [coord, terrain] of [
-    [bridgeOrigin, [{ type: TerrainType.Water, level: 1 }]],
+  return createTacticalMapTerrainGrid(
     [
-      bridgeDestination,
-      [
-        { type: TerrainType.Water, level: 1 },
-        { type: TerrainType.Bridge, level: 1 },
-      ],
+      {
+        coordinate: bridgeOrigin,
+        elevation: 0,
+        features: [{ type: TerrainType.Water, level: 1 }],
+      },
+      {
+        coordinate: bridgeDestination,
+        elevation: 0,
+        features: [
+          { type: TerrainType.Water, level: 1 },
+          { type: TerrainType.Bridge, level: 1 },
+        ],
+      },
     ],
-  ] as const) {
-    const key = coordToKey(coord);
-    const hex = hexes.get(key);
-    if (!hex) throw new Error(`Missing infantry mount fixture hex ${key}`);
-    hexes.set(key, {
-      ...hex,
-      terrain: terrainStringFromFeatures(terrain),
-      elevation: 0,
-    });
-  }
-
-  return { ...grid, hexes };
+    { radius: 2, missingHexLabel: 'infantry mount fixture' },
+  );
 }
 
 const baseUnit: IUnitGameState = createTacticalMapUnitState({

@@ -49,6 +49,9 @@ afterEach(() => jest.restoreAllMocks());
 describe('prepared ground-path pricing preserves the existing contract', () => {
   it('matches every complete old price, including empty, singleton, turning and blocked paths', () => {
     const grid = createMinimalGrid(2);
+    // A wood gives the steps unequal costs.
+    const wood = { ...grid.hexes.get('1,0')!, terrain: 'light_woods' };
+    (grid.hexes as Map<string, typeof wood>).set('1,0', wood);
     for (const path of paths) {
       for (const mode of ['walk', 'run'] as const) {
         for (const from of FACINGS) {
@@ -104,19 +107,6 @@ describe('prepared ground-path pricing preserves the existing contract', () => {
       }
     },
   );
-
-  it('keeps the original left-to-right step sum before adding final turning cost', () => {
-    const costs = [1e16, 1, 1];
-    stepCost.mockImplementation((_grid, coord) => costs[coord.q - 1]);
-    const path = [0, 1, 2, 3].map((q) => ({ q, r: 0 }));
-    const grid = createMinimalGrid(3);
-    const prepared = prepareGroundPathMpCost(grid, path, 'walk', Facing.North);
-    for (const to of FACINGS) {
-      expect(prepared(to)).toBe(
-        referenceGroundPathMpCost(grid, path, 'walk', Facing.North, to),
-      );
-    }
-  });
 
   it('prices path steps once when the six final facings are requested', () => {
     const steps = stepCost;

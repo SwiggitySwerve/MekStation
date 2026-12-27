@@ -3,7 +3,13 @@
  * concession and ends with the last side standing: once with a computer each,
  * once with all three at the same one. And one person against three computers.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 
 import {
   connectLobby,
@@ -21,6 +27,25 @@ import {
 } from './helpers/sharedBattle';
 
 const PASSWORD = 'FreeForAllPassword123!';
+
+/** One picture for a desktop and one for a phone. */
+async function bothSizes(
+  page: Page,
+  info: TestInfo,
+  name: string,
+  of?: Locator,
+): Promise<void> {
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await of?.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: info.outputPath(`${name}-${width}.png`),
+    });
+  }
+}
 
 async function concede(page: Page): Promise<void> {
   await openBattleDetails(page, 'Match Details');
@@ -139,19 +164,8 @@ test('three friends at one computer fight until one side is left', async ({
   const ids: string[] = [];
   const turn = page.getByTestId('shared-turn');
   const cover = page.getByTestId('pass-screen');
-  /** One picture for a desktop and one for a phone. */
-  const picture = async (name: string, of?: Locator) => {
-    for (const [width, height] of [
-      [390, 844],
-      [1440, 900],
-    ]) {
-      await page.setViewportSize({ width, height });
-      await of?.scrollIntoViewIfNeeded();
-      await page.screenshot({
-        path: info.outputPath(`${name}-${width}.png`),
-      });
-    }
-  };
+  const picture = (name: string, of?: Locator) =>
+    bothSizes(page, info, name, of);
   /** Gives each side its turn in the order the roll fixed. */
   const everySide = async (act: (side: string) => Promise<void>) => {
     const seen: string[] = [];
@@ -246,17 +260,7 @@ test('one person fights three computers without waiting for anybody', async ({
   test.setTimeout(180_000);
   const page = await openContextPage(browser);
   const ids: string[] = [];
-  const picture = async (name: string) => {
-    for (const [width, height] of [
-      [390, 844],
-      [1440, 900],
-    ]) {
-      await page.setViewportSize({ width, height });
-      await page.screenshot({
-        path: info.outputPath(`${name}-${width}.png`),
-      });
-    }
-  };
+  const picture = (name: string) => bothSizes(page, info, name);
   try {
     ids.push((await seedIdentity(request, 'Dana', PASSWORD)).id);
     await page.setViewportSize({ width: 1440, height: 900 });

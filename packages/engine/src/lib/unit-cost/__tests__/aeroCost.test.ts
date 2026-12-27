@@ -4,19 +4,15 @@
  * cost/AeroCostCalculator.java, ConvFighterCostCalculator.java and
  * FixedWingSupportCostCalculator.java), never read back from the function.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 
 import { catalogPrice } from '../catalogPrice';
 import { calculateUnitCost } from '../unitCost';
+import { unitFile } from './unitFile.test-support';
 
 const aircraft = (name: string) =>
-  JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/aerospace', `${name}.json`),
-      'utf8',
-    ),
-  ) as { equipment: { name: string; location: string }[] };
+  unitFile(`aerospace/${name}`) as {
+    equipment: { name: string; location: string }[];
+  };
 const price = (design: object) => calculateUnitCost(design, catalogPrice);
 
 it.each([

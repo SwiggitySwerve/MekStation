@@ -1,4 +1,3 @@
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -75,21 +74,6 @@ import {
 } from '../ServerMatchHostDecision';
 import * as journalAuthority from '../ServerMatchHostJournalAuthority';
 import { commitJournalAuthorityCommand } from '../ServerMatchHostJournalAuthority';
-
-// Jest's shared environment is jsdom; the production server never writes
-// the browser match log. Only this unrelated browser persistence is inert.
-jest.mock('@/lib/p2p/matchLogStorage', () => {
-  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
-    '@/lib/p2p/matchLogStorage',
-  );
-  return {
-    ...actual,
-    matchLogStorage: {
-      ...actual.matchLogStorage,
-      appendEvent: jest.fn(async () => undefined),
-    },
-  };
-});
 
 // SWC exports are non-configurable getters. Copy the real exports so spies
 // can observe/inject at the driver boundary without replacing its behavior.
@@ -395,6 +379,54 @@ async function playerMove() {
     },
     'player-move',
   );
+}
+
+async function joinAs(playerId: string) {
+  const next = socket();
+  expect(await host!.admitSocket(next, playerId)).not.toBeNull();
+  await host!.handleSessionJoin(
+    next,
+    playerId,
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  return next;
+}
+
+/** The opponent's batch is stored, and then its append throws. */
+function failAfterOpponentCommit() {
+  const append = store.appendCommandBatch;
+  return jest
+    .spyOn(store, 'appendCommandBatch')
+    .mockImplementation(async (matchId, batch) => {
+      const result = await append(matchId, batch);
+      if (batch.commandId.startsWith('coop-ai:'))
+        throw new Error('injected-after-persist');
+      return result;
+    });
+}
+
+/** Stops the driver before it decides during `act`; returns the id it asked for. */
+async function interruptBeforeDecision(act: () => Promise<unknown>) {
+  const read = store.getCommandReceipt;
+  let commandId = '';
+  const interrupted = jest
+    .spyOn(store, 'getCommandReceipt')
+    .mockImplementation(async (matchId, id) => {
+      if (id.startsWith('coop-ai:')) {
+        commandId = id;
+        throw new Error('injected-before-decision');
+      }
+      return read(matchId, id);
+    });
+  try {
+    await act();
+  } finally {
+    interrupted.mockRestore();
+  }
+  return commandId;
 }
 
 function opponentLocks(events: readonly IGameEvent[]) {
@@ -1035,21 +1067,19 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
       assertHidden(guestSocket.frames);
       const receipt = await store.getLastCommandReceipt(MATCH);
       const base = stored.slice(0, receipt!.firstRevision);
-      const branchId =
-        store.readEffectiveHead({ streamType: 'match', streamId: MATCH })
-          ?.branchId ?? 'main';
-      const effectiveGeneration =
-        store.readEffectiveHead({ streamType: 'match', streamId: MATCH })
-          ?.effectiveGeneration ?? 1;
+      const head = store.readEffectiveHead({
+        streamType: 'match',
+        streamId: MATCH,
+      });
       const expectedId =
         'coop-ai:' +
         createHash('sha256')
           .update(
             JSON.stringify([
               MATCH,
-              branchId,
+              head?.branchId ?? 'main',
               base.length,
-              effectiveGeneration,
+              head?.effectiveGeneration ?? 1,
               'opponent',
             ]),
           )
@@ -1154,19 +1184,7 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
     it('reconstructs the same seeded decision when the process stops before the AI append', async () => {
       const { bootstrap } = await fixture(enabled);
       await intent({ kind: 'AdvancePhase' }, 'start-movement');
-      const read = store.getCommandReceipt;
-      let commandId = '';
-      const interrupted = jest
-        .spyOn(store, 'getCommandReceipt')
-        .mockImplementation(async (matchId, id) => {
-          if (id.startsWith('coop-ai:')) {
-            commandId = id;
-            throw new Error('injected-before-decision');
-          }
-          return read(matchId, id);
-        });
-      await playerMove();
-      interrupted.mockRestore();
+      const commandId = await interruptBeforeDecision(playerMove);
       expect(commandId.startsWith('coop-ai:')).toBe(true);
       const prefix = await store.getEvents(MATCH);
       const reference = InteractiveSession.fromHydratedSession(
@@ -1186,16 +1204,7 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
       );
       reference.runAITurn(GameSide.Opponent, 'opponent');
       await coldReopen();
-      const guest = socket();
-      await host!.admitSocket(guest, 'guest');
-      await host!.handleSessionJoin(
-        guest,
-        'guest',
-        undefined,
-        undefined,
-        undefined,
-        REPLAY_FIDELITY_READER_MAX_VERSION,
-      );
+      const guest = await joinAs('guest');
       const actual = (await store.getEvents(MATCH)).slice(prefix.length);
       const normalize = (events: readonly IGameEvent[]) =>
         events.map((event) => {
@@ -1223,7 +1232,6 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
     });
 
     describe('opponent dice come from the host', () => {
-      // Distinct, non-repeating faces so every draw is attributable.
       const FACES = [1, 2, 3, 4, 5, 6, 6, 4, 2, 5, 3, 1, 2, 6, 3, 5, 4, 1];
 
       async function crypticMatch() {
@@ -1299,32 +1307,11 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
 
       it('rolls from the recovered host after a restart before the append', async () => {
         const { source, opening } = await crypticMatch();
-        const read = store.getCommandReceipt;
-        let commandId = '';
-        const interrupted = jest
-          .spyOn(store, 'getCommandReceipt')
-          .mockImplementation(async (matchId, id) => {
-            if (id.startsWith('coop-ai:')) {
-              commandId = id;
-              throw new Error('injected-before-decision');
-            }
-            return read(matchId, id);
-          });
-        await playerMove();
-        interrupted.mockRestore();
+        const commandId = await interruptBeforeDecision(playerMove);
         expect(source).toHaveBeenCalledTimes(opening);
         probeOpponentDice(3);
         const reopened = await coldReopen();
-        const guest = socket();
-        await host!.admitSocket(guest, 'guest');
-        await host!.handleSessionJoin(
-          guest,
-          'guest',
-          undefined,
-          undefined,
-          undefined,
-          REPLAY_FIDELITY_READER_MAX_VERSION,
-        );
+        const guest = await joinAs('guest');
         const { receipt, rolls } = await opponentBatch();
         // Same public identity; the dice are the recovered host's.
         expect(receipt.commandId).toBe(commandId);
@@ -1341,15 +1328,7 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
       it('resumes a committed batch after restart without rolling again', async () => {
         const { source, opening } = await crypticMatch();
         probeOpponentDice(3);
-        const append = store.appendCommandBatch;
-        const commits = jest
-          .spyOn(store, 'appendCommandBatch')
-          .mockImplementation(async (matchId, batch) => {
-            const result = await append(matchId, batch);
-            if (batch.commandId.startsWith('coop-ai:'))
-              throw new Error('injected-after-persist');
-            return result;
-          });
+        const commits = failAfterOpponentCommit();
         await playerMove();
         commits.mockRestore();
         const stored = await store.getEvents(MATCH);
@@ -1465,23 +1444,16 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
 
       async function guestMove() {
         const unit = host!.getSessionForTests().currentState.units['player-b'];
-        return host!.handleIntent(
-          {
-            kind: 'Intent',
-            matchId: MATCH,
-            ts: AT,
-            playerId: 'guest',
-            intentId: 'guest-move',
-            intent: {
-              kind: 'Move',
-              unitId: unit.id,
-              to: unit.position,
-              facing: unit.facing,
-              movementType: 'stationary',
-            },
-          },
-          'guest-connection',
+        return intentAs(
           'guest',
+          {
+            kind: 'Move',
+            unitId: unit.id,
+            to: unit.position,
+            facing: unit.facing,
+            movementType: 'stationary',
+          },
+          'guest-move',
         );
       }
 
@@ -1696,19 +1668,7 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
 
       it('stands on the recovered host dice after a restart before the append', async () => {
         const { source } = await proneOpponent(STANDS);
-        const read = store.getCommandReceipt;
-        let commandId = '';
-        const interrupted = jest
-          .spyOn(store, 'getCommandReceipt')
-          .mockImplementation(async (matchId, id) => {
-            if (id.startsWith('coop-ai:')) {
-              commandId = id;
-              throw new Error('injected-before-decision');
-            }
-            return read(matchId, id);
-          });
-        await turnTwo();
-        interrupted.mockRestore();
+        const commandId = await interruptBeforeDecision(turnTwo);
         expect(commandId.startsWith('coop-ai:')).toBe(true);
         expect(source).toHaveBeenCalledTimes(8);
         expect(
@@ -1716,16 +1676,7 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
         ).toBe(true);
         const reopened = await coldReopen();
         expect(source).toHaveBeenCalledTimes(8);
-        const guest = socket();
-        await host!.admitSocket(guest, 'guest');
-        await host!.handleSessionJoin(
-          guest,
-          'guest',
-          undefined,
-          undefined,
-          undefined,
-          REPLAY_FIDELITY_READER_MAX_VERSION,
-        );
+        const guest = await joinAs('guest');
         const { receipt, events, rolls } = await opponentBatch();
         expect(receipt.commandId).toBe(commandId);
         expect(rolls).toEqual(STANDS.slice(8, 10));
@@ -1744,15 +1695,7 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
 
       it('resumes a committed stand-up after restart without rolling again', async () => {
         const { source } = await proneOpponent(STANDS);
-        const append = store.appendCommandBatch;
-        const commits = jest
-          .spyOn(store, 'appendCommandBatch')
-          .mockImplementation(async (matchId, batch) => {
-            const result = await append(matchId, batch);
-            if (batch.commandId.startsWith('coop-ai:'))
-              throw new Error('injected-after-persist');
-            return result;
-          });
+        const commits = failAfterOpponentCommit();
         await turnTwo();
         commits.mockRestore();
         const stored = await store.getEvents(MATCH);
@@ -1804,15 +1747,7 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
     it('resumes a persisted-before-broadcast batch on cold reopen without executing it twice', async () => {
       await fixture(enabled);
       await intent({ kind: 'AdvancePhase' }, 'start-movement');
-      const append = store.appendCommandBatch;
-      const commits = jest
-        .spyOn(store, 'appendCommandBatch')
-        .mockImplementation(async (matchId, batch) => {
-          const result = await append(matchId, batch);
-          if (batch.commandId.startsWith('coop-ai:'))
-            throw new Error('injected-after-persist');
-          return result;
-        });
+      const commits = failAfterOpponentCommit();
       await playerMove();
       commits.mockRestore();
       const events = await store.getEvents(MATCH);
@@ -1826,17 +1761,21 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
       assertHidden(reopened.frames);
     });
 
-    it('stops advancement after an opponent batch storage failure', async () => {
-      const { hostSocket } = await fixture(enabled);
-      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+    function failOpponentBatches() {
       const append = store.appendCommandBatch;
-      const commits = jest
+      return jest
         .spyOn(store, 'appendCommandBatch')
         .mockImplementation(async (matchId, batch) => {
           if (batch.commandId.startsWith('coop-ai:'))
             throw new Error('injected-store-failure');
           return append(matchId, batch);
         });
+    }
+
+    it('stops advancement after an opponent batch storage failure', async () => {
+      const { hostSocket } = await fixture(enabled);
+      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+      failOpponentBatches();
       const frames = await playerMove();
       expect(
         frames.some(
@@ -1853,17 +1792,6 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
     });
 
     describe('M-H3 opponent fault pause and exit', () => {
-      function failOpponentBatches() {
-        const append = store.appendCommandBatch;
-        return jest
-          .spyOn(store, 'appendCommandBatch')
-          .mockImplementation(async (matchId, batch) => {
-            if (batch.commandId.startsWith('coop-ai:'))
-              throw new Error('injected-store-failure');
-            return append(matchId, batch);
-          });
-      }
-
       async function faulted() {
         const sockets = await fixture(enabled);
         await intent({ kind: 'AdvancePhase' }, 'start-movement');
@@ -1966,16 +1894,7 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
             displayName: 'Watcher',
           }),
         });
-        const watcher = socket();
-        expect(await host!.admitSocket(watcher, 'watcher')).not.toBeNull();
-        await host!.handleSessionJoin(
-          watcher,
-          'watcher',
-          undefined,
-          undefined,
-          undefined,
-          REPLAY_FIDELITY_READER_MAX_VERSION,
-        );
+        const watcher = await joinAs('watcher');
         expect(opponentLocks(await store.getEvents(MATCH))).toEqual([]);
         expect(host!.isPausedForReconnect()).toBe(true);
         expect(watcher.frames).toContainEqual(
@@ -2003,23 +1922,23 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
       });
     });
 
-    describe('M-H3 GM-absent pause', () => {
-      async function withGm() {
-        const entry = await getCampaignHostRegistry().register(
-          'campaign-vessel',
-          {
-            campaignId: 'campaign',
-            hostPlayerId: 'host',
-            roomCode: 'ABC234',
-            state: createEmptyCampaignState('campaign'),
-          },
-        );
-        entry.syncSession.noteGmConnected();
-        const sockets = await fixture(enabled);
-        await intent({ kind: 'AdvancePhase' }, 'start-movement');
-        return { entry, ...sockets };
-      }
+    async function withGm() {
+      const entry = await getCampaignHostRegistry().register(
+        'campaign-vessel',
+        {
+          campaignId: 'campaign',
+          hostPlayerId: 'host',
+          roomCode: 'ABC234',
+          state: createEmptyCampaignState('campaign'),
+        },
+      );
+      entry.syncSession.noteGmConnected();
+      const sockets = await fixture(enabled);
+      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+      return { entry, ...sockets };
+    }
 
+    describe('M-H3 GM-absent pause', () => {
       it('announces GM absence and resumes when the GM returns', async () => {
         const { entry, guestSocket } = await withGm();
         const from = guestSocket.frames.length;
@@ -2057,16 +1976,7 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
           pendingSlots: [expect.any(String)],
         });
         const from = hostSocket.frames.length;
-        const back = socket();
-        expect(await host!.admitSocket(back, 'guest')).not.toBeNull();
-        await host!.handleSessionJoin(
-          back,
-          'guest',
-          undefined,
-          undefined,
-          undefined,
-          REPLAY_FIDELITY_READER_MAX_VERSION,
-        );
+        await joinAs('guest');
         const after = hostSocket.frames.slice(from);
         expect(after.map((frame) => frame.kind)).not.toContain('MatchResumed');
         expect(after).toContainEqual(
@@ -2193,18 +2103,7 @@ describe.each(RELEASES)('turn sequence %s', (_release, v4) => {
     });
 
     it('honors campaign GM loss during a decision and resumes only on that GM reconnect', async () => {
-      const entry = await getCampaignHostRegistry().register(
-        'campaign-vessel',
-        {
-          campaignId: 'campaign',
-          hostPlayerId: 'host',
-          roomCode: 'ABC234',
-          state: createEmptyCampaignState('campaign'),
-        },
-      );
-      entry.syncSession.noteGmConnected();
-      const { hostSocket } = await fixture(enabled);
-      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+      const { entry, hostSocket } = await withGm();
       const read = store.getCommandReceipt;
       const receipt = jest
         .spyOn(store, 'getCommandReceipt')
@@ -2311,20 +2210,6 @@ describe.each([false, true])(
     const ofType = (events: readonly IGameEvent[], type: GameEventType) =>
       events.filter((event) => event.type === type);
 
-    async function joinAs(playerId: string) {
-      const next = socket();
-      expect(await host!.admitSocket(next, playerId)).not.toBeNull();
-      await host!.handleSessionJoin(
-        next,
-        playerId,
-        undefined,
-        undefined,
-        undefined,
-        REPLAY_FIDELITY_READER_MAX_VERSION,
-      );
-      return next;
-    }
-
     it('defers as the automated initiative winner before any unit is active, under its own command', async () => {
       // Seed 1: the opponent wins initiative.
       await fixture(enabled);
@@ -2372,19 +2257,9 @@ describe.each([false, true])(
 
     it('resumes a recorded automated initiative choice after restart without rolling again', async () => {
       await fixture(enabled);
-      const read = store.getCommandReceipt;
-      let commandId = '';
-      const interrupted = jest
-        .spyOn(store, 'getCommandReceipt')
-        .mockImplementation(async (matchId, id) => {
-          if (id.startsWith('coop-ai:')) {
-            commandId = id;
-            throw new Error('injected-before-decision');
-          }
-          return read(matchId, id);
-        });
-      await intent({ kind: 'AdvancePhase' }, 'start-movement');
-      interrupted.mockRestore();
+      const commandId = await interruptBeforeDecision(() =>
+        intent({ kind: 'AdvancePhase' }, 'start-movement'),
+      );
       expect(commandId.startsWith('coop-ai:')).toBe(true);
       expect(pendingInitiativeWinner(host!.getSessionForTests())).toBe(
         GameSide.Opponent,

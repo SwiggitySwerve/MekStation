@@ -11,21 +11,20 @@ import {
 } from './toHit.test-helpers';
 
 describe('calculateToHit', () => {
-  it('should cancel positive target movement for active semi-guided TAG', () => {
-    const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState({
-      movementType: MovementType.Walk,
-      hexesMoved: 5,
-    });
-    const result = calculateToHit(
-      attacker,
-      target,
+  /** Semi-guided ammo at a walking target five hexes moved, short range. */
+  const semiGuidedShot = (targetTagDesignated: boolean) =>
+    calculateToHit(
+      createTestAttackerState({ gunnery: 4 }),
+      createTestTargetState({ movementType: MovementType.Walk, hexesMoved: 5 }),
       RangeBracket.Short,
       3,
       0,
       undefined,
-      { isSemiGuided: true, targetTagDesignated: true },
+      { isSemiGuided: true, targetTagDesignated },
     );
+
+  it('should cancel positive target movement for active semi-guided TAG', () => {
+    const result = semiGuidedShot(true);
 
     expect(result.finalToHit).toBe(4);
     expect(result.modifiers).toContainEqual(
@@ -45,47 +44,36 @@ describe('calculateToHit', () => {
   });
 
   it('keeps target movement for semi-guided ammo on a target without a TAG mark', () => {
-    const result = calculateToHit(
-      createTestAttackerState({ gunnery: 4 }),
-      createTestTargetState({ movementType: MovementType.Walk, hexesMoved: 5 }),
-      RangeBracket.Short,
-      3,
-      0,
-      undefined,
-      { isSemiGuided: true, targetTagDesignated: false },
-    );
+    const result = semiGuidedShot(false);
 
     expect(result.finalToHit).toBe(6);
   });
 
-  it('should include target evasion modifier for explicit evading targets', () => {
+  it.each<
+    [string, { isEvading: boolean; evasionBonus?: number }, number, number]
+  >([
+    [
+      'should include target evasion modifier for explicit evading targets',
+      { isEvading: true },
+      1,
+      5,
+    ],
+    [
+      'should consume explicit Skilled Evasion target bonuses',
+      { isEvading: true, evasionBonus: 3 },
+      3,
+      7,
+    ],
+  ])('%s', (_label, evasion, value, total) => {
     const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState({ isEvading: true });
+    const target = createTestTargetState(evasion);
     const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
 
-    expect(result.finalToHit).toBe(5);
+    expect(result.finalToHit).toBe(total);
     expect(result.modifiers).toContainEqual(
       expect.objectContaining({
         name: 'Target Evasion',
-        value: 1,
-        source: 'target_movement',
-      }),
-    );
-  });
-
-  it('should consume explicit Skilled Evasion target bonuses', () => {
-    const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState({
-      isEvading: true,
-      evasionBonus: 3,
-    });
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-
-    expect(result.finalToHit).toBe(7);
-    expect(result.modifiers).toContainEqual(
-      expect.objectContaining({
-        name: 'Target Evasion',
-        value: 3,
+        value,
         source: 'target_movement',
       }),
     );

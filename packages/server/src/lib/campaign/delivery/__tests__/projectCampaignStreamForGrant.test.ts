@@ -8,7 +8,6 @@
  */
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
-import type { IContract } from '@/types/campaign/Mission';
 
 import { buildCampaignSourcePrivateEnvelope } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
 import {
@@ -25,13 +24,9 @@ import {
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
-import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { Money } from '@/types/campaign/Money';
-import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
 import {
@@ -54,6 +49,7 @@ import {
   mappingCount,
   mintGrantPrincipal,
   openCampaignDeliveryHarness,
+  privateContract,
 } from './grantProjectionHarness';
 
 const TEAM_SCRIPT: readonly {
@@ -385,7 +381,6 @@ describe('projectCampaignStreamForGrant', () => {
       kind: 'refused',
       reason: 'no-active-membership',
     });
-    expect(refused.kind).not.toBe(emptyPage.kind);
   });
 
   it('surfaces unavailable from a broken grant store rather than an empty page', async () => {
@@ -397,18 +392,9 @@ describe('projectCampaignStreamForGrant', () => {
       },
     );
     const brokenDeps = {
+      ...harness.deps,
       grantStore: brokenStore,
       viewerResolver: new AuthorizedViewerResolver(brokenMembership),
-      journal: harness.journal,
-      deliveryStore: new SQLiteDeliveryEpochStore(
-        getSQLiteService().getDatabase(),
-        function () {
-          return ISSUED_AT;
-        },
-      ),
-      clock: function () {
-        return ISSUED_AT;
-      },
     };
     await expect(
       projectCampaignStreamForGrant(brokenDeps, {
@@ -425,7 +411,7 @@ describe('projectCampaignStreamForGrant', () => {
 
 /**
  * Source-only leak rows (design D12, task 6.1). A restricted campaign-scope
- * guest AND the GM all-scopes grant are projected over the SAME stored row,
+ * guest AND the GM all-scopes grant each project an equivalently seeded event,
  * so the GM is a same-shape control rather than a wider one: grant scope
  * does not govern this boundary, `envelopeOf` does.
  */
@@ -448,35 +434,6 @@ describe('projectCampaignStreamForGrant source-only private envelope', () => {
     'offer-remaining',
     '1250000',
   ];
-
-  /** A full contract; every field here is source-only under D12. */
-  function privateContract(id: string): IContract {
-    return {
-      id,
-      name: 'Garrison Duty on Galatea',
-      status: MissionStatus.ACTIVE,
-      type: 'contract',
-      systemId: 'galatea',
-      scenarioIds: [],
-      createdAt: EVENT_TS,
-      updatedAt: EVENT_TS,
-      employerId: 'house-davion',
-      targetId: 'house-liao',
-      paymentTerms: createPaymentTerms({
-        basePayment: new Money(1_250_000),
-        successPayment: new Money(500_000),
-        partialPayment: new Money(250_000),
-        failurePayment: new Money(0),
-        salvagePercent: 35,
-        transportPayment: new Money(100_000),
-        supportPayment: new Money(75_000),
-      }),
-      salvageRights: 'Integrated',
-      commandRights: 'Independent',
-      moraleLevel: AtBMoraleLevel.OVERWHELMING,
-      atbContractType: AtBContractType.GARRISON_DUTY,
-    } as IContract;
-  }
 
   async function commitAcceptedContract(campaignId: string): Promise<void> {
     const result = await appendCampaignCommandBatch(harness.journal, {

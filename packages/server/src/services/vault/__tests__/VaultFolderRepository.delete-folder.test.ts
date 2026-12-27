@@ -1,15 +1,5 @@
-/**
- * VaultFolderRepository Tests
- *
- * Tests for vault folder persistence including folder CRUD operations
- * and folder-item assignments.
- */
-
 import {
   createVaultFolderRepositoryTestSubject,
-  getVaultFolderRepository,
-  mockDatabase,
-  resetVaultFolderRepository,
   type VaultFolderRepository,
 } from './VaultFolderRepository.test-helpers';
 
@@ -85,6 +75,7 @@ describe('VaultFolderRepository', () => {
       expect(items[0].itemId).toBe('unit-123');
       expect(items[0].itemType).toBe('unit');
       expect(items[0].folderId).toBe(folder.id);
+      expect(items[0]).toHaveProperty('assignedAt');
     });
 
     it('should add different item types', async () => {
@@ -187,18 +178,6 @@ describe('VaultFolderRepository', () => {
 
       expect(items).toEqual([]);
     });
-
-    it('should convert stored row to domain object', async () => {
-      const folder = await repository.createFolder('Units');
-      await repository.addItemToFolder(folder.id, 'unit-123', 'unit');
-
-      const items = await repository.getFolderItems(folder.id);
-
-      expect(items[0]).toHaveProperty('folderId');
-      expect(items[0]).toHaveProperty('itemId');
-      expect(items[0]).toHaveProperty('itemType');
-      expect(items[0]).toHaveProperty('assignedAt');
-    });
   });
 
   describe('getItemFolders', () => {
@@ -290,24 +269,6 @@ describe('VaultFolderRepository', () => {
       const items = await repository.getFolderItems(folder.id);
       expect(items).toHaveLength(1);
       expect(items[0].itemType).toBe('pilot');
-    });
-  });
-
-  describe('getVaultFolderRepository', () => {
-    it('should return singleton instance', () => {
-      resetVaultFolderRepository();
-      const instance1 = getVaultFolderRepository();
-      const instance2 = getVaultFolderRepository();
-
-      expect(instance1).toBe(instance2);
-    });
-
-    it('should return new instance after reset', () => {
-      const instance1 = getVaultFolderRepository();
-      resetVaultFolderRepository();
-      const instance2 = getVaultFolderRepository();
-
-      expect(instance1).not.toBe(instance2);
     });
   });
 });

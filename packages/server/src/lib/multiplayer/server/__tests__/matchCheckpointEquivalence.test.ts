@@ -155,15 +155,9 @@ describe('match checkpoint equivalence', () => {
     return getSQLiteService().getDatabase();
   }
 
-  async function seed(
-    db: Database.Database,
-    extras: { branchId?: string } = {},
-  ): Promise<void> {
+  async function seed(db: Database.Database): Promise<void> {
     const projector = createMatchSessionProjector(MATCH_ID);
-    const pipeline = {
-      ...matchAuthoritativePipeline(MATCH_ID, projector),
-      ...extras,
-    };
+    const pipeline = matchAuthoritativePipeline(MATCH_ID, projector);
     const history = matchStoreHistoryReader(source, MATCH_ID);
     const prefix = EVENTS.filter(
       (event) => revisionForMatchSequence(event.sequence) <= BASE_REVISION,
@@ -179,7 +173,8 @@ describe('match checkpoint equivalence', () => {
     );
   }
 
-  it('checkpoint-plus-tail equals full replay for the authoritative match session', async () => {
+  /** The seeded match by full replay and by its checkpoint. */
+  async function recoverBothWays() {
     const db = database();
     await seed(db);
     const projector = createMatchSessionProjector(MATCH_ID);
@@ -196,6 +191,11 @@ describe('match checkpoint equivalence', () => {
       MATCH_SESSION_SCHEMA_REGISTRY,
       projector,
     );
+    return { reference, accelerated };
+  }
+
+  it('checkpoint-plus-tail equals full replay for the authoritative match session', async () => {
+    const { reference, accelerated } = await recoverBothWays();
 
     expect(accelerated.path).toBe('checkpoint-plus-tail');
     expect(accelerated.stateDigest).toStrictEqual(reference.stateDigest);
@@ -207,22 +207,7 @@ describe('match checkpoint equivalence', () => {
   });
 
   it('combat viewer digests stay equal across both paths when fog is on', async () => {
-    const db = database();
-    await seed(db);
-    const projector = createMatchSessionProjector(MATCH_ID);
-    const history = matchStoreHistoryReader(source, MATCH_ID);
-    const reference = runFullReplay(
-      MATCH_SESSION_SCHEMA_REGISTRY,
-      projector,
-      await history.readTail(0),
-    );
-    const accelerated = await new BranchCheckpointCache(db).recover(
-      matchAuthoritativePipeline(MATCH_ID, projector),
-      HEAD_REVISION,
-      history,
-      MATCH_SESSION_SCHEMA_REGISTRY,
-      projector,
-    );
+    const { reference, accelerated } = await recoverBothWays();
     const audience = {
       gmPlayerId: META.hostPlayerId,
       playerIds: META.playerIds,

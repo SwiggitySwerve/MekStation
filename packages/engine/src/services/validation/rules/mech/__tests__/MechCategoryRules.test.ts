@@ -8,11 +8,9 @@ import {
 } from '@/services/validation/rules/mech/MechCategoryRules';
 import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  type IUnitValidationContext,
-  UnitCategory,
-  type IValidatableUnit,
-} from '@/types/validation/UnitValidationInterfaces';
+import { type IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
+
+import { createContext } from './mechContext.test-helpers';
 
 describe('MechCategoryRules', () => {
   const createBaseUnit = (
@@ -34,15 +32,6 @@ describe('MechCategoryRules', () => {
     internalStructureType: 'Standard',
     heatSinkCount: 10,
     ...overrides,
-  });
-
-  const createContext = (unit: IValidatableUnit): IUnitValidationContext => ({
-    unit,
-    unitType: unit.unitType,
-    unitCategory: UnitCategory.MECH,
-    techBase: unit.techBase,
-    options: {},
-    cache: new Map(),
   });
 
   describe('VAL-MECH-001: Engine Required', () => {

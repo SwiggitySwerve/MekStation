@@ -8,34 +8,15 @@ import {
   getRangeModifierForBracket,
 } from './toHit.test-helpers';
 
-// =============================================================================
-// getRangeModifierForBracket Tests
-// =============================================================================
-
 describe('getRangeModifierForBracket', () => {
-  it('should return +0 for Short bracket', () => {
-    const modifier = getRangeModifierForBracket(RangeBracket.Short);
-    expect(modifier.value).toBe(0);
-  });
-
-  it('should return +2 for Medium bracket', () => {
-    const modifier = getRangeModifierForBracket(RangeBracket.Medium);
-    expect(modifier.value).toBe(2);
-  });
-
-  it('should return +4 for Long bracket', () => {
-    const modifier = getRangeModifierForBracket(RangeBracket.Long);
-    expect(modifier.value).toBe(4);
-  });
-
-  it('should return +6 for Extreme bracket', () => {
-    const modifier = getRangeModifierForBracket(RangeBracket.Extreme);
-    expect(modifier.value).toBe(6);
-  });
-
-  it('should return Infinity for OutOfRange bracket', () => {
-    const modifier = getRangeModifierForBracket(RangeBracket.OutOfRange);
-    expect(modifier.value).toBe(Infinity);
+  it.each([
+    ['+0', 'Short', RangeBracket.Short, 0],
+    ['+2', 'Medium', RangeBracket.Medium, 2],
+    ['+4', 'Long', RangeBracket.Long, 4],
+    ['+6', 'Extreme', RangeBracket.Extreme, 6],
+    ['Infinity', 'OutOfRange', RangeBracket.OutOfRange, Infinity],
+  ])('should return %s for %s bracket', (_penalty, _name, bracket, value) => {
+    expect(getRangeModifierForBracket(bracket).value).toBe(value);
   });
 
   it('should set source to "range"', () => {
@@ -44,34 +25,15 @@ describe('getRangeModifierForBracket', () => {
   });
 });
 
-// =============================================================================
-// calculateAttackerMovementModifier Tests
-// =============================================================================
-
 describe('calculateAttackerMovementModifier', () => {
-  it('should return +0 for stationary', () => {
-    const modifier = calculateAttackerMovementModifier(MovementType.Stationary);
-    expect(modifier.value).toBe(0);
-  });
-
-  it('should return +1 for walking', () => {
-    const modifier = calculateAttackerMovementModifier(MovementType.Walk);
-    expect(modifier.value).toBe(1);
-  });
-
-  it('should return +2 for running', () => {
-    const modifier = calculateAttackerMovementModifier(MovementType.Run);
-    expect(modifier.value).toBe(2);
-  });
-
-  it('should return +2 for TacOps Evade', () => {
-    const modifier = calculateAttackerMovementModifier(MovementType.Evade);
-    expect(modifier.value).toBe(2);
-  });
-
-  it('should return +3 for jumping', () => {
-    const modifier = calculateAttackerMovementModifier(MovementType.Jump);
-    expect(modifier.value).toBe(3);
+  it.each([
+    ['+0', 'stationary', MovementType.Stationary, 0],
+    ['+1', 'walking', MovementType.Walk, 1],
+    ['+2', 'running', MovementType.Run, 2],
+    ['+2', 'TacOps Evade', MovementType.Evade, 2],
+    ['+3', 'jumping', MovementType.Jump, 3],
+  ])('should return %s for %s', (_penalty, _name, movement, value) => {
+    expect(calculateAttackerMovementModifier(movement).value).toBe(value);
   });
 
   it('should set source to "attacker_movement"', () => {
@@ -84,10 +46,6 @@ describe('calculateAttackerMovementModifier', () => {
     expect(modifier.description).toContain('jump');
   });
 });
-
-// =============================================================================
-// calculateTMM Tests
-// =============================================================================
 
 describe('calculateTMM', () => {
   describe('stationary target', () => {

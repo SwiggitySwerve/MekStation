@@ -3,8 +3,6 @@
  * drafts, saving and reopening, and BLK import and export (`extra_seats`,
  * MegaMek 48fcb2f64 BLKTankFile.java:135-137, BLKFile.java:1302-1304).
  */
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
@@ -25,20 +23,12 @@ import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weig
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { createNewVehicleStore } from '../useVehicleStore';
-import {
-  clearAllVehicleStores,
-  duplicateVehicle,
-  registerVehicleStore,
-} from '../vehicleStoreRegistry';
+import { clearAllVehicleStores } from '../vehicleStoreRegistry';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -118,15 +108,6 @@ describe('vehicle store', () => {
         projectEditorVehicleSourceRuleInput(store.getState()),
       ).errors.join(' '),
     ).toMatch(/item slots/);
-  });
-
-  it('copies the seats of a unit', () => {
-    const store = newStore();
-    store.getState().setExtraCrewSeats(3);
-    registerVehicleStore(store);
-    expect(duplicateVehicle(store.getState().id)!.getState()).toMatchObject({
-      extraCrewSeats: 3,
-    });
   });
 });
 

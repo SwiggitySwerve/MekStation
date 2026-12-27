@@ -1,8 +1,6 @@
 /**
  * Customizer E2E Tests
  *
- * Tests for the unit customizer, focusing on aerospace fighters in Phase 8.
- * Future phases will add vehicle, OmniMech, and exotic mech tests.
  *
  * @tags @customizer
  */
@@ -36,6 +34,12 @@ test.setTimeout(30000);
 async function waitForHydration(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(500); // Extra time for React hydration
+}
+
+async function openCustomizer(page: Page) {
+  await page.goto('/customizer');
+  await waitForHydration(page);
+  await waitForTabManagerStoreReady(page);
 }
 
 // =============================================================================
@@ -171,9 +175,7 @@ test.describe('Aerospace Tab Navigation @customizer', () => {
 
 test.describe('Vehicle Unit Creation @customizer @vehicle', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
+    await openCustomizer(page);
   });
 
   test('can create light vehicle', async ({ page }) => {
@@ -224,9 +226,7 @@ test.describe('Vehicle Structure Tab @customizer @vehicle', () => {
   let vehicleId: string;
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
+    await openCustomizer(page);
 
     vehicleId = await createVehicleUnit(page, {
       name: 'Structure Test Vehicle',
@@ -258,9 +258,7 @@ test.describe('Vehicle Tab Navigation @customizer @vehicle', () => {
   let vehicleId: string;
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
+    await openCustomizer(page);
 
     vehicleId = await createVehicleUnit(page, {
       name: 'Nav Test Vehicle',
@@ -295,9 +293,7 @@ test.describe('Vehicle Tab Navigation @customizer @vehicle', () => {
 
 test.describe('Vehicle Motion Types @customizer @vehicle', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
+    await openCustomizer(page);
   });
 
   test('wheeled vehicle has correct motion type', async ({ page }) => {
@@ -333,9 +329,7 @@ test.describe('Vehicle Motion Types @customizer @vehicle', () => {
 
 test.describe('OmniMech Unit Creation @customizer @omnimech', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
+    await openCustomizer(page);
   });
 
   test('can create OmniMech unit directly', async ({ page }) => {
@@ -397,9 +391,7 @@ test.describe('OmniMech Unit Creation @customizer @omnimech', () => {
 
 test.describe('OmniMech Base Chassis Heat Sinks @customizer @omnimech', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
+    await openCustomizer(page);
   });
 
   test('can update baseChassisHeatSinks after creation', async ({ page }) => {
@@ -448,9 +440,7 @@ test.describe('OmniMech Tab Navigation @customizer @omnimech', () => {
   let omniMechId: string;
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
+    await openCustomizer(page);
 
     omniMechId = await createOmniMechUnit(page, {
       name: 'Nav Test OmniMech',
@@ -499,9 +489,7 @@ test.describe('OmniMech UI Elements @customizer @omnimech', () => {
   let omniMechId: string;
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-    await waitForTabManagerStoreReady(page);
+    await openCustomizer(page);
 
     omniMechId = await createOmniMechUnit(page, {
       name: 'UI Test OmniMech',

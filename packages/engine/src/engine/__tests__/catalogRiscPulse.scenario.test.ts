@@ -11,7 +11,6 @@ import type {
   IAttackIntentState,
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
-  IGameEvent,
   IWeaponStatus,
 } from '@/types/gameplay';
 
@@ -24,6 +23,7 @@ import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { weaponFireModes } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { of as payloads } from './catalogSupport.test-helpers';
 
 const TEMPLAR = 'battlemechs/6-dark-age/standard/Templar TLR1-ORISC';
 const WENDIGO = 'battlemechs/6-dark-age/standard/Wendigo-XR (Prime)';
@@ -44,12 +44,6 @@ const pulseWeapons = (battle: ICatalogBattle): readonly string[] =>
     )
     .map((w) => w.name)
     .sort();
-
-const payloads = <T>(
-  events: readonly IGameEvent[],
-  type: GameEventType,
-): readonly T[] =>
-  events.filter((e) => e.type === type).map((e) => e.payload as T);
 
 function fireLargeLaser(mode: 'Pulse' | undefined, dice: readonly number[]) {
   const battle = catalogBattle(TEMPLAR, 6);

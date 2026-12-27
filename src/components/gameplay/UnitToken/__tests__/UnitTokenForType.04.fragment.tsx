@@ -18,7 +18,6 @@ describe('UnitTokenForType event projection', () => {
       isDestroyed: true,
     });
     renderInSvg(<UnitTokenForType token={token} onClick={jest.fn()} />);
-    // MechToken renders data-testid="unit-destroyed-overlay" when destroyed.
     expect(screen.getByTestId('unit-destroyed-overlay')).toBeInTheDocument();
   });
 
@@ -51,47 +50,25 @@ describe('UnitTokenForType event projection', () => {
     );
   });
 
-  it('keeps shutdown visible after a failed startup attempt', () => {
-    const token = makeToken({ unitId: 'shutdown-mech' });
-    renderInSvg(
-      <UnitTokenForType
-        token={token}
-        onClick={jest.fn()}
-        events={[
-          makeEvent(
-            GameEventType.ShutdownCheck,
-            {
-              unitId: 'shutdown-mech',
-              heatLevel: 18,
-              targetNumber: 6,
-              roll: 4,
-              shutdownOccurred: true,
-            },
-            1,
-          ),
-          makeEvent(
-            GameEventType.StartupAttempt,
-            {
-              unitId: 'shutdown-mech',
-              targetNumber: 6,
-              roll: 5,
-              success: false,
-            },
-            2,
-          ),
-        ]}
-      />,
-    );
-
-    expect(screen.getByTestId('shutdown-overlay')).toBeInTheDocument();
-    expect(screen.getByTestId('startup-pulse')).toHaveAttribute(
-      'data-outcome',
+  it.each([
+    [
+      'keeps shutdown visible after a failed startup attempt',
+      'shutdown-mech',
+      5,
+      false,
+      true,
       'failure',
-    );
-  });
-
-  it('clears shutdown after a successful startup attempt', () => {
-    const token = makeToken({ unitId: 'restarted-mech' });
+    ],
+    [
+      'clears shutdown after a successful startup attempt',
+      'restarted-mech',
+      8,
+      true,
+      false,
+      'success',
+    ],
+  ])('%s', (_title, unitId, roll, success, overlayShown, outcome) => {
+    const token = makeToken({ unitId });
     renderInSvg(
       <UnitTokenForType
         token={token}
@@ -100,7 +77,7 @@ describe('UnitTokenForType event projection', () => {
           makeEvent(
             GameEventType.ShutdownCheck,
             {
-              unitId: 'restarted-mech',
+              unitId,
               heatLevel: 18,
               targetNumber: 6,
               roll: 4,
@@ -110,22 +87,19 @@ describe('UnitTokenForType event projection', () => {
           ),
           makeEvent(
             GameEventType.StartupAttempt,
-            {
-              unitId: 'restarted-mech',
-              targetNumber: 6,
-              roll: 8,
-              success: true,
-            },
+            { unitId, targetNumber: 6, roll, success },
             2,
           ),
         ]}
       />,
     );
 
-    expect(screen.queryByTestId('shutdown-overlay')).toBeNull();
+    expect(screen.queryByTestId('shutdown-overlay') !== null).toBe(
+      overlayShown,
+    );
     expect(screen.getByTestId('startup-pulse')).toHaveAttribute(
       'data-outcome',
-      'success',
+      outcome,
     );
   });
 });

@@ -21,29 +21,11 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums';
 import { Money } from '@/types/campaign/Money';
 
-jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
-  useCampaignPageShell: () => {
-    const store = jest
-      .requireActual('@/stores/campaign/useCampaignStore')
-      .useCampaignStore();
-    return { campaign: store().campaign, store, isClient: true };
-  },
-  useCampaignLoadStatus: () => ({}),
-  renderPendingCampaignPage: () => null,
-  getLoadedCampaign: (shell: { campaign: unknown }) => shell.campaign,
-  CampaignPageFrameFromShell: ({ children }: React.PropsWithChildren) => (
-    <div>{children}</div>
-  ),
-  CampaignCommandBody: ({
-    actionError,
-    children,
-  }: React.PropsWithChildren<{ actionError?: string | null }>) => (
-    <>
-      {actionError && <p data-testid="action-error">{actionError}</p>}
-      {children}
-    </>
-  ),
-}));
+jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () =>
+  jest
+    .requireActual('./campaignPageShell.test-helpers')
+    .campaignPageShellMock(),
+);
 
 const live = (): ICampaignWithCommand => campaignStore().getState().campaign!;
 const roster = () => useCampaignRosterStore.getState();

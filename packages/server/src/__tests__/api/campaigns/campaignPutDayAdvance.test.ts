@@ -102,13 +102,11 @@ async function hosted(id: string) {
     state: authoritativeStateFromSerializedCampaign(record),
   });
   let held = entry.host.getState();
-  let last = -1;
   const seen: { day: number; balance: number }[] = [];
   const joined = await entry.syncSession.joinGuest(
     'ABC234',
     (event: ICampaignEvent) => {
       held = applyCampaignEvent(held, event);
-      last = Math.max(last, event.sequence);
       seen.push({ day: held.day, balance: held.balance });
     },
     GUEST,

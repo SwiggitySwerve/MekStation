@@ -3,38 +3,17 @@
  * critical slot hit wounds the pilot on 8+, one roll for each slot (MegaMek
  * 48fcb2f64 TWGameManager.java:20830-20855).
  */
-import type { IGameEvent, IGameUnit, IPilotHitPayload } from '@/types/gameplay';
+import type { IGameUnit } from '@/types/gameplay';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core';
-import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
-import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
 import { GameEventType } from '@/types/gameplay';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
-import { toAIUnitState } from '../GameEngine.helpers';
-import {
-  catalogBattle,
-  readCatalogUnit,
-  type CatalogUnitFile,
-} from './catalogBattle';
+import { catalogBattle, type CatalogUnitFile } from './catalogBattle';
+import { bare, pilotHits, scriptedShot } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
 /** An Atlas with no armor on its centre torso, so a hit reaches structure. */
-function bareChest(): CatalogUnitFile {
-  const atlas = readCatalogUnit(ATLAS);
-  const armor = atlas.armor as unknown as {
-    allocation: Record<string, unknown>;
-  };
-  return {
-    ...atlas,
-    armor: {
-      ...armor,
-      allocation: { ...armor.allocation, CENTER_TORSO: { front: 0, rear: 0 } },
-    },
-  } as unknown as CatalogUnitFile;
-}
+const bareChest = () => bare(ATLAS, 'CENTER_TORSO');
 
 /** A player's battle takes each die of its damage rolls from two draws. */
 const drawn = (dice: readonly number[]) => dice.flatMap((die) => [die, die]);
@@ -62,11 +41,6 @@ function laserShot(
   return { battle, laser };
 }
 
-const pilotHits = (events: readonly IGameEvent[]): IPilotHitPayload[] =>
-  events
-    .filter((event) => event.type === GameEventType.PilotHit)
-    .map((event) => event.payload as IPilotHitPayload);
-
 function played(
   target: CatalogUnitFile | string,
   abilities: readonly string[],
@@ -84,36 +58,7 @@ function simulated(
   dice: readonly number[],
 ) {
   const { battle, laser } = laserShot(target, { abilities: [...abilities] });
-  const live = battle.session.getSession();
-  const { units } = live.currentState;
-  const events: IGameEvent[] = [];
-  const shooter = new BotPlayer(new SeededRandom(1));
-  shooter.playAttackPhase = () => ({
-    type: GameEventType.AttackDeclared,
-    payload: {
-      attackerId: 'attacker',
-      targetId: 'target',
-      weapons: [laser.id],
-    },
-  });
-  const queue = [...dice];
-  let diceDrawn = 0;
-  runWeaponAttackForUnit({
-    unitId: 'attacker',
-    events,
-    gameId: live.id,
-    grid: createRecoveredGridFromSession(live),
-    currentState: live.currentState,
-    botPlayer: shooter,
-    allAIUnits: [toAIUnitState(units.attacker, battle.attacker.weapons, 4)],
-    d6Roller: () => {
-      diceDrawn += 1;
-      return queue.shift() ?? 3;
-    },
-    weaponsByUnit: new Map([['attacker', battle.attacker.weapons]]),
-    getOrSeedManifest: createWeaponAttackManifestResolver(new Map()),
-  });
-  return { events, diceDrawn };
+  return scriptedShot(battle, laser.id, dice);
 }
 
 describe.each([
@@ -175,21 +120,8 @@ describe.each([
 });
 
 /** A Dasher with no armor on its right torso: one medium laser takes it off. */
-function bareSide(): CatalogUnitFile {
-  const dasher = readCatalogUnit(
-    'battlemechs/3-succession-wars/advanced/Dasher A',
-  );
-  const armor = dasher.armor as unknown as {
-    allocation: Record<string, unknown>;
-  };
-  return {
-    ...dasher,
-    armor: {
-      ...armor,
-      allocation: { ...armor.allocation, RIGHT_TORSO: { front: 0, rear: 0 } },
-    },
-  } as unknown as CatalogUnitFile;
-}
+const bareSide = () =>
+  bare('battlemechs/3-succession-wars/advanced/Dasher A', 'RIGHT_TORSO');
 
 describe.each([
   ['a player battle', played, drawn],

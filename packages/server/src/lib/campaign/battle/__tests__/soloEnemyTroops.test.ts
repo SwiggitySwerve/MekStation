@@ -2,7 +2,6 @@
  * A Solo battle against vehicles with troops inside: they start aboard, the
  * computer lets them out near the company, and the battle is settled with them.
  */
-import { soloEnrollmentSchema } from '@/types/campaign/SoloEnrollment';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { simulateSoloBattle } from '../soloEncounter';
@@ -14,32 +13,14 @@ import {
 import { applySoloBattle } from '../soloSettlement';
 import { findSoloBattle, inSoloDatabase } from './soloFixture';
 import {
-  enrollSeededCompany,
-  freshAccess,
+  enrollAgainstVehicles,
   operationSettings,
-  saveProgress,
-  twoUnitCompany,
 } from './soloOperationsFixture';
 
 const { opponentRef: _, ...settings } = operationSettings;
 
 async function fight(seed: number) {
-  const access = freshAccess();
-  enrollSeededCompany(
-    access,
-    'snapshot',
-    soloEnrollmentSchema.parse(twoUnitCompany()),
-    { currentDate: '3025-06-01T00:00:00.000Z', rngSeed: seed },
-  );
-  saveProgress(access, (body) => ({
-    ...body,
-    options: {
-      ...body.options,
-      enemyMechLances: 0,
-      enemyMixedLances: 0,
-      enemyVehicleLances: 1,
-    },
-  }));
+  const access = enrollAgainstVehicles(seed);
   const desk = soloOperationDesk(access);
   const review = prepareSoloOperation(access, {
     ...settings,

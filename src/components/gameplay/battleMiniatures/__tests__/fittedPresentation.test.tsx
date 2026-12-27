@@ -1,5 +1,4 @@
 import { render } from '@testing-library/react';
-/** @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md */
 import React from 'react';
 
 import {
@@ -13,14 +12,13 @@ import {
   createTabletopProjection,
   projectTabletopVertex,
 } from '../../HexMapDisplay/tabletopProjection';
-import { miniaturePalette } from '../../sprites/mechMiniatureProfiles';
 import {
   MechPartGroup,
   MechPartMaterial,
   type IMechPart,
 } from '../../tabletop/mechKitParts';
 import { MechPosture, measureMechModelBounds } from '../../tabletop/mechMesh';
-import { mechMaterialPalette } from '../../tabletop/mechPalette';
+import { sculptPalette } from '../../tabletop/mechPalette';
 import { withMiniatureCanvas } from '../../tabletop/miniatureRendering/miniatureImage.test-helpers';
 import { tabletopLabelModelBounds } from '../../tabletop/TabletopLabels.modelBounds';
 import { TabletopMech } from '../../tabletop/TabletopMech';
@@ -51,13 +49,7 @@ const plate: IMechPart = {
 const model = {
   parts: [plate],
   pose: { headingSteps: 0, twistSteps: 0, posture: MechPosture.Standing },
-  palette: mechMaterialPalette(
-    miniaturePalette({
-      side: GameSide.Player,
-      isDestroyed: false,
-      hasTintOverride: false,
-    }),
-  ),
+  palette: sculptPalette(GameSide.Player, false),
 };
 const tabletop = (step: 0 | 1 = 0) =>
   createTabletopProjection([token.position], new Map(), step);

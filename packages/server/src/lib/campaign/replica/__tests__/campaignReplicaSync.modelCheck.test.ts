@@ -1,8 +1,8 @@
 import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 
+import { ControllableSocket } from '@/lib/campaign/replica/__tests__/replicaTestHarness';
 import {
   CampaignReplicaSyncClient,
-  type IReplicaSyncSocket,
   type ReplicaSyncStatus,
 } from '@/lib/campaign/replica/CampaignReplicaSyncClient';
 import {
@@ -13,32 +13,6 @@ import {
   formatModelCheckFailure,
   verifyStateMachine,
 } from '@/test-utils/stateMachineModelChecker';
-
-class ControllableSocket implements IReplicaSyncSocket {
-  public closed = false;
-  public readonly sent: string[] = [];
-  private readonly listeners = new Map<string, ((data?: unknown) => void)[]>();
-
-  send(data: string): void {
-    this.sent.push(data);
-  }
-
-  close(): void {
-    this.closed = true;
-  }
-
-  on(event: string, listener: (data?: unknown) => void): void {
-    const existing = this.listeners.get(event) ?? [];
-    existing.push(listener);
-    this.listeners.set(event, existing);
-  }
-
-  emit(event: string, data?: unknown): void {
-    for (const listener of this.listeners.get(event) ?? []) {
-      listener(data);
-    }
-  }
-}
 
 type SyncAction =
   | 'connect'
@@ -201,7 +175,6 @@ describe('CampaignReplicaSyncClient & campaignSyncUxState exhaustive BFS model c
     if (!result.proved) {
       throw new Error(formatModelCheckFailure(result, (a) => a));
     }
-    expect(result.proved).toBe(true);
     expect(result.statesExplored).toBeGreaterThan(100);
   });
 

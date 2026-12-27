@@ -8,18 +8,11 @@ import type { IAttackResolvedPayload, IGameEvent } from '@/types/gameplay';
 import { GameEventType } from '@/types/gameplay';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 
-import { catalogBattle, catalogUnitFiles } from './catalogBattle';
+import { catalogBattle } from './catalogBattle';
+import { find } from './catalogSupport.test-helpers';
 
 const HIT = [6, 5];
 const SEVEN = [3, 4];
-
-function find(name: string, family = 'battlemechs'): string {
-  const file = catalogUnitFiles(family).find((path) =>
-    path.endsWith(`/${name}`),
-  );
-  if (!file) throw new Error(`No unit file ${name}`);
-  return file;
-}
 
 /** Fire the first mount of a weapon; `dice` follow the attack roll. */
 function shoot(
@@ -39,7 +32,6 @@ function shoot(
   const shots = of(GameEventType.AttackResolved);
   expect(shots).toHaveLength(1);
   return {
-    weapon,
     shot: shots[0].payload as IAttackResolvedPayload,
     applied: of(GameEventType.DamageApplied).map(
       (event) => event.payload as { location: string; damage: number },
@@ -47,6 +39,22 @@ function shoot(
     spent: of(GameEventType.AmmoConsumed).length,
   };
 }
+
+const landsGroups = (
+  ...[unit, weapon, distance, cluster, groups]: [
+    string,
+    string,
+    number,
+    readonly number[],
+    number[],
+  ]
+) => {
+  const { shot, applied, spent } = shoot(unit, weapon, distance, cluster);
+  expect(shot.hit).toBe(true);
+  expect(applied.map((hit) => hit.damage)).toEqual(groups);
+  expect(shot.damage).toBe(groups.reduce((sum, n) => sum + n, 0));
+  expect(spent).toBe(1);
+};
 
 describe('cluster weapons of a catalog unit in battle', () => {
   it('lands a Rocket Launcher 10 in groups of five rockets', () => {
@@ -90,16 +98,7 @@ describe('cluster weapons of a catalog unit in battle', () => {
     ['Axman AXM-6X', 'Thunderbolt 15', 6, [], [15]],
     ['Axman AXM-6X', 'Thunderbolt 15', 3, [], [7]],
     ['Thunder Hawk TDK-7Z', 'Thunderbolt 20', 6, [], [20]],
-  ])(
-    'lands the damage of %s firing a %s at %i hexes',
-    (unit, weapon, distance, cluster, groups) => {
-      const { shot, applied, spent } = shoot(unit, weapon, distance, cluster);
-      expect(shot.hit).toBe(true);
-      expect(applied.map((hit) => hit.damage)).toEqual(groups);
-      expect(shot.damage).toBe(groups.reduce((sum, n) => sum + n, 0));
-      expect(spent).toBe(1);
-    },
-  );
+  ])('lands the damage of %s firing a %s at %i hexes', landsGroups);
 
   // A roll of 7 counts as 9 at short range (up to 8 hexes) and as 7 up to 16;
   // beyond that a 4 counts as 2 (HAGWeaponHandler.java, calcHits). Slugs for a
@@ -114,16 +113,7 @@ describe('cluster weapons of a catalog unit in battle', () => {
     ['Cygnus 2', 'HAG/40', 6, SEVEN, [5, 5, 5, 5, 5, 5, 2]],
     ['Cygnus 2', 'HAG/40', 12, SEVEN, [5, 5, 5, 5, 4]],
     ['Cygnus 2', 'HAG/40', 18, [1, 3], [5, 5, 2]],
-  ])(
-    'shifts the %s %s cluster roll by its range at %i hexes',
-    (unit, weapon, distance, cluster, groups) => {
-      const { shot, applied, spent } = shoot(unit, weapon, distance, cluster);
-      expect(shot.hit).toBe(true);
-      expect(applied.map((hit) => hit.damage)).toEqual(groups);
-      expect(shot.damage).toBe(groups.reduce((sum, n) => sum + n, 0));
-      expect(spent).toBe(1);
-    },
-  );
+  ])('shifts the %s %s cluster roll by its range at %i hexes', landsGroups);
 
   // TWRulesWeapons.java:65; the Core rule is CoreRulesWeapons.java:62.
   it.each([

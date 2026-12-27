@@ -5,39 +5,27 @@ import {
 import {
   calculateAerospaceOffensiveBV,
   normalizeArcLocation,
-  type IAerospaceBVInput,
 } from '../aerospaceBV';
-
-function baseInput(
-  overrides: Partial<IAerospaceBVInput> = {},
-): IAerospaceBVInput {
-  return {
-    subType: AerospaceSubType.AEROSPACE_FIGHTER,
-    tonnage: 50,
-    structuralIntegrity: 5,
-    safeThrust: 5,
-    maxThrust: 8,
-    armorType: 'standard',
-    totalArmorPoints: 0,
-    equipment: [],
-    ammo: [],
-    ...overrides,
-  };
-}
 
 describe('calculateAerospaceOffensiveBV arc fire pool', () => {
   it('keeps all forward arcs full when LeftWing is primary', () => {
-    const result = calculateAerospaceOffensiveBV(
-      baseInput({
-        equipment: [
-          // LeftWing has higher BV than Nose
-          { id: 'medium-laser', location: AerospaceArc.LEFT_WING },
-          { id: 'medium-laser', location: AerospaceArc.LEFT_WING },
-          { id: 'medium-laser', location: AerospaceArc.LEFT_WING },
-          { id: 'medium-laser', location: AerospaceArc.NOSE },
-        ],
-      }),
-    );
+    const result = calculateAerospaceOffensiveBV({
+      subType: AerospaceSubType.AEROSPACE_FIGHTER,
+      tonnage: 50,
+      structuralIntegrity: 5,
+      safeThrust: 5,
+      maxThrust: 8,
+      armorType: 'standard',
+      totalArmorPoints: 0,
+      ammo: [],
+      equipment: [
+        // LeftWing has higher BV than Nose
+        { id: 'medium-laser', location: AerospaceArc.LEFT_WING },
+        { id: 'medium-laser', location: AerospaceArc.LEFT_WING },
+        { id: 'medium-laser', location: AerospaceArc.LEFT_WING },
+        { id: 'medium-laser', location: AerospaceArc.NOSE },
+      ],
+    });
     expect(result.primaryArc).toBe(AerospaceArc.LEFT_WING);
     const rw = result.arcContributions.find(
       (c) => c.arc === AerospaceArc.RIGHT_WING,

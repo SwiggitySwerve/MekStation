@@ -46,171 +46,111 @@ describe('runPSRPhase behavior', () => {
     );
   });
 
-  it('uses the unit piloting skill when calculating pending PSR target numbers', () => {
-    const unit = makeUnit({
-      piloting: 3,
-      pendingPSRs: [createDamagePSR('player-1')],
-    });
-    const state = makeState(unit);
-    const events: IGameEvent[] = [];
-
-    runPSRPhase({
-      state,
-      events,
-      gameId: state.gameId,
-      random: fixedRandom(0.99),
-    });
-
-    const resolved = events.find((e) => e.type === GameEventType.PSRResolved);
-    expect(resolved?.payload).toMatchObject({
-      unitId: 'player-1',
-      targetNumber: 4,
-      passed: true,
-      reasonCode: PSRTrigger.PhaseDamage20Plus,
-    });
-  });
-
-  it('does not apply Stable to non-kick/push runner PSR target numbers', () => {
-    const unit = makeUnit({
-      unitQuirks: [UNIT_QUIRK_IDS.STABLE],
-      pendingPSRs: [createDamagePSR('player-1')],
-    });
-    const state = makeState(unit);
-    const events: IGameEvent[] = [];
-
-    runPSRPhase({
-      state,
-      events,
-      gameId: state.gameId,
-      random: fixedRandom(0.99),
-    });
-
-    const resolved = events.find((e) => e.type === GameEventType.PSRResolved)
-      ?.payload as IPSRResolvedPayload | undefined;
-    expect(resolved).toMatchObject({
-      unitId: 'player-1',
-      targetNumber: 6,
-      modifiers: 1,
-      passed: true,
-      reasonCode: PSRTrigger.PhaseDamage20Plus,
-    });
-  });
-
-  it('applies source-backed Stable relief to runner kick PSR target numbers', () => {
-    const unit = makeUnit({
-      unitQuirks: [UNIT_QUIRK_IDS.STABLE],
-      pendingPSRs: [createKickedPSR('player-1')],
-    });
-    const state = makeState(unit);
-    const events: IGameEvent[] = [];
-
-    runPSRPhase({
-      state,
-      events,
-      gameId: state.gameId,
-      random: fixedRandom(0.99),
-    });
-
-    const resolved = events.find((e) => e.type === GameEventType.PSRResolved)
-      ?.payload as IPSRResolvedPayload | undefined;
-    expect(resolved).toMatchObject({
-      unitId: 'player-1',
-      targetNumber: 4,
-      modifiers: -1,
-      passed: true,
-      reasonCode: PSRTrigger.Kicked,
-    });
-  });
-
-  it('applies Easy Pilot to source-backed terrain and phase-damage PSRs when piloting is worse than 3', () => {
-    const unit = makeUnit({
-      unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      pendingPSRs: [createRubblePSR('player-1'), createDamagePSR('player-1')],
-    });
-    const state = makeState(unit);
-    const events: IGameEvent[] = [];
-
-    runPSRPhase({
-      state,
-      events,
-      gameId: state.gameId,
-      random: fixedRandom(0.99),
-    });
-
-    const resolved = events
-      .filter((e) => e.type === GameEventType.PSRResolved)
-      .map((e) => e.payload as IPSRResolvedPayload);
-    expect(resolved).toMatchObject([
-      {
-        unitId: 'player-1',
-        targetNumber: 4,
-        modifiers: -1,
-        passed: true,
-        reasonCode: PSRTrigger.EnteringRubble,
+  it.each<{
+    name: string;
+    unit: Parameters<typeof makeUnit>[0];
+    expected: Partial<IPSRResolvedPayload>[];
+  }>([
+    {
+      name: 'uses the unit piloting skill when calculating pending PSR target numbers',
+      unit: { piloting: 3, pendingPSRs: [createDamagePSR('player-1')] },
+      expected: [{ targetNumber: 4, reasonCode: PSRTrigger.PhaseDamage20Plus }],
+    },
+    {
+      name: 'does not apply Stable to non-kick/push runner PSR target numbers',
+      unit: {
+        unitQuirks: [UNIT_QUIRK_IDS.STABLE],
+        pendingPSRs: [createDamagePSR('player-1')],
       },
-      {
-        unitId: 'player-1',
-        targetNumber: 5,
-        modifiers: 0,
-        passed: true,
-        reasonCode: PSRTrigger.PhaseDamage20Plus,
+      expected: [
+        {
+          targetNumber: 6,
+          modifiers: 1,
+          reasonCode: PSRTrigger.PhaseDamage20Plus,
+        },
+      ],
+    },
+    {
+      name: 'applies source-backed Stable relief to runner kick PSR target numbers',
+      unit: {
+        unitQuirks: [UNIT_QUIRK_IDS.STABLE],
+        pendingPSRs: [createKickedPSR('player-1')],
       },
-    ]);
-  });
-
-  it('does not apply Easy Pilot when base piloting is 3 or better', () => {
-    const unit = makeUnit({
-      piloting: 3,
-      unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      pendingPSRs: [createRubblePSR('player-1'), createDamagePSR('player-1')],
-    });
-    const state = makeState(unit);
-    const events: IGameEvent[] = [];
-
-    runPSRPhase({
-      state,
-      events,
-      gameId: state.gameId,
-      random: fixedRandom(0.99),
-    });
-
-    const resolved = events
-      .filter((e) => e.type === GameEventType.PSRResolved)
-      .map((e) => e.payload as IPSRResolvedPayload);
-    expect(resolved).toMatchObject([
-      {
-        unitId: 'player-1',
-        targetNumber: 3,
-        modifiers: 0,
-        passed: true,
-        reasonCode: PSRTrigger.EnteringRubble,
+      expected: [
+        { targetNumber: 4, modifiers: -1, reasonCode: PSRTrigger.Kicked },
+      ],
+    },
+    {
+      name: 'applies Easy Pilot to source-backed terrain and phase-damage PSRs when piloting is worse than 3',
+      unit: {
+        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+        pendingPSRs: [createRubblePSR('player-1'), createDamagePSR('player-1')],
       },
-      {
-        unitId: 'player-1',
-        targetNumber: 4,
-        modifiers: 1,
-        passed: true,
-        reasonCode: PSRTrigger.PhaseDamage20Plus,
+      expected: [
+        {
+          targetNumber: 4,
+          modifiers: -1,
+          reasonCode: PSRTrigger.EnteringRubble,
+        },
+        {
+          targetNumber: 5,
+          modifiers: 0,
+          reasonCode: PSRTrigger.PhaseDamage20Plus,
+        },
+      ],
+    },
+    {
+      name: 'does not apply Easy Pilot when base piloting is 3 or better',
+      unit: {
+        piloting: 3,
+        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+        pendingPSRs: [createRubblePSR('player-1'), createDamagePSR('player-1')],
       },
-    ]);
-  });
-
-  it('suppresses Cramped Cockpit PSR penalties for Small Pilot in runner resolution', () => {
-    const state = makeState(
-      makeUnit({
+      expected: [
+        {
+          targetNumber: 3,
+          modifiers: 0,
+          reasonCode: PSRTrigger.EnteringRubble,
+        },
+        {
+          targetNumber: 4,
+          modifiers: 1,
+          reasonCode: PSRTrigger.PhaseDamage20Plus,
+        },
+      ],
+    },
+    {
+      name: 'applies the Cramped Cockpit PSR penalty in runner resolution',
+      unit: {
         unitQuirks: [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
         pendingPSRs: [createDamagePSR('player-1')],
-      }),
-    );
-    const smallPilotState = makeState(
-      makeUnit({
+      },
+      expected: [
+        {
+          targetNumber: 7,
+          modifiers: 2,
+          reasonCode: PSRTrigger.PhaseDamage20Plus,
+        },
+      ],
+    },
+    {
+      name: 'suppresses Cramped Cockpit PSR penalties for Small Pilot in runner resolution',
+      unit: {
         abilities: ['small_pilot'],
         unitQuirks: [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
         pendingPSRs: [createDamagePSR('player-1')],
-      }),
-    );
+      },
+      expected: [
+        {
+          targetNumber: 6,
+          modifiers: 1,
+          reasonCode: PSRTrigger.PhaseDamage20Plus,
+        },
+      ],
+    },
+  ])('$name', ({ unit, expected }) => {
+    const state = makeState(makeUnit(unit));
     const events: IGameEvent[] = [];
-    const smallPilotEvents: IGameEvent[] = [];
 
     runPSRPhase({
       state,
@@ -218,32 +158,16 @@ describe('runPSRPhase behavior', () => {
       gameId: state.gameId,
       random: fixedRandom(0.99),
     });
-    runPSRPhase({
-      state: smallPilotState,
-      events: smallPilotEvents,
-      gameId: smallPilotState.gameId,
-      random: fixedRandom(0.99),
-    });
 
-    const resolved = events.find((e) => e.type === GameEventType.PSRResolved)
-      ?.payload as IPSRResolvedPayload | undefined;
-    const smallPilotResolved = smallPilotEvents.find(
-      (e) => e.type === GameEventType.PSRResolved,
-    )?.payload as IPSRResolvedPayload | undefined;
-
-    expect(resolved).toMatchObject({
-      unitId: 'player-1',
-      targetNumber: 7,
-      modifiers: 2,
-      passed: true,
-      reasonCode: PSRTrigger.PhaseDamage20Plus,
-    });
-    expect(smallPilotResolved).toMatchObject({
-      unitId: 'player-1',
-      targetNumber: 6,
-      modifiers: 1,
-      passed: true,
-      reasonCode: PSRTrigger.PhaseDamage20Plus,
-    });
+    const resolved = events
+      .filter((e) => e.type === GameEventType.PSRResolved)
+      .map((e) => e.payload as IPSRResolvedPayload);
+    expect(resolved).toMatchObject(
+      expected.map((payload) => ({
+        unitId: 'player-1',
+        passed: true,
+        ...payload,
+      })),
+    );
   });
 });

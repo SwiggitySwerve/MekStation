@@ -20,20 +20,9 @@ import { calculateToHitWithC3Result } from '@/utils/gameplay/toHit/c3';
 import { weaponToHitModifier } from '@/utils/gameplay/toHit/weaponAccuracy';
 
 import { toAIUnitState } from '../GameEngine.helpers';
-import {
-  catalogBattle,
-  catalogUnitFiles,
-  readCatalogUnit,
-} from './catalogBattle';
+import { catalogBattle } from './catalogBattle';
+import { unit } from './catalogSupport.test-helpers';
 import { composerPreview } from './composerPreview';
-
-const files = catalogUnitFiles('battlemechs');
-
-function unit(name: string) {
-  const file = files.find((path) => path.endsWith(`/${name}`));
-  if (!file) throw new Error(`No unit file ${name}`);
-  return readCatalogUnit(file);
-}
 
 const accuracy = (
   modifiers: readonly Pick<IToHitModifierDetail, 'name' | 'value'>[] = [],

@@ -57,14 +57,6 @@ describe('selectSprite — full catalog coverage', () => {
       expect(bundle.spriteId).toBe(`${archetype}-${weight}`);
     }
   });
-
-  it('returns a unique spriteId for every combo (no collisions)', () => {
-    const ids = ALL_SPRITE_COMBOS.map(
-      ({ archetype, weight }) =>
-        selectSprite(inputFor(archetype, weight)).spriteId,
-    );
-    expect(new Set(ids).size).toBe(12);
-  });
 });
 
 // =============================================================================

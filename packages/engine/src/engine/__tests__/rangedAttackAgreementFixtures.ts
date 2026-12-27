@@ -4,6 +4,7 @@ import type {
   IAttackDeclaredPayload,
   IGameEvent,
   IGameSession,
+  IHexGrid,
 } from '@/types/gameplay';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
@@ -13,6 +14,7 @@ import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
 import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
+import { legalDeclaredTargetIdsForPrimarySelection } from '@/simulation/runner/phases/weaponAttackMountLegality';
 import { toAIUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { GameEventType } from '@/types/gameplay';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
@@ -63,6 +65,35 @@ export function plan(
   };
 }
 
+/** Primary-target selection for p1 when `weapon` is its only hydrated mount. */
+export function primaryIdsFor(
+  session: IGameSession,
+  attackEvent: IAttackEvent,
+  weapon: IWeapon,
+  board: IHexGrid,
+): readonly string[] {
+  return legalDeclaredTargetIdsForPrimarySelection({
+    currentState: session.currentState,
+    events: session.events,
+    unitId: 'p1',
+    attackEvent,
+    hydratedWeapons: [weapon],
+    weaponLookup: new Map([[weapon.id, weapon]]),
+    grid: board,
+  });
+}
+
+export function volleyPlan(weapons: readonly IWeapon[]): IAttackEvent {
+  const base = plan(weapons[0]);
+  return {
+    ...base,
+    payload: {
+      ...base.payload,
+      weapons: weapons.map((w) => w.id),
+    },
+  };
+}
+
 export function simulate(
   session: IGameSession,
   weapon: IWeapon,
@@ -96,6 +127,23 @@ export function simulate(
   return { events: events.slice(session.events.length), state, d6Roller };
 }
 
+/** The runner's attack phase with every listed mount proposed, in order. */
+export function simulateVolley(
+  session: IGameSession,
+  weapons: readonly IWeapon[],
+  die: number | (() => number),
+  board = grid,
+) {
+  return simulate(
+    session,
+    weapons[0],
+    volleyPlan(weapons),
+    die,
+    board,
+    weapons,
+  );
+}
+
 export function declaration(
   events: readonly IGameEvent[],
 ): IAttackDeclaredPayload {
@@ -111,11 +159,7 @@ export function declaredBy(
 ) {
   if (path === 'runner') return declaration(simulate(session, weapon).events);
   const input = {
-    session,
-    attackerId: 'p1',
-    targetId: 'e1',
-    weaponIds: [weapon.id],
-    weaponsByUnit: new Map([['p1', [weapon]]]),
+    ...inputFor(session, [weapon]),
     grid: path === 'gridless' ? undefined : grid,
   };
   const result =
@@ -158,8 +202,9 @@ export function resolveBoth(
   dice: readonly number[],
   weapons: readonly IWeapon[] = [laser],
   board = grid,
+  modes: Pick<IAttackEvent['payload'], 'calledShots'> = {},
 ) {
-  const input = inputFor(session, weapons, board);
+  const input = { ...inputFor(session, weapons, board), ...modes };
   const declared = applyInteractiveSessionAttack(input);
   const event = newEvents(session, declared).find(
     (e) => e.type === GameEventType.AttackDeclared,
@@ -174,11 +219,11 @@ export function resolveBoth(
     input.weaponsByUnit,
     board,
   );
-  const proposal = plan(weapons[0]);
+  const proposal = volleyPlan(weapons);
   const runner = simulate(
     session,
     weapons[0],
-    { ...proposal, payload: { ...proposal.payload, weapons: input.weaponIds } },
+    { ...proposal, payload: { ...proposal.payload, ...modes } },
     queue(dice),
     board,
     weapons,
