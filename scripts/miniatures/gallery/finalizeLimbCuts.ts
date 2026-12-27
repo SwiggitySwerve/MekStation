@@ -42,6 +42,7 @@ import { waistTrimCuts } from './waistTrimCuts';
 import { warhammerLegCuts } from './warhammerLegCuts';
 import { warhammerShoulderCuts } from './warhammerShoulderCuts';
 import { whitworthLegCuts } from './whitworthLegCuts';
+import { zeusCuts } from './zeusCuts';
 
 interface IFinalLimbCuts {
   readonly table: GalleryTable;
@@ -99,6 +100,7 @@ export function finalizeLimbCuts(
     stalkerCuts,
     valkyrieCuts,
     vindicatorCuts,
+    zeusCuts,
     dervishTorsoCuts,
     cyclopsCuts,
   ])
