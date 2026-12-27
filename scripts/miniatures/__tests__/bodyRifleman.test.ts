@@ -1,8 +1,10 @@
+/** @spec docs/miniature-weapon-mounts.md */
 import { attachedGroups } from '../bodies/attach';
 import { BODIES, brokenParts, repeatedParts } from '../bodies/build';
 import { bounds } from '../bodies/measure';
 import { rifleman } from '../bodies/rifleman';
 import { encodeStl, readTriangles } from '../bodies/stlFile';
+import { doubledFaces, partHits } from './bodySurface.test-support';
 
 const parts = rifleman();
 const geometry = (name: string) => parts.find((p) => p.name === name)!.mesh;
@@ -25,7 +27,7 @@ describe('Rifleman body', () => {
     expect(repeatedParts(parts)).toEqual([]);
     const stl = encodeStl(mesh);
     expect(stl.sha256).toBe(
-      '3f1cc4ffca69a51043232de79de0056d23b0c6d3824abb251df561e5a547f0d9',
+      'e18d0fccefa06b5236deeb07b2d0d234eef0faede26597342a845cd1235bc467',
     );
     const written = readTriangles(stl.bytes);
     expect(bounds(written).lo[2]).toBe(0);
@@ -81,6 +83,52 @@ describe('Rifleman body', () => {
       }
     },
   );
+  it.each(['ra', 'la'])(
+    'has a short recess in the upper half of the %s receiver, between two cheeks',
+    (arm) => {
+      const outer = partHits(parts.filter((p) => p.name.startsWith(arm + '-')));
+      const sign = arm === 'ra' ? 1 : -1;
+      const depth = (y: number, z: number) =>
+        outer([sign * 45, y, z], [-sign, 0, 0])[0].far;
+      // On the plastic the opening is 0.16-0.20 of the receiver's length.
+      const cheek = Math.max(depth(-7, 77), depth(7, 77));
+      for (const y of [-2, 0, 2]) {
+        expect(depth(y, 77)).toBeGreaterThan(cheek + 1.25);
+        expect(depth(y, 77)).toBeGreaterThan(depth(y, 81) + 1);
+      }
+      const lock = bounds(geometry(arm + '-rear-lock'));
+      const nose = bounds(geometry(arm + '-web'));
+      expect(lock.hi[2] + lock.lo[2]).toBeLessThan(nose.hi[2] + nose.lo[2] - 4);
+    },
+  );
+  it.each(['ra', 'la'])(
+    'has a compact %s receiver, sloping cheeks and an inset rear door',
+    (arm) => {
+      const full = parts.filter((p) => p.name.startsWith(arm + '-'));
+      const length = bounds(full.flatMap((p) => p.mesh)).size[1];
+      expect(length).toBeLessThan(36);
+      const ray = partHits(full);
+      const sign = arm === 'ra' ? 1 : -1;
+      const depth = (y: number, z: number) =>
+        ray([sign * 45, y, z], [-sign, 0, 0])[0].far;
+      for (const y of [-6.5, 11]) {
+        expect(depth(y, 78.4)).toBeGreaterThan(depth(y, 72.5) + 1);
+      }
+      const rear = (x: number, z: number) =>
+        ray([sign * (29.4 + x), -30, z], [0, 1, 0])[0].far;
+      const panel = rear(0, 73);
+      expect(panel).toBeGreaterThan(rear(0, 78) + 0.65);
+      for (const x of [-3.5, 3.5])
+        expect(panel).toBeGreaterThan(rear(x, 73) + 0.65);
+      const roof = bounds(geometry(arm + '-sight')).hi[2];
+      expect(roof).toBeGreaterThan(
+        bounds(geometry(arm + '-upper-cradle')).hi[2] + 2.3,
+      );
+    },
+  );
+  it('gives every open face of the arms one owner', () => {
+    expect(doubledFaces(parts, (name) => /^[lr]a-/.test(name))).toEqual([]);
+  });
   it('keeps the chin port below the window and the ribs proud of the intake floor', () => {
     const window = bounds(geometry('hd-glass'));
     expect(window.size[2]).toBeGreaterThan(14);
