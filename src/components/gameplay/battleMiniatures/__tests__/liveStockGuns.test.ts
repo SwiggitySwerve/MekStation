@@ -3,7 +3,9 @@
  * same file. The battle map draws every stock version without a print of its
  * own, and every custom one, from that single body. Synthetic bodies, no
  * model files.
+ * @spec docs/miniature-weapon-mounts.md
  */
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { FiringArc } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
@@ -25,14 +27,20 @@ import {
   sculpt,
   surfaces,
 } from '../../miniatureAssets/weaponGeometry';
+import { SectionId } from '../../miniatureHierarchy/sectionHierarchy';
 import { workshopRoster } from '../../miniatureWorkshop/catalog';
+import { loadStockMounts } from '../../miniatureWorkshop/stockLoadout';
 import { MechPartGroup, MechPartMaterial } from '../../tabletop/mechKitParts';
 import { loadBattleParts } from '../loadBattleParts';
+import { omittedParts } from '../omittedParts';
 import { resolveBody, resolveCustomBody } from '../resolveBody';
 
 jest.mock('../resolveBody', () => ({
   resolveBody: jest.fn(),
   resolveCustomBody: jest.fn(),
+}));
+jest.mock('../../miniatureWorkshop/stockLoadout', () => ({
+  loadStockMounts: jest.fn(),
 }));
 jest.mock('../../miniatureAssets/catalog', () => ({
   ...jest.requireActual('../../miniatureAssets/catalog'),
@@ -148,6 +156,94 @@ it('draws a stock version without its own print from the bare body', async () =>
     stock('orion-on1-m', { weapons: stock('orion-on1-m').weapons!.slice(1) }),
   );
   expect(triangles(armed)).toBeGreaterThan(triangles(one));
+});
+
+describe('a split weapon with an explicit firing arc', () => {
+  const design = 'orion-on1-m';
+  const row = {
+    id: 'disclosed',
+    name: 'LB 20-X AC',
+    location: 'CT',
+    mountingArc: FiringArc.Front,
+  };
+  const cannon = {
+    instanceId: 'stock',
+    equipmentId: 'lb-20-x-ac',
+    name: row.name,
+    location: MechLocation.CENTER_TORSO,
+    isRearMounted: false,
+    splitSlots: { location: MechLocation.RIGHT_TORSO, slots: [2, 3] },
+  };
+  const request = (
+    more: Partial<NonNullable<IBodyRequest['weapons']>[number]> = {},
+  ) => stock(design, { weapons: [{ ...row, ...more }] });
+
+  beforeEach(() => {
+    serve(
+      packed((t) => ({
+        ...t,
+        hardpoints: t.hardpoints.map((point) =>
+          point.id === 'rt-front'
+            ? { ...point, splitWith: cannon.location }
+            : point,
+        ),
+      })),
+    );
+    jest.mocked(loadStockMounts).mockResolvedValue([
+      cannon,
+      {
+        ...cannon,
+        instanceId: 'hidden',
+        location: MechLocation.LEFT_TORSO,
+        splitSlots: undefined,
+      },
+    ]);
+  });
+
+  it('draws only the disclosed cannon and loses it with its housing', async () => {
+    const armed = await drawn(request());
+    const direct = await drawn(request({ location: 'RT' }));
+    const bare = await drawn(request({ name: 'Medium Laser' }));
+    expect(triangles(armed)).toBeGreaterThan(triangles(bare));
+    expect(loadStockMounts).toHaveBeenCalledWith(design);
+    expect(triangles(armed)).toBe(triangles(direct));
+    expect(omittedParts(armed, [SectionId.RIGHT_TORSO])).toEqual(
+      omittedParts(bare, [SectionId.RIGHT_TORSO]),
+    );
+    expect(loadStockMounts).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the disclosed rows when stock placement is unavailable', async () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    try {
+      const ordinary = await drawn(request({ location: 'LT' }));
+      jest.mocked(loadStockMounts).mockRejectedValueOnce(new Error('offline'));
+      const fallback = await drawn(
+        stock(design, {
+          weapons: [row, { ...row, id: 'other', location: 'LT' }],
+        }),
+      );
+      expect(warn).toHaveBeenCalled();
+      expect(fallback).toEqual(ordinary);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('never supplies a location, contradicts facing or uses an unrelated housing', async () => {
+    expect(
+      await loadBattleParts(request({ location: undefined }), signal),
+    ).toBeUndefined();
+    const direct = await drawn(request({ location: 'RT' }));
+    expect(loadStockMounts).not.toHaveBeenCalled();
+    const rear = await drawn(request({ mountingArc: FiringArc.Rear }));
+    expect(triangles(rear)).toBeLessThan(triangles(direct));
+    serve(packed());
+    jest.clearAllMocks();
+    const plain = await drawn(request());
+    expect(loadStockMounts).not.toHaveBeenCalled();
+    expect(triangles(plain)).toBe(triangles(rear));
+  });
 });
 
 it('keeps the artist print of its own version, and a chosen one', async () => {

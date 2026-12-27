@@ -379,6 +379,8 @@ A weapon layout marked `bank: true` gives two or more guns distinct slots in one
 
 A primary seat may name the owner of a split weapon with `splitWith`. The weapon must have slots at the seat's location and match its facing. Draw it in that housing and remove it with that section. Keep its original identity and location in the loadout. When identical guns compete for a slot in a complete bank, give it to the gun with no alternative seat. Keep loadout order between equal choices. A centered saddle with `mouth: [radius, depth]` forms a round collar around the bore. Its width and height give the outside diameter.
 
+An explicit firing arc does not describe split slots. When a live body has a split housing for a disclosed location, the battle loader may recover that placement from the same stock design. Match only disclosed weapons by name, owner and facing. Never add a weapon or supply a missing location. If the stock record is unavailable, use the disclosed rows alone.
+
 #### Scenario: More guns than points
 
 - **WHEN** a location and facing has more weapons than points and no reviewed pair or bank fits them
