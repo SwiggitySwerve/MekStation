@@ -1,6 +1,6 @@
 /**
  * One approved set of weapon slots relative to a primary attachment.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import type { ModuleStyle } from '../miniatureAssets/weapons/styles';
 import type { MechPartMaterial } from '../tabletop/mechKitParts';
@@ -19,6 +19,9 @@ export interface IWeaponSlot {
 }
 
 export interface IWeaponLayout {
+  /** A complete set of guns can fill this opening before individual guns.
+   * Its support replaces the saddle. */
+  readonly bank?: true;
   readonly slots: readonly IWeaponSlot[];
   /** Local bearing block for a bracket whose weapons sit proud of the armor. */
   readonly support?: {
@@ -72,4 +75,21 @@ export function weaponLayout(
         )[0],
     ),
   };
+}
+
+/** Every bank whose guns are all among these, by their places in the list. */
+export function banksOf(
+  layouts: readonly IWeaponLayout[] | undefined,
+  styles: readonly ModuleStyle[],
+): readonly (readonly number[])[] {
+  return (layouts ?? []).flatMap(({ bank, slots }) => {
+    if (!bank) return [];
+    const taken = new Set<number>();
+    for (const slot of slots) {
+      const at = styles.findIndex((s, i) => s === slot.style && !taken.has(i));
+      if (at < 0) return [];
+      taken.add(at);
+    }
+    return [Array.from(taken).sort((a, b) => a - b)];
+  });
 }

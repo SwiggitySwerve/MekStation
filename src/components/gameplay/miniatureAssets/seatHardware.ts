@@ -3,8 +3,7 @@
  * coordinates, a longer heel on the drawn gun; every gun is drawn at its
  * table size in body units. This path does not change approved stock
  * assemblies.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import type { FrameVec3, IFrame } from '../miniatureHierarchy/frames';
 import type { ISeatHardpoint } from '../miniatureHierarchy/hardpoints';
@@ -283,7 +282,8 @@ function buildSeat(
 
   const cradle = seat.saddle;
   // A raised side point joins its post to its bracket below.
-  if (cradle && !seat.extraPoint?.side) support((f) => saddle(f, cradle), rest);
+  if (cradle && !seat.extraPoint?.side && !layout?.bank)
+    support((f) => saddle(f, cradle), rest);
 
   if (layout) {
     const block = layout.support;

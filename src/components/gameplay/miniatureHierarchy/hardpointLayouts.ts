@@ -1,7 +1,6 @@
 /**
  * Validation of a seat's reviewed weapon layouts.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 
 import {
@@ -146,6 +145,25 @@ export function validateLayouts(
           plate.columns > launcherOpenings(slot.style))
       )
         errors.push(where + ': invalid launcher plate');
+    }
+    if (layout.bank !== undefined) {
+      const origins = new Set(
+        layout.slots.flatMap((slot) =>
+          isRecord(slot) && isFrameShape(slot.frame)
+            ? [slot.frame.origin.join()]
+            : [],
+        ),
+      );
+      if (
+        layout.bank !== true ||
+        layout.slots.length < 2 ||
+        origins.size !== layout.slots.length ||
+        !layout.support
+      )
+        errors.push(
+          where +
+            ': a bank needs a support and at least two distinct gun positions',
+        );
     }
     const key = layoutKey(styles);
     if (seen.has(key)) errors.push(where + ': duplicate weapon combination');

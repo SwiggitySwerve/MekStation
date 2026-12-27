@@ -2,10 +2,9 @@
  * Pure runtime custom loadout hot-swap & section-destruction assembler on a
  * real artist bare body. Segments bare surfaces when sections are omitted,
  * mounts non-omitted exterior weapons onto eligible `PRIMARY` seats, one
- * table-size gun per connection point, and caps empty seats that lack a
+ * table-size gun per slot, and caps empty seats that lack a
  * retained artist door and require a cover.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import type {
   IBarrelFit,
@@ -30,6 +29,7 @@ import { effectiveSection } from '../miniatureHierarchy/sectionHierarchy';
 import { weaponLayout } from '../miniatureHierarchy/weaponLayouts';
 import { partsFromSurfaces } from './decode';
 import { holds, refit, type ISeatRequest } from './extraPointFit';
+import { type IBankAssignments, seatBanks, showsSplit } from './gunBanks';
 import { isKnownTonnage } from './knownTonnage';
 import { loadoutSizing } from './loadoutSizing';
 import { bayPairs, customMountSeats, seatHardware } from './seatHardware';
@@ -134,21 +134,23 @@ export function tiedBores(
 }
 
 /**
- * The request's tied pair while it sits in the smaller bore and another
- * weapon holds the larger one. Only a weapon that outranks that occupant may
- * take the larger bore.
+ * Swap tied bores only if the weapon in the smaller one outranks its
+ * partner and both weapons can use the other bore.
  */
-function tiedBorePair(
+function takeLargerBore(
   request: ISeatRequest,
   requests: readonly ISeatRequest[],
-) {
+): void {
   const bores = tiedBores(request.ranked.map(({ seat }) => seat));
   if (!bores) return;
   const [small, large] = bores;
   if (request.seat !== small) return;
   const partner = requests.find((r) => r.seat === large);
-  if (!partner || !outranks(request, partner)) return;
-  return { small, large, partner };
+  // A split weapon may be restricted to the larger housing.
+  if (!partner?.ranked.some(({ seat }) => seat === small)) return;
+  if (!outranks(request, partner)) return;
+  request.seat = large;
+  partner.seat = small;
 }
 
 /** The barrel envelope is local to each seat, so compare in body units. */
@@ -160,17 +162,6 @@ function clearlyLargerBore(small: MeasuredBore, large: MeasuredBore) {
     large.barrelFit.height * ratio >=
       small.barrelFit.height * CLEARLY_LARGER_BORE
   );
-}
-
-/** Move the request into the clearly larger bore of its tied pair. */
-function takeLargerBore(
-  request: ISeatRequest,
-  requests: readonly ISeatRequest[],
-) {
-  const pair = tiedBorePair(request, requests);
-  if (!pair) return;
-  request.seat = pair.large;
-  pair.partner.seat = pair.small;
 }
 
 function socketPriority(seat: ISeatHardpoint, style: ModuleStyle): number {
@@ -193,11 +184,19 @@ function sharesPoint(
   styles: readonly ModuleStyle[],
   sizing: IGunSizing,
 ): boolean {
-  if (
-    !weaponLayout(seat.weaponLayouts, styles) &&
-    !bayPairs(seat, styles, sizing)
-  )
+  const layout = weaponLayout(seat.weaponLayouts, styles);
+  // Banks are reserved before pair fitting, never by a rear fallback.
+  if (layout?.bank || (!layout && !bayPairs(seat, styles, sizing)))
     return false;
+  return weaponsClear(seat, styles, sizing);
+}
+
+/** A reviewed layout still has to hold each table-size gun at both levels. */
+function weaponsClear(
+  seat: ISeatHardpoint,
+  styles: readonly ModuleStyle[],
+  sizing: IGunSizing,
+): boolean {
   const local = invertFrame({ ...seat.anchor.rest, scale: 1 });
   return LEVELS.every((level) => {
     const boxes = seatHardware(seat, styles, level, sizing).weapons.map(
@@ -215,7 +214,7 @@ function sharesPoint(
   });
 }
 
-/** One gun per connection point. Ordinary seats fill first. A gun left over
+/** Fill the banks, then ordinary seats. A gun left over
  * joins a reviewed pair or paired bay, else takes an extra point, nearest
  * first, which it is large enough for. A rear gun without a rear seat takes
  * a rear extra point before it falls back to the front. */
@@ -233,9 +232,17 @@ function assignSeats(
     return chosen;
   });
   const leftOff: IMiniatureMount[] = [];
-  const requests = loadout.flatMap((mount): ISeatRequest[] => {
-    const style = weaponModuleStyle(mount);
+  const all = loadout.flatMap((original): ISeatRequest[] => {
+    const style = weaponModuleStyle(original);
     if (!style) return [];
+    // The housing is the only seat authorized to draw a split gun away
+    // from its owner. Use the fitted point even when the seat has moved.
+    const housing =
+      original.splitSlots &&
+      seats.find((seat) => showsSplit(now.get(seat)!, original));
+    const mount = housing
+      ? { ...original, location: housing.location }
+      : original;
     if (!mount.location) {
       leftOff.push(mount);
       return [];
@@ -243,7 +250,9 @@ function assignSeats(
     const facing = mount.isRearMounted
       ? HardpointFacing.REAR
       : HardpointFacing.FRONT;
-    const local = seats.filter((s) => s.location === mount.location);
+    const local = housing
+      ? [housing]
+      : seats.filter((s) => s.location === mount.location);
     const ordinary = local.filter((s) => !s.extraPoint);
     const extraPoints = (side: HardpointFacing) =>
       local
@@ -276,9 +285,34 @@ function assignSeats(
     }
     return [{ mount, style, ranked, fallback, aft, extras, seat }];
   });
-  /** The point of every gun that has one. */
-  const at = new Map<ISeatRequest, ISeatHardpoint>();
-  const used = new Set<ISeatHardpoint>();
+  const { inOrder, at } = seatBanks(
+    all,
+    seats,
+    now,
+    sizing,
+    weaponsClear,
+    (choice) => fitOrdinary(choice, now, sizing),
+  );
+
+  // The requests are in the caller's original order.
+  const placed: Assigned[] = [];
+  for (const request of inOrder) {
+    const { mount, style } = request;
+    const seat = at.get(request);
+    if (seat) placed.push({ mount, style, seat: now.get(seat)! });
+    else leftOff.push(mount);
+  }
+  return { placed, leftOff };
+}
+
+/** Apply the same ordinary fitting rules to every set of bank reservations. */
+function fitOrdinary(
+  { inOrder, at, fixed }: IBankAssignments,
+  now: ReadonlyMap<ISeatHardpoint, ISeatHardpoint>,
+  sizing: IGunSizing,
+) {
+  const used = new Set(at.values());
+  const requests = inOrder.filter((request) => !at.has(request));
   const free = (points: readonly ISeatHardpoint[], style: ModuleStyle) =>
     points.find((seat) => !used.has(seat) && holds(seat, style, sizing));
   for (const request of requests) {
@@ -371,21 +405,11 @@ function assignSeats(
   const short = requests.filter((request) => !at.has(request));
   for (const location of new Set(short.map((r) => r.mount.location)))
     refit(
-      requests.filter((r) => r.mount.location === location),
+      inOrder.filter((r) => !fixed.has(r) && r.mount.location === location),
       at,
       sizing,
       pairs,
     );
-
-  // The requests are in the caller's original order.
-  const placed: Assigned[] = [];
-  for (const request of requests) {
-    const { mount, style } = request;
-    const seat = at.get(request);
-    if (seat) placed.push({ mount, style, seat: now.get(seat)! });
-    else leftOff.push(mount);
-  }
-  return { placed, leftOff };
 }
 
 /** One table may serve both levels with an origin of each. */

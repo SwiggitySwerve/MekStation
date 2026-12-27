@@ -18,7 +18,7 @@
  *
  * A launcher in a printed bay keeps the bay, so only its tubes are measured.
  * Hand fits and the artist's cut-out guns are not replayed here.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -379,7 +379,11 @@ function inspect({
     }
     const sizingAt = placedSizing(seats, placements, rule);
     for (const [seatId, [seat, styles, size]] of drawn) {
-      if (styles.length > 1) {
+      // Each member of a reviewed bank has its own slot. Still size every gun.
+      if (
+        styles.length > 1 &&
+        !weaponLayout(seat.weaponLayouts, styles)?.bank
+      ) {
         const ids = onSeat(seatId);
         const each = ids.map(
           (id) => `${name(id)} (${named.get(id)?.location})`,
