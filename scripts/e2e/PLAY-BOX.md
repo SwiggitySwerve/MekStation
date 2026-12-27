@@ -16,7 +16,7 @@ scripts/e2e/play-box.sh roster "$(git -C "$build" rev-parse HEAD)" "$build"
 
 | Command         | Evidence                                                                                                                           |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| battle          | Three players, six units, five turns of passes, matching result and saved record                                                   |
+| battle          | Three players, six units, five turns without attacks, matching result and saved record                                             |
 | device-battle   | Rename a fresh device without a vault password and finish the same five-turn battle with both guests                               |
 | combat          | Walk into range, shoot, fight in melee and compare friendly sheets with recorded damage and heat. Use Enter to inspect the roster. |
 | roster          | Repeat combat and click roster entries with the pointer to detect overlapping controls                                             |
@@ -29,7 +29,7 @@ scripts/e2e/play-box.sh roster "$(git -C "$build" rev-parse HEAD)" "$build"
 | grace-return    | Restore guest A immediately after detection and reload the same game during the 20-second grace period                             |
 | standin         | Wait for detection and grace expiry, take over and hand both units back at the next phase                                          |
 | link90, link300 | Keep that link down through grace expiry and at least 90 or 300 seconds before takeover                                            |
-| reload          | Reload immediately after Pass and verify one movement lock                                                                         |
+| reload          | Reload immediately after Hold and verify one stationary move and its lock                                                          |
 | code            | Check the invalid-code message, then join with the correct code                                                                    |
 
 The host and guest A run separate standalone servers. Guest B uses a 390 × 844 touch viewport. A fourth namespace is reserved for another device. Opposing sheets can show a damage band in place of exact values. A completed match must have identical ordered SQLite event objects on the host and guest A. Save stdout and stderr to keep the evidence after the temporary data is removed.
@@ -43,7 +43,7 @@ node --import tsx --test e2e/play-box-regressions.ts
 scripts/e2e/play-box-startup-test.sh
 ```
 
-In open play the harness waits for the acting screen’s remaining count to drop. Under fog of war, it waits for the acting unit’s marker to clear because new contacts can change the count. After a completed game, all three screens must show the round and winner recorded in the final event. The pass-only battle must end at the five-turn limit.
+In open play the harness waits for the acting screen’s remaining count to drop. Under fog of war, it waits for the acting unit’s marker to clear because new contacts can change the count. After a completed game, all three screens must show the round and winner recorded in the final event. The battle without attacks must end at the five-turn limit.
 
 ### Delayed guest regression
 

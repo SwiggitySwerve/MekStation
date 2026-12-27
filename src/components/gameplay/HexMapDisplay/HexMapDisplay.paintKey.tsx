@@ -18,18 +18,25 @@ export function isNarrowMap(width: number | undefined): boolean {
   return width !== undefined && width < OPEN_FROM_WIDTH_PX;
 }
 
-function usePaintedIds(svgRef: React.RefObject<SVGSVGElement | null>): string {
+const readPaintedIds = (svg: SVGSVGElement): string => {
+  const ids = new Set<string>();
+  svg
+    .querySelectorAll('[data-map-key]')
+    .forEach((node) => ids.add(node.getAttribute('data-map-key') ?? ''));
+  return Array.from(ids).sort().join(' ');
+};
+
+/** What `readMarks` finds on the map, renewed when the map draws or drops
+ * something. A redraw that leaves the same marks renders nothing. */
+export function usePaintedMarks(
+  svgRef: React.RefObject<SVGSVGElement | null>,
+  readMarks: (svg: SVGSVGElement) => string,
+): string {
   const [painted, setPainted] = useState('');
   useLayoutEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
-    const read = (): void => {
-      const ids = new Set<string>();
-      svg
-        .querySelectorAll('[data-map-key]')
-        .forEach((node) => ids.add(node.getAttribute('data-map-key') ?? ''));
-      setPainted(Array.from(ids).sort().join(' '));
-    };
+    const read = (): void => setPainted(readMarks(svg));
     read();
     const observer = new MutationObserver(read);
     observer.observe(svg, {
@@ -38,7 +45,7 @@ function usePaintedIds(svgRef: React.RefObject<SVGSVGElement | null>): string {
       attributeFilter: ['data-map-key'],
     });
     return () => observer.disconnect();
-  }, [svgRef]);
+  }, [svgRef, readMarks]);
   return painted;
 }
 
@@ -130,7 +137,7 @@ export function MapPaintKey({
   /** The movement key, when this one button opens both. */
   readonly movementKey?: React.ReactNode;
 }): React.ReactElement | null {
-  const painted = usePaintedIds(svgRef).split(' ');
+  const painted = usePaintedMarks(svgRef, readPaintedIds).split(' ');
   const strengths = useMapFillStrengths();
   const [chosen, setOpen] = choice;
   const open = chosen ?? (!startsFolded && !isNarrowMap(viewportWidth));
@@ -152,6 +159,7 @@ export function MapPaintKey({
       role="group"
       aria-label="Map Key"
       data-testid="map-paint-key"
+      data-paint-key
       className={`text-text-theme-secondary pointer-events-none flex flex-col items-start gap-0.5 text-[11px] leading-tight ${
         inMovementLegend
           ? 'basis-full'

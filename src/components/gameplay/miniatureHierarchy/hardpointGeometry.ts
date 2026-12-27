@@ -1,8 +1,7 @@
 /**
  * Geometry checks shared by section cuts, seat hardware and joint frames
  * at the hardpoint table boundary.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 
 import { applyFrame, cross, type FrameVec3 } from './frames';
@@ -221,12 +220,31 @@ function isCoverPlate(value: unknown): boolean {
 export function isCenteredBacking(saddle: unknown): boolean {
   return (
     isRecord(saddle) &&
+    saddle.mouth === undefined &&
     isFiniteVec3(saddle.center) &&
     isFiniteVec3(saddle.size) &&
     saddle.center[0] === 0 &&
     saddle.center[2] === 0 &&
     saddle.center[1] <= 0 &&
     saddle.center[1] + saddle.size[1] / 2 > 0
+  );
+}
+
+function validMouth(
+  mouth: unknown,
+  center: FrameVec3,
+  size: FrameVec3,
+): boolean {
+  return (
+    center[0] === 0 &&
+    center[2] === 0 &&
+    size[0] === size[2] &&
+    Array.isArray(mouth) &&
+    mouth.length === 2 &&
+    isPositiveFinite(mouth[0]) &&
+    mouth[0] < size[0] / 2 &&
+    isPositiveFinite(mouth[1]) &&
+    mouth[1] < size[1]
   );
 }
 
@@ -305,9 +323,15 @@ export function validateSeatGeometry(
     if (
       !isRecord(saddle) ||
       !isFiniteVec3(saddle.center) ||
-      (saddle.center[0] === 0 && !backing) ||
       !isFiniteVec3(saddle.size) ||
       !saddle.size.every(isPositiveFinite) ||
+      (saddle.mouth === undefined
+        ? saddle.center[0] === 0 && !backing
+        : saddle.rake !== undefined ||
+          (isRecord(hp.extraPoint) &&
+            (hp.extraPoint.side !== undefined ||
+              hp.extraPoint.cradle !== undefined)) ||
+          !validMouth(saddle.mouth, saddle.center, saddle.size)) ||
       (saddle.rake !== undefined &&
         (!Array.isArray(saddle.rake) ||
           saddle.rake.length !== 2 ||
@@ -322,7 +346,7 @@ export function validateSeatGeometry(
             saddle.size[1]))
     ) {
       errors.push(
-        `${where}: saddle requires a lateral offset or centered backing, finite center and positive finite size with a non-intersecting rear face`,
+        `${where}: saddle requires a lateral offset, centered backing or round mouth, finite center and positive finite size with a non-intersecting rear face`,
       );
     }
   }

@@ -34,6 +34,8 @@ import { parseLayerTransform } from './mapViewport.test-helpers';
 
 const RADIUS = 7;
 const VIEWPORT = { width: 900, height: 600 };
+/** A docked panel takes this much of the map's height. */
+let dock = 0;
 const FRAME_KEY = 'move-a';
 
 function token(overrides: Partial<IUnitToken>): IUnitToken {
@@ -69,10 +71,12 @@ const LARGE_ROW: ViewportFrame = { x: 8, y: 360, width: 884, height: 232 };
 
 let row: ViewportFrame = SMALL_ROW;
 let controlsResized: (() => void) | undefined;
+let mapResized: (() => void) | undefined;
 const RealResizeObserver = global.ResizeObserver;
 
 beforeEach(() => {
   row = SMALL_ROW;
+  dock = 0;
   controlsResized = undefined;
   const realSvg = SVGElement.prototype.getBoundingClientRect;
   jest
@@ -83,8 +87,9 @@ beforeEach(() => {
       }
       const layer = this.parentElement as HTMLElement;
       const { x, y, scale } = parseLayerTransform(layer.style.transform);
-      const width = VIEWPORT.width * scale;
-      const height = VIEWPORT.height * scale;
+      // A browser gives the four sides of a scaled box in single precision.
+      const width = Math.fround(VIEWPORT.width * scale);
+      const height = Math.fround((VIEWPORT.height - dock) * scale);
       return {
         left: x,
         top: y,
@@ -123,6 +128,20 @@ beforeEach(() => {
       if (element.hasAttribute('data-map-fit-inset')) {
         controlsResized = () => this.cb([], this as unknown as ResizeObserver);
       }
+      if (element.getAttribute('data-testid') === 'map-viewport-sizer') {
+        mapResized = () =>
+          this.cb(
+            [
+              {
+                contentRect: {
+                  width: VIEWPORT.width,
+                  height: VIEWPORT.height - dock,
+                },
+              },
+            ] as unknown as ResizeObserverEntry[],
+            this as unknown as ResizeObserver,
+          );
+      }
     }
     unobserve(): void {}
     disconnect(): void {}
@@ -155,26 +174,36 @@ function fitViewBoxClearOf(insets: readonly ViewportFrame[]): string {
 const expectedFitViewBox = (inset: ViewportFrame): string =>
   fitViewBoxClearOf([inset]);
 
-function renderHostedMap() {
+/** Every camera and control size the map has drawn with. */
+const drawn: MapInteractionState[] = [];
+
+function renderHostedMap(frameKey = FRAME_KEY) {
+  drawn.length = 0;
   let interaction: MapInteractionState | null = null;
-  render(
+  const ready = (next: MapInteractionState) => {
+    drawn.push(next);
+    interaction = next;
+  };
+  const map = (key: string) => (
     <HexMapDisplay
       mapId="fit-insets-growth-map"
-      defaultFrameKey={FRAME_KEY}
+      defaultFrameKey={key}
       edgeControls
       radius={RADIUS}
       tokens={TOKENS as IUnitToken[]}
       selectedHex={null}
-      onInteractionReady={(next) => {
-        interaction = next;
-      }}
-    />,
+      onInteractionReady={ready}
+    />
   );
+  const view = render(map(frameKey));
+  activate = (key) => view.rerender(map(key));
   return () => {
     if (!interaction) throw new Error('no interaction');
     return interaction;
   };
 }
+/** Gives the map on screen a new activation. */
+let activate: (frameKey: string) => void;
 
 const sizerViewBox = () =>
   screen.getByTestId('map-viewport-sizer').getAttribute('viewBox');
@@ -227,6 +256,59 @@ describe('HexMapDisplay default fit when the control reservation grows', () => {
       const centre = screenCentre(sizerViewBox()!, t);
       expect(inside(centre, LARGE_ROW)).toBe(false);
     }
+  });
+
+  // Each further draw lays every unit name out again.
+  it.each([0, 150])(
+    'draws the controls, the map and the camera once when a dock takes %i px',
+    (taken) => {
+      renderHostedMap();
+      drawn.length = 0;
+      dock = taken;
+      growControls();
+      expect(sizerViewBox()).not.toBe(expectedFitViewBox(SMALL_ROW));
+      expect(drawn.at(-1)!.controlInsets).toContainEqual(LARGE_ROW);
+      expect(drawn.at(-1)!.viewportSize).toEqual({
+        width: VIEWPORT.width,
+        height: VIEWPORT.height - taken,
+      });
+      expect(drawn.length).toBe(1);
+    },
+  );
+
+  it('draws once when the browser reports the map before the controls', () => {
+    renderHostedMap();
+    drawn.length = 0;
+    dock = 150;
+    row = LARGE_ROW;
+    // One callback after the other, each with a draw of its own if it asks.
+    act(() => mapResized?.());
+    act(() => controlsResized?.());
+    expect(drawn.at(-1)!.controlInsets).toContainEqual(LARGE_ROW);
+    expect(drawn.length).toBe(1);
+  });
+
+  it('returns to exactly the same camera when the controls shrink back', () => {
+    renderHostedMap();
+    const before = sizerViewBox();
+    act(() => {
+      row = LARGE_ROW;
+      controlsResized?.();
+      // The map still shows its last camera, scaled to the new one.
+      row = SMALL_ROW;
+      controlsResized?.();
+    });
+    expect(sizerViewBox()).toBe(before);
+  });
+
+  it('draws a new activation once, clear of the controls it brings', () => {
+    renderHostedMap();
+    drawn.length = 0;
+    row = LARGE_ROW;
+    activate('move-b');
+    act(() => controlsResized?.());
+    expect(sizerViewBox()).toBe(expectedFitViewBox(LARGE_ROW));
+    expect(drawn.length).toBe(1);
   });
 
   it.each(['pan', 'zoom'])(

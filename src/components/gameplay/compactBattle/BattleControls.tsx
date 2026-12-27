@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { GamePhase, GameStatus, MovementType } from '@/types/gameplay';
+import { GamePhase, GameStatus } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { movementDecision } from '../MovementIntentComposer/movementDecision';
@@ -21,15 +21,11 @@ import { BattleTopControls } from './BattleTopControls';
 import { BattleUnitChip } from './BattleUnitChip';
 import styles from './CompactBattle.module.css';
 import { FocusedMovementEffects } from './FocusedMovementEffects';
-import move from './MoveTools.module.css';
 import { battlePanelTrigger } from './useBattlePanels';
 
 export interface IControls extends IBattlePanelControls {
   readonly choosing: boolean;
 }
-
-/** What the walk and run letters on the reachable hexes stand for. */
-const GAIT_KEY = 'W Walk · R Run';
 
 type MovementDecision = ReturnType<typeof movementDecision> | null;
 
@@ -94,7 +90,8 @@ function commandsActiveUnit({
 /**
  * Whether Pass stands in the bottom row, where the open movement tools leave
  * it room. The firing wheel owns Hold Fire and Undo. Show Pass as a fallback
- * when the actor cannot shoot, and for movement and melee on desktop.
+ * when the actor cannot shoot, and on desktop for melee and for a unit that
+ * Hold cannot keep where it is.
  */
 export function passStandsInRow({
   view,
@@ -102,19 +99,56 @@ export function passStandsInRow({
   choosing,
   shooting,
   passOnly,
+  holds,
 }: {
   readonly view: IGameplayLayoutViewProps;
   readonly desktop: boolean;
   readonly choosing: boolean;
   readonly shooting: boolean;
   readonly passOnly: boolean;
+  /** The unit stays with Hold, on the board or in the movement tools. */
+  readonly holds: boolean;
 }): boolean {
-  if (choosing || shooting) return false;
+  if (choosing || shooting || holds) return false;
   return (
     desktop ||
     (view.session.currentState.phase === GamePhase.WeaponAttack &&
       commandsActiveUnit(view) &&
       (passOnly || !!view.serverBattle?.missingProfile))
+  );
+}
+
+/** The letters of a name that a narrow and a wide board have room for. */
+const NAME_ROOM = { narrow: 10, wide: 28 };
+
+/**
+ * A long name cut as one text; the style sheet shows the part that only a wide
+ * board has room for. The button's own name has the whole text.
+ */
+function ShortenedName({
+  name,
+}: {
+  readonly name: string;
+}): React.ReactElement {
+  const letters = Array.from(name);
+  if (letters.length <= NAME_ROOM.narrow) return <>{name}</>;
+  const start = letters
+    .slice(0, NAME_ROOM.narrow - 1)
+    .join('')
+    .trimEnd();
+  const whole = letters.length <= NAME_ROOM.wide;
+  const shown = whole
+    ? name
+    : letters
+        .slice(0, NAME_ROOM.wide - 1)
+        .join('')
+        .trimEnd();
+  return (
+    <>
+      {start}
+      <span className={styles.wideName}>{shown.slice(start.length)}</span>
+      <span className={whole ? styles.narrowCut : undefined}>…</span>
+    </>
   );
 }
 
@@ -124,8 +158,14 @@ function HostedTurn({ view }: { readonly view: IGameplayLayoutViewProps }) {
   const { activeUnitId: id, activeSide } = view.phaseQueueProjection;
   const commander =
     id && activeSide === view.playerSide && view.commandedBy(id);
-  if (!commander)
-    return <span className={styles.opponentTurn}>Opponent’s Turn</span>;
+  if (!commander) {
+    const opponent = view.serverBattle?.opponentName;
+    return (
+      <span className={styles.opponentTurn}>
+        {opponent ? <ShortenedName name={opponent} /> : 'Opponent'}’s Turn
+      </span>
+    );
+  }
   const allies = view.session.units.filter(
     (unit) =>
       unit.side === view.playerSide && !view.isHiddenFromViewer(unit.id),
@@ -147,6 +187,8 @@ export function BattleControls({
   show,
   history,
   passOnly,
+  passBeside,
+  holdHost,
   passControl,
   decision,
   commitHost,
@@ -158,6 +200,10 @@ export function BattleControls({
   readonly history: React.ReactNode;
   /** Why the unit can only pass now, in a word or two. */
   readonly passOnly: string | undefined;
+  /** Pass stands in the bottom row (`passStandsInRow`). */
+  readonly passBeside: boolean;
+  /** Where the movement tools put their Hold button while they are closed. */
+  readonly holdHost?: BattlePanelHost;
   readonly passControl?: TacticalTurnRailProps['passControl'];
   readonly decision: MovementDecision;
   readonly facingHost: BattlePanelHost;
@@ -193,22 +239,10 @@ export function BattleControls({
     startMove && panel !== 'orders' && panel !== 'details' && !surface?.turning;
   const checks = moving ? decision.rollCount : 0;
   const warningLabel = `Review ${checks} piloting roll${checks === 1 ? '' : 's'}`;
-  const showPass = passStandsInRow({
-    view,
-    desktop: surface?.desktop === true,
-    choosing,
-    shooting: !!shooting,
-    passOnly: !!passOnly,
-  });
-  // The quick movement tools hold their own Pass. Under More and Posture it
-  // is one step back. Turning hides the tools.
   const toolsOpen = panel === 'orders' && !surface?.turning;
-  // A phone's button has no room for the third letter on its one line. The
-  // description names it, and so does Movement Key under More.
-  const jumps = view.composerDockContext?.budgetOptions?.some(
-    (b) => b.mode === MovementType.Jump && b.budgetMp > 0,
-  );
-  const gaitKey = jumps ? `${GAIT_KEY} · J Jump` : GAIT_KEY;
+  // One of the two lands the unit, the other keeps it in the air.
+  const either = moving && passControl?.stay === 'both';
+  const passNote = passOnly ?? (either ? 'Stays Up' : undefined);
   return (
     <div
       className={styles.controls}
@@ -288,13 +322,23 @@ export function BattleControls({
           className={styles.facing}
           data-map-fit-inset
         />
-        {showPass && passControl && (
+        {holdHost && (
+          <div
+            data-map-fit-inset
+            data-testid="compact-hold"
+            className={styles.passTurn}
+          >
+            {either && <small>Lands</small>}
+            <div ref={holdHost} />
+          </div>
+        )}
+        {passBeside && passControl && (
           <div
             data-map-fit-inset
             data-testid="compact-pass"
             className={styles.passTurn}
           >
-            {passOnly && <small>{passOnly}</small>}
+            {passNote && <small>{passNote}</small>}
             <PassActivation control={passControl} />
           </div>
         )}
@@ -332,13 +376,7 @@ export function BattleControls({
               aria-expanded={
                 panel === 'orders' || (moving && surface?.turning === true)
               }
-              title={
-                startMove
-                  ? `Movement · ${gaitKey}`
-                  : moving
-                    ? 'Movement'
-                    : undefined
-              }
+              title={moving ? 'Movement' : undefined}
             >
               {summaryId && decision?.selected ? (
                 <>
@@ -380,15 +418,17 @@ export function BattleControls({
                   />
                   {startMove ? (
                     <span>
-                      {passControl && !showPass && !toolsOpen
-                        ? 'Move or Pass'
-                        : 'Move'}
-                      {/* On a phone the key takes the room "or Pass" had. */}
-                      {toolsOpen && !surface?.desktop && (
-                        <small className={move.gaitKey} aria-hidden="true">
-                          {GAIT_KEY}
-                        </small>
-                      )}
+                      Move
+                      {passControl &&
+                        !passBeside &&
+                        !holdHost &&
+                        !toolsOpen && (
+                          <span className={styles.orStay}>
+                            {passControl.stay === 'pass'
+                              ? ' or Pass'
+                              : ' or Hold'}
+                          </span>
+                        )}
                     </span>
                   ) : (
                     hosted && (

@@ -44,6 +44,7 @@ import { KeptLogContext } from '@/components/gameplay/effects/pastEvents';
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { PhaseBanner } from '@/components/gameplay/PhaseBanner';
+import { soleOpponentName } from '@/components/gameplay/serverBattle/opponentName';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
 import { freeForAllName } from '@/components/gameplay/sideLook';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
@@ -1089,6 +1090,12 @@ function NetworkedBattle({
             gate={gate}
             commandedBy={crew.commandedBy}
             sideNames={wonBy}
+            opponentName={soleOpponentName({
+              seats,
+              session: playerSession,
+              viewerSide: spectator ? null : localSide,
+              awayPlayerIds: away?.marked,
+            })}
             playerAdapted={playerAdapted}
             movementCapabilities={movementCapabilities}
             onOrder={(order) => {
@@ -1234,6 +1241,7 @@ function NetworkedBattle({
           mission={state.mission}
           events={mirrorEvents}
           movementRange={planner.context ? planner.range : undefined}
+          movementBands={planner.bands}
           svgOverlayChildren={
             <NetworkedMoveOverlay
               state={state}

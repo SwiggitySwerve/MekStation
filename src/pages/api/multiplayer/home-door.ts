@@ -4,7 +4,7 @@
  * `GET`    - the home network addresses of this computer and the door's state.
  * `POST`   - open the door for one battle or co-op campaign, before or during
  *            the battle: `{address, matchId}` with the host's bearer token, or in
- *            a running battle the first host's.
+ *            a battle the first host's. A finished battle takes only Forget.
  * `DELETE` - close it and drop everyone who came through it.
  *
  * The door itself refuses this route: it is not on its allow list.
@@ -87,7 +87,7 @@ async function open(
   // Guests join a campaign by its code, which it has until the host ends it.
   if (
     !meta ||
-    meta.status === 'completed' ||
+    (meta.status === 'completed' && input.action !== 'forget') ||
     (meta.coopCampaign && !meta.roomCode)
   ) {
     res.status(404).json({ error: 'This game is over.' });

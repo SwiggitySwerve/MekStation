@@ -11,6 +11,17 @@ import {
   declineActivation,
 } from './helpers/sharedBattle';
 
+export function openingWalkPending(
+  rows: readonly Pick<IMatchEvent, 'type' | 'payload'>[],
+): boolean {
+  // Only the phone walks into melee range. Alpha may have held first.
+  return !rows.some(
+    (event) =>
+      event.type === 'movement_declared' &&
+      event.payload.movementType === 'walk',
+  );
+}
+
 export async function combatOrder(
   page: Page,
   fallback: Locator,

@@ -8,6 +8,8 @@ import {
   chevronOffsets,
 } from '../turnSequence/movementTraceModel';
 import { RouteFlow } from '../turnSequence/RouteFlow';
+import { hexPath } from './renderHelpers';
+import { useMapFillStrengths } from './useMapFillStrengths';
 
 /** Key chevrons are the map arrow's chevron at half size. */
 const KEY_CHEVRON_SCALE = 0.5;
@@ -221,5 +223,54 @@ export function RouteKeyItem(): React.ReactElement {
       <RouteGlyph locked still={still} />
       <span aria-hidden="true">Locked</span>
     </span>
+  );
+}
+
+/** Open ground as the map shows it, under the tint of a zone. */
+const OPEN_GROUND = '#849b6c';
+/** Each zone's tint and outline (`MovementBandsLayer`). */
+const ZONES = {
+  walk: {
+    fill: HEX_COLORS.movementRangeWalk,
+    back: HEX_COLORS.movementBandEvasionEdge,
+    edge: HEX_COLORS.movementBandWalkEdge,
+    dash: undefined,
+  },
+  run: {
+    fill: HEX_COLORS.movementRangeRun,
+    back: HEX_COLORS.movementBandKeyline,
+    edge: HEX_COLORS.movementBandRunEdge,
+    dash: '3 3',
+  },
+};
+
+/** One hex of the zone, in the colours the map mixes for it. */
+export function ZoneSwatch({
+  zone,
+}: {
+  readonly zone: keyof typeof ZONES;
+}): React.ReactElement {
+  const { movement } = useMapFillStrengths();
+  const { fill, back, edge, dash } = ZONES[zone];
+  const outline = hexPath(0, 0, 8);
+  return (
+    <svg
+      data-zone={zone}
+      width={20}
+      height={16}
+      viewBox="-10 -8 20 16"
+      className="shrink-0"
+      aria-hidden="true"
+    >
+      <path d={outline} fill={OPEN_GROUND} stroke={back} strokeWidth={2.5} />
+      <path
+        d={outline}
+        fill={fill}
+        fillOpacity={movement}
+        stroke={edge}
+        strokeWidth={2}
+        strokeDasharray={dash}
+      />
+    </svg>
   );
 }

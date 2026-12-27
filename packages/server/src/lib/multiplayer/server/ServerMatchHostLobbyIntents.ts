@@ -42,6 +42,7 @@ import { recordIsClosed } from './fogMatchAdmission';
 import {
   disconnectedSlots,
   LAUNCH_WAITS_FOR_DISCONNECTED,
+  SEAT_PLAYER_IS_BACK,
 } from './lobby/lobbyPresence';
 import { LobbyRefusal } from './lobby/lobbyRefusal';
 import {
@@ -170,9 +171,13 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
   SetAiSlot: (_ctx, seats, _envelope, intent) => ({
     seats: setAiSlot(seats, intent.slotId, intent.aiProfile),
   }),
-  SetHumanSlot: (_ctx, seats, _envelope, intent) => ({
-    seats: setHumanSlot(seats, intent.slotId),
-  }),
+  SetHumanSlot: (ctx, seats, _envelope, { slotId }) => {
+    const player = seats.find((seat) => seat.slotId === slotId)?.occupant;
+    // The host's page may not know yet that they are back.
+    if (player && ctx.presence.isConnected(player.playerId))
+      throw new LobbyRefusal(SEAT_PLAYER_IS_BACK);
+    return { seats: setHumanSlot(seats, slotId) };
+  },
   SetReady: (_ctx, seats, envelope, intent, meta) => {
     const next = handleSetReady(
       seats,

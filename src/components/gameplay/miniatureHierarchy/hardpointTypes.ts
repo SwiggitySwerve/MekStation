@@ -1,8 +1,6 @@
 /**
  * The vocabulary of a per-chassis hardpoint table.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import {
   MechPartGroup,
@@ -135,6 +133,8 @@ export interface ICoverPlate {
 export interface ISeatSaddle {
   /** Rear face depth change per unit across and up. Front stays square. */
   readonly rake?: readonly [number, number];
+  /** A centered round collar. Its width is the outside diameter. */
+  readonly mouth?: readonly [radius: number, depth: number];
   readonly center: FrameVec3;
   readonly size: FrameVec3;
 }
@@ -204,6 +204,9 @@ export interface IHardpoint {
   };
   /** Reviewed child poses for known weapon combinations on this attachment. */
   readonly weaponLayouts?: readonly IWeaponLayout[];
+  /** Draw a split weapon here when this location holds its other slots
+   * and the named location owns it in the loadout. */
+  readonly splitWith?: MechLocation;
   readonly saddle?: ISeatSaddle;
   /** Paint of the saddle and brackets under a gun, dark metal by default. A
    * cover keeps a paint of its own. */

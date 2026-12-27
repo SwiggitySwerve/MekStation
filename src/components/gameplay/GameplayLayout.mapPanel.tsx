@@ -225,8 +225,11 @@ export function GameplayMapPanel({
       ? selectedUnit.position
       : undefined;
   const bands = useMemo(
-    () => (origin ? buildMovementBands(movementRange, origin) : []),
-    [movementRange, origin],
+    () =>
+      origin && selectedUnit
+        ? buildMovementBands(movementRange, origin, selectedUnit)
+        : [],
+    [movementRange, origin, selectedUnit],
   );
   const route = useMemo(
     () =>
@@ -261,7 +264,6 @@ export function GameplayMapPanel({
                 backward: composedLegs.every((leg) => leg.backward),
               }
             : undefined,
-          zoom: controls.camera.zoom,
           onPopLastWaypoint: intentComposer?.onPopLastWaypoint,
         }
       : undefined;
@@ -478,10 +480,6 @@ export function GameplayMapPanel({
               mapTools={mapTools}
               mapRadius={session.config.mapRadius}
               tokens={mapTokens}
-              camera={{
-                zoom: controls.camera.zoom,
-                pan: controls.camera.pan,
-              }}
               onCenterAt={controls.handleMinimapCenterAt}
               onDragPan={controls.handleMinimapDragPan}
               // The minimap drives the hidden SVG camera, so it hides in 3D.

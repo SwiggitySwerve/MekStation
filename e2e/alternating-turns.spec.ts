@@ -55,7 +55,7 @@ async function readTurn(page: Page) {
 /**
  * Desktop live board: the map fills the viewport, the shared phase pill sits
  * top left, and both teams with morale live in the turn order it opens.
- * Pass Activation sits with the shared edge controls, outside the roster.
+ * Hold sits with the shared edge controls, outside the roster.
  */
 async function expectDesktopBoard(page: Page, unitCount: number) {
   const view = page.viewportSize()!;
@@ -65,8 +65,8 @@ async function expectDesktopBoard(page: Page, unitCount: number) {
   await expect(status.getByTestId('phase-name')).toBeVisible();
   await expect(
     page
-      .getByTestId('compact-pass')
-      .getByRole('button', { name: 'Pass Activation' }),
+      .getByTestId('compact-hold')
+      .getByRole('button', { name: /^Hold Position/ }),
   ).toBeVisible();
 
   const mapBox = (await map.boundingBox())!;

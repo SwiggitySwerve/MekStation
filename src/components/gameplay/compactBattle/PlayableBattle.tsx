@@ -158,6 +158,16 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
     )
       dismiss();
   }, [panel, decision?.rollCount, loggedShot, dismiss]);
+  const toolsOpen = panel === 'orders' && !surface.turning;
+  const staying = decision?.nextStep === 'plot-or-stay';
+  const stay = decision ? game.passControl?.stay : undefined;
+  // The movement tools own Hold. A wide board shows it while they are closed.
+  const holdBeside =
+    !compact &&
+    !choosing &&
+    staying &&
+    !toolsOpen &&
+    (stay === 'hold' || stay === 'both');
   const passBeside =
     !!game.passControl &&
     passStandsInRow({
@@ -166,6 +176,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       choosing,
       shooting: !!shots.shooting,
       passOnly: !!passReason,
+      holds: stay === 'hold' || (stay === 'both' && !staying),
     });
   const roster = <BattleRoster game={game} panels={panels} />;
   const hud = (
@@ -212,6 +223,8 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         setSystems={setSystems}
         stepsFolded={stepsFolded}
         passOnly={passReason ? attackPassLabel(passReason) : undefined}
+        passBeside={passBeside}
+        holdHost={holdBeside ? setCommit : undefined}
         passControl={game.passControl}
         view={view}
         choosing={choosing}
@@ -238,6 +251,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
         commandGate: view.commandGate,
         fullscreen: game.fullscreen,
         directSummaryId: direct ? summaryId : undefined,
+        holdFor: holdBeside ? game.passControl?.unitName : undefined,
         feedback: !panel ? feedback : null,
         news,
         systems,
@@ -287,7 +301,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
           <BattlePanelContent
             game={game}
             panels={panels}
-            direct={direct}
+            commitOutside={direct || holdBeside}
             moveStep={decision?.nextStep}
             passReason={passReason}
             roster={roster}

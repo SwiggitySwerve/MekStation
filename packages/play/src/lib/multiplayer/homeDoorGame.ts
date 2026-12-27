@@ -77,7 +77,7 @@ export type DoorRecordAnswer =
 export function mayOpenHomeDoor(meta: IMatchMeta, playerId: string): boolean {
   return (
     meta.hostPlayerId === playerId ||
-    (meta.status === 'active' &&
+    (meta.status !== 'lobby' &&
       !meta.coopCampaign &&
       meta.firstHost?.playerId === playerId)
   );

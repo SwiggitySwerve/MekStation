@@ -96,6 +96,10 @@ export interface MapGesturePreview {
   readonly viewportRect: () => ViewportRect | null;
   /** Laid-out viewport size; null until measured (and always in jsdom). */
   readonly viewportSize: ViewportSize | null;
+  /** Takes the size the viewport has now, ahead of its observer. */
+  readonly measureViewport: () => void;
+  /** Runs with each new viewport size, so its draw can include the rest. */
+  readonly onViewportRef: MutableRefObject<(() => void) | null>;
   /** The committed camera an ease to a hex left from; null when at rest. */
   readonly easeFrom: CameraState | null;
   /** Overscan in px: MAP_OVERSCAN_PX once the viewport is measured, else 0. */
@@ -129,6 +133,8 @@ export function useMapGesturePreview({
   const appliedRef = useRef<ScreenTransform>(IDENTITY_SCREEN_TRANSFORM);
   const commitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [viewportSize, setViewportSize] = useState<ViewportSize | null>(null);
+  const sizeRef = useRef(viewportSize);
+  const onViewportRef = useRef<(() => void) | null>(null);
   const [easeFrom, setEaseFrom] = useState<CameraState | null>(null);
   const overscan = viewportSize ? MAP_OVERSCAN_PX : 0;
   const overscanRef = useRef(overscan);
@@ -142,11 +148,14 @@ export function useMapGesturePreview({
     const rect = sizer.getBoundingClientRect();
     const { x, y, scale } = appliedRef.current;
     if (x === 0 && y === 0 && scale === 1) return rect;
+    // Layouts come in steps of 1/64 px. The scale loses the last digits, and
+    // a camera fitted to such a size would not be the one from before.
+    const exact = (px: number) => Math.round(px * 64) / 64;
     return {
-      left: rect.left - x,
-      top: rect.top - y,
-      width: rect.width / scale,
-      height: rect.height / scale,
+      left: exact(rect.left - x),
+      top: exact(rect.top - y),
+      width: exact(rect.width / scale),
+      height: exact(rect.height / scale),
     };
   }, []);
 
@@ -239,31 +248,37 @@ export function useMapGesturePreview({
     apply(false);
   }, [pan, zoom, viewBox, apply, panRef, zoomRef]);
 
+  const takeViewportSize = useCallback((box: ViewportSize) => {
+    const next =
+      box.width > 0 && box.height > 0
+        ? { width: box.width, height: box.height }
+        : null;
+    const held = sizeRef.current;
+    if (held?.width === next?.width && held?.height === next?.height) return;
+    sizeRef.current = next;
+    setViewportSize(next);
+  }, []);
+  const measureViewport = useCallback(() => {
+    const rect = viewportRect();
+    if (rect && typeof ResizeObserver !== 'undefined') takeViewportSize(rect);
+  }, [takeViewportSize, viewportRect]);
+
   useLayoutEffect(() => {
     const sizer = viewportSizerRef.current;
     if (!sizer || typeof ResizeObserver === 'undefined') return;
-    const measure = (box: ViewportSize) => {
-      const next =
-        box.width > 0 && box.height > 0
-          ? { width: box.width, height: box.height }
-          : null;
-      setViewportSize((prev) =>
-        prev?.width === next?.width && prev?.height === next?.height
-          ? prev
-          : next,
-      );
-    };
     // Measure now so the first paint already has the overscanned board;
     // the observer's first callback comes after paint and would repaint
     // the whole board once more on mount.
-    measure(sizer.getBoundingClientRect());
+    takeViewportSize(sizer.getBoundingClientRect());
     const observer = new ResizeObserver((entries) => {
       const box = entries[entries.length - 1]?.contentRect;
-      if (box) measure(box);
+      if (!box) return;
+      takeViewportSize(box);
+      onViewportRef.current?.();
     });
     observer.observe(sizer);
     return () => observer.disconnect();
-  }, []);
+  }, [takeViewportSize]);
 
   useEffect(() => cancelPendingCommit, [cancelPendingCommit]);
 
@@ -277,6 +292,8 @@ export function useMapGesturePreview({
       cancelPendingCommit,
       viewportRect,
       viewportSize,
+      measureViewport,
+      onViewportRef,
       easeFrom,
       overscan,
     }),
@@ -287,6 +304,7 @@ export function useMapGesturePreview({
       cancelPendingCommit,
       viewportRect,
       viewportSize,
+      measureViewport,
       easeFrom,
       overscan,
     ],

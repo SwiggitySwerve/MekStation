@@ -526,6 +526,7 @@
         "e2e/gm-two-player-restart.pack.spec.ts",
         "e2e/gm-two-player-rewind.pack.spec.ts",
         "e2e/gm-two-player-token.pack.spec.ts",
+        "e2e/battle-controls-overlap.spec.ts",
         "e2e/multiplayer-live-vault-auth.spec.ts",
         "e2e/multiplayer-preview-labels.spec.ts",
         "e2e/own-mech-control.spec.ts",
@@ -613,6 +614,7 @@
         "packages/server/src/lib/server/homeDoor*.ts",
         "packages/server/src/lib/server/awayGame/**",
         "src/components/multiplayer/AwayGames.tsx",
+        "src/components/multiplayer/gameTab.ts",
         "src/components/multiplayer/HomeNetworkSelect.tsx",
         "src/components/multiplayer/HomeDoorControl.tsx",
         "src/components/multiplayer/useHomeDoor.ts",
@@ -630,6 +632,7 @@
         "e2e/home-door.spec.ts",
         "e2e/home-door-campaign.spec.ts",
         "e2e/home-door-design.spec.ts",
+        "e2e/home-door-game-tab.spec.ts",
         "e2e/home-door-own-mekstation.spec.ts"
       ],
       "tier": "pr",

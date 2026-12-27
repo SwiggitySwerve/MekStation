@@ -382,7 +382,8 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   const drawer = page.getByTestId('event-log-drawer');
   await battleMenu(page).click();
   await toggle.click();
-  await expect(search).toBeFocused();
+  // On touch the keyboard would cover the log, so the search waits for a tap.
+  await expect(page.getByTestId('event-log-close')).toBeFocused();
   const shots = list.locator(
     '[data-testid="event-row"]:is([data-event-icon="attack"], [data-event-icon="miss"])',
   );
@@ -461,10 +462,10 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
   await expect(battleMenu(page)).toBeFocused();
   await battleMenu(page).click();
   await toggle.click();
-  await expect(search).toBeFocused();
   await expect(count).toHaveText(/^2 of \d+/);
   await expect(current).toHaveAttribute('data-row-id', second!);
   await expect(current).toBeInViewport({ ratio: 1 });
+  await search.click();
   await page.keyboard.press('Escape');
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
@@ -830,7 +831,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         if (size.width === 375) {
           await menu.tap();
           await log.tap();
-          await expect(first.getByTestId('event-log-search')).toBeFocused();
+          await expect(first.getByTestId('event-log-close')).toBeFocused();
           await first.screenshot({
             path: info.outputPath('hosted-history-375.png'),
           });
@@ -1005,7 +1006,7 @@ test.describe('multiplayer live vault-auth flow', () => {
       await expect(spectatorMenu).toBeFocused();
       await spectatorMenu.click();
       await spectatorPage.getByTestId('event-log-toggle').click();
-      await expect(spectatorPage.getByTestId('event-log-search')).toBeFocused();
+      await expect(spectatorPage.getByTestId('event-log-close')).toBeFocused();
       await spectatorPage.keyboard.press('Escape');
       await expect(spectatorMenu).toBeFocused();
       // A real stationary declaration is delivered to the other seat

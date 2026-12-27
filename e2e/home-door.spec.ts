@@ -106,7 +106,7 @@ test('a friend joins the battle over the home network with the code', async ({
       friend.getByRole('heading', { name: 'Waiting for the Host' }),
     ).toBeVisible();
     await expect(
-      friend.getByRole('link', { name: 'Enter Code' }),
+      friend.getByRole('link', { name: 'Back to Join Options' }),
     ).toHaveAttribute('href', '/?game=' + matchId);
     await picture(friend, info, 'interrupted-join');
 
@@ -204,11 +204,11 @@ test('a friend joins the battle over the home network with the code', async ({
     await closeDoor(request);
     await openDoor(host);
     await expect(
-      reopened.getByText('Ask the host to let you back in.'),
+      reopened.getByRole('heading', { name: 'Join Again' }),
     ).toBeVisible({
       timeout: 30_000,
     });
-    const enter = reopened.getByRole('link', { name: 'Enter Code' });
+    const enter = reopened.getByRole('link', { name: 'Ask to Join' });
     await expect(enter).toHaveAttribute('href', `/?game=${matchId}`);
     await picture(reopened, info, 'friend-needs-code', enter);
     await enter.click();

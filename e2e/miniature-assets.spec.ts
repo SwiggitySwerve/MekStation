@@ -18,7 +18,11 @@ import {
   expectNonBlankRender,
   measureRenderedContrast,
 } from './helpers/layout';
-import { battlePanel, mapTools } from './helpers/sharedBattle';
+import {
+  battlePanel,
+  declineActivation,
+  mapTools,
+} from './helpers/sharedBattle';
 
 // Let the missing-file test intercept the real first request even when the
 // app installs its offline service worker during hydration.
@@ -134,8 +138,9 @@ async function unitSelection(page: Page) {
 
 async function enterBattle(page: Page) {
   await page.getByTestId('next-step-btn').click();
-  // The battle modifiers may bring darkness or fog. Every hex then costs up to
-  // 3 MP more and a short route leaves nothing in reach to put a price on.
+  // Allied Reinforcements would add a unit to the chosen roster. Keep the
+  // route affordable too, since darkness or fog can add 3 MP per hex.
+  await page.getByLabel('Battle Modifiers', { exact: true }).fill('0');
   await page
     .getByRole('combobox', { name: 'Light', exact: true })
     .selectOption('daylight');
@@ -362,9 +367,7 @@ test('Quick Game keeps the selected stock design and displays its chosen miniatu
   // unit the activation order puts first.
   await beginPlayerMovement(page);
   if ((await activeUnitId(page)) !== argus.id) {
-    await page
-      .getByRole('button', { name: 'Pass Activation', exact: true })
-      .click();
+    await declineActivation(page).click();
   }
   await expect
     .poll(() => activeUnitId(page), { timeout: 30_000 })

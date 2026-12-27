@@ -189,7 +189,10 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
           {surface.spectating && (
             <span className={mapStyles.spinLabel}>Rotate Map</span>
           )}
-          <CameraRotationControls interaction={interaction} />
+          <CameraRotationControls
+            interaction={interaction}
+            named={!surface.spectating}
+          />
         </div>
       )}
 

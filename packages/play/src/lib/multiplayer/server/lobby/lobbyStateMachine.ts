@@ -246,9 +246,9 @@ export function setAiSlot(
 // setHumanSlot
 
 /**
- * Flip an AI slot back to an unoccupied human slot. Rejects if the
- * slot is currently human (host should use `LeaveSeat` to vacate a
- * human seat instead). Auth (host only) is enforced by the caller.
+ * Open an AI slot, or the slot of a player who is gone, to another player.
+ * Rejects an open slot. Who may do this, and whether the player is gone, is
+ * decided by the caller.
  */
 export function setHumanSlot(
   seats: readonly IMatchSeat[],
@@ -259,6 +259,7 @@ export function setHumanSlot(
     case 'ai':
       break;
     case 'human':
+      if (seat.occupant) break;
       throw new LobbyStateError(`Slot ${slotId} is already a human slot`);
     case 'spectator':
       throw new LobbyStateError(

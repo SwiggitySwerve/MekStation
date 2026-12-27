@@ -87,13 +87,27 @@ export function BattleUnitChip({
   const cycle = useUnitCycle(allies, known, surface?.focusUnit);
   return (
     <>
-      {viewer && ownSide && (
-        <div data-map-fit-inset className={styles.viewerSide}>
-          <div data-map-label-inset>
-            <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
+      <div className={styles.captions}>
+        {viewer && ownSide && (
+          <div
+            data-map-fit-inset
+            // On a narrow battle these two sheets cover it.
+            data-shown={
+              wide || (panel !== 'details' && panel !== 'unit') || undefined
+            }
+            className={styles.viewerSide}
+          >
+            <div data-map-label-inset>
+              <ViewerSideLabel id={sideId} side={viewer} name={ownSide} />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+        <div
+          ref={surface?.setMarks}
+          className={styles.marks}
+          data-map-label-inset={ownSide ? 'group' : undefined}
+        />
+      </div>
       <div
         data-map-fit-inset="group"
         data-unit-chip={wide ? 'wide' : 'compact'}

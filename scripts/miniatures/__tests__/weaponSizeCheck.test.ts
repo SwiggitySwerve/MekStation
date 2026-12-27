@@ -1,7 +1,7 @@
 /**
  * What the named weapon size check must notice, and the exact list of stock
  * guns which have no connection point yet.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,7 +26,10 @@ import {
   SectionId,
   sectionTreeForConfiguration,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
@@ -479,6 +482,24 @@ describe('the exact list of missing stock guns', () => {
     expect(weaponSizeReport(rows, []).found).toMatchObject([
       { kind: StockGapKind.Shared, gun: 'Large Laser + Small Laser' },
     ]);
+    const support = {
+      center: [0, 0, 0],
+      size: [9, 1, 3],
+      material: M.Armor,
+      edge: 0.1,
+      round: 0.1,
+    } as const;
+    const bank = {
+      ...mixed,
+      weaponLayouts: [
+        { ...mixed.weaponLayouts[0], bank: true as const, support },
+      ],
+    };
+    const banked = [{ ...rows[0], table: row([], [bank]).table }];
+    expect(weaponSizeReport(banked, []).found).toEqual([]);
+    expect(weaponSizeReport(banked, []).wrong).toEqual([]);
+    shrinkWeapons();
+    expect(weaponSizeReport(banked, []).wrong).not.toEqual([]);
   });
 
   it('never accepts a wrong size', () => {

@@ -26,7 +26,7 @@ it('puts both ways to join before host setup and links directly to each section'
   );
   for (const [index, [link, title]] of [
     ['Room Code', 'Join on This Computer'],
-    ['Address and Code', 'Join a Friend at Home'],
+    ['Invitation Code', 'Join a Friend at Home'],
     ['Create Match', 'Create Match'],
   ].entries()) {
     const target = headings[index];
@@ -50,7 +50,7 @@ it('identifies the source of each code and keeps both entries while moving betwe
   );
   expect(home).toHaveAccessibleDescription(/address and code.*Home Network/);
   fireEvent.change(room, { target: { value: 'KR4P7M' } });
-  fireEvent.click(screen.getByRole('link', { name: 'Address and Code' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Invitation Code' }));
   fireEvent.change(home, { target: { value: 'ABCD EFGH' } });
   fireEvent.click(screen.getByRole('link', { name: 'Room Code' }));
   expect(screen.getByLabelText('Room Code')).toHaveValue('KR4P7M');
