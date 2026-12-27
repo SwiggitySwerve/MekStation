@@ -10,7 +10,7 @@ import type { ModuleStyle } from './weapons';
 
 import { HardpointFacing } from '../miniatureHierarchy/hardpoints';
 import { banksOf } from '../miniatureHierarchy/weaponLayouts';
-import { holds, MOST_REFIT_PLACES, refit } from './extraPointFit';
+import { holds, MOST_REFIT_PLACES } from './extraPointFit';
 import { parseStyle } from './weapons/styles';
 import { gunBox, SIZE_TOLERANCE, type IGunSizing } from './weaponSize';
 
@@ -94,7 +94,7 @@ function inOpening(
   return { winners: [ties[0]], ties };
 }
 
-interface IBankAssignments {
+export interface IBankAssignments {
   readonly inOrder: readonly ISeatRequest[];
   readonly at: Map<ISeatRequest, ISeatHardpoint>;
   readonly fixed: ReadonlySet<ISeatRequest>;
@@ -183,37 +183,25 @@ export function seatBanks(
   now: ReadonlyMap<ISeatHardpoint, ISeatHardpoint>,
   sizing: IGunSizing,
   clear: ClearanceCheck,
+  fitOrdinary: (choice: IBankAssignments) => void,
 ) {
   const openings = seats.filter((seat) =>
     now.get(seat)?.weaponLayouts?.some((layout) => layout.bank),
   );
-  const [{ inOrder, at, fixed }] = bankChoices(
-    requests,
-    openings,
-    now,
-    sizing,
-    clear,
-  );
-  function retry(
-    location: IMiniatureMount['location'],
-    pairs: Parameters<typeof refit>[3],
-  ) {
-    const local = inOrder.filter((r) => r.mount.location === location);
-    refit(
-      local.filter((r) => !fixed.has(r)),
-      at,
-      sizing,
-      pairs,
-    );
-    let count = local.filter((gun) => at.has(gun)).length;
-    if (count === local.length) return;
+  const [initial] = bankChoices(requests, openings, now, sizing, clear);
+  fitOrdinary(initial);
+  const { inOrder, at } = initial;
+  const short = inOrder.filter((gun) => !at.has(gun));
+  for (const location of new Set(short.map((r) => r.mount.location))) {
     const here = openings.filter((seat) => seat.location === location);
     if (
       here.length < 2 ||
       seats.filter((seat) => seat.location === location).length >
         MOST_REFIT_PLACES
     )
-      return;
+      continue;
+    const local = inOrder.filter((r) => r.mount.location === location);
+    let count = local.filter((gun) => at.has(gun)).length;
     const original = requests.filter((r) => r.mount.location === location);
     const choices = bankChoices(original, here, now, sizing, clear, {
       reserved: new Map(),
@@ -222,12 +210,9 @@ export function seatBanks(
     });
     choices.next(); // Already tried in loadout order.
     for (const choice of choices) {
-      refit(
-        choice.inOrder.filter((r) => !choice.fixed.has(r)),
-        choice.at,
-        sizing,
-        pairs,
-      );
+      // Rebuild ordinary assignments from these reservations. Refitting
+      // alone would lose bore priority, launcher spacing and spare order.
+      fitOrdinary(choice);
       if (choice.at.size <= count) continue;
       count = choice.at.size;
       local.forEach((request, i) => {
@@ -235,10 +220,10 @@ export function seatBanks(
         if (seat) at.set(request, seat);
         else at.delete(request);
       });
-      if (count === local.length) return;
+      if (count === local.length) break;
     }
   }
-  return { inOrder, at, retry };
+  return { inOrder, at };
 }
 
 /** The housing must explicitly name the owner and hold this weapon's
