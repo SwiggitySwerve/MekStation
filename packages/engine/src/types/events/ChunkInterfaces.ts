@@ -3,8 +3,6 @@
  * Types for chunked event storage.
  */
 
-import type { IBaseEvent } from './BaseEventInterfaces';
-
 /**
  * A range of sequence numbers (inclusive).
  */

@@ -8,7 +8,7 @@
  * `hoursCompleted` reaches its `estimatedHours` the order completes: the
  * unit's repair limits and any damage still to repair move to the order's
  * saved design (`refitDesign.ts`), repairs of parts it no longer has are
- * cancelled, the systems it took off go into stores (`refitTakenOff.ts`), work
+ * cancelled, the systems it took off go into stores (`refitSpares.ts`), work
  * beyond Class B lowers its quality by one level, its campaign
  * configuration
  * (`campaign.unitConfigurations[unitId]`) becomes the order's
@@ -54,7 +54,7 @@ import {
   getConflictingRefitUnitIds,
   isActiveRefitOrder,
 } from '../refit/refitPipeline';
-import { sparesForStores } from '../refit/refitTakenOff';
+import { sparesForStores } from '../refit/refitSpares';
 import { refitTechnicians } from '../refit/refitTechnicians';
 import { cancelRepairsOfRemovedParts } from '../repair/repairQueueBuilder.reconcile';
 import { createDailyRandom } from '../utils/campaignRng';

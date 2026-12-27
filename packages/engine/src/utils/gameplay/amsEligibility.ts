@@ -32,7 +32,6 @@ import {
 import {
   getLiveWeaponLegality,
   type ILiveWeaponCandidate,
-  type LiveWeaponLegalityUnitState,
 } from './attackLegality';
 import { isAMS } from './specialWeaponMechanics/defensiveSystems';
 import { getUnitLifecycle } from './unitOperability';

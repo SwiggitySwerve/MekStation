@@ -2,8 +2,6 @@ import type {
   CommandCommitStatus,
   ICommandCommitResult,
   ICommandDiagnosticMetadata,
-  ICommandPreview,
-  ICommandReason,
   IPlayerCommandResult,
 } from '@/types/command-screen';
 

@@ -21,11 +21,7 @@
  * before firing; this owner refuses an unsupported state before it rolls or
  * emits anything.
  */
-import type {
-  IProtoMechCombatState,
-  IUnitGameState,
-  IWeaponAttackData,
-} from '@/types/gameplay';
+import type { IProtoMechCombatState, IUnitGameState } from '@/types/gameplay';
 
 import { GamePhase } from '@/types/gameplay';
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
@@ -64,7 +60,6 @@ import {
   protoMechLiveProtection,
 } from './protomech/liveProtection';
 import { isSupportedProtoMechDamageState } from './protomech/structure';
-import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 
 /** `componentType` of non-Head ProtoMech system criticals. */
 const PROTO_SYSTEM_CRITICAL_COMPONENT = 'proto_system';

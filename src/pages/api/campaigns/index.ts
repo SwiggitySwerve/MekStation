@@ -11,15 +11,13 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
-import {
-  initializeApiDatabase,
-  sendCaughtApiError,
-} from '@/api-routes/routeHelpers';
+import { initializeRouteDatabase } from '@/api-routes/routeHelpers.database';
+import { sendCaughtApiError } from '@/api-routes/routeHelpers.http';
 import {
   CAMPAIGN_LIST_OMISSIONS_HEADER,
   encodeCampaignListOmissions,
-} from '@/lib/campaign/persistence';
-import { listCampaignSummaries } from '@/services/campaignPersistence/CampaignPersistenceService';
+} from '@/lib/campaign/persistence/campaignListOmissions';
+import { listCampaignSummaries } from '@/services/campaignPersistence/CampaignReads';
 
 type ErrorResponse = { error: string };
 
@@ -27,7 +25,8 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<readonly ICampaignSummary[] | ErrorResponse>,
 ): Promise<void> {
-  if (!initializeApiDatabase(res)) return;
+  // This endpoint reads saved summaries and does not resolve force stats.
+  if (!initializeRouteDatabase(res)) return;
 
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');

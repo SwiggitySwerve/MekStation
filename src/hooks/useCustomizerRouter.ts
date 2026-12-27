@@ -339,6 +339,8 @@ export function useCustomizerRouter(): CustomizerRouterResult {
     });
   }, [router]);
 
+  const { unitId: currentUnitId, tabId: currentTabId } = params;
+
   const syncUrl = useCallback(
     (unitId: string, tabId: CustomizerRouteTabId) => {
       if (!isValidUUID(unitId) || !isValidTabId(tabId)) {
@@ -346,20 +348,19 @@ export function useCustomizerRouter(): CustomizerRouterResult {
       }
 
       // Only sync if the URL doesn't already match
-      if (params.unitId === unitId && params.tabId === tabId) {
+      if (currentUnitId === unitId && currentTabId === tabId) {
         return;
       }
 
       // Leaving another unit is a step the Back button can undo.
-      router[params.unitId ? 'push' : 'replace'](
-        buildCustomizerUrl(unitId, tabId, router.query),
-        undefined,
-        {
-          shallow: true,
-        },
-      );
+      const url = buildCustomizerUrl(unitId, tabId, router.query);
+      if (currentUnitId) {
+        router.push(url, undefined, { shallow: true });
+      } else {
+        router.replace(url, undefined, { shallow: true });
+      }
     },
-    [router, params.unitId, params.tabId],
+    [router, currentUnitId, currentTabId],
   );
 
   const replaceTab = useCallback(

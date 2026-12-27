@@ -9,10 +9,8 @@
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
-  type Facing,
   type ICombatLog,
   type IGameSession,
-  type IHexCoordinate,
   type IHexGrid,
   type IMovementCapability,
   type IPendingPSR,

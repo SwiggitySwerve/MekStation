@@ -101,8 +101,9 @@ keep their old class, price and time.
 - A repair asks for an actuator of the unit's weight
   (`MekActuator.java` 130-133). One of unknown weight, from an older save, still
   fits and is used last; a ticket of an older save takes any weight.
-- What a refit takes off goes into stores when it is done
-  ([refitTakenOff](refitTakenOff.ts), `Refit.java` 2207-2289): weapons and
+- [refitTakenOff](refitTakenOff.ts) records the parts to remove when planning
+  a refit. When work ends, [refitSpares](refitSpares.ts) checks which parts
+  can enter stores (MekHQ e7adc2c6f `Refit.java:2207-2289`). These include weapons and
   other items, actuators, heat sinks (also those out of the engine), the
   engine, gyro, cockpit and frames. Engine, gyro, cockpit and frames are named
   for what they fit; items and actuators record the unit's weight. Not kept: a

@@ -11,7 +11,6 @@ import type { IToHitModifier } from './GameSessionInterfaces';
 import type { IMovementInvalidPayload } from './GameSessionMovementEvents';
 import type {
   IHexCoordinate,
-  Facing,
   FiringArc,
   MovementType,
 } from './HexGridInterfaces';

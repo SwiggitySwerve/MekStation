@@ -7,11 +7,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { PriceTech } from '@/types/campaign/options/priceGroups';
-import type {
-  IPlanetaryRatings,
-  PlanetaryRating,
-  TechRating,
-} from '@/types/starmap/StarSystem';
+import type { IPlanetaryRatings } from '@/types/starmap/StarSystem';
 
 import { partPriceTech } from '@/lib/finances/equipmentPrice';
 import { starMap } from '@/lib/starmap/starMap';

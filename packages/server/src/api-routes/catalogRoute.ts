@@ -18,8 +18,10 @@
 
 import type { NextApiRequest } from 'next';
 
-import type { ApiDataResponse } from '@/api-routes/routeHelpers';
-
+import {
+  catalogFlag,
+  type ApiDataResponse,
+} from '@/api-routes/routeHelpers.http';
 import {
   getNodeCanonicalUnitService,
   type NodeCanonicalUnitService,
@@ -32,6 +34,7 @@ import {
 } from '@/types/unit/UnitIndex';
 import { unitNameIncludes } from '@/utils/unit/composeUnitName';
 
+export { catalogFlag };
 export type CatalogApiResponse = ApiDataResponse;
 
 export interface ICatalogQuerySelection {
@@ -51,16 +54,6 @@ export type CatalogIndexService = Pick<
   NodeCanonicalUnitService,
   'getIndex' | 'getIndexWithBV'
 >;
-
-export function catalogFlag(
-  value: string | string[] | undefined,
-  fallback: boolean,
-): boolean | undefined {
-  if (value === undefined) return fallback;
-  if (value === 'true' || value === '1') return true;
-  if (value === 'false' || value === '0') return false;
-  return undefined;
-}
 
 export function parseCatalogQuery(
   query: NextApiRequest['query'],
