@@ -7,6 +7,7 @@ import { battleMaster } from './battlemaster';
 import { centurion } from './centurion';
 import { cicada } from './cicada';
 import { crusader } from './crusader';
+import { dragon } from './dragon';
 import { enforcer } from './enforcer';
 import { griffin } from './griffin';
 import { hatchetman } from './hatchetman';
@@ -21,6 +22,7 @@ export const SCULPTED: Readonly<Record<string, ISculptedBody>> = {
   centurion,
   cicada,
   crusader,
+  dragon,
   enforcer,
   griffin,
   hatchetman,
