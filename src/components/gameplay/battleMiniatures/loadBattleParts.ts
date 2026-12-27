@@ -13,6 +13,7 @@ import { normalizeWeaponKey } from '@/utils/effects/weaponEffectMap';
 import { logger } from '@/utils/logger';
 
 import type { IMiniatureAsset, IMountBodyFiles } from '../miniatureAssets/pack';
+import type { IChassisHardpointTable } from '../miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
 import type { IBodyRequest } from './requests';
 import type { IResolvedBody } from './resolveBody';
@@ -20,7 +21,9 @@ import type { IBattleMiniature } from './types';
 
 import { assembleCustomMount } from '../miniatureAssets/assembleCustomMount';
 import { modelBody, stockModel } from '../miniatureAssets/catalog';
+import { customMountSeats } from '../miniatureAssets/customMountSeats';
 import { partsFromSurfaces } from '../miniatureAssets/decode';
+import { showsSplit } from '../miniatureAssets/gunBanks';
 import {
   liveBody,
   liveBodyOfPrint,
@@ -43,6 +46,12 @@ import { registerArtistSurfaces } from './omittedParts';
 import { recordedMounts } from './recordedFittings';
 import { resolveBody, resolveCustomBody } from './resolveBody';
 
+/** Split housings have only front and rear facings. An omitted arc can
+ * come from stock, but a side arc or invalid value cannot confirm either. */
+function canMatchSplit(arc: Weapons[number]['mountingArc']): boolean {
+  return arc === undefined || arc === FiringArc.Front || arc === FiringArc.Rear;
+}
+
 /** A roster is an allow-list, not a reason to draw the rest of a catalog
  * entry. Match one disclosed weapon at a time. The loader can supply its
  * slot and (R) cell, never an extra gun or a missing location. */
@@ -60,6 +69,7 @@ export function rosterMounts(
       mountingArc === undefined ? undefined : mountingArc === FiringArc.Rear;
     const index = remaining.findIndex(
       (m) =>
+        (!m.splitSlots || canMatchSplit(mountingArc)) &&
         stockWeaponMatches(m, location, key) &&
         (rear === undefined || m.isRearMounted === rear),
     );
@@ -111,7 +121,11 @@ async function mountAccepted(
 
 async function loadBareBodyAssembly(
   bareBody: IMountBodyFiles,
-  loadout: readonly IMiniatureMount[],
+  loadoutFor: (
+    table: IChassisHardpointTable,
+  ) =>
+    | readonly IMiniatureMount[]
+    | Promise<readonly IMiniatureMount[] | undefined>,
   tonnage: number,
   signal: AbortSignal,
   onModelUnavailable?: () => void,
@@ -120,6 +134,8 @@ async function loadBareBodyAssembly(
     const live = await loadLiveBody(bareBody, 'board', signal);
     if (signal.aborted || !live) return;
     const { surfaces: bodySurfaces, table } = live;
+    const loadout = await loadoutFor(table);
+    if (signal.aborted || !loadout) return;
     // One list for the intact body and every later section loss.
     const weighed = await fillMountTonnage(table, loadout);
     if (signal.aborted) return;
@@ -182,18 +198,39 @@ async function loadSegmentedAsset(
 async function disclosedStockLoadout(
   request: IBodyRequest,
   match: IResolvedBody,
+  table: IChassisHardpointTable,
   weapons: Weapons,
   stockMounts: StockMounts,
   signal: AbortSignal,
   onModelUnavailable?: () => void,
 ): Promise<readonly IMiniatureMount[] | undefined> {
   let stock: readonly IMiniatureMount[] = [];
-  if (weapons.some((w) => w.location && w.mountingArc === undefined)) {
+  const needsFacing = weapons.some(
+    (w) => w.location && w.mountingArc === undefined,
+  );
+  // An explicit arc tells us which way the gun fires, but not whether its
+  // critical slots extend into a second section with a designated housing.
+  const housings = customMountSeats(table).filter(
+    (seat) =>
+      seat.splitWith !== undefined &&
+      weapons.some(
+        (row) =>
+          canMatchSplit(row.mountingArc) &&
+          row.location &&
+          mapMechLocation(row.location) === seat.splitWith,
+      ),
+  );
+  if (needsFacing || housings.length) {
     const loaded = await stockMounts();
-    if (loaded) stock = loaded;
+    if (loaded)
+      stock = needsFacing
+        ? loaded
+        : loaded.filter((mount) =>
+            housings.some((seat) => showsSplit(seat, mount)),
+          );
     else
       logger.warn(
-        'Battle miniature could not recover critical slot facing. Using disclosed weapon rows.',
+        'Battle miniature could not recover critical slot placement. Using disclosed weapon rows.',
       );
   }
   if (signal.aborted) return;
@@ -250,7 +287,7 @@ async function loadCustomBattleParts(
   if (bareBody) {
     const parts = await loadBareBodyAssembly(
       bareBody,
-      snapshotMounts(custom),
+      () => snapshotMounts(custom),
       custom.tonnage,
       signal,
       onModelUnavailable,
@@ -337,24 +374,23 @@ export async function loadBattleParts(
   const galleryAsset =
     automaticAsset && !automaticAsset.mountTrial ? automaticAsset : undefined;
 
-  const loadLive = async (bareBody: IMountBodyFiles) => {
-    const loadout = await disclosedStockLoadout(
-      request,
-      match,
-      weapons,
-      stockMounts,
-      signal,
-      onModelUnavailable,
-    );
-    if (signal.aborted || !loadout) return;
-    return loadBareBodyAssembly(
+  const loadLive = (bareBody: IMountBodyFiles) =>
+    loadBareBodyAssembly(
       bareBody,
-      loadout,
+      (table) =>
+        disclosedStockLoadout(
+          request,
+          match,
+          table,
+          weapons,
+          stockMounts,
+          signal,
+          onModelUnavailable,
+        ),
       tonnage,
       signal,
       onModelUnavailable,
     );
-  };
 
   // A stock version which has no print of its own is drawn like a custom one,
   // intact or not: its own guns on the bare body.
