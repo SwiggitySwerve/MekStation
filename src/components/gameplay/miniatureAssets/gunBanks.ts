@@ -23,24 +23,21 @@ function roomOf({ style }: ISeatRequest, sizing: IGunSizing): number {
 const bankVariant = (variant?: string) =>
   variant === 'er' ? undefined : variant;
 
-/** Positive when the first gun has priority, zero for a tie. */
-function compareSize(
+function isLarger(
   gun: ISeatRequest,
   other: ISeatRequest,
   sizing: IGunSizing,
-): number {
+): boolean {
   const [a, b] = [gun, other].map(({ style }) => parseStyle(style));
   const equals =
     a.family === b.family &&
     a.size === b.size &&
     a.rating === b.rating &&
     bankVariant(a.variant) === bankVariant(b.variant);
-  if (equals) return 0;
-  const left = roomOf(gun, sizing);
-  const right = roomOf(other, sizing);
-  if (left > right * (1 + SIZE_TOLERANCE)) return 1;
-  if (right > left * (1 + SIZE_TOLERANCE)) return -1;
-  return 0;
+  return (
+    !equals &&
+    roomOf(gun, sizing) > roomOf(other, sizing) * (1 + SIZE_TOLERANCE)
+  );
 }
 
 type ClearanceCheck = (
@@ -56,14 +53,13 @@ function inOpening(
   there: readonly ISeatRequest[],
   sizing: IGunSizing,
   clear: ClearanceCheck,
-): readonly ISeatRequest[] {
+) {
   const styles = there.map(({ style }) => style);
   for (const places of banksOf(seat.weaponLayouts, styles)) {
     const bank = places.map((i) => there[i]);
     const outsized = there.some(
       (gun) =>
-        !bank.includes(gun) &&
-        bank.every((own) => compareSize(gun, own, sizing) > 0),
+        !bank.includes(gun) && bank.every((own) => isLarger(gun, own, sizing)),
     );
     if (
       !outsized &&
@@ -73,14 +69,14 @@ function inOpening(
         sizing,
       )
     )
-      return bank;
+      return { winners: bank, ties: [] };
   }
-  // Use the same size rule for a lone occupant. Keep the first gun on ties.
-  return [
-    there.reduce((best, gun) =>
-      compareSize(gun, best, sizing) > 0 ? gun : best,
-    ),
-  ];
+  // Standard and ER twins tie with each other, but another gun can be
+  // larger than just one of them. Check each candidate against the full list.
+  const ties = there.filter(
+    (gun) => !there.some((other) => isLarger(other, gun, sizing)),
+  );
+  return { winners: [ties[0]], ties };
 }
 
 interface IBankAssignments {
@@ -110,12 +106,8 @@ export function seatBanks(
         r.ranked.some((option) => option.seat === seat),
     );
     if (!there.length) continue;
-    const winners = inOpening(drawn, there, sizing, clear);
+    const { winners, ties } = inOpening(drawn, there, sizing, clear);
     for (const gun of winners) reserved.set(gun, seat);
-    const ties =
-      winners.length === 1
-        ? there.filter((gun) => compareSize(gun, winners[0], sizing) === 0)
-        : [];
     eligible.set(seat, new Set(ties));
   }
   const at = new Map<ISeatRequest, ISeatHardpoint>();

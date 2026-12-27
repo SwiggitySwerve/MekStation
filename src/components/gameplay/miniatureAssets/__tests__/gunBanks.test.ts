@@ -397,6 +397,31 @@ describe('a bank of guns', () => {
           expect(seats(result)).toEqual({ a: 'spare-1', e: 'house' });
         }
       });
+
+      it.each([
+        ['medium-laser', 'lrm-5', 'laser.s2', 'missile.lrm.s1.r5'],
+        ['ppc', 'lrm-10', 'ppc.s2', 'missile.lrm.s2.r10'],
+      ] as const)(
+        'gives the ER %s the opening when a rack beats only its standard twin',
+        (standard, rackId, style, rackStyle) => {
+          const guns = [
+            gun('a', standard),
+            gun('e', 'er-' + standard),
+            gun('r', rackId),
+          ];
+          const extras = [style, rackStyle].map((key, i) => ({
+            ...spare(i + 1),
+            extraPoint: gunBox(key, { tonnage: TONNAGE }),
+          }));
+          for (const order of orders(guns)) {
+            for (const points of [table, [house, ...extras]]) {
+              const result = assemble(points, order, [], level);
+              expect(result.leftOff).toEqual([]);
+              expect(seats(result).e).toBe('house');
+            }
+          }
+        },
+      );
     },
   );
 
