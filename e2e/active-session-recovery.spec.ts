@@ -43,7 +43,11 @@ import {
   seedMatchLog,
   type SeededGameUnit,
 } from './helpers/matchLogSeeding';
-import { battleMenu, showEventLogToggle } from './helpers/sharedBattle';
+import {
+  battleMenu,
+  declineActivation,
+  showEventLogToggle,
+} from './helpers/sharedBattle';
 
 // Legacy fixture (pre-existing coverage): two units with DISTINCT
 // unitRefs, one per side, both keyed by their bare canonical ref. Kept
@@ -801,9 +805,7 @@ test.describe('active game session recovery @game @recovery', () => {
       `rail-unit-${recovered.activeUnitId}`,
     );
     await closeBattleRoster(page);
-    await expect(
-      page.getByRole('button', { name: 'Pass Activation', exact: true }),
-    ).toBeEnabled();
+    await expect(declineActivation(page)).toBeEnabled();
 
     // Exactly one event log, behind one icon-only toggle.
     await expect(page.getByTestId('event-log')).toHaveCount(1);

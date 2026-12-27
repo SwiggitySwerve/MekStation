@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
 import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
+import { MapMarkKey } from './HexMapDisplay.markKey';
 import { MapMovementPointLegend } from './HexMapDisplay.mpLegend';
 import { isNarrowMap, MapPaintKey } from './HexMapDisplay.paintKey';
 
@@ -49,12 +50,19 @@ export function MapLegends({
   );
   if (!mpLegend) return <>{paintKey}</>;
   return (
-    <BattleOutlet into="legend">
-      <MapMovementPointLegend
-        {...mpLegend}
-        onMovementModeSelect={onMovementModeSelect}
-        paintKey={paintKey}
-      />
-    </BattleOutlet>
+    <>
+      <BattleOutlet into="legend">
+        <MapMovementPointLegend
+          {...mpLegend}
+          onMovementModeSelect={onMovementModeSelect}
+          paintKey={paintKey}
+        />
+      </BattleOutlet>
+      {compact?.marks && !boardOverridden && (
+        <BattleOutlet into="marks">
+          <MapMarkKey svgRef={svgRef} />
+        </BattleOutlet>
+      )}
+    </>
   );
 }

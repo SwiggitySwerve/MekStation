@@ -94,6 +94,7 @@ import {
 } from './helpers/gmTwoPlayerMatchFlow';
 import { unitIdOnSide } from './helpers/gmTwoPlayerRewind';
 import { holdPosition } from './helpers/gmTwoPlayerTurns';
+import { plotHostedWalk } from './helpers/hostedMovementBudget';
 import { aimWheelAtFirstTarget, battleAdvance } from './helpers/sharedBattle';
 
 const HOST_PASSWORD = 'LifecycleHost123!';
@@ -376,12 +377,13 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
       .toBe('live');
 
     // Let the host finish Movement for its unit before dropping the guest's
-    // Pass. The guest keeps the activation because the Pass never arrives.
+    // Hold. The guest keeps the activation because the Hold never arrives.
     expect(await passActivation(hostPage, guestPage)).toBe(hostPage);
     await expect(pass(guestPage)).toBeEnabled({ timeout: 15_000 });
     await expect(pass(hostPage)).toHaveCount(0);
+    const hold = await holdPosition(guestPage);
     harness.dropNextIntent();
-    await passActivation(guestPage);
+    await hold.click();
     await capturePosture(guestPage, 'pending', seenText, evidence);
     // PERMANENT, not the one round trip a healthy command takes. Nothing
     // settles an intent the server never received, and this is the read that
@@ -389,13 +391,14 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
     await guestPage.waitForTimeout(2_000);
     expect(await postureState(guestPage)).toBe('pending');
 
-    // OrderHistory suppresses an identical unanswered Pass on the same
-    // board. Hold Position is a distinct legal order for this activation.
-    // Its delivery must block the guest even with the Pass still pending.
+    // OrderHistory suppresses a second identical Hold. A walk is a distinct
+    // legal order whose delivery can collide while the Hold stays pending.
     await expect(pass(guestPage)).toBeEnabled();
-    const hold = await holdPosition(guestPage);
+    await plotHostedWalk(guestPage);
+    const walk = guestPage.getByTestId('movement-lock-in-btn');
+    await expect(walk).toHaveAccessibleName(/Lock in movement at Walk/i);
     harness.collideNextDelivery();
-    await hold.click();
+    await walk.click();
     await capturePosture(guestPage, 'blocked', seenText, evidence);
     await expect(battleAdvance(hostPage)).toBeEnabled();
     // Each rendered sentence IS the product's own message for that posture.

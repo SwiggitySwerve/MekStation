@@ -45,8 +45,8 @@ async function run() {
   const signed = two || scenario === 'vault-restart';
   const requireResume = scenario === 'device-restart' || signed;
   const combat = scenario === 'combat' || scenario === 'roster';
-  const passOnly = scenario === 'battle' || scenario === 'device-battle';
-  const fullBattle = combat || passOnly;
+  const noAttacks = scenario === 'battle' || scenario === 'device-battle';
+  const fullBattle = combat || noAttacks;
   async function launch(phoneName: string, second = false) {
     const { match } = await captureMatchCreation(host, async () => {
       if (device) {
@@ -102,7 +102,7 @@ async function run() {
     game.setDefaultTimeout(20000);
     if (hidden) watchEnd(game);
     // Correlate the gameplay order sent by this page with its stored lock.
-    const passes: {
+    const holds: {
       matchId: string;
       playerId: string;
       unitId: string;
@@ -113,8 +113,12 @@ async function run() {
         if (!new URL(socket.url()).pathname.endsWith('/api/multiplayer/socket'))
           return;
         const message = JSON.parse(payload.toString());
-        if (message.kind === 'Intent' && message.intent.kind === 'Pass')
-          passes.push({
+        if (
+          message.kind === 'Intent' &&
+          message.intent.kind === 'Move' &&
+          message.intent.movementType === 'stationary'
+        )
+          holds.push({
             matchId: message.matchId,
             playerId: message.playerId,
             unitId: message.intent.unitId,
@@ -171,12 +175,12 @@ async function run() {
       ),
     ).toEqual(['Dana', 'Dana', 'Robin', 'Robin', phoneName, phoneName]);
     console.log('PROOF six occupied seats, two per player');
-    return { match, game, players, record, original, passes, join };
+    return { match, game, players, record, original, holds, join };
   }
   const other = two ? await launch('Kit') : undefined;
   if (other) await closeDoor(host.request);
   const untouched = other?.record();
-  const { match, game, players, record, original, passes, join } = await launch(
+  const { match, game, players, record, original, holds, join } = await launch(
     'Bea',
     two,
   );
@@ -423,7 +427,7 @@ async function run() {
           await disconnectGuest(before);
           if (standIn) continue;
         }
-        const sent = passes.length;
+        const sent = holds.length;
         await action.click({ timeout: 5000 });
         if (scenario === 'reload') await game.reload();
         await expect(game.getByTestId('networked-game-surface')).toBeVisible({
@@ -433,7 +437,7 @@ async function run() {
           .poll(() => record().length, { timeout: 20000 })
           .toBeGreaterThan(before.length);
         console.log('PROOF after', record().slice(before.length));
-        const submitted = passes[sent];
+        const submitted = holds[sent];
         expect(submitted).toMatchObject({
           matchId: match.matchId,
           playerId: original[2].occupant.playerId,
@@ -442,13 +446,24 @@ async function run() {
         });
         expect(record().slice(before.length)).toMatchObject([
           {
+            type: 'movement_declared',
+            actorId: submitted.unitId,
+            payload: {
+              unitId: submitted.unitId,
+              intentId: submitted.intentId,
+              movementType: 'stationary',
+              mpUsed: 0,
+              hexesMoved: 0,
+            },
+          },
+          {
             type: 'movement_locked',
             actorId: submitted.unitId,
-            payload: { unitId: submitted.unitId, intentId: submitted.intentId },
+            payload: { unitId: submitted.unitId },
           },
         ]);
         expect(receipt(match.matchId, submitted.intentId)).toEqual([
-          { actor_id: submitted.playerId, event_count: 1 },
+          { actor_id: submitted.playerId, event_count: 2 },
         ]);
         expect(record().slice(0, before.length)).toEqual(before);
         console.log('PROOF accepted actor and intent', submitted);
@@ -543,7 +558,7 @@ async function run() {
   const results = await Promise.all(
     players.map(async (p) => (await battlePhase(p).innerText()).split('\n')[0]),
   );
-  checkResult(rows.at(-1)!, results, passOnly);
+  checkResult(rows.at(-1)!, results, noAttacks);
   console.log('Matched', rows.length, 'events', results);
   if (hidden) {
     for (const page of [game, phone]) {

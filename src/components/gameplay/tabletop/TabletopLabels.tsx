@@ -11,6 +11,9 @@
  * before any name, facing or flag is read, so hidden and last-known contacts
  * produce nothing here.
  *
+ * A prone unit's tag says so after the name. Where no name fits, a small
+ * "Prone" stands over the unit itself, unless it would lie on another one.
+ *
  * The chosen attack target (`targetUnitId`, the map's existing target) gets
  * amber corner brackets hugging its tag and a "Target" tab above it. Valid
  * but unchosen targets keep their plain tag, so the choice reads distinctly
@@ -45,6 +48,11 @@ import { NewlyFound } from '../FoundNotice';
 import { hostedMoverId } from '../HexMapDisplay/unitFocus';
 import { spokenSide } from '../sideLook';
 import {
+  PRONE_FILL,
+  ProneTag,
+  proneTagRect,
+} from '../UnitToken/TokenStatusMarkers';
+import {
   movementChipKeepouts,
   type ILabelMovementSource,
 } from './labelKeepouts';
@@ -52,6 +60,7 @@ import {
   LABEL_NAME_MIN_SCALE,
   LabelDetail,
   layoutTabletopScene,
+  rectsOverlap,
   tabletopLabelPriority,
   isChosenTarget,
   type ILabelLayoutItem,
@@ -107,6 +116,11 @@ export interface ITabletopLabelsProps {
 const TEXT_FILL = 'var(--tactical-text-strong, #f1f6f8)';
 
 export { tabletopLabelPriority } from './labelLayout';
+
+/** What a prone unit's tag adds to the name. */
+const PRONE_WORD = ' Prone';
+const liesProne = (token: IUnitToken): boolean =>
+  token.isProne === true && !token.isDestroyed;
 
 /** Tokens that get a tag: visible to the viewer and standing on the map. */
 export function labelledTokens(
@@ -218,6 +232,9 @@ function TabletopTag({
               aria-hidden="true"
             >
               {text}
+              {liesProne(token) && (
+                <tspan fill={PRONE_FILL}>{PRONE_WORD}</tspan>
+              )}
             </text>
           </>
         )}
@@ -336,15 +353,17 @@ export function TabletopLabels({
       anchors.set(token.unitId, anchor);
       const priority = tabletopLabelPriority(token, focus);
       const name = names.get(token.unitId);
+      const posture = liesProne(token) ? PRONE_WORD : '';
       return {
         id: token.unitId,
         anchor,
         priority,
-        fullText: name?.full ?? '',
-        shortText: name?.short ?? '',
+        fullText: name ? name.full + posture : '',
+        shortText: name ? name.short + posture : '',
         namesAllowed:
           scale >= LABEL_NAME_MIN_SCALE ||
           priority <= 3 ||
+          posture !== '' ||
           (nearbyNames && showPlayerNames && !token.isDestroyed),
         interactive: canFocus?.(token.unitId),
         focused: focus === token.unitId,
@@ -408,6 +427,28 @@ export function TabletopLabels({
     };
   }, [model, aimedId, overlayKeepouts, shooting, publishFootprints]);
   const inverse = 1 / scale;
+  /** Prone units whose tag is only an arrow, or hidden by the aim. */
+  const loose = visible.filter((token) => {
+    if (!liesProne(token)) return false;
+    const own = model.placements.find(({ id }) => id === token.unitId);
+    if (own && own.detail !== LabelDetail.Arrow && own.id !== aimedId)
+      return false;
+    const anchor = model.anchors.get(token.unitId)!;
+    const tag = proneTagRect(scale);
+    const rect = {
+      x: anchor.x + tag.x * scale,
+      y: anchor.y + tag.y * scale,
+      width: tag.width * scale,
+      height: tag.height * scale,
+    };
+    const others = [
+      ...model.modelRects,
+      ...model.placements.map((p) => [p.id, p.rect] as const),
+    ];
+    return !others.some(
+      ([id, other]) => id !== token.unitId && rectsOverlap(other, rect),
+    );
+  });
 
   const labels = model.placements.length > 0 && scale > 0 && (
     <g
@@ -448,6 +489,24 @@ export function TabletopLabels({
                   )}
                 />
               </g>
+            </g>
+          </g>
+        );
+      })}
+      {loose.map((token) => {
+        const centre = projection.center(token.position);
+        return (
+          <g
+            key={token.unitId}
+            transform={`translate(${centre.x} ${centre.y})`}
+          >
+            <g
+              transform={miniatureTransform(
+                projection,
+                spacing.get(token.unitId) ?? 0,
+              )}
+            >
+              <ProneTag unitId={token.unitId} scale={scale} />
             </g>
           </g>
         );

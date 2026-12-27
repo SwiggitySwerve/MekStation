@@ -27,7 +27,11 @@ type UnitSeed = readonly [
   Partial<
     Pick<
       IUnitGameState,
-      'destroyed' | 'isEvading' | 'initiativeEquipment' | 'ghostTargetOrders'
+      | 'destroyed'
+      | 'shutdown'
+      | 'isEvading'
+      | 'initiativeEquipment'
+      | 'ghostTargetOrders'
     >
   >?,
 ];
@@ -133,8 +137,48 @@ describe('turnInstruction', () => {
       [P, LockState.Planning],
     ]);
     expect(turnInstruction(s, P)).toBe(
-      'Your side goes first. Sides alternate moves. Routes stay on the map until movement locks.',
+      'Sides alternate moves. Routes stay on the map until movement locks.',
     );
+  });
+
+  it('says who goes first only until a unit has acted', () => {
+    const units: Parameters<typeof state>[1] = [
+      [P, LockState.Pending],
+      [O, LockState.Pending],
+    ];
+    for (const phase of [GamePhase.Movement, GamePhase.WeaponAttack]) {
+      expect(turnInstruction(state(phase, units), P)).toMatch(
+        /^Your side goes first\. /,
+      );
+      expect(
+        turnInstruction(state(phase, [...units, [P, LockState.Locked]]), P),
+      ).not.toMatch(/goes first/);
+    }
+  });
+
+  it.each([{ destroyed: true }, { shutdown: true }])(
+    'does not say it again once the unit that acted is lost: %j',
+    (lost) => {
+      const s = state(GamePhase.Movement, [
+        [P, LockState.Locked, lost],
+        [P, LockState.Pending],
+        [O, LockState.Pending],
+      ]);
+      expect(turnInstruction(s, P)).not.toMatch(/goes first/);
+    },
+  );
+
+  it('drops the first side of a partial roster once another side acts', () => {
+    const units: Parameters<typeof state>[1] = [
+      [P, LockState.Pending],
+      [O, LockState.Pending],
+    ];
+    const seen = (activeSide: GameSide) =>
+      state(GamePhase.Movement, units, {
+        fogView: { activeSide } as IGameState['fogView'],
+      });
+    expect(turnInstruction(seen(P), O)).toMatch(/^The enemy goes first\. /);
+    expect(turnInstruction(seen(O), O)).toMatch(/^Your side acts next\. /);
   });
 
   it('says the last side moves its remaining units', () => {
@@ -145,13 +189,13 @@ describe('turnInstruction', () => {
       [P, LockState.Pending, { destroyed: true }],
     ]);
     expect(turnInstruction(s, null)).toBe(
-      'Player goes first. Opponent moves its remaining units. Routes stay on the map until movement locks.',
+      'Opponent moves its remaining units. Routes stay on the map until movement locks.',
     );
     expect(turnInstruction(s, O)).toBe(
-      'The enemy goes first. Your side moves its remaining units. Routes stay on the map until movement locks.',
+      'Your side moves its remaining units. Routes stay on the map until movement locks.',
     );
     expect(turnInstruction(s, P)).toBe(
-      'Your side goes first. The enemy moves its remaining units. Routes stay on the map until movement locks.',
+      'The enemy moves its remaining units. Routes stay on the map until movement locks.',
     );
   });
 
@@ -161,7 +205,7 @@ describe('turnInstruction', () => {
       [O, LockState.Locked],
     ]);
     expect(turnInstruction(s, null)).toBe(
-      'Player goes first. Player declares its remaining shots. All shots take effect together when shooting locks.',
+      'Player declares its remaining shots. All shots take effect together when shooting locks.',
     );
   });
 
@@ -171,14 +215,14 @@ describe('turnInstruction', () => {
       [O, LockState.Locked],
     ]);
     expect(turnInstruction(moved, null)).toBe(
-      'Player goes first. Every unit has moved. Routes stay on the map until movement locks.',
+      'Every unit has moved. Routes stay on the map until movement locks.',
     );
     const shot = state(GamePhase.WeaponAttack, [
       [P, LockState.Locked],
       [O, LockState.Locked],
     ]);
     expect(turnInstruction(shot, P)).toBe(
-      'Your side goes first. Every unit has declared. All shots take effect together when shooting locks.',
+      'Every unit has declared. All shots take effect together when shooting locks.',
     );
   });
 });

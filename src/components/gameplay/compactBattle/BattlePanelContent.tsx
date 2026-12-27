@@ -36,12 +36,13 @@ const movementTools = [
 export function BattlePanelContent({
   game,
   panels,
-  direct,
+  commitOutside,
   moveStep,
   passReason,
   roster,
 }: IBattleControlsProps & {
-  readonly direct: boolean;
+  /** The commit stands on the board, not in this panel. */
+  readonly commitOutside: boolean;
   readonly moveStep?: ComposerNextStep;
   readonly passReason: string | null | undefined;
   readonly roster: React.ReactNode;
@@ -79,6 +80,7 @@ export function BattlePanelContent({
   const quick = movement && !panels.movementTool;
   const detail = movement && !quick;
   const holding = moveStep === 'plot-or-stay';
+  const stay = movement && holding ? passControl?.stay : undefined;
   const moreId = React.useId();
   const moreLabel = quick ? 'More movement options' : 'Back to movement';
   const recordId = focusedId ?? active ?? view.selectedUnitId;
@@ -265,6 +267,7 @@ export function BattlePanelContent({
               className={styles.pass}
               hidden={
                 !hasOrders ||
+                stay === 'hold' ||
                 (quick && !holding) ||
                 (detail && panels.movementTool !== 'actions')
               }
@@ -275,6 +278,11 @@ export function BattlePanelContent({
                 expanded
                 iconOnly={movement}
               />
+              {stay && (
+                <small className={move.stayNote}>
+                  {stay === 'both' ? 'Stays Up' : 'Cannot Move'}
+                </small>
+              )}
             </div>
           )}
         <div hidden={panel !== 'roster'} className={styles.roster}>
@@ -354,10 +362,21 @@ export function BattlePanelContent({
         </div>
       </div>
       <div
-        hidden={!hasOrders || (movement && !holding && moveStep !== 'lock-in')}
+        hidden={
+          !hasOrders ||
+          stay === 'pass' ||
+          (movement && !holding && moveStep !== 'lock-in')
+        }
         className={`${styles.commit} ${move.commit}`}
-        ref={direct ? undefined : panels.setCommit}
-      />
+        ref={commitOutside ? undefined : panels.setCommit}
+      >
+        {/* What the Hold button beside it does. */}
+        {movement && holding && (
+          <small className={move.stayNote}>
+            {stay === 'both' ? 'Lands' : 'End Move Here'}
+          </small>
+        )}
+      </div>
     </section>
   );
 }

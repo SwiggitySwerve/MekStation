@@ -945,15 +945,18 @@ test.describe('tactical command journey @game @command-screen', () => {
         key.getByRole('button', { name: /walk|run|jump/i }),
       ).toHaveCount(0);
     });
-    // With nothing drafted, Orders offers to hold position. The board keeps
-    // no commit until a mode is chosen.
+    // With nothing drafted, Orders offers to hold position.
     await expect(lock).toBeVisible();
     await expect(lock).toHaveAttribute(
       'aria-label',
       'Hold Position (lock in as Stationary)',
     );
     await closeOrders(page);
-    await expect(lock).toBeHidden();
+    // The one Hold moves to the row of a wide board.
+    await expect(lock).toHaveCount(1);
+    await expect(
+      page.getByTestId('compact-hold').getByTestId('movement-lock-in-btn'),
+    ).toBeVisible();
     await waitForStableBoard(page, before.origin);
     await expect(page.getByTestId('firing-arc-overlay')).toHaveAttribute(
       'data-arc-presentation',

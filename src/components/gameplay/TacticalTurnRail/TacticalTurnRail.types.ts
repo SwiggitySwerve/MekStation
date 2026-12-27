@@ -15,6 +15,7 @@ import type {
 import type { IUnitGameState } from '@/types/gameplay/GameSessionStateTypes';
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
+import type { stayOrders } from '@/utils/gameplay/movement';
 
 export type { IPhaseQueueProjection };
 
@@ -98,6 +99,8 @@ export interface TacticalTurnRailProps {
     readonly unitName: string;
     readonly disabled: boolean;
     readonly disabledReason?: string;
+    /** Whether Hold Position does the same for this unit, or something else. */
+    readonly stay: ReturnType<typeof stayOrders>;
     readonly onPass: () => void;
   };
   /**
