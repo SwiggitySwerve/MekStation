@@ -49,8 +49,7 @@ interface MigrationStep {
  */
 const MIGRATION_LADDER: readonly MigrationStep[] = [
   {
-    // v1 identity step: stamps schemaVersion to 1 if a legacy snapshot
-    // arrived without one (defensive — pre-versioned local saves).
+    // Identity step: a snapshot stamped schemaVersion 0 becomes 1.
     fromVersion: 0,
     apply: (snapshot) => ({ ...snapshot, schemaVersion: 1 }),
   },

@@ -97,7 +97,6 @@ export function backfillLegacyRosterUnitRefs(
   options: LegacyRosterBackfillOptions = {},
 ): IRosterUnitProjection[] {
   const mappedUnits: BackfilledRosterUnitDiagnostic[] = [];
-  let changed = false;
 
   const backfilledUnits = units.map((unit) => {
     if (unit.unitRef) return unit;
@@ -108,7 +107,6 @@ export function backfillLegacyRosterUnitRefs(
     const representativeUnit = representativeUnitForTonnage(tonnage);
     if (!representativeUnit) return unit;
 
-    changed = true;
     mappedUnits.push({
       unitId: unit.unitId,
       unitName: unit.unitName,
@@ -126,5 +124,7 @@ export function backfillLegacyRosterUnitRefs(
   });
 
   logBackfilledUnits(mappedUnits, options);
-  return changed ? backfilledUnits : (units as IRosterUnitProjection[]);
+  return mappedUnits.length > 0
+    ? backfilledUnits
+    : (units as IRosterUnitProjection[]);
 }

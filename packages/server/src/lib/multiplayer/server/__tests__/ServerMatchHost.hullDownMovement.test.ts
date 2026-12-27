@@ -33,6 +33,7 @@ import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { rulesFingerprint } from '@/constants/appVersion';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { withLocalSequence } from '@/lib/multiplayer/client';
 import {
   declareAttackIntent,
   declareMovementIntent,
@@ -46,14 +47,7 @@ import {
   VehicleLocation,
   type VTOLLocation,
 } from '@/types/construction/UnitLocation';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -73,6 +67,8 @@ import {
   decideCommandBatch,
   digestCommandPostState,
 } from '../ServerMatchHostDecision';
+import { isolationAdaptedUnit } from './matchIsolationFixtures';
+import { gameUnit } from './sequencedHost.test-helpers';
 import { quotingHead } from './viewerHead.test-helpers';
 
 const HOST_PLAYER = 'pid_host';
@@ -97,10 +93,6 @@ class MockWireSocket extends EventEmitter implements IMatchSocket {
 
   /** An order goes out as a client sends it: quoting the head it was sent. */
   inbound(raw: unknown): void {
-    if (typeof raw === 'string') {
-      this.emit('message', raw);
-      return;
-    }
     const message = raw as { readonly kind?: string };
     this.emit(
       'message',
@@ -132,53 +124,13 @@ function makeMech(
   facing: Facing,
   overrides: Partial<IAdaptedUnit> = {},
 ): IAdaptedUnit {
+  const base = isolationAdaptedUnit(id, side, position);
   return {
-    id,
-    side,
-    position,
+    ...base,
     facing,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    startingInternalStructure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
+    startingInternalStructure: { ...base.structure },
     hasRetreated: false,
     hasEjected: false,
-    lockState: LockState.Pending,
     weapons: [
       {
         id: `${id}-erll`,
@@ -192,9 +144,6 @@ function makeMech(
         location: 'center_torso',
       },
     ],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
     heatSinks: 10,
     heatSinkType: 'single',
     tonnage: 75,
@@ -209,16 +158,7 @@ function makeGameUnit(
   side: GameSide,
   unitType: UnitType = UnitType.BATTLEMECH,
 ): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-    unitType,
-  };
+  return { ...gameUnit(id, side), unitType };
 }
 
 function makeCoverGrid() {
@@ -382,43 +322,132 @@ async function setupCoverMatch(options: {
   return { host, store, hostSocket, guestSocket, matchId };
 }
 
-function stampWireSequence(
-  event: unknown,
-  deliverySequence: number | undefined,
-): IGameEvent {
-  if (
-    typeof deliverySequence === 'number' &&
-    typeof event === 'object' &&
-    event !== null &&
-    typeof (event as { sequence?: unknown }).sequence !== 'number'
-  ) {
-    return {
-      ...(event as Record<string, unknown>),
-      sequence: deliverySequence,
-    } as unknown as IGameEvent;
-  }
-  return event as IGameEvent;
-}
-
 function collectSocketGameEvents(socket: MockWireSocket): IGameEvent[] {
   const events: IGameEvent[] = [];
   for (const frame of socket.sent) {
     if (frame.kind === 'ReplayChunk') {
       frame.events.forEach((evt, index) => {
-        events.push(stampWireSequence(evt, frame.deliverySequences?.[index]));
+        events.push(
+          withLocalSequence(
+            evt,
+            frame.deliverySequences?.[index],
+          ) as IGameEvent,
+        );
       });
     } else if (frame.kind === 'Event') {
-      events.push(stampWireSequence(frame.event, frame.deliverySequence));
+      events.push(
+        withLocalSequence(frame.event, frame.deliverySequence) as IGameEvent,
+      );
     }
   }
   return events;
 }
 
+type CoverMatch = Awaited<ReturnType<typeof setupCoverMatch>>;
+
+/** The host's unit stays where it is, and the movement phase ends. */
+async function finishMovement(
+  { host, hostSocket, matchId }: CoverMatch,
+  suffix: string,
+): Promise<void> {
+  hostSocket.inbound({
+    kind: 'Intent',
+    matchId,
+    ts: nowIso(),
+    playerId: HOST_PLAYER,
+    intent: toServerIntent(
+      declareMovementIntent(HOST_PLAYER, {
+        unitId: 'player-1',
+        to: PLAYER_POS,
+        facing: Facing.North,
+        movementType: 'stationary',
+      }),
+    ),
+    intentId: `intent-p1-stay${suffix}`,
+  });
+  await flushSocketQueue();
+
+  if (host.getSessionForTests().currentState.phase === GamePhase.Movement) {
+    hostSocket.inbound({
+      kind: 'Intent',
+      matchId,
+      ts: nowIso(),
+      playerId: HOST_PLAYER,
+      intent: toServerIntent(endPhaseIntent(HOST_PLAYER)),
+      intentId: `intent-end-move${suffix}`,
+    });
+    await flushSocketQueue();
+  }
+}
+
+/** The host fires at the covered unit; returns the declared attack. */
+async function fireAtTarget(
+  { host, hostSocket, matchId }: CoverMatch,
+  suffix: string,
+): Promise<IAttackDeclaredPayload> {
+  hostSocket.inbound({
+    kind: 'Intent',
+    matchId,
+    ts: nowIso(),
+    playerId: HOST_PLAYER,
+    intent: toServerIntent(
+      declareAttackIntent(HOST_PLAYER, {
+        attackerId: 'player-1',
+        targetId: 'opp-1',
+        weaponIds: ['player-1-erll'],
+      }),
+    ),
+    intentId: `intent-p1-fire${suffix}`,
+  });
+  await flushSocketQueue();
+
+  const attackEvent = host
+    .getSessionForTests()
+    .events.find((evt) => evt.type === GameEventType.AttackDeclared);
+  expect(attackEvent).toBeDefined();
+  return attackEvent!.payload as IAttackDeclaredPayload;
+}
+
+/** A hull-down entry the server refuses: the unit stays up and is told why. */
+async function expectHullDownRefused(
+  { host, guestSocket, matchId }: CoverMatch,
+  to: { readonly q: number; readonly r: number },
+  movementType: 'walk' | 'run',
+  intentId: string,
+  reason: RegExp,
+): Promise<void> {
+  guestSocket.inbound({
+    kind: 'Intent',
+    matchId,
+    ts: nowIso(),
+    playerId: GUEST_PLAYER,
+    intent: toServerIntent(
+      declareMovementIntent(GUEST_PLAYER, {
+        unitId: 'opp-1',
+        to,
+        facing: Facing.South,
+        movementType,
+        hullDownEntryAttempt: true,
+      }),
+    ),
+    intentId,
+  });
+  await flushSocketQueue();
+
+  expect(
+    host.getSessionForTests().currentState.units['opp-1']?.hullDown ?? false,
+  ).toBe(false);
+  const invalid = host
+    .getSessionForTests()
+    .events.find((evt) => evt.type === GameEventType.MovementInvalid);
+  expect(invalid).toBeDefined();
+  expect((invalid!.payload as IMovementInvalidPayload).details).toMatch(reason);
+}
+
 describe('ServerMatchHost multiplayer hullDownEntryAttempt boundary', () => {
   it('routes legitimate hullDownEntryAttempt: true through wire schema, socket, dispatch, mirror, and yields v1 TN 6 with elevation cover', async () => {
-    const { host, hostSocket, guestSocket, matchId } = await setupCoverMatch({
-      matchId: 'mp-hull-down-ok',
-    });
+    const match = await setupCoverMatch({ matchId: 'mp-hull-down-ok' });
+    const { host, hostSocket, guestSocket, matchId } = match;
 
     const moveWire = toServerIntent(
       declareMovementIntent(GUEST_PLAYER, {
@@ -481,34 +510,7 @@ describe('ServerMatchHost multiplayer hullDownEntryAttempt boundary', () => {
     ).toBe(false);
 
     // Complete movement phase and declare weapon attack against the covered hull-down target.
-    hostSocket.inbound({
-      kind: 'Intent',
-      matchId,
-      ts: nowIso(),
-      playerId: HOST_PLAYER,
-      intent: toServerIntent(
-        declareMovementIntent(HOST_PLAYER, {
-          unitId: 'player-1',
-          to: PLAYER_POS,
-          facing: Facing.North,
-          movementType: 'stationary',
-        }),
-      ),
-      intentId: 'intent-p1-stay',
-    });
-    await flushSocketQueue();
-
-    if (host.getSessionForTests().currentState.phase === GamePhase.Movement) {
-      hostSocket.inbound({
-        kind: 'Intent',
-        matchId,
-        ts: nowIso(),
-        playerId: HOST_PLAYER,
-        intent: toServerIntent(endPhaseIntent(HOST_PLAYER)),
-        intentId: 'intent-end-move',
-      });
-      await flushSocketQueue();
-    }
+    await finishMovement(match, '');
 
     expect(host.getSessionForTests().currentState.phase).toBe(
       GamePhase.WeaponAttack,
@@ -522,27 +524,7 @@ describe('ServerMatchHost multiplayer hullDownEntryAttempt boundary', () => {
       true,
     );
 
-    hostSocket.inbound({
-      kind: 'Intent',
-      matchId,
-      ts: nowIso(),
-      playerId: HOST_PLAYER,
-      intent: toServerIntent(
-        declareAttackIntent(HOST_PLAYER, {
-          attackerId: 'player-1',
-          targetId: 'opp-1',
-          weaponIds: ['player-1-erll'],
-        }),
-      ),
-      intentId: 'intent-p1-fire',
-    });
-    await flushSocketQueue();
-
-    const attackEvent = host
-      .getSessionForTests()
-      .events.find((evt) => evt.type === GameEventType.AttackDeclared);
-    expect(attackEvent).toBeDefined();
-    const attackPayload = attackEvent!.payload as IAttackDeclaredPayload;
+    const attackPayload = await fireAtTarget(match, '');
     expect(attackPayload.toHitNumber).toBe(6);
     expect(attackPayload.modifiers).toEqual(
       expect.arrayContaining([
@@ -556,9 +538,10 @@ describe('ServerMatchHost multiplayer hullDownEntryAttempt boundary', () => {
 
   it('preserves omission and explicit false semantics (non-hull-down move -> Partial Cover +1, TN 5)', async () => {
     for (const flag of [undefined, false] as const) {
-      const { host, hostSocket, guestSocket, matchId } = await setupCoverMatch({
+      const match = await setupCoverMatch({
         matchId: `mp-hull-down-${String(flag)}`,
       });
+      const { host, guestSocket, matchId } = match;
 
       const moveWire = toServerIntent(
         declareMovementIntent(GUEST_PLAYER, {
@@ -603,56 +586,9 @@ describe('ServerMatchHost multiplayer hullDownEntryAttempt boundary', () => {
           (moveDeclared!.payload as Record<string, unknown>),
       ).toBe(false);
 
-      hostSocket.inbound({
-        kind: 'Intent',
-        matchId,
-        ts: nowIso(),
-        playerId: HOST_PLAYER,
-        intent: toServerIntent(
-          declareMovementIntent(HOST_PLAYER, {
-            unitId: 'player-1',
-            to: PLAYER_POS,
-            facing: Facing.North,
-            movementType: 'stationary',
-          }),
-        ),
-        intentId: `intent-p1-stay-${String(flag)}`,
-      });
-      await flushSocketQueue();
+      await finishMovement(match, `-${String(flag)}`);
 
-      if (host.getSessionForTests().currentState.phase === GamePhase.Movement) {
-        hostSocket.inbound({
-          kind: 'Intent',
-          matchId,
-          ts: nowIso(),
-          playerId: HOST_PLAYER,
-          intent: toServerIntent(endPhaseIntent(HOST_PLAYER)),
-          intentId: `intent-end-move-${String(flag)}`,
-        });
-        await flushSocketQueue();
-      }
-
-      hostSocket.inbound({
-        kind: 'Intent',
-        matchId,
-        ts: nowIso(),
-        playerId: HOST_PLAYER,
-        intent: toServerIntent(
-          declareAttackIntent(HOST_PLAYER, {
-            attackerId: 'player-1',
-            targetId: 'opp-1',
-            weaponIds: ['player-1-erll'],
-          }),
-        ),
-        intentId: `intent-p1-fire-${String(flag)}`,
-      });
-      await flushSocketQueue();
-
-      const attackEvent = host
-        .getSessionForTests()
-        .events.find((evt) => evt.type === GameEventType.AttackDeclared);
-      expect(attackEvent).toBeDefined();
-      const attackPayload = attackEvent!.payload as IAttackDeclaredPayload;
+      const attackPayload = await fireAtTarget(match, `-${String(flag)}`);
       expect(attackPayload.toHitNumber).toBe(5);
       expect(attackPayload.modifiers).toEqual(
         expect.arrayContaining([
@@ -799,33 +735,11 @@ describe('ServerMatchHost multiplayer hullDownEntryAttempt boundary', () => {
     const runMatch = await setupCoverMatch({
       matchId: 'mp-hull-down-run-illegal',
     });
-    runMatch.guestSocket.inbound({
-      kind: 'Intent',
-      matchId: runMatch.matchId,
-      ts: nowIso(),
-      playerId: GUEST_PLAYER,
-      intent: toServerIntent(
-        declareMovementIntent(GUEST_PLAYER, {
-          unitId: 'opp-1',
-          to: OPP_POS,
-          facing: Facing.South,
-          movementType: 'run',
-          hullDownEntryAttempt: true,
-        }),
-      ),
-      intentId: 'illegal-run-hulldown',
-    });
-    await flushSocketQueue();
-
-    expect(
-      runMatch.host.getSessionForTests().currentState.units['opp-1']
-        ?.hullDown ?? false,
-    ).toBe(false);
-    const runInvalid = runMatch.host
-      .getSessionForTests()
-      .events.find((evt) => evt.type === GameEventType.MovementInvalid);
-    expect(runInvalid).toBeDefined();
-    expect((runInvalid!.payload as IMovementInvalidPayload).details).toMatch(
+    await expectHullDownRefused(
+      runMatch,
+      OPP_POS,
+      'run',
+      'illegal-run-hulldown',
       /same-hex walk posture action/i,
     );
 
@@ -833,33 +747,11 @@ describe('ServerMatchHost multiplayer hullDownEntryAttempt boundary', () => {
     const moveMatch = await setupCoverMatch({
       matchId: 'mp-hull-down-displaced-illegal',
     });
-    moveMatch.guestSocket.inbound({
-      kind: 'Intent',
-      matchId: moveMatch.matchId,
-      ts: nowIso(),
-      playerId: GUEST_PLAYER,
-      intent: toServerIntent(
-        declareMovementIntent(GUEST_PLAYER, {
-          unitId: 'opp-1',
-          to: COVER_HEX,
-          facing: Facing.South,
-          movementType: 'walk',
-          hullDownEntryAttempt: true,
-        }),
-      ),
-      intentId: 'illegal-displaced-hulldown',
-    });
-    await flushSocketQueue();
-
-    expect(
-      moveMatch.host.getSessionForTests().currentState.units['opp-1']
-        ?.hullDown ?? false,
-    ).toBe(false);
-    const moveInvalid = moveMatch.host
-      .getSessionForTests()
-      .events.find((evt) => evt.type === GameEventType.MovementInvalid);
-    expect(moveInvalid).toBeDefined();
-    expect((moveInvalid!.payload as IMovementInvalidPayload).details).toMatch(
+    await expectHullDownRefused(
+      moveMatch,
+      COVER_HEX,
+      'walk',
+      'illegal-displaced-hulldown',
       /current hex and facing/i,
     );
 
@@ -897,35 +789,13 @@ describe('ServerMatchHost multiplayer hullDownEntryAttempt boundary', () => {
       opponentUnit: vehicleUnit,
       opponentUnitType: UnitType.VEHICLE,
     });
-    vehicleMatch.guestSocket.inbound({
-      kind: 'Intent',
-      matchId: vehicleMatch.matchId,
-      ts: nowIso(),
-      playerId: GUEST_PLAYER,
-      intent: toServerIntent(
-        declareMovementIntent(GUEST_PLAYER, {
-          unitId: 'opp-1',
-          to: OPP_POS,
-          facing: Facing.South,
-          movementType: 'walk',
-          hullDownEntryAttempt: true,
-        }),
-      ),
-      intentId: 'illegal-vehicle-hulldown',
-    });
-    await flushSocketQueue();
-
-    expect(
-      vehicleMatch.host.getSessionForTests().currentState.units['opp-1']
-        ?.hullDown ?? false,
-    ).toBe(false);
-    const vehicleInvalid = vehicleMatch.host
-      .getSessionForTests()
-      .events.find((evt) => evt.type === GameEventType.MovementInvalid);
-    expect(vehicleInvalid).toBeDefined();
-    expect(
-      (vehicleInvalid!.payload as IMovementInvalidPayload).details,
-    ).toMatch(/Mek-style movement/i);
+    await expectHullDownRefused(
+      vehicleMatch,
+      OPP_POS,
+      'walk',
+      'illegal-vehicle-hulldown',
+      /Mek-style movement/i,
+    );
   });
 
   it('keeps decideCommandBatch scratch decision in lockstep with live dispatch for hullDownEntryAttempt', () => {

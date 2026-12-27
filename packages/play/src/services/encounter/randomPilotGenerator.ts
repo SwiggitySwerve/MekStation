@@ -33,11 +33,8 @@ export interface IRandomPilotOptions {
   /** Seeded RNG instance (injected for determinism) */
   readonly random: SeededRandom;
 
-  /**
-   * Skill template for synthesized pilots.
-   * Required: the generator throws without it.
-   */
-  readonly skillTemplate?: IPilotSkillTemplate | PilotSkillTemplate;
+  /** Skill template for synthesized pilots. */
+  readonly skillTemplate: IPilotSkillTemplate | PilotSkillTemplate;
 
   /**
    * Optional name prefix for synthesized pilots.
@@ -111,18 +108,11 @@ function synthesizePilot(
  *   IPilotSkillTemplate (range object) or a PilotSkillTemplate enum value
  *   (which is resolved via pilotSkillBands.resolveBand). Mixed enum picks
  *   a random band per pilot to produce varied skill distribution.
- *
- * @throws {Error} when skillTemplate is missing.
  */
 export function generateRandomPilots(
   opts: IRandomPilotOptions,
 ): IRandomPilotResult {
-  const { count, random } = opts;
-
-  const rawTemplate = opts.skillTemplate;
-  if (rawTemplate === undefined) {
-    throw new Error('randomPilotGenerator: skillTemplate is required');
-  }
+  const { count, random, skillTemplate: rawTemplate } = opts;
 
   const namePrefix = opts.namePrefix ?? 'Pilot';
   const now = new Date().toISOString();

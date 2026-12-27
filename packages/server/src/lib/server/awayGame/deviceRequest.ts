@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { AwayAdmission, IAwayGame } from '@/lib/multiplayer/awayGame';
+import type { IDoorAddress } from '@/lib/multiplayer/doorAddress';
 import type { IVaultIdentity } from '@/types/vault';
 
 import {
@@ -16,7 +17,6 @@ import {
 import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { signMessage } from '@/services/vault/IdentityService';
 
-import type { IDoorAddress } from './doorAddress';
 import type { IDoorClient } from './doorClient';
 
 import { refuse, type AwayAnswer } from './awayAnswer';

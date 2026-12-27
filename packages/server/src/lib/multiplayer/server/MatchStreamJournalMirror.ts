@@ -2,8 +2,7 @@
  * Mirror a committed combat batch into the authoritative journal.
  *
  * MIRROR, NOT AUTHORITY. This module copies batches the match store has
- * committed; it does not decide a command. It refuses to mirror onto a
- * rewound stream or onto another branch than the one expected.
+ * committed; it does not decide a command.
  *
  * ONE TRANSACTION, JOURNAL SIDE ONLY. Event rows, stream head, genesis
  * branch and effective head commit together or not at all; the
@@ -13,9 +12,7 @@
  * REVISION OFFSET, AND ITS GUARD. A match event carries
  * a 0-based `sequence` and the journal numbers revisions from 1, so the
  * match store's "next sequence" already equals the journal head's
- * revision — `journalHeadRevisionForNextMatchSequence` is that step,
- * named rather than an untranslated field. TRUE ONLY ON A STREAM NEVER
- * REWOUND: the store reads `MAX(sequence)` over LIVE rows and derives
+ * revision. TRUE ONLY ON A STREAM NEVER REWOUND: the store reads `MAX(sequence)` over LIVE rows and derives
  * the next sequence via `nextMatchSequenceAfter`, while a rewind MOVES
  * the discarded tail into `mp_match_events_superseded` and the journal
  * head is append-only. S1 stated that in this comment and enforced
@@ -28,7 +25,7 @@
  * now hands this module a resolved `MatchCommitExpectedRevision` rather
  * than a raw sequence, and the arm it carries decides whether the
  * paragraph above still applies: a `store` expectation is the
- * translated next sequence and keeps the rewound refusal, while a
+ * next sequence and keeps the rewound refusal, while a
  * `journal` expectation was read from the head itself and needs no such
  * guard — a head naming an activated branch is answering ABOUT that
  * branch. Resolving it is `matchCommitJournalHead`'s job, deliberately

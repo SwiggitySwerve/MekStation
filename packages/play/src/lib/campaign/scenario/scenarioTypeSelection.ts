@@ -330,26 +330,22 @@ export function selectScenarioType(
   role: CombatRole,
   random: RandomFn,
 ): IScenarioTypeResult {
-  // Calculate base roll based on role's table size
-  let maxRoll: number;
+  let table: readonly [number, (roll: number) => IScenarioTypeResult];
   switch (role) {
     case CombatRole.MANEUVER:
-      maxRoll = 40;
+      table = [40, selectManeuverScenario];
       break;
     case CombatRole.PATROL:
-      maxRoll = 60;
+      table = [60, selectPatrolScenario];
       break;
     case CombatRole.FRONTLINE:
-      maxRoll = 20;
-      break;
-    case CombatRole.TRAINING:
-    case CombatRole.CADRE:
-      maxRoll = 10;
+      table = [20, selectFrontlineScenario];
       break;
     default:
-      // Auxiliary and Reserve don't have scenario tables
-      maxRoll = 10;
+      // Training and Cadre; Auxiliary and Reserve have no table of their own.
+      table = [10, selectTrainingScenario];
   }
+  const [maxRoll, select] = table;
 
   // Generate base roll (1 to maxRoll)
   const baseRoll = Math.floor(random() * maxRoll) + 1;
@@ -357,19 +353,5 @@ export function selectScenarioType(
   // Apply the fixed offset (contract morale has no effect on it)
   const modifiedRoll = Math.max(1, baseRoll + SCENARIO_TYPE_ROLL_OFFSET);
 
-  // Route to appropriate table
-  switch (role) {
-    case CombatRole.MANEUVER:
-      return selectManeuverScenario(modifiedRoll);
-    case CombatRole.PATROL:
-      return selectPatrolScenario(modifiedRoll);
-    case CombatRole.FRONTLINE:
-      return selectFrontlineScenario(modifiedRoll);
-    case CombatRole.TRAINING:
-    case CombatRole.CADRE:
-      return selectTrainingScenario(modifiedRoll);
-    default:
-      // Fallback for Auxiliary/Reserve (shouldn't happen in practice)
-      return selectTrainingScenario(modifiedRoll);
-  }
+  return select(modifiedRoll);
 }

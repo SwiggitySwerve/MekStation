@@ -1,31 +1,11 @@
 /**
- * The live command path's rejection-audit port.
+ * The live command path's rejection-audit port. Rows are only added to
+ * `action_audit`, one per command id, so a retried refusal writes no second
+ * row. The stored reason is the safe one, `command-rejected`: players read
+ * these rows, so a finer reason would tell them about authority state.
  *
- * Rejected rows go to `action_audit`, append-once on `command_id`. The
- * table's CHECK forbids a rejected row from carrying a committed revision
- * range.
- *
- * Three laws it exists to keep:
- *
- *   APPEND-ONCE. The audit row is keyed by the command's own id, which
- *   is the journal's global command identity, so a client that retries
- *   a refused envelope reuses the key and the repository answers
- *   `existing` instead of writing a second row. Idempotency is the
- *   primary key, not a check-then-insert race.
- *
- *   SAFE CLASS ONLY. Every live refusal maps to the single closed code
- *   `command-rejected`. Publishing a finer reason (paused / rate-limited
- *   / already-completed) into a row a player can read through the
- *   timeline projection would turn the audit into a side channel about
- *   authority state; the finer detail belongs in the PR 5 private
- *   record class, whose `rejection-detail` kind is reserved for it.
- *
- *   NEVER FATAL. A rejection is terminal either way - the command
- *   cannot be accepted because the audit failed. So an audit failure
- *   degrades to `skipped`/`conflict` and the refusal still reaches the
- *   player. Losing the row is bad; converting a clean refusal into an
- *   internal error would be worse, and would be a denial-of-service
- *   lever on any command whose id collided.
+ * NEVER FATAL. A typed audit failure is swallowed and the refusal still
+ * stands.
  */
 
 import { sha256 } from 'js-sha256';
@@ -39,21 +19,6 @@ import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/A
 import { ActionAuditError } from '@/lib/events/audit/IActionAuditRepository';
 import { SQLiteActionAuditRepository } from '@/lib/events/audit/SQLiteActionAuditRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-
-/**
- * What the recorder did.
- *
- * `skipped` covers the two honest no-ops: an envelope that named no
- * command id (nothing to be idempotent about) and a process with no
- * durable audit. `conflict` is a reused id whose content differs - the
- * first row stands, deliberately, because rewriting it would break
- * append-once.
- */
-export type CommandRejectionAuditOutcome =
-  | 'created'
-  | 'existing'
-  | 'skipped'
-  | 'conflict';
 
 export interface ICommandRejectionAuditInput {
   /** Server-derived viewer. Actor identity never comes off the wire. */
@@ -74,9 +39,7 @@ export interface ICommandRejectionAuditInput {
  * caller place the write strictly before it broadcasts the refusal.
  */
 export interface ICommandRejectionAuditPort {
-  recordCommandRejection(
-    input: ICommandRejectionAuditInput,
-  ): CommandRejectionAuditOutcome;
+  recordCommandRejection(input: ICommandRejectionAuditInput): void;
 }
 
 /**
@@ -119,14 +82,12 @@ class ActionAuditCommandRejectionPort implements ICommandRejectionAuditPort {
   public constructor(private readonly repository: IActionAuditRepository) {}
 
   /**
-   * Appends the single rejected row for this command, or reports why
-   * it did not. Never throws: see the NEVER FATAL law above.
+   * Appends the single rejected row for this command. An envelope that names
+   * no command id writes none; for audit errors see NEVER FATAL above.
    */
-  public recordCommandRejection(
-    input: ICommandRejectionAuditInput,
-  ): CommandRejectionAuditOutcome {
+  public recordCommandRejection(input: ICommandRejectionAuditInput): void {
     const commandId = input.commandId;
-    if (commandId === null || commandId.trim().length === 0) return 'skipped';
+    if (commandId === null || commandId.trim().length === 0) return;
 
     const insert: IFailedActionAuditInsert = {
       campaignSessionId: input.viewer.campaignSessionId,
@@ -154,27 +115,19 @@ class ActionAuditCommandRejectionPort implements ICommandRejectionAuditPort {
     };
 
     try {
-      return this.repository.recordLifecycle(insert).kind;
+      this.repository.recordLifecycle(insert);
     } catch (error) {
       // A typed audit refusal (conflicting reuse of a command id, or a
       // row the closed-set guards reject) must not escalate a clean
       // command refusal into an internal error.
-      if (error instanceof ActionAuditError) return 'conflict';
-      throw error;
+      if (!(error instanceof ActionAuditError)) throw error;
     }
   }
 }
 
 /**
- * Picks this process's rejection-audit port.
- *
- * Shaped like `selectCampaignEventStore` but with a null arm instead of
- * a throwing one, and for a different reason than convenience: the
- * campaign journal IS the authority, so a process without one must fail
- * loudly. The audit is a record ABOUT authority - a browser host or a
- * unit-test host that has no database must still be able to refuse a
- * command, so "no audit here" is a legitimate configuration rather than
- * a durability lie.
+ * This process's rejection-audit port, or null when it has no database: a
+ * browser or unit-test host must still be able to refuse a command.
  */
 export function selectCommandRejectionAudit(): ICommandRejectionAuditPort | null {
   const service = getSQLiteService();

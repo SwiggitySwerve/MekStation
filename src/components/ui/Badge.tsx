@@ -32,7 +32,7 @@ type BadgeVariant =
   | 'success'
   | 'info';
 
-type BadgeSize = 'sm' | 'md' | 'lg';
+type BadgeSize = 'sm' | 'md';
 
 interface BadgeProps {
   children: React.ReactNode;
@@ -74,7 +74,6 @@ const variantClasses: Record<BadgeVariant, string> = {
 const sizeClasses: Record<BadgeSize, string> = {
   sm: 'px-2 py-0.5 text-xs',
   md: 'px-2 py-1 text-xs',
-  lg: 'px-3 py-1 text-sm',
 };
 
 export function Badge({

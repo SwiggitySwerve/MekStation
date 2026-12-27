@@ -1,15 +1,5 @@
 /**
- * Read-only proof, for the Phase 5 cutover coordinator, that shared
- * campaign access on isolated copies still means what it meant: the host
- * identity, each campaign's stored authority, grants and their delivery
- * cursors, GM and player seats, the session host binding in the match
- * store, and device seat credentials with their operation log.
- *
- * Nothing global is opened. Every statement goes through the link
- * reader's read-only guard, including the owner reads
- * (`readHostInstanceId`, `SQLiteCampaignGrantStore.getGrant`), which get
- * the guarded handle. Revoked, expired and former-GM rows are history and
- * are counted, never refused.
+ * See README.md.
  *
  * @see docs/CAMPAIGN-HOUSE-RULES.md (Phase 5)
  */

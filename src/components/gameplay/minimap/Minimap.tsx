@@ -89,11 +89,6 @@ export interface MinimapProps {
    * at rest. Defaults false (the desktop top-right panel).
    */
   readonly compact?: boolean;
-  /**
-   * Compact only: measured width of the centred round/phase band, so the
-   * inset drops below the phase line exactly when it would touch it.
-   */
-  readonly phaseBandWidth?: number;
 }
 
 export function Minimap({
@@ -104,7 +99,6 @@ export function Minimap({
   onDragPan,
   visible = true,
   compact = false,
-  phaseBandWidth,
 }: MinimapProps): React.ReactElement | null {
   const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -124,9 +118,8 @@ export function Minimap({
   const bounds = tabletopBoard?.bounds ?? flatBounds;
   const fitSide = useMemo(() => minimapFitSide(bounds, host), [bounds, host]);
   const inset = useMemo(
-    () =>
-      compact ? compactInsetPlacement(bounds, host, phaseBandWidth) : null,
-    [compact, bounds, host, phaseBandWidth],
+    () => (compact ? compactInsetPlacement(bounds, host) : null),
+    [compact, bounds, host],
   );
   // Too little room yields like the toolbar case: laid out at the smallest
   // readable size, invisible and inert, back as soon as the host grows.

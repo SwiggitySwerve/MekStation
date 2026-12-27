@@ -11,8 +11,6 @@ import { homeFactionCodes } from '../campaign/homeFaction';
 import { starMap } from './starMap';
 import { DEFAULT_STARMAP_TRAVEL_RULES } from './starmapTravelRules';
 
-export { CONTRACT_FACTION_CODES } from './factionNames';
-
 export type StarmapMarketQuality = 'capital' | 'industrial' | 'frontier';
 export type StarmapRiskLevel = 'low' | 'medium' | 'high';
 

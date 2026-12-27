@@ -243,7 +243,6 @@ export class BoundedProofCache<TValue> {
   }
 
   private recordInRecent(key: string): void {
-    if (this.recentCapacity <= 0) return;
     this.recent.set(key, this.hitEpoch);
     if (this.recent.size > this.recentCapacity) {
       const oldest = this.recent.keys().next().value;
@@ -252,7 +251,6 @@ export class BoundedProofCache<TValue> {
   }
 
   private recordInAnchor(key: string): void {
-    if (this.anchorCapacity <= 0) return;
     if (this.anchor.size < this.anchorCapacity) {
       this.anchor.set(key, this.hitEpoch);
       return;

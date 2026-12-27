@@ -50,7 +50,6 @@ Each negative verifier case changes one copied row or schema object.
 
 ## Limits
 
-- Guards are checked by name. Their SQL text is covered by the copy inventory's schema hash, not compared here.
 - Signatures are not re-proved, because tokens are not stored. The trust anchor is the pinned `issuer_public_key`, which is copied byte for byte. The test proves verification against it after restore.
 - Links from seats to `campaign_session` and from matches to campaigns belong to the link inventory and are not repeated here.
 - Grants held by replicas live on their source host and cannot be checked from a replica's copy. Grant issuer keys are client identities and are not matched to `vault_identities`.

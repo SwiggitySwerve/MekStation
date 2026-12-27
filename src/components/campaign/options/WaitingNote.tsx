@@ -26,12 +26,7 @@ export function WaitingNote({
         {text}
       </p>
       {elsewhere.map((option) => (
-        <Button
-          key={option.id}
-          variant="ghost"
-          size="sm"
-          onClick={() => onGo(option.id)}
-        >
+        <Button key={option.id} variant="ghost" onClick={() => onGo(option.id)}>
           Go To {option.label}
         </Button>
       ))}

@@ -1,16 +1,6 @@
 /**
- * Durable participant delivery cursors.
- *
- * One row per (campaign, grant, participant): the highest per-grant
- * delivery sequence that participant has reported applying, plus the
- * delivery epoch that sequence belongs to. Sequences are only ever
- * comparable within an epoch, so storing the epoch beside the number is
- * what keeps a cursor from being read against the wrong generation
- * after a revocation or scope change.
- *
- * ADDITIVE ONLY: no foreign keys into campaigns, grants, or the journal.
- * A cursor is a convenience for resuming, never an authority on
- * membership - authorization is re-derived on every use.
+ * The last number each participant has confirmed, with the epoch it belongs to:
+ * sequences compare only within one epoch. A cursor gives no membership.
  */
 
 const nonempty = (column: string): string => `length(trim(${column})) > 0`;

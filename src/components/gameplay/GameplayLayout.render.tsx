@@ -87,7 +87,6 @@ export interface IGameplayLayoutViewProps {
   readonly shellMode: ShellMode;
   readonly gmIntervention: IGmTacticalInterventionSurface | undefined;
   readonly commandGate: CommandAvailability | undefined;
-  readonly localFogPlayerId: string;
   readonly playerSide: GameSide;
   readonly selectedUnitId: string | null;
   readonly onUnitSelect: (unitId: string | null) => void;
@@ -175,7 +174,6 @@ export function GameplayLayoutView(
     shellMode,
     gmIntervention,
     commandGate,
-    localFogPlayerId,
     playerSide,
     selectedUnitId,
     onUnitSelect,
@@ -338,7 +336,6 @@ export function GameplayLayoutView(
         <RecordSheetOrInspector
           selectedUnitId={id}
           session={session}
-          viewerPlayerId={localFogPlayerId}
           viewerSide={viewerSideOf(view)}
           fogContactFor={fogContactFor}
           supplemental={supplemental}
@@ -409,7 +406,6 @@ export function GameplayLayoutView(
       hitChance={hitChance}
       onStartDragging={onStartDragging}
       selectedUnitId={selectedUnitId}
-      localFogPlayerId={localFogPlayerId}
       fogContactFor={fogContactFor}
       recordSheetBody={recordSheetBody}
     />

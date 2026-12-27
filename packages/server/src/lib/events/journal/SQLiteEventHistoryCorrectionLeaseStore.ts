@@ -167,11 +167,8 @@ export class SQLiteEventHistoryCorrectionLeaseStore {
   }
 
   /**
-   * The lease an owner claims to hold, or a typed refusal. This is the
-   * restart-recovery gate: a host resuming after a crash proves it still
-   * holds the lease by naming the id, the owner, AND the epoch. Only the
-   * epoch reveals a takeover, because an owner that was taken over still
-   * remembers its own id and name.
+   * The lease an owner claims to hold, or a typed refusal: the id, the owner
+   * AND the epoch must all match the live lease. The epoch fences stale work.
    */
   public requireLiveLease(
     stream: IEventHistoryStreamRef,
@@ -236,10 +233,8 @@ export class SQLiteEventHistoryCorrectionLeaseStore {
   /**
    * Verify the four facts a correction binds to, against the live head.
    *
-   * Public because it is asked TWICE: once here when the lease is acquired,
-   * and again when the candidate is built, because a head that moved in
-   * between would leave the build anchored to history that is no longer
-   * there. One verifier, so the two moments cannot disagree.
+   * Public because build and activation repeat the check made at
+   * acquisition: the head may have moved. One verifier for all of them.
    *
    * Branch, revision and generation go through PR 1's shared expected-head
    * comparison - not a restated copy - so the lease and an ordinary command

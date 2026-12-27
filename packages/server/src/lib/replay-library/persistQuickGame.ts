@@ -1,45 +1,23 @@
-/**
- * Quick-game persistence pipeline. When a quick game reaches a
- * terminal state (`endedAt` is set), persist its full event log to
- * `simulation-reports/quick/<gameId>.jsonl` and append an
- * `IQuickReplayManifestEntry` to the central replay-index.json.
- *
- * Env-aware IO: only the replay-library API route and Node tests import
- * this module. Both go through the same `node:fs/promises` +
- * `appendManifestEntry` pipeline the swarm runner uses. In tests
- * that pass no `cwd`, nothing is written.
- *
- * Post-stamping `replaySource: ReplaySource.Quick` happens at the
- * boundary here (mirrors the SimulationRunner.run() pattern from PR 4):
- * events on the wire carry the discriminator without needing every
- * `createGameEvent` callsite to thread it.
- */
-
-// Import the type from the deeper module path (not the barrel) so the
-// browser bundler doesn't trace `index-reader.ts` / `index-writer.ts`
-// (which import `node:fs/promises`) when erasing the type-only import.
-// Turbopack's chunking still walks value re-exports in the barrel even
-// when the import is `import type`, hence the deep path.
+/** Saves a finished quick game: its recording and its entry in the replay index. */
 
 import type { IQuickReplayManifestEntry } from '@/lib/replay-library/types';
 
 import {
   isReplayBvTotal,
   replayBvTotal,
-  stampReplayBvTotal,
   replayTurnCount,
 } from '@/lib/replay-library/eventMetadata';
 import { GameSide, ReplaySource, type IGameEvent } from '@/types/gameplay';
 
-import { replayLibraryRoot, shouldPersistToDisk } from './libraryRoot';
+import { shouldPersistToDisk } from './libraryRoot';
+import {
+  persistReplay,
+  readOpening,
+  stampReplaySource,
+  winnerOf,
+} from './persistReplay';
 
-/**
- * Inputs required to persist a completed quick game.
- *
- * `aiVariant` falls back to `enemyFaction` from the scenario config,
- * then to `'unknown'`. The Replay Library page renders this
- * field on quick rows; an empty string would surface as a blank cell.
- */
+/** An empty aiVariant is listed as 'unknown'. */
 export interface IPersistQuickGameInput {
   readonly gameId: string;
   readonly events: readonly IGameEvent[];
@@ -47,41 +25,13 @@ export interface IPersistQuickGameInput {
   readonly aiVariant: string;
   /** Recorded force total supplied by the completed Quick Game. */
   readonly bvTotal?: number;
-  /**
-   * Optional override for the working directory. Tests inject a
-   * tmpdir; production callers omit and we fall back to
-   * `replayLibraryRoot()`.
-   */
   readonly cwd?: string;
 }
 
-/**
- * Result returned to the caller. `persisted` is `false` in a
- * test that names no `cwd`.
- */
 export interface IPersistQuickGameResult {
   readonly persisted: boolean;
   readonly path: string | null;
   readonly manifestEntry: IQuickReplayManifestEntry | null;
-}
-
-/**
- * Stamp `replaySource: ReplaySource.Quick` on every event that does
- * not already have one. Preserves any explicit value so a future
- * emitter can override (mirrors the `SimulationRunner.run()` post-
- * stamp pattern from PR 4).
- */
-function stampQuickReplaySource(
-  events: readonly IGameEvent[],
-  bvTotal?: number,
-): readonly IGameEvent[] {
-  return events.map((event) => {
-    const stamped =
-      event.replaySource === undefined
-        ? { ...event, replaySource: ReplaySource.Quick }
-        : event;
-    return stampReplayBvTotal(stamped, bvTotal);
-  });
 }
 
 /**
@@ -94,20 +44,7 @@ export function buildQuickManifestEntry(
   input: IPersistQuickGameInput,
 ): IQuickReplayManifestEntry {
   const { gameId, events, winner, aiVariant } = input;
-  const created = events.find((event) => event.type === 'game_created');
-  if (
-    created &&
-    (created.payload === null || typeof created.payload !== 'object')
-  ) {
-    throw new Error('GameCreated payload must be an object');
-  }
-
-  // Winner: collapse 'draw' (and missing) to null per the manifest
-  // entry contract. Quick games can end in a draw if the turn limit
-  // is reached without destruction, so this is a real path.
-  let manifestWinner: GameSide | null = null;
-  if (winner === 'player') manifestWinner = GameSide.Player;
-  else if (winner === 'opponent') manifestWinner = GameSide.Opponent;
+  const created = readOpening(events);
 
   const turns = replayTurnCount(events);
   const bvTotal = isReplayBvTotal(input.bvTotal)
@@ -120,7 +57,7 @@ export function buildQuickManifestEntry(
     path: `quick/${gameId}.jsonl`,
     createdAt: new Date().toISOString(),
     turns,
-    winner: manifestWinner,
+    winner: winnerOf(winner),
     bvTotal,
     playerSide: GameSide.Player,
     aiVariant: aiVariant.length > 0 ? aiVariant : 'unknown',
@@ -148,34 +85,12 @@ export async function persistQuickGame(
   // manifest never references.
   const manifestEntry = buildQuickManifestEntry(input);
 
-  // Lazy-import the Node-only modules so the browser bundle never
-  // pulls them in. `await import` returns the module namespace; the
-  // bundler tree-shakes the dynamic-import branch when statically
-  // confident the runtime is browser.
-  const path = await import('node:path');
-  // Deep import (not the barrel) so the static-trace path in the
-  // browser bundler never sees `node:fs/promises`. The dynamic
-  // `await import` is sufficient on its own only when the bundler
-  // skips the barrel; since Turbopack walks value re-exports through
-  // the barrel statically, we go directly to the source.
-  const { appendManifestEntry } =
-    await import('@/lib/replay-library/index-writer');
-  const { writeEventLog } =
-    await import('@/lib/simulation-files/eventLogPersistence');
-
-  const stampedEvents = stampQuickReplaySource(input.events, input.bvTotal);
-  const partitionDir = path.resolve(
-    replayLibraryRoot(input.cwd),
-    'simulation-reports',
+  const filePath = await persistReplay(
+    manifestEntry,
+    stampReplaySource(input.events, ReplaySource.Quick, input.bvTotal),
     'quick',
+    input,
   );
-  const filePath = await writeEventLog(
-    input.gameId,
-    stampedEvents,
-    partitionDir,
-  );
-
-  await appendManifestEntry(manifestEntry, { cwd: input.cwd });
 
   return { persisted: true, path: filePath, manifestEntry };
 }

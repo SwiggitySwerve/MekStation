@@ -178,7 +178,6 @@ import {
 import {
   CommittedMatchMirrorError,
   firstNonContiguousSequence,
-  matchCommandFingerprint,
   rejectMalformedBatch,
   buildCommandReceipt,
   matchesCommandFingerprint,
@@ -319,11 +318,7 @@ function startedFrom(
 }
 
 interface IMatchRow {
-  readonly match_id: string;
   readonly status: string;
-  readonly room_code: string | null;
-  readonly created_at: string;
-  readonly updated_at: string;
   readonly meta_json: string;
 }
 
@@ -347,28 +342,21 @@ interface ICombatOutcomeOutboxRow {
 }
 
 let failAtHeadUpdateForTests = false;
-export type E2EFaultKind =
-  | 'append-event-insert'
-  | 'append-outbox-insert'
-  | 'append-head-update'
-  | 'process-exit-before-commit'
-  | 'process-exit-after-commit'
-  | 'post-commit-send';
-
 /**
  * Every fault kind the lever can arm. Append kinds follow batch
  * lifecycle; process-exit kinds kill the e2e process; post-commit-send
  * throws once at one per-viewer live send.
- * LAW-40: a new union member without a list entry is a length drift.
  */
-export const E2E_FAULT_KINDS: readonly E2EFaultKind[] = [
+export const E2E_FAULT_KINDS = [
   'append-event-insert',
   'append-outbox-insert',
   'append-head-update',
   'process-exit-before-commit',
   'process-exit-after-commit',
   'post-commit-send',
-];
+] as const;
+
+export type E2EFaultKind = (typeof E2E_FAULT_KINDS)[number];
 
 /**
  * The session an arm belongs to. Without it an arm would be process-wide and
@@ -387,8 +375,7 @@ export const E2E_FAULT_SENTINEL_ROOT = 'data/.e2e-fault';
 
 /** The current run id, or null when nothing identifies this run. */
 function currentE2ERunId(): string | null {
-  const runId = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  return runId && runId.length > 0 ? runId : null;
+  return process.env.PLAYWRIGHT_E2E_RUN_ID || null;
 }
 
 /** Sentinel path for one kind in one run, or null without a run id. */
@@ -776,17 +763,10 @@ export class DurableMatchStore
     const tx = this.db.transaction((): MatchBatchAppendResult => {
       const receipt = readCommandReceipt(this.db, matchId, batch.commandId);
       if (receipt) {
-        const stored = this.db
-          .prepare(
-            `SELECT event_json AS eventJson FROM mp_match_events
-             WHERE match_id = ? AND sequence BETWEEN ? AND ?
-             ORDER BY sequence`,
-          )
-          .all(matchId, receipt.firstRevision, receipt.lastRevision) as {
-          readonly eventJson: string;
-        }[];
-        const storedEvents = stored.map(
-          (row) => JSON.parse(row.eventJson) as IGameEvent,
+        const storedEvents = this.storedEvents(
+          matchId,
+          receipt.firstRevision,
+          receipt.lastRevision,
         );
         const sameJournalIdentity =
           receipt.expectedPostStateDigest ===
@@ -876,9 +856,7 @@ export class DurableMatchStore
       );
       // Fired at the MIDDLE of the batch so a partial write is genuinely
       // attempted: failing the first event would prove only that an empty
-      // transaction rolls back. An index loop rather than `.entries()`: this
-      // tsconfig's target rejects iterating an array iterator without
-      // `downlevelIteration`.
+      // transaction rolls back.
       const middleIndex = Math.floor(batch.events.length / 2);
       for (let index = 0; index < batch.events.length; index += 1) {
         const event = itemAt(batch.events, index);
@@ -908,28 +886,7 @@ export class DurableMatchStore
         );
       }
       this.record.seal(matchId);
-      const committed = buildCommandReceipt(matchId, batch, committedAt);
-      this.db
-        .prepare(
-          `INSERT INTO mp_command_receipts
-             (match_id, command_id, actor_id, first_revision, last_revision,
-              event_count, fingerprint, post_digest, committed_at,
-              intent_fingerprint, served_branch_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(
-          matchId,
-          batch.commandId,
-          batch.actorId,
-          committed.firstRevision,
-          committed.lastRevision,
-          committed.eventCount,
-          committed.fingerprint,
-          batch.expectedPostStateDigest ?? null,
-          committedAt,
-          batch.intentFingerprint ?? null,
-          batch.servedBranchId ?? null,
-        );
+      const committed = this.insertReceipt(matchId, batch, committedAt);
       // Crash seam: die between the receipt insert and the head update, proving
       // the transaction takes everything above down with it. Test-only.
       // Consume the one-shot arm before deciding: when the module flag is set
@@ -1171,16 +1128,12 @@ export class DurableMatchStore
       ),
     };
     const stored = await this.getEvents(matchId, 0);
-    const exactOpening =
-      stored.length >= events.length &&
-      events.every(
-        (event, index) =>
-          canonicalizeJsonV1(
-            withoutUndefinedProperties(
-              prepareEventForSerialization(event, 'match-broadcast'),
-            ),
-          ) === canonicalizeJsonV1(withoutUndefinedProperties(stored[index])),
-      );
+    const exactOpening = sameStoredEvents(
+      events.map((event) =>
+        prepareEventForSerialization(event, 'match-broadcast'),
+      ),
+      stored.slice(0, events.length),
+    );
     if (!exactOpening || firstNonContiguousSequence(batch) !== null) {
       throw new Error('journal-seed:opening-history-mismatch');
     }
@@ -1197,7 +1150,7 @@ export class DurableMatchStore
         }
         return;
       }
-      this.insertServerReceipt(matchId, batch, committedAt);
+      this.insertReceipt(matchId, batch, committedAt);
     })();
 
     // The receipt commits first. If the second database is unavailable,
@@ -1205,32 +1158,35 @@ export class DurableMatchStore
     await this.mirrorCommittedBatch(matchId, batch, true);
   };
 
-  /** The receipt of events the server itself wrote, not a player's order. */
-  private insertServerReceipt(
+  /** Stores and returns the receipt of a non-empty batch. */
+  private insertReceipt(
     matchId: string,
     batch: IMatchCommandBatch,
     committedAt: string,
-  ): void {
+  ): IMatchCommandReceipt {
+    const receipt = buildCommandReceipt(matchId, batch, committedAt);
     this.db
       .prepare(
         `INSERT INTO mp_command_receipts
            (match_id, command_id, actor_id, first_revision, last_revision,
             event_count, fingerprint, post_digest, committed_at,
-            served_branch_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            intent_fingerprint, served_branch_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         matchId,
-        batch.commandId,
-        batch.actorId,
-        itemAt(batch.events, 0).sequence,
-        itemAt(batch.events, batch.events.length - 1).sequence,
-        batch.events.length,
-        matchCommandFingerprint(batch),
-        batch.expectedPostStateDigest,
+        receipt.commandId,
+        receipt.actorId,
+        receipt.firstRevision,
+        receipt.lastRevision,
+        receipt.eventCount,
+        receipt.fingerprint,
+        receipt.expectedPostStateDigest,
         committedAt,
-        batch.servedBranchId ?? null,
+        receipt.intentFingerprint ?? null,
+        receipt.servedBranchId ?? null,
       );
+    return receipt;
   }
 
   /**
@@ -1243,7 +1199,7 @@ export class DurableMatchStore
     const events = this.storedEvents(matchId, 0);
     const first = events.length - added;
     if (last?.lastRevision !== first - 1) return;
-    this.insertServerReceipt(
+    this.insertReceipt(
       matchId,
       {
         commandId: `match-record:${matchId}:${first}`,
@@ -1398,11 +1354,6 @@ export class DurableMatchStore
       );
     }
 
-    if (batches[0]?.expectedRevision !== head.revision) {
-      return cannotCatchUp(
-        `journal head revision ${head.revision} splits a stored command batch`,
-      );
-    }
     try {
       for (const batch of batches) {
         await this.mirrorCommittedBatch(matchId, batch, true);

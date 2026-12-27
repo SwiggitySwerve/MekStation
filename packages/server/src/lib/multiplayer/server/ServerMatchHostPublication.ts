@@ -11,14 +11,8 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 /**
  * The commit / publish passes of a match command.
  *
- * Split out of `ServerMatchHostIntent` so the intent gates and the
- * delivery mechanism stop sharing one file: the gates decide WHETHER a
- * command runs, this module decides WHEN its results are allowed to
- * reach a recipient. The two answer different questions and change for
- * different reasons.
- *
- * The module owns four passes: resume a previous run's undelivered
- * records, commit, publish, record the delivery.
+ * The module owns the passes: resume a previous run's undelivered records,
+ * commit, publish, and on the batch path record each delivery.
  */
 import type {
   IEventMessage,
@@ -108,7 +102,7 @@ export interface ICommitThenPublishDeps extends IRefusalContext {
  * events and their outbox rows together, and publication comes off
  * those durable rows via `commitBatchThenPublishFromRows`. The
  * event-at-a-time passes below remain for stores without the batch
- * capability, where the outbox passes are inert by construction.
+ * capability; they record no delivery.
  */
 export async function commitThenPublish(
   input: ICommitThenPublishDeps,
@@ -196,16 +190,6 @@ export async function commitThenPublish(
     };
     await deps.broadcastEvent(envelopeOut);
     messages.push(envelopeOut);
-  }
-
-  // Pass 3 - record the delivery. Without it the NEXT command's resume
-  // pass would find this command's records still pending and publish
-  // them a second time. A no-op when the commit path wrote no records.
-  if (deps.publications && deps.events.length > 0) {
-    await deps.publications.markPublicationsPublished(
-      deps.matchId,
-      deps.events.map((event) => event.sequence),
-    );
   }
   return { committed: true, messages };
 }
@@ -373,10 +357,9 @@ export interface IResumePendingPublicationsDeps {
  * closing it properly needs the per-viewer delivery cursors the outbox
  * record deliberately does not carry yet (see `IMatchPublication`).
  *
- * Production routes the drain through the undelivered-only variant, whose
- * per-viewer cursor check skips anyone already holding the frame, so no
- * cursor ever advances past a frame its viewer did not receive. The dep stays a plain broadcast
- * function so the unit suites can observe the sends directly.
+ * Production drains through the undelivered-only variant, which skips viewers
+ * with a delivery number for the frame (a rejoin replays a refused one). The
+ * dep stays a plain broadcast function so the unit suites can observe sends.
  */
 export async function resumePendingPublications(
   deps: IResumePendingPublicationsDeps,

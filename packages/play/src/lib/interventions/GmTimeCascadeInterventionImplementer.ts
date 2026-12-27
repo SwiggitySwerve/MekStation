@@ -8,7 +8,6 @@ import type {
   IInterventionLedgerCommand,
   IInterventionLedgerImplementer,
   IInterventionLedgerPreview,
-  IInterventionLedgerRecord,
 } from '@/types/interventions';
 
 import type { InterventionLedger } from './InterventionLedger';
@@ -28,12 +27,6 @@ type TimeCascadePreview = IInterventionLedgerPreview<
 
 type TimeCascadeCommand =
   IInterventionLedgerCommand<IGmTimeCascadeInterventionCommandPayload>;
-
-type TimeCascadeRecord = IInterventionLedgerRecord<
-  IGmPrivateMetadata,
-  IGmTimeCascadePublicEffect,
-  IGmTimeCascadeInterventionDomainPayload
->;
 
 export function createGmTimeCascadeInterventionImplementer(
   stores: ICampaignDayStores,
@@ -102,7 +95,7 @@ export function createGmTimeCascadeInterventionImplementer(
     apply(record, state): IGmTimeCascadeInterventionState {
       return applyGmTimeCascadeProjectedEffects(
         state,
-        projectTimeCascadeEffectsForRecord(record as TimeCascadeRecord),
+        projectTimeCascadeEffectsForRecord(record),
       );
     },
   };

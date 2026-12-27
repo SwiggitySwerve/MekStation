@@ -14,11 +14,7 @@ import {
 import type { IReconcileBlocker } from './reconcileTypes';
 
 import { type IFileHistoryReport } from '../files';
-import {
-  type ISqliteLinkInventory,
-  SQLITE_LINK_INVENTORY_FORMAT,
-  SqliteLinkStore,
-} from '../links';
+import { type ISqliteLinkInventory, SqliteLinkStore } from '../links';
 import { SqliteLinkReader } from '../links/sqliteLinkReader';
 import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
 import { block } from './reconcileContext';
@@ -58,20 +54,6 @@ export function verifySqliteInventory(
   sink: Sink,
   sqlite: ISqliteLinkInventory,
 ): boolean {
-  if (
-    !sqlite ||
-    typeof sqlite !== 'object' ||
-    sqlite.format !== SQLITE_LINK_INVENTORY_FORMAT
-  ) {
-    block(
-      sink,
-      ReconcileBlockerCode.SqliteInventoryInvalid,
-      null,
-      {},
-      'unknown format',
-    );
-    return false;
-  }
   const { inventoryHash, ...body } = sqlite;
   if (sha256Hex(canonicalJson(body)) !== inventoryHash) {
     block(
@@ -144,39 +126,19 @@ export function verifyCampaignHandle(
   return null;
 }
 
-const FILE_REPORT_FORMAT = 'mekstation-file-history-analysis';
-
 export function verifyFiles(
   sink: Sink,
   files: IFileHistoryReport | undefined,
 ): IFileHistoryReport | null {
   if (files === undefined) return null;
-  if (
-    !files ||
-    files.format !== FILE_REPORT_FORMAT ||
-    files.formatVersion !== 1 ||
-    !Array.isArray(files.records)
-  ) {
-    block(
-      sink,
-      ReconcileBlockerCode.FilesReportNotClean,
-      null,
-      {},
-      'unknown format',
-    );
-    return null;
-  }
   if (files.clean !== true || files.input?.status !== 'matched') {
+    const withIssues = files.records.filter((r) => r.issues.length > 0);
     block(
       sink,
       ReconcileBlockerCode.FilesReportNotClean,
       null,
-      {
-        files: files.records
-          .filter((r) => r.issues.length > 0)
-          .map((r) => r.path),
-      },
-      `input ${String(files.input?.status)}, ${files.records.filter((r) => r.issues.length > 0).length} record(s) with issues`,
+      { files: withIssues.map((r) => r.path) },
+      `input ${files.input?.status}, ${withIssues.length} record(s) with issues`,
     );
     return null;
   }

@@ -281,11 +281,7 @@ export function planBattleOutcome({
   const contractClosure = terminalContract
     ? applyContractClosure(campaign, terminalContract, nowIso)
     : null;
-  const updatedCampaign: ICampaignWithBattleState & {
-    readonly recentlyAppliedOutcomes: readonly IAppliedCombatOutcome[];
-    readonly pendingFulfilledContractIds: readonly string[];
-    readonly processedFulfilledContractIds: readonly string[];
-  } = {
+  const updatedCampaign: ICampaignWithBattleState = {
     ...campaign,
     missions,
     factionStandings: terminalContract
@@ -395,12 +391,7 @@ export function planBattleOutcome({
         matchId: outcome.matchId,
       },
     });
-    events.push({
-      type: 'contract_payment',
-      description: contractClosure!.event.description,
-      severity: contractClosure!.event.severity,
-      data: contractClosure!.event.data,
-    });
+    events.push({ ...contractClosure!.event, type: 'contract_payment' });
     events.push(
       ...standingChangeEvents(
         campaign,

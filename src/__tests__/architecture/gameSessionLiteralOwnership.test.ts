@@ -139,13 +139,6 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       '{...updatedSession,events:[...updatedSession.events,createAttackLockedEvent(updatedSession.id,updatedSession.events.length,session.currentState.turn,payload.attackerId,),],}',
     ],
   },
-  'src/stores/useGameplayStore.actionHandlers.ts#handleUndoAction': {
-    kind: 'production-follow-up',
-    reason: 'undo: drops the last event and replays to the previous sequence',
-    shapes: [
-      '{...session,events:session.events.slice(0,-1),currentState:replayToSequence(session,previousSequence),updatedAt:newDate().toISOString(),}',
-    ],
-  },
 };
 
 /**
@@ -159,9 +152,8 @@ const PRODUCTION_FOLLOW_UPS = [
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack',
   'src/lib/simulation-files/SnapshotManager.ts#loadSnapshot',
   'src/simulation/generator/ScenarioGenerator.ts#generate',
-  'src/stores/useGameplayStore.actionHandlers.ts#handleUndoAction',
 ] as const;
-const PRODUCTION_FOLLOW_UP_CEILING = 6;
+const PRODUCTION_FOLLOW_UP_CEILING = 5;
 
 /**
  * Literals that set a log key but build no session, by function: the spreads

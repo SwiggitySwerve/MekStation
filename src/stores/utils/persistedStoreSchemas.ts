@@ -1,30 +1,8 @@
 /**
- * Zod schemas for persisted (`localStorage`) store payloads.
- *
- * Each schema describes the *partialized* shape a store writes to
- * `localStorage` — i.e. the `persist` config's persisted fields, not the
- * store's full state-plus-actions interface. `localStorage` is an I/O
- * boundary; per the `validation-patterns` spec these schemas are the
- * single source of truth for the boundary shape and the boundary type is
- * `z.infer` of the schema (see the exported `*Persisted` types below).
- *
- * Scope — the settings stores with small, flat persisted shapes:
- *   - accessibility
- *   - appearance
- *   - UI behavior
- *   - customizer settings
- *
- * The larger domain stores (campaign, vehicle, multi-unit, …) persist
- * deeply nested state; schema-ifying those is deferred to avoid the
- * over-strict-schema footgun (a hand-authored nested schema that rejects
- * a valid payload).
- *
- * Convention: new backward-compatible fields use `.optional()`, never
- * `.default()` — `.default()` makes a field required in the inferred
- * *input* type and would reject older payloads written before the field
- * existed.
- *
- * @see src/stores/utils/zodPersistMerge.ts
+ * Zod schemas for persisted (`localStorage`) store payloads; unknown or broken
+ * saved settings fall back to defaults. New backward-compatible fields use
+ * `.optional()`, never `.default()`, which makes a field required in the
+ * inferred input type and rejects older payloads.
  */
 
 import { z } from 'zod';
@@ -71,10 +49,6 @@ export const UIBehaviorPersistedSchema = z.object({
 });
 
 // =============================================================================
-// mekstation-customizer-settings  (useCustomizerSettingsStore — partialized)
-// =============================================================================
-
-// =============================================================================
 // tactical-settings:v1  (useTacticalSettingsStore)
 // =============================================================================
 
@@ -85,13 +59,8 @@ export const UIBehaviorPersistedSchema = z.object({
  * accepted and merged with defaults rather than discarded entirely.
  */
 export const TacticalSettingsPersistedSchema = z.object({
-  minimapSize: z.enum(['small', 'medium', 'large']).optional(),
-  tooltipDelay: z.number().int().min(0).max(5000).optional(),
-  panelDensity: z.enum(['compact', 'standard', 'comfortable']).optional(),
   centerOnActiveUnit: z.boolean().optional(),
   automaticSteps: z.boolean().optional(),
-  quickMovement: z.boolean().optional(),
-  quickCombat: z.boolean().optional(),
   reducedMotion: z.boolean().optional(),
   highContrast: z.boolean().optional(),
   battleView3d: z.boolean().optional(),

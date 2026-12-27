@@ -40,10 +40,7 @@ import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHo
 import { applyCampaignSourceRow } from '@/services/campaignPersistence/campaignSourceMaterialization';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 
-import type {
-  CampaignCommandResult,
-  ICampaignCommandRequest,
-} from './campaignCommandPipeline';
+import type { ICampaignCommandRequest } from './campaignCommandPipeline';
 
 import {
   toJournalBatch,
@@ -52,6 +49,8 @@ import {
 import {
   lostRaceConflict,
   preparedJournalOf,
+  refusePrepared,
+  type PreparedSourceOutcome,
 } from './campaignAcceptContractCommand';
 import { canWriteCampaignMarket } from './campaignHealth';
 import { asRecord, readStoredSourceRecord } from './storedSourceRecord';
@@ -217,20 +216,10 @@ interface IPreparedHireContext {
 }
 
 /** What the prepared hire path hands back to the shared acknowledgement. */
-export type PreparedHireOutcome =
-  | { readonly kind: 'refused'; readonly result: CampaignCommandResult }
-  | {
-      readonly kind: 'appended';
-      readonly events: readonly ICampaignEvent[];
-      readonly expectedDigest: string;
-    };
-
-function refuseHire(result: CampaignCommandResult): PreparedHireOutcome {
-  return { kind: 'refused', result };
-}
+export type PreparedHireOutcome = PreparedSourceOutcome;
 
 function rejectHire(reason: string): PreparedHireOutcome {
-  return refuseHire({ kind: 'rejected', reason });
+  return refusePrepared({ kind: 'rejected', reason });
 }
 
 /**
@@ -251,7 +240,7 @@ export async function appendDurableHireOffer(
   // committed hire consumed the offer, so the source read below would
   // otherwise answer `offer-not-found` and tell the caller its hire failed.
   if ((await journal.getCommandReceipt(request.commandId)) !== null) {
-    return refuseHire({ kind: 'duplicate', commandId: request.commandId });
+    return refusePrepared({ kind: 'duplicate', commandId: request.commandId });
   }
 
   return prepared.appendPreparedWithExtension<
@@ -327,12 +316,15 @@ export async function appendDurableHireOffer(
     (db, context, append) => {
       const appended = append();
       if (appended.kind === 'revision-conflict') {
-        return refuseHire(
+        return refusePrepared(
           lostRaceConflict(appended.expectedRevision, appended.actualRevision),
         );
       }
       if (appended.kind === 'command-identity-conflict') {
-        return refuseHire({ kind: 'duplicate', commandId: appended.commandId });
+        return refusePrepared({
+          kind: 'duplicate',
+          commandId: appended.commandId,
+        });
       }
       if (appended.kind !== 'committed') {
         return rejectHire('journal-rejected-batch');
@@ -340,8 +332,7 @@ export async function appendDurableHireOffer(
       // Same handle, same transaction: the ledger's hire and the row's
       // consumed offer are one write, so neither can exist without the other.
       applyCampaignSourceRow(db, request.campaignId, context);
-      // The summary column a campaign list reads; the payload's balance
-      // moved, so the column moves with it in the same transaction.
+      // Repair may read the balance column; keep it in step with the payload.
       db.prepare('UPDATE campaigns SET balance = ? WHERE id = ?').run(
         context.sourceRecord.balance,
         request.campaignId,

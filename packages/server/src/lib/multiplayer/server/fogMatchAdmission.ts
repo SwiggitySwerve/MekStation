@@ -5,7 +5,7 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 
-import { nowIso } from '@/types/multiplayer/Protocol';
+import { closeFrame, errorFrame, send } from './campaignSocketFrames';
 
 /** Fixed, secret-free refusal reason for a record that hides something. */
 export const FOG_REFUSAL = 'fog-projection-unavailable';
@@ -85,29 +85,12 @@ export function refuseFogSocket(
 ): void {
   const policy = refusal === 'policy';
   const reason = policy ? FOG_REFUSAL : FOG_CONFIG_UNAVAILABLE;
-  try {
-    socket.send(
-      JSON.stringify(
-        policy
-          ? {
-              kind: 'Close',
-              matchId,
-              ts: nowIso(),
-              code: 'AUTH_REJECTED',
-              reason,
-            }
-          : {
-              kind: 'Error',
-              matchId,
-              ts: nowIso(),
-              code: 'INTERNAL_ERROR',
-              reason,
-            },
-      ),
-    );
-  } catch {
-    // Closing/detaching still applies when the transport cannot accept a frame.
-  }
+  send(
+    socket,
+    policy
+      ? closeFrame(matchId, 'AUTH_REJECTED', reason)
+      : errorFrame(matchId, 'INTERNAL_ERROR', reason),
+  );
   try {
     socket.close(policy ? 1008 : 1011, reason);
   } catch {

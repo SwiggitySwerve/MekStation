@@ -31,8 +31,6 @@ import { TACTICAL_SEAT_LIMIT } from '@/lib/events/storeCapabilityPorts';
 import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-export { TACTICAL_SEAT_LIMIT };
-
 interface IRow {
   readonly campaign_id: string;
   readonly session_id: string;

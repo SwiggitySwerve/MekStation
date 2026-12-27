@@ -2,25 +2,14 @@
  * Deterministic per-battle engine seed derivation for the headless
  * campaign fast-forward suites.
  *
- * Why: `GameEngine`'s constructor falls back to `Date.now()` when no
- * `seed` is supplied (`GameEngine.ts`: `this.seed = config.seed ??
- * Date.now();`) — the exact wall-clock footgun every current UI call
- * site inherits (`usePreBattleLaunch.ts`: `seed: seedOverride ??
- * Date.now()`). Fast-forward battles run headlessly and must be
- * reproducible, so every call into `GameEngine` in this module tree
- * supplies an explicit seed derived from this function — never a
- * fallback.
+ * Why: without a `seed`, `GameEngine` draws one from `resolveBattleSeed`, so
+ * headless fast-forward battles must always supply one from here.
  *
- * `seed = deriveBattleSeed(resolveCampaignSeed(campaign), scenarioId)`.
- * The scenario id already embeds the generation date, contract, and
- * force (`buildScenarioId`, `scenarioGenerationProcessor.ts:149-156`:
- * `scn-<contractId>-<dateKey>-<forceId>`), so folding it into the seed
- * makes the seed a property of the scenario FIXED AT GENERATION — never
- * of the day the battle is elected to be fought. This is load-bearing
- * for the live-parity acceptance's deferred-fight ordering variation:
- * a scenario fought one day later than the
- * fast-forward run resolves with the IDENTICAL seed, so any divergence
- * is orchestration-order-sensitivity, not dice.
+ * `seed = deriveBattleSeed(resolveCampaignSeed(campaign), scenarioId)`. The
+ * scenario id (`scn-<contractId>-<dateKey>-<forceId>`) is fixed at
+ * generation, so a battle fought a day later than in the fast-forward run
+ * resolves with the same seed and any divergence is order-sensitivity, not
+ * dice.
  *
  * @module lib/campaign/fastForward/deriveBattleSeed
  */

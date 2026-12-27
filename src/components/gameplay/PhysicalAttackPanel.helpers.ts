@@ -1,5 +1,3 @@
-import type { IComponentDamageState } from '@/types/gameplay';
-
 import {
   physicalAttackTypeLabel,
   type IPhysicalDamageResult,
@@ -10,17 +8,7 @@ import {
 
 import type { PhysicalAttackIntentVariant } from './overlays/PhysicalAttackIntentArrow';
 
-export const EMPTY_DAMAGE: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-};
+export { DEFAULT_COMPONENT_DAMAGE as EMPTY_DAMAGE } from '@/utils/gameplay/componentDamage';
 
 /**
  * Human-readable copy for every validator rejection reason, consumed by

@@ -83,44 +83,28 @@ export interface IHandleCampaignGrantJoinDeps {
 export async function handleCampaignGrantJoin(
   deps: IHandleCampaignGrantJoinDeps,
 ): Promise<void> {
-  if (deps.grantChannel == null) {
-    const frame = grantChannelUnavailableFrame();
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
+  const refuse = (frame: {
+    readonly code: IErrorCode;
+    readonly reason: string;
+  }): void => deps.closeTyped(frame.code, frame.reason);
+  if (deps.grantChannel == null) return refuse(grantChannelUnavailableFrame());
 
   const verified = await verifyCampaignGrantToken(
     deps.envelope.token,
     deps.grantChannel.projectDeps.grantStore,
     deps.grantChannel.nowMs(),
   );
-  if (!verified.ok) {
-    const frame = grantTokenFailureFrame(verified.reason);
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
+  if (!verified.ok) return refuse(grantTokenFailureFrame(verified.reason));
 
   const grant = verified.grant;
-  if (deps.envelope.campaignId !== grant.campaignId) {
-    const frame = grantCampaignMismatchFrame();
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
-  if (deps.envelope.grantId !== grant.grantId) {
-    const frame = grantIdMismatchFrame();
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
-  if (deps.envelope.campaignId !== deps.entry.campaignId) {
-    const frame = grantCampaignMismatchFrame();
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
-  if (deps.verifiedPlayerId !== grant.participantId) {
-    const frame = grantParticipantMismatchFrame();
-    deps.closeTyped(frame.code, frame.reason);
-    return;
-  }
+  if (deps.envelope.campaignId !== grant.campaignId)
+    return refuse(grantCampaignMismatchFrame());
+  if (deps.envelope.grantId !== grant.grantId)
+    return refuse(grantIdMismatchFrame());
+  if (deps.envelope.campaignId !== deps.entry.campaignId)
+    return refuse(grantCampaignMismatchFrame());
+  if (deps.verifiedPlayerId !== grant.participantId)
+    return refuse(grantParticipantMismatchFrame());
 
   deps.onBound?.(grant.grantId, {
     campaignId: grant.campaignId,

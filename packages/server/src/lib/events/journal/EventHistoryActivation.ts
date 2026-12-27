@@ -7,14 +7,8 @@
  * generations is written, and the effective head is repointed one
  * generation higher.
  *
- * **This one really is atomic, and that is worth stating** because the
- * sibling seam is not. Impact derivation could not be one transaction:
- * materialising a branch path is async and better-sqlite3 transactions are
- * strictly synchronous, so "no manifest for an unverified candidate" holds
- * there by control flow. Here every write is synchronous, so the lock, the
- * verification, and all four mutations sit inside a single
- * `db.transaction`. A failure at any point takes the whole activation back
- * out - there is no half-activated stream to recover from.
+ * better-sqlite3 transactions are synchronous and every write here is too,
+ * so the lock, the verification and all four writes share one of them.
  *
  * **The supersession row IS the fence.** "Generation N is fenced" and "a
  * supersession row exists with `prior_generation = N`" are the same fact,
@@ -34,11 +28,6 @@
  * demoted BEFORE the candidate is promoted, because the partial unique
  * index permits exactly one effective branch per stream and would fire on
  * the overlap.
- *
- * `GENERATION_EXHAUSTED` is checked before any write. Being inside a
- * transaction would roll a late refusal back anyway, but a rejection that
- * arrives only as a constraint violation after the branches have moved
- * tells the caller the wrong thing about what happened.
  *
  * NOT claimed, and none of it is buildable here: "serialize the fence
  * against lease-to-admitted promotion" and "stop new admissions". There is

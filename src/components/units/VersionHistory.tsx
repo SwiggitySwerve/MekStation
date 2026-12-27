@@ -165,7 +165,6 @@ function VersionList(
         <Button
           type="button"
           variant="secondary"
-          size="sm"
           className="self-start"
           onClick={() => setShowAll(true)}
         >
@@ -206,7 +205,6 @@ export function VersionHistory(
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             aria-label="Try Again: Version History"
             onClick={onRetry}
           >

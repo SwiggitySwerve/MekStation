@@ -1,97 +1,18 @@
 /**
- * Day Advancement - Processes daily campaign progression
+ * Turns a completed registry day into the campaign's `DayReport`. Phases are
+ * registered in `processors/processorRegistration.ts` with `DayPhase` values;
+ * the live store runs them. Based on MekHQ's daily advancement loop.
  *
- * Handles the passage of one day in the campaign:
- * - Personnel healing (reduce injury days, clear healed injuries)
- * - Contract expiration (check end dates, update statuses)
- * - Daily costs (salaries per person, maintenance per unit)
+ * The post-battle → salvage → repair queue → contract chain is an invariant:
+ * each step consumes the previous step's output, and contract closure logic
+ * depends on all three battle-effects processors having completed.
  *
- * Returns a DayReport summarizing all events that occurred.
- *
- * Based on MekHQ's daily advancement loop, simplified for MVP.
- *
- * # Module layout (decompose refactor)
- *
- * The individual phase implementations live in co-located sibling modules:
- *
- *   - `dayReportTypes.ts`       — report/event interfaces + cost constants
- *   - `healingProcessing.ts`    — `processHealing` (personnel phase)
- *   - `contractProcessing.ts`   — `processContracts` (missions phase)
- *   - `dailyCostsProcessing.ts` — `processDailyCosts` (finance phase)
+ * Processors share the roster and vault stores within a day, so staff whom
+ * healing returns to active can train the same day unless a later status
+ * change or another eligibility check excludes them. A failed day is rolled
+ * back by `campaignDayCompute`.
  *
  * @module lib/campaign/dayAdvancement
- *
- * # Pipeline Order
- *
- * A campaign day runs through the `DayPipelineRegistry`
- * (`useCampaignStore.advanceDay` uses `advanceDayViaPipeline`). The canonical
- * order — sorted by each processor's `phase` value — is:
- *
- *   1. healingProcessor            (PERSONNEL = 100)
- *   2. postBattleProcessor         (MISSIONS - 50 = 350)
- *   3. salvageProcessor            (MISSIONS - 25 = 375)
- *   4. repairQueueBuilderProcessor (MISSIONS - 10 = 390)
- *   5. contractProcessor           (MISSIONS = 400)
- *   6. dailyCostsProcessor         (FINANCES = 700)
- *   7. randomEventsProcessor / market processors (EVENTS = 800)
- *
- * The post-battle → salvage → repair → contract chain (#2–#5) is an
- * invariant: each step consumes the previous step's output, and
- * contract closure logic depends on all three battle-effects processors
- * having completed.
- *
- * # Dependency Map — Processor cross-read audit
- *
- * Each processor in the `DayPipelineRegistry` pipeline receives the
- * previous processor's output `ICampaign` as its input. The READ side of
- * `campaign.personnel` within each processor operates on the snapshot
- * handed in — no processor reads state that a *prior* processor wrote
- * into `campaign.personnel` for that processor's own read-phase logic.
- * Concretely:
- *
- *   healingProcessor (phase 100)
- *     READ : iterates `campaign.personnel` for wounded entries.
- *     WRITE: returns spread with updated `personnel` map.
- *     DEPENDENCY ON PRIOR: none — first personnel-phase processor.
- *
- *   postBattleProcessor (phase 350)
- *     READ : `campaign.personnel` for pilot XP + wound updates.
- *     WRITE: returns spread with updated `personnel` map.
- *     DEPENDENCY ON PRIOR: reads `campaign.pendingBattleOutcomes` (not
- *       from personnel writes). Healing results in `campaign.personnel`
- *       are incidentally present but the XP/wound logic is additive and
- *       does NOT branch on healing state. Safe to treat as independent.
- *
- *   vocationalTrainingProcessor (phase 800)
- *     READ : `campaign.personnel` for timer + eligibility.
- *     WRITE: returns spread with updated `personnel` map (timers + XP).
- *     DEPENDENCY ON PRIOR: none — eligibility is `ACTIVE` status only,
- *       which healing may have changed (WOUNDED → ACTIVE). This is
- *       intentional and desirable (newly-healed staff earn training).
- *       No dependency on what postBattle wrote.
- *
- *   autoAwardsProcessor (phase 100, same as healing but distinct ID)
- *     READ : `campaign.personnel` for award eligibility.
- *     WRITE: returns spread with updated `personnel` map (awards array).
- *     DEPENDENCY ON PRIOR: none — award checks look at kills/missions
- *       counters, not wound state or XP. Independent of healing.
- *
- *   turnoverProcessor (phase 100)
- *     READ : already reads from the roster + vault stores.
- *       No `campaign.personnel` read on the READ side.
- *     WRITE: returns spread with updated `personnel` map (departure status).
- *     DEPENDENCY ON PRIOR: none.
- *
- *   randomEventsProcessor (phase 800)
- *     READ : `campaign.personnel` for entry synthesis (life/prisoner events).
- *     WRITE: does NOT write `campaign.personnel` — returns unchanged campaign.
- *     DEPENDENCY ON PRIOR: none — read is additive event generation only.
- *
- * CONCLUSION: No processor N reads state written into `campaign.personnel`
- * by processor N-1 as a precondition for its own read-phase logic.
- * Each processor calls `stores.roster.getState().pilots` and
- * `buildPilotLookup(stores.vault.getState().pilots)` independently, which
- * is consistent with the `turnoverProcessor` pattern.
  */
 
 import { TransactionType } from '@/types/campaign/enums/TransactionType';

@@ -78,14 +78,13 @@ function joinCampaign(
   identity: ICampaignIdentity | undefined,
 ): ICampaignJoin {
   const browser = items.map(browserRef);
-  if (!identity) {
-    return {
-      campaignId,
-      browser,
-      status: CampaignJoinStatus.BrowserOnly,
-      sqlite: null,
-    };
-  }
+  const joined = (status: CampaignJoinStatus): ICampaignJoin => ({
+    campaignId,
+    browser,
+    status,
+    sqlite: identity?.ref ?? null,
+  });
+  if (!identity) return joined(CampaignJoinStatus.BrowserOnly);
   const refs = { browser, sqlite: [identity.ref] };
   const sqliteHash = sqliteBodyHash(ctx, identity);
   const browserHashes = items.map((item) => browserBodyHash(ctx, item));
@@ -99,21 +98,10 @@ function joinCampaign(
         ? 'SQLite envelope body not readable through the verified handle'
         : 'browser campaign body not readable',
     );
-    return {
-      campaignId,
-      browser,
-      status: CampaignJoinStatus.Unreadable,
-      sqlite: identity.ref,
-    };
+    return joined(CampaignJoinStatus.Unreadable);
   }
-  if (browserHashes.every((hash) => hash === sqliteHash)) {
-    return {
-      campaignId,
-      browser,
-      status: CampaignJoinStatus.Same,
-      sqlite: identity.ref,
-    };
-  }
+  if (browserHashes.every((hash) => hash === sqliteHash))
+    return joined(CampaignJoinStatus.Same);
   const pending = idsOf(ctx, Kind.PendingOutcome, campaignId);
   const processed = idsOf(ctx, Kind.ProcessedOutcome, campaignId);
   const sqlitePending = new Set(identity.pendingOutcomeMatchIds);
@@ -127,12 +115,7 @@ function joinCampaign(
       `pending ids only in browser ${missing(pending, sqlitePending)}, only in SQLite ${missing(sqlitePending, pending)}; ` +
       `processed ids only in browser ${missing(processed, sqliteProcessed)}, only in SQLite ${missing(sqliteProcessed, processed)}`,
   );
-  return {
-    campaignId,
-    browser,
-    status: CampaignJoinStatus.Divergent,
-    sqlite: identity.ref,
-  };
+  return joined(CampaignJoinStatus.Divergent);
 }
 
 /** Browser roster units and pilots against the SQLite roster projection. */

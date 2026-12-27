@@ -14,6 +14,7 @@ import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/typ
 import { Button, Select } from '@/components/ui';
 import { Facing, MovementType } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   canWalkBackwards,
   mayMoveBackward,
@@ -37,7 +38,6 @@ import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
 import {
   ADVANCE_PHASE_ACTION,
   attackAction,
-  hexKey,
   moveAction,
   movementModeOptions,
   physicalAction,
@@ -116,7 +116,7 @@ export function MovementControls(
         <Select
           label="Destination"
           variant="compact"
-          value={chosen ? hexKey(chosen.hex) : ''}
+          value={chosen ? coordToKey(chosen.hex) : ''}
           onChange={(event) => props.onDestination(event.target.value || null)}
         >
           <option value="">
@@ -125,7 +125,7 @@ export function MovementControls(
               : 'No reachable hex'}
           </option>
           {destinations.map((hex) => (
-            <option key={hexKey(hex.hex)} value={hexKey(hex.hex)}>
+            <option key={coordToKey(hex.hex)} value={coordToKey(hex.hex)}>
               {`Hex ${hex.hex.q}, ${hex.hex.r} · ${hex.mpCost} MP${
                 hex.heatGenerated ? ` · +${hex.heatGenerated} heat` : ''
               }`}
@@ -182,7 +182,6 @@ export function MovementControls(
       <div className={actionRowClass}>
         <Button
           variant="primary"
-          size="sm"
           disabled={busy || !chosen || order?.kind !== 'accepted'}
           onClick={() =>
             chosen &&
@@ -300,7 +299,6 @@ export function WeaponControls(
       <div className={actionRowClass}>
         <Button
           variant="primary"
-          size="sm"
           disabled={busy || !targetId || legal.length === 0}
           onClick={() =>
             targetId &&
@@ -416,7 +414,6 @@ export function PhysicalControls(
       <div className={actionRowClass}>
         <Button
           variant="primary"
-          size="sm"
           disabled={busy || !targetId || !chosen}
           onClick={() =>
             targetId &&
@@ -451,12 +448,7 @@ export function OpponentControls({
         attacks are revealed.
       </p>
       <div className={actionRowClass}>
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={busy}
-          onClick={onOpponent}
-        >
+        <Button variant="primary" disabled={busy} onClick={onOpponent}>
           Resolve Enemy Activation
         </Button>
       </div>
@@ -479,7 +471,6 @@ export function AdvanceControls({
       <div className={actionRowClass}>
         <Button
           variant="primary"
-          size="sm"
           disabled={busy}
           onClick={() => onAction(ADVANCE_PHASE_ACTION)}
         >

@@ -29,10 +29,7 @@ import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract, type IMission } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
 
-import type {
-  ICampaignWithBattleState,
-  IPostBattleCampaignExtensions,
-} from './planBattleOutcome';
+import type { ICampaignWithBattleState } from './planBattleOutcome';
 
 import { processContracts } from '../contractProcessing';
 import { advanceContract } from '../contracts/advanceContract';
@@ -159,7 +156,7 @@ export const contractProcessor: IDayProcessor = {
       ...closedThisRun,
     ];
 
-    const updatedCampaign: ICampaign = {
+    const updatedCampaign: ICampaignWithBattleState = {
       ...campaign,
       missions: new Map(starts.missions),
       finances: {
@@ -167,22 +164,14 @@ export const contractProcessor: IDayProcessor = {
         balance,
         transactions,
       },
+      // Stamped even with no closures, so the pending set drains to empty of
+      // ids already closed.
+      pendingFulfilledContractIds: remainingPending,
+      processedFulfilledContractIds: nextProcessedFulfilled,
     };
 
-    // We always re-stamp the fulfillment ledger (even when no closures
-    // happened this run) so the pending-set drains to empty and any
-    // stale ids are normalized. Cast through the extension type for
-    // the returned shape.
-    const updatedExtended: ICampaign = {
-      ...updatedCampaign,
-      ...({
-        pendingFulfilledContractIds: remainingPending,
-        processedFulfilledContractIds: nextProcessedFulfilled,
-      } satisfies IPostBattleCampaignExtensions),
-    } as ICampaign;
-
     // Contracts that ended today, by date, by settlement or from the queue.
-    let ended = updatedExtended;
+    let ended: ICampaign = updatedCampaign;
     const endedIds: string[] = [];
     for (const [id, mission] of Array.from(workingMissions)) {
       if (!isContract(mission)) continue;

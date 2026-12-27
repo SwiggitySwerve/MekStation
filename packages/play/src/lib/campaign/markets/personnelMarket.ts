@@ -1,11 +1,7 @@
 /**
  * Personnel Market - Generates random personnel for hire in campaign
  *
- * Provides daily personnel generation with role-weighted selection,
- * experience-based expiration, and hire cost calculation.
- * Only MekHQ style is implemented; CamOps styles are stubs.
- *
- * Based on MekHQ PersonnelMarket.java, simplified for MVP.
+ * Every enabled style, both CamOps choices included, generates the MekHQ way.
  *
  * @module lib/campaign/markets/personnelMarket
  */
@@ -264,8 +260,7 @@ export function generateRandomName(random: RandomFn): string {
 
 /** Adds days to an ISO date string, returns YYYY-MM-DD. */
 export function addDays(dateStr: string, days: number): string {
-  const date = new Date(dateStr);
-  date.setUTCDate(date.getUTCDate() + days);
+  const date = addCampaignDays(new Date(dateStr), days);
   return itemAt(date.toISOString().split('T'), 0);
 }
 
@@ -377,10 +372,16 @@ export function initializePersonnelMarket(
   };
 }
 
+/** An offer is still open on its expiration date. */
+export const isOfferOpen = (
+  offer: Pick<IPersonnelMarketOffer, 'expirationDate'>,
+  currentDate: string,
+): boolean => offer.expirationDate >= currentDate;
+
 /** Removes offers whose expirationDate is before currentDate. */
 export function removeExpiredOffers(
   offers: readonly IPersonnelMarketOffer[],
   currentDate: string,
 ): IPersonnelMarketOffer[] {
-  return offers.filter((offer) => offer.expirationDate >= currentDate);
+  return offers.filter((offer) => isOfferOpen(offer, currentDate));
 }

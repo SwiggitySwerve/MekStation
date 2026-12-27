@@ -1,15 +1,8 @@
 /**
  * The authority recovery port.
  *
- * Every authority in this codebase rebuilds state the same way - read the
- * whole log, fold it - and each one does it at its own call site, with its
- * own idea of what a failure means. `CampaignEventLog.reconstructState`
- * folds and returns; `MatchRecovery` folds inside a try/catch and pushes
- * the id onto a `failed` array with a `console.warn`. Neither can say
- * "this authority is not recoverable, and here is why", and neither can
- * resume from a checkpoint even though the cache to do it now exists.
- *
- * This is the one seam both go through. It answers with a VERDICT:
+ * Every authority rebuilds state the same way: read the whole log, fold it.
+ * This port is the one seam for that, and it answers with a VERDICT:
  *
  * - `recovered` - the state, and which path produced it. Both paths end
  *   at the same state; `appliedRevisions` is the only difference, and
@@ -28,7 +21,10 @@
  * `checkpointRecoveryPort` (server) adds acceleration on top of this port.
  */
 
-import type { IAuthorityEventIntegrity } from '@/lib/events/checkpoints/AuthorityQuarantine';
+import type {
+  AuthorityCorruptionReason,
+  IAuthorityEventIntegrity,
+} from '@/lib/events/checkpoints/AuthorityQuarantine';
 
 import { detectAuthorityCorruption } from '@/lib/events/checkpoints/AuthorityQuarantine';
 
@@ -47,10 +43,7 @@ export type AuthorityRecoveryBlockedReason =
    * that is WRONG, not merely absent, and each quarantines the session
    * it came from - see `AuthorityQuarantine`.
    */
-  | 'sequence-gap'
-  | 'broken-lineage'
-  | 'duplicate-receipt'
-  | 'missing-digest'
+  | AuthorityCorruptionReason
   /** A trusted base, then a tail that does not continue it. */
   | 'partial-history'
   /** The reference fold itself threw. */
@@ -138,12 +131,9 @@ export function blockedRecovery<TState>(
 }
 
 /**
- * The reference path, and the default everywhere.
- *
- * Read from the beginning, fold, report. This is a restatement of what
- * every adopting call site already did, which is the point: swapping it in
- * is provably a no-op, so the port can land before any authority produces
- * a checkpoint.
+ * The reference path, and the default everywhere: read from the beginning,
+ * validate where the source describes its events, fold, report. It blocks on
+ * a required history that is empty, a corrupt one, or a fold that throws.
  */
 export function referenceRecoveryPort<TEvent, TState>(): AuthorityRecoveryPort<
   TEvent,

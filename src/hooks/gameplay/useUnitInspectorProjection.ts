@@ -15,6 +15,7 @@ import type {
 } from '@/types/gameplay';
 import type {
   DamageBand,
+  IExactUnitStateView,
   IFriendlyInspectorView,
   IGmInspectorView,
   IInspectorProjection,
@@ -31,6 +32,7 @@ import type {
 
 import { pilotDisplayName } from '@/components/gameplay/pilotDisplayName';
 import { assertNoLeakedSecrets } from '@/lib/battle-session/intelGuardrails';
+import { getUnitIndexWeightClass } from '@/services/units/unitWeightClass';
 import { GameSide } from '@/types/gameplay';
 import { sumLocationValues as sumValues } from '@/types/gameplay/CombatLocationHelpers';
 import {
@@ -60,12 +62,6 @@ export interface IInspectorSupplementalData {
   readonly maxArmor?: Readonly<
     Record<string, Readonly<Record<string, number>>>
   >;
-  /** Per-unit max structure keyed by unit id -> location -> points. */
-  readonly maxStructure?: Readonly<
-    Record<string, Readonly<Record<string, number>>>
-  >;
-  /** Heat-sink counts keyed by unit id. */
-  readonly heatSinks?: Readonly<Record<string, number>>;
 }
 
 export interface UseUnitInspectorProjectionOptions {
@@ -73,8 +69,6 @@ export interface UseUnitInspectorProjectionOptions {
   readonly unitId: string | null;
   /** Current game session (provides units + currentState). */
   readonly session: IGameSession;
-  /** Local viewer's player id. */
-  readonly viewerPlayerId: PlayerId;
   /** The game side the viewer controls; null for a watcher. */
   readonly viewerSide: GameSide | null;
   /**
@@ -121,9 +115,7 @@ function buildInspectorWeapons(
   return weaponStatuses.map((w) => {
     const isDestroyed = w.destroyed;
     const isJammed = w.jammed ?? false;
-    const isOutOfAmmo =
-      typeof w.ammoRemaining === 'number' && w.ammoRemaining === 0;
-    const disabled = isDestroyed || isJammed || isOutOfAmmo;
+    const isOutOfAmmo = w.ammoRemaining === 0;
 
     let disabledReason: string | null = null;
     if (isDestroyed) disabledReason = 'Destroyed';
@@ -138,7 +130,7 @@ function buildInspectorWeapons(
     return {
       weaponId: w.id,
       displayName: w.name,
-      disabled,
+      disabled: disabledReason !== null,
       disabledReason,
       hasAmmoWarning,
     };
@@ -170,48 +162,43 @@ function collectCriticalEffects({
     return effects;
   }
 
-  if (!componentDamage) {
-    if (destroyedLocations.length > 0) {
+  if (componentDamage) {
+    if (componentDamage.engineHits > 0) {
       effects.push(
-        `${plural(destroyedLocations.length, 'location')} destroyed`,
+        componentDamage.engineHits === 1
+          ? 'Engine Hit'
+          : `Engine Hit ×${componentDamage.engineHits}`,
       );
     }
-    return effects;
-  }
-
-  if (componentDamage.engineHits > 0) {
-    effects.push(
-      componentDamage.engineHits === 1
-        ? 'Engine Hit'
-        : `Engine Hit ×${componentDamage.engineHits}`,
-    );
-  }
-  if (componentDamage.gyroHits > 0) {
-    effects.push(
-      isGyroDestroyedForType(
-        componentDamage,
-        unitState.gyroType ?? gameUnit.gyroType,
-        { optionalRules: session.config.optionalRules },
-      )
-        ? 'Gyro Destroyed'
-        : componentDamage.gyroHits === 1
-          ? 'Gyro Hit'
-          : `Gyro Hit ×${componentDamage.gyroHits}`,
-    );
-  }
-  if (componentDamage.sensorHits > 0) {
-    effects.push(`Sensor Hit ×${componentDamage.sensorHits}`);
-  }
-  if (componentDamage.cockpitHit) {
-    // Losing the only pilot is lethal; a two-seat cockpit has one more.
-    effects.push(
-      pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD
-        ? 'Cockpit Destroyed'
-        : 'Cockpit Hit, One Crew Member Killed',
-    );
-  }
-  if (componentDamage.heatSinksDestroyed > 0) {
-    effects.push(`Heat Sinks Destroyed ×${componentDamage.heatSinksDestroyed}`);
+    if (componentDamage.gyroHits > 0) {
+      effects.push(
+        isGyroDestroyedForType(
+          componentDamage,
+          unitState.gyroType ?? gameUnit.gyroType,
+          { optionalRules: session.config.optionalRules },
+        )
+          ? 'Gyro Destroyed'
+          : componentDamage.gyroHits === 1
+            ? 'Gyro Hit'
+            : `Gyro Hit ×${componentDamage.gyroHits}`,
+      );
+    }
+    if (componentDamage.sensorHits > 0) {
+      effects.push(`Sensor Hit ×${componentDamage.sensorHits}`);
+    }
+    if (componentDamage.cockpitHit) {
+      // Losing the only pilot is lethal; a two-seat cockpit has one more.
+      effects.push(
+        pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD
+          ? 'Cockpit Destroyed'
+          : 'Cockpit Hit, One Crew Member Killed',
+      );
+    }
+    if (componentDamage.heatSinksDestroyed > 0) {
+      effects.push(
+        `Heat Sinks Destroyed ×${componentDamage.heatSinksDestroyed}`,
+      );
+    }
   }
   if (destroyedLocations.length > 0) {
     effects.push(`${plural(destroyedLocations.length, 'location')} destroyed`);
@@ -264,10 +251,7 @@ function chassisClassFor({
       ),
     );
   }
-  if (tonnage <= 35) return 'Light';
-  if (tonnage <= 55) return 'Medium';
-  if (tonnage <= 75) return 'Heavy';
-  return 'Assault';
+  return mapWeightClass(getUnitIndexWeightClass(tonnage));
 }
 
 function pilotNameFor({
@@ -316,12 +300,11 @@ export function damageBandForUnit(
   );
 }
 
-function buildFriendlyProjection(
+function exactUnitState(
   context: InspectorProjectionContext,
-): IFriendlyInspectorView {
-  const { unitId, gameUnit, unitState, supplemental } = context;
+): IExactUnitStateView {
+  const { unitId, gameUnit, unitState } = context;
   return {
-    kind: 'friendly',
     unitId,
     name: gameUnit.name,
     chassis: gameUnit.unitRef,
@@ -336,6 +319,16 @@ function buildFriendlyProjection(
     prone: unitState.prone ?? false,
     shutdown: unitState.shutdown ?? false,
     destroyed: unitState.destroyed,
+  };
+}
+
+function buildFriendlyProjection(
+  context: InspectorProjectionContext,
+): IFriendlyInspectorView {
+  const { unitId, unitState, supplemental } = context;
+  return {
+    kind: 'friendly',
+    ...exactUnitState(context),
     isWithdrawing: unitState.isWithdrawing ?? false,
     // Live ammo merge: the supplemental unitWeapons map is an adoption-time
     // snapshot, so the out-of-ammo / low-ammo signals below would freeze
@@ -380,23 +373,9 @@ function buildGmProjection(
   context: InspectorProjectionContext,
   intelConfidence: IIntelConfidence,
 ): IGmInspectorView {
-  const { unitId, gameUnit, unitState } = context;
   const gmView: IGmInspectorView = {
     kind: 'gm',
-    unitId,
-    name: gameUnit.name,
-    chassis: gameUnit.unitRef,
-    pilotName: pilotNameFor(context),
-    gunnery: unitState.gunnery ?? gameUnit.gunnery,
-    piloting: unitState.piloting ?? gameUnit.piloting,
-    pilotWounds: shownHits(unitState),
-    pilotConscious: unitState.pilotConscious,
-    heat: unitState.heat,
-    totalArmorRemaining: totalArmorRemaining(context),
-    totalStructureRemaining: totalStructureRemaining(context),
-    prone: unitState.prone ?? false,
-    shutdown: unitState.shutdown ?? false,
-    destroyed: unitState.destroyed,
+    ...exactUnitState(context),
     damageBand: damageBandForUnit(context),
     secretNotes: [],
     intelConfidence,

@@ -10,34 +10,31 @@ import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameS
 import { buildMovementModeSeedPlanFromCommandPayload } from '@/lib/battle-session/planning/movementPlan';
 import { planningWeaponsForSelectedUnit } from '@/lib/battle-session/planning/planningWeapons';
 import { CompletedGame } from '@/pages-modules/gameplay/games/GameSessionPage.states';
-import { InteractivePhase } from '@/stores/useGameplayStore';
+import {
+  InteractivePhase,
+  useBattleDraftStore,
+} from '@/stores/useGameplayStore';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 
-type MovementSeedPlan = NonNullable<
-  ReturnType<typeof buildMovementModeSeedPlanFromCommandPayload>
->;
 type UnitWeaponsById = Parameters<
   typeof planningWeaponsForSelectedUnit
 >[0]['unitWeapons'];
 
-interface InteractiveActionDispatchContext extends Omit<
+interface InteractiveActionDispatchContext extends Pick<
   GameSessionCallbacksOptions,
-  | 'routeId'
-  | 'isInteractive'
-  | 'selectUnit'
-  | 'handleInteractiveTokenClick'
-  | 'checkGameOver'
-  | 'clearError'
-  | 'loadSession'
+  'phase' | 'session' | 'selectedUnitId'
 > {
   readonly actionId: string;
   readonly payload?: TacticalActionPayload;
-  readonly storePayload?: IGameplayActionPayload;
 }
+
+type GameplayStoreState = ReturnType<
+  ReturnType<typeof useBattleDraftStore>['getState']
+>;
 
 const SIMPLE_INTERACTIVE_ACTIONS: Record<
   string,
-  (context: InteractiveActionDispatchContext) => void
+  (store: GameplayStoreState) => void
 > = {
   skip: ({ skipPhase }) => skipPhase(),
   stand: ({ standActiveUnit }) => standActiveUnit(),
@@ -46,40 +43,18 @@ const SIMPLE_INTERACTIVE_ACTIONS: Record<
   'go-prone': ({ goProneActiveUnit }) => goProneActiveUnit(),
   'next-turn': ({ runAITurn }) => runAITurn(),
   advance: ({ advanceInteractivePhase }) => advanceInteractivePhase(),
-  concede: ({ actionId, storePayload, handleAction }) =>
-    handleAction(actionId, storePayload),
 };
 
 interface InteractiveCompletionSession {
   getResult(): { winner?: string; reason?: string } | null;
-  getState(): { units: IGameSession['currentState']['units'] };
 }
 
 interface GameSessionCallbacksOptions {
   readonly routeId: string | null;
   readonly isInteractive: boolean;
-  readonly handleAction: (
-    actionId: string,
-    payload?: IGameplayActionPayload,
-  ) => void;
   readonly phase: GamePhase | undefined;
   readonly session: IGameSession | null;
   readonly selectedUnitId: string | null | undefined;
-  readonly selectUnit: (unitId: string | null) => void;
-  readonly handleInteractiveTokenClick: (unitId: string) => void;
-  readonly setPlannedMovement: (plan: MovementSeedPlan) => void;
-  readonly skipPhase: () => void;
-  readonly standActiveUnit: (mode?: 'careful') => void;
-  readonly enterHullDownActiveUnit: () => void;
-  readonly goProneActiveUnit: () => void;
-  readonly applyRuntimeMovementState: (
-    payload: Omit<IRuntimeMovementStateChangedPayload, 'unitId'>,
-  ) => void;
-  readonly runAITurn: (unitId?: string) => void;
-  readonly advanceInteractivePhase: () => void;
-  readonly checkGameOver: () => void;
-  readonly clearError: () => void;
-  readonly loadSession: (id: string) => Promise<void> | void;
 }
 
 export function useSelectedPlanningWeapons(
@@ -118,23 +93,9 @@ export function usePhysicalAttackIntentState(
 export function useGameSessionCallbacks({
   routeId,
   isInteractive,
-  handleAction,
   phase,
   session,
   selectedUnitId,
-  selectUnit,
-  handleInteractiveTokenClick,
-  setPlannedMovement,
-  skipPhase,
-  standActiveUnit,
-  enterHullDownActiveUnit,
-  goProneActiveUnit,
-  applyRuntimeMovementState,
-  runAITurn,
-  advanceInteractivePhase,
-  checkGameOver,
-  clearError,
-  loadSession,
 }: GameSessionCallbacksOptions): {
   readonly handleInteractiveAction: (
     actionId: string,
@@ -143,15 +104,19 @@ export function useGameSessionCallbacks({
   readonly handleRetry: () => void;
   readonly handleTokenClick: (unitId: string | null) => void;
 } {
+  const store = useBattleDraftStore();
+
   const handleRetry = useCallback(() => {
+    const { clearError, loadSession } = store.getState();
     clearError();
     if (typeof routeId === 'string') {
       void loadSession(routeId);
     }
-  }, [routeId, loadSession, clearError]);
+  }, [routeId, store]);
 
   const handleTokenClick = useCallback(
     (unitId: string | null) => {
+      const { selectUnit, handleInteractiveTokenClick } = store.getState();
       selectGameplayToken(
         unitId,
         isInteractive,
@@ -160,57 +125,30 @@ export function useGameSessionCallbacks({
         handleInteractiveTokenClick,
       );
     },
-    [isInteractive, handleInteractiveTokenClick, selectUnit, selectedUnitId],
+    [isInteractive, selectedUnitId, store],
   );
 
   const handleInteractiveAction = useCallback(
     (actionId: string, payload?: TacticalActionPayload) => {
       const storePayload = payload as IGameplayActionPayload | undefined;
+      const actions = store.getState();
       if (!isInteractive) {
-        handleAction(actionId, storePayload);
+        actions.handleAction(actionId, storePayload);
         return;
       }
 
-      const handled = dispatchInteractiveAction({
-        actionId,
-        payload,
-        storePayload,
-        phase,
-        session,
-        selectedUnitId,
-        setPlannedMovement,
-        skipPhase,
-        standActiveUnit,
-        enterHullDownActiveUnit,
-        goProneActiveUnit,
-        applyRuntimeMovementState,
-        runAITurn,
-        advanceInteractivePhase,
-        handleAction,
-      });
+      const handled = dispatchInteractiveAction(
+        { actionId, payload, phase, session, selectedUnitId },
+        actions,
+      );
 
       if (!handled) {
-        handleAction(actionId, storePayload);
+        actions.handleAction(actionId, storePayload);
       }
 
-      checkGameOver();
+      actions.checkGameOver();
     },
-    [
-      isInteractive,
-      handleAction,
-      phase,
-      session,
-      selectedUnitId,
-      setPlannedMovement,
-      skipPhase,
-      standActiveUnit,
-      enterHullDownActiveUnit,
-      goProneActiveUnit,
-      applyRuntimeMovementState,
-      runAITurn,
-      advanceInteractivePhase,
-      checkGameOver,
-    ],
+    [isInteractive, phase, session, selectedUnitId, store],
   );
 
   return { handleInteractiveAction, handleRetry, handleTokenClick };
@@ -287,7 +225,10 @@ export function shouldShowPlanningPanel({
   );
 }
 
-function dispatchLockAction(context: InteractiveActionDispatchContext): void {
+function dispatchLockAction(
+  context: InteractiveActionDispatchContext,
+  store: GameplayStoreState,
+): void {
   const selectedUnitState = context.selectedUnitId
     ? (context.session?.currentState.units[context.selectedUnitId] ?? null)
     : null;
@@ -298,38 +239,40 @@ function dispatchLockAction(context: InteractiveActionDispatchContext): void {
   });
 
   if (movementModePlan) {
-    context.setPlannedMovement(movementModePlan);
+    store.setPlannedMovement(movementModePlan);
     return;
   }
 
-  context.skipPhase();
+  store.skipPhase();
 }
 
 function dispatchRuntimeMovementState(
   context: InteractiveActionDispatchContext,
+  store: GameplayStoreState,
 ): void {
   if (!context.payload) return;
-  context.applyRuntimeMovementState(
+  store.applyRuntimeMovementState(
     context.payload as Omit<IRuntimeMovementStateChangedPayload, 'unitId'>,
   );
 }
 
 function dispatchInteractiveAction(
   context: InteractiveActionDispatchContext,
+  store: GameplayStoreState,
 ): boolean {
   if (context.actionId === 'lock') {
-    dispatchLockAction(context);
+    dispatchLockAction(context, store);
     return true;
   }
 
   if (context.actionId === 'runtime-movement-state') {
-    dispatchRuntimeMovementState(context);
+    dispatchRuntimeMovementState(context, store);
     return true;
   }
 
   const actionHandler = SIMPLE_INTERACTIVE_ACTIONS[context.actionId];
   if (!actionHandler) return false;
-  actionHandler(context);
+  actionHandler(store);
   return true;
 }
 

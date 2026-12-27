@@ -6,7 +6,7 @@ import type {
 import { locationNames } from '@/lib/campaign/repair/repairLabels';
 import { formatCBills } from '@/types/campaign/Money';
 
-import { isRecord, readString } from './gmInterventionHelpers';
+import { isRecord, readRecord, readString } from './gmInterventionHelpers';
 
 export function buildPreviewMetadata(
   preview: IInterventionLedgerPreview,
@@ -24,10 +24,8 @@ export function buildPreviewMetadata(
   return {
     previewId: preview.previewId ?? previewId,
     subjectIds: preview.subjectIds ?? affectedStateRefs(preview),
-    beforeSummary:
-      preview.beforeSummary ?? firstSummary(events, summarizeBeforeEvent),
-    afterSummary:
-      preview.afterSummary ?? firstSummary(events, summarizeAfterEvent),
+    beforeSummary: preview.beforeSummary ?? firstSummary(events, 'before'),
+    afterSummary: preview.afterSummary ?? firstSummary(events, 'after'),
     resultingStateSummary:
       preview.resultingStateSummary ??
       readString(preview.publicEffect, 'summary') ??
@@ -43,72 +41,43 @@ export function affectedStateRefs(
 ): readonly string[] {
   return uniqueRefs([
     ...preview.targetRefs,
-    ...changedStateRefs(preview.publicEffect),
+    ...readStrings(preview.publicEffect, 'changedStateRefs'),
     ...preview.conflicts.flatMap((conflict) => conflict.affectedRefs ?? []),
   ]);
 }
 
-function changedStateRefs(publicEffect: unknown): readonly string[] {
-  if (!publicEffect || typeof publicEffect !== 'object') return [];
-  const maybeRefs = (publicEffect as { changedStateRefs?: unknown })
-    .changedStateRefs;
-  return Array.isArray(maybeRefs)
-    ? maybeRefs.filter((ref): ref is string => typeof ref === 'string')
-    : [];
-}
-
 function firstSummary(
   events: readonly unknown[],
-  summarize: (event: unknown) => string | undefined,
+  side: 'before' | 'after',
 ): string | undefined {
   for (const event of events) {
-    const summary = summarize(event);
+    const summary = summarizeEvent(event, side);
     if (summary) return summary;
   }
   return undefined;
 }
 
-function summarizeBeforeEvent(event: unknown): string | undefined {
+function summarizeEvent(
+  event: unknown,
+  side: 'before' | 'after',
+): string | undefined {
   if (!isRecord(event)) return undefined;
   const family = readString(event, 'family');
-  const before = readRecord(event, 'before');
+  const value = readRecord(event, side);
 
   switch (family) {
     case 'funds-transaction':
-      return formatBalance(readNumber(before, 'balanceCents'));
+      return formatBalance(readNumber(value, 'balanceCents'));
     case 'repair-ticket':
-      return summarizeTicket(readString(event, 'ticketId'), before);
+      return summarizeTicket(readString(event, 'ticketId'), value);
     case 'salvage-allocation':
-      return summarizeProcessed(readString(event, 'matchId'), before);
+      return summarizeProcessed(readString(event, 'matchId'), value);
     case 'base-unit-state':
-      return summarizeUnitState(readString(event, 'unitId'), before);
+      return summarizeUnitState(readString(event, 'unitId'), value);
     case 'time-advance':
-      return summarizeDate(readString(before, 'currentDate'));
+      return summarizeDate(readString(value, 'currentDate'));
     case 'unit-reload':
-      return summarizeSessionUnit(readString(event, 'unitId'), before);
-    default:
-      return undefined;
-  }
-}
-
-function summarizeAfterEvent(event: unknown): string | undefined {
-  if (!isRecord(event)) return undefined;
-  const family = readString(event, 'family');
-  const after = readRecord(event, 'after');
-
-  switch (family) {
-    case 'funds-transaction':
-      return formatBalance(readNumber(after, 'balanceCents'));
-    case 'repair-ticket':
-      return summarizeTicket(readString(event, 'ticketId'), after);
-    case 'salvage-allocation':
-      return summarizeProcessed(readString(event, 'matchId'), after);
-    case 'base-unit-state':
-      return summarizeUnitState(readString(event, 'unitId'), after);
-    case 'time-advance':
-      return summarizeDate(readString(after, 'currentDate'));
-    case 'unit-reload':
-      return summarizeSessionUnit(readString(event, 'unitId'), after);
+      return summarizeSessionUnit(readString(event, 'unitId'), value);
     default:
       return undefined;
   }
@@ -169,15 +138,6 @@ function summarizeDate(value: string | undefined): string | undefined {
 function formatBalance(cents: number | undefined): string | undefined {
   if (cents === undefined) return undefined;
   return `Balance ${formatCBills(cents / 100)}`;
-}
-
-function readRecord(
-  value: unknown,
-  key: string,
-): Record<string, unknown> | undefined {
-  if (!isRecord(value)) return undefined;
-  const entry = value[key];
-  return isRecord(entry) ? entry : undefined;
 }
 
 function readStrings(value: unknown, key: string): readonly string[] {

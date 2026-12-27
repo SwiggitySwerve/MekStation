@@ -21,9 +21,9 @@
  * Deliberately authority-model-agnostic: the caller injects its own
  * admission predicate (`campaignScopeAdmits` for the legacy session,
  * `grantAllowsScope` for the grant channel), so this module imports
- * neither and cannot drift toward one. It imports only the closed event
- * vocabulary and `applyCampaignEvent`, the ONE reducer, so a projected
- * fold can never be a second reducer's opinion.
+ * neither and cannot drift toward one. It folds through `applyCampaignEvent`,
+ * the ONE reducer, so a projected fold can never be a second reducer's
+ * opinion.
  */
 
 import type {
@@ -33,10 +33,9 @@ import type {
 } from '@/types/campaign/CampaignSync';
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
-import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { sha256Sync } from '@/utils/events/hashUtils';
 
-import { applyCampaignEvent } from './applyCampaignEvent';
+import { replayCampaignEvents } from './applyCampaignEvent';
 import { withCampaignPublicHouseRules } from './campaignPublicHouseRules';
 
 /**
@@ -163,11 +162,11 @@ function campaignFactMaterial(event: ICampaignEvent): Record<string, unknown> {
  *
  * Exported because the surfaces that must agree do not share a data
  * shape: campaign events here, folded ledger state on the snapshot arm,
- * action-audit rows on the timeline and export arms (see
- * `viewerTimelineDigest`). What they CAN share is the canonicalization
- * and the hash - so two surfaces that project the same viewer-visible
- * facts land on the same number, and a surface that quietly projects
- * something else does not. Two hash call sites would be two laws.
+ * action-audit rows on the timeline and export arms. What they CAN share
+ * is the canonicalization and the hash - so two surfaces that project the
+ * same viewer-visible facts land on the same number, and a surface that
+ * quietly projects something else does not. Two hash call sites would be
+ * two laws.
  */
 export function viewerProjectionHash(material: unknown): string {
   return sha256Sync(canonicalizeJsonV1(material));
@@ -221,11 +220,11 @@ export function projectCampaignForViewer(
   admits: CampaignScopeAdmits,
 ): ICampaignViewerProjection {
   const visible = campaignViewerVisibleEvents(events, admits);
-  let state = createEmptyCampaignState(campaignId);
-  for (const event of visible) {
-    state = applyCampaignEvent(state, event);
-  }
-  state = withCampaignPublicHouseRules(state, events, admits);
+  const state = withCampaignPublicHouseRules(
+    replayCampaignEvents(campaignId, visible),
+    events,
+    admits,
+  );
   return Object.freeze({
     visible,
     state,

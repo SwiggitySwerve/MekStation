@@ -82,8 +82,7 @@ export class EventHistoryArtifactManifestError extends Error {
  * Canonical order for artifacts: kind, then id, then source revision.
  *
  * The order exists so the digest does not depend on how the deriver walked
- * its sources. It is total, because the three fields together are the
- * artifact's identity in the manifest.
+ * its sources. Storage identifies an entry by kind and id alone.
  */
 function compareArtifacts(
   left: IAffectedArtifact,

@@ -46,9 +46,9 @@ import { nowIso, RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
 import { itemAt } from '@/utils/indexed';
 
 import type { IMatchMeta, IMatchStore } from '../IMatchStore';
-import type { ICampaignGmHostProbe } from './campaignGmHostProbe';
 
 import { isClaimedSeat, isSpectatorPlayer } from '../lobby/spectatorSeats';
+import { isDurableCampaignGmSeat } from './campaignGmHostProbe';
 
 /**
  * The slice of host state `migrateHostIfNeeded` needs. The host
@@ -61,13 +61,6 @@ export interface IHostMigrationContext {
   /** Player ids that currently have at least one attached socket. */
   readonly connectedSince: () => ReadonlyMap<string, number>;
   readonly broadcast: (message: IServerMessage) => void;
-  /**
-   * Optional durable GM probe. WHEN omitted, D4 migration is unchanged
-   * (plain tactical matches; tests that pin successor promotion).
-   * WHEN present and it answers true, the dropped host is the campaign
-   * GM and privilege must stay put.
-   */
-  readonly campaignGmHost?: ICampaignGmHostProbe;
 }
 
 /**
@@ -184,7 +177,7 @@ export async function migrateHostIfNeeded(
  * else null.
  */
 export async function returnToFirstHost(
-  ctx: Omit<IHostMigrationContext, 'campaignGmHost'>,
+  ctx: IHostMigrationContext,
   playerId: string,
 ): Promise<string | null> {
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
@@ -234,8 +227,8 @@ export async function returnToFirstHost(
 /**
  * Refuse D4 promotion when the dropped host is this match's campaign
  * GM. WHY: co-op GM authority must pause in place, not migrate to a
- * tactical player. No campaign id, no probe, or a false probe all
- * return null so successor promotion stays byte-identical.
+ * tactical player. No campaign id or no GM seat returns null so successor
+ * promotion stays byte-identical.
  */
 async function refuseIfCampaignGm(
   ctx: IHostMigrationContext,
@@ -246,10 +239,7 @@ async function refuseIfCampaignGm(
   if (campaignId === undefined || campaignId.length === 0) {
     return null;
   }
-  if (ctx.campaignGmHost === undefined) {
-    return null;
-  }
-  const isCampaignGm = await ctx.campaignGmHost.isCampaignGmHost({
+  const isCampaignGm = isDurableCampaignGmSeat(ctx.store, {
     matchId: ctx.matchId,
     campaignId,
     playerId: droppedPlayerId,

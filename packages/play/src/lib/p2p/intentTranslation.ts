@@ -13,7 +13,7 @@
  *
  * This module is intentionally pure — it does NOT call into the
  * channel, the engine, or any side-effecty store. The host wiring
- * layer (`useHostIntentRouter`, server harness, integration tests)
+ * layer (`createHostIntentRouter`, server harness, integration tests)
  * passes a session snapshot in and gets translated host events, a
  * host-owned command, or a structured rejection back.
  */
@@ -204,14 +204,6 @@ export interface IIntentTranslationAuthorityContext {
  * and produce the events or host-owned command the host should apply.
  * Returns a structured rejection when the intent is malformed, out-of-
  * phase, or attempts to mutate a unit the guest does not own.
- *
- * The host wiring layer typically:
- *   1. Listens via `channel.onPeerIntent`.
- *   2. Calls `translateIntentToEvents(intent, getSession(), getNextSeq)`.
- *   3. On `ok: true`, appends each event through the engine and lets
- *      the channel broadcast them.
- *   4. On `ok: false`, calls `channel.broadcastRejection({ reason })`
- *      so the guest UI shows a `peer-rejected` toast.
  */
 export function translateIntentToEvents(
   intent: IGameIntent,

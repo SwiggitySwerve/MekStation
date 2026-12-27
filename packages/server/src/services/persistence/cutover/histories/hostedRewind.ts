@@ -1,20 +1,7 @@
 /**
- * A hosted match's committed GM rewind, proved from the copies alone. The
- * rewind owner reads the effective branch path from the copied journal
- * (`readActivatedRewindPath`, the read restart recovery folds), and the
- * match store must hold exactly what that rewind leaves behind:
- *
- * - the live log equals the effective path, event for event;
- * - the supersessions chain from a live-path branch at the first generation,
- *   step by step, to the effective head: the chain owner restart recovery
- *   asks (`readMatchSupersessionChain`), so the copy and the restart agree;
- * - the superseded rows are exactly the cut tails: for each supersession,
- *   the replaced branch's path from the replacement's base revision on,
- *   which is where restart recovery and the live rebuild cut the store.
- *
- * Anything else is not proved, and its reason is returned for review. A
- * committed rewind whose tail is still live (a crash before the cut) is
- * one of those: recovery cuts it with a write, which a copy cannot take.
+ * A hosted match's committed GM rewind, proved from the copies alone. A
+ * committed rewind whose tail is still live (a crash before the cut) is not
+ * proved: recovery cuts it with a write, which a copy cannot take.
  */
 import type Database from 'better-sqlite3';
 
@@ -46,14 +33,10 @@ const unproven = (reason: string): HostedRewindProof => ({
 
 const digests = (events: readonly IGameEvent[]) => events.map(digestOf);
 
-function sameEvents(
+const sameEvents = (
   left: readonly IGameEvent[],
   right: readonly IGameEvent[],
-): boolean {
-  const a = digests(left);
-  const b = digests(right);
-  return a.length === b.length && a.every((digest, at) => digest === b[at]);
-}
+): boolean => digestOf(digests(left)) === digestOf(digests(right));
 
 /** The revision a branch holds through: its head row, else its base. */
 function branchRevision(
@@ -125,9 +108,9 @@ function sameRows(
   stored: readonly IGameEvent[],
   expected: readonly IGameEvent[],
 ): boolean {
-  const a = digests(stored).sort();
-  const b = digests(expected).sort();
-  return a.length === b.length && a.every((digest, at) => digest === b[at]);
+  return (
+    digestOf(digests(stored).sort()) === digestOf(digests(expected).sort())
+  );
 }
 
 /**

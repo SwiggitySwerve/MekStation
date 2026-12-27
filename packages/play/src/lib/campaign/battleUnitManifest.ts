@@ -120,7 +120,6 @@ function acceptUnclaimedLegacyMatches(
   );
   const accepted = new Map<string, string>();
   for (const unitId of unitIds) {
-    if (manifest[unitId]) continue;
     const match = legacy.manifest[unitId];
     if (match && 'rosterUnitId' in match && !claimed.has(match.rosterUnitId)) {
       claimed.add(match.rosterUnitId);
@@ -273,11 +272,10 @@ export function completeLaunchManifest(
     units,
     playerUnits,
     scenarioId,
-  }: {
-    readonly units: BattleUnitManifest;
-    readonly playerUnits: readonly ILaunchPlayerUnit[];
-    readonly scenarioId: string | null;
-  },
+  }: Pick<
+    ICampaignBattleUnitManifestRecord,
+    'units' | 'playerUnits' | 'scenarioId'
+  >,
 ): IRecordedBattleUnitManifest {
   const unlinked = playerUnits.filter((unit) => !units[unit.unitId]);
   if (unlinked.length === 0) return { units, complete: true };

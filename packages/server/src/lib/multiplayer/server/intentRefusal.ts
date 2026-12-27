@@ -132,15 +132,8 @@ export function intentRefusalMessage(
 }
 
 /**
- * Terminal command refusal WITH its audit row, in that order.
- *
- * The row is appended before the Error frame is built or sent, so
- * a reader who can observe the refusal on the wire can already observe
- * the record of it - "append then reject" cannot quietly become
- * "reject then append". Recording is deliberately best-effort (see
- * `CommandRejectionAudit`'s NEVER FATAL law): the command is refused
- * either way, and a failed audit must not upgrade a clean refusal into
- * an internal error.
+ * Records the refusal, then sends it, so a reader who sees it on the wire can
+ * already see the record. A failed record does not stop the refusal.
  */
 export function rejectAuditedIntent(
   ctx: IRefusalContext & {

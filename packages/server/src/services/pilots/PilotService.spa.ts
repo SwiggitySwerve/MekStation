@@ -9,15 +9,12 @@ import {
 import { pilotNotFound } from '@/services/pilots/PilotRepository.types';
 import { SPA_DESIGNATION_SCHEMA } from '@/types/pilot';
 
-import type {
-  IPilotOperationResult,
-  IPilotRepository,
-} from './PilotRepository';
+import type { IPilotOperationResult, PilotRepository } from './PilotRepository';
 
 import { PilotErrorCode as PilotError } from './PilotRepository';
 
 export function purchasePilotSPA(
-  repo: IPilotRepository,
+  repo: PilotRepository,
   pilotId: string,
   spaId: string,
   options?: { designation?: IPilotAbilityDesignation },
@@ -79,7 +76,7 @@ export function purchasePilotSPA(
 }
 
 export function removePilotSPA(
-  repo: IPilotRepository,
+  repo: PilotRepository,
   pilotId: string,
   spaId: string,
 ): IPilotOperationResult {
@@ -113,10 +110,8 @@ function validateDesignation(
 ): string | null {
   if (!spa.requiresDesignation) return null;
   if (!designation) return `Designation required for ${spa.displayName}`;
-  if (spa.designationType) {
-    if (designation.kind !== spa.designationType) {
-      return `Designation type mismatch - expected ${spa.designationType}, got ${designation.kind}`;
-    }
+  if (spa.designationType && designation.kind !== spa.designationType) {
+    return `Designation type mismatch - expected ${spa.designationType}, got ${designation.kind}`;
   }
   const parsed = SPA_DESIGNATION_SCHEMA.safeParse(designation);
   if (!parsed.success) {
@@ -128,7 +123,7 @@ function validateDesignation(
 }
 
 function applySpaXp(
-  repo: IPilotRepository,
+  repo: PilotRepository,
   pilotId: string,
   pilot: IPilot,
   xpCost: number,
@@ -153,7 +148,7 @@ function applySpaXp(
 }
 
 function rollbackSpaXp(
-  repo: IPilotRepository,
+  repo: PilotRepository,
   pilotId: string,
   xpCost: number,
 ): void {

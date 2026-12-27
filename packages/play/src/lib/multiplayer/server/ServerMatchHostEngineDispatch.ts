@@ -30,56 +30,24 @@ type EngineIntentHandlers = {
 
 const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   Move: (session, intent) => {
-    const movementType = parseMovementType(intent.movementType);
-    const facing = intent.facing as Facing;
-    const hullDownEntryAttempt = parseHullDownEntryAttempt(
-      intent.hullDownEntryAttempt,
+    session.applyMovement(
+      intent.unitId,
+      intent.to,
+      intent.facing as Facing,
+      parseMovementType(intent.movementType),
+      intent.path,
+      undefined,
+      // A hull-down entry attempt carries no other order option.
+      intent.hullDownEntryAttempt
+        ? { hullDownEntryAttempt: true }
+        : {
+            backward: intent.backward,
+            backwardHexes: intent.backwardHexes,
+            shakeOffSwarm: intent.shakeOffSwarm,
+            cargo: intent.cargo,
+            stayProne: intent.stayProne,
+          },
     );
-    if (hullDownEntryAttempt) {
-      session.applyMovement(
-        intent.unitId,
-        { q: intent.to.q, r: intent.to.r },
-        facing,
-        movementType,
-        intent.path,
-        undefined,
-        { hullDownEntryAttempt: true },
-      );
-      return;
-    }
-    if (
-      intent.backward ||
-      intent.backwardHexes ||
-      intent.shakeOffSwarm ||
-      intent.cargo ||
-      intent.stayProne
-    ) {
-      session.applyMovement(
-        intent.unitId,
-        intent.to,
-        facing,
-        movementType,
-        intent.path,
-        undefined,
-        {
-          backward: intent.backward,
-          backwardHexes: intent.backwardHexes,
-          shakeOffSwarm: intent.shakeOffSwarm,
-          cargo: intent.cargo,
-          stayProne: intent.stayProne,
-        },
-      );
-    } else if (intent.path) {
-      session.applyMovement(
-        intent.unitId,
-        intent.to,
-        facing,
-        movementType,
-        intent.path,
-      );
-    } else {
-      session.applyMovement(intent.unitId, intent.to, facing, movementType);
-    }
   },
   Stand: (session, intent) => {
     session.attemptStandUp(intent.unitId);
@@ -290,14 +258,6 @@ export function parseMovementType(kind: string): MovementType {
     throw new Error(`Unknown movement type: ${kind}`);
   }
   return movementType;
-}
-
-function parseHullDownEntryAttempt(value: unknown): boolean {
-  if (value === undefined) return false;
-  if (typeof value !== 'boolean') {
-    throw new Error('Invalid hullDownEntryAttempt flag');
-  }
-  return value;
 }
 
 export function drainNewEvents(

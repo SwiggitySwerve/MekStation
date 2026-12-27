@@ -9,7 +9,10 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { factionCodesOf, isClanFaction } from '@/lib/starmap/factionNames';
 import { starMap } from '@/lib/starmap/starMap';
-import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
+import {
+  AtBContractType,
+  CONTRACT_TYPE_DEFINITIONS,
+} from '@/types/campaign/contracts/contractTypes';
 
 import {
   HOUSE_EMPLOYERS,
@@ -54,16 +57,11 @@ export interface IContractSides extends IContractWork {
  * 48-119); the company attacks on every other type.
  */
 function isDefensive({ type, typeName }: IContractWork): boolean {
-  switch (type) {
-    case AtBContractType.GARRISON_DUTY:
-    case AtBContractType.CADRE_DUTY:
-    case AtBContractType.SECURITY_DUTY:
-    case AtBContractType.RIOT_DUTY:
-    case AtBContractType.RETAINER:
-      return true;
-    default:
-      return typeName === 'Garrison Duty';
-  }
+  return (
+    (type !== undefined &&
+      CONTRACT_TYPE_DEFINITIONS[type]?.group === 'garrison') ||
+    typeName === 'Garrison Duty'
+  );
 }
 
 /** Light years squared: `Math.hypot` is too slow for every pair of systems. */
@@ -233,7 +231,6 @@ function candidates(
   if (profile === 'deep') preferred = near(held, attackers, reach * 2);
   else if (profile === 'rear') preferred = behind;
   else if (profile === 'interior') preferred = held;
-  else if (profile === 'invasion') preferred = border;
   else if (profile === 'occupied') {
     const before = new Date(date);
     before.setUTCFullYear(before.getUTCFullYear() - CONQUEST_YEARS);

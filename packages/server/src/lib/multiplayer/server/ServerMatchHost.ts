@@ -84,10 +84,6 @@ import {
 import { publishDurableCombatOutcome } from '@/lib/multiplayer/server/publishDurableCombatOutcome';
 import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
 import {
-  bindCampaignGmHostProbe,
-  type ICampaignGmHostProbe,
-} from '@/lib/multiplayer/server/reconnection/campaignGmHostProbe';
-import {
   migrateHostIfNeeded,
   returnToFirstHost,
   type IHostMigrationResult,
@@ -294,14 +290,6 @@ export class ServerMatchHost {
   private readonly pendingPeers = new PendingPeerTracker();
 
   /**
-   * Durable GM-host probe (LAW 62). Bound at construction from the
-   * store's optional participant port so this class never value-imports
-   * SQLite. Absent a ready GM row the probe is a silent no, which is
-   * why ordinary tactical matches still migrate.
-   */
-  private readonly campaignGmHost: ICampaignGmHostProbe;
-
-  /**
    * While at least one human seat is `pending`, the host pauses
    * engine-mutating intents (`Move`, `Attack`, `AdvancePhase`,
    * `Concede`). Lobby intents, including the decisions about who is away,
@@ -390,7 +378,6 @@ export class ServerMatchHost {
     } = {},
   ) {
     this.session = session;
-    this.campaignGmHost = bindCampaignGmHostProbe(store);
     this.deliveryCursors = new ViewerDeliveryCursors(
       bindViewerDeliveryPersist(matchId, store),
     );
@@ -860,9 +847,7 @@ export class ServerMatchHost {
       replaceSession: (session) => {
         this.session = session;
       },
-      setServedBranchId: (branchId) => {
-        this.adoptServedBranch(branchId);
-      },
+      setServedBranchId: this.adoptServedBranch,
       resetIntentWindow: (events) => {
         this.acceptedIntents = AcceptedIntentTracker.fromEventLog(events);
       },
@@ -879,9 +864,7 @@ export class ServerMatchHost {
         this.fogFrames.reset();
       },
       markViewersForResync: this.markViewersForResync,
-      setRewindReplayCeiling: (sequence) => {
-        this.boundReplayToEffectiveHead(sequence);
-      },
+      setRewindReplayCeiling: this.boundReplayToEffectiveHead,
       replayToAttachedViewers: () =>
         this.replayRebuiltStreamToAttachedViewers(joining),
     };
@@ -1403,12 +1386,10 @@ export class ServerMatchHost {
    * authorized against the already-migrated host.
    */
   private async handleSocketDropped(playerId: string): Promise<void> {
-    if (this.closed || this.lifecycle.snapshotConnectedSince().has(playerId))
-      return;
+    if (this.closed || this.lifecycle.hasPlayer(playerId)) return;
     const meta = await this.store.getMatchMeta(this.matchId);
     // Socket admission can run while the queued drop is reading metadata.
-    if (this.closed || this.lifecycle.snapshotConnectedSince().has(playerId))
-      return;
+    if (this.closed || this.lifecycle.hasPlayer(playerId)) return;
     // Automatic cleanup releases a viewer's seat. The co-op GM's own spectator
     // seat is its membership while the match is live and stays (see
     // `isAutoReleasableSpectatorSeat`); a completed match releases it too.
@@ -1419,7 +1400,7 @@ export class ServerMatchHost {
         this.store,
         this.matchId,
         (current) =>
-          this.lifecycle.snapshotConnectedSince().has(playerId) ||
+          this.lifecycle.hasPlayer(playerId) ||
           !holdsAutoReleasableSpectatorSeat(current, playerId)
             ? null
             : { seats: removeSpectatorSeat(current.seats ?? [], playerId) },
@@ -1484,7 +1465,6 @@ export class ServerMatchHost {
         store: this.store,
         connectedSince: () => this.lifecycle.snapshotConnectedSince(),
         broadcast: (message) => this.broadcast(message),
-        campaignGmHost: this.campaignGmHost,
       },
       playerId,
     );
@@ -2077,8 +2057,7 @@ export class ServerMatchHost {
         !this.closed &&
         !this.isPausedForReconnect(),
       bindCampaign: (sessionId) => this.bindCampaignPause(sessionId),
-      connected: (playerId) =>
-        this.lifecycle.snapshotConnectedSince().has(playerId),
+      connected: (playerId) => this.lifecycle.hasPlayer(playerId),
       crewConnected: () => this.unitControl.crewConnected(),
       onlyComputersFight: () => this.unitControl.onlyComputersFight(),
       playOn: this.playOn,
@@ -2498,8 +2477,7 @@ export class ServerMatchHost {
                 this.lastBroadcastSeq = sequence;
                 this.extendRewindReplay(sequence);
               },
-              publishDurableCombatOutcome: () =>
-                this.publishDurableCombatOutcome(),
+              publishDurableCombatOutcome: this.publishDurableCombatOutcome,
               recordRecovery: (recovery) => {
                 if (recovery?.kind === 'mirror-pending')
                   this.pendingJournalCommandId = recovery.commandId;
@@ -2510,10 +2488,7 @@ export class ServerMatchHost {
     };
   }
 
-  /**
-   * Snapshot any events the engine appended since our last broadcast
-   * cursor and advance the cursor. Pure read against the live session.
-   */
+  /** New events since the broadcast cursor; moves the cursor, not the events. */
   private drainNewEvents(): readonly IGameEvent[] {
     const drained = drainNewEvents(
       this.session.getSession().events,
@@ -2740,13 +2715,7 @@ export class ServerMatchHost {
     });
   };
 
-  /**
-   * Send to a single socket, swallowing send errors. Used for join +
-   * replay paths where we don't want a single bad socket to throw out
-   * of the upgrade handler.
-   */
-  private safeSend = (socket: IMatchSocket, message: IServerMessage): void =>
-    void this.broadcaster.safeSend(socket, message);
+  private readonly safeSend = this.broadcaster.safeSend;
 
   /** Remember a player's name for the seat they take. */
   registerPlayerRef = ({ playerId, displayName }: IPlayerRef): void =>

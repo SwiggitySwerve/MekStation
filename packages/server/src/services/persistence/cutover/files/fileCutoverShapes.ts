@@ -50,8 +50,6 @@ function kindMatchesPath(kind: FileRecordKind, filePath: string): boolean {
         base.endsWith(BUNDLE_FILE_EXTENSION) &&
         base.length > BUNDLE_FILE_EXTENSION.length
       );
-    default:
-      return false;
   }
 }
 

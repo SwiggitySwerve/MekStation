@@ -1,6 +1,6 @@
 import type { IPhysicalAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
 import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
-import type { ICommitPhysicalAttackArgs } from '@/stores/useGameplayStore.combatFlows';
+import type { ICommitPhysicalAttackArgs } from '@/stores/useGameplayStore.physicalAttackPlan';
 import type {
   IPhysicalAttackInput,
   IPhysicalAttackOption,
@@ -271,6 +271,7 @@ export function buildPhysicalAttackForecastInput({
     attackerWeapons,
   );
   const envArgs = { selected, targetState, physicalGrid, targetUnit };
+  const terrain = buildOptionalTerrainContext(envArgs);
   return {
     attackerTonnage,
     targetTonnage,
@@ -310,7 +311,7 @@ export function buildPhysicalAttackForecastInput({
     attackerIsAirborneVTOLOrWiGE: isAirborneVTOLOrWiGEForPhysicalAttack(
       selected.state,
       selected.unit.movementMode,
-      buildOptionalTerrainContext(envArgs)?.attackerTerrainFeatures,
+      terrain?.attackerTerrainFeatures,
     ),
     optionalRules: session?.config.optionalRules,
     attackerDestroyedLocations: lostLocations(selected.state),
@@ -331,14 +332,10 @@ export function buildPhysicalAttackForecastInput({
     attackerJumpedThisTurn:
       selected.state.movementThisTurn === MovementType.Jump,
     elevationContext: buildOptionalElevationContext(envArgs),
-    terrainContext: buildOptionalTerrainContext(envArgs),
+    terrainContext: terrain,
     attackerJumpMP,
     ...(targetState &&
-      physicalFlightFacts(
-        selected.state,
-        targetState,
-        buildOptionalTerrainContext(envArgs),
-      )),
+      physicalFlightFacts(selected.state, targetState, terrain)),
   };
 }
 

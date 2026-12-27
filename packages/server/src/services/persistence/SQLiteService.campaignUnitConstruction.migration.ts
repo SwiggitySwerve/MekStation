@@ -1,3 +1,5 @@
+import { MAX_SAFE_INTEGER, nonempty } from './migrationChecks';
+
 /**
  * Immutable construction assigned to a campaign roster unit.
  *
@@ -16,9 +18,6 @@
  * with INSERT OR REPLACE, which deletes the old row and would cascade a
  * delete through any foreign key.
  */
-
-const MAX_SAFE_INTEGER = 9007199254740991;
-const nonempty = (column: string): string => `length(trim(${column})) > 0`;
 
 export const CAMPAIGN_UNIT_CONSTRUCTION_MIGRATION = {
   version: 36,

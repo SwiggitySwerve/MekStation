@@ -1,25 +1,10 @@
 /**
- * Atomic match command batches.
- *
- * The match store appends events one at a time, so a command producing
- * several events has no all-or-nothing boundary. A failure partway
- * through leaves a command half committed, and no reader afterwards can
- * distinguish that from a command that legitimately produced fewer
- * events. This is the contract that gives a command a boundary.
- *
- * Three properties, each of which stops meaning anything if dropped:
- *
- * - **Atomic.** Every event of the command commits, or none does.
- * - **Contiguous.** Revisions have no gaps, so a missing revision is a
- *   detectable fault rather than something readers must tolerate. A
- *   reader cannot tell a skipped revision from one it failed to receive.
- * - **Identified.** A command carries a stable identity, so a retry
- *   after an ambiguous failure is RECOGNISED rather than applied twice.
- *
- * The identity cuts both ways, which is why `integrity-conflict` is a
- * distinct answer from `duplicate-command`: the same id carrying
- * different work is not a retry, and treating it as one would let one
- * player's command be silently attributed to another's.
+ * Atomic match command batches. A command's events are stored all together or
+ * not at all, at revisions with no gaps (a reader cannot tell a skipped
+ * revision from one it failed to receive), under a stable command id, so a
+ * retry is recognised rather than applied twice. The same id with other work
+ * is `integrity-conflict`, not `duplicate-command`: taking it for a retry
+ * would silently attribute one player's command to another's.
  */
 
 import { createHash } from 'node:crypto';

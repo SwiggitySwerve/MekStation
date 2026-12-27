@@ -47,10 +47,6 @@ import { ShockSigns } from './ShockSigns';
 import { smallUnitKind, SmallUnitStatus } from './SmallUnitStatus';
 import { WeaponRow } from './WeaponRow';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface RecordSheetDisplayProps {
   /** Unit name */
   unitName: string;
@@ -103,12 +99,8 @@ export interface RecordSheetDisplayProps {
   unitId?: string;
   /**
    * Per `add-damage-feedback-ui` task 1.1 + 1.3: the full game event
-   * stream. The record sheet projects it down to `DamageApplied` /
-   * `CriticalHit` / `PilotHit` events for this `unitId` and feeds
-   * them to the appropriate child components (pilot wound track,
-   * armor and structure numbers). The subscription is a pure
-   * `useMemo` over props, so it automatically tears down when the
-   * selected unit changes (task 1.3).
+   * stream. The record sheet counts this `unitId`'s `PilotHit` events and
+   * its `DamageApplied` events per location; without it both count zero.
    */
   events?: readonly IGameEvent[];
   /** A squad's full armor per trooper, when the unit records it. */
@@ -148,10 +140,6 @@ function projectUnitEvents(
   return { pilotHitCount, damageHitsByLocation };
 }
 
-// =============================================================================
-// Component
-// =============================================================================
-
 /**
  * Record sheet display showing full unit status.
  */
@@ -176,11 +164,6 @@ export function RecordSheetDisplay({
   statusLines = [],
   className = '',
 }: RecordSheetDisplayProps): React.ReactElement {
-  // Per task 1.1 + 5.1: project the event stream down to the pieces
-  // this unit's action panel cares about. `useMemo` subscription
-  // automatically tears down (recomputes) when `unitId` changes per
-  // task 1.3 — no manual unsubscribe needed because derivation is
-  // pure.
   const unitEvents = useMemo(
     () => projectUnitEvents(unitId, events),
     [unitId, events],

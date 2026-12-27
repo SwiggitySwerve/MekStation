@@ -38,7 +38,6 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
-import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
@@ -48,6 +47,7 @@ import {
 } from '@/types/campaign/contracts/contractTypes';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
+import { addCampaignDays } from '../campaignCalendar';
 import { refusedBattles } from '../contracts/contractBattles';
 import { employersOn } from '../contracts/contractMarketConstants';
 import { randomTarget } from '../contracts/contractSelection';
@@ -72,8 +72,7 @@ function scenariosFor(
   campaign: ICampaign,
   contract: IContract,
 ): readonly IMoraleScenario[] {
-  const applied = (campaign.recentlyAppliedOutcomes ??
-    []) as readonly IAppliedCombatOutcome[];
+  const applied = campaign.recentlyAppliedOutcomes ?? [];
   const scenarios: IMoraleScenario[] = [];
   for (const outcome of applied) {
     if (outcome.contractId !== contract.id || !outcome.appliedOn) continue;
@@ -107,9 +106,6 @@ function scenariosFor(
   return scenarios;
 }
 
-const addDays = (date: Date, days: number): Date =>
-  new Date(date.getTime() + days * 86_400_000);
-
 /** `MHQMorale.java:687-689`. */
 const inGarrison = (contract: IContract): boolean =>
   contract.atbContractType !== undefined &&
@@ -125,13 +121,14 @@ function rout(
   d6: () => number,
 ): Partial<IContract> {
   if (!contract.lifecycle) return {};
-  if (!inGarrison(contract)) return { endDate: addDays(date, 1).toISOString() };
+  if (!inGarrison(contract))
+    return { endDate: addCampaignDays(date, 1).toISOString() };
   const back = new Date(date);
   back.setUTCMonth(back.getUTCMonth() + Math.max(1, d6() - 3));
   return {
     lifecycle: {
       ...contract.lifecycle,
-      routedUntil: addDays(back, -1).toISOString(),
+      routedUntil: addCampaignDays(back, -1).toISOString(),
     },
   };
 }

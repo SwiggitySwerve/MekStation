@@ -74,11 +74,6 @@ export interface ICampaignCommandReceipt {
   readonly events: readonly ICampaignEvent[];
 }
 
-/**
- * Minimal structural result of the batch commit — the host
- * switches on `kind` only; richer implementations (the journal store's
- * receipt-carrying result) remain structurally assignable.
- */
 export type CampaignCommandBatchResult =
   | { readonly kind: 'committed'; readonly receipt: ICampaignCommandReceipt }
   | { readonly kind: 'sequence-conflict' }

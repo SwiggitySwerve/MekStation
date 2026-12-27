@@ -132,7 +132,7 @@ export const EMPTY_SQLITE_EVENT_RELATIONS: IRawSQLiteEventRelations =
     entityRefs: EMPTY_ENTITY_REFS,
   });
 
-function integrity(message: string): never {
+export function integrity(message: string): never {
   throw new Error(`SQLite event journal integrity error: ${message}`);
 }
 

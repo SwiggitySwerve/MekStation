@@ -89,21 +89,10 @@ export interface IDayProcessorResult {
 /**
  * Interface for a day processor plugin.
  *
- * Processors are pure functions that receive the current campaign state
- * and return an updated campaign with events. They must not have side effects.
- *
- * @example
- * ```typescript
- * const healingProcessor: IDayProcessor = {
- *   id: 'healing',
- *   phase: DayPhase.PERSONNEL,
- *   displayName: 'Personnel Healing',
- *   process(campaign, date) {
- *     // Process healing logic
- *     return { events: [...], campaign: updatedCampaign };
- *   }
- * };
- * ```
+ * A processor returns the updated campaign with its events and never mutates
+ * the campaign passed in. Writes to injected stores are managed: the caller
+ * rolls them back when a day fails, and such writers stay out of
+ * `projectDays`.
  */
 export interface IDayProcessor {
   /** Unique identifier for this processor */
@@ -113,14 +102,9 @@ export interface IDayProcessor {
   /** Human-readable name for UI display */
   readonly displayName: string;
   /**
-   * Process one day for the campaign. Must be pure (no side effects).
-   *
-   * A consumer processor that needs the events produced earlier in the
-   * same day (e.g. the scenario-encounter bridge) reads them from
-   * `getDayEventsSoFar(campaign)` — the pipeline stamps the in-order
-   * event accumulator onto a transient campaign field before each
-   * processor runs. Processors that ignore upstream events keep the
-   * plain two-arg signature.
+   * Process one day. Earlier processors' events are read with
+   * `getDayEventsSoFar(campaign)`; injected-store writes of a failed day are
+   * the caller's to roll back.
    */
   process(campaign: ICampaign, date: Date): IDayProcessorResult;
 }
@@ -177,22 +161,9 @@ export function describeDayProcessorFailure(
 }
 
 /**
- * Registry and orchestrator for day processors.
- *
- * Processors register themselves with the registry. When `processDay()` is called,
- * processors are sorted by phase and executed in order. Each processor receives
- * the campaign state from the previous processor (chain pattern).
- *
- * If a processor throws, the day fails: processing stops and the result
- * carries the failure and the campaign the day started from.
- *
- * @example
- * ```typescript
- * const pipeline = getDayPipeline();
- * pipeline.register(healingProcessor);
- * pipeline.register(contractProcessor);
- * const result = pipeline.processDay(campaign);
- * ```
+ * Registry and orchestrator for day processors. The built-ins are registered
+ * explicitly by `processors/processorRegistration.ts`; others can be added
+ * with `register`.
  */
 export class DayPipelineRegistry {
   private processors: IDayProcessor[] = [];

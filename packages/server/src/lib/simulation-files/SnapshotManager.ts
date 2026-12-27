@@ -157,9 +157,7 @@ export class SnapshotManager {
     result: ISimulationRunResult,
     config: ISimulationConfig,
   ): string {
-    if (!fs.existsSync(this.snapshotDir)) {
-      fs.mkdirSync(this.snapshotDir, { recursive: true });
-    }
+    fs.mkdirSync(this.snapshotDir, { recursive: true });
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const filename = `${result.seed}_${timestamp}.json`;

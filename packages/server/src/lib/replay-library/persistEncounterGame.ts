@@ -7,17 +7,6 @@
  * `simulation-reports/encounter/<gameId>.jsonl` and append an
  * `IEncounterReplayManifestEntry` to the central replay-index.json.
  *
- * Mirrors `packages/server/src/lib/replay-library/persistQuickGame.ts` line-for-line
- * where applicable. Do NOT extract a shared
- * helper — the source-specific fields differ (encounter metadata vs
- * `aiVariant`) and the post-stamp uses a different `ReplaySource`
- * discriminator. Two parallel modules > one over-abstracted shared one.
- *
- * Env-aware IO: only the replay-library API route and Node tests import
- * this module. Both go through the same `node:fs/promises` +
- * `appendManifestEntry` pipeline the swarm runner uses. In tests
- * that pass no `cwd`, nothing is written.
- *
  * Post-stamping `replaySource: ReplaySource.Encounter` happens at the
  * boundary here (mirrors the persistQuickGame pattern from PR 5 of
  * add-replay-library): events on the wire carry the discriminator
@@ -51,19 +40,16 @@ import {
   replayTurnCount,
 } from '@/lib/replay-library/eventMetadata';
 import { ReplaySource, type IGameEvent } from '@/types/gameplay';
-import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 
-import { replayLibraryRoot, shouldPersistToDisk } from './libraryRoot';
+import { shouldPersistToDisk } from './libraryRoot';
+import {
+  persistReplay,
+  readOpening,
+  stampReplaySource,
+  winnerOf,
+} from './persistReplay';
 
-/**
- * Inputs required to persist a completed encounter game.
- *
- * The five encounter-specific fields (`encounterId`, `encounterName`,
- * `templateType`, `playerForceSummary`, `opponentSummary`) are
- * snapshot-at-launch values — see proposal §"Why summary strings, not
- * force IDs" for the immutability rationale (renaming or deleting a
- * force after the fact does not mutate the historical row).
- */
+/** The names and summaries are taken at launch and never follow later renames. */
 export interface IPersistEncounterGameInput {
   readonly gameId: string;
   readonly events: readonly IGameEvent[];
@@ -75,38 +61,13 @@ export interface IPersistEncounterGameInput {
   readonly opponentSummary: string;
   /** When the battle ended; the time of writing when omitted. */
   readonly createdAt?: string;
-  /**
-   * Optional override for the working directory. Tests inject a
-   * tmpdir; production callers omit and we fall back to
-   * `replayLibraryRoot()`.
-   */
   readonly cwd?: string;
 }
 
-/**
- * Result returned to the caller. `persisted` is `false` in a
- * test that names no `cwd`.
- */
 export interface IPersistEncounterGameResult {
   readonly persisted: boolean;
   readonly path: string | null;
   readonly manifestEntry: IEncounterReplayManifestEntry | null;
-}
-
-/**
- * Stamp `replaySource: ReplaySource.Encounter` on every event that does
- * not already have one. Preserves any explicit value so a future
- * emitter can override (mirrors the post-stamp pattern from
- * `persistQuickGame`).
- */
-export function stampEncounterReplaySource(
-  events: readonly IGameEvent[],
-): readonly IGameEvent[] {
-  return events.map((event) =>
-    event.replaySource !== undefined
-      ? event
-      : { ...event, replaySource: ReplaySource.Encounter },
-  );
 }
 
 /**
@@ -130,22 +91,9 @@ export function buildEncounterManifestEntry(
     opponentSummary,
   } = input;
 
-  // Winner: collapse 'draw' (and missing) to null per the manifest entry
-  // contract. Encounter games can end in a draw if the turn limit is
-  // reached without destruction, same as quick games.
-  const manifestWinner =
-    ALL_GAME_SIDES.find((side) => `${side}` === winner) ?? null;
-
   const turns = replayTurnCount(events);
-
-  const created = events.find((event) => event.type === 'game_created');
   // Preserve the persistence boundary: malformed events must fail before IO.
-  if (
-    created &&
-    (created.payload === null || typeof created.payload !== 'object')
-  ) {
-    throw new Error('GameCreated payload must be an object');
-  }
+  const created = readOpening(events);
   const bvTotal = replayBvTotal(created) ?? null;
   const campaign = replayCampaignLink(created);
 
@@ -155,7 +103,7 @@ export function buildEncounterManifestEntry(
     path: `encounter/${gameId}.jsonl`,
     createdAt: input.createdAt ?? new Date().toISOString(),
     turns,
-    winner: manifestWinner,
+    winner: winnerOf(winner),
     bvTotal,
     encounterId,
     encounterName,
@@ -190,34 +138,12 @@ export async function persistEncounterGame(
   // manifest never references.
   const manifestEntry = buildEncounterManifestEntry(input);
 
-  // Lazy-import the Node-only modules so the browser bundle never
-  // pulls them in. `await import` returns the module namespace; the
-  // bundler tree-shakes the dynamic-import branch when statically
-  // confident the runtime is browser.
-  const path = await import('node:path');
-  // Deep import (not the barrel) so the static-trace path in the
-  // browser bundler never sees `node:fs/promises`. The dynamic
-  // `await import` is sufficient on its own only when the bundler
-  // skips the barrel; since Turbopack walks value re-exports through
-  // the barrel statically, we go directly to the source.
-  const { appendManifestEntry } =
-    await import('@/lib/replay-library/index-writer');
-  const { writeEventLog } =
-    await import('@/lib/simulation-files/eventLogPersistence');
-
-  const stampedEvents = stampEncounterReplaySource(input.events);
-  const partitionDir = path.resolve(
-    replayLibraryRoot(input.cwd),
-    'simulation-reports',
+  const filePath = await persistReplay(
+    manifestEntry,
+    stampReplaySource(input.events, ReplaySource.Encounter),
     'encounter',
+    input,
   );
-  const filePath = await writeEventLog(
-    input.gameId,
-    stampedEvents,
-    partitionDir,
-  );
-
-  await appendManifestEntry(manifestEntry, { cwd: input.cwd });
 
   return { persisted: true, path: filePath, manifestEntry };
 }

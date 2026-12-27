@@ -1,29 +1,13 @@
 /**
  * getCampaignEventStore - environment-aware `ICampaignEventStore` selection.
  *
- * The server-resident campaign host used to pick its event store inline:
- * durable when SQLite happened to be open, in-memory otherwise, silently.
- * A silent downgrade is the failure the `Server Journal Is Campaign
- * Authority` requirement exists to prevent - the in-memory log is a
- * projection, and a process that quietly ran a campaign on one would look
- * healthy right up until the restart that lost the campaign.
- *
- * So the choice is stated here, in the same shape as
- * `getDefaultMatchStore`, and it has three arms rather than two:
- *
  *   - SQLite open                     -> the durable journal store.
- *   - durability promised, no SQLite  -> THROW. The design's migration
- *     plan refuses in-memory substitutes as durability evidence, and a
- *     production process that cannot journal must fail where the
- *     operator can see it, not where the players can.
- *   - dev / test                      -> the ephemeral adapter, kept and
- *     announced. Unit tests and browser hosts have no database and must
- *     keep working; what they must not do is look durable.
+ *   - durability promised, no SQLite  -> THROW: production refuses an
+ *     in-memory substitute for the campaign log.
+ *   - dev / test                      -> the ephemeral adapter, announced.
  *
- * Rollback (design Migration Plan): `CAMPAIGN_EVENT_STORE=memory` forces
- * the ephemeral adapter everywhere, production included - an operator who
- * names the downgrade has accepted it, which is exactly the distinction
- * the production refusal is drawn on.
+ * `CAMPAIGN_EVENT_STORE=memory` forces the ephemeral adapter everywhere,
+ * production included: an operator who names the downgrade accepts it.
  */
 
 import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
@@ -44,11 +28,6 @@ export interface ICampaignEventStoreSelection {
   readonly store: ICampaignEventStore;
 }
 
-/**
- * Raised when a process that promised durable campaign authority cannot
- * open the journal. Typed so a caller can report the durability loss as
- * itself rather than as a generic boot failure.
- */
 export class CampaignDurableStoreUnavailableError extends Error {
   constructor(reason: string) {
     super(
@@ -59,9 +38,8 @@ export class CampaignDurableStoreUnavailableError extends Error {
 }
 
 /**
- * The process journal, constructed lazily. A campaign host is created on
- * a request path, so opening the database eagerly at module load would
- * make an unrelated import fail wherever SQLite is not initialised.
+ * Constructed lazily: opening the database at module load would make an
+ * unrelated import fail wherever SQLite is not initialised.
  */
 function campaignJournal(): SQLiteEventJournal<ICampaignJournalEnvelope> {
   return new SQLiteEventJournal<ICampaignJournalEnvelope>(
@@ -71,10 +49,8 @@ function campaignJournal(): SQLiteEventJournal<ICampaignJournalEnvelope> {
 }
 
 /**
- * Whether this process has already been told it is running without a
- * durable campaign log. The fact is about the PROCESS, not about any one
- * campaign, so repeating it per host would bury the startup log without
- * adding information.
+ * Set once the in-memory warning is logged. It is a fact about the process,
+ * not one campaign, so it is not repeated per host.
  */
 let announcedEphemeral = false;
 
@@ -95,11 +71,8 @@ function ephemeralSelection(): ICampaignEventStoreSelection {
 }
 
 /**
- * Pick the campaign event store for this process.
- *
- * Resolution order mirrors `shouldUseDurableStore`: the explicit
- * `CAMPAIGN_EVENT_STORE` override first (`durable` | `memory`), then the
- * live database, then the environment.
+ * Pick the store: the `CAMPAIGN_EVENT_STORE` override (`durable` | `memory`)
+ * first, then the live database, then the environment.
  */
 export function selectCampaignEventStore(): ICampaignEventStoreSelection {
   const override = process.env.CAMPAIGN_EVENT_STORE?.toLowerCase();

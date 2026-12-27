@@ -44,8 +44,6 @@ export interface TacticalUnitInspectorProps {
   readonly inspectedUnitId: string | null;
   /** Current game session. */
   readonly session: IGameSession;
-  /** Local viewer's player id. */
-  readonly viewerPlayerId: PlayerId;
   /** The game side the viewer controls; null for a watcher. */
   readonly viewerSide: GameSide | null;
   /**
@@ -70,7 +68,6 @@ export interface TacticalUnitInspectorProps {
 export function TacticalUnitInspector({
   inspectedUnitId,
   session,
-  viewerPlayerId,
   viewerSide,
   opponentVisibilityScopes,
   supplemental,
@@ -80,7 +77,6 @@ export function TacticalUnitInspector({
   const projection = useUnitInspectorProjection({
     unitId: inspectedUnitId,
     session,
-    viewerPlayerId,
     viewerSide,
     opponentVisibilityScopes,
     supplemental,

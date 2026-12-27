@@ -1,76 +1,22 @@
+import {
+  digest,
+  nonempty,
+  safeNonnegative,
+  safePositive,
+} from './migrationChecks';
+
 /**
- * Authoritative history branch storage.
- *
- * Three additive tables. They record LINEAGE, never events: per D1 branch
- * metadata is separate from domain events. Migration 26 lifted the journal's
- * `branch_id = 'root'` pin, so a stream may hold several
- * `event_journal_stream_heads` rows; these tables still do not write those
- * rows and are not a second authority on whether the stream's events exist.
- *
- * - `event_history_branches` - one immutable row per branch: stream,
- *   opaque branch id, parent, base revision/event/digest, creator, reason,
- *   typed status.
- * - `event_history_effective_heads` - one row per stream naming the branch
- *   that is currently effective and the effective generation it carries.
- * - `event_history_supersessions` - one immutable row per superseded
- *   branch, binding the prior generation to its replacement.
- *
- * The constraints below are the ones the spec asks for as CONSTRAINTS
- * rather than as convention:
- *
- * - **Same-stream acyclic ancestry.** `ancestor_depth` is 0 at the root
- *   and a trigger requires every child's parent to already exist IN THE
- *   SAME STREAM at exactly `ancestor_depth - 1`. Depth therefore strictly
- *   increases along parentage, and because lineage columns are immutable
- *   (second trigger) no later UPDATE can bend an edge back on itself. A
- *   cycle would need either a parent at equal-or-greater depth or a
- *   re-pointed edge, and neither can be written.
- * - **Root genesis semantics.** Depth 0, a null parent, a null base event
- *   and base revision 0 are one fact expressed four ways; the CHECKs
- *   require them to agree, so a child cannot masquerade as a root (or the
- *   reverse) to escape the depth guard.
- * - **Exactly one effective branch.** A PARTIAL unique index over
- *   `(stream_type, stream_id) WHERE status = 'effective'`. This is the
- *   load-bearing guard: the effective-heads primary key only says which
- *   branch is installed, and without the partial index two rows could
- *   both claim to be effective while the head named one of them.
- * - **Monotonic status.** A rank ladder (building < waiting-effects <
- *   blocked < effective < superseded) that an UPDATE may only climb. The
- *   precise legal-transition table is a typed refusal in
- *   `EventHistoryBranchContract`; this trigger is the coarse net that
- *   holds even for a writer that bypasses the store.
- *
- * ADDITIVE ONLY: no foreign key into `event_journal_*` or into matches.
- * These rows describe lineage over a stream and never become a second
- * authority on whether the stream's events exist.
+ * Which branch of a history counts. These tables hold lineage, never events,
+ * which stay in the journal. The effective head names the branch in force. The
+ * status trigger is a coarse guard beside `EventHistoryBranchContract`.
  */
 
-const MAX_SAFE_INTEGER = 9007199254740991;
-
-const nonempty = (column: string): string => `length(trim(${column})) > 0`;
-const safeIntegerRange = (column: string, minimum: number): string =>
-  `typeof(${column}) = 'integer' AND ${column} BETWEEN ${minimum} AND ${MAX_SAFE_INTEGER}`;
-const safeNonnegative = (column: string): string => safeIntegerRange(column, 0);
-const safePositive = (column: string): string => safeIntegerRange(column, 1);
-const digest = (column: string): string =>
-  `length(${column}) = 64 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
-
 /**
- * The algorithm-defined genesis digest a root branch carries: the journal
- * canonicalizer's digest of an empty history, `sha256(canonicalizeJsonV1([]))`.
- * It is the SAME value `genesisJournalAuthorityBaseline` already records
- * for an empty match stream, so a root branch and a genesis baseline agree
- * about what "nothing has happened yet" hashes to.
- *
- * Pinned as a literal rather than imported so `services/persistence` keeps
- * its one-way dependency out of `lib/events`; the branch contract test
- * proves the literal still equals the derivation.
+ * The digest of an empty history. A literal because persistence must not import
+ * `lib/events`; the branch store test proves it equals the derivation.
  */
 export const EVENT_HISTORY_GENESIS_DIGEST_LITERAL =
   '4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945';
-
-/** The generation a stream with no stored generation of its own starts at. */
-const FIRST_EFFECTIVE_GENERATION = 1;
 
 /** Rank ladder used by the monotonic-status trigger. */
 const statusRank = (column: string): string =>
@@ -85,18 +31,10 @@ const statusRank = (column: string): string =>
 const NOW = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
 
 /**
- * Genesis backfill.
- *
- * One genesis/effective branch per stream that ALREADY has journal events,
- * and one effective head carrying that stream's generation. Both statements
- * are guarded by `NOT EXISTS`, so a re-run after a lost migration record
- * (or a cold reopen) inserts nothing and mutates nothing.
- *
- * The generation is READ, never computed: `match_authority_baseline` is the
- * stream's stored generation when it has one, and 1 otherwise. Deriving it
- * from `stream_revision` would silently promote every adopted stream to a
- * generation nobody ever activated, and resetting a stored generation to 1
- * would erase the record of a rewind that already happened.
+ * One root branch for each stream that already has events, with its stored
+ * generation. A rerun inserts nothing. The generation is read from
+ * `match_authority_baseline` (1 without one) and never derived from
+ * `stream_revision`, which would record an activation nobody made.
  */
 export const EVENT_HISTORY_GENESIS_BACKFILL_SQL = `
   INSERT INTO event_history_branches (
@@ -124,7 +62,7 @@ export const EVENT_HISTORY_GENESIS_BACKFILL_SQL = `
             FROM match_authority_baseline AS baseline
             WHERE baseline.stream_type = head.stream_type
               AND baseline.stream_id = head.stream_id),
-           ${FIRST_EFFECTIVE_GENERATION}
+           1
          ),
          ${NOW}
   FROM event_journal_stream_heads AS head

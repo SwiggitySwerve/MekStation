@@ -1,13 +1,12 @@
 /**
  * The durable accept-contract command.
  *
- * Lifted out of `campaignCommandPipeline` because an acceptance is the one
- * intent whose validation input is not known until a SOURCE read has
- * happened: the compact fact it commits is derived from the offer the
- * persisted `SerializedCampaign` body holds, never from the contract object
- * the caller sent. Everything that ordering needs - the market read, the
- * refusal taxonomy, and the prepared-transaction plumbing - lives here, so
- * the shared pipeline keeps describing the shared path.
+ * An acceptance's validation input is not known until a SOURCE read has
+ * happened: the compact fact it commits is derived from the offer the persisted
+ * `SerializedCampaign` body holds, never from the contract object the caller
+ * sent. Everything that ordering needs - the market read, the refusal taxonomy,
+ * and the prepared-transaction plumbing - lives here, so the shared pipeline
+ * keeps describing the shared path.
  */
 
 import type Database from 'better-sqlite3';
@@ -53,12 +52,8 @@ import { bodyWithSignedContract } from './signedContractBody';
 import { asRecord, readStoredSourceRecord } from './storedSourceRecord';
 
 /**
- * Why an accept-contract command could not find its offer in the source.
- *
- * All three are the same fact to a client - the offer is not durable yet -
- * but they are different faults to an operator: a campaign that has never
- * been saved, a saved campaign whose market has not caught up, and a
- * journal with no transaction-scoped source read at all.
+ * Why an accept-contract command could not use an offer: a persistence or
+ * capability fault to an operator, or an offer that is absent or inert.
  */
 export type CampaignOfferDurabilityReason =
   /**
@@ -352,8 +347,8 @@ interface IPreparedAcceptContext {
   readonly fenceRevision: number;
 }
 
-/** What the prepared accept path hands back to the shared acknowledgement. */
-type PreparedAcceptOutcome =
+/** What a prepared source path hands back to the shared acknowledgement. */
+export type PreparedSourceOutcome =
   | { readonly kind: 'refused'; readonly result: CampaignCommandResult }
   | {
       readonly kind: 'appended';
@@ -361,7 +356,9 @@ type PreparedAcceptOutcome =
       readonly expectedDigest: string;
     };
 
-function refuseAccept(result: CampaignCommandResult): PreparedAcceptOutcome {
+export function refusePrepared(
+  result: CampaignCommandResult,
+): PreparedSourceOutcome {
   return { kind: 'refused', result };
 }
 
@@ -386,19 +383,19 @@ export async function appendDurableAcceptContract(
   intent: Extract<ICampaignIntent, { kind: 'AcceptContract' }>,
   priorEvents: readonly ICampaignEvent[],
   priorState: ICampaignAuthoritativeState,
-): Promise<PreparedAcceptOutcome> {
+): Promise<PreparedSourceOutcome> {
   const contractId = intent.payload.contract.contractId;
   const notDurable = (
     reason: CampaignOfferDurabilityReason,
-  ): PreparedAcceptOutcome =>
-    refuseAccept({ kind: 'offer-not-durable', contractId, reason });
+  ): PreparedSourceOutcome =>
+    refusePrepared({ kind: 'offer-not-durable', contractId, reason });
 
   const prepared = preparedJournalOf(journal);
   if (prepared === null) return notDurable('source-read-unavailable');
   // A committed acceptance consumed its offer. Recognize the receipt first
   // so a retry cannot mistake that missing offer for a failed acceptance.
   if ((await journal.getCommandReceipt(request.commandId)) !== null) {
-    return refuseAccept({ kind: 'duplicate', commandId: request.commandId });
+    return refusePrepared({ kind: 'duplicate', commandId: request.commandId });
   }
 
   // The contract starts when the company can be there, which the map tells.
@@ -406,7 +403,7 @@ export async function appendDurableAcceptContract(
 
   return prepared.appendPreparedWithExtension<
     IPreparedAcceptContext,
-    PreparedAcceptOutcome
+    PreparedSourceOutcome
   >(
     (db) => {
       const source = readCampaignSourceMarket(db, request.campaignId);
@@ -468,7 +465,7 @@ export async function appendDurableAcceptContract(
       if (!validation.ok) {
         return {
           kind: 'refused',
-          result: refuseAccept({
+          result: refusePrepared({
             kind: 'rejected',
             reason: validation.reason,
           }),
@@ -477,7 +474,7 @@ export async function appendDurableAcceptContract(
       if (validation.events.length === 0) {
         return {
           kind: 'refused',
-          result: refuseAccept({
+          result: refusePrepared({
             kind: 'rejected',
             reason: 'no-derived-events',
           }),
@@ -529,18 +526,18 @@ export async function appendDurableAcceptContract(
     (db, context, append) => {
       const appended = append();
       if (appended.kind === 'revision-conflict') {
-        return refuseAccept(
+        return refusePrepared(
           lostRaceConflict(appended.expectedRevision, appended.actualRevision),
         );
       }
       if (appended.kind === 'command-identity-conflict') {
-        return refuseAccept({
+        return refusePrepared({
           kind: 'duplicate',
           commandId: appended.commandId,
         });
       }
       if (appended.kind !== 'committed') {
-        return refuseAccept({
+        return refusePrepared({
           kind: 'rejected',
           reason: 'journal-rejected-batch',
         });

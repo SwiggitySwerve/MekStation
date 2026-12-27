@@ -3,8 +3,7 @@
  * `validateConstruction`'s answer; the rest is in refitPipeline.RULES.md.
  */
 
-import type { IRefitOrder, RefitClass } from '@/types/campaign/Refit';
-import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
+import type { IRefitOrder } from '@/types/campaign/Refit';
 
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 
@@ -105,30 +104,26 @@ export function refitPartLimits(
 }
 
 /**
- * Parameters for creating a refit order.
+ * Parameters for creating a refit order: a caller-supplied id (for determinism
+ * and testability), the owned campaign unit, the target configuration, its
+ * class, the C-bills for the parts it fits and whole hours of work
+ * (`refitWork.ts`), and the ISO 8601 creation time.
  */
-export interface ICreateRefitOrderParams {
-  /** Stable order id (caller-supplied for determinism / testability). */
-  readonly id: string;
-  /** The owned campaign unit being refit. */
-  readonly unitId: string;
-  /** The desired target configuration. */
-  readonly targetConfiguration: MechBuildConfig;
-  readonly refitClass: RefitClass;
-  /** C-bills for the parts it fits, and whole hours of work (`refitWork.ts`). */
-  readonly estimatedCost: number;
-  readonly estimatedHours: number;
-  /** Creation timestamp (ISO 8601). */
-  readonly createdAt: string;
-}
+export type ICreateRefitOrderParams = Pick<
+  IRefitOrder,
+  | 'id'
+  | 'unitId'
+  | 'targetConfiguration'
+  | 'refitClass'
+  | 'estimatedCost'
+  | 'estimatedHours'
+  | 'createdAt'
+>;
 
 /**
  * Create a `proposed` refit order. Its class, cost and hours are fixed here and
  * do not change afterwards. The order starts at `proposed`; it
  * must pass `advanceRefitOrder` to begin consuming tech-hours.
- *
- * @param params - the order parameters
- * @returns a freshly created `proposed` refit order
  */
 export function createRefitOrder(params: ICreateRefitOrderParams): IRefitOrder {
   return { ...params, hoursCompleted: 0, status: 'proposed' };
@@ -159,9 +154,6 @@ export interface IRefitAdvanceResult {
  *
  * Advancing an order that is not `proposed` is a no-op — the order is
  * returned unchanged with `advanced: false`.
- *
- * @param order - the order to advance
- * @returns the advance result
  */
 export function advanceRefitOrder(order: IRefitOrder): IRefitAdvanceResult {
   if (order.status !== 'proposed') {
@@ -174,7 +166,6 @@ export function advanceRefitOrder(order: IRefitOrder): IRefitAdvanceResult {
     return {
       order: {
         ...order,
-        status: 'proposed',
         validationErrors: result.errors,
       },
       advanced: false,
@@ -184,7 +175,6 @@ export function advanceRefitOrder(order: IRefitOrder): IRefitAdvanceResult {
 
   // Valid target — advance and clear any stale validation errors.
   const { validationErrors: _cleared, ...rest } = order;
-  void _cleared;
   return {
     order: {
       ...rest,
@@ -214,10 +204,6 @@ export interface IRefitHourResult {
  * `estimatedHours`. When `hoursCompleted` reaches `estimatedHours` the
  * order status flips to `completed`. An order that is not `in-progress`
  * is returned unchanged.
- *
- * @param order - the order to advance
- * @param availableHours - tech-hours available for refit work this day
- * @returns the hour-application result
  */
 export function applyRefitHours(
   order: IRefitOrder,

@@ -1,9 +1,3 @@
-/**
- * Vault Folder Repository
- *
- * Handles persistence of vault folders and folder-item assignments to SQLite.
- */
-
 import type {
   IVaultFolder,
   IStoredVaultFolder,
@@ -23,9 +17,6 @@ import {
   rowToFolderItem,
 } from '@/services/vault/VaultFolderRepository.helpers';
 
-/**
- * Repository for vault folder persistence
- */
 export class VaultFolderRepository {
   private initialized = false;
 
@@ -97,9 +88,6 @@ export class VaultFolderRepository {
     return row ? rowToFolder(row) : null;
   };
 
-  /**
-   * Get all root folders (no parent)
-   */
   readonly getRootFolders = async (): Promise<IVaultFolder[]> => {
     await this.initialize();
     const db = getSQLiteService().getDatabase();
@@ -188,7 +176,6 @@ export class VaultFolderRepository {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
 
-    // Prevent circular reference
     if (newParentId) {
       let parent = await this.getFolderById(newParentId);
       while (parent) {
@@ -210,9 +197,6 @@ export class VaultFolderRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Set folder shared status
-   */
   readonly setFolderShared = async (
     id: string,
     isShared: boolean,
@@ -309,9 +293,6 @@ export class VaultFolderRepository {
     return rows.map((row) => rowToFolderItem(row));
   };
 
-  /**
-   * Get folders containing an item
-   */
   readonly getItemFolders = async (
     itemId: string,
     itemType: ShareableContentType,

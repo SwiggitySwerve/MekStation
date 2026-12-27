@@ -1,11 +1,6 @@
 /**
- * Report types for the offline join of a browser snapshot with the SQLite
- * link inventory and, optionally, the file history report (Phase 5).
- *
- * Every field is an id, a field name, a count, a version, a code or a
- * SHA-256 digest. No record body, payload, save, event, token or credential
- * is copied: a browser record is named by its snapshot location, path and
- * proof, a SQLite row by its `ISqliteRecordRef`, a file by its path.
+ * Report types for the offline join of browser and SQLite records. A report
+ * names records and never copies their content.
  *
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */

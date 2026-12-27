@@ -18,9 +18,11 @@ import type { IMovementIntentState } from '@/types/gameplay';
 
 import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/battle-session/planning/movementIntent';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
   Facing,
   GamePhase,
+  GameSide,
   type IMovementCapability,
   type ITacticalCommandContext,
   type IUnitGameState,
@@ -41,13 +43,13 @@ const capability: IMovementCapability = {
   movementHeatProfile: 'mek',
 };
 
-const proneUnit = {
+const proneUnit = createTacticalMapUnitState({
   id: 'unit-a',
+  side: GameSide.Player,
   position: { q: 3, r: -2 },
   facing: Facing.North,
-  heat: 0,
   prone: true,
-} as unknown as IUnitGameState;
+});
 
 const commandContext: ITacticalCommandContext = {
   activeUnitId: 'unit-a',
@@ -70,8 +72,6 @@ function context(
     capability,
     unit: proneUnit,
     commandContext,
-    startHex: { q: 3, r: -2 },
-    startFacing: Facing.North,
     movementHeatProfile: 'mek',
     ...overrides,
   };

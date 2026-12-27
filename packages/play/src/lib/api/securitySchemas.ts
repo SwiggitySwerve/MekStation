@@ -82,18 +82,20 @@ export const LocalSeatBodySchema = z.discriminatedUnion('action', [
     .strict(),
 ]);
 
+const OptionalDisplayName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(DISPLAY_NAME_MAX_LENGTH)
+  .optional();
+
 const OptionalEntityIdSchema = MultiplayerEntityIdSchema.nullable().optional();
 
 export const TokenIssueBodySchema = z
   .object({
     /** Absent when this device's identity has no password. */
     password: ExistingIdentityPassword.optional(),
-    displayName: z
-      .string()
-      .trim()
-      .min(1)
-      .max(DISPLAY_NAME_MAX_LENGTH)
-      .optional(),
+    displayName: OptionalDisplayName,
     ttlMs: z
       .number()
       .finite()
@@ -245,12 +247,7 @@ const CoopCampaignRegistrationSchema = z
 const CreateMultiplayerMatchObjectSchema = z
   .object({
     config: MatchConfigSchema,
-    displayName: z
-      .string()
-      .trim()
-      .min(1)
-      .max(DISPLAY_NAME_MAX_LENGTH)
-      .optional(),
+    displayName: OptionalDisplayName,
     playerIds: z.array(MultiplayerEntityIdSchema).min(1).max(8).optional(),
     sideAssignments: z.array(SideAssignmentSchema).min(1).max(8).optional(),
     unitBootstrap: z

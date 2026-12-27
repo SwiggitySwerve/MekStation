@@ -59,16 +59,13 @@ export function ransomedPrisoners(
   if (!offer) return 'There is no ransom offer.';
   return {
     ...withoutPrisoners(campaign, offer.prisonerIds),
-    finances: {
-      ...campaign.finances,
-      ...recordTransaction(campaign.finances, {
-        id: `${prisonerRansomPrefix(offer.offeredOn)}${offer.prisonerIds[0]}`,
-        type: TransactionType.Income,
-        amount: new Money(offer.amount),
-        date: campaign.currentDate,
-        description: `Ransom for ${plural(offer.prisonerIds.length, 'prisoner')}`,
-      }),
-    },
+    finances: recordTransaction(campaign.finances, {
+      id: `${prisonerRansomPrefix(offer.offeredOn)}${offer.prisonerIds[0]}`,
+      type: TransactionType.Income,
+      amount: new Money(offer.amount),
+      date: campaign.currentDate,
+      description: `Ransom for ${plural(offer.prisonerIds.length, 'prisoner')}`,
+    }),
   };
 }
 
@@ -107,18 +104,15 @@ export function boughtBackPeople(
     home,
     campaign: {
       ...withoutCaptives(campaign, home),
-      finances: {
-        ...campaign.finances,
-        ...recordTransaction(campaign.finances, {
-          id: captive
-            ? buyBackPaymentId(campaign.currentDate, captive.pilotId)
-            : `${captiveRansomPrefix(campaign.currentDate)}${home[0]}`,
-          type: TransactionType.Expense,
-          amount: new Money(terms.amount),
-          date: campaign.currentDate,
-          description: `Ransom paid for ${home.length} of your people`,
-        }),
-      },
+      finances: recordTransaction(campaign.finances, {
+        id: captive
+          ? buyBackPaymentId(campaign.currentDate, captive.pilotId)
+          : `${captiveRansomPrefix(campaign.currentDate)}${home[0]}`,
+        type: TransactionType.Expense,
+        amount: new Money(terms.amount),
+        date: campaign.currentDate,
+        description: `Ransom paid for ${home.length} of your people`,
+      }),
     },
   };
 }

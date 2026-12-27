@@ -14,12 +14,6 @@
  * mounted opener. Every key except `?` stops at the dialog, so no commit,
  * posture, waypoint or board command behind it can act while it is open.
  *
- * First-time prompt:
- *   - We track
- *     a boolean in localStorage under `mekstation.camera.hotkeyHintSeen`.
- *     Once the user opens the overlay (or dismisses the hint), the
- *     flag is set and the hint never re-renders in any future
- *     session.
  *
  * Touch: on a coarse primary pointer the dialog opens with a Touch group
  * above the keyboard groups, worded for the layout that hosts it (compact
@@ -62,7 +56,6 @@ import {
 const HINT_STORAGE_KEY = 'mekstation.camera.hotkeyHintSeen';
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
 
-/** Records that the camera hint has been seen. */
 function markHintSeen(): void {
   try {
     window.localStorage.setItem(HINT_STORAGE_KEY, '1');
@@ -198,10 +191,6 @@ const HOTKEY_GROUPS: readonly IHotkeyGroup[] = [
   },
 ];
 
-/**
- * Render a single key-cap chip. Small standalone sub-component so
- * the main overlay body reads linearly.
- */
 function KeyCap({ label }: { label: string }): React.ReactElement {
   return (
     <kbd className="border-border-theme bg-surface-base text-text-theme-primary inline-flex min-w-[22px] items-center justify-center rounded border px-1.5 py-0.5 font-mono text-xs shadow-sm">
@@ -211,9 +200,7 @@ function KeyCap({ label }: { label: string }): React.ReactElement {
 }
 
 export interface HotkeyHelpOverlayProps {
-  /** Is the overlay open right now (controlled by the host). */
   readonly open: boolean;
-  /** Callback fired when the overlay wants to close itself. */
   readonly onClose: () => void;
 }
 
@@ -401,11 +388,6 @@ export function HotkeyHelpOverlay({
   );
 }
 
-/**
- * Small badge telling first-time users about the `?` shortcut.
- * Host renders this once; it auto-hides the first time it is shown
- * and never reappears afterwards.
- */
 export function HotkeyHintBadge(): React.ReactElement | null {
   const [visible, setVisible] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -420,22 +402,19 @@ export function HotkeyHintBadge(): React.ReactElement | null {
   const coarse = useCoarsePointer();
   const shown = visible && !coarse;
 
+  const dismiss = useCallback(() => {
+    markHintSeen();
+    setVisible(false);
+  }, []);
+
   // Auto-dismiss after ~8 seconds so the badge is unobtrusive. We
   // also set the storage flag as part of auto-dismiss so a user who
   // ignored the badge still won't see it again next session.
   useEffect(() => {
     if (!shown) return;
-    const t = window.setTimeout(() => {
-      markHintSeen();
-      setVisible(false);
-    }, 8000);
+    const t = window.setTimeout(dismiss, 8000);
     return () => window.clearTimeout(t);
-  }, [shown]);
-
-  const dismiss = useCallback(() => {
-    markHintSeen();
-    setVisible(false);
-  }, []);
+  }, [shown, dismiss]);
 
   if (!shown) return null;
 

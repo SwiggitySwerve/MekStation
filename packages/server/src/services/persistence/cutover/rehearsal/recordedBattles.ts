@@ -28,13 +28,11 @@ interface IRecording {
 }
 
 /** A closed match is not evidence of a completed battle by itself. */
-const expectedHostState = new Map<string, SqliteHistoryState>(
-  Object.entries({
-    lobby: SqliteHistoryState.Lobby,
-    active: SqliteHistoryState.Suspended,
-    completed: SqliteHistoryState.Completed,
-  } satisfies Record<MatchStatus, SqliteHistoryState>),
-);
+const expectedHostState: Partial<Record<string, SqliteHistoryState>> = {
+  lobby: SqliteHistoryState.Lobby,
+  active: SqliteHistoryState.Suspended,
+  completed: SqliteHistoryState.Completed,
+} satisfies Record<MatchStatus, SqliteHistoryState>;
 
 export function checkRecordedBattles(
   links: ISqliteLinkInventory,
@@ -108,7 +106,7 @@ export function checkRecordedBattles(
     if (
       battle.hostedMatch &&
       hosts.has(id) &&
-      expectedHostState.get(battle.hostedStatus ?? '') !== hosts.get(id)
+      expectedHostState[battle.hostedStatus ?? ''] !== hosts.get(id)
     )
       issues.push({ code: 'hosted-status-conflict', id });
     if (hosted?.encounterCompleted === false && !battle.hostedMatch)

@@ -1,27 +1,9 @@
 /**
- * The one lifecycle vocabulary shared by the tactical, campaign, and GM
- * surfaces (umbrella 19.1).
- *
- * Each surface used to name its own postures. That is fine until a
- * player moves between them: the same underlying condition - "the thing
- * you are looking at is not the thing the server has" - was called
- * `catching-up` on one screen and `behind` on another, and a locator
- * written against one surface said nothing about the next. Naming them
- * once, here, is what lets a test, a screen reader, and a player treat
- * the three surfaces as one product.
- *
- * The union is DELIBERATELY total across all three surfaces rather than
- * per-surface. A surface that cannot reach a posture simply never
- * derives it - which is a fact its own derivation proves - instead of
- * the union quietly differing between files.
- */
-
-/**
- * The ten degraded/decided postures the umbrella names, plus the
- * converged one. `live` is not in the letter's list because the letter
- * enumerates the states worth announcing; a surface still needs a name
- * for "nothing is wrong", and leaving it unnamed is how banners end up
- * rendering only on trouble.
+ * The lifecycle vocabulary shared by the tactical, campaign and GM surfaces,
+ * so a test, a screen reader and a player read the same names on each.
+ * The union is deliberately total across the surfaces: one that cannot reach
+ * a posture never derives it. `live` is the converged case, named so that a
+ * banner also has a word for nothing being wrong.
  */
 export type LifecycleState =
   | 'pending'

@@ -59,7 +59,6 @@ export interface ICampaignConversionOptions {
   readonly verifiedEvidence?: (identity: ICampaignArchiveIdentity) => unknown;
   /** Existing credentials only, kept in memory. No new bindings are issued. */
   readonly getAccess?: (campaignId: string) => ISoloCampaignAccess | undefined;
-  readonly afterCampaign?: (row: IConvertedCampaign) => void;
 }
 
 interface IStoredRow {
@@ -243,9 +242,5 @@ export function convertCampaignRules(
     .all() as IStoredRow[];
   const host = readHostInstanceId(db);
   if (!host && rows.length) throw new Error('No durable source host identity');
-  return rows.map((row) => {
-    const report = convertOne(db, row, host!, options);
-    options.afterCampaign?.(report);
-    return report;
-  });
+  return rows.map((row) => convertOne(db, row, host!, options));
 }

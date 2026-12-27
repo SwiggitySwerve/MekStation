@@ -26,11 +26,6 @@ import {
   type E2EFaultKind,
 } from '@/lib/multiplayer/server/DurableMatchStore';
 
-interface IArmResponse {
-  readonly success: true;
-  readonly armed: true;
-}
-
 interface IStatusResponse {
   readonly success: true;
   readonly armed: boolean;
@@ -40,7 +35,7 @@ interface IErrorResponse {
   readonly error: string;
 }
 
-type ResponseBody = IArmResponse | IStatusResponse | IErrorResponse;
+type ResponseBody = IStatusResponse | IErrorResponse;
 
 interface IArmBody {
   readonly kind?: unknown;

@@ -183,7 +183,6 @@ function salvageUnitMultiplier(
 function buildPartCandidates(
   delta: IUnitCombatDelta,
   matchId: string,
-  damageLevel: DamageLevel,
   priceOptions: Partial<ICampaignOptions>,
   design: IDesignTechnology,
   unitTonnage: number | undefined,
@@ -196,8 +195,7 @@ function buildPartCandidates(
       listPrice('component', name) *
         salvagePartMultiplier(priceOptions, name, design),
     );
-    const partLevel =
-      damageLevel === DamageLevel.Destroyed ? DamageLevel.Heavy : damageLevel;
+    const partLevel = DamageLevel.Heavy;
     const recoveryPercentage = computeRecoveryPercentage(partLevel);
     const recoveredValue = Math.round(originalValue * recoveryPercentage);
     candidates.push({
@@ -261,16 +259,18 @@ export function squadWreckIsLost(
   const die = () => Math.floor(random() * 6) + 1;
   return die() + die() < 10;
 }
+interface IAggregationOptions {
+  /** The campaign's options, for its price settings. */
+  readonly priceOptions?: Partial<ICampaignOptions>;
+  readonly campaign?: SalvageDiceCampaign;
+  readonly lookup?: UnitMetadataLookup;
+  readonly newPrices?: SalvageNewPrices;
+  readonly hostileTerritory?: boolean;
+}
+
 export function aggregateSalvageCandidates(
   outcome: ICombatOutcome,
-  options?: {
-    /** The campaign's options, for its price settings. */
-    readonly priceOptions?: Partial<ICampaignOptions>;
-    readonly campaign?: SalvageDiceCampaign;
-    readonly lookup?: UnitMetadataLookup;
-    readonly newPrices?: SalvageNewPrices;
-    readonly hostileTerritory?: boolean;
-  },
+  options?: IAggregationOptions,
 ): ISalvagePool {
   const lookup = options?.lookup ?? DEFAULT_LOOKUP;
   const hostileTerritory = options?.hostileTerritory ?? false;
@@ -324,7 +324,6 @@ export function aggregateSalvageCandidates(
         ...buildPartCandidates(
           delta,
           outcome.matchId,
-          damageLevel,
           priceOptions,
           price ?? meta ?? {},
           meta?.tonnage,
@@ -347,12 +346,7 @@ export function aggregateSalvageCandidates(
 export function computeSalvage(
   outcome: ICombatOutcome,
   contract: IContract | null,
-  options?: {
-    readonly priceOptions?: Partial<ICampaignOptions>;
-    readonly campaign?: SalvageDiceCampaign;
-    readonly lookup?: UnitMetadataLookup;
-    readonly newPrices?: SalvageNewPrices;
-    readonly hostileTerritory?: boolean;
+  options?: IAggregationOptions & {
     /** The employer takes every wreck and pays the share, as on exchange. */
     readonly clanSalvageClause?: boolean;
   },

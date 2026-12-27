@@ -81,7 +81,7 @@ export interface IActionAuditActor {
   readonly role: ActionAuditActorRole;
 }
 
-interface IActionAuditInsertBase {
+interface IActionAuditFields {
   readonly campaignSessionId: string;
   readonly matchId: string | null;
   readonly streamType: string;
@@ -93,7 +93,7 @@ interface IActionAuditInsertBase {
   readonly createdAt: string;
 }
 
-export interface IAcceptedActionAuditInsert extends IActionAuditInsertBase {
+export interface IAcceptedActionAuditInsert extends IActionAuditFields {
   readonly lifecycleState: 'accepted';
   readonly safeReasonCode: null;
   readonly committedFirstRevision: number;
@@ -101,7 +101,7 @@ export interface IAcceptedActionAuditInsert extends IActionAuditInsertBase {
   readonly committedEventCount: number;
 }
 
-export interface IFailedActionAuditInsert extends IActionAuditInsertBase {
+export interface IFailedActionAuditInsert extends IActionAuditFields {
   readonly lifecycleState: 'rejected' | 'vetoed' | 'timed-out';
   readonly safeReasonCode: ActionAuditSafeReasonCode;
   readonly committedFirstRevision: null;
@@ -113,18 +113,9 @@ export type IActionAuditInsert =
   | IAcceptedActionAuditInsert
   | IFailedActionAuditInsert;
 
-export interface IActionAuditRecord {
-  readonly campaignSessionId: string;
-  readonly matchId: string | null;
-  readonly streamType: string;
-  readonly streamId: string;
-  readonly commandId: string;
-  readonly commandDigest: string;
-  readonly actor: IActionAuditActor;
+export interface IActionAuditRecord extends IActionAuditFields {
   readonly lifecycleState: ActionAuditLifecycleState;
   readonly safeReasonCode: ActionAuditSafeReasonCode | null;
-  readonly correlationId: string | null;
-  readonly createdAt: string;
   readonly updatedAt: string;
   readonly publishedReceiptId: string | null;
   readonly committedFirstRevision: number | null;

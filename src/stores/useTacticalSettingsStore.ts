@@ -1,18 +1,7 @@
 /**
- * Tactical Settings Store
- *
- * User-facing settings for the tactical HUD shell: minimap size, tooltip delay,
- * panel density, centering on the active unit, automatic steps, quick movement/combat animation, reduced motion,
- * high contrast, and the opt-in 3D battle view.
- *
- * Persisted to localStorage under the key `tactical-settings:v1`. The store
- * follows the project's Zod-validated persist pattern (see
- * `src/stores/utils/zodPersistMerge.ts`): a corrupt or stale payload is
- * discarded and replaced with defaults rather than crashing the app.
- *
- * Media-query auto-defaults:
- *   - `reducedMotion` initialises from `prefers-reduced-motion: reduce`
- *   - `highContrast`  initialises from `prefers-contrast: more`
+ * Tactical HUD settings, saved to localStorage under `tactical-settings:v1`.
+ * `reducedMotion` starts from `prefers-reduced-motion: reduce` and
+ * `highContrast` from `prefers-contrast: more`.
  */
 
 import { create } from 'zustand';
@@ -21,35 +10,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { TacticalSettingsPersistedSchema } from '@/stores/utils/persistedStoreSchemas';
 import { createZodPersistMerge } from '@/stores/utils/zodPersistMerge';
 
-// =============================================================================
-// Setting value types
-// =============================================================================
-
-/** Minimap size. */
-export type MinimapSize = 'small' | 'medium' | 'large';
-
-/** Panel density. */
-export type TacticalPanelDensity = 'compact' | 'standard' | 'comfortable';
-
-// =============================================================================
-// Store state interface
-// =============================================================================
-
 export interface TacticalSettingsState {
-  // ---- Persisted settings --------------------------------------------------
-
-  /** Minimap cluster size. Defaults to 'medium'. */
-  minimapSize: MinimapSize;
-  /**
-   * Delay in ms before tooltips appear on hover. Defaults to 400 ms.
-   * Range: 0 (instant) – 5000 ms.
-   */
-  tooltipDelay: number;
-  /**
-   * Panel density controlling padding and gap between shell regions.
-   * Defaults to 'standard'.
-   */
-  panelDensity: TacticalPanelDensity;
   /**
    * Move the battle map to each unit the viewer knows as its turn comes.
    * Defaults to false: the map frames the whole battle.
@@ -60,16 +21,6 @@ export interface TacticalSettingsState {
    * choice, new injury or revealed enemy. Defaults to true.
    */
   automaticSteps: boolean;
-  /**
-   * Replace movement animations with instant state transitions.
-   * Defaults to false; overridden to true when `reducedMotion` is true.
-   */
-  quickMovement: boolean;
-  /**
-   * Replace weapon-fire and impact animations with instant state transitions.
-   * Defaults to false; overridden to true when `reducedMotion` is true.
-   */
-  quickCombat: boolean;
   /**
    * Disable all movement-heavy animations and use immediate state changes or
    * low-motion fades instead. Auto-initialised from `prefers-reduced-motion`.
@@ -86,15 +37,8 @@ export interface TacticalSettingsState {
    */
   battleView3d: boolean;
 
-  // ---- Actions -------------------------------------------------------------
-
-  setMinimapSize: (size: MinimapSize) => void;
-  setTooltipDelay: (ms: number) => void;
-  setPanelDensity: (density: TacticalPanelDensity) => void;
   setCenterOnActiveUnit: (enabled: boolean) => void;
   setAutomaticSteps: (enabled: boolean) => void;
-  setQuickMovement: (enabled: boolean) => void;
-  setQuickCombat: (enabled: boolean) => void;
   setReducedMotion: (enabled: boolean) => void;
   setHighContrast: (enabled: boolean) => void;
   setBattleView3d: (enabled: boolean) => void;
@@ -105,21 +49,12 @@ export interface TacticalSettingsState {
 
 /** Keys that are action functions, not state — used to type the defaults object. */
 type ActionKeys =
-  | 'setMinimapSize'
-  | 'setTooltipDelay'
-  | 'setPanelDensity'
   | 'setCenterOnActiveUnit'
   | 'setAutomaticSteps'
-  | 'setQuickMovement'
-  | 'setQuickCombat'
   | 'setReducedMotion'
   | 'setHighContrast'
   | 'setBattleView3d'
   | 'resetToDefaults';
-
-// =============================================================================
-// Media-query defaults (read once at module init — SSR-safe)
-// =============================================================================
 
 /**
  * Read `prefers-reduced-motion: reduce` at store creation time.
@@ -139,10 +74,6 @@ function readPrefersHighContrast(): boolean {
   return window.matchMedia('(prefers-contrast: more)').matches;
 }
 
-// =============================================================================
-// Default state
-// =============================================================================
-
 /**
  * Compute the default state. Called once on module load so media-query defaults
  * are baked into the initial state before the persist middleware rehydrates.
@@ -151,16 +82,8 @@ function buildDefaults(): Omit<TacticalSettingsState, ActionKeys> {
   const reducedMotion = readPrefersReducedMotion();
   const highContrast = readPrefersHighContrast();
   return {
-    minimapSize: 'medium',
-    tooltipDelay: 400,
-    panelDensity: 'standard',
     centerOnActiveUnit: false,
     automaticSteps: true,
-    // When reducedMotion is on, quickMovement + quickCombat default to true
-    // so every animation surface is suppressed without requiring the user to
-    // toggle three separate settings.
-    quickMovement: reducedMotion,
-    quickCombat: reducedMotion,
     reducedMotion,
     highContrast,
     battleView3d: false,
@@ -169,37 +92,16 @@ function buildDefaults(): Omit<TacticalSettingsState, ActionKeys> {
 
 const DEFAULT_TACTICAL_SETTINGS = buildDefaults();
 
-// =============================================================================
-// Store
-// =============================================================================
-
 const STORE_KEY = 'tactical-settings:v1';
 
-/**
- * Zustand store for tactical HUD user settings with localStorage persistence.
- *
- * Usage:
- *   const { minimapSize, setMinimapSize } = useTacticalSettingsStore();
- */
 export const useTacticalSettingsStore = create<TacticalSettingsState>()(
   persist(
     (set) => ({
       ...DEFAULT_TACTICAL_SETTINGS,
 
-      setMinimapSize: (size) => set({ minimapSize: size }),
-      setTooltipDelay: (ms) => set({ tooltipDelay: ms }),
-      setPanelDensity: (density) => set({ panelDensity: density }),
       setCenterOnActiveUnit: (enabled) => set({ centerOnActiveUnit: enabled }),
       setAutomaticSteps: (enabled) => set({ automaticSteps: enabled }),
-      setQuickMovement: (enabled) => set({ quickMovement: enabled }),
-      setQuickCombat: (enabled) => set({ quickCombat: enabled }),
-      setReducedMotion: (enabled) =>
-        set({
-          reducedMotion: enabled,
-          // Enabling reducedMotion also enables quickMovement + quickCombat so
-          // consumers only need to check one flag for animation suppression.
-          ...(enabled ? { quickMovement: true, quickCombat: true } : {}),
-        }),
+      setReducedMotion: (enabled) => set({ reducedMotion: enabled }),
       setHighContrast: (enabled) => set({ highContrast: enabled }),
       setBattleView3d: (enabled) => set({ battleView3d: enabled }),
 

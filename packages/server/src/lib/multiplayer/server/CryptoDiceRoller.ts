@@ -6,14 +6,9 @@
  * by tampering with their local PRNG.
  *
  * Design notes:
- *   - Each d6 reads a single byte from `crypto.randomBytes`. To eliminate
- *     the modulo bias (256 % 6 != 0), we discard bytes >= 252 and re-draw
- *     until we land in [0, 252) — every retained byte is then `(byte % 6) + 1`.
- *     This is rejection sampling; it's a 5-line addition that removes the
- *     measurable 0.16% bias on the trailing buckets.
- *   - The synchronous `randomBytes(n)` is fast enough for our throughput
- *     (single-digit microseconds per roll) and avoids plumbing async into
- *     the engine resolvers.
+ *   - Each d6 reads a byte from `crypto.randomBytes` and rejects bytes >= 252
+ *     (256 % 6 != 0), so the six faces are uniform.
+ *   - `randomBytes` is synchronous, so the engine resolvers stay synchronous.
  *   - The roller exposes BOTH a `d6()` method and a `D6Roller` callback so
  *     it slots cleanly into the existing engine signatures (`D6Roller =
  *     () => number`).
@@ -53,9 +48,8 @@ export class CryptoDiceRoller implements IServerDiceRoller {
   }
 
   d6(): number {
-    // Rejection sampling: keep drawing until we get a byte in [0, 252).
-    // The expected number of redraws per face is 256/252 ≈ 1.016, so the
-    // overhead is negligible (~1.6% of bytes are wasted).
+    // The mean number of draws per accepted face is 256/252 ≈ 1.016;
+    // about 1.6% of bytes are rejected.
     for (;;) {
       const byte = this.nextByte();
       if (byte < MAX_UNBIASED_BYTE) {

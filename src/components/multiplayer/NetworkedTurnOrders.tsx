@@ -146,7 +146,6 @@ export function NetworkedTurnOrders({
       {!(state.phase === GamePhase.Movement && isInFlight(actor)) && (
         <Button
           type="button"
-          size="sm"
           aria-label="Pass Activation"
           aria-describedby={describedBy}
           disabled={!enabled}

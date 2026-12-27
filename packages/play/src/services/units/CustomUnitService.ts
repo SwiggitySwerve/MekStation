@@ -19,7 +19,6 @@ import { getSavedUnitWeightClassFromData } from '@/services/units/customUnitMeta
 import { mapRowsSkippingFailures } from '@/services/units/unitIndexMapper';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era, getUnitEra } from '@/types/temporal/Era';
-import { generateUUID } from '@/utils/uuid';
 
 /**
  * Custom Unit Service implementation
@@ -36,24 +35,6 @@ export class CustomUnitService {
       this.initialized = true;
     }
   }
-
-  /**
-   * Create a new custom unit or overwrite an existing one
-   * @param unit - The unit data to save
-   * @param overwriteId - Optional ID of existing unit to overwrite
-   * @returns The unit ID (either generated or the overwriteId)
-   */
-  create = async (unit: IFullUnit, overwriteId?: string): Promise<string> => {
-    await this.ensureInitialized();
-
-    // If overwriting, use the existing ID; otherwise generate a new one
-    const id = overwriteId || `custom-${generateUUID()}`;
-    const unitWithId = { ...unit, id };
-
-    await getIndexedDBService().put(STORES.CUSTOM_UNITS, id, unitWithId);
-
-    return id;
-  };
 
   /**
    * List all custom units as index entries

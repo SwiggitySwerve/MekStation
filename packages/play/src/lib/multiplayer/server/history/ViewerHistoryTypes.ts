@@ -135,7 +135,7 @@ export interface IViewerHistoryExport {
   readonly privateRecords: readonly ViewerHistoryPrivateRecord[];
   /**
    * Per-viewer projection digest over `timeline`, from
-   * the shared `viewerTimelineDigest`. A `readTimeline` caller computes
+   * the shared `viewerProjectionHash`. A `readTimeline` caller computes
    * the identical number from its own rows, which is how "player
    * timeline and export agree" is asserted rather than eyeballed.
    *

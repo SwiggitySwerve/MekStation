@@ -53,7 +53,6 @@ function inspect(
         [GameSide.Opponent]: ownerOf(GameSide.Opponent),
       },
     },
-    viewerPlayerId: viewer === 'friendly' ? ownerOf(own.side) : 'gm-viewer',
     viewerSide:
       viewer === 'friendly'
         ? own.side

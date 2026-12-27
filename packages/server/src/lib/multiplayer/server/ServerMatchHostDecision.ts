@@ -67,11 +67,12 @@ export function decideCommandBatch(
   const live = liveSession.getSession();
   const head = live.events.length;
 
+  const { d6Roller } = deps;
   const capture = new RollCapture(
-    deps.d6Roller != null
+    d6Roller != null
       ? {
-          d6: () => deps.d6Roller!(),
-          asD6Roller: () => deps.d6Roller!,
+          d6: () => d6Roller(),
+          asD6Roller: () => d6Roller,
         }
       : new SeededDiceRoller(new SeededRandom(deps.diceSeed)),
   );
@@ -89,10 +90,9 @@ export function decideCommandBatch(
   // A function is a server-owned action, never a client message shape.
   if (typeof intent === 'function') intent(scratch);
   else dispatchToEngine(scratch, intent);
-  const produced = scratch.getSession().events.slice(head);
   const postState = scratch.getSession();
   return {
-    events: stampRollsOnNewEvents(capture, produced),
+    events: stampRollsOnNewEvents(capture, postState.events.slice(head)),
     postStateDigest: digestCommandPostState(postState),
     ...(postState.currentState.status === GameStatus.Completed
       ? {

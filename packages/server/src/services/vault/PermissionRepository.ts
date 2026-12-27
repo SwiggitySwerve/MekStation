@@ -1,9 +1,3 @@
-/**
- * Permission Repository
- *
- * Handles persistence of vault permissions to SQLite.
- */
-
 import type {
   IPermissionGrant,
   IStoredPermission,
@@ -19,9 +13,6 @@ import {
 import { getSQLiteService } from '@/services/persistence';
 import { VALID_VAULT_EXPIRY_SQL } from '@/services/vault/vaultExpiry';
 
-/**
- * Repository for vault permission persistence
- */
 export class PermissionRepository {
   private initialized = false;
 
@@ -65,9 +56,6 @@ export class PermissionRepository {
     this.initialized = true;
   };
 
-  /**
-   * Create a new permission grant
-   */
   readonly create = async (
     grant: Omit<IPermissionGrant, 'id' | 'createdAt'>,
   ): Promise<IPermissionGrant> => {
@@ -109,9 +97,6 @@ export class PermissionRepository {
     };
   };
 
-  /**
-   * Get permission by ID
-   */
   readonly getById = async (id: string): Promise<IPermissionGrant | null> => {
     await this.initialize();
     const sqlite = getSQLiteService().getDatabase();
@@ -141,9 +126,6 @@ export class PermissionRepository {
     return rows.map((row) => this.rowToGrant(row));
   };
 
-  /**
-   * Get all permissions for a specific item
-   */
   readonly getByItem = async (
     scopeType: PermissionScopeType,
     scopeId: string,
@@ -160,9 +142,6 @@ export class PermissionRepository {
     return rows.map((row) => this.rowToGrant(row));
   };
 
-  /**
-   * Get all permissions
-   */
   readonly getAll = async (): Promise<IPermissionGrant[]> => {
     await this.initialize();
     const sqlite = getSQLiteService().getDatabase();
@@ -248,9 +227,6 @@ export class PermissionRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Delete a permission
-   */
   readonly delete = async (id: string): Promise<boolean> => {
     await this.initialize();
     const sqlite = getSQLiteService().getDatabase();
@@ -262,9 +238,6 @@ export class PermissionRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Delete all permissions for a grantee
-   */
   readonly deleteByGrantee = async (granteeId: string): Promise<number> => {
     await this.initialize();
     const sqlite = getSQLiteService().getDatabase();
@@ -292,9 +265,6 @@ export class PermissionRepository {
     return result.changes;
   };
 
-  /**
-   * Convert sqlite row to IPermissionGrant
-   */
   private rowToGrant(row: IStoredPermission): IPermissionGrant {
     return {
       id: row.id,

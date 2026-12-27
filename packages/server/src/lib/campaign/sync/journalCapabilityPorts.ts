@@ -11,7 +11,6 @@
 
 import type Database from 'better-sqlite3';
 
-import type { IProjectCampaignStreamDeps } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type {
   EventHistoryBranchStatus,
@@ -20,23 +19,21 @@ import type {
 } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import type {
-  IParticipantAckRequest,
-  IParticipantDeliveryCursor,
-} from '@/lib/events/storeCapabilityPorts';
-import type {
   ICampaignSessionParticipantPort,
   IEventHistoryBranchPort,
   IParticipantAckAuthorization,
+  IParticipantAckRequest,
+  IParticipantDeliveryCursor,
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
 
 import { canAppendCampaignCommand } from '@/lib/campaign/authority/campaignHealth';
 import { rewriteCampaignRecordAfterCommand } from '@/lib/campaign/authority/campaignRecordJournalState';
 import {
+  type ParticipantAckDeps,
   readParticipantDeliveryCursor,
   recordParticipantAcknowledgement,
 } from '@/lib/campaign/delivery/participantDeliveryCursor';
-import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
   activeCampaignSessionMembership,
@@ -53,7 +50,6 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import type {
   CampaignCommandCommitHook,
   CampaignCommandGuard,
-  ICampaignJournalEnvelope,
   JournalCampaignEventStore,
 } from './JournalCampaignEventStore';
 
@@ -76,11 +72,6 @@ type CapabilityTarget = Partial<
     }
 >;
 
-/** The shipped ack never reads the journal; the type still requires one. */
-const UNUSED_ACK_JOURNAL = new InMemoryEventJournal<ICampaignJournalEnvelope>(
-  () => '1970-01-01T00:00:00.000Z',
-);
-
 function defaultCapabilityDb(): Database.Database {
   return getSQLiteService().getDatabase();
 }
@@ -93,22 +84,14 @@ function defaultCapabilityDb(): Database.Database {
 function depsFromAuthorization(
   authorization: IParticipantAckAuthorization,
   nowIso: string,
-): IProjectCampaignStreamDeps {
+): ParticipantAckDeps {
   const grant = grantFromAuthorization(authorization, nowIso);
   return {
     grantStore: {
       getGrant: (grantId) =>
         grant !== null && grant.grantId === grantId ? grant : null,
-      issueGrant: () => {
-        throw new Error('capability port does not issue grants');
-      },
-      listGrants: () => [],
-      revokeGrant: () => {
-        throw new Error('capability port does not revoke grants');
-      },
     },
     viewerResolver: viewerResolverFromAuthorization(authorization, grant),
-    journal: UNUSED_ACK_JOURNAL,
     deliveryStore: {
       resolveEpoch: () => ({
         deliveryEpochId: authorization.currentEpochId,
@@ -123,9 +106,6 @@ function depsFromAuthorization(
           },
         ];
       },
-      validateCursor: () => ({ kind: 'valid' as const }),
-      assignSequences: () => [],
-      bumpGeneration: () => 1,
     },
     clock: () => nowIso,
   };
@@ -182,7 +162,6 @@ function viewerResolverFromAuthorization(
         active: true,
       };
     },
-    currentMembershipRevision: async () => 1,
   });
 }
 

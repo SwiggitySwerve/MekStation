@@ -14,9 +14,6 @@
  * continuation from someone else's. Handing the body the unlocked
  * bodies is re-entrancy that is scoped by construction.
  *
- * These types live outside `CampaignMatchHost` because the host file is
- * at its line budget; the same reason `campaignHostBatchCommit` and
- * `CampaignMatchHostOutcomeInbox` were lifted out before it.
  */
 
 import type {

@@ -65,12 +65,7 @@ export interface ContractRecordInput {
   durationDays: number;
 }
 
-/**
- * Assemble a pending IContract from resolved attributes.
- *
- * @param input - Resolved contract attributes
- * @returns A new pending contract
- */
+/** Assemble a pending IContract from resolved attributes. */
 export function buildContractRecord(input: ContractRecordInput): IContract {
   const endDate = new Date(
     input.startDate.getTime() + input.durationDays * MS_PER_DAY,

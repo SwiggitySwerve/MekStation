@@ -75,7 +75,6 @@ export function UnitSystemOrders({
         <Button
           key={enhancement}
           type="button"
-          size="sm"
           aria-describedby={describedBy}
           disabled={!enabled}
           onClick={() =>

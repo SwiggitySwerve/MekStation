@@ -12,41 +12,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IActionAuditInsert } from '@/lib/events/audit/IActionAuditRepository';
+import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
 import type {
-  IActionAuditInsert,
-  IActionAuditRecord,
-  IActionAuditRepository,
-  ActionAuditWriteResult,
-} from '@/lib/events/audit/IActionAuditRepository';
-import type {
-  EventJournalAppendResult,
-  IAppendEventBatch,
-  ICommandReceipt,
-  ICommittedReadPage,
-  IEventJournal,
-  IJournalHighWater,
-  IReadCommittedQuery,
-  IReadEntityHistoryQuery,
-  IReadEventHistoryQuery,
-  IReadStreamQuery,
-  IStoredEvent,
-} from '@/lib/events/journal/EventJournalContract';
-import type {
-  IPrivateAccessAuditRecord,
-  IPrivateRecordAuthorizedCreate,
   IPrivateRecordCreate,
-  IPrivateRecordEraseInput,
-  IPrivateRecordErasedView,
-  IPrivateRecordExportInput,
-  IPrivateRecordExportView,
-  IPrivateRecordLookupInput,
   IPrivateRecordOpenView,
-  IPrivateRecordPrivateExportView,
-  IPrivateRecordRedactInput,
   IPrivateRecordRepository,
-  IPrivateRecordView,
-  IPrivateRetentionConfig,
-  IPrivateRetentionRun,
 } from '@/lib/events/privacy/IPrivateRecordRepository';
 import type {
   IMembershipRecord,
@@ -55,11 +26,11 @@ import type {
 import type { IViewerAudienceProjectorDefinition } from '@/lib/multiplayer/server/projection/ViewerAudienceProjector';
 import type { JsonValue } from '@/lib/multiplayer/server/projection/ViewerProjectionTypes';
 
+import { viewerProjectionHash } from '@/lib/campaign/sync/campaignViewerProjection';
 import { SQLiteActionAuditRepository } from '@/lib/events/audit/SQLiteActionAuditRepository';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import { HumanActionAuthorizationError } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { ViewerHistoryService } from '@/lib/multiplayer/server/history/ViewerHistoryService';
 import {
@@ -67,7 +38,6 @@ import {
   VIEWER_PLAYER_TIMELINE_KEYS,
   VIEWER_PRIVATE_DEFAULT_EXPORT_KEYS,
 } from '@/lib/multiplayer/server/history/ViewerHistoryTypes';
-import { viewerTimelineDigest } from '@/lib/multiplayer/server/history/viewerTimelineDigest';
 import { ViewerAudienceProjectorRegistry } from '@/lib/multiplayer/server/projection/ViewerAudienceProjector';
 import { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 import {
@@ -78,6 +48,9 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+
+import { FakeMembershipSource } from '../../__tests__/fakeMembershipSource.test-helpers';
+import { historyAppender } from './viewerHistory.test-helpers';
 
 const CREATED_AT = '2026-08-21T23:00:00.000Z';
 const RECORDED_AT = '2026-08-21T22:30:00.000Z';
@@ -96,8 +69,6 @@ const OTHER_LAST_REV = 8112;
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
 const DIGEST_C = 'c'.repeat(64);
-const PROBE_MESSAGE =
-  'repository must not be read before the human-action gate';
 
 const PLAYER_ROW: IMembershipRecord = {
   principalId: 'user-history-player',
@@ -138,175 +109,10 @@ interface IAsyncRun {
   (): Promise<unknown>;
 }
 
-class FakeMembershipSource implements IMembershipSource {
-  public rows = new Map<string, IMembershipRecord>();
-  public revisions = new Map<string, number>();
-
-  /** Records a membership row and its session epoch. */
-  public set(row: IMembershipRecord): void {
-    this.rows.set(
-      JSON.stringify([row.principalId, row.campaignSessionId]),
-      row,
-    );
-    this.revisions.set(row.campaignSessionId, row.membershipRevision);
-  }
-
-  /** Returns the row for the principal/session pair, or null. */
-  public async lookupMembership(
-    principalId: string,
-    campaignSessionId: string,
-  ): Promise<IMembershipRecord | null> {
-    return (
-      this.rows.get(JSON.stringify([principalId, campaignSessionId])) ?? null
-    );
-  }
-
-  /** Returns the session epoch, or 0 when the session is unknown. */
-  public async currentMembershipRevision(
-    campaignSessionId: string,
-  ): Promise<number> {
-    return this.revisions.get(campaignSessionId) ?? 0;
-  }
-}
-
 class BrokenMembershipSource implements IMembershipSource {
   /** Infrastructure failure distinct from a missing membership row. */
   public async lookupMembership(): Promise<IMembershipRecord | null> {
     throw new MembershipSourceUnavailableError('membership store unavailable');
-  }
-
-  /** Infrastructure failure distinct from a missing membership row. */
-  public async currentMembershipRevision(): Promise<number> {
-    throw new MembershipSourceUnavailableError('membership store unavailable');
-  }
-}
-
-/**
- * Journal wrapper that records readStream so gate-first proofs can
- * show the foreign stream was never loaded.
- */
-class ProbeJournal implements IEventJournal {
-  public readStreamCalls = 0;
-
-  public constructor(private readonly inner: IEventJournal) {}
-
-  public append(input: IAppendEventBatch): Promise<EventJournalAppendResult> {
-    return this.inner.append(input);
-  }
-
-  public async readStream(
-    query: IReadStreamQuery,
-  ): Promise<readonly IStoredEvent[]> {
-    this.readStreamCalls += 1;
-    return this.inner.readStream(query);
-  }
-
-  public readEntityHistory(
-    query: IReadEntityHistoryQuery,
-  ): Promise<readonly IStoredEvent[]> {
-    return this.inner.readEntityHistory(query);
-  }
-
-  public readEventHistory(
-    query: IReadEventHistoryQuery,
-  ): Promise<readonly IStoredEvent[]> {
-    return this.inner.readEventHistory(query);
-  }
-
-  public captureHighWater(): Promise<IJournalHighWater> {
-    return this.inner.captureHighWater();
-  }
-
-  public readCommitted(
-    query: IReadCommittedQuery,
-  ): Promise<ICommittedReadPage> {
-    return this.inner.readCommitted(query);
-  }
-
-  public getCommandReceipt(commandId: string): Promise<ICommandReceipt | null> {
-    return this.inner.getCommandReceipt(commandId);
-  }
-}
-
-/** Probe that records and refuses every action-audit read/write. */
-class ProbeAuditRepository implements IActionAuditRepository {
-  public calls: string[] = [];
-
-  public recordLifecycle(): ActionAuditWriteResult {
-    this.calls.push('recordLifecycle');
-    throw new Error(PROBE_MESSAGE);
-  }
-
-  public readByCommandId(): IActionAuditRecord | null {
-    this.calls.push('readByCommandId');
-    throw new Error(PROBE_MESSAGE);
-  }
-
-  public readBySession(): readonly IActionAuditRecord[] {
-    this.calls.push('readBySession');
-    throw new Error(PROBE_MESSAGE);
-  }
-}
-
-/** Probe that records and refuses every private-record operation. */
-class ProbePrivateRepository implements IPrivateRecordRepository {
-  public calls: string[] = [];
-
-  public createPrivateRecord(): IPrivateRecordOpenView {
-    this.calls.push('createPrivateRecord');
-    throw new Error(PROBE_MESSAGE);
-  }
-
-  public createAuthorizedPrivateRecord(
-    _input: IPrivateRecordAuthorizedCreate,
-  ): Promise<IPrivateRecordOpenView> {
-    this.calls.push('createAuthorizedPrivateRecord');
-    return Promise.reject(new Error(PROBE_MESSAGE));
-  }
-
-  public lookupPrivate(
-    _input: IPrivateRecordLookupInput,
-  ): Promise<IPrivateRecordView> {
-    this.calls.push('lookupPrivate');
-    return Promise.reject(new Error(PROBE_MESSAGE));
-  }
-
-  public exportView(
-    _input: IPrivateRecordExportInput,
-  ): Promise<
-    IPrivateRecordExportView | IPrivateRecordPrivateExportView | null
-  > {
-    this.calls.push('exportView');
-    return Promise.reject(new Error(PROBE_MESSAGE));
-  }
-
-  public erase(
-    _input: IPrivateRecordEraseInput,
-  ): Promise<IPrivateRecordErasedView> {
-    this.calls.push('erase');
-    return Promise.reject(new Error(PROBE_MESSAGE));
-  }
-
-  public redact(
-    _input: IPrivateRecordRedactInput,
-  ): Promise<IPrivateRecordOpenView> {
-    this.calls.push('redact');
-    return Promise.reject(new Error(PROBE_MESSAGE));
-  }
-
-  public listAccessAudit(): readonly IPrivateAccessAuditRecord[] {
-    this.calls.push('listAccessAudit');
-    throw new Error(PROBE_MESSAGE);
-  }
-
-  public configureRetention(_input: IPrivateRetentionConfig): void {
-    this.calls.push('configureRetention');
-    throw new Error(PROBE_MESSAGE);
-  }
-
-  public runRetention(_input: IPrivateRetentionRun): readonly string[] {
-    this.calls.push('runRetention');
-    throw new Error(PROBE_MESSAGE);
   }
 }
 
@@ -368,62 +174,12 @@ function seatedResolver(): AuthorizedViewerResolver {
   return new AuthorizedViewerResolver(source);
 }
 
-function committed(result: EventJournalAppendResult): IStoredEvent[] {
-  if (result.kind !== 'committed') {
-    throw new Error(`expected committed append, got ${result.kind}`);
-  }
-  return [...result.events];
-}
-
-/** Appends one journal event and returns the stored row. */
-async function appendEvent(
-  journal: IEventJournal,
-  spec: {
-    readonly expectedRevision: number;
-    readonly eventType: string;
-    readonly payload: { readonly [key: string]: string };
-    readonly commandId: string;
-  },
-): Promise<IStoredEvent> {
-  const rows = committed(
-    await journal.append({
-      streamType: STREAM_TYPE,
-      streamId: SESSION_ID,
-      expectedBranchId: 'root',
-      expectedRevision: spec.expectedRevision,
-      commandId: spec.commandId,
-      principal: JOURNAL_PRINCIPAL,
-      events: [
-        {
-          eventId: `${spec.commandId}-event`,
-          eventType: spec.eventType,
-          eventVersion: 1,
-          correlationId: `correlation-${spec.commandId}`,
-          causationEventIds: [],
-          occurredAt: OCCURRED_AT,
-          payload: spec.payload,
-          entityRefs: [],
-        },
-      ],
-    }),
-  );
-  const stored = rows[0];
-  if (stored === undefined) throw new Error('append produced no event');
-  return stored;
-}
-
-/** Runs `run` and returns the typed human-action refusal, or fails. */
-async function catchAuth(
-  run: IAsyncRun,
-): Promise<HumanActionAuthorizationError> {
-  try {
-    await run();
-  } catch (error) {
-    if (error instanceof HumanActionAuthorizationError) return error;
-    throw error;
-  }
-  throw new Error('expected HumanActionAuthorizationError');
-}
+const appendEvent = historyAppender({
+  streamType: STREAM_TYPE,
+  streamId: SESSION_ID,
+  principal: JOURNAL_PRINCIPAL,
+  occurredAt: OCCURRED_AT,
+});
 
 /** Runs `run` and returns the typed projection refusal, or fails. */
 async function catchProjection(run: IAsyncRun): Promise<ViewerProjectionError> {
@@ -438,6 +194,31 @@ async function catchProjection(run: IAsyncRun): Promise<ViewerProjectionError> {
 
 function leakBlob(value: unknown): string {
   return JSON.stringify(value);
+}
+
+/**
+ * Watches the journal's stream read and every method of the given stores.
+ * The returned function names those called since.
+ */
+function watchStores(
+  journal: InMemoryEventJournal,
+  ...stores: readonly object[]
+): () => readonly string[] {
+  const watched = [
+    ['readStream', jest.spyOn(journal, 'readStream')] as const,
+    ...stores.flatMap((store) =>
+      Object.getOwnPropertyNames(Object.getPrototypeOf(store))
+        .filter((name) => name !== 'constructor')
+        .map((name) => {
+          const methods = store as Record<string, () => unknown>;
+          return [name, jest.spyOn(methods, name)] as const;
+        }),
+    ),
+  ];
+  return () =>
+    watched
+      .filter(([, spy]) => spy.mock.calls.length > 0)
+      .map(([name]) => name);
 }
 
 describe('ViewerHistoryService', function () {
@@ -475,22 +256,13 @@ describe('ViewerHistoryService', function () {
     options: {
       readonly resolver?: AuthorizedViewerResolver;
       readonly definition?: IViewerAudienceProjectorDefinition;
-      readonly auditRepo?: IActionAuditRepository;
-      readonly privateRepo?: IPrivateRecordRepository;
     } = {},
-  ): {
-    readonly history: ViewerHistoryService;
-    readonly projection: ViewerProjectionService;
-    readonly audit: IActionAuditRepository;
-    readonly privateRepo: IPrivateRecordRepository;
-    readonly resolver: AuthorizedViewerResolver;
-  } {
+  ) {
     const db = database();
     const resolver = options.resolver ?? seatedResolver();
     const projection = makeProjection(journal, options.definition);
-    const audit = options.auditRepo ?? new SQLiteActionAuditRepository(db);
-    const privateRepo =
-      options.privateRepo ?? new SQLitePrivateRecordRepository(db);
+    const audit = new SQLiteActionAuditRepository(db);
+    const privateRepo = new SQLitePrivateRecordRepository(db);
     const history = new ViewerHistoryService({
       resolver,
       projection,
@@ -502,86 +274,67 @@ describe('ViewerHistoryService', function () {
 
   describe('gate-first', function () {
     it('refuses an unknown principal on every entrypoint before any store read', async function () {
-      const journal = new ProbeJournal(new InMemoryEventJournal(recordedAt));
-      const audit = new ProbeAuditRepository();
-      const privateRepo = new ProbePrivateRepository();
-      const { history } = makeHistory(journal, {
-        auditRepo: audit,
-        privateRepo,
-      });
+      const journal = new InMemoryEventJournal(recordedAt);
+      const { history, audit, privateRepo } = makeHistory(journal);
+      const storeCalls = watchStores(journal, audit, privateRepo);
+      const refusal = {
+        name: 'HumanActionAuthorizationError',
+        code: 'no-viewer',
+        message: 'Authorization refused',
+      };
 
-      const timelineError = await catchAuth(async function () {
-        return history.readTimeline('unknown-principal', SESSION_ID, {
+      await expect(
+        history.readTimeline('unknown-principal', SESSION_ID, {
           campaignSessionId: SESSION_ID,
-        });
-      });
-      const exportError = await catchAuth(async function () {
-        return history.exportForViewer('unknown-principal', SESSION_ID, {
+        }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        history.exportForViewer('unknown-principal', SESSION_ID, {
           streamType: STREAM_TYPE,
           streamId: SESSION_ID,
-        });
-      });
-
-      expect(timelineError.code).toBe('no-viewer');
-      expect(exportError.code).toBe('no-viewer');
-      expect(timelineError.message).toBe('Authorization refused');
-      expect(exportError.message).toBe(timelineError.message);
-      expect(timelineError.message).not.toContain('unknown-principal');
-      expect(journal.readStreamCalls).toBe(0);
-      expect(audit.calls).toEqual([]);
-      expect(privateRepo.calls).toEqual([]);
+        }),
+      ).rejects.toMatchObject(refusal);
+      expect(storeCalls()).toEqual([]);
     });
 
     it('refuses wrong-scope requests with a constant message and no foreign load', async function () {
-      const journal = new ProbeJournal(new InMemoryEventJournal(recordedAt));
-      const audit = new ProbeAuditRepository();
-      const privateRepo = new ProbePrivateRepository();
-      const { history } = makeHistory(journal, {
-        auditRepo: audit,
-        privateRepo,
-      });
+      const journal = new InMemoryEventJournal(recordedAt);
+      const { history, audit, privateRepo } = makeHistory(journal);
+      const storeCalls = watchStores(journal, audit, privateRepo);
+      const refusal = {
+        name: 'HumanActionAuthorizationError',
+        code: 'wrong-session',
+        message: 'Authorization refused',
+      };
 
-      const timelineError = await catchAuth(async function () {
-        return history.readTimeline(PLAYER_ROW.principalId, SESSION_ID, {
+      await expect(
+        history.readTimeline(PLAYER_ROW.principalId, SESSION_ID, {
           campaignSessionId: FOREIGN_SESSION,
-        });
-      });
-      const exportError = await catchAuth(async function () {
-        return history.exportForViewer(PLAYER_ROW.principalId, SESSION_ID, {
+        }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        history.exportForViewer(PLAYER_ROW.principalId, SESSION_ID, {
           streamType: STREAM_TYPE,
           streamId: FOREIGN_SESSION,
-        });
-      });
-
-      expect(timelineError.code).toBe('wrong-session');
-      expect(exportError.code).toBe('wrong-session');
-      expect(timelineError.message).toBe('Authorization refused');
-      expect(exportError.message).toBe(timelineError.message);
-      expect(timelineError.message).not.toContain(FOREIGN_SESSION);
-      expect(journal.readStreamCalls).toBe(0);
-      expect(audit.calls).toEqual([]);
-      expect(privateRepo.calls).toEqual([]);
+        }),
+      ).rejects.toMatchObject(refusal);
+      expect(storeCalls()).toEqual([]);
     });
 
     it('propagates membership infrastructure failures without an auth verdict', async function () {
-      const journal = new ProbeJournal(new InMemoryEventJournal(recordedAt));
-      const { history } = makeHistory(journal, {
+      const journal = new InMemoryEventJournal(recordedAt);
+      const { history, audit, privateRepo } = makeHistory(journal, {
         resolver: new AuthorizedViewerResolver(new BrokenMembershipSource()),
-        auditRepo: new ProbeAuditRepository(),
-        privateRepo: new ProbePrivateRepository(),
       });
-      let caught: unknown;
-      try {
-        await history.exportForViewer(PLAYER_ROW.principalId, SESSION_ID, {
+      const storeCalls = watchStores(journal, audit, privateRepo);
+
+      await expect(
+        history.exportForViewer(PLAYER_ROW.principalId, SESSION_ID, {
           streamType: STREAM_TYPE,
           streamId: SESSION_ID,
-        });
-      } catch (error) {
-        caught = error;
-      }
-      expect(caught).toBeInstanceOf(MembershipSourceUnavailableError);
-      expect(caught instanceof HumanActionAuthorizationError).toBe(false);
-      expect(journal.readStreamCalls).toBe(0);
+        }),
+      ).rejects.toBeInstanceOf(MembershipSourceUnavailableError);
+      expect(storeCalls()).toEqual([]);
     });
   });
 
@@ -612,21 +365,10 @@ describe('ViewerHistoryService', function () {
         SESSION_ID,
         { streamType: STREAM_TYPE, streamId: SESSION_ID },
       );
-      const sequences: number[] = [];
-      const headlines: string[] = [];
-      for (const fact of exported.stream.facts) {
-        sequences.push(fact.sequenceHint);
-        const payload = fact.payload;
-        if (
-          typeof payload === 'object' &&
-          payload !== null &&
-          'headline' in payload
-        ) {
-          headlines.push(String(payload.headline));
-        }
-      }
-      expect(sequences).toEqual([1, 2]);
-      expect(headlines).toEqual(['PUBLIC-A', 'PUBLIC-B']);
+      expect(exported.stream.facts).toMatchObject([
+        { sequenceHint: 1, payload: { headline: 'PUBLIC-A' } },
+        { sequenceHint: 2, payload: { headline: 'PUBLIC-B' } },
+      ]);
       expect(leakBlob(exported)).not.toContain(HIDDEN_SECRET);
     });
   });
@@ -708,9 +450,6 @@ describe('ViewerHistoryService', function () {
     it('hides other principals and committed revisions from a player; gm sees both', async function () {
       const journal = new InMemoryEventJournal(recordedAt);
       const { history, audit } = makeHistory(journal);
-      if (!(audit instanceof SQLiteActionAuditRepository)) {
-        throw new Error('expected real SQLite action-audit repository');
-      }
       seedAudit(audit);
 
       const playerEntries = await history.readTimeline(
@@ -724,18 +463,12 @@ describe('ViewerHistoryService', function () {
       expect(playerJson).not.toContain(String(PLAYER_LAST_REV));
       expect(playerJson).not.toContain(String(OTHER_FIRST_REV));
       expect(playerJson).not.toContain(String(OTHER_LAST_REV));
-      expect(playerJson).not.toContain('committedFirstRevision');
-      expect(playerJson).not.toContain('committedLastRevision');
       expect(playerJson).not.toContain(OTHER_ROW.principalId);
       expect(playerJson).toContain(PLAYER_ROW.principalId);
       expect(playerJson).not.toContain('command-rejected');
 
-      for (let index = 0; index < playerEntries.length; index += 1) {
-        const entry = playerEntries[index];
-        if (entry === undefined) continue;
+      for (const entry of playerEntries) {
         expect(Object.keys(entry)).toEqual([...VIEWER_PLAYER_TIMELINE_KEYS]);
-        expect('committedFirstRevision' in entry).toBe(false);
-        expect('committedLastRevision' in entry).toBe(false);
       }
       expect(playerEntries[0]?.actorPrincipalId).toBe(PLAYER_ROW.principalId);
       expect(playerEntries[1]?.actorPrincipalId).toBeNull();
@@ -769,16 +502,7 @@ describe('ViewerHistoryService', function () {
       expect(gmEntries[1]?.actorPrincipalId).toBe(OTHER_ROW.principalId);
     });
 
-    /**
-     * Umbrella 12.2 - the timeline and export arms' half of
-     * `Timeline and Export Use the Same Viewer Projection`.
-     *
-     * These arms are audit-row shaped: no scope stamp, no sequence, no
-     * ledger fold, so they share the contract's HASH law rather than its
-     * event vocabulary (viewerTimelineDigest). "The export contains the
-     * same authorized facts and no additional private fields" becomes a
-     * number the two surfaces either match on or do not.
-     */
+    /** The export digests the same lines that the timeline shows. */
     it.each([
       ['GM', () => GM_ROW.principalId],
       ['Player 1', () => PLAYER_ROW.principalId],
@@ -794,9 +518,6 @@ describe('ViewerHistoryService', function () {
           commandId: 'cmd-parity-public',
         });
         const { history, audit } = makeHistory(journal);
-        if (!(audit instanceof SQLiteActionAuditRepository)) {
-          throw new Error('expected real SQLite action-audit repository');
-        }
         seedAudit(audit);
         const principalId = principalOf();
 
@@ -812,25 +533,15 @@ describe('ViewerHistoryService', function () {
           },
         );
 
-        // Falsification: have exportForViewer digest the raw audit rows
-        // instead of the timeline it returns, and this reds for both
-        // players (the GM row would survive, which is the point of
-        // running all three).
-        expect(exported.timelineDigest).toBe(viewerTimelineDigest(entries));
-        expect(exported.timelineDigest).toBe(
-          viewerTimelineDigest(exported.timeline),
-        );
+        expect(exported.timelineDigest).toBe(viewerProjectionHash(entries));
+        expect(exported.timeline).toEqual(entries);
       },
     );
 
     it('the GM and the two players get three different timeline digests', async function () {
-      // Without this the parity rows could pass on a constant: the
-      // digest has to witness the redaction, not just exist.
+      // Or the parity rows could pass on a constant digest.
       const journal = new InMemoryEventJournal(recordedAt);
       const { history, audit } = makeHistory(journal);
-      if (!(audit instanceof SQLiteActionAuditRepository)) {
-        throw new Error('expected real SQLite action-audit repository');
-      }
       seedAudit(audit);
 
       const digests: string[] = [];
@@ -842,27 +553,27 @@ describe('ViewerHistoryService', function () {
         const entries = await history.readTimeline(principalId, SESSION_ID, {
           campaignSessionId: SESSION_ID,
         });
-        digests.push(viewerTimelineDigest(entries));
+        digests.push(viewerProjectionHash(entries));
       }
       expect(new Set(digests).size).toBe(3);
     });
   });
 
-  describe('export deny-by-default', function () {
-    function createPrivate(
-      privateRepo: IPrivateRecordRepository,
-    ): IPrivateRecordOpenView {
-      const input: IPrivateRecordCreate = {
-        campaignSessionId: SESSION_ID,
-        commandId: 'cmd-private-export',
-        recordKind: 'gm-reason',
-        payload: PRIVATE_SECRET,
-        retentionClass: 'session',
-        createdAt: CREATED_AT,
-      };
-      return privateRepo.createPrivateRecord(input);
-    }
+  function createPrivate(
+    privateRepo: IPrivateRecordRepository,
+  ): IPrivateRecordOpenView {
+    const input: IPrivateRecordCreate = {
+      campaignSessionId: SESSION_ID,
+      commandId: 'cmd-private-export',
+      recordKind: 'gm-reason',
+      payload: PRIVATE_SECRET,
+      retentionClass: 'session',
+      createdAt: CREATED_AT,
+    };
+    return privateRepo.createPrivateRecord(input);
+  }
 
+  describe('export deny-by-default', function () {
     it('returns payload-free private shapes for a player and includes payload for gm', async function () {
       const journal = new InMemoryEventJournal(recordedAt);
       await appendEvent(journal, {
@@ -975,14 +686,7 @@ describe('ViewerHistoryService', function () {
       const { history, privateRepo } = makeHistory(journal, {
         definition: boomAudienceDefinition(),
       });
-      const created = privateRepo.createPrivateRecord({
-        campaignSessionId: SESSION_ID,
-        commandId: 'cmd-boom-private',
-        recordKind: 'gm-reason',
-        payload: PRIVATE_SECRET,
-        retentionClass: 'session',
-        createdAt: CREATED_AT,
-      });
+      const created = createPrivate(privateRepo);
 
       const error = await catchProjection(async function () {
         return history.exportForViewer(PLAYER_ROW.principalId, SESSION_ID, {

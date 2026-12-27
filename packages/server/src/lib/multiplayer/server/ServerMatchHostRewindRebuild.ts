@@ -8,9 +8,8 @@
  * broadcast cursors, discards pre-rewind viewer deliveries, and only
  * then releases the 14.3 correction lease.
  *
- * Boot recovery reuses `tryFoldActivatedRewindBranch` — not
- * recoverActiveMatches / recover() — so an offline match plays from
- * the same truncated path on next start.
+ * Boot recovery reuses `tryFoldActivatedRewindBranch` in place of the
+ * checkpoint path, so an offline match plays from the same truncated path.
  *
  * Both read that path from the JOURNAL: the candidate is anchored
  * to the journal's event at its base, and after the rewind the next

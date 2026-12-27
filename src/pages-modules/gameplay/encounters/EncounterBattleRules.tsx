@@ -76,7 +76,7 @@ export function EncounterBattleRules({
       <Notice
         className="mb-4"
         action={
-          <Button type="button" size="sm" onClick={refresh}>
+          <Button type="button" onClick={refresh}>
             Refresh Battle Rules
           </Button>
         }

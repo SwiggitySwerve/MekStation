@@ -42,24 +42,33 @@ export function readEffectiveStreamHead(
   // not been backfilled is genesis, not a crash.
   const effective = branches.readEffectiveHead(stream);
   if (effective === null) return MISSING_HEAD;
+  return readBranchStreamHead(db, stream, effective.branchId);
+}
+
+/** The head of a branch the caller has already chosen. */
+export function readBranchStreamHead(
+  db: Database.Database,
+  stream: IEventHistoryStreamRef,
+  branchId: string,
+): IEventHistoryEffectiveStreamHead {
   const row = db
     .prepare(
       `SELECT stream_revision AS revision, event_digest AS digest
          FROM event_journal_stream_heads
         WHERE stream_type = ? AND stream_id = ? AND branch_id = ?`,
     )
-    .get(stream.streamType, stream.streamId, effective.branchId) as
+    .get(stream.streamType, stream.streamId, branchId) as
     | { readonly revision: number; readonly digest: string }
     | undefined;
   if (row === undefined) {
     return Object.freeze({
-      branchId: effective.branchId,
+      branchId,
       revision: 0,
       digest: EVENT_HISTORY_GENESIS_DIGEST,
     });
   }
   return Object.freeze({
-    branchId: effective.branchId,
+    branchId,
     revision: row.revision,
     digest: row.digest,
   });

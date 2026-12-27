@@ -1,16 +1,14 @@
 /**
  * Repair Queue Builder Processor — day-pipeline integration
  *
- * Reads `pendingBattleOutcomes` and per-unit `unitCombatStates` from
- * the campaign, runs the pure
- * `buildTicketsFromUnitState` helper for every unit/outcome pair that
- * has not been processed yet, and persists the resulting tickets on
- * `campaign.repairQueue`.
+ * Reads the retained (`recentlyAppliedOutcomes`) and pending
+ * (`pendingBattleOutcomes`) outcomes and per-unit `unitCombatStates`, runs
+ * the pure `buildTicketsFromUnitState` helper for every outcome/unit pair,
+ * and persists the new tickets on `campaign.repairQueue`.
  *
  * Idempotency: tickets carry a deterministic `ticketId` based on the
- * `matchId`, `unitId`, ticket kind, and a per-ticket discriminator. We
- * also track processed `(matchId, unitId)` pairs implicitly by checking
- * existing ticket IDs before insertion.
+ * `matchId`, `unitId`, ticket kind, and a per-ticket discriminator, and a
+ * built ticket whose id is already queued is dropped.
  *
  * Phase: MISSIONS - 10 — runs after the post-battle processor and the
  * salvage processor.
@@ -43,14 +41,6 @@ import {
 // Processor Implementation
 
 /**
- * Build a Set of existing ticket IDs for fast idempotency lookup.
- */
-function existingTicketIds(campaign: ICampaign): ReadonlySet<string> {
-  const queue = campaign.repairQueue ?? [];
-  return new Set(queue.map((t) => t.ticketId));
-}
-
-/**
  * Process one outcome × unit combination. Returns 0 or more new tickets.
  * Skips tickets whose IDs already exist in the queue (idempotent).
  * Active tickets in `committedWork` are treated as already restoring their
@@ -80,13 +70,6 @@ function processOutcomeUnit(
   return tickets.filter((t) => !alreadyQueued.has(t.ticketId));
 }
 
-/**
- * Day-pipeline processor: walks all pending outcomes, generates
- * tickets per unit, and appends them to `campaign.repairQueue`.
- *
- * Runs at `DayPhase.MISSIONS - 10`. Order-tolerant as long as
- * `unitCombatStates` is populated by the time it runs.
- */
 export const repairQueueBuilderProcessor: IDayProcessor = {
   id: 'repair-queue-builder',
   // Repair queue building
@@ -151,7 +134,8 @@ export function processSettlementRepairQueue(
     return { events: [], campaign };
   }
 
-  const alreadyQueued = existingTicketIds(campaign);
+  const existingQueue = campaign.repairQueue ?? [];
+  const alreadyQueued = new Set(existingQueue.map((t) => t.ticketId));
   const createdAt = date.toISOString();
 
   const newTickets: IRepairTicket[] = [];
@@ -174,7 +158,7 @@ export function processSettlementRepairQueue(
         unitId,
         alreadyQueued,
         createdAt,
-        [...(campaign.repairQueue ?? []), ...newTickets],
+        [...existingQueue, ...newTickets],
       );
       perOutcomeCount += ticketsForUnit.length;
       for (const ticket of ticketsForUnit) {
@@ -201,7 +185,6 @@ export function processSettlementRepairQueue(
     return { events, campaign };
   }
 
-  const existingQueue = campaign.repairQueue ?? [];
   const updatedCampaign: ICampaign = {
     ...campaign,
     repairQueue: [...existingQueue, ...newTickets],

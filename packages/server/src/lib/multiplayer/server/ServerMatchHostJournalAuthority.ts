@@ -274,10 +274,7 @@ export async function commitJournalAuthorityCommand(
     return finishJournalCommand(journal, [err], null);
   }
 
-  let events = decided.events;
-  if (envelope.intentId != null && events.length > 0) {
-    events = stampIntentIdOnNewEvents(envelope.intentId, events);
-  }
+  let events = stampIntentIdOnNewEvents(envelope.intentId, decided.events);
   try {
     events = events.map((event) =>
       prepareEventForSerialization(event, 'match-broadcast'),

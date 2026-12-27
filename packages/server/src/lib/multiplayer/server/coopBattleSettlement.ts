@@ -67,9 +67,6 @@ async function settle(
   outcome: ICombatOutcome,
 ): Promise<boolean> {
   const { campaignId, host } = entry;
-  const record = writableCoopRecord(campaignId);
-  if (!record) return false;
-  if (isBattleOutcomeApplied(record.body, outcome.matchId)) return true;
   const invalidated = readDurableCampaignArtifactUse(
     campaignStreamRef(campaignId),
     { artifactKind: 'salvage', artifactId: outcome.matchId },

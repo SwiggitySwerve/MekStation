@@ -7,41 +7,30 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import {
-  initializeApiDatabase as initCloneEncounterDb,
-  rejectMissingQueryString as readCloneEncounterId,
-  rejectUnexpectedMethod as rejectCloneMethod,
-  sendCaughtApiError as sendCloneEncounterError,
-  sendOperationFailure as sendCloneEncounterFailure,
+  initializeApiDatabase,
+  rejectMissingQueryString,
+  rejectUnexpectedMethod,
+  sendCaughtApiError,
+  sendOperationFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
+import { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { IEncounter } from '@/types/encounter';
-
-const ENCOUNTERS_ID_CLONE_TS_FAILED_TO_CLONE_ENCOUNTER_1 =
-  'Failed to clone encounter';
-
-// =============================================================================
-// Response Types
-// =============================================================================
 
 type CloneResponse = IEncounterOperationResult & {
   encounter?: IEncounter;
 };
 
-// =============================================================================
-// Handler
-// =============================================================================
-
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<CloneResponse | ApiErrorResponse>,
 ): Promise<void> {
-  if (!initCloneEncounterDb(res)) return;
+  if (!initializeApiDatabase(res)) return;
 
-  if (rejectCloneMethod(req, res, ['POST'])) return;
+  if (rejectUnexpectedMethod(req, res, ['POST'])) return;
 
-  const id = readCloneEncounterId(
+  const id = rejectMissingQueryString(
     req,
     res,
     'id',
@@ -66,19 +55,11 @@ export default async function handler(
         encounter: encounter || undefined,
       });
     } else {
-      sendCloneEncounterFailure(
-        res,
-        result,
-        ENCOUNTERS_ID_CLONE_TS_FAILED_TO_CLONE_ENCOUNTER_1,
-      );
+      sendOperationFailure(res, result, 'Failed to clone encounter');
       return;
     }
   } catch (error) {
-    sendCloneEncounterError(
-      res,
-      error,
-      ENCOUNTERS_ID_CLONE_TS_FAILED_TO_CLONE_ENCOUNTER_1,
-    );
+    sendCaughtApiError(res, error, 'Failed to clone encounter');
     return;
   }
 }

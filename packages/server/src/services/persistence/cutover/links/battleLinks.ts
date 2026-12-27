@@ -1,12 +1,4 @@
-/**
- * Battles across both stores, keyed by match id: hosted matches and their
- * terminal outcome outbox, the campaign outcome inbox, local match logs,
- * solo battles with their settlement receipts, and every campaign that
- * lists the battle as pending, processed or manifested. Hosted matches
- * are joined back to campaigns, sessions, missions and encounters, and
- * each encounter launch record (an ordinary opening or a hosted link) is
- * attached to the battle it launched.
- */
+/** Joins the battles of both stores by match id. */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';

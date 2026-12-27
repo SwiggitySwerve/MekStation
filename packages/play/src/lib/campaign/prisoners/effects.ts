@@ -74,19 +74,16 @@ export function applyPrisonerEffect(
     return {
       campaign: {
         ...campaign,
-        finances: {
-          ...campaign.finances,
-          ...recordTransaction(campaign.finances, {
-            id: transactionId,
-            type:
-              effect.amount < 0
-                ? TransactionType.Expense
-                : TransactionType.Income,
-            amount: new Money(Math.abs(effect.amount)),
-            date,
-            description: effect.description,
-          }),
-        },
+        finances: recordTransaction(campaign.finances, {
+          id: transactionId,
+          type:
+            effect.amount < 0
+              ? TransactionType.Expense
+              : TransactionType.Income,
+          amount: new Money(Math.abs(effect.amount)),
+          date,
+          description: effect.description,
+        }),
       },
       note: `${formatCBills(Math.abs(effect.amount))} ${effect.amount < 0 ? 'spent' : 'received'}.`,
     };

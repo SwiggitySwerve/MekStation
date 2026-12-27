@@ -70,9 +70,10 @@ export function emptyCampaignGrantReplicaState(): ICampaignGrantReplicaApplyStat
 }
 
 /**
- * Canonical identity of a delivered event. Keys are lexicographic so
- * JSON.stringify is stable. Journal fields are not part of this
- * object because they never appear on the wire item.
+ * Identity of a delivered event for the in-memory comparison. The envelope
+ * keys are lexicographic; payload keys keep insertion order, so durable
+ * comparisons use `canonicalReplicaDeliveryIdentity`. Journal fields are
+ * left out because they never appear on the wire item.
  */
 export function campaignGrantDeliveryIdentity(
   event: ICampaignGrantProjectedEvent,
@@ -91,7 +92,7 @@ export function campaignGrantDeliveryIdentity(
  * Cursor a replica should present after a fail-closed identity error.
  * afterSequence is the last contiguous applied sequence (0 if none).
  */
-function lastVerifiedCursor(
+export function lastVerifiedCursor(
   state: ICampaignGrantReplicaApplyState,
   incomingEpochId: string,
 ): IDeliveryCursor {

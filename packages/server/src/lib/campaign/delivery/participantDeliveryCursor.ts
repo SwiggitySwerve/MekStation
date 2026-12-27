@@ -39,18 +39,17 @@ import type {
 } from '@/lib/events/storeCapabilityPorts';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
-import { CAMPAIGN_GRANT_PROJECTOR_VERSION } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import { PARTICIPANT_CURSOR_NOT_AUTHORIZED } from '@/lib/events/storeCapabilityPorts';
 import {
   AuthorizedViewerError,
   isAuthorizedViewer,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
-import { CAMPAIGN_STREAM_TYPE } from '../sync/JournalCampaignEventStore';
 import { isCampaignGrantActive } from './CampaignGrantMembershipSource';
 import {
   type IProjectCampaignStreamDeps,
   loadGrant,
+  epochRequest,
 } from './projectCampaignStreamForGrant';
 
 interface ICursorRow {
@@ -60,6 +59,21 @@ interface ICursorRow {
   readonly delivery_epoch_id: string;
   readonly acked_sequence: number;
 }
+
+/** What an acknowledgement reads: fewer of the projection's dependencies. */
+export type ParticipantAckDeps = Pick<
+  IProjectCampaignStreamDeps,
+  'viewerResolver' | 'clock'
+> & {
+  readonly grantStore: Pick<
+    IProjectCampaignStreamDeps['grantStore'],
+    'getGrant'
+  >;
+  readonly deliveryStore: Pick<
+    IProjectCampaignStreamDeps['deliveryStore'],
+    'resolveEpoch' | 'readMappings'
+  >;
+};
 
 /** Constant refusal, so no call site can accidentally vary the shape. */
 function notAuthorized(): ParticipantAckResult {
@@ -128,7 +142,7 @@ export function highestAssignedSequence(
  */
 export async function recordParticipantAcknowledgement(
   db: Database,
-  deps: IProjectCampaignStreamDeps,
+  deps: ParticipantAckDeps,
   request: IParticipantAckRequest,
   nowIso: string,
 ): Promise<ParticipantAckResult> {
@@ -168,11 +182,8 @@ export async function recordParticipantAcknowledgement(
     return notAuthorized();
   }
 
-  const baseline = deps.deliveryStore.resolveEpoch(viewer, {
-    streamType: CAMPAIGN_STREAM_TYPE,
-    streamId: grant.campaignId,
-    projectorVersion: CAMPAIGN_GRANT_PROJECTOR_VERSION,
-  });
+  const stream = epochRequest(grant.campaignId);
+  const baseline = deps.deliveryStore.resolveEpoch(viewer, stream);
   if (baseline.deliveryEpochId !== request.deliveryEpochId) {
     // The participant is acknowledging a generation that is no longer
     // theirs. Advancing the cursor on it would carry a number from one

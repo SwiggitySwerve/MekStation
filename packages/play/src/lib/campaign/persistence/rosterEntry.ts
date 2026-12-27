@@ -3,19 +3,11 @@ import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedC
 
 import { Money } from '@/types/campaign/Money';
 
-function dateToIso(value: Date | string | undefined): string | undefined {
+function validDate(value: Date | string | undefined): Date | undefined {
   if (!value) {
     return undefined;
   }
   const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
-}
-
-function deserializeOptionalDate(value: string | undefined): Date | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const date = new Date(value);
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
@@ -75,10 +67,10 @@ export function serializeRosterEntry(
   const { hireDate, lastPromotionDate, salary, ...rest } = entry;
   const serialized: SerializedCampaignRosterEntry = {
     ...rest,
-    hireDate: dateToIso(hireDate) ?? new Date(0).toISOString(),
+    hireDate: validDate(hireDate)?.toISOString() ?? new Date(0).toISOString(),
   };
   const salaryAmount = rosterSalaryAmount(salary);
-  const promotionDate = dateToIso(lastPromotionDate);
+  const promotionDate = validDate(lastPromotionDate)?.toISOString();
   return {
     ...serialized,
     ...(salaryAmount !== undefined ? { salary: salaryAmount } : {}),
@@ -93,10 +85,10 @@ export function deserializeRosterEntry(
   const salaryAmount = rosterSalaryAmount(salary);
   return {
     ...reviveInjuries(rest),
-    hireDate: deserializeOptionalDate(hireDate) ?? new Date(0),
+    hireDate: validDate(hireDate) ?? new Date(0),
     ...(salaryAmount !== undefined ? { salary: new Money(salaryAmount) } : {}),
     ...(lastPromotionDate
-      ? { lastPromotionDate: deserializeOptionalDate(lastPromotionDate) }
+      ? { lastPromotionDate: validDate(lastPromotionDate) }
       : {}),
   };
 }

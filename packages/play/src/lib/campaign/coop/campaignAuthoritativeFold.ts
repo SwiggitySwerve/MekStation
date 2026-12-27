@@ -85,9 +85,9 @@ export function foldCampaignSnapshot(
 
 /**
  * Advance the fold by ONE broadcast campaign event through the shared
- * `applyCampaignEvent` reducer. Returns `null` for an out-of-order or
- * duplicate event (sequence <= the held cursor), so a replay burst that
- * arrived interleaved with live events still converges.
+ * `applyCampaignEvent` reducer. Returns `null` for an event at or below
+ * the held cursor, so a lower event arriving late stays unapplied: this
+ * relies on ordered delivery or a replacement baseline.
  */
 export function foldCampaignEvent(
   fold: ICampaignAuthoritativeFold,

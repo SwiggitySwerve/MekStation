@@ -2,17 +2,8 @@
  * ServerMatchHostCapture — the authoritative-roll-arbitration
  * state for one `ServerMatchHost`.
  *
- * Why a separate collaborator: the host's roll-capture concern is a
- * cohesive cluster (a source roller, a per-intent `RollCapture`
- * pointer, a swap helper that may be re-routed through an engine-owned
- * ref, and the per-event stamping step). Pulling it out of the host
- * keeps `ServerMatchHost` a thin orchestrator while preserving the
- * exact swap/stamp semantics — identity of the engine callback stays
- * stable because the host hands the engine a closure over a ref, and
- * this collaborator only ever mutates the value behind that ref.
- *
- * Refused commands return their entropy to the next capture, so the
- * effective dice cursor advances only with journaled commands.
+ * The engine callback keeps one identity: it closes over a ref, and only the
+ * value behind that ref changes.
  */
 
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
@@ -29,9 +20,8 @@ export class ServerMatchHostCapture {
    * the entire match lifetime — every fresh `RollCapture` draws from it.
    */
   private readonly sourceRoller: IServerDiceRoller;
-  // Uncommitted entropy stays ahead of the source until an accepted command
-  // consumes it. Restart/rewind can reconstruct the effective seeded cursor
-  // solely from the rolls recorded by accepted commands.
+  // A refused decision's rolls go ahead of the source for the next command;
+  // those of a failed save stay spent.
   private readonly pendingRolls: number[] = [];
   private commandRolls: number[] = [];
   private readonly transactionalSource: IServerDiceRoller = {
@@ -73,8 +63,7 @@ export class ServerMatchHostCapture {
   /**
    * Replace the capture pointer with the one closed over by the engine
    * callback. Without this, the host's `currentCapture` and the
-   * callback's pointer would diverge after the first swap. Called only
-   * from `ServerMatchHost.create` once the engine ref exists.
+   * callback's pointer would diverge after the first swap.
    */
   adoptExternalCaptureRef(ref: { current: RollCapture }): void {
     // Re-route both reads + writes through `ref`: seed our pointer with
@@ -112,10 +101,8 @@ export class ServerMatchHostCapture {
   }
 
   /**
-   * Stamp the captured d6 sequence onto every fresh event before
-   * persistence + broadcast. Delegates to the shared
-   * `stampRollsOnNewEvents` helper using the live capture buffer; the
-   * first-event attribution strategy is documented there.
+   * Stamp the captured d6 sequence onto the events before persistence and
+   * broadcast; only the first event carries the rolls.
    */
   stampRollsOnNewEvents(events: readonly IGameEvent[]): readonly IGameEvent[] {
     return stampRollsOnNewEvents(this.currentCapture, events);

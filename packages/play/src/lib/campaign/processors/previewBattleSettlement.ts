@@ -12,8 +12,6 @@ import type { ISalvageReport } from '@/types/campaign/Salvage';
 
 import { logger } from '@/utils/logger';
 
-import type { ICampaignWithSalvageState } from './salvageProcessor';
-
 import { salvageReport } from '../salvage/storedSalvage';
 import {
   planBattleOutcome,
@@ -83,8 +81,7 @@ export function previewBattleSettlement(
       withWaitingBattles(input, plan),
       day,
     ).campaign;
-    const settled = repairQueueBuilderProcessor.process(salvaged, day)
-      .campaign as ICampaignWithSalvageState;
+    const settled = repairQueueBuilderProcessor.process(salvaged, day).campaign;
     return {
       salvageReport: salvageReport(settled, matchId) ?? null,
       repairTickets: (settled.repairQueue ?? []).filter(

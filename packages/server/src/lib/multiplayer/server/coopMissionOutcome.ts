@@ -12,7 +12,7 @@ import {
   currentCoopMissionMatch,
   type ICoopMissionBattle,
 } from '@/lib/campaign/coop/coopMissionMatchId';
-import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
+import { findMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { itemAt } from '@/utils/indexed';
@@ -55,11 +55,7 @@ export const readCurrentCoopMission = (
 ): ReturnType<typeof currentCoopMissionMatch<IMatchMeta>> =>
   currentCoopMissionMatch<IMatchMeta>(
     battle,
-    (matchId) =>
-      store.getMatchMeta(matchId).catch((error: unknown) => {
-        if (isMatchNotFound(error)) return null;
-        throw error;
-      }),
+    (matchId) => findMatchMeta(store, matchId),
     async (meta) =>
       meta.status === 'completed' &&
       !(await readCoopMissionOutcome(store, meta)),

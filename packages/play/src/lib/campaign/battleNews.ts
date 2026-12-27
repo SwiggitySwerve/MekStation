@@ -1,6 +1,5 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
-import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 
@@ -12,9 +11,7 @@ import { campaignDay } from './contracts/contractBattles';
  * the day advances, or by the day itself; both carry the same date.
  */
 export function battleNews(
-  campaign: ICampaign & {
-    readonly recentlyAppliedOutcomes?: readonly IAppliedCombatOutcome[];
-  },
+  campaign: ICampaign,
   day: Date,
   units: readonly Pick<IRosterUnitProjection, 'unitId' | 'unitName'>[],
 ): readonly string[] {

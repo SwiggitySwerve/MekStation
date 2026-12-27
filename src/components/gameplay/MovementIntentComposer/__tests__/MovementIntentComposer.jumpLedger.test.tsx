@@ -14,13 +14,14 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
   Facing,
   GamePhase,
+  GameSide,
   MovementType,
   type IBudgetOption,
   type IMovementCapability,
-  type IUnitGameState,
 } from '@/types/gameplay';
 
 import type { IMovementComposerContext } from '../composer.types';
@@ -35,14 +36,14 @@ const capability: IMovementCapability = {
   movementHeatProfile: 'mek',
 };
 
-const unit = {
+const unit = createTacticalMapUnitState({
   id: 'wvr',
+  side: GameSide.Player,
   position: { q: -3, r: -2 },
   facing: Facing.North,
-  heat: 0,
   prone: false,
   hullDown: false,
-} as unknown as IUnitGameState;
+});
 
 function budget(
   mode: MovementType,
@@ -85,8 +86,6 @@ function context(
       activeUnitHeat: 0,
       movementCapability: capability,
     },
-    startHex: unit.position,
-    startFacing: unit.facing,
     movementHeatProfile: 'mek',
     budgetOptions,
   };

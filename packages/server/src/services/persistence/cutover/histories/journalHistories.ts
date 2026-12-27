@@ -1,11 +1,6 @@
 /**
- * Journal-backed histories. The journal owner verifies the whole store
- * (quick and foreign-key checks, every event digest, every stream chain,
- * heads and command identities) before any stream is read. Each branch,
- * including rewind candidates, is then resolved and materialized by the
- * branch owner, which proves contiguous revisions and that every child is
- * anchored to the event its parent actually holds. A failed verification
- * makes every stream unreviewable: nothing is read past a refusal.
+ * Branches and rewinds of each journal stream. If the journal fails its own
+ * check, no stream can be reviewed.
  */
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';

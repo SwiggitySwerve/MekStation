@@ -1,11 +1,6 @@
 /**
  * The dock's single command control, its danger predicate, and the gate
  * resolver that decides whether a command may answer for itself.
- *
- * Extracted from `TacticalActionDock.tsx` when the umbrella 19.2 command
- * gate pushed that file past `max-lines`. The split follows the seam the
- * dock already uses for its `.preview` / `.previewSelect` /
- * `.gmIntervention` siblings rather than inventing a new one.
  */
 
 import React, { useState } from 'react';

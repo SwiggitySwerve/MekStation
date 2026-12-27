@@ -59,14 +59,6 @@ import { refitTechnicians } from '../refit/refitTechnicians';
 import { cancelRepairsOfRemovedParts } from '../repair/repairQueueBuilder.reconcile';
 import { createDailyRandom } from '../utils/campaignRng';
 
-/**
- * Day-pipeline processor: advances every `in-progress` refit order by the
- * day's available tech-hours and completes a refit when its hour budget is
- * met.
- *
- * Runs in `DayPhase.UNITS`. Order-tolerant: it only depends on
- * `campaign.refitOrders` being populated by the time it runs.
- */
 export const createRefitProcessor = (
   stores: Pick<ICampaignDayStores, 'roster'>,
 ): IDayProcessor => ({

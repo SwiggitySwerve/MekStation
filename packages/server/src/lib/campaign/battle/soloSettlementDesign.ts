@@ -12,14 +12,17 @@ import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedD
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-function assignedToUnit(
+function boundAssignment(
   db: Database.Database,
   campaignId: string,
   body: SerializedCampaignBody,
   unitId: string,
 ) {
   const unit = body.rosterProjection?.units.find((u) => u.unitId === unitId);
-  return unit && readAssignedDesign(campaignId, unit, db);
+  const assigned = unit && readAssignedDesign(campaignId, unit, db);
+  if (assigned?.kind !== 'bound')
+    throw new Error('Missing assigned campaign construction');
+  return assigned;
 }
 
 /** Settlement requires the unit's bound construction even if a library revision survives. */
@@ -29,21 +32,18 @@ export function soloSettlementDesignDigest(
   body: SerializedCampaignBody,
   unitId: string,
 ): string {
-  const assigned = assignedToUnit(db, campaignId, body, unitId);
-  if (assigned?.kind !== 'bound')
-    throw new Error('Missing assigned campaign construction');
-  return assigned.digest;
+  return boundAssignment(db, campaignId, body, unitId).digest;
 }
 
-/** What the unit's assigned construction costs new, when that is known. */
-export function soloSettlementNewPrice(
+/** That construction's digest and, when it is known, what it costs new. */
+export function soloSettlementDesign(
   db: Database.Database,
   campaignId: string,
   body: SerializedCampaignBody,
   unitId: string,
-): IUnitNewPrice | undefined {
-  const assigned = assignedToUnit(db, campaignId, body, unitId);
-  return assigned?.kind === 'bound' ? unitNewPrice(assigned.design) : undefined;
+): { readonly digest: string; readonly newPrice: IUnitNewPrice | undefined } {
+  const { digest, design } = boundAssignment(db, campaignId, body, unitId);
+  return { digest, newPrice: unitNewPrice(design) };
 }
 
 /**

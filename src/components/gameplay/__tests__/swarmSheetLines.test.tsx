@@ -55,7 +55,6 @@ const sheet = (
   <TacticalUnitInspector
     inspectedUnitId={unitId}
     session={session}
-    viewerPlayerId="viewer"
     viewerSide={viewerSide}
     opponentVisibilityScopes={{}}
     fogContact={null}

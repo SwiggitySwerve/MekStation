@@ -12,15 +12,12 @@
  * REACHES the boundary funnels through before `safeSend` serializes -
  * live broadcast, SessionJoin baseline, guarded replay. Replay
  * envelopes (ReplayStart/End bounds) go through the sibling functions
- * in this module from the same boundary. Applying either per surface
- * let those surfaces disagree, measurably: redacting only the live path
- * left a mid-match joiner's replayed events carrying a field the
- * continuously connected client had already lost.
+ * in this module from the same boundary.
  *
- * Outbound paths that never reach the boundary are unchanged by this
- * slice: `sendReplay`'s no-playerId branch has no viewer to project for
- * (test callers only today), and `answerReconnectRequest` in
- * `p2p/gameSessionChannel` streams raw store rows with no viewer at all.
+ * Outbound paths that never reach the boundary are not projected:
+ * `sendReplay`'s no-playerId branch has no viewer to project for (test
+ * callers only), and `answerReconnectRequest` in `p2p/reconnectResponse`
+ * streams raw store rows with no viewer at all.
  *
  * PURE, like the rest of this directory: no IO, no clock, no store.
  */
@@ -58,12 +55,11 @@ import {
  * declared list, applied once, pinned at the wire.
  *
  * `sequence` is the member that DOES carry information. Under fog the
- * holes in a player's slice of it counted concealed events
- * (`fogStreams`). Player payloads SHALL NOT expose
- * hidden authority identifiers or gaps that reveal concealed events
- * (`Authority and Viewer Sequences Are Separate`). Removal is
- * per-viewer at this projector, not at the event source: GM/authority
- * projection streams keep the field; player projections do not.
+ * holes in a player's slice of it counted concealed events. Player
+ * payloads must not expose hidden authority identifiers or gaps that
+ * reveal concealed events. Removal is per-viewer at this projector, not
+ * at the event source: GM/authority projection streams keep the field;
+ * player projections do not.
  */
 export const AUTHORITY_ONLY_EVENT_FIELDS = [
   'visibility',

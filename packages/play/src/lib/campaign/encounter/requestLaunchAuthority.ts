@@ -1,11 +1,11 @@
 /**
  * Client transport for the launch-authority decision.
  *
- * The launch holds a head it was given when the campaign hydrated and
- * sends THAT head here - not a freshly read one. Re-reading immediately
- * before launching would make the comparison vacuous, because it would
- * always match; the window between hydration and launch is exactly where
- * another client can advance the campaign, and catching that is the job.
+ * The caller supplies the expected head, and the authority compares it with
+ * the current one. The dashboard holds the head from campaign hydration;
+ * solo and hosted launches read it just before resolving forces, which
+ * catches only an advance between the two requests; a fast-forward reads it
+ * once when the run starts.
  *
  * Like `readCampaignLaunchHead`, this never fabricates. A transport
  * failure, a non-JSON body and an unrecognised payload all resolve to
@@ -30,11 +30,7 @@ import { CampaignOwnedForceStaleError } from '@/lib/campaign/encounter/materiali
 export interface ICampaignLaunchConflict {
   readonly code: string;
   readonly reason: string;
-  readonly activeHead: {
-    readonly branchId: string;
-    readonly revision: number;
-    readonly effectiveGeneration: number;
-  };
+  readonly activeHead: IActiveBranchHead;
   readonly resyncAction: string;
 }
 
@@ -86,7 +82,6 @@ function parseAuthority(payload: unknown): LaunchAuthority | null {
 export interface IRequestLaunchAuthorityInput {
   readonly campaignId: string;
   readonly missionId: string;
-  /** The head held since hydration - deliberately not re-read here. */
   readonly expectedHead: IExpectedBranchHead;
   /** Present only for a co-op campaign; absent means no owned forces. */
   readonly sessionId?: string;
@@ -166,19 +161,10 @@ export class CampaignLaunchAuthorityUnavailableError extends Error {
 /**
  * Turn an authority answer into the materializer input.
  *
- * The single decision point both launch paths share, so the dashboard
- * and the fast-forward runner cannot drift into two different readings
- * of the same four answers:
- *
- * - `materialized` and `refused` pass STRAIGHT THROUGH. The materializer
- *   already gates on a refusal before its first POST and throws the
- *   typed stale error, so relaying it here reuses that gate instead of
- *   building a second one.
- * - `current` and `no-authoritative-stream` become `undefined`: the head
- *   is fine and there are no owned forces to field, which is the flat
- *   roster path exactly as it behaves today.
- * - `unavailable` THROWS. Returning `undefined` for it would silently
- *   convert every outage into an ungated launch.
+ * Both launch paths share it. `unavailable` THROWS, so an outage never
+ * becomes an ungated launch; `refused` is relayed to the materializer, which
+ * gates on it before its first write; `current` and
+ * `no-authoritative-stream` yield no owned forces.
  */
 export function ownedForcesFromAuthority(
   authority: LaunchAuthority,

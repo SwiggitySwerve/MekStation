@@ -145,17 +145,15 @@ function campaignIdentity(
     id?: unknown;
     name?: unknown;
   } | null;
+  const bodyName = typeof body?.name === 'string' ? body.name : null;
   if (name === CAMPAIGN_STORE_PERSIST_NAME) {
     return {
       id: typeof body?.id === 'string' ? body.id : null,
-      name: typeof body?.name === 'string' ? body.name : null,
+      name: bodyName,
     };
   }
   const prefix = name.startsWith('missions-') ? 'missions-' : 'campaign-';
-  return {
-    id: name.slice(prefix.length),
-    name: typeof body?.name === 'string' ? body.name : null,
-  };
+  return { id: name.slice(prefix.length), name: bodyName };
 }
 
 function tombstoneState(name: string, envelope: Envelope): unknown {
@@ -190,10 +188,7 @@ function hasContent(name: string, envelope: Envelope): boolean {
   if (typeof state !== 'object' || state === null) return false;
   if (name === CAMPAIGN_STORE_PERSIST_NAME) return bodyOf(envelope) !== null;
   if (name.startsWith('missions-')) {
-    const { missions, scenarios } = state as {
-      missions?: unknown;
-      scenarios?: unknown;
-    };
+    const { missions, scenarios } = state;
     return (
       (Array.isArray(missions) && missions.length > 0) ||
       (Array.isArray(scenarios) && scenarios.length > 0)

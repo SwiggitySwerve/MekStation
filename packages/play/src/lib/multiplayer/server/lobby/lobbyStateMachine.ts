@@ -6,10 +6,6 @@
  * functions are deliberately pure so the `ServerMatchHost` intent
  * dispatchers stay thin (validate auth -> call function -> persist).
  *
- * Errors are thrown as plain `Error`s with a stable prefix so the host
- * can map them to typed `Error` envelopes (`code: 'INVALID_INTENT'`)
- * for the client without re-classifying.
- *
  * Why pure functions instead of a class: tests want to assert seat
  * mutations in isolation, and the host wants to compute the *next*
  * seat array before persisting (so a failed persist leaves the lobby
@@ -21,10 +17,7 @@ import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 // Errors
 
-/**
- * Tag thrown errors with a known prefix so the host's intent handler
- * can lift them straight into an `INVALID_INTENT` Error envelope.
- */
+/** A refused lobby change. */
 export class LobbyStateError extends Error {
   constructor(message: string) {
     super(message);
@@ -329,18 +322,7 @@ export function setReady(
 export function canLaunch(seats: readonly IMatchSeat[]): boolean {
   const playing = seats.filter((s) => s.kind !== 'spectator');
   if (!playing.some((s) => s.kind === 'human')) return false;
-  return playing.every((s) => {
-    switch (s.kind) {
-      case 'ai':
-        return true;
-      case 'human':
-        return s.occupant !== null && s.ready;
-      case 'spectator':
-        return true;
-      default: {
-        const unreachable: never = s.kind;
-        throw new LobbyStateError(`Unknown seat kind: ${String(unreachable)}`);
-      }
-    }
-  });
+  return playing.every(
+    (s) => s.kind === 'ai' || (s.occupant !== null && s.ready),
+  );
 }

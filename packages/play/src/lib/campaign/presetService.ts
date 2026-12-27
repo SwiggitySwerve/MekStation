@@ -59,16 +59,12 @@ export function applyPreset(
   const presetDef = getPresetDefinition(preset);
   return {
     ...defaults,
-    // Only new campaigns hire from the start. The defaults keep hiring off,
-    // because a save without the setting reads as off.
+    // Only new campaigns start with these: the defaults keep them off, because
+    // a save without one of the settings reads it as off.
     personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
-    // The same holds for weekly contract battles.
     useAtBScenarios: true,
-    // The same for units that arrive later.
     reinforcementsArriveLater: true,
-    // The same for enemy fighters, which no older save had.
     enemyAirSupport: NEW_CAMPAIGN_AIR_SUPPORT,
-    // The same for maintenance and the unit market, which older saves never had.
     checkMaintenance: true,
     unitMarketMethod: 'atb_monthly',
     ...typeDefaults,

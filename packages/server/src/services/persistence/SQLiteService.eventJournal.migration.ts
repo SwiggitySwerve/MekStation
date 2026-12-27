@@ -1,12 +1,9 @@
-const MAX_SAFE_INTEGER = 9007199254740991;
-
-const nonempty = (column: string): string => `length(trim(${column})) > 0`;
-const safeIntegerRange = (column: string, minimum: number): string =>
-  `typeof(${column}) = 'integer' AND ${column} BETWEEN ${minimum} AND ${MAX_SAFE_INTEGER}`;
-const safeNonnegative = (column: string): string => safeIntegerRange(column, 0);
-const safePositive = (column: string): string => safeIntegerRange(column, 1);
-const digest = (column: string): string =>
-  `length(${column}) = 64 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
+import {
+  digest,
+  nonempty,
+  safeNonnegative,
+  safePositive,
+} from './migrationChecks';
 
 export const EVENT_JOURNAL_MIGRATION = {
   version: 8,

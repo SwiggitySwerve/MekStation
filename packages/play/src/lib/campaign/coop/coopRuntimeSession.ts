@@ -28,10 +28,7 @@ import {
 } from '@/lib/campaign/coop/coopSessionEnded';
 import { campaignMarketIntentContext } from '@/lib/campaign/markets/authoritativeOffers';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
-import {
-  CampaignGmArbiter,
-  PRODUCTION_PROPOSAL_TIMEOUT_MS,
-} from '@/lib/multiplayer/server/CampaignGmArbiter';
+import { CampaignGmArbiter } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
@@ -97,7 +94,6 @@ export async function openCoopRuntimeSession(
   const arbiter = new CampaignGmArbiter(
     host,
     options.arbitrationMode ?? 'host-review',
-    { proposalTimeoutMs: PRODUCTION_PROPOSAL_TIMEOUT_MS },
   );
   // The host ending the session closes this browser's half of it too.
   const stopListening = subscribeCoopSessionEnded(() => {

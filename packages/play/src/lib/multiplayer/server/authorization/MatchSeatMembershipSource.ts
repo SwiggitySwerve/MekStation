@@ -275,12 +275,4 @@ export class MatchSeatMembershipSource implements IMembershipSource {
     if (primary === undefined) return null;
     return member(primary.slotId, playingSlotIds);
   }
-
-  public async currentMembershipRevision(
-    campaignSessionId: string,
-  ): Promise<number> {
-    const meta = await this.metaFor(campaignSessionId);
-    if (meta === null) return -1;
-    return membershipEpoch(this.store, meta);
-  }
 }

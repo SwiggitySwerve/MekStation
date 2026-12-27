@@ -1,10 +1,6 @@
 /**
- * Campaign serialization
- *
- * Pure, total `serializeCampaign` / `deserializeCampaignBody` functions.
- * A round-trip (`deserializeCampaignBody(serializeCampaign(c))`)
- * reproduces the original campaign — `Map`s restored as `Map`s, `Date`s restored as
- * `Date`s, `Money` restored as `Money`.
+ * Campaign serialization: a campaign to its JSON form and back. Loading also
+ * normalizes offers and the shopping list and throws on invalid stored contracts.
  */
 
 import type { CampaignGoneBack } from '@/types/campaign/BattleCorrection';
@@ -12,7 +8,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { CampaignType } from '@/types/campaign/CampaignType';
 import type { TransactionType } from '@/types/campaign/enums/TransactionType';
-import type { IDailyBattleAuditEntry } from '@/types/campaign/IDailyBattleAuditEntry';
+import type { IDailyBattleAuditExtensions } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { IFinances } from '@/types/campaign/IFinances';
 import type { ILoan } from '@/types/campaign/Loan';
 import type {
@@ -121,20 +117,11 @@ function deserializeFinances(finances: SerializedFinances): IFinances {
  * Serialize a live `ICampaign` into a JSON-safe `SerializedCampaignBody`:
  * `Map` fields become arrays of `[key, value]` pairs, `Date` fields
  * become ISO strings, and the `finances` sub-tree is flattened.
- *
- * Pure and total — never throws, never mutates the input.
+ * Never mutates the input; an invalid date throws.
  */
 export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
-  // Command-tier extension fields (loans / markets) live on the campaign
-  // behind `ICampaignCommandExtensions` — widen once so the serializer
-  // sees them.
-  const extended = campaign as ICampaignWithCommand;
-  const dailyBattleAudit =
-    (
-      campaign as ICampaign & {
-        dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
-      }
-    ).dailyBattleAudit ?? undefined;
+  const extended = campaign as ICampaignWithCommand &
+    IDailyBattleAuditExtensions;
   return {
     id: campaign.id,
     name: campaign.name,
@@ -172,17 +159,14 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
     owedDayWork: campaign.owedDayWork,
     owedJourney: campaign.owedJourney,
     recentlyAppliedOutcomes: campaign.recentlyAppliedOutcomes,
-    dailyBattleAudit,
+    dailyBattleAudit: extended.dailyBattleAudit ?? undefined,
     // The loan ledger is a campaign-extension field; every `ICampaignLoan`
     // field is already a JSON-safe scalar so it serializes directly. Omitted
     // when absent.
     loans: extended.loans,
     // Audit D-10 (W3.4): the replayability seed travels with the body.
     rngSeed: campaign.rngSeed,
-    // W3.1 follow-on (T3): mirror the remaining store-path fields into the
-    // server body — combat teams, refit/prestige/morale/starmap state,
-    // co-op identity, and the command-tier markets. All JSON-safe shapes;
-    // all optional, so they vanish from the wire when absent.
+    // All optional, so absent ones vanish from the JSON.
     combatTeams: campaign.combatTeams,
     refitOrders: campaign.refitOrders,
     unitConfigurations: campaign.unitConfigurations,
@@ -216,8 +200,6 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
  * Rebuild a live `ICampaign` from a `SerializedCampaignBody`: arrays of
  * pairs become `Map`s, ISO strings become `Date`s, and `finances` is
  * rehydrated with `Money` instances.
- *
- * Pure and total — the inverse of `serializeCampaign`.
  */
 export function deserializeCampaignBody(
   body: SerializedCampaignBody,
@@ -275,10 +257,7 @@ export function deserializeCampaignBody(
     // Audit D-10 (W3.4): restore the replayability seed. Absent on
     // pre-fix snapshots — daily RNG falls back to an id-derived seed.
     ...(body.rngSeed !== undefined ? { rngSeed: body.rngSeed } : {}),
-    // W3.1 follow-on (T3): restore the mirrored store-path fields. All
-    // optional — absent on pre-fix snapshots, in which case the campaign
-    // simply carries no such field (every consumer already defaults to an
-    // empty projection), matching the store path's deserializeCampaign.
+    // All optional: old snapshots may have none of these.
     combatTeams: body.combatTeams,
     refitOrders: body.refitOrders,
     unitConfigurations: body.unitConfigurations,

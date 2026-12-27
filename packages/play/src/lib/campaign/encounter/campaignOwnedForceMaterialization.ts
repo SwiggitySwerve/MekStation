@@ -1,41 +1,14 @@
 /**
  * Authoritative owned-force materialization.
  *
- * Scenario materialization builds its player force from a flat roster
- * list handed in by the caller. That list has no branch, no revision and
- * no owner: two tactical players share one campaign roster, so "these are
- * the units going to the mission" cannot say WHOSE they are, and nothing
- * checks that the caller's picture of the campaign is still the current
- * one. A client holding a superseded view launches a stale encounter and
- * is told nothing.
+ * The launch head is read from the branch store and checked before anything
+ * else; a refusal is returned, not thrown, so the caller refuses before its
+ * first write. This module only reads.
  *
- * This module answers both questions before anything is created:
- *
- * - **From which history?** The active head is read from the branch store
- *   rather than assumed. Production is genesis-only, so today that head is
- *   the backfilled root at its effective generation - but it is READ, never
- *   named here, because a hard-coded branch id would keep answering `root`
- *   on the day a candidate is activated and would materialize the wrong
- *   lineage while looking correct.
- * - **Whose forces?** Ownership comes from the durable claim rows the
- *   creation checkpoint wrote (the reserved creation mission id, held by
- *   each slot's placeholder) with per-mission claims taking precedence for
- *   the mission being launched. A force a slot owned at creation that some
- *   other participant now holds for THIS mission is a stale ownership
- *   revision, not a force to quietly materialize.
- *
- * IT APPENDS NOTHING AND CREATES NOTHING. Every path is a read, and the
- * refusal is returned rather than thrown so the caller can refuse before
- * its first POST. That ordering is the whole point: a refusal that arrived
- * after the encounter existed would be a report, not a gate.
- *
- * Every deploying force materializes into ONE player side. That is the
- * shipped co-op doctrine, not a shortcut - `composeCoopEncounter` builds
- * "ONE IEncounter whose force roster is the union of both players'
- * selected forces, all assigned to the SAME side against the encounter's
- * OpFor", and `IEncounter` carries a single
- * `playerForceId`. Per-slot attribution survives on the returned units so
- * seat/unit-ownership validation can still reject a cross-player intent.
+ * With a session, the signed participation records say who deploys which
+ * units; without one, the creation claims of the two slots do, with
+ * per-mission claims taking precedence. Every deploying force joins ONE
+ * player side, and each slot keeps its own attribution.
  */
 
 import type { IAdoptedUnitReference } from '@/lib/campaign/authority/campaignAdoptedUnitReference';
@@ -216,8 +189,7 @@ function refuse(
  * A per-mission claim by the slot's placeholder wins over the creation
  * claim, so a GM who reassigns a force for one mission does not have to
  * rewrite the campaign's creation-time ownership to do it. A slot holding
- * several forces for a mission contributes all of them; the first is only
- * used to name the slot in diagnostics.
+ * several forces for a mission contributes all of them.
  */
 function ownedForceIdsForSlot(
   ports: IOwnedForceMaterializationPorts,
@@ -491,11 +463,8 @@ function signedMissionForces(
 }
 
 /**
- * The player side's units, in slot order.
- *
- * The union both slots field, flattened for the single `playerForceId`
- * the encounter carries. Slot attribution is not lost - it stays on
- * `slots` - this is only the shape the force-assignment calls need.
+ * The player side's units, in slot order, flattened for the single
+ * `playerForceId`; attribution stays on `slots`.
  */
 export function ownedPlayerForceUnits(
   slots: readonly IOwnedSlotForce[],

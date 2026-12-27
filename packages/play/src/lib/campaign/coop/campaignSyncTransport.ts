@@ -226,19 +226,18 @@ export function connectCampaignSyncTransport(
   const emitError = (error: unknown): void => {
     errorListeners.forEach((handler) => handler(error));
   };
-  const sendEnvelope = (message: ICampaignClientMessage): boolean => {
-    if (closed) return false;
+  const sendEnvelope = (message: ICampaignClientMessage): void => {
+    if (closed) return;
     const parsed = ClientMessageSchema.safeParse(message);
     if (!parsed.success) {
       emitError(new Error('Campaign sync frame failed local validation'));
-      return false;
+      return;
     }
     if (socket.readyState !== 1) {
       pendingOutbound.push(parsed.data as ICampaignClientMessage);
-      return false;
+      return;
     }
     sendParsedEnvelope(parsed.data as ICampaignClientMessage);
-    return true;
   };
   const sendParsedEnvelope = (message: ICampaignClientMessage): void => {
     socket.send(JSON.stringify(message));

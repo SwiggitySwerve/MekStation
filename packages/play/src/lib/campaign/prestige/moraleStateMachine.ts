@@ -1,17 +1,6 @@
 /**
- * Company Morale State Machine
- *
- * Pure functions, no IO. Morale is a linearly-ordered state machine
- * (`Mutinous → Unhappy → Steady → High → Elite`). `evaluateMoraleTransition`
- * inspects the enumerated `IMoraleSignals` for one day and returns at most
- * one step transition — up, down, or none. One step per day
- * keeps morale from swinging wildly.
- *
- * The signal tally is deterministic: the positive signal (victories) and the
- * negative signals (defeats, missed pay, desertions) are weighed; if the net
- * is positive morale steps up, if negative it steps down, if zero it holds.
- * A single bad day cannot crater morale because the step is always exactly
- * one.
+ * Company morale: `Mutinous → Unhappy → Steady → High → Elite`. A day moves it
+ * at most one step, so it cannot swing wildly.
  *
  * Paying the costs is the baseline, not a signal: a paid day scores 0, so a
  * company that merely pays its way does not climb. This is an application
@@ -108,30 +97,22 @@ export function evaluateMoraleTransition(
 ): IMoraleEvaluation {
   const score = scoreSignals(signals);
   const rank = moraleRank(currentState);
+  const hold: IMoraleEvaluation = {
+    from: currentState,
+    to: currentState,
+    direction: null,
+    transition: null,
+  };
 
   // Net-zero pressure — morale holds.
-  if (score === 0) {
-    return {
-      from: currentState,
-      to: currentState,
-      direction: null,
-      transition: null,
-    };
-  }
+  if (score === 0) return hold;
 
   const direction: 'up' | 'down' = score > 0 ? 'up' : 'down';
   const nextRank = direction === 'up' ? rank + 1 : rank - 1;
 
   // Already at a boundary — morale cannot step further; it holds.
   const to = MORALE_STATE_ORDER[nextRank];
-  if (to === undefined) {
-    return {
-      from: currentState,
-      to: currentState,
-      direction: null,
-      transition: null,
-    };
-  }
+  if (to === undefined) return hold;
 
   const transition: IMoraleTransition = {
     from: currentState,

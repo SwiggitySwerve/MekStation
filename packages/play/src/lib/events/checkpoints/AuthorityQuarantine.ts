@@ -51,11 +51,7 @@ export interface IAuthorityEventIntegrity {
   readonly digest: string | null;
 }
 
-export type AuthorityCorruptionReason =
-  | 'sequence-gap'
-  | 'broken-lineage'
-  | 'duplicate-receipt'
-  | 'missing-digest';
+export type AuthorityCorruptionReason = (typeof QUARANTINABLE)[number];
 
 export interface IAuthorityCorruption {
   readonly reason: AuthorityCorruptionReason;

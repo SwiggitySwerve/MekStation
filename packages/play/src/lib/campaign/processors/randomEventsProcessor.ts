@@ -101,16 +101,13 @@ function debitGrayMondayLoss(
   if (seizure?.type !== 'financial') return campaign;
   return {
     ...campaign,
-    finances: {
-      ...campaign.finances,
-      ...recordTransaction(campaign.finances, {
-        id: `gray-monday-${date.toISOString().slice(0, 10)}`,
-        type: TransactionType.Expense,
-        amount: new Money(-seizure.amount),
-        date,
-        description: seizure.description,
-      }),
-    },
+    finances: recordTransaction(campaign.finances, {
+      id: `gray-monday-${date.toISOString().slice(0, 10)}`,
+      type: TransactionType.Expense,
+      amount: new Money(-seizure.amount),
+      date,
+      description: seizure.description,
+    }),
   };
 }
 

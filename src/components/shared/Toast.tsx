@@ -353,10 +353,6 @@ export function ToastProvider({
  */
 let toastRef: ToastContextValue | null = null;
 
-/**
- * Show a toast from outside React components
- * Requires a mounted ToastProvider
- */
 export function toast(config: Omit<ToastConfig, 'id'>): void {
   if (toastRef) {
     toastRef.showToast(config);

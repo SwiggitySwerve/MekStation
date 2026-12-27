@@ -17,35 +17,21 @@
  * Three failure modes, checked in this order:
  *
  *  (a) **Zero-armor start**: any deployed unit whose starting armor +
- *      structure totals are zero. `IGameUnit.armorByLocation` /
- *      `.structureByLocation` are the construction-time values copied
- *      verbatim into `IUnitGameState.armor` / `.structure` at
- *      `GameCreated` (`utils/gameplay/gameState/initialization.ts:139-140`:
- *      `armor: unit.armorByLocation ? { ...unit.armorByLocation } : {}`)
- *      — so these fields ARE the session's "starting" snapshot, and an
- *      empty/undefined map reproduces the #998 shape exactly. Scoped to
- *      BattleMechs (the only unit type the fast-forward runner's
- *      `buildPreparedBattleData` path constructs today)
- *      — non-Mek unit types seed armor/structure through their own
- *      `*Init` blocks and are out of this guard's current scope; a
- *      general event-replay-from-`GameCreated` approach was considered
- *      and rejected as unneeded complexity for that scope (no session
- *      snapshot other than `IGameUnit`'s construction fields is needed
- *      for the guard's actual production use).
+ *      structure totals are zero, the #998 record-sheet-empty-maps shape.
+ *      A unit's starting total is its carried campaign condition
+ *      (`IGameUnit.campaignCondition`, per map), else its `armorByLocation`
+ *      / `structureByLocation`; every session unit is checked. The session
+ *      already holds these, so no event replay is needed.
  *  (b) **Zero cumulative damage**: every unit's remaining armor +
  *      structure (the derived outcome's `unitDeltas`) equals its
  *      starting totals. This condition trips ALONE, regardless of the
  *      event log: AND-ing "no damage-bearing event" into the trip
  *      condition would let phantom damage pass (events present + state
- *      untouched satisfies neither AND-ed clause). When `DamageApplied` events
- *      (the canonical damage-bearing event — fires for weapon fire AND
- *      self-damage sources like ammo explosions/falling/heat alike, per
- *      `IDamageAppliedPayload`'s doc comment) exist alongside the unchanged
- *      deltas, the thrown diagnostics additionally name the **phantom-damage
- *      signature**: because condition (b) already established every unit's
- *      delta is unchanged, ANY `DamageApplied` event under this branch
- *      necessarily targeted an id whose recorded state never moved — precisely
- *      the dual-id-construction class (#1019 family).
+ *      untouched satisfies neither AND-ed clause). The thrown diagnostics
+ *      additionally name the **phantom-damage signature** (the #1019
+ *      dual-id-construction family) when a positive `DamageApplied` event
+ *      (weapon fire or self-damage such as ammo explosions, falls and heat)
+ *      exists alongside the unchanged totals.
  *  (c) **Unjustified terminal outcome**: a completed session recorded a
  *      terminal outcome with no combat, withdrawal, or concession event
  *      justifying it — a battle may only end
@@ -186,19 +172,13 @@ function buildDiagnosticTable(
       unitId: unit.id,
       unitRef: unit.unitRef,
       startingArmor: sumLocations(
-        unit.campaignCondition?.armor ??
-          (unit.armorByLocation as Record<string, number> | undefined),
+        unit.campaignCondition?.armor ?? unit.armorByLocation,
       ),
       startingStructure: sumLocations(
-        unit.campaignCondition?.structure ??
-          (unit.structureByLocation as Record<string, number> | undefined),
+        unit.campaignCondition?.structure ?? unit.structureByLocation,
       ),
-      remainingArmor: sumLocations(
-        delta.armorRemaining as Record<string, number>,
-      ),
-      remainingStructure: sumLocations(
-        delta.internalsRemaining as Record<string, number>,
-      ),
+      remainingArmor: sumLocations(delta.armorRemaining),
+      remainingStructure: sumLocations(delta.internalsRemaining),
     };
   });
 }

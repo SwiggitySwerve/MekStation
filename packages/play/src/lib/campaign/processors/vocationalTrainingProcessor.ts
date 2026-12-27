@@ -2,7 +2,8 @@
  * Vocational Training Day Processor
  *
  * Implements monthly vocational training checks for personnel.
- * Each eligible person gets a 2d6 roll vs target number every 30 days.
+ * Each eligible person rolls 2d6 vs a target number at a set interval (30 days
+ * by default).
  * Success awards vocational XP; failure awards nothing.
  * Timer resets after check regardless of outcome.
  *
@@ -80,21 +81,11 @@ function isEligibleForVocational(
  * roster patches via `applyPilotPatches`. The personnel Map is gone.
  */
 function applyVocationalResults(
-  events: IDayEvent[],
+  xpAwards: ReadonlyMap<string, number>,
   timerUpdates: ReadonlyMap<string, number>,
   rosterEntries: readonly ICampaignRosterEntry[],
   stores: ICampaignDayStores,
 ): void {
-  // Build map of personId -> XP amount to award from events
-  const xpAwards = new Map<string, number>();
-  for (const event of events) {
-    const personId = event.data?.personId as string | undefined;
-    const amount = event.data?.amount as number | undefined;
-    if (personId && amount) {
-      xpAwards.set(personId, (xpAwards.get(personId) ?? 0) + amount);
-    }
-  }
-
   // Index roster entries for O(1) lookup so we can compute new xp/traits.
   const entryById = new Map(rosterEntries.map((e) => [e.pilotId, e]));
   const patches = new Map<string, Partial<ICampaignRosterEntry>>();
@@ -143,6 +134,7 @@ export function processVocationalTraining(
 
   // timerUpdates maps pilotId -> new timer value; committed via applyPilotPatches.
   const timerUpdates = new Map<string, number>();
+  const xpAwards = new Map<string, number>();
 
   for (const entry of rosterEntries) {
     const pilot = pilotsByPilotId.get(entry.pilotId) ?? null;
@@ -159,6 +151,11 @@ export function processVocationalTraining(
       const roll = roll2d6(random);
 
       if (roll >= targetNumber) {
+        if (vocationalXP)
+          xpAwards.set(
+            entry.pilotId,
+            (xpAwards.get(entry.pilotId) ?? 0) + vocationalXP,
+          );
         events.push({
           type: 'vocational',
           description: `Vocational training (rolled ${roll} vs TN ${targetNumber})`,
@@ -180,7 +177,7 @@ export function processVocationalTraining(
     }
   }
 
-  applyVocationalResults(events, timerUpdates, rosterEntries, stores);
+  applyVocationalResults(xpAwards, timerUpdates, rosterEntries, stores);
 
   return { updatedCampaign: campaign, events };
 }

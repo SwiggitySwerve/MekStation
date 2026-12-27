@@ -15,20 +15,19 @@ import type {
   IHexGrid,
   IMovementCapability,
   ITacticalCommandContext,
-  IUnitGameState,
 } from '@/types/gameplay';
 
 import { useGameMovementPlanning } from '@/components/gameplay/battleMovement/useGameMovementPlanning';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
   Facing,
   GamePhase,
   GameSide,
   GameStatus,
-  LockState,
   MovementType,
 } from '@/types/gameplay';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { createHexGrid, getHex } from '@/utils/gameplay/hexGrid';
 import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 
 import type { IMovementComposerContext } from '../composer.types';
@@ -43,26 +42,14 @@ const wolverine: IMovementCapability = {
   movementHeatProfile: 'mek',
 };
 
-const unit: IUnitGameState = {
+const unit = createTacticalMapUnitState({
   id: 'wvr',
   side: GameSide.Player,
   position: { q: -1, r: 1 },
   facing: Facing.North,
-  heat: 0,
-  movementThisTurn: MovementType.Stationary,
-  hexesMovedThisTurn: 0,
-  armor: {},
-  structure: {},
-  destroyedLocations: [],
-  destroyedEquipment: [],
-  ammo: {},
-  pilotWounds: 0,
-  pilotConscious: true,
-  destroyed: false,
   prone: false,
   hullDown: false,
-  lockState: LockState.Pending,
-};
+});
 
 function obstacleGrid(): IHexGrid {
   let grid = createHexGrid({ radius: 6 });
@@ -75,10 +62,7 @@ function obstacleGrid(): IHexGrid {
     { q: -4, r: -2 },
   ];
   for (const coord of ring) {
-    const hex = [...grid.hexes.values()].find(
-      (candidate) =>
-        candidate.coord.q === coord.q && candidate.coord.r === coord.r,
-    );
+    const hex = getHex(grid, coord);
     if (!hex) throw new Error(`missing hex ${coord.q},${coord.r}`);
     grid = setHex(grid, coord, hex.terrain, 3);
   }
@@ -138,8 +122,6 @@ const context: IMovementComposerContext = {
   capability: wolverine,
   unit,
   commandContext,
-  startHex: unit.position,
-  startFacing: unit.facing,
   movementHeatProfile: 'mek',
   session,
 };

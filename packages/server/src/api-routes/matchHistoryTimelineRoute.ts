@@ -2,7 +2,7 @@
  * `GET /api/matches/:id/timeline` — one seated viewer's audit timeline.
  *
  * The service returns a bare array. The HTTP body adds `timelineDigest`
- * from the same `viewerTimelineDigest` the export arm already carries,
+ * from the same `viewerProjectionHash` the export arm already carries,
  * so the two surfaces can be compared as numbers rather than eyeballed.
  * The service signature is left alone; digesting here is the route's
  * job because it is the caller that receives the array.
@@ -20,12 +20,12 @@ import {
   readMatchHistoryLineage,
   rejectMatchHistoryFailure,
 } from '@/api-routes/matchHistoryViewerChain';
+import { viewerProjectionHash } from '@/lib/campaign/sync/campaignViewerProjection';
 import {
   FOG_REFUSAL,
   recordIsClosed,
 } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
-import { viewerTimelineDigest } from '@/lib/multiplayer/server/history/viewerTimelineDigest';
 
 export interface IMatchHistoryTimelineBody {
   readonly timeline: readonly IViewerTimelineEntry[];
@@ -63,7 +63,7 @@ export default async function handler(
     );
     res.status(200).json({
       timeline,
-      timelineDigest: viewerTimelineDigest(timeline),
+      timelineDigest: viewerProjectionHash(timeline),
       lineage,
     });
   } catch (error) {

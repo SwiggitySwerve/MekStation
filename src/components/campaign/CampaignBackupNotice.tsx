@@ -74,7 +74,6 @@ function RestoreBackupButton({
       <div className="w-full sm:w-auto">
         <Button
           variant="secondary"
-          size="sm"
           onClick={() => void ask()}
           disabled={busy}
           data-testid="restore-backup"

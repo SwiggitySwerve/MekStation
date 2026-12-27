@@ -67,7 +67,6 @@ export function sendLoggedSuccessApiError(
   label: string,
   error: unknown,
 ): void {
-  // API errors are intentionally logged for server-side diagnostics.
   logger.error(label, error);
   res.status(500).json({
     success: false,

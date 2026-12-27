@@ -128,9 +128,7 @@ export class InMemoryMatchStore
     if (rec.sequences.has(event.sequence)) {
       throw new MatchStoreSequenceCollisionError(matchId, event.sequence);
     }
-    // Transactional all-or-nothing semantics: only mutate the record
-    // after both checks pass. If we ever made this network-backed we'd
-    // wrap append+sequence-mark in a single SQL transaction.
+    // Change the record only after both checks pass.
     rec.events.push(event);
     rec.sequences.add(event.sequence);
     rec.meta = Object.freeze({
@@ -143,11 +141,7 @@ export class InMemoryMatchStore
    * Append a whole command atomically (the in-memory
    * store is a CONTRACT-COMPATIBLE dev/test adapter).
    *
-   * Deliberately identical in behaviour to `DurableMatchStore`, and
-   * proven so by a shared contract suite rather than by inspection. A
-   * dev adapter that answers differently is worse than none: every test
-   * written against it would be describing a store that production does
-   * not have.
+   * A shared contract suite runs against this store and `DurableMatchStore`.
    *
    * Atomicity here is not a transaction but the same guarantee reached
    * differently - every check runs before anything is written, and the

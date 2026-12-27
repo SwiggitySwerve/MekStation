@@ -1,15 +1,15 @@
 /**
- * Fully-populated campaign fixture for persistence tests.
- *
- * Builds an `ICampaign` with non-empty `forces` and `missions` maps,
- * `Date` fields, and a finances tree carrying `Money` instances and a
- * dated transaction — the round-trip and integration tests exercise
- * every shape the serializer must handle.
+ * Campaign fixture for persistence tests: non-empty `forces` and `missions`
+ * maps, `Date` fields, a `Money` balance and a dated transaction.
  */
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IMission } from '@/types/campaign/Campaign';
 import type { IForce } from '@/types/campaign/Force';
+import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 
 import { createCampaign } from '@/types/campaign/Campaign';
 import {
@@ -19,6 +19,16 @@ import {
 } from '@/types/campaign/enums';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
+
+/** A fresh parse of the frozen save written before the mission-status machine. */
+export function readPreMachineSave(): SerializedCampaignBody {
+  return JSON.parse(
+    readFileSync(
+      join(__dirname, 'fixtures', 'missionStatusesPreMachine.json'),
+      'utf8',
+    ),
+  ) as SerializedCampaignBody;
+}
 
 /** A single test force. */
 function makeForce(id: string, name: string): IForce {

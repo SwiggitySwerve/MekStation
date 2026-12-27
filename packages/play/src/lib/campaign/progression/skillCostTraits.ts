@@ -2,7 +2,6 @@
  * Skill Cost Trait Modifiers
  *
  * Implements trait-based cost modifiers for skill improvement.
- * Traits stack multiplicatively to adjust XP costs based on character abilities.
  *
  * @module campaign/progression/skillCostTraits
  */
@@ -51,33 +50,15 @@ export function isTechSkill(skillType: ISkillType): boolean {
 /**
  * Calculates the trait multiplier for skill improvement costs.
  *
- * Traits stack multiplicatively:
- * - Slow Learner: +20% cost (multiplier += 0.2)
- * - Fast Learner: -20% cost (multiplier -= 0.2)
- * - Gremlins: +10% cost for tech skills only (multiplier += 0.1)
- * - Tech Empathy: -10% cost for tech skills only (multiplier -= 0.1)
- *
- * The final multiplier is floored at 0.1 (10% minimum cost).
+ * Each applicable trait adds to or takes from 1:
+ * - Slow Learner: +0.2
+ * - Fast Learner: -0.2
+ * - Gremlins: +0.1, tech skills only
+ * - Tech Empathy: -0.1, tech skills only
  *
  * @param entry - The roster entry whose traits to evaluate
  * @param skillId - The skill ID to check (used to determine if tech skill)
- * @returns The trait multiplier (1.0 = no modifier, >1.0 = increased cost, <1.0 = decreased cost)
- *
- * @example
- * // Entry with no traits
- * calculateTraitMultiplier(entry, 'gunnery'); // 1.0
- *
- * // Entry with Slow Learner trait
- * calculateTraitMultiplier(entry, 'gunnery'); // 1.2
- *
- * // Entry with Fast Learner trait
- * calculateTraitMultiplier(entry, 'gunnery'); // 0.8
- *
- * // Entry with Slow Learner + Gremlins on tech skill
- * calculateTraitMultiplier(entry, 'tech-mech'); // 1.3 (1 + 0.2 + 0.1)
- *
- * // Entry with Gremlins on non-tech skill (ignored)
- * calculateTraitMultiplier(entry, 'gunnery'); // 1.0
+ * @returns The trait multiplier (1.0 = no modifier)
  */
 export function calculateTraitMultiplier(
   entry: Pick<ICampaignRosterEntry, 'traits'>,
@@ -109,8 +90,7 @@ export function calculateTraitMultiplier(
     }
   }
 
-  // Floor at 10% cost (0.1 multiplier)
-  return Math.max(0.1, multiplier);
+  return multiplier;
 }
 
 /** What players read beside the prices below. */
@@ -133,19 +113,13 @@ function getSkillImprovementCost(
   currentLevel: number,
 ): number {
   const skillType = SKILL_CATALOG[skillId];
-  if (!skillType) {
-    // Default: 10 * (currentLevel + 1) if skill not found
-    return 10 * (currentLevel + 1);
-  }
-
-  // Use the skill's cost array
   const reached = currentLevel + 1;
-  if (reached >= 1 && reached < skillType.costs.length) {
+  if (skillType && reached >= 1 && reached < skillType.costs.length) {
     return itemAt(skillType.costs, reached);
   }
 
-  // Fallback for levels beyond the cost array
-  return 10 * (currentLevel + 1);
+  // Unknown skill, or a level outside its cost array.
+  return 10 * reached;
 }
 
 /**
@@ -178,10 +152,8 @@ export function getSkillImprovementCostWithTraits(
   currentLevel: number,
   entry: Pick<ICampaignRosterEntry, 'traits'>,
 ): number {
-  // Get base cost from skill catalog
   const baseCost = getSkillImprovementCost(skillId, currentLevel);
 
-  // Calculate trait multiplier
   const traitMultiplier = calculateTraitMultiplier(entry, skillId);
 
   // Apply multiplier and round to nearest integer, minimum 1 XP

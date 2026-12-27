@@ -1,15 +1,8 @@
 /**
  * REST choreography for scenario materialization.
  *
- * The three calls that actually build an encounter out of the forces
- * API: create a force with its units, create and
- * configure the encounter, attach a force to a side. Extracted from the
- * materializer so that file stays the ORCHESTRATION - which order things
- * happen in, and what refuses - rather than also being the transport.
- *
- * Every response goes through `assertOperationSuccess`: a 200 carrying
- * `success: false` is a failure, and treating it as one here means the
- * caller never has to re-check.
+ * A mutating call can fail with HTTP 200 and `success: false`;
+ * `assertOperationSuccess` turns that into an error.
  *
  * @module lib/campaign/encounter/materializeCampaignMissionEncounter.rest
  */
@@ -31,14 +24,14 @@ import {
 } from '@/lib/campaign/readiness/airReadiness';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
-import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
+import { VictoryConditionType } from '@/types/encounter';
 import { itemAt } from '@/utils/indexed';
 import { newRecordId } from '@/utils/uuid';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
 import { enemyEquipmentOf, selectBattleOpponents } from './battleOpponents';
-import { battleSetup, missionMapRadius } from './buildEncounterFromScenario';
+import { battleSetup, clearMissionMap } from './buildEncounterFromScenario';
 import { bringsAirSupport, missionOptionalRules } from './enemyAirSupport';
 import { enemyLancesOf } from './enemyLances';
 import {
@@ -156,12 +149,7 @@ export async function createConfiguredEncounter({
   const { mapConfig, victoryConditions } = battle
     ? battleSetup(battle, playerUnits)
     : {
-        mapConfig: {
-          radius: missionMapRadius(playerUnits),
-          terrain: TerrainPreset.Clear,
-          playerDeploymentZone: 'south',
-          opponentDeploymentZone: 'north',
-        },
+        mapConfig: clearMissionMap(playerUnits),
         victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
       };
   const patchResponse = await fetchImpl(encounterPath(encounterId), {

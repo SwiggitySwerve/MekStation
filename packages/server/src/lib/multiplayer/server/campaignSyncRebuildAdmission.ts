@@ -19,11 +19,7 @@ import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-/**
- * WHAT: typed PROJECTION_REBUILDING Error naming the active head.
- * WHY: CHANGE spec campaign-persistence lines 80-85 require the refusal
- * to return the active branch and revision and to append nothing.
- */
+/** Typed PROJECTION_REBUILDING Error naming the active head. */
 function campaignRebuildErrorFrame(
   matchId: string,
   rebuilding: StreamRebuildRefusal,
@@ -48,12 +44,8 @@ function campaignRebuildErrorFrame(
 }
 
 /**
- * WHAT: consult the campaign stream's durable rebuild and send the
- * typed refusal when a lease is live.
- * WHY: without this consult before the three mutating arms, a
- * CampaignHostIntent could commit into the
- * history the correction is replacing. Same reader the HTTP pipeline
- * uses; a store with no lease table answers null.
+ * Sends that refusal when the campaign stream is being rebuilt. A store with no
+ * lease table answers null.
  */
 export function refusedWhileCampaignRebuilding(
   campaignId: string,

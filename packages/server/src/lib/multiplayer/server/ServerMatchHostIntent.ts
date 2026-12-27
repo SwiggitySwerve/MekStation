@@ -48,10 +48,7 @@ import {
   refuseLiveBranchFromIntent,
 } from '@/lib/multiplayer/server/ServerMatchHostBranchAdmission';
 import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
-import {
-  commandRequestFromIntent,
-  readActorUnitId,
-} from '@/lib/multiplayer/server/ServerMatchHostIntentClaims';
+import { readActorUnitId } from '@/lib/multiplayer/server/ServerMatchHostIntentClaims';
 import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import {
   commandsAnyUnit,
@@ -265,13 +262,9 @@ export async function handleIntent(
   );
   if (principalMismatch) return principalMismatch;
 
-  // A spectator can
-  // never produce an `Intent`. The spectator surface renders no intent
-  // controls, but the server independently rejects ANY intent from a
-  // `kind: 'spectator'` seat — engine-mutating intents AND lobby
-  // intents alike — so a hand-crafted envelope cannot act. No event is
-  // appended. The check runs before lobby routing and before every
-  // integrity gate so a spectator intent is rejected uniformly.
+  // A spectator seat cannot send intents, lobby ones included; the helper
+  // lets a host who watches give some orders. Checked before lobby routing
+  // and every integrity gate.
   const spectatorRejection = await rejectSpectatorIntent(ctx, envelope);
   if (spectatorRejection) {
     return spectatorRejection;
@@ -424,11 +417,7 @@ export async function handleIntent(
     // `deriveCombatOutcome` - the value the campaign consumes for
     // salvage and damage - came out DIFFERENT before and after.
     //
-    // Nothing legitimate is refused by this. The only production caller
-    // of `handleIntent` is the raw client wire frame; GM corrections
-    // never touch this host (nothing under `src/lib/interventions/`
-    // references it), and the designed rewind is a replacement BRANCH
-    // rather than a command on a finished match.
+    // A rewind is a replacement BRANCH, not an order on a finished match.
     //
     // Gated on `status`, deliberately NOT on `isGameOver()`: that also
     // returns true when a side simply has no surviving units, which is
@@ -591,7 +580,7 @@ async function refuseUnauthorizedCommand(
       ctx.viewerResolver,
       principalId,
       ctx.matchId,
-      commandRequestFromIntent(envelope.intent),
+      { kind: 'command' },
     );
     return { viewer };
   } catch (error) {
@@ -634,8 +623,8 @@ async function refuseUnauthorizedCommand(
  * its host; elsewhere not while a teammate still fights. Before the launch
  * every battle command is refused.
  *
- * Force-scope authorization cannot catch these: a Move names `unitId`, not
- * `forceId`, so its force claim is empty and passes. The engine cannot
+ * Force-scope authorization cannot catch these: a Move names `unitId`, not a
+ * force, so it makes no force claim. The engine cannot
  * either, because the dispatch never learns who sent the command.
  *
  * `mayCommandUnit` decides about a unit. Only where the match names no owner

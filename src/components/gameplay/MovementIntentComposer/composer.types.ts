@@ -16,7 +16,6 @@ import type {
   IBudgetOption,
   IEnvironmentalConditions,
   IGameSession,
-  IHexCoordinate,
   IMovementCapability,
   IMovementRangeHex,
   ITacticalCommandContext,
@@ -61,10 +60,6 @@ export interface IMovementComposerContext {
    * predicates the dock's posture commands use), so composer and dock agree.
    */
   readonly commandContext: ITacticalCommandContext;
-  /** The unit's current hex (commit start hex). */
-  readonly startHex: IHexCoordinate | null;
-  /** The unit's current facing (commit start facing). */
-  readonly startFacing: Facing;
   /** Heat profile for jump-heat projection (feeds `selectBudgetOptions`). */
   readonly movementHeatProfile: MovementHeatProfile | undefined;
   /** Active scenario environmental conditions (gravity, wind, light) for budget projection. */

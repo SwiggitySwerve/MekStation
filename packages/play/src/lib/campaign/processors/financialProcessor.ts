@@ -30,33 +30,10 @@ import {
 import { monthlyBills } from '../monthlyBills';
 import { planetaryCostShare } from '../planetaryCostReductions';
 import { buildPilotLookup } from '../utils/pilotLookup';
-
-interface FinancialStepResult {
-  readonly events: IDayEvent[];
-  readonly campaign: ICampaign;
-}
-
-function createTransactionEvent(
-  txType: TransactionType,
-  amount: Money,
-  description: string,
-  balance: Money,
-): IDayEvent {
-  return {
-    type: 'transaction',
-    description: `${description}: ${amount.format()}`,
-    severity: balance.isNegative() ? 'warning' : 'info',
-    data: {
-      transactionType: txType,
-      amount: amount.amount,
-      description,
-      balance: balance.amount,
-    },
-  };
-}
+import { createTransactionEvent } from './transactionEvent';
 
 /** Records a cost and tells it; a cost below half a C-bill is nothing. */
-function charge(campaign: ICampaign, cost: Transaction): FinancialStepResult {
+function charge(campaign: ICampaign, cost: Transaction): IDayProcessorResult {
   const amount = cost.amount.rounded();
   if (amount.isZero()) return { events: [], campaign };
   const finances = recordTransaction(campaign.finances, cost);
@@ -79,7 +56,7 @@ function processMonthlyBills(
   date: Date,
   entries: readonly ICampaignRosterEntry[],
   pilots: ReadonlyMap<string, IPilot>,
-): FinancialStepResult {
+): IDayProcessorResult {
   const bills = monthlyBills(campaign, date, entries, pilots);
   const costs: readonly Transaction[] = [
     {
@@ -104,7 +81,7 @@ function processMonthlyBills(
       description: `Monthly ${bills.foodAndHousingName} costs`,
     },
   ];
-  return costs.reduce<FinancialStepResult>(
+  return costs.reduce<IDayProcessorResult>(
     (done, cost) => {
       const step = charge(done.campaign, cost);
       return { ...step, events: [...done.events, ...step.events] };
@@ -116,7 +93,7 @@ function processMonthlyBills(
 function processLoanPayments(
   campaign: ICampaign,
   date: Date,
-): FinancialStepResult {
+): IDayProcessorResult {
   const loans = campaign.finances.loans;
   if (!loans || loans.length === 0 || !campaign.options.useLoanSystem) {
     return { events: [], campaign };
@@ -175,7 +152,7 @@ function isTaxDay(campaign: ICampaign, date: Date): boolean {
   }
 }
 
-function processTaxes(campaign: ICampaign, date: Date): FinancialStepResult {
+function processTaxes(campaign: ICampaign, date: Date): IDayProcessorResult {
   if (!isTaxDay(campaign, date)) return { events: [], campaign };
 
   const taxAmount = calculateTaxes(campaign);
@@ -192,7 +169,7 @@ function processTaxes(campaign: ICampaign, date: Date): FinancialStepResult {
 function processDailyMaintenance(
   campaign: ICampaign,
   date: Date,
-): FinancialStepResult {
+): IDayProcessorResult {
   const rootForce = campaign.forces.get(campaign.rootForceId);
   if (!rootForce) {
     return { events: [], campaign };

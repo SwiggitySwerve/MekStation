@@ -21,6 +21,7 @@ import {
   type ICanonicalUnitService,
   type IFullUnit,
 } from '@/services/units/CanonicalUnitService';
+import { matchesUnitCriteria } from '@/services/units/matchesUnitCriteria';
 import {
   mapRawIndexRows,
   type RawUnitIndexEntry,
@@ -37,7 +38,6 @@ import {
 } from '@/types/unit/UnitIndex';
 import { itemAt } from '@/utils/indexed';
 import { RecentCache } from '@/utils/recentCache';
-import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import {
   NodeCatalogBVEnricher,
@@ -55,9 +55,6 @@ if (typeof window !== 'undefined' && !isJestRuntime) {
   );
 }
 
-/**
- * Top-level shape of `public/data/units/battlemechs/index.json`.
- */
 interface RawIndexFile {
   units: RawUnitIndexEntry[];
 }
@@ -83,24 +80,13 @@ export interface GetIndexEntryOptions extends UnitLookupOptions {
 }
 
 /**
- * Synchronous, fs-based catalog reader.
- *
- * Lifecycle:
- *   - Index and unit JSONs are loaded lazily on first access.
- *   - The parsed index is kept for the lifetime of the service instance. Of the
- *     full units only the `UNIT_CACHE_LIMIT` last used are kept, so battle
- *     values for the whole catalog do not leave every unit in memory.
- *   - No top-level side effects — nothing is read at import time.
- *
- * Thread safety: this is a single-threaded Node service; no locking is needed.
+ * The parsed index is kept for the lifetime of the service instance. Of the
+ * full units only the `UNIT_CACHE_LIMIT` last used are kept, so battle
+ * values for the whole catalog do not leave every unit in memory.
  */
 export class NodeCanonicalUnitService implements ICanonicalUnitService {
   private readonly projectRoot: string;
 
-  /**
-   * Base directory for catalog data files, resolved at construction time so
-   * every unit load uses a consistent absolute path rooted at cwd.
-   */
   private readonly baseDir: string;
 
   private readonly defaultBVReportPath?: string;
@@ -145,11 +131,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     });
   }
 
-  /**
-   * Load and cache the raw index file from disk.
-   * Called lazily by the first public method that needs index data.
-   * Subsequent calls return the cached version immediately.
-   */
   private loadRawIndex(family: UnitFamily): IUnitIndexEntry[] {
     const cached = this.indexCache.get(family);
     if (cached) return cached;
@@ -296,9 +277,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     return results.length === 1 ? itemAt(results, 0) : results.flat();
   };
 
-  /**
-   * Return all index entries. Loads and caches the index on first call.
-   */
   getIndex = async (
     options: UnitIndexOptions = {},
   ): Promise<readonly IUnitIndexEntry[]> => {
@@ -313,14 +291,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
    * Returns null when the unit id is not found in the index. File read and
    * JSON errors return null for tolerant batch callers and propagate for
    * strict callers, matching the browser service's source-read boundary.
-   *
-   * Boundary validation (`validation-patterns` — Zod Schema Validation at I/O
-   * Boundaries): unit JSON is a bundled data file, so a *schema* violation is
-   * a build/data bug, not a user condition. Once the file is read and JSON-
-   * parsed successfully, it is validated through the generated `UnitContract`
-   * via `parseUnit`; a schema mismatch throws a `UnitContractParseError`
-   * naming the offending field path, failing loud at the loader boundary
-   * instead of corrupting downstream domain code with a malformed unit.
    */
   getByIdSync = (
     referenceId: string,
@@ -376,35 +346,11 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     return this.getByIdSync(id, options);
   };
 
-  /**
-   * Filter the index by the given criteria. Mirrors the fetch-based service's
-   * query() so the random force generator can swap implementations.
-   */
   query = async (
     criteria: IUnitQueryCriteria,
   ): Promise<readonly IUnitIndexEntry[]> => {
-    let results = await this.getIndex({ family: criteria.family });
-
-    if (criteria.techBase !== undefined) {
-      results = results.filter((e) => unitTechLabel(e) === criteria.techBase);
-    }
-    if (criteria.era !== undefined) {
-      results = results.filter((e) => e.era === criteria.era);
-    }
-    if (criteria.weightClass !== undefined) {
-      results = results.filter((e) => e.weightClass === criteria.weightClass);
-    }
-    if (criteria.unitType !== undefined) {
-      results = results.filter((e) => e.unitType === criteria.unitType);
-    }
-    if (criteria.minTonnage !== undefined) {
-      results = results.filter((e) => e.tonnage >= criteria.minTonnage!);
-    }
-    if (criteria.maxTonnage !== undefined) {
-      results = results.filter((e) => e.tonnage <= criteria.maxTonnage!);
-    }
-
-    return results;
+    const index = await this.getIndex({ family: criteria.family });
+    return index.filter((entry) => matchesUnitCriteria(entry, criteria));
   };
 
   /**

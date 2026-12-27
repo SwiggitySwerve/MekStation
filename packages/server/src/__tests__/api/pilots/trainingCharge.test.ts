@@ -1,8 +1,8 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import improveGunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService } from '@/services/pilots';
+
+import { createMockRequest, createMockResponse } from '../nextApiMocks';
 
 jest.mock('@/services/persistence/SQLiteService');
 jest.mock('@/services/pilots');
@@ -17,20 +17,19 @@ const service = {
     skills: { gunnery: 5, piloting: 5 },
     career: { xp: 90 },
   })),
-  canImproveGunnery: jest.fn(() => ({ canImprove: true, cost: 8 })),
-  improveGunnery: jest.fn(() => ({ success: true })),
+  canImprove: jest.fn(() => ({ canImprove: true, cost: 8 })),
+  improve: jest.fn(() => ({ success: true })),
 };
 
 async function improve(campaign: Record<string, unknown>) {
-  const res = { status: jest.fn(), json: jest.fn(), setHeader: jest.fn() };
-  res.status.mockReturnValue(res);
+  const res = createMockResponse();
   await improveGunneryHandler(
-    {
+    createMockRequest({
       method: 'POST',
       query: { id: 'p1' },
       body: { campaign },
-    } as unknown as NextApiRequest,
-    res as unknown as NextApiResponse,
+    }),
+    res,
   );
   return {
     status: res.status.mock.calls[0][0],
@@ -53,12 +52,12 @@ describe('improve-gunnery with paid training', () => {
     const { status, body } = await improve({ trainingCostsMoney: true });
     expect(status).toBe(400);
     expect(body.error).toMatch(/costs C-bills/);
-    expect(service.improveGunnery).not.toHaveBeenCalled();
+    expect(service.improve).not.toHaveBeenCalled();
   });
 
   it('charges nothing for a campaign that does not pay for training', async () => {
     const { status, body } = await improve({});
     expect(status).toBe(200);
-    expect(service.improveGunnery).toHaveBeenCalledTimes(1);
+    expect(service.improve).toHaveBeenCalledTimes(1);
   });
 });

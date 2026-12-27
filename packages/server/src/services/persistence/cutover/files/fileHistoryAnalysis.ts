@@ -107,10 +107,6 @@ function indexLinks(files: readonly IInventoriedFile[]) {
   return links;
 }
 
-function stripExtension(filePath: string, extension: string) {
-  return filePath.slice(0, filePath.length - extension.length);
-}
-
 function analyzeReplayLog(
   file: IInventoriedFile,
   link: IIndexLink | undefined,
@@ -121,13 +117,13 @@ function analyzeReplayLog(
     .split('\n')
     .filter((line) => line.length > 0)
     .map((line) => deserializeEvent(line));
-  const matchId = stripExtension(path.posix.basename(record.path), '.jsonl');
+  const matchId = path.posix.basename(record.path, '.jsonl');
   const history = analyzeEventHistory({
     events,
     ndjson,
     streamId: link
       ? `${link.replaySource}/${matchId}`
-      : stripExtension(record.path, '.jsonl'),
+      : record.path.slice(0, -'.jsonl'.length),
     expectedMatchId: matchId,
   });
   const issues = [...history.issues];
@@ -173,7 +169,7 @@ function analyzeSnapshot(file: IInventoriedFile): FileHistoryRecord {
   const history = analyzeEventHistory({
     events: snapshot.events,
     ndjson: snapshot.events.map((event) => JSON.stringify(event)).join('\n'),
-    streamId: stripExtension(record.path, '.json'),
+    streamId: record.path.slice(0, -'.json'.length),
     expectedMatchId: null,
   });
   const issues = [...history.issues];
@@ -298,7 +294,7 @@ export async function analyzeFileHistory(
   }
   const links = indexLinks(current.files);
   const records = current.files.map((file): FileHistoryRecord => {
-    switch (file.record.kind) {
+    switch (file.record.summary.kind) {
       case FileRecordKind.ReplayLog:
         return analyzeReplayLog(file, links.get(file.record.path));
       case FileRecordKind.SimulationSnapshot:
@@ -311,10 +307,7 @@ export async function analyzeFileHistory(
           ...base(file.record),
           status: FileHistoryStatus.Verified,
           issues: [],
-          entryCount:
-            file.record.summary.kind === FileRecordKind.ReplayIndex
-              ? file.record.summary.entryCount
-              : 0,
+          entryCount: file.record.summary.entryCount,
         };
       default:
         throw new Error('unreachable file kind');

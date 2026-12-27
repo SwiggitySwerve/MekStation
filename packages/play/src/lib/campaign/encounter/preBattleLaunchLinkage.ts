@@ -93,10 +93,6 @@ export function resolveLaunchCampaign(
     ...(force?.assignments ?? []),
     ...(opponent?.assignments ?? []),
   ].filter((slot) => slot.unitId && slot.rosterUnitId);
-  if (rosterSlots.length === 0) {
-    return { campaignId: fromLinkage, conflict: false };
-  }
-
   const slotCampaignIds = new Set<string>();
   for (const slot of rosterSlots) {
     const slotCampaignId = queryValue(slot.campaignId);

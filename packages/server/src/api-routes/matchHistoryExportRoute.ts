@@ -1,11 +1,9 @@
 /**
  * `GET /api/matches/:id/export` — one seated viewer's history snapshot.
  *
- * The service body is written VERBATIM (application/json, no file
- * wrapper). It already carries `timelineDigest` over the projected
- * timeline, which is how a client proves export and timeline agree
- * without a second hash function. includePrivate is not accepted here:
- * that gate is a different letter and would turn this route into an
+ * The answer is the service export plus `lineage`. `timelineDigest` covers the
+ * projected timeline, so a client can prove export and timeline agree.
+ * includePrivate is not accepted here: it would turn this route into an
  * authorization oracle if a player could toggle it.
  *
  * streamId is the URL match id. A caller-supplied streamId would let

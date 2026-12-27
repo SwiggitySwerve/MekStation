@@ -79,14 +79,7 @@ export interface ICampaignHostRegistryLike {
   hasEnded?(matchId: string): Promise<boolean>;
 }
 
-/**
- * The membership facts this module needs, narrowed to three questions.
- *
- * Narrow on purpose: the socket layer should be able to ask "is this
- * person admitted", "have they been revoked", and "record that they
- * joined" - and should not be able to reach the rest of the store from
- * inside a connection handler.
- */
+/** What the socket layer may ask of the seat store, and nothing else of it. */
 export interface ICampaignSessionMembershipPort {
   readonly isActive: (
     campaignId: string,
@@ -113,10 +106,7 @@ export interface ICampaignSessionMembershipPort {
   }) => boolean;
 }
 
-/**
- * What the seat store answered, narrowed to the discriminant this layer
- * acts on. The store returns richer rows; nothing here needs them.
- */
+/** The seat store's answer, narrowed to what this layer acts on. */
 export interface ICampaignSeatBindOutcome {
   readonly kind:
     | 'bound'
@@ -156,11 +146,8 @@ export interface IBindCampaignSyncConnectionDeps {
    */
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   /**
-   * Later-use consult for ReconcileBattle salvage/matchId.
-   * Absent means the DURABLE reader: this binder is server-only, so
-   * the default is bound here rather than inside reconcileCoopBattle
-   * (that module is value-imported by coopHostRegistry / the client
-   * graph; LAW 62 forbids pulling SQLite across that seam).
+   * Later-use consult for ReconcileBattle. Absent means the durable reader,
+   * bound here: a module the browser imports may not load SQLite.
    */
   artifactUse?: CampaignArtifactUseReader;
 }
@@ -488,7 +475,7 @@ async function handleInbound({
 type IDispatchCampaignEnvelopeDeps = Omit<
   IHandleInboundDeps,
   'data' | 'lifecycle'
-> & { envelope: ICampaignClientMessage };
+> & { envelope: Exclude<ICampaignClientMessage, { kind: 'Heartbeat' }> };
 
 async function dispatchCampaignEnvelope({
   envelope,
@@ -506,6 +493,15 @@ async function dispatchCampaignEnvelope({
   membership,
   artifactUse,
 }: IDispatchCampaignEnvelopeDeps): Promise<void> {
+  // A paused session answers before a rebuilding one.
+  const refusedNow = (correlationId?: string): boolean =>
+    refusedWhilePaused(entry, socket, matchId, correlationId) ||
+    refusedWhileCampaignRebuilding(
+      entry.campaignId,
+      matchId,
+      (message) => send(socket, message),
+      correlationId,
+    );
   switch (envelope.kind) {
     case 'CampaignJoin':
       await handleCampaignJoin({
@@ -577,24 +573,10 @@ async function dispatchCampaignEnvelope({
         return;
       }
       // Names the proposal, so the guest's page can send it again when the
-      // game master is back.
+      // game master is back. Refused before dispatch so that a proposal cannot
+      // commit into a rebuilding stream.
       if (
-        refusedWhilePaused(
-          entry,
-          socket,
-          matchId,
-          readStringField(envelope.proposal, 'proposalId') ?? undefined,
-        )
-      ) {
-        return;
-      }
-      // Refuse before dispatch so a proposal cannot commit into a rebuilding
-      // stream.
-      if (
-        refusedWhileCampaignRebuilding(
-          entry.campaignId,
-          matchId,
-          (message) => send(socket, message),
+        refusedNow(
           readStringField(envelope.proposal, 'proposalId') ?? undefined,
         )
       ) {
@@ -603,37 +585,11 @@ async function dispatchCampaignEnvelope({
       await handleCampaignProposal({ envelope, socket, entry, matchId });
       return;
     case 'CampaignDecision':
-      if (refusedWhilePaused(entry, socket, matchId, envelope.proposalId)) {
-        return;
-      }
-      if (
-        refusedWhileCampaignRebuilding(
-          entry.campaignId,
-          matchId,
-          (message) => send(socket, message),
-          envelope.proposalId,
-        )
-      ) {
-        return;
-      }
+      if (refusedNow(envelope.proposalId)) return;
       await handleCampaignDecision({ envelope, socket, entry, matchId });
       return;
     case 'CampaignHostIntent':
-      if (
-        refusedWhilePaused(entry, socket, matchId, envelope.intent.intentId)
-      ) {
-        return;
-      }
-      if (
-        refusedWhileCampaignRebuilding(
-          entry.campaignId,
-          matchId,
-          (message) => send(socket, message),
-          envelope.intent.intentId,
-        )
-      ) {
-        return;
-      }
+      if (refusedNow(envelope.intent.intentId)) return;
       await handleCampaignHostIntent({
         envelope,
         socket,
@@ -661,11 +617,6 @@ async function dispatchCampaignEnvelope({
         envelope.revision,
       );
       return;
-    case 'Heartbeat':
-      // Unreachable by construction - handleInbound answers heartbeats
-      // before dispatch - but the union carries the kind now and the
-      // exhaustive default keeps this switch honest about it.
-      return;
     default: {
       const exhaustive: never = envelope;
       void exhaustive;
@@ -674,17 +625,9 @@ async function dispatchCampaignEnvelope({
 }
 
 /**
- * Refuse a state-changing campaign command while the session is paused
- * for GM loss, and say so truthfully.
- *
- * Only the three MUTATING kinds are refused. Join, grant-join, and
- * acknowledgement stay open on purpose: those are how a participant
- * gets back and how the GM returns to resume, and refusing them would
- * make the pause unrecoverable rather than recoverable.
- *
- * `MATCH_PAUSED` already means exactly this - an engine-mutating
- * command rejected because the session is waiting on someone to
- * reconnect - so no new code was minted for it.
+ * Refuses a state-changing command while the session is paused for GM loss.
+ * Only the three mutating kinds call this: joining and receipts stay open, so
+ * that a participant and the game master can return.
  */
 function refusedWhilePaused(
   entry: ICampaignHostRegistryEntry,
@@ -1648,11 +1591,7 @@ function resolveGrantChannel(
 ): ICampaignGrantChannelDeps | null {
   if (injected !== undefined) return injected;
   try {
-    return createCampaignGrantChannelDepsFromSqlite({
-      clock: nowIso,
-      nowMs: () => Date.parse(nowIso()),
-      nowIso,
-    });
+    return createCampaignGrantChannelDepsFromSqlite({ clock: nowIso });
   } catch {
     return null;
   }

@@ -14,7 +14,6 @@ import {
 import { IDBFactory } from 'fake-indexeddb';
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { IWeapon } from '@/simulation/ai/types';
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => {
   const mockAdaptUnit = jest.fn();
@@ -29,10 +28,7 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { GameEngine } from '@/engine/GameEngine';
-import {
-  flushMatchLogWrites,
-  matchLogStorage,
-} from '@/lib/p2p/matchLogStorage';
+import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { useGameSessionCallbacks } from '@/pages-modules/gameplay/games/gameSessionPage.helpers';
 import { useGmTacticalInterventionSurface } from '@/pages-modules/gameplay/games/gmTacticalInterventionSurface';
 import {
@@ -55,6 +51,8 @@ import { MEK_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { makeWeapon } from './weapon.test-helpers';
+
 const adapterModule = jest.requireMock(
   '@/engine/adapters/CompendiumAdapter',
 ) as {
@@ -70,21 +68,6 @@ if (typeof globalThis.structuredClone === 'undefined') {
     writable: true,
     configurable: true,
   });
-}
-
-function makeWeapon(id: string): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-  };
 }
 
 function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
@@ -174,7 +157,7 @@ async function persistSessionLog(session: IGameSession): Promise<void> {
   const writes = session.events.map((event) =>
     matchLogStorage.appendEvent(session.id, event),
   );
-  await flushMatchLogWrites();
+  await matchLogStorage.flushPendingWrites();
   await Promise.all(writes);
 }
 
@@ -208,7 +191,6 @@ function StoreBackedGameplayLayout({
   });
   const { handleInteractiveAction, handleTokenClick } = useGameSessionCallbacks(
     {
-      ...useGameplayStore.getState(),
       routeId: session?.id ?? null,
       isInteractive: Boolean(interactiveSession),
       phase: session?.currentState.phase,
@@ -343,6 +325,20 @@ function reachAttackPhase(
 beforeEach(() => useTacticalSettingsStore.getState().setAutomaticSteps(false));
 afterEach(() => useTacticalSettingsStore.getState().resetToDefaults());
 
+/** Walks the Atlas one hex north from its start. */
+function walkAtlasNorth(session: InteractiveSession): void {
+  session.applyMovement(
+    'atlas-as7-d',
+    { q: -2, r: 4 },
+    Facing.North,
+    MovementType.Walk,
+    [
+      { q: -2, r: 5 },
+      { q: -2, r: 4 },
+    ],
+  );
+}
+
 describe('fix-battle-phase-progression Task Group 2', () => {
   beforeEach(() => {
     mockAdaptUnit.mockImplementation(
@@ -419,7 +415,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         `/gameplay/games/${before.id}/victory`,
       );
 
-      await flushMatchLogWrites();
+      await matchLogStorage.flushPendingWrites();
       const persisted = await matchLogStorage.getEventsForMatch(before.id);
       const recovered = hydrateGameSessionFromEvents(before.id, persisted);
       expect(recovered.currentState.result).toEqual({
@@ -526,16 +522,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       expect(screen.queryByTestId('sp-advance-phase-button')).toBeNull();
       expect(screen.queryByText(/Alternate moves/)).toBeNull();
       act(() => {
-        host.applyMovement(
-          'atlas-as7-d',
-          { q: -2, r: 4 },
-          Facing.North,
-          MovementType.Walk,
-          [
-            { q: -2, r: 5 },
-            { q: -2, r: 4 },
-          ],
-        );
+        walkAtlasNorth(host);
         useGameplayStore.getState().setSession(host.getSession());
       });
       expect(screen.getByTestId('movement-arrow')).toHaveAttribute(
@@ -797,18 +784,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       screen.getByTestId('sp-advance-phase-button-reasons'),
     ).toHaveTextContent('movement');
 
-    expect(() =>
-      interactiveSession.applyMovement(
-        'atlas-as7-d',
-        { q: -2, r: 4 },
-        Facing.North,
-        MovementType.Walk,
-        [
-          { q: -2, r: 5 },
-          { q: -2, r: 4 },
-        ],
-      ),
-    ).not.toThrow();
+    expect(() => walkAtlasNorth(interactiveSession)).not.toThrow();
   });
 
   it('advances completed movement into the weapon phase in one press', () => {
@@ -819,16 +795,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
 
     act(() => {
       interactiveSession.runAITurn(GameSide.Opponent);
-      interactiveSession.applyMovement(
-        'atlas-as7-d',
-        { q: -2, r: 4 },
-        Facing.North,
-        MovementType.Walk,
-        [
-          { q: -2, r: 5 },
-          { q: -2, r: 4 },
-        ],
-      );
+      walkAtlasNorth(interactiveSession);
       useGameplayStore.getState().setSession(interactiveSession.getSession());
     });
     expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled();
@@ -893,17 +860,6 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       toPhase: GamePhase.Movement,
     });
 
-    expect(() =>
-      interactiveSession.applyMovement(
-        'atlas-as7-d',
-        { q: -2, r: 4 },
-        Facing.North,
-        MovementType.Walk,
-        [
-          { q: -2, r: 5 },
-          { q: -2, r: 4 },
-        ],
-      ),
-    ).not.toThrow();
+    expect(() => walkAtlasNorth(interactiveSession)).not.toThrow();
   });
 });

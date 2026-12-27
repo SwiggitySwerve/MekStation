@@ -109,11 +109,7 @@ export function buildCampaignEditorUnitState({
   };
 }
 
-export function extractMechBuildConfigFromUnitState(
-  state: Parameters<typeof projectMechBuildConfig>[0],
-): MechBuildConfig {
-  return projectMechBuildConfig(state);
-}
+export const extractMechBuildConfigFromUnitState = projectMechBuildConfig;
 
 /** Build fields that differ between two refit configurations. */
 export function countRefitConfigurationChanges(

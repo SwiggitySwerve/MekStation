@@ -155,17 +155,6 @@ function assertLaunchRoster(
       `Mission launch roster contains blocked unit ${invalidUnit.unitName}; resolve readiness before materialization.`,
     );
   }
-  const unresolvedUnits = rosterUnits.filter((unit) => !unit.unitRef);
-  if (unresolvedUnits.length > 0) {
-    throw new Error(
-      unresolvedUnits
-        .map(
-          (unit) =>
-            `Roster unit ${unit.unitName} has no canonical unitRef; cannot launch.`,
-        )
-        .join(' '),
-    );
-  }
 }
 
 export async function materializeCampaignMissionEncounter(

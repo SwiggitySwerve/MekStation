@@ -76,6 +76,21 @@ export function countableOutcome(
   };
 }
 
+/** Each outcome as it can count again, beside what still waits in `saved`. */
+function countableAgain(
+  saved: SerializedCampaignBody,
+  outcomes: readonly IAppliedCombatOutcome[],
+): IAppliedCombatOutcome[] {
+  return outcomes.map((outcome) =>
+    countableOutcome(
+      outcome,
+      saved.pendingBattleOutcomes?.find(
+        ({ matchId }) => matchId === outcome.matchId,
+      ),
+    ),
+  );
+}
+
 export function battleResultSummary(
   outcome: ICombatOutcome,
 ): IBattleResultSummary {
@@ -425,13 +440,7 @@ export function campaignBeforeBattle(input: {
   readonly nowIso: string;
 }): SerializedCampaignBody {
   const { saved, current, matchId } = input;
-  const waiting = saved.pendingBattleOutcomes ?? [];
-  const again = input.outcomes.map((outcome) =>
-    countableOutcome(
-      outcome,
-      waiting.find((entry) => entry.matchId === outcome.matchId),
-    ),
-  );
+  const again = countableAgain(saved, input.outcomes);
   const recorded = again.find((outcome) => outcome.matchId === matchId);
   if (!recorded)
     throw new BattleCorrectionError('The result of this battle is not kept.');
@@ -529,14 +538,7 @@ export function repairedCampaign({
   readonly name: string;
   readonly nowIso: string;
 }): SerializedCampaignBody {
-  const again = outcomes.map((outcome) =>
-    countableOutcome(
-      outcome,
-      saved.pendingBattleOutcomes?.find(
-        ({ matchId }) => matchId === outcome.matchId,
-      ),
-    ),
-  );
+  const again = countableAgain(saved, outcomes);
   const { coopSession: _session, ...body } = campaignFromBackup({
     saved: { ...saved, ...waitingAgain(saved, again) },
     current,

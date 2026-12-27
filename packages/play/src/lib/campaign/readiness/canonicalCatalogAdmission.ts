@@ -1,3 +1,5 @@
+import type { IAssignedDesignSubject } from '@/types/campaign/AssignedDesign';
+
 import {
   type ParsedRosterUnitSource,
   parseRosterUnitSource,
@@ -141,17 +143,14 @@ export function admitCanonicalExactReference(input: {
   return { admitted: true };
 }
 
-export function admitRosterUnitSource(input: {
-  readonly unitSource?: unknown;
-  readonly unitRef?: string;
-  readonly sourceVersion?: number;
-  readonly catalog?: CanonicalCombatCatalogSnapshot;
-  readonly unitId: string;
-  readonly unitName: string;
-  /** Stored-copy verdicts; used only for `campaignId`'s own instances. */
-  readonly assignedDesigns?: IAssignedDesignAdmissions;
-  readonly campaignId?: string;
-}): CanonicalAdmissionResult {
+export function admitRosterUnitSource(
+  input: CampaignLaunchSelectionUnit & {
+    readonly catalog?: CanonicalCombatCatalogSnapshot;
+    /** Stored-copy verdicts; used only for `campaignId`'s own instances. */
+    readonly assignedDesigns?: IAssignedDesignAdmissions;
+    readonly campaignId?: string;
+  },
+): CanonicalAdmissionResult {
   return admitCanonicalExactReference({
     parsed: parseRosterUnitSource(input.unitSource),
     unitRef: input.unitRef,
@@ -161,31 +160,19 @@ export function admitRosterUnitSource(input: {
     assigned: assignedDesignVerdictFor(
       input.assignedDesigns,
       input.campaignId,
-      {
-        unitId: input.unitId,
-        unitRef: input.unitRef,
-        unitSource: input.unitSource,
-        sourceVersion: input.sourceVersion,
-      },
+      input,
     ),
   });
 }
 
-export interface CampaignLaunchSnapshot {
-  readonly campaignId: string;
-  readonly matchId?: string;
-  readonly revision?: number;
+export interface CampaignLaunchSnapshot extends CampaignLaunchExpectedIdentity {
   readonly catalog: CanonicalCombatCatalogSnapshot;
   /** Stored-copy verdicts read for this launch's campaign. */
   readonly assignedDesigns?: IAssignedDesignAdmissions;
 }
 
-export interface CampaignLaunchSelectionUnit {
-  readonly unitId: string;
+export interface CampaignLaunchSelectionUnit extends IAssignedDesignSubject {
   readonly unitName: string;
-  readonly unitRef?: string;
-  readonly unitSource?: unknown;
-  readonly sourceVersion?: number;
 }
 
 export interface CampaignLaunchExpectedIdentity {
@@ -261,9 +248,8 @@ export function admitCampaignLaunch(input: {
   return { admitted: true };
 }
 
-function isExactCustomCombatRef(id: string | undefined): id is string {
+function isExactCustomCombatRef(id: string): boolean {
   return (
-    typeof id === 'string' &&
     id.startsWith(CUSTOM_COMBAT_REF_PREFIX) &&
     id.length > CUSTOM_COMBAT_REF_PREFIX.length
   );

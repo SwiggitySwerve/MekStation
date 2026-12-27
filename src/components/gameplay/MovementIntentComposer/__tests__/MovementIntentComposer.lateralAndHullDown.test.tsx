@@ -26,13 +26,8 @@ import {
   setFinalFacingReducer,
 } from '@/lib/battle-session/planning/movementIntent';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import {
-  Facing,
-  GamePhase,
-  GameSide,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
+import { Facing, GamePhase, GameSide } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import type { IMovementComposerContext } from '../composer.types';
@@ -43,27 +38,15 @@ const ORIGIN = { q: 0, r: 0 };
 const N1 = { q: 0, r: -1 };
 
 function makeUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
+  return createTacticalMapUnitState({
     id: 'unit-a',
     side: GameSide.Player,
     position: ORIGIN,
     facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
     prone: false,
     hullDown: false,
-    lockState: LockState.Pending,
     ...overrides,
-  };
+  });
 }
 
 function makeCommandContext(
@@ -93,8 +76,6 @@ function makeComposerContext(
     capability,
     unit,
     commandContext: makeCommandContext(capability, unit),
-    startHex: ORIGIN,
-    startFacing: Facing.North,
     movementHeatProfile: capability.movementHeatProfile,
   };
 }

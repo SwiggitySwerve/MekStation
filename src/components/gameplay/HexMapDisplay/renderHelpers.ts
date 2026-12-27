@@ -1,10 +1,3 @@
-/**
- * Hex Map Rendering Helpers
- * Pure utility functions for hex coordinate math, terrain lookups, and SVG generation.
- *
- * Extracted from HexMapDisplay.tsx for modularity.
- */
-
 import {
   HEX_SIZE,
   HEX_COLORS,
@@ -23,6 +16,7 @@ import {
   TerrainType,
 } from '@/types/gameplay';
 import { TERRAIN_PROPERTIES, CoverLevel } from '@/types/gameplay/TerrainTypes';
+import { hexesInRange } from '@/utils/gameplay/hexMath';
 
 // =============================================================================
 // Coordinate Math
@@ -39,15 +33,8 @@ export function hexToPixel(hex: IHexCoordinate): { x: number; y: number } {
  * Generate hexes within a radius.
  */
 export function generateHexesInRadius(radius: number): IHexCoordinate[] {
-  const hexes: IHexCoordinate[] = [];
-  for (let q = -radius; q <= radius; q++) {
-    const r1 = Math.max(-radius, -q - radius);
-    const r2 = Math.min(radius, -q + radius);
-    for (let r = r1; r <= r2; r++) {
-      hexes.push({ q, r });
-    }
-  }
-  return hexes;
+  // A negative-zero centre keeps the q of a radius-0 board at -0.
+  return hexesInRange({ q: -0, r: -0 }, radius).slice();
 }
 
 // =============================================================================
@@ -88,10 +75,6 @@ export function hexPath(
   }
   return `M${points.join('L')}${full ? 'Z' : ''}`;
 }
-
-// =============================================================================
-// Hex Comparison
-// =============================================================================
 
 // =============================================================================
 // Terrain Helpers

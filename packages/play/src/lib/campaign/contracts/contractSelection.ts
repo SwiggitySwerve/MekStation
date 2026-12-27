@@ -172,9 +172,8 @@ export interface FollowupTypeSelection {
 /**
  * Select a contract type for a followup, distinct from the completed contract.
  *
- * For AtB contracts it prefers a different type in the same group and only
- * falls back to any other AtB type when the group has a single member; for
- * legacy contracts it picks a different legacy type.
+ * For AtB contracts it picks a different type in the same group (every group
+ * has several); for legacy contracts it picks a different legacy type.
  *
  * @param completedContract - The contract that was just completed
  * @param random - Random function (default: Math.random)
@@ -193,16 +192,7 @@ export function selectFollowupContractType(
       (t) => t !== completedContract.atbContractType,
     );
 
-    let atbType: AtBContractType;
-    if (otherTypes.length > 0) {
-      atbType = pickRandom(otherTypes, random);
-    } else {
-      // Only one type in group, pick any different AtB type
-      const allTypes = Object.values(AtBContractType).filter(
-        (t) => t !== completedContract.atbContractType,
-      );
-      atbType = pickRandom(allTypes, random);
-    }
+    const atbType = pickRandom(otherTypes, random);
     return { typeName: CONTRACT_TYPE_DEFINITIONS[atbType].name, atbType };
   }
 

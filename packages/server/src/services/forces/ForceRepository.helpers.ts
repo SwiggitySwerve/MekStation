@@ -117,18 +117,6 @@ export function calculateStats(
   };
 }
 
-export function calculateUnitBV(
-  unitId: string,
-  options: ForceStatsResolutionOptions = {},
-): number {
-  const stats = calculateUnitStats(unitId, options);
-  if ('missingUnit' in stats)
-    throw new Error(
-      `Unit not found: (${stats.missingUnit.family}, ${stats.missingUnit.id})`,
-    );
-  return stats.bv;
-}
-
 export function calculateUnitStats(
   unitId: string,
   options: ForceStatsResolutionOptions = {},
@@ -136,25 +124,18 @@ export function calculateUnitStats(
 ): CalculatedUnitStats | MissingUnitStats {
   return (
     calculateCustomUnitStats(unitId, savedDesigns) ??
-    calculateCanonicalUnitStats(unitId, options.canonicalUnitStatsResolver) ??
+    options.canonicalUnitStatsResolver?.(unitId) ??
     missingUnitStats(unitId)
   );
 }
 
-function requireValidBV(bv: unknown, unitId: string): number {
+function requireAmount(value: unknown, unitId: string, label: string): number {
   // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 BVCalculator.java:232-239:
   // legitimate zero BV (e.g. destroyed carcass) is distinct from unavailable/non-finite BV.
-  if (typeof bv !== 'number' || !Number.isFinite(bv) || bv < 0) {
-    throw new Error(`Unavailable BV for unit ${unitId}: ${String(bv)}`);
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new Error(`${label} for unit ${unitId}: ${String(value)}`);
   }
-  return bv === 0 ? 0 : bv;
-}
-
-function requireValidTonnage(tonnage: unknown, unitId: string): number {
-  if (typeof tonnage !== 'number' || !Number.isFinite(tonnage) || tonnage < 0) {
-    throw new Error(`Invalid tonnage for unit ${unitId}: ${String(tonnage)}`);
-  }
-  return tonnage === 0 ? 0 : tonnage;
+  return value === 0 ? 0 : value;
 }
 
 export function validateCalculatedStats(
@@ -162,8 +143,8 @@ export function validateCalculatedStats(
   stats: CalculatedUnitStats,
 ): CalculatedUnitStats {
   return {
-    bv: requireValidBV(stats.bv, unitId),
-    tonnage: requireValidTonnage(stats.tonnage, unitId),
+    bv: requireAmount(stats.bv, unitId, 'Unavailable BV'),
+    tonnage: requireAmount(stats.tonnage, unitId, 'Invalid tonnage'),
   };
 }
 
@@ -311,23 +292,6 @@ export function calculateSavedDesignStats(
     bv: calculateBV(bvSource),
     tonnage,
   });
-}
-
-function calculateCanonicalUnitStats(
-  unitId: string,
-  resolver: CanonicalUnitStatsResolver | undefined,
-): CalculatedUnitStats | MissingUnitStats | null {
-  if (!resolver) {
-    return null;
-  }
-  const resolved = resolver(unitId);
-  if (!resolved) {
-    return null;
-  }
-  if ('missingUnit' in resolved) {
-    return resolved;
-  }
-  return validateCalculatedStats(unitId, resolved);
 }
 
 export function wouldCreateCycle(

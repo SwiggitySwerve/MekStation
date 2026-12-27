@@ -188,21 +188,6 @@ interface IBudgetBounds {
   readonly achievableMaxBV: number;
 }
 
-interface IAffordableEntryInput {
-  readonly remaining: readonly IUnitIndexEntry[];
-  readonly remainingBudget: number;
-  readonly slotsLeft: number;
-  readonly lowerBound: number;
-  readonly cumulativeBV: number;
-}
-
-interface IForceSelectionInput {
-  readonly eligible: readonly IUnitIndexEntry[];
-  readonly settings: IGenerationSettings;
-  readonly bounds: IBudgetBounds;
-  readonly opts: IRandomForceOptions;
-}
-
 function deriveGenerationSettings(
   opts: IRandomForceOptions,
 ): IGenerationSettings {
@@ -240,30 +225,6 @@ function computeBudgetBounds(
   };
 }
 
-function throwUnsatisfiable(
-  bounds: IBudgetBounds,
-  opts: IRandomForceOptions,
-): never {
-  throw new BudgetUnsatisfiableError(
-    bounds.achievableMinBV,
-    bounds.achievableMaxBV,
-    opts,
-  );
-}
-
-function assertBudgetIsSatisfiable(
-  bounds: IBudgetBounds,
-  settings: IGenerationSettings,
-  opts: IRandomForceOptions,
-): void {
-  if (
-    bounds.achievableMinBV > settings.upperBound ||
-    bounds.achievableMaxBV < settings.lowerBound
-  ) {
-    throwUnsatisfiable(bounds, opts);
-  }
-}
-
 function filteredByBVRange(
   entries: readonly IUnitIndexEntry[],
   minBV: number,
@@ -275,14 +236,12 @@ function filteredByBVRange(
   });
 }
 
-function findAffordableEntries({
-  remaining,
-  remainingBudget,
-  slotsLeft,
-  lowerBound,
-  cumulativeBV,
-}: IAffordableEntryInput): IUnitIndexEntry[] {
-  const deficit = lowerBound - cumulativeBV;
+function findAffordableEntries(
+  remaining: readonly IUnitIndexEntry[],
+  remainingBudget: number,
+  slotsLeft: number,
+  deficit: number,
+): IUnitIndexEntry[] {
   const costs = remaining.map((entry) => entry.bv ?? 0).sort((a, b) => a - b);
   const rest = slotsLeft - 1;
   const sum = (part: readonly number[]) => part.reduce((a, b) => a + b, 0);
@@ -304,19 +263,6 @@ function findAffordableEntries({
       : filteredByBVRange(remaining, 0, remainingBudget);
 }
 
-function selectAffordableEntry(
-  affordable: readonly IUnitIndexEntry[],
-  settings: IGenerationSettings,
-  bounds: IBudgetBounds,
-  opts: IRandomForceOptions,
-): IUnitIndexEntry {
-  const table = buildWeightedTable(affordable);
-  return (
-    table.select(() => settings.random.next()) ??
-    throwUnsatisfiable(bounds, opts)
-  );
-}
-
 function removeChassisWhenCapped(
   remaining: readonly IUnitIndexEntry[],
   pick: IUnitIndexEntry,
@@ -329,49 +275,6 @@ function removeChassisWhenCapped(
   return chassisCount >= duplicateChassisCap
     ? remaining.filter((entry) => entry.chassis !== pick.chassis)
     : [...remaining];
-}
-
-function selectForceEntries({
-  eligible,
-  settings,
-  bounds,
-  opts,
-}: IForceSelectionInput): IUnitIndexEntry[] {
-  const chassisCounts: Map<string, number> = new Map();
-  const selected: IUnitIndexEntry[] = [];
-  let cumulativeBV = 0;
-  let remaining = [...eligible];
-
-  for (let slot = 0; slot < settings.count; slot++) {
-    const affordable = findAffordableEntries({
-      remaining,
-      remainingBudget: settings.upperBound - cumulativeBV,
-      slotsLeft: settings.count - slot,
-      lowerBound: settings.lowerBound,
-      cumulativeBV,
-    });
-
-    if (affordable.length === 0) {
-      if (cumulativeBV >= settings.lowerBound) break;
-      throwUnsatisfiable(bounds, opts);
-    }
-
-    const pick = selectAffordableEntry(affordable, settings, bounds, opts);
-    selected.push(pick);
-    cumulativeBV += pick.bv ?? 0;
-    remaining = removeChassisWhenCapped(
-      remaining,
-      pick,
-      chassisCounts,
-      settings.duplicateChassisCap,
-    );
-  }
-
-  if (cumulativeBV < settings.lowerBound && selected.length < settings.count) {
-    throwUnsatisfiable(bounds, opts);
-  }
-
-  return selected;
 }
 
 function buildGeneratedForce(
@@ -408,29 +311,13 @@ function buildGeneratedForce(
 /**
  * Generate a random IForce drawn from the provided catalog within a BV budget.
  *
- * Algorithm:
- * 1. Filter catalog by era/techBase/tonnage.
- * 2. Build inverse-BV weighted table.
- * 3. Greedily fill `count` slots; each pick is drawn from the weighted table.
- *    If the chosen unit would push the cumulative BV beyond budget*(1+tolerance),
- *    rebuild the table excluding that and all more-expensive units, then retry.
- * 4. Enforce duplicate chassis cap: once a chassis has been picked `cap` times,
- *    remove all remaining entries for that chassis from the table.
- * 5. If the table empties before `count` slots are filled, and the total BV
- *    cannot reach the lower bound, throw BudgetUnsatisfiableError.
- * 6. Return an IForce with all required fields populated.
+ * Each slot is drawn from an inverse-BV weighted table of the units that still
+ * fit the budget, and a chassis leaves the pool once it holds ceil(count / 4)
+ * units. A budget that cannot be met is tried once more with one more unit.
  *
- * @throws {BudgetUnsatisfiableError} when no combination of filtered units can
- *   satisfy the budget.
+ * @throws {BudgetUnsatisfiableError} when no attempt can satisfy the budget.
  */
 export function generateRandomForce(opts: IRandomForceOptions): IForce {
-  // Per polish-wave-6.2-gaps (gap #11, closes PT-010): retry once at
-  // count + 1 when the requested count can't fit the budget. The
-  // retry path is deterministic — the same SeededRandom is reused, but
-  // running with count+1 produces a different draw pattern that may
-  // satisfy the budget where count couldn't (e.g. 10k BV / count=2 needs
-  // two 5000-BV mechs but the catalog tops out at ~4500; count=3 lets
-  // three ~3300-BV mechs hit it).
   try {
     return generateRandomForceOnce(opts);
   } catch (err) {
@@ -441,10 +328,6 @@ export function generateRandomForce(opts: IRandomForceOptions): IForce {
   }
 }
 
-/**
- * Single-attempt force generation — the original algorithm body, exported
- * privately so `generateRandomForce` can wrap it with the PT-010 retry.
- */
 function generateRandomForceOnce(opts: IRandomForceOptions): IForce {
   const settings = deriveGenerationSettings(opts);
   const eligible = filterCatalog(opts.catalog, opts);
@@ -453,8 +336,54 @@ function generateRandomForceOnce(opts: IRandomForceOptions): IForce {
     throw new BudgetUnsatisfiableError(0, 0, opts);
   }
 
-  const bounds = computeBudgetBounds(eligible, settings.count);
-  assertBudgetIsSatisfiable(bounds, settings, opts);
-  const selected = selectForceEntries({ eligible, settings, bounds, opts });
+  const { achievableMinBV, achievableMaxBV } = computeBudgetBounds(
+    eligible,
+    settings.count,
+  );
+  const unsatisfiable = () =>
+    new BudgetUnsatisfiableError(achievableMinBV, achievableMaxBV, opts);
+  if (
+    achievableMinBV > settings.upperBound ||
+    achievableMaxBV < settings.lowerBound
+  ) {
+    throw unsatisfiable();
+  }
+
+  const chassisCounts: Map<string, number> = new Map();
+  const selected: IUnitIndexEntry[] = [];
+  let cumulativeBV = 0;
+  let remaining = [...eligible];
+
+  for (let slot = 0; slot < settings.count; slot++) {
+    const affordable = findAffordableEntries(
+      remaining,
+      settings.upperBound - cumulativeBV,
+      settings.count - slot,
+      settings.lowerBound - cumulativeBV,
+    );
+
+    if (affordable.length === 0) {
+      if (cumulativeBV >= settings.lowerBound) break;
+      throw unsatisfiable();
+    }
+
+    const pick = buildWeightedTable(affordable).select(() =>
+      settings.random.next(),
+    );
+    if (!pick) throw unsatisfiable();
+    selected.push(pick);
+    cumulativeBV += pick.bv ?? 0;
+    remaining = removeChassisWhenCapped(
+      remaining,
+      pick,
+      chassisCounts,
+      settings.duplicateChassisCap,
+    );
+  }
+
+  if (cumulativeBV < settings.lowerBound && selected.length < settings.count) {
+    throw unsatisfiable();
+  }
+
   return buildGeneratedForce(selected, settings);
 }

@@ -1,19 +1,6 @@
 /**
- * Read-only proof, for the Phase 5 cutover coordinator, that each active
- * hosted match on a copy can continue. It builds on
- * `inspectSqliteHistories` (integrity, fold, provenance, live-path
- * branches) and then runs, against the copied handles only, the owners
- * restart recovery runs: `recoverStoredMatchSession` with the match's
- * co-op mission, the campaign copy's assigned units and dice that refuse
- * to roll, then the rollback-reader selection over the authority
- * baseline, branch head and command receipt. A started marker is held to
- * the receipt it was committed beside. A rewound match continues from the
- * effective path the inspection proved (`proveHostedRewind`), folded as
- * restart recovery folds it, and no live receipt may lie past its head.
- *
- * Nothing global is opened: the custom-unit library, HTTP and every SQLite
- * read other than the two handles are out of reach, so a unit that would
- * need them is refused rather than read from the live process.
+ * Runs the restart recovery of each active hosted match against the copies.
+ * A unit that would need the live library is refused.
  *
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
@@ -273,7 +260,6 @@ async function verifyActiveMatch(
 export async function inspectAndVerifyHostedContinuations(
   handles: IHostedContinuationHandles,
 ): Promise<IHostedHistoryProof> {
-  if (!handles.matches) throw new Error('Supply the match handle');
   // Validates the handles and proves every history first.
   const inspection = await inspectSqliteHistories(handles);
   const matches = new SqliteLinkReader(

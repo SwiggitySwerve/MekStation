@@ -1,21 +1,7 @@
 /**
- * ReplayBlockedHistoryPanel — the truthful blocked-state surface for
- * unsupported or quarantined Replay Library history (replay-safety
- * PR 20).
- *
- * Renders when the load API answers 422 `REPLAY_HISTORY_BLOCKED`: a
- * PERSISTENT panel (never a toast) carrying the source identity, the
- * typed per-line reasons (scope-safe — reason codes, event types, and
- * line numbers only; never payload contents), and recovery guidance.
- * No partial replay is ever presented as complete — the viewer body
- * renders THIS panel instead of the player whenever the history is
- * blocked.
- *
- * Accessibility: `role="alert"` + `aria-live="assertive"` announce the
- * block; the heading receives focus on mount so keyboard/screen-reader
- * users land on the explanation, not a dead surface. The layout is a
- * single stacked column with wrapped monospace identity values, so it
- * reads identically on desktop and mobile widths.
+ * Shown when the load API answers 422 `REPLAY_HISTORY_BLOCKED`. A blocked
+ * history is never shown beside a partial replay, and the reasons carry reason
+ * codes, event types and line numbers only, never event contents.
  */
 
 import React, { useEffect, useRef } from 'react';
@@ -137,7 +123,6 @@ export function ReplayBlockedHistoryPanel({
           <div>
             <Button
               variant="secondary"
-              size="sm"
               onClick={onBack}
               data-testid="blocked-back-to-library"
             >

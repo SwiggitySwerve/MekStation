@@ -156,7 +156,6 @@ export const campaignRecordRow = {
       return conflictFromStoredRow(row, envelope, hostInstanceId);
 
     const prepared = prepareCampaignWrite({
-      db,
       envelope,
       hostInstanceId,
       row,
@@ -365,7 +364,6 @@ type PreparedWrite =
  * writer rather than mixing identity rules with SQL.
  */
 function prepareCampaignWrite(args: {
-  readonly db: Database.Database;
   readonly envelope: SerializedCampaign;
   readonly hostInstanceId: string;
   readonly row: { version: number; payload: string } | undefined;

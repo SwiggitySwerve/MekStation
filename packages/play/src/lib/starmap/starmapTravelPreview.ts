@@ -176,30 +176,34 @@ export function buildStarmapTravelPreview(
     );
   }
 
+  const priced = {
+    rules,
+    fromSystem,
+    destinationSystem,
+    route,
+    routeLegs,
+    routeContracts,
+    distanceLy,
+    jumpCount,
+    elapsedDays,
+    departureDate,
+    arrivalDate,
+    travelFees,
+    employerShare,
+    commandCircuit,
+    generatedAt,
+  };
+
   if (projectionBlockedReasons.length > 0) {
     return {
+      ...priced,
       status: 'blocked',
       reasons: projectionBlockedReasons,
-      rules,
-      fromSystem,
-      destinationSystem,
-      route,
-      routeLegs,
-      routeContracts,
-      distanceLy,
-      jumpCount,
-      elapsedDays,
-      departureDate,
-      arrivalDate,
-      travelFees,
-      employerShare,
-      commandCircuit,
       dailyCosts: Money.ZERO,
       projectedFunds: campaign.finances.balance,
       deadlineWarnings: [],
       progressSummary: emptyProgress,
       generatedEvents: [],
-      generatedAt,
     };
   }
 
@@ -227,22 +231,9 @@ export function buildStarmapTravelPreview(
   const dailyCosts = sumDailyCosts(projection.events);
 
   return {
+    ...priced,
     status: 'ready',
     reasons: [],
-    rules,
-    fromSystem,
-    destinationSystem,
-    route,
-    routeLegs,
-    routeContracts,
-    distanceLy,
-    jumpCount,
-    elapsedDays,
-    departureDate,
-    arrivalDate,
-    travelFees,
-    employerShare,
-    commandCircuit,
     dailyCosts,
     projectedFunds: projection.campaign.finances.balance,
     lowestFunds: projection.lowestFunds,
@@ -250,7 +241,6 @@ export function buildStarmapTravelPreview(
     contractsLeft: contractsLeft(campaign, currentSystemId),
     progressSummary,
     generatedEvents: projection.events,
-    generatedAt,
   };
 }
 

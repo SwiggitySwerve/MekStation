@@ -1,12 +1,4 @@
 /**
- * Standard Medical System - Basic healing mechanics
- *
- * Implements the standard medical system with simple skill checks:
- * - Doctor performs Medicine skill check
- * - Success (roll >= TN): heals injury completely
- * - Failure (roll < TN): no change, wait for next check
- * - No doctor: natural healing (very slow)
- *
  * @module campaign/medical/standardMedical
  */
 
@@ -21,12 +13,11 @@ import {
 } from '@/lib/campaign/medical/medicalTypes';
 import { medicineTarget } from '@/lib/campaign/personnel/supportSkills';
 
+import type { RandomFn } from '../utils/campaignRng';
+
 import { roll2d6 } from '../utils/campaignDice';
 
-/**
- * Random function type for injectable randomness (0-1)
- */
-export type RandomFn = () => number;
+export type { RandomFn };
 
 /**
  * Natural healing without a doctor.
@@ -34,10 +25,7 @@ export type RandomFn = () => number;
  *
  * NPC behavior: NPCs heal too (medical domain = PROCESS). Entry is the sole
  * source of truth for identity; no vault pilot is needed for natural healing.
- *
- * @param patientEntry - The injured person's roster entry
- * @param injury - The injury being treated
- * @returns Medical check result (always no_change)
+ * Changes nothing now (always `no_change`).
  */
 export function naturalHealing(
   patientEntry: ICampaignRosterEntry,
@@ -86,7 +74,6 @@ export function standardMedicalCheck(
   random: RandomFn,
   spendEdge?: () => boolean,
 ): IMedicalCheckResult {
-  // No doctor: use natural healing
   if (!doctorEntry) {
     return naturalHealing(patientEntry, injury);
   }

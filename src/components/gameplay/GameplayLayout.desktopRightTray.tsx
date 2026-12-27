@@ -10,7 +10,6 @@ import { TacticalUnitInspector } from './TacticalUnitInspector';
 export interface RecordSheetOrInspectorProps {
   readonly selectedUnitId: string | null;
   readonly session: IGameSession;
-  readonly viewerPlayerId: string;
   /** Null for a watcher, who sees both sides from outside. */
   readonly viewerSide: GameSide | null;
   /** Non-null when fog hides that unit from the viewer right now. */
@@ -41,7 +40,6 @@ interface DesktopRightTrayProps extends RecordSheetOrInspectorProps {
 export function RecordSheetOrInspector({
   selectedUnitId,
   session,
-  viewerPlayerId,
   viewerSide,
   fogContactFor,
   supplemental,
@@ -58,7 +56,6 @@ export function RecordSheetOrInspector({
     <TacticalUnitInspector
       inspectedUnitId={selectedUnitId}
       session={session}
-      viewerPlayerId={viewerPlayerId}
       viewerSide={viewerSide}
       opponentVisibilityScopes={NO_VISIBILITY_SCOPES}
       supplemental={supplemental}

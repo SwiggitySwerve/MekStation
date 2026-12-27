@@ -1,10 +1,3 @@
-/**
- * Share Link Service
- *
- * Business logic layer for managing shareable links.
- * Handles link generation, redemption, and URL building.
- */
-
 import type {
   IShareLink,
   IShareLinkOptions,
@@ -29,9 +22,6 @@ import {
   type ShareLinkRepository,
 } from './ShareLinkRepository';
 
-/**
- * Options for creating a share link
- */
 export interface ICreateShareLinkOptions {
   scopeType: PermissionScopeType;
   /** ID of item/folder (null for category/all) */
@@ -47,9 +37,6 @@ export interface ICreateShareLinkOptions {
   label?: string;
 }
 
-/**
- * Result of a share link operation
- */
 export interface IShareLinkOperationResult {
   success: boolean;
   link?: IShareLink;
@@ -89,7 +76,6 @@ export class ShareLinkService {
     options: ICreateShareLinkOptions,
   ): Promise<IShareLinkOperationResult> => {
     try {
-      // Validate inputs
       if (!options.level) {
         return { success: false, error: 'Permission level is required' };
       }
@@ -146,16 +132,10 @@ export class ShareLinkService {
     return null;
   };
 
-  /**
-   * Redeem a share link by token
-   */
   readonly redeem = async (token: string): Promise<IShareLinkRedeemResult> => {
     return this.repository.redeem(token);
   };
 
-  /**
-   * Redeem a share link by URL
-   */
   readonly redeemByUrl = async (
     url: string,
   ): Promise<IShareLinkRedeemResult> => {
@@ -169,9 +149,6 @@ export class ShareLinkService {
     return this.redeem(token);
   };
 
-  /**
-   * Get share link by ID
-   */
   readonly getById = async (id: string): Promise<IShareLink | null> => {
     return this.repository.getById(id);
   };
@@ -190,111 +167,57 @@ export class ShareLinkService {
     return this.repository.getAll();
   };
 
-  /**
-   * Deactivate (revoke) a share link
-   */
-  readonly deactivate = async (
+  /** Writes one change to a link and answers with the link as it then stands. */
+  private async change(
     linkId: string,
-  ): Promise<IShareLinkOperationResult> => {
+    failure: string,
+    write: () => Promise<boolean>,
+  ): Promise<IShareLinkOperationResult> {
     try {
-      const deactivated = await this.repository.deactivate(linkId);
-      if (!deactivated) {
+      if (!(await write())) {
         return { success: false, error: 'Share link not found' };
       }
       const link = await this.repository.getById(linkId);
       return { success: true, link: link || undefined };
     } catch (error) {
-      return shareLinkOperationFailure(
-        error,
-        'Failed to deactivate share link',
-      );
+      return shareLinkOperationFailure(error, failure);
     }
-  };
+  }
 
-  /**
-   * Reactivate a share link
-   */
-  readonly reactivate = async (
-    linkId: string,
-  ): Promise<IShareLinkOperationResult> => {
-    try {
-      const reactivated = await this.repository.reactivate(linkId);
-      if (!reactivated) {
-        return { success: false, error: 'Share link not found' };
-      }
-      const link = await this.repository.getById(linkId);
-      return { success: true, link: link || undefined };
-    } catch (error) {
-      return shareLinkOperationFailure(
-        error,
-        'Failed to reactivate share link',
-      );
-    }
-  };
+  readonly deactivate = (linkId: string): Promise<IShareLinkOperationResult> =>
+    this.change(linkId, 'Failed to deactivate share link', () =>
+      this.repository.deactivate(linkId),
+    );
 
-  /**
-   * Update share link label
-   */
-  readonly updateLabel = async (
+  readonly reactivate = (linkId: string): Promise<IShareLinkOperationResult> =>
+    this.change(linkId, 'Failed to reactivate share link', () =>
+      this.repository.reactivate(linkId),
+    );
+
+  readonly updateLabel = (
     linkId: string,
     label: string | null,
-  ): Promise<IShareLinkOperationResult> => {
-    try {
-      const updated = await this.repository.updateLabel(linkId, label);
-      if (!updated) {
-        return { success: false, error: 'Share link not found' };
-      }
-      const link = await this.repository.getById(linkId);
-      return { success: true, link: link || undefined };
-    } catch (error) {
-      return shareLinkOperationFailure(error, 'Failed to update label');
-    }
-  };
+  ): Promise<IShareLinkOperationResult> =>
+    this.change(linkId, 'Failed to update label', () =>
+      this.repository.updateLabel(linkId, label),
+    );
 
-  /**
-   * Update share link expiry
-   */
-  readonly updateExpiry = async (
+  readonly updateExpiry = (
     linkId: string,
     expiresAt: string | null,
-  ): Promise<IShareLinkOperationResult> => {
-    try {
-      const updated = await this.repository.updateExpiry(
-        linkId,
-        normalizeVaultExpiry(expiresAt),
-      );
-      if (!updated) {
-        return { success: false, error: 'Share link not found' };
-      }
-      const link = await this.repository.getById(linkId);
-      return { success: true, link: link || undefined };
-    } catch (error) {
-      return shareLinkOperationFailure(error, 'Failed to update expiry');
-    }
-  };
+  ): Promise<IShareLinkOperationResult> =>
+    this.change(linkId, 'Failed to update expiry', () =>
+      this.repository.updateExpiry(linkId, normalizeVaultExpiry(expiresAt)),
+    );
 
-  /**
-   * Update share link max uses
-   */
-  readonly updateMaxUses = async (
+  readonly updateMaxUses = (
     linkId: string,
     maxUses: number | null,
-  ): Promise<IShareLinkOperationResult> => {
-    try {
-      const updated = await this.repository.updateMaxUses(linkId, maxUses);
-      if (!updated) {
-        return { success: false, error: 'Share link not found' };
-      }
-      const link = await this.repository.getById(linkId);
-      return { success: true, link: link || undefined };
-    } catch (error) {
-      return shareLinkOperationFailure(error, 'Failed to update max uses');
-    }
-  };
+  ): Promise<IShareLinkOperationResult> =>
+    this.change(linkId, 'Failed to update max uses', () =>
+      this.repository.updateMaxUses(linkId, maxUses),
+    );
 
-  /**
-   * Delete a share link
-   */
   readonly delete = async (
     linkId: string,
   ): Promise<IShareLinkOperationResult> => {

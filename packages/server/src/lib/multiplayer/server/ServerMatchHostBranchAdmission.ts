@@ -114,10 +114,9 @@ export async function refuseLiveBranchFromIntent(
     return null;
   }
 
-  if (namesRewindCut(envelope.intent) && actorId !== hostPlayerId) {
-    return refuse(ctx, envelope, 'GM_ONLY');
+  if (namesRewindCut(envelope.intent)) {
+    return actorId !== hostPlayerId ? refuse(ctx, envelope, 'GM_ONLY') : null;
   }
-  if (namesRewindCut(envelope.intent)) return null;
 
   // Shipped IEventHistoryBranchPort keys every read by stream, then id.
   const stream = { streamType: 'match' as const, streamId: ctx.matchId };

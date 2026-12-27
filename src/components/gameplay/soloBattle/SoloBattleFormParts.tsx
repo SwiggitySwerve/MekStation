@@ -70,7 +70,6 @@ export function PassButton({
   return (
     <Button
       variant="secondary"
-      size="sm"
       disabled={busy}
       onClick={() => onAction(passAction(unitId))}
     >

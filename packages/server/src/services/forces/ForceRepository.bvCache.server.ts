@@ -7,21 +7,6 @@ import type { UnitFamily } from '@/types/unit/UnitIndex';
 import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
 import { RecentCache } from '@/utils/recentCache';
 
-function assertServerRuntime(): void {
-  const isJestRuntime =
-    typeof process !== 'undefined' &&
-    (process.env.NODE_ENV === 'test' ||
-      process.env.JEST_WORKER_ID !== undefined);
-
-  if (typeof window !== 'undefined' && !isJestRuntime) {
-    throw new Error(
-      'ForceRepository.bvCache.server is server-only and cannot be imported into a browser bundle.',
-    );
-  }
-}
-
-assertServerRuntime();
-
 // A list reads its units in the same order every time, so a limit below the
 // number of different units drops each value just before it is needed again.
 // Only a digest is kept per value: a full cache holds a few MB.
@@ -29,94 +14,6 @@ const MAX_ENTRIES = 16_384;
 
 function isCacheablePositiveBV(bv: unknown): bv is number {
   return typeof bv === 'number' && Number.isFinite(bv) && bv > 0;
-}
-
-function isPlainJsonValue(value: unknown, seen: Set<object>): boolean {
-  if (
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'boolean'
-  ) {
-    return true;
-  }
-  if (typeof value === 'number') {
-    return Number.isFinite(value) && !Object.is(value, -0);
-  }
-  if (typeof value !== 'object') {
-    return false;
-  }
-  if (seen.has(value)) {
-    return false;
-  }
-  if (Array.isArray(value)) {
-    if (Object.getOwnPropertySymbols(value).length > 0) {
-      return false;
-    }
-    const ownNames = Object.getOwnPropertyNames(value);
-    if (ownNames.length !== value.length + 1) {
-      return false;
-    }
-    seen.add(value);
-    for (let i = 0; i < value.length; i++) {
-      const descriptor = Object.getOwnPropertyDescriptor(value, i);
-      if (
-        !descriptor ||
-        descriptor.get !== undefined ||
-        descriptor.set !== undefined ||
-        !descriptor.enumerable
-      ) {
-        seen.delete(value);
-        return false;
-      }
-      if (!isPlainJsonValue(descriptor.value, seen)) {
-        seen.delete(value);
-        return false;
-      }
-    }
-    seen.delete(value);
-    return true;
-  }
-
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    return false;
-  }
-  if (Object.getOwnPropertySymbols(value).length > 0) {
-    return false;
-  }
-
-  seen.add(value);
-  for (const key of Object.getOwnPropertyNames(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (
-      !descriptor ||
-      descriptor.get !== undefined ||
-      descriptor.set !== undefined ||
-      !descriptor.enumerable
-    ) {
-      seen.delete(value);
-      return false;
-    }
-    if (!isPlainJsonValue(descriptor.value, seen)) {
-      seen.delete(value);
-      return false;
-    }
-  }
-  seen.delete(value);
-  return true;
-}
-
-/**
- * Losslessly serialize a live JS design object only when every reachable node is
- * a plain, acyclic JSON data value (no getters, symbols, custom prototypes,
- * undefined, NaN, Infinity, -0, or sparse/augmented arrays). Returns null to
- * force live uncached evaluation whenever content cannot be proven pure JSON.
- */
-export function serializeValidatedPlainJson(value: unknown): string | null {
-  if (!isPlainJsonValue(value, new Set<object>())) {
-    return null;
-  }
-  return JSON.stringify(value);
 }
 
 /** Battle Values by scope and the SHA-256 of the exact content they came from. */

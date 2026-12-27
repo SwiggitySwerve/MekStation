@@ -144,9 +144,10 @@ export function effectiveFatigue(
 }
 
 /**
- * What a unit takes into battle (MekHQ `Unit.java:5948-5964`): its crew's
- * effective fatigue, never below 0. A unit here has one person aboard, and one
- * with no record, such as an opponent, is rested. Undefined with fatigue off.
+ * One person's share of what a unit takes into battle (MekHQ
+ * `Unit.java:5948-5964`): effective fatigue, never below 0, and 0 with no
+ * record, such as an opponent. The caller takes the highest over the driver and
+ * eligible crew. Undefined with fatigue off.
  */
 export function battleCrewFatigue(
   campaign: Pick<ICampaign, 'options' | 'factionId' | 'campaignType'>,

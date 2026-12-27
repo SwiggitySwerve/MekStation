@@ -1,38 +1,16 @@
 /**
- * The WRITE-side journal-head consult, sibling of
- * `MatchRecoveryJournalHead`.
+ * The journal revision a committed batch must follow: from the effective
+ * head in `enabled` mode, from the match store's log in `off` mode.
  *
- * S4 asks the head what a restarting host must REBUILD. This asks it
- * what a committed batch must be appended AT: the same effective-head
- * read, in the opposite direction.
- *
- * In `enabled` mode the expected revision comes from the journal head. In the
- * test-only `off` mode it still comes from `MAX(sequence)` over `mp_match_events`.
- *
- * WHY IT IS A SEPARATE READ FROM THE APPEND. The append re-reads the
- * head inside its own transaction, and a consult that ran there too
- * could never disagree with it — the optimistic check would compare a
- * value against itself and no commit could ever conflict. This read is
- * deliberately OUTSIDE that transaction, so a writer holds a view
- * another writer can invalidate. That gap IS the expected-head race,
- * and the append's typed `revision-conflict` is what closes it.
- *
- * WHAT IT DOES NOT DECIDE: the branch. That is read inside the append's
- * own transaction, so an activation committing between the consult and
- * the append cannot be written past — the new branch's head sits at its
- * base revision, the consulted number does not, and the append refuses.
- * Carrying a branch id out of here would hand the writer a way to append
- * onto a superseded branch.
- *
- * MODE-GATED. `enabled`, the shipped mode, says the journal head is the
- * authority for this stream; `off` keeps the store-derived answer.
+ * It is read outside the append's transaction on purpose, so that a rewind in
+ * between is refused there. The branch is chosen inside that transaction,
+ * never carried out of this read.
  */
 
 import type Database from 'better-sqlite3';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { journalHeadRevisionForNextMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { getCombatJournalAuthorityMode } from '@/lib/multiplayer/server/matchJournalAuthority';
 
 import { matchStreamRef } from './history/GmCombatRewindPreview';
@@ -50,14 +28,18 @@ export type MatchCommitExpectedRevision =
   | { readonly kind: 'store'; readonly expectedRevision: number }
   | { readonly kind: 'journal'; readonly expectedRevision: number };
 
-/** The legacy answer: the match store's next sequence, translated. */
+/**
+ * The legacy answer: the match store's next sequence. It counts the live rows
+ * and the journal head counts every revision ever committed, so the two are
+ * the same number only while the stream has never been rewound;
+ * `isLivePathBranchId` enforces that at the mirror boundary.
+ */
 export function storeExpectedRevision(
   nextMatchSequence: number,
 ): MatchCommitExpectedRevision {
   return {
     kind: 'store',
-    expectedRevision:
-      journalHeadRevisionForNextMatchSequence(nextMatchSequence),
+    expectedRevision: nextMatchSequence,
   };
 }
 

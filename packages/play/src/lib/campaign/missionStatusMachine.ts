@@ -1,12 +1,12 @@
 /**
  * Mission status guard
  *
- * The one place a mission's `status` is allowed to change. Post-battle,
- * contract expiry, contract acceptance and the store merge all route
- * through `transitionMissionStatus`, which consults `MISSION_TRANSITIONS`.
- * A refusal is a value, not an exception: the caller keeps the mission it
- * had and carries on (a stale result for a settled contract is dropped,
- * not fatal).
+ * Mission status changes are checked against one table, `MISSION_TRANSITIONS`.
+ * `transitionMissionStatus` stamps the change and returns a refusal as a value:
+ * the caller keeps the mission it had and carries on (a stale result for a
+ * settled contract is dropped, not fatal). Contract acceptance asks for the
+ * same refusal, throws on it and sets no new stamp. The store merge picks one
+ * of the saved copies.
  *
  * @module lib/campaign/missionStatusMachine
  */

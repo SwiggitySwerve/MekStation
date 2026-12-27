@@ -2,38 +2,23 @@
  * Branch checkpoint cache - the production writer and reader. A
  * checkpoint is only ever a cache.
  *
- * The checkpoint CONTRACT has been on main since replay-safety: the
- * compatibility kernel decides whether a cached prefix may be trusted,
- * the equivalence harness folds a verified base plus its tail, and the
- * SQLite repository stores and re-verifies rows. What has never existed
- * is a production PRODUCER, and without one the contract can only ever
- * be exercised by checkpoints a test handed it. This module is that
- * producer, plus the reader that feeds the shipped kernels.
- *
  * Three laws, each of them structural rather than conventional:
  *
- * - **Immutable, keyed by branch + authority head + reducer version +
- *   digest.** The checkpoint id is DERIVED from that key, so the same
- *   key is the same primary key: a second write cannot land beside the
- *   first, and the storage trigger already forbids updating one. When a
- *   slot is occupied, re-recording the IDENTICAL claim is reported as
- *   `already-recorded` (proven through the digest law, not by trusting
- *   the row), and a DIFFERENT claim is refused with the repository's own
- *   typed `duplicate-checkpoint` - never overwritten. A new key (a
- *   bumped projector version, a new schema pipeline, a different branch)
- *   writes a NEW row and the superseded one stays where it is, which is
- *   what lets the artifact manifest list it later.
+ * - **Immutable, keyed by stream, branch, head, reducer and pipeline.** The
+ *   checkpoint id is DERIVED from that key, which holds no digest, and a
+ *   taken slot is never overwritten: the same history is reported
+ *   `already-recorded` even with other state, any other claim is refused as
+ *   `duplicate-checkpoint`. A new key writes a new row beside the old one.
  * - **Cache-only.** Nothing here writes outside `replay_checkpoints`.
  *   Deleting every row costs replay work and nothing else: `recover`
  *   falls back to the reference path and returns the same state and the
  *   same canonical digest, differing only in how many revisions it
  *   folded.
- * - **The reader never hands out state.** `offer` returns an OFFER - the
- *   stored metadata, the stored bytes, and the expectation the CURRENT
- *   pipeline holds - which only `recoverState` may turn into
- *   state. The source-tail expectation is read from LIVE history and
- *   never defaulted from the row's own claim, which would forge the
- *   `digestsVerified` flag the whole contract rests on.
+ * - **The reader never hands out state.** `offer` returns stored bytes proven
+ *   against their digest and LIVE history; whether they are that history's
+ *   state is for the consumer that parses them. The source-tail expectation
+ *   is read from LIVE history and never defaulted from the row's own claim,
+ *   which would forge the `digestsVerified` flag the whole contract rests on.
  *
  * One consequence of composing `recoverState` on the ACCELERATED path
  * deserves naming: that kernel's fallback replays every event it was
@@ -330,8 +315,7 @@ export class BranchCheckpointCache {
       expectationFor(pipeline, sourceTailDigest),
       headRevision,
     );
-    return occupant.kind === 'checkpoint' &&
-      occupant.checkpoint.metadata.revision === headRevision
+    return occupant.kind === 'checkpoint'
       ? occupant.checkpoint.checkpointId
       : null;
   }
@@ -360,7 +344,6 @@ export class BranchCheckpointCache {
         revision,
       );
       if (base.kind !== 'checkpoint') continue;
-      if (base.checkpoint.metadata.revision !== revision) continue;
       return Object.freeze({
         metadata: base.checkpoint.metadata,
         stateJson: base.checkpoint.stateJson,
