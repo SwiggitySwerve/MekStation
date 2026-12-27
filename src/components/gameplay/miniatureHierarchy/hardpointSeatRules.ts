@@ -1,7 +1,6 @@
 /**
  * Which seat shapes may use each special fitting.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -370,5 +369,30 @@ export function isWholeArmLauncherSeat(table: unknown, hp: unknown): boolean {
     cut.plane.normal[2] === 0 &&
     sign * cut.plane.point[0] > 0 &&
     sign * (hp.anchor.rest.origin[0] - cut.plane.point[0]) > 0
+  );
+}
+
+/** A terminal arm pod can take one launcher in each reviewed pose. */
+export function takesWholeArmLayouts(
+  table: unknown,
+  hp: Record<string, unknown>,
+): boolean {
+  return (
+    isWholeArmLauncherSeat(table, hp) &&
+    Array.isArray(hp.weaponLayouts) &&
+    hp.weaponLayouts.every(
+      (l) =>
+        Array.isArray(l?.slots) &&
+        l.slots.length === 1 &&
+        isLauncherStyle(l.slots[0]?.style),
+    )
+  );
+}
+
+/** Ordinary gallery seats can opt in to banks without enabling unrelated poses. */
+export function onlyBanks(layouts: unknown): boolean {
+  return (
+    Array.isArray(layouts) &&
+    layouts.every((layout) => isRecord(layout) && layout.bank === true)
   );
 }

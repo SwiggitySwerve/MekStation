@@ -1,16 +1,13 @@
 /**
  * Single-owner per-chassis hardpoint table schema, validator, and omission
  * predicate unifying procedural recipes and prepared mount bodies.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { getLocationsForConfiguration } from '@/utils/mech/mechLocationRegistry';
 
-import { isLauncherStyle } from '../miniatureAssets/weapons/layout';
 import { isCabLaserLayout } from './cabLaserLayout';
 import {
   GROUP_VALUES,
@@ -32,7 +29,8 @@ import {
   fixedHullBore,
   isCradlePoint,
   takesForearmLayouts,
-  isWholeArmLauncherSeat,
+  takesWholeArmLayouts,
+  onlyBanks,
 } from './hardpointSeatRules';
 import {
   ChassisSource,
@@ -225,6 +223,20 @@ export function hardpointTableErrors(value: unknown): string[] {
           `${where}: section ${hp.section} does not belong to ${String(hp.location)}`,
         );
       }
+      const primary =
+        isRecord(hp.anchor) &&
+        hp.anchor.kind === HardpointAnchorKind.SEAT &&
+        (hp.role ?? SeatRole.PRIMARY) === SeatRole.PRIMARY;
+      if (
+        hp.splitWith !== undefined &&
+        (hp.splitWith === hp.location ||
+          !locations.includes(hp.splitWith as MechLocation) ||
+          !primary ||
+          hp.extraPoint !== undefined)
+      )
+        errors.push(
+          `${where}: splitWith must name another location on a primary seat`,
+        );
       if (typeof hp.facing !== 'string' || !FACING_VALUES.has(hp.facing)) {
         errors.push(`${where}: invalid facing ${String(hp.facing)}`);
       }
@@ -330,6 +342,7 @@ export function hardpointTableErrors(value: unknown): string[] {
           `${where}: launcherGrade requires a bare front gallery shoulder and a slope in (0, 1]`,
         );
       }
+      const banks = candidate && onlyBanks(hp.weaponLayouts);
       const shoulder =
         candidate &&
         configuration === MechConfiguration.BIPED &&
@@ -342,23 +355,13 @@ export function hardpointTableErrors(value: unknown): string[] {
         const cab =
           isCabLaserSeat(hp, configuration, rigid) &&
           isCabLaserLayout(hp.weaponLayouts, HEEL_INSET);
-        const armRack =
-          isWholeArmLauncherSeat(value, hp) &&
-          Array.isArray(hp.weaponLayouts) &&
-          hp.weaponLayouts.every(
-            (l) =>
-              Array.isArray(l?.slots) &&
-              l.slots.length === 1 &&
-              isLauncherStyle(l.slots[0]?.style),
-          );
+        const armRack = takesWholeArmLayouts(value, hp);
         if (
-          (!prepared && !forearm && !armRack && !cab && !shoulder) ||
-          !isRecord(hp.anchor) ||
-          hp.anchor.kind !== HardpointAnchorKind.SEAT ||
-          (hp.role ?? SeatRole.PRIMARY) !== SeatRole.PRIMARY
+          (!prepared && !forearm && !armRack && !cab && !shoulder && !banks) ||
+          !primary
         )
           errors.push(
-            `${where}: weaponLayouts require a prepared primary seat, a measured gallery wrist or one-piece launcher arm, collared racks on a forearm bay, a bare shoulder or a fitted quad cab bracket`,
+            `${where}: weaponLayouts require a prepared primary seat, a measured gallery wrist or one-piece launcher arm, collared racks on a forearm bay, a bare shoulder, a fitted quad cab bracket or gallery gun banks`,
           );
       }
       if (
@@ -372,7 +375,7 @@ export function hardpointTableErrors(value: unknown): string[] {
         hp,
         where,
         errors,
-        shoulder ? HEEL_INSET : undefined,
+        shoulder && !banks ? HEEL_INSET : undefined,
       );
       if (
         isRecord(hp.extraPoint) &&

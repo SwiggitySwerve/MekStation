@@ -2,7 +2,7 @@
  * Connection points measured per body, one committed file per mech in
  * `points/<body>.json`: extra seats, and corrected positions of ordinary
  * seats. A file applies only to the body surfaces it was measured on.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -52,6 +52,7 @@ const FITTED = [
   'coveredLengths',
   'lensLengths',
   'weaponLayouts',
+  'splitWith',
   'supportMaterial',
 ] as const;
 /** What an extra seat is made of; anything else was never measured. */
@@ -173,6 +174,7 @@ function fittedAfterMove(
     coveredLengths: point.coveredLengths,
     lensLengths: point.lensLengths,
     supportMaterial: point.supportMaterial,
+    splitWith: point.splitWith,
     weaponLayouts,
   };
 }

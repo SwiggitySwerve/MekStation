@@ -18,9 +18,32 @@ export interface IBox {
 
 /** Extend a side saddle to the bore axis for a narrower replacement.
  * Keep both edges of a backing plate that already spans the axis. */
-export function saddle(f: Sculpt, { center, size, rake }: ISeatSaddle): void {
+export function saddle(
+  f: Sculpt,
+  { center, size, rake, mouth }: ISeatSaddle,
+): void {
   const [x, y, z] = center;
   const [w, d, h] = size;
+  if (mouth) {
+    const [radius, depth] = mouth;
+    const outer = w / 2;
+    // Keep the bevel clear of both the opening and the back of a thin rim.
+    const bevel = Math.min(0.12, (outer - radius) / 2, d / 2);
+    f.lathe(
+      'collar',
+      M.Frame,
+      [x, y - d / 2, z],
+      [x, y + d / 2, z],
+      [
+        [0, outer],
+        [1 - bevel / d, outer],
+        [1, outer - bevel],
+        [1, radius],
+        [1 - depth / d, radius],
+      ],
+    );
+    return;
+  }
   const left = Math.min(0, x - w / 2);
   const right = Math.max(0, x + w / 2);
   // Shift the back to the slope of the plate while the barrel faces forward.
