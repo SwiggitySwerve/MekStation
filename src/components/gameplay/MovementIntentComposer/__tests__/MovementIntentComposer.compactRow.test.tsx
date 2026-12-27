@@ -113,18 +113,24 @@ describe('MovementIntentComposer compact dock row', () => {
     expect(lockIn).toHaveAccessibleDescription(/choose a budget/i);
   });
 
-  it('marks an actionable Lock In as the amber primary control', () => {
+  it('outlines Hold Position and fills Lock In once a mode is chosen', () => {
     render(<MovementIntentComposer context={context()} />);
     const lockIn = screen.getByTestId('movement-lock-in-btn');
-    // Stationary lock-in is actionable with nothing composed.
+    // Stationary lock-in is actionable with nothing composed, but it is one
+    // choice among others and not the expected next step.
     expect(lockIn).toBeEnabled();
     expect(lockIn).toHaveTextContent('Hold Position');
-    expect(lockIn).toHaveAttribute('data-lock-tone', 'primary');
+    expect(lockIn).toHaveAttribute('data-lock-tone', 'secondary');
+    expect(lockIn).not.toHaveClass('bg-tactical-primary');
 
     fireEvent.click(screen.getByTestId('posture-action-STAND_UP'));
     expect(lockIn).toBeDisabled();
     expect(lockIn).toHaveTextContent('Lock In');
     expect(lockIn).toHaveAttribute('data-lock-tone', 'disabled');
+
+    fireEvent.click(screen.getByTestId('budget-option-run'));
+    expect(lockIn).toHaveAttribute('data-lock-tone', 'primary');
+    expect(lockIn).toHaveClass('bg-tactical-primary');
   });
 });
 

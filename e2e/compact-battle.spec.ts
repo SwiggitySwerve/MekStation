@@ -172,8 +172,9 @@ async function checkPortraitAllies(page: Page) {
   expect(back.x).toBeCloseTo(pill.x, 0);
   expect(back.y).toBeGreaterThanOrEqual(pill.y + pill.height);
   expect(forward.y).toBeCloseTo(back.y, 0);
-  expect(forward.x - back.x - back.width).toBeGreaterThanOrEqual(0);
-  expect(forward.x - back.x - back.width).toBeLessThanOrEqual(6);
+  // A thumb needs 8px between two controls; 320px has no room for it.
+  const space = page.viewportSize()!.width < 340 ? 0 : 8;
+  expect(forward.x - back.x - back.width).toBeCloseTo(space, 0);
   expect(forward.x + forward.width).toBeLessThan(rotate.x);
   expect(back.y).toBeCloseTo(rotate.y, 0);
   for (const button of [previous, next]) {
@@ -764,11 +765,10 @@ test('phone turn list and unit shortcuts leave the middle of the field clear @ga
   const next = (await page
     .getByRole('button', { name: 'Next ally' })
     .boundingBox())!;
-  expect.soft(next.x + next.width).toBeLessThanOrEqual(248);
+  expect.soft(next.x + next.width).toBeLessThanOrEqual(260);
   expect.soft(name.x).toBeLessThanOrEqual(12);
   expect.soft(name.x + name.width).toBeLessThanOrEqual(previous.x);
-  expect.soft(next.x - previous.x - previous.width).toBeGreaterThanOrEqual(0);
-  expect.soft(next.x - previous.x - previous.width).toBeLessThanOrEqual(6);
+  expect.soft(next.x - previous.x - previous.width).toBeCloseTo(8, 0);
   for (const sibling of [previous, next]) {
     expect
       .soft(name.y + name.height / 2)
@@ -1082,9 +1082,11 @@ test('one map and one order survive touch, inspection and rotation @game', async
     ),
   ).toHaveCount(1);
   await orders(page).tap();
-  await page
-    .getByRole('button', { name: 'Pass Activation', exact: true })
-    .tap();
+  // Holding and passing leave the same unit behind, so only Hold is offered.
+  await expect(
+    page.getByRole('button', { name: 'Pass Activation', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: /^Hold Position/ }).tap();
   await expect(advance(page)).toBeEnabled();
   await expect(advance(page)).toContainText('Lock Movement');
 });
@@ -1208,14 +1210,9 @@ for (const sizes of [
         .soft(await view.getAttribute('viewBox'), 'Map closed at ' + width)
         .toBe(camera);
       expect(await draft(page)).toEqual(before);
-      // Only a wide window keeps Pass on the board beside Orders.
-      const pass = page
-        .getByTestId('compact-pass')
-        .getByRole('button', { name: 'Pass Activation', exact: true });
-      if (wide) {
-        await expect(pass).toBeInViewport({ ratio: 1 });
-        await pass.tap({ trial: true });
-      } else await expect(pass).toHaveCount(0);
+      // With a route planned neither Hold nor Pass would keep it.
+      for (const id of ['compact-hold', 'compact-pass'])
+        await expect(page.getByTestId(id)).toHaveCount(0);
     }
   });
 }
@@ -1278,9 +1275,9 @@ test('opening the other battle overlays leaves the same playable field and stage
       if (key === 'roster' || key === 'team') {
         if (key === 'roster' && size.height >= 540) {
           const phase = (await trigger.boundingBox())!;
-          expect(box.x + box.width / 2).toBeCloseTo(
-            phase.x + phase.width / 2,
-            0,
+          expect(box.x).toBeLessThanOrEqual(phase.x);
+          expect(box.x + box.width).toBeGreaterThanOrEqual(
+            phase.x + phase.width,
           );
           expect(box.y).toBeGreaterThanOrEqual(phase.y + phase.height);
           expect(box.y + box.height).toBeLessThan(size.height / 2);
@@ -3037,7 +3034,9 @@ test('a pending choice replaces Map and the minimap shortcut matches its button 
   await expect(panel(page)).toBeHidden();
   await expect(log).toHaveAttribute('aria-expanded', 'true');
   const search = page.getByTestId('event-log-search');
-  await expect(search).toBeFocused();
+  // The keyboard would cover the log somebody opened to read.
+  await expect(page.getByTestId('event-log-close')).toBeFocused();
+  await expect(search).not.toBeFocused();
   await page.screenshot({ path: info.outputPath('phone-log-wide.png') });
   await page.getByTestId('event-log-close').tap();
   await expect(log).toHaveAttribute('aria-expanded', 'false');
@@ -3045,7 +3044,7 @@ test('a pending choice replaces Map and the minimap shortcut matches its button 
   await page.getByTestId('compact-menu').tap();
   await expect(log).toBeInViewport({ ratio: 1 });
   await log.tap();
-  await expect(search).toBeFocused();
+  await expect(page.getByTestId('event-log-close')).toBeFocused();
   await expect(page.getByTestId('event-log-list')).toBeVisible();
   expect((await search.boundingBox())!.width).toBeGreaterThan(240);
   await page.screenshot({ path: info.outputPath('phone-log.png') });
@@ -3209,16 +3208,9 @@ test('a tablet inspection stays open across the breakpoint without changing the 
   ).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(name).toBeFocused();
-  // Pass stays on the board at this width and leaves it on the tablet.
-  const pass = page
-    .getByTestId('compact-pass')
-    .getByRole('button', { name: 'Pass Activation', exact: true });
-  await expect(pass).toBeInViewport({ ratio: 1 });
-  await pass.tap({ trial: true });
   expect(await draft(page)).toEqual(staged);
   await page.setViewportSize(viewport(768, 1024));
   await checkMap(page);
-  await expect(pass).toHaveCount(0);
   expect(await draft(page)).toEqual(staged);
 });
 

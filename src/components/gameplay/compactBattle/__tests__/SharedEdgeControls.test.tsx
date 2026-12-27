@@ -11,6 +11,7 @@ import { Facing, GamePhase, GameSide, TokenUnitType } from '@/types/gameplay';
 import type { IGameplayLayoutViewProps } from '../../GameplayLayout.render';
 import type { IBattleSurface } from '../BattleSurface';
 
+import { movementDecision } from '../../MovementIntentComposer/movementDecision';
 import { BattleControls } from '../BattleControls';
 import { BattleSurface } from '../BattleSurface';
 import { BattleTopControls } from '../BattleTopControls';
@@ -312,7 +313,13 @@ it.each([
         show={jest.fn()}
         history={null}
         passOnly={undefined}
-        passControl={{ unitName: 'Atlas', disabled: false, onPass }}
+        passBeside={desktop}
+        passControl={{
+          unitName: 'Atlas',
+          disabled: false,
+          onPass,
+          stay: 'hold',
+        }}
         decision={null}
         facingHost={jest.fn()}
         setFeedback={jest.fn()}
@@ -329,6 +336,35 @@ it.each([
     expect(screen.getByTestId('compact-orders')).toBeInTheDocument();
   },
 );
+
+it('says which of its two orders lands a flying WiGE vehicle', () => {
+  within(
+    true,
+    <BattleControls
+      view={view()}
+      choosing={false}
+      panel={null}
+      show={jest.fn()}
+      history={null}
+      passOnly={undefined}
+      passBeside
+      holdHost={jest.fn()}
+      passControl={{
+        unitName: 'Pegasus',
+        disabled: false,
+        onPass: jest.fn(),
+        stay: 'both',
+      }}
+      decision={movementDecision(0, [], null)}
+      facingHost={jest.fn()}
+      setFeedback={jest.fn()}
+      setSystems={jest.fn()}
+      stepsFolded={false}
+    />,
+  );
+  expect(screen.getByTestId('compact-hold')).toHaveTextContent('Lands');
+  expect(screen.getByTestId('compact-pass')).toHaveTextContent('Stays Up');
+});
 
 it('distinguishes viewing a visible unit from commanding it without naming hidden units', () => {
   const chip = (selectedUnitId: string | null, hidden = false) => (

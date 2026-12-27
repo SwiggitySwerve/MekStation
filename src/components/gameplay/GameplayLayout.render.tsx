@@ -29,6 +29,7 @@ import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapPr
 import { Notice } from '@/components/ui';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { heatToCome } from '@/utils/gameplay/heatToCome';
+import { stayOrders } from '@/utils/gameplay/movement';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
@@ -251,6 +252,10 @@ export function GameplayLayoutView(
           disabled: busy,
           disabledReason:
             commandGate?.available === false ? commandGate.reason : undefined,
+          stay: stayOrders(
+            session.currentState.units[activeId],
+            view.composerDockContext?.capability?.movementMode,
+          ),
           onPass: () => onAction('pass-activation', { unitId: activeId }),
         }
       : undefined;

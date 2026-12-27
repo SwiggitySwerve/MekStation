@@ -28,7 +28,7 @@ export function soloMovementBands(
   const range = ([MovementType.Walk, MovementType.Run] as const).flatMap(
     (type) => reachableDestinations(session, capabilities, unitId, type, grid),
   );
-  return buildMovementBands(range, unit.position);
+  return buildMovementBands(range, unit.position, unit);
 }
 
 /** Bands for the active local mover while its orders are open, else none. */

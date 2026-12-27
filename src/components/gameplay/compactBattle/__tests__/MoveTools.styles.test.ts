@@ -40,7 +40,10 @@ it('sets Pass apart from Hold in the row and in the phone column', () => {
   expect(value(pass, 'margin-inline-start')).toBe('8px');
   const portrait = 'battle (orientation:portrait)';
   expect(value(pass, 'margin-inline-start', portrait)).toBe('0');
-  expect(value(pass, 'margin-block-end', portrait)).toBe('8px');
+  // The touch pitch already leaves 8px.
+  expect(value(pass, 'margin-block-end', portrait)).toBe(
+    'calc(52px - var(--tool-step))',
+  );
 });
 
 it('names Hold, Pass and More at 12px inside their 44px circles', () => {
@@ -56,9 +59,6 @@ it('names Hold, Pass and More at 12px inside their 44px circles', () => {
   }
 });
 
-it('explains the map letters at 12px and drops them where the button is too narrow', () => {
-  expect(value('button small.gaitKey', 'font-size')).toBe('12px');
-  expect(
-    value('button small.gaitKey', 'display', 'battle (width < 380px)'),
-  ).toBe('none');
+it('fills the whole 44px circle of Pass and More', () => {
+  expect(value(".strip [aria-label='Pass Activation']", 'border')).toBe('0');
 });

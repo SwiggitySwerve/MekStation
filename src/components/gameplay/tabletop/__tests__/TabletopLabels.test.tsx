@@ -11,6 +11,10 @@ import {
 import { WeightClass } from '@/types/enums/WeightClass';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '../../compactBattle/BattleSurface';
 import { buildMechModel } from '../mechKit';
 import { measureMechModelBounds } from '../mechMesh';
 import { TabletopLabels } from '../TabletopLabels';
@@ -64,6 +68,75 @@ function renderLabels(
 }
 
 describe('TabletopLabels', () => {
+  describe('prone units', () => {
+    const lying = (id: string, q: number) =>
+      mech({
+        unitId: id,
+        name: 'Griffin GRF-1N',
+        isProne: true,
+        position: { q, r: 0 },
+      });
+    const label = (id: string) =>
+      screen
+        .getAllByTestId('tabletop-label')
+        .find((tag) => tag.getAttribute('data-unit-id') === id)!;
+
+    it('says it in the name label of the unit, also far out', () => {
+      renderLabels([lying('g', 0), mech({ position: { q: 3, r: 0 } })], 0, 0.5);
+      expect(label('g')).toHaveTextContent(/Prone$/);
+      expect(label('u')).not.toHaveTextContent('Prone');
+      expect(screen.queryByTestId('unit-prone-tag-g')).toBeNull();
+    });
+
+    it('gives the word its room on the plate', () => {
+      const plate = (id: string) =>
+        Number(label(id).querySelector('rect')!.getAttribute('width'));
+      renderLabels([
+        lying('g', 0),
+        { ...lying('s', 3), isProne: false } as IUnitToken,
+      ]);
+      const [prone, standing] = ['g', 's'].map((id) => label(id).textContent!);
+      expect(prone).toContain(' Prone');
+      expect(standing).not.toContain('Prone');
+      // Six more letters, each at least a third of the text's height wide.
+      expect(plate('g') - plate('s')).toBeGreaterThan(6 * 4);
+    });
+
+    // The aim takes the name label away and shows the name at the top edge.
+    const aimAt = (id: string, tokens: readonly IUnitToken[]) => {
+      const aim = { intent: { focusedTargetId: id } };
+      const canFocus = () => false;
+      const surface = {
+        shooting: true,
+        aim,
+        canFocus,
+      } as unknown as IBattleSurface;
+      const projection = createTabletopProjection(hexes, new Map(), 0);
+      render(
+        <BattleSurface.Provider value={surface}>
+          <svg>
+            <TabletopLabels tokens={tokens} projection={projection} scale={1} />
+          </svg>
+        </BattleSurface.Provider>,
+      );
+      return screen.queryByTestId(`unit-prone-tag-${id}`);
+    };
+
+    it('stands over the unit itself while its name label is away', () => {
+      expect(aimAt('g', [lying('g', 0)])).toHaveTextContent('Prone');
+    });
+
+    it('stays away rather than lie on another unit', () => {
+      const behind = mech({ position: { q: 0, r: 0 } });
+      const g = { ...lying('g', 0), position: { q: 0, r: 1 } } as IUnitToken;
+      expect(aimAt('g', [g, behind])).toBeNull();
+    });
+
+    it('says nothing of a wreck', () => {
+      renderLabels([{ ...lying('g', 0), isDestroyed: true } as IUnitToken]);
+      expect(screen.queryByText(/Prone/)).toBeNull();
+    });
+  });
   describe('chosen target marker', () => {
     const renderTargeted = (
       tokens: readonly IUnitToken[],

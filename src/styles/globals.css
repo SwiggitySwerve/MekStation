@@ -1058,3 +1058,15 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* "Are you there?" has 30 seconds: on a touch screen the answer stands at the
+   thumb, under the shared battle instead of over it. */
+@media (pointer: coarse), (max-width: 599.98px) {
+  [data-presence-response] {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  [data-presence-response] > .overflow-y-auto {
+    order: 1;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

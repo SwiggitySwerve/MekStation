@@ -118,6 +118,24 @@ describe('EventLogDisplay floating drawer', () => {
     });
   });
 
+  it('leaves the search alone on touch, where the keyboard would cover the log', () => {
+    const real = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      renderFloating(12);
+      fireEvent.click(trigger());
+      expect(search()).not.toHaveFocus();
+      expect(screen.getByTestId('event-log-close')).toHaveFocus();
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
   it('labels movement and both initiative rolls without guessing a winner or a first mover', () => {
     const [roll, move] = makeLog(2);
     renderFloating(0, {

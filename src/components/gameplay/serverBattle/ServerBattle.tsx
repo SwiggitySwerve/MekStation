@@ -59,6 +59,7 @@ export interface IServerBattleProps {
   readonly gate: CommandAvailability;
   readonly commandedBy?: IServerBattleControls['commandedBy'];
   readonly sideNames?: IServerBattleControls['sideNames'];
+  readonly opponentName?: IServerBattleControls['opponentName'];
   readonly onOrder: (order: CampaignAction) => void;
   readonly onOpponent?: () => void;
   readonly mode: IServerBattleControls['mode'];
@@ -191,6 +192,7 @@ function ProjectedBattle({
   waitingFor,
   commandedBy,
   sideNames,
+  opponentName,
   viewerId,
   mode,
   paused,
@@ -284,7 +286,7 @@ function ProjectedBattle({
           label: opponent
             ? onOpponent
               ? 'Resolve Enemy Activation'
-              : `Waiting for ${waitingFor ?? 'opponent'}`
+              : `Waiting for ${waitingFor ?? opponentName ?? 'opponent'}`
             : advanceLabel(state),
           waiting,
           disabled: !allowed || waiting,
@@ -327,6 +329,7 @@ function ProjectedBattle({
         viewerId,
         commandedBy,
         sideNames,
+        opponentName,
         paused,
         watching,
         detailsAction,

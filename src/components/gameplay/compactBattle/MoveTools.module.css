@@ -4,7 +4,7 @@ section.strip[data-battle-panel='orders'] {
   display: flex;
   flex-direction: row-reverse;
   align-items: center;
-  gap: 2px;
+  gap: calc(var(--tool-step) - 44px);
   right: var(--panel-right);
   bottom: calc(var(--panel-bottom) - 6px);
   width: max-content;
@@ -41,10 +41,34 @@ section.strip[data-battle-panel='orders'] {
   margin: 0;
   border: 0;
 }
-/* Hold and Pass are different orders. Keep a thumb from taking one for the
-   other. */
+/* Hold and Pass stand together only where they do different things. Keep a
+   thumb from taking one for the other. */
 .strip[data-battle-panel] > div > div:has(> [aria-label='Pass Activation']) {
   margin-inline-start: 8px;
+}
+/* What staying means stands at its button: beside it in the column of a
+   phone, above it in the row. */
+.stayNote {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  width: max-content;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--hud-surface);
+  color: var(--tactical-text-strong);
+  font-size: 12px;
+  line-height: 18px;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.strip[data-battle-panel] > div:has(> .stayNote),
+.strip[data-battle-panel] > div > div:has(> .stayNote) {
+  position: relative;
+}
+.details .stayNote {
+  display: none;
 }
 section.strip[data-battle-panel='orders']
   :is(
@@ -52,18 +76,6 @@ section.strip[data-battle-panel='orders']
     [data-commit-name]:has([data-long-name])
   ) {
   font-size: 12px;
-}
-/* Outranks the row's own small print. */
-button small.gaitKey {
-  display: block;
-  font-size: 12px;
-  letter-spacing: 0;
-  color: inherit;
-}
-@container battle (width < 380px) {
-  button small.gaitKey {
-    display: none;
-  }
 }
 .strip [data-testid='movement-budget-resolver'] > span:first-child,
 .strip [data-testid='movement-lock-in-hint'],
@@ -80,7 +92,7 @@ button small.gaitKey {
 }
 .strip [data-effort-stops] {
   flex-wrap: nowrap;
-  gap: 2px;
+  gap: calc(var(--tool-step) - 44px);
   pointer-events: auto;
 }
 .strip[data-battle-panel] > header button,
@@ -99,8 +111,8 @@ button small.gaitKey {
 }
 .strip[data-battle-panel] > header button,
 .strip [aria-label='Pass Activation'] {
-  border: 2px solid transparent;
-  background: var(--tool-glass) padding-box;
+  border: 0;
+  background: var(--tool-glass);
   color: var(--tactical-text-strong);
   box-shadow: var(--button-rim);
   backdrop-filter: blur(5px);
@@ -126,19 +138,24 @@ button small.gaitKey {
     ) {
     right: calc(
       var(--panel-right) + var(--order-rows) * var(--tool-step) +
-        var(--pass-space, 0px)
+        var(--pass-space, 0px) + var(--word-space, 0px)
     );
     bottom: max(var(--edge), env(safe-area-inset-bottom));
   }
 }
+/* Above Facing and Move, a thumb's space from them. */
+@container battle (width < 820px) and (orientation: landscape) {
+  section.strip[data-battle-panel='orders'] {
+    bottom: calc(var(--panel-bottom) + 4px);
+  }
+}
 @container battle (width >= 820px) and (orientation: landscape) {
-  /* Facing and the opening Move or Pass action occupy four tool slots,
-     including the separate Pass button on desktop. */
+  /* Beside Facing and Move, away from the camera turns. */
   section.strip[data-battle-panel='orders']:has(
       [data-composer-next-step='plot-or-stay']
     ) {
-    --order-rows: 4;
-    --pass-space: 0px;
+    --order-rows: 1;
+    --word-space: 86px;
   }
 }
 section[data-battle-panel='checks']:has(.checks) {
@@ -192,7 +209,7 @@ section.details[data-battle-panel='orders']:has(
 }
 .details[data-battle-panel] > header {
   justify-content: space-between;
-  gap: 1px;
+  gap: calc(var(--tool-step) - 45px);
   border: 0;
   padding: 0;
   background: none;
@@ -200,8 +217,8 @@ section.details[data-battle-panel='orders']:has(
 .details[data-battle-panel] > header button {
   width: 44px;
   height: 44px;
-  border: 3px solid transparent;
-  background: var(--tool-glass) padding-box;
+  border: 0;
+  background: var(--tool-glass);
   color: var(--tactical-text-strong);
   border-radius: 50%;
   pointer-events: auto;
@@ -329,7 +346,20 @@ section.details[data-battle-panel='orders']:has(
   }
   .strip[data-battle-panel] > div > div:has(> [aria-label='Pass Activation']) {
     margin-inline-start: 0;
-    margin-block-end: 8px;
+    margin-block-end: calc(52px - var(--tool-step));
+  }
+  /* Hold over More: the map's key ends beside the lowest of them. */
+  section.strip[data-battle-panel='orders']:has(
+      [data-composer-next-step='plot-or-stay']
+    ) {
+    flex-direction: column-reverse;
+  }
+  .stayNote {
+    bottom: auto;
+    top: 50%;
+    right: calc(100% + 6px);
+    left: auto;
+    transform: translateY(-50%);
   }
   .strip[data-battle-panel] > div:empty {
     display: none;

@@ -73,6 +73,19 @@ interface IUnitControlMessage {
   readonly restored: boolean;
 }
 
+/** The latest handover of each player's units, by the player who owns them. */
+export function lastControlChanges(
+  events: IGameSession['events'],
+): ReadonlyMap<string, IUnitControlChangedPayload> {
+  const last = new Map<string, IUnitControlChangedPayload>();
+  for (const event of events)
+    if (event.type === GameEventType.UnitControlChanged) {
+      const change = event.payload as IUnitControlChangedPayload;
+      last.set(change.ownerPlayerId, change);
+    }
+  return last;
+}
+
 export function unitControlNotices(
   input: IUnitControlNoticeInput,
 ): readonly string[] {
@@ -139,18 +152,12 @@ export function unitControlMessages({
 
   /** The other side of a hidden battle: its units do not say who plays them. */
   function othersOfHiddenBattle(): readonly IUnitControlMessage[] {
-    const last = new Map<string, IUnitControlChangedPayload>();
-    for (const event of session.events)
-      if (event.type === GameEventType.UnitControlChanged) {
-        const change = event.payload as IUnitControlChangedPayload;
-        last.set(change.ownerPlayerId, change);
-      }
     const own = new Set(
       commands.flatMap(({ unitId, owner, commander }) =>
         commander !== owner || returned.has(unitId) ? [owner] : [],
       ),
     );
-    return Array.from(last.values()).flatMap(
+    return Array.from(lastControlChanges(session.events).values()).flatMap(
       ({ ownerPlayerId, controllerPlayerId }) => {
         if (own.has(ownerPlayerId) || controllerPlayerId === ownerPlayerId)
           return [];
