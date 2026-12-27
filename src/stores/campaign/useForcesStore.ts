@@ -1,12 +1,4 @@
-/**
- * Forces Store Factory
- *
- * Creates isolated Zustand stores for campaign force management.
- * Each campaign has its own store instance with independent persistence.
- *
- * Manages IForce entities with CRUD operations and query methods.
- * Persists to IndexedDB via localStorage with Map serialization.
- */
+/** The campaign's forces, stored per campaign in localStorage. */
 
 import { create, StoreApi } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -45,22 +37,6 @@ export type ForcesStore = ForcesState & ForcesActions;
 // Store Factory
 // =============================================================================
 
-/**
- * Create an isolated Zustand store for campaign forces
- *
- * Each campaign gets its own store instance that:
- * - Contains only that campaign's forces
- * - Uses Map for efficient lookups
- * - Provides clean CRUD API
- *
- * @param campaignId - Unique identifier for the campaign
- * @returns A Zustand store instance
- *
- * @example
- * const store = createForcesStore('campaign-001');
- * const addForce = store.getState().addForce;
- * addForce(newForce);
- */
 export function createForcesStore(campaignId: string): StoreApi<ForcesStore> {
   return create<ForcesStore>()(
     persist(

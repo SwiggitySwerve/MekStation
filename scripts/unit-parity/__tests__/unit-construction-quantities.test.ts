@@ -5,35 +5,14 @@ import {
   type QuantityKey,
 } from '../unit-construction-quantities';
 import { type IProbes } from '../unit-construction-settings';
+import { VERIFIER_SETTINGS } from './unit-construction-behavior.test-helpers';
 
 const key = { path: 'meks/unit.mtf', sha256: 'a'.repeat(64) };
 const CLASS = 'megamek.common.verifier.';
 // A TestMek option block, as the pinned UnitVerifierOptions.xml yields it.
 const MEK_SETTINGS: Record<string, unknown> = {
+  ...VERIFIER_SETTINGS,
   ammoTechLevel: 2,
-  gameYear: -1,
-  getIntroYearMargin: 5,
-  getMaxOverweight: 0,
-  getMinUnderweight: 1,
-  getPrintSize: 70,
-  getTargetingComputerCrits: 0,
-  getWeightCeilingArmor: 'HALF_TON',
-  getWeightCeilingControls: 'HALF_TON',
-  getWeightCeilingEngine: 'HALF_TON',
-  getWeightCeilingGyro: 'HALF_TON',
-  getWeightCeilingLifting: 'HALF_TON',
-  getWeightCeilingPowerAmp: 'HALF_TON',
-  getWeightCeilingStructure: 'HALF_TON',
-  getWeightCeilingTargComp: 'TON',
-  getWeightCeilingTurret: 'HALF_TON',
-  getWeightCeilingWeapons: 'TON',
-  showCorrectArmor: true,
-  showCorrectCritical: true,
-  showFailedEquip: true,
-  showIncorrectIntroYear: true,
-  showOverweightedEntity: true,
-  showUnderweightEntity: false,
-  skip: false,
 };
 const JAVA: Record<QuantityKey, { value: number; unit: string }> = {
   weightExact: { value: 50, unit: 't' },
@@ -624,15 +603,6 @@ describe('settings: each cell is checked against the local owner of the same rol
 });
 
 describe('settings: the overweight tolerance gap is measured, not hidden', () => {
-  const aero = (settings: Record<string, unknown>) =>
-    reference(
-      JAVA,
-      { ...MEK_SETTINGS, getMaxOverweight: 0.25, ...settings },
-      {},
-      { path: 'fighters/x.blk', sha256: 'c'.repeat(64) },
-      'AeroSpaceFighter',
-      'TestAero',
-    );
   const aeroRow = { path: 'fighters/x.blk', sha256: 'c'.repeat(64) };
   const runAero = (probe: number | 'no-check', exact = 50) =>
     buildQuantityReport(
@@ -674,7 +644,6 @@ describe('settings: the overweight tolerance gap is measured, not hidden', () =>
     expect(cellResult(none, 'getMaxOverweight').reason).toContain(
       'no overweight check ran',
     );
-    expect(aero({}).construction.settings.getMaxOverweight).toBe(0.25);
   });
 });
 

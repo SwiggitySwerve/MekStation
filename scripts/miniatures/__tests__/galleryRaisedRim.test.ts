@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry, ExtrudeGeometry, Path, Quaternion, Shape } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';

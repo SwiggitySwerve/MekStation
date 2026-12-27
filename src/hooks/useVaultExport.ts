@@ -18,6 +18,7 @@ import type {
 
 import { serializeBundle } from '@/services/vault/BundleService';
 import { useIdentitySelector } from '@/stores/useIdentityStore';
+import { downloadTextFile } from '@/utils/downloadTextFile';
 
 // =============================================================================
 // API Response Types
@@ -224,18 +225,11 @@ export function useVaultExport(): UseVaultExportState & UseVaultExportActions {
       return;
     }
 
-    const json = serializeBundle(result.data.bundle);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = result.data.suggestedFilename || 'export.mekbundle';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-
-    URL.revokeObjectURL(url);
+    downloadTextFile({
+      content: serializeBundle(result.data.bundle),
+      filename: result.data.suggestedFilename || 'export.mekbundle',
+      mimeType: 'application/json',
+    });
   }, [result]);
 
   const handleCopyToClipboard = useCallback(async () => {

@@ -11,11 +11,7 @@ import type { IAmmoSlotState, IWeaponStatus } from '@/types/gameplay';
 
 import { mergeLiveAmmoIntoWeaponStatuses } from '../weaponAmmoDisplay';
 
-function weapon(
-  id: string,
-  name: string,
-  overrides: Partial<IWeaponStatus> = {},
-): IWeaponStatus {
+function weapon(id: string, name: string): IWeaponStatus {
   return {
     id,
     name,
@@ -25,8 +21,7 @@ function weapon(
     heat: 3,
     damage: 5,
     ranges: { short: 3, medium: 6, long: 9 },
-    ...overrides,
-  } as IWeaponStatus;
+  };
 }
 
 function bin(

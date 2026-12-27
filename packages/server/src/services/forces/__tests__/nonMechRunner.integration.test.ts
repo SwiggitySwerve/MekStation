@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
 
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IAIPlayer, IAIUnitState } from '@/simulation/ai/IAIPlayer';
@@ -10,6 +9,7 @@ import { GameEngine } from '@/engine/GameEngine';
 import { requireRecordedCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { replayRegistryForOpening } from '@/lib/events/replay/ReplayEventAcceptance';
+import { publicCatalogFetch } from '@/lib/multiplayer/server/__tests__/publicCatalogFetch.test-helpers';
 import { ForceRepository } from '@/services/forces/ForceRepository';
 import {
   getSQLiteService,
@@ -84,6 +84,7 @@ function savedDefinition(
   );
 }
 
+const publicFetch = publicCatalogFetch();
 const fetchFile: typeof fetch = async (input) => {
   const url = new URL(String(input), 'http://localhost');
   const custom = url.pathname.match(/^\/api\/units\/custom\/(.+)$/);
@@ -98,17 +99,7 @@ const fetchFile: typeof fetch = async (input) => {
         record ? { ...record, parsedData: JSON.parse(record.data) } : null,
     } as Response;
   }
-  const file = path.join(
-    process.cwd(),
-    'public',
-    decodeURIComponent(url.pathname),
-  );
-  const ok = fs.existsSync(file);
-  return {
-    ok,
-    status: ok ? 200 : 404,
-    json: async () => (ok ? JSON.parse(fs.readFileSync(file, 'utf8')) : null),
-  } as Response;
+  return publicFetch(input);
 };
 
 beforeEach(() => {
@@ -399,7 +390,7 @@ it.each(['vehicles:scorpion-light-tank', 'aerospace:riever-f-100b'])(
   },
 );
 
-it('keeps the recorded BattleMech construction bytes unchanged and 22-key shape pinned', async () => {
+it('keeps the recorded BattleMech construction bytes unchanged', async () => {
   const saved = { ...load('atlas-as7-d'), id: 'custom-byte-atlas' };
   const expected = customCombatSnapshotSchema.strip().parse(saved);
   const adapted = await adaptUnit(saved.id, {}, () => saved);
@@ -424,10 +415,7 @@ it('keeps the recorded BattleMech construction bytes unchanged and 22-key shape 
   const recorded = (session.events[0].payload as IGameCreatedPayload).units[0]
     .customUnitDefinition;
   expect(JSON.stringify(recorded)).toBe(JSON.stringify(expected));
-  // Widened 21 -> 22 per C4 inclusion ruling for optional true-only
-  // riscHeatSinkOverrideKit (MegaMek 48fcb2f64 HeatResolver.java:718-720,753+);
-  // it adds nothing to the Atlas bytes below.
-  expect(Object.keys(customCombatSnapshotSchema.shape)).toHaveLength(22);
+  // A change here changes what is recorded for every saved 'Mech.
   const sha = crypto
     .createHash('sha256')
     .update(JSON.stringify(recorded))

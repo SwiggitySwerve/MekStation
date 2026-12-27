@@ -213,39 +213,21 @@ interface CampaignPersistenceActions {
    */
   reconcileAfterDiscardFlush: () => void;
   /**
-   * Re-read the source record after a committed command that may have
-   * written it was acknowledged (task 6.4) - today by the co-op host's fold
-   * of a committed frame (U35f). The read waits for any save in flight.
-   *
-   * THE BRIDGE IS A REFETCH, NOT AN ARITHMETIC MAPPING. The two
-   * optimistic-concurrency counters are the `SerializedCampaign` row
-   * `version` (this store's `baseVersion`, and the revision half of task
-   * 1.3's `(instanceId, revision)` cache key) and the journal stream
-   * revision the command route compares. Nothing converts one into the
-   * other, so the only honest way to learn the row version a source-side
-   * write produced is to read the row - which is what this does, through
-   * the one existing load path.
-   *
-   * Resolves `true` when a record was read and adopted, `false` when the
-   * acknowledgement was not this campaign's or the read did not answer.
-   * With a `context` the refresh is guarded: it stages missing maxima
-   * instead of saving them, and a stale context, a later load or a reset
-   * stops it before any further write.
+   * Read the record again after an acknowledged command that may have written
+   * it: only the row tells its version. Waits for any save in flight. `true`: a
+   * record was read and adopted; `false`: the acknowledgement was not this
+   * campaign's or the read did not answer. With a `context` the refresh is
+   * guarded: it stages missing maxima instead of saving them, and a stale
+   * context, a later load or a reset stops it before any further write.
    */
   refreshAfterCommittedCommand: (
     ack: ICampaignCommittedCommandAck,
     context?: ICampaignRefreshContext,
   ) => Promise<boolean>;
   /**
-   * Adopt the server's record and continue from there.
-   *
-   * The ONLY resolution. `resolveConflictKeepLocal` used to sit beside
-   * this one and re-`PUT` the same stale envelope at the server's
-   * version, which is an overwrite of whatever the other writer had just
-   * committed - the strategy umbrella 8.3 removes. A stale envelope
-   * cannot be rebased, because nothing on this boundary knows which
-   * fields it changed. Battle results only this browser has are the
-   * exception: they wait for review again on the record, and are saved.
+   * Adopt the server's record and continue from there. There is no keep-local
+   * choice: nobody knows which fields this copy changed. Battle results only
+   * this browser has wait for review again on the record, and are saved.
    */
   resolveConflictTakeServer: () => Promise<boolean>;
   /**
@@ -286,19 +268,9 @@ let announcedFailureFor: string | null = null;
 let pendingFlushIssued = false;
 
 /**
- * What the last discard-time flush actually sent, or `null`.
- *
- * The flush never reads its response, so nothing here is a claim that the
- * write landed - it is the EVIDENCE a later read is checked against. The
- * revision the write would have produced and a digest of the envelope it
- * carried are both needed: a row at `baseVersion + 1` alone could equally
- * be another device's write, and adopting that would hand this client a
- * compare-and-swap token for a record it has never seen.
- *
- * Kept beside `pendingFlushIssued` rather than folded into it because it
- * outlives it: a mutation after the flush clears `pendingFlushIssued`
- * (genuinely new pending work) while the flush's own write is still the
- * thing the server row has to be reconciled against.
+ * What the last closing save sent, or `null`: evidence to know its row again,
+ * not an acknowledgement (the response is never read). It outlives
+ * `pendingFlushIssued`, which a later mutation clears.
  */
 interface IIssuedCampaignFlush {
   readonly campaignId: string;
@@ -358,16 +330,10 @@ export function __resetCampaignPersistenceCoordinationForTests(): void {
 }
 
 /**
- * The saved timestamp and origin device identify a particular write even
- * when another writer saves identical campaign content. Keep the wire
- * digest stable for pending markers saved by older browsers.
- *
- * `toCanonicalJson` rather than the journal canonicalizer: the comparison
- * spans a real JSON round-trip through the server's row, and this helper
- * models exactly that (key-sorted `JSON.stringify`, so an
- * `undefined`-valued key is absent on both sides), where the journal's
- * strict JCS encoder rejects `undefined` outright and would throw on the
- * discard path.
+ * The saved timestamp and origin device identify a particular write even when
+ * another writer saves identical content. Pending markers saved by older
+ * browsers need the same text, and the journal encoder would throw on
+ * `undefined`, so the digest stays over `toCanonicalJson`.
  */
 function sentEnvelopeDigest(envelope: SerializedCampaign): string {
   return sha256Sync(
@@ -1208,18 +1174,8 @@ async function runSave(
 
     noteEditsRefused(campaignId);
 
-    // ONE ATTEMPT against a row not proven ours. This used to re-`PUT` the same envelope at the version
-    // the server just reported, which is not a retry - the compare-and-swap
-    // was never the thing that failed. It was an overwrite: the second
-    // write carried a body derived from a state that predates whatever the
-    // other writer committed, and the server accepts it precisely because
-    // the version now matches. Nothing detected the loss, so the only
-    // symptom was version churn (the "409 retry-noise" residual).
-    //
-    // A whole envelope cannot be rebased here either, because this
-    // boundary does not know which fields it changed - which is why the
-    // server answers `base-state-unavailable` and the one safe move is to
-    // take its record.
+    // One attempt: what the other writer changed is unknown here, so sending the
+    // same envelope at its version would overwrite them.
     dispatchSaveEvent(set, {
       type: 'save-conflicted',
       record: attempt.conflictServerRecord,
@@ -1335,230 +1291,216 @@ async function runLoad(
   signal?: AbortSignal,
 ): Promise<boolean> {
   const current = guard ?? (() => true);
-  {
+  if (!current()) return false;
+  if (!guard) dispatchSaveEvent(set, { type: 'operation-started' });
+  try {
+    const response = await fetchCampaignRecord(id, signal);
     if (!current()) return false;
-    if (!guard) dispatchSaveEvent(set, { type: 'operation-started' });
-    try {
-      const response = await fetchCampaignRecord(id, signal);
-      if (!current()) return false;
-      if (response.status === 404) {
-        // Not every missing record is an error. A campaign the browser
-        // rehydrated from storage that this server has never held is a
-        // legacy copy from before campaigns became server-owned; the
-        // honest response is an adoption offer, not "not found".
-        const offer = evaluateCampaignAdoptionOffer({
-          campaignId: id,
-          browserCampaignId: readLiveCampaign()?.id ?? null,
-          rehydratedCampaignId: readRehydratedCampaignId(),
-          serverLookup: 'absent',
-        });
-        dispatchSaveEvent(set, {
-          type: 'record-missing',
-          adoptable: offer.kind === 'adoptable',
-        });
-        return false;
-      }
-      if (response.status === 426) {
-        // The contract-rules reader gate (S1b): show the server's sentence,
-        // not a bare status. The live copy is left alone.
-        const refusal = readSaveRefusal(
-          await response.json().catch(() => null),
-        );
-        if (!current()) return false;
-        if (refusal) {
-          dispatchSaveEvent(set, { type: 'load-refused', refusal });
-          return false;
-        }
-      }
-      if (!response.ok) {
-        // The home door refuses with an HTML page, which has no code.
-        const body = (await response.json().catch(() => null)) as {
-          code?: string;
-        } | null;
-        throw new FailedLoad({ status: response.status, code: body?.code });
-      }
-      const migrated = migrateClientRecord(
-        (await response.json()) as SerializedCampaign,
-      );
-      if (!current()) return false;
-      // Publish read-only status before a pending edit can trigger a save
-      // or a conflict can offer to replace the browser's copy.
-      noteCampaignDamage(id, response);
-      // Unsaved edits of this campaign that another window, or this one when
-      // it opened another campaign, wrote over in browser storage.
-      if (!guard && !refresh && readPendingWrite()?.campaignId !== id) {
-        restoreUnsavedCopy(id, () => {
-          void useCampaignRosterStore.persist.rehydrate();
-          rehydrateStoredCampaign();
-        });
-      }
-      takeReadableLogs(migrated);
-      // The roster stored beside the campaign can be older than the server's.
-      if (!guard && rosterCopyLag() === 'server')
-        restoreRosterProjection(id, migrated.body.rosterProjection);
-      // A copy that still owes the server edits is decided BEFORE the cache
-      // verdict, which answers "is this the server's record?" and knows
-      // nothing about "is this newer than it?". Either of its answers loses
-      // such an edit: a matching key stamps the copy saved, a diverged key
-      // replaces it whole.
-      const marker = readPendingWrite();
-      const liveForPending = readLiveCampaign();
-      const pending = decidePendingWrite({
-        marker,
-        liveCampaignId: liveForPending?.id ?? null,
-        liveIsCoop: isCoopCampaign(liveForPending),
-        cachedInstanceId: readCachedCampaignKey()?.instanceId ?? null,
-        record: migrated,
-        digestOf: () => storedEnvelopeDigest(migrated),
-        // An edit this document made before its first read landed is not in
-        // the marker, so a flush that matches the marker alone must not clean.
-        editedBeforeLoad: get().dirty && get().baseVersion === 0,
-        localCopyMatchesFlush: () =>
-          liveForPending !== null &&
-          matchesFlushedCopy(
-            liveForPending,
-            readLiveRosterSnapshot(id),
-            migrated.body,
-          ),
+    if (response.status === 404) {
+      // Not every missing record is an error. A campaign the browser
+      // rehydrated from storage that this server has never held is a
+      // legacy copy from before campaigns became server-owned; the
+      // honest response is an adoption offer, not "not found".
+      const offer = evaluateCampaignAdoptionOffer({
+        campaignId: id,
+        browserCampaignId: readLiveCampaign()?.id ?? null,
+        rehydratedCampaignId: readRehydratedCampaignId(),
+        serverLookup: 'absent',
       });
-      if (pending.kind === 'conflict') {
-        // No push and no replace: the local copy stays visible and dirty, and
-        // the cache key keeps naming the record the copy was built on.
-        dispatchSaveEvent(set, {
-          type: 'pending-write-conflicted',
-          record: migrated,
-          localBaseVersion: pending.localBaseVersion,
-        });
+      dispatchSaveEvent(set, {
+        type: 'record-missing',
+        adoptable: offer.kind === 'adoptable',
+      });
+      return false;
+    }
+    if (response.status === 426) {
+      // The contract-rules reader gate (S1b): show the server's sentence,
+      // not a bare status. The live copy is left alone.
+      const refusal = readSaveRefusal(await response.json().catch(() => null));
+      if (!current()) return false;
+      if (refusal) {
+        dispatchSaveEvent(set, { type: 'load-refused', refusal });
         return false;
       }
-      if (pending.kind === 'keep-local' && marker) {
-        // The browser stores the roster separately. The verified base or
-        // our landed flush can be its only surviving copy. A local roster
-        // for this campaign takes precedence, even if deliberately empty.
-        if (pending.viaFlush && rosterCopyLag())
-          restoreRosterProjection(id, migrated.body.rosterProjection);
-        ensureRosterOwner(id, migrated.body.rosterProjection);
-        if (!current()) return false;
-        writeCachedCampaignKey(migrated);
-        if (!current()) return false;
-        dispatchSaveEvent(set, {
-          type: 'pending-write-adopted',
-          campaignId: id,
-          editSeq: marker.editSeq,
-          record: migrated,
-          campaign: deserializeCampaignRecord(migrated),
-        });
-        if (!current()) return false;
-        // The local edit stays pending. Only a writable base allows a save.
-        armAutoSaveTimer(set, get);
-        await updateLoadedCampaign(id, response);
-        return true;
-      }
-      // Task 1.3: the cache is keyed, so "is this copy the same thing?"
-      // is answered rather than assumed. A copy naming the same instance
-      // at the same revision is the server's own record and is left
-      // alone; anything else is REPLACED WHOLE. There is no merge -
-      // reconciling field by field would assemble a campaign that never
-      // existed on either side.
-      const verdict = evaluateCampaignCache(
-        readCachedCampaignKey(),
-        campaignCacheKeyOf(migrated),
-      );
-      const liveCampaign = readLiveCampaign();
-      // ...with one carve-out: a guest's copy is a REPLICA, not a source.
-      // It is mutated by host broadcast and local session state rather
-      // than by its own PUTs, so equal (instance, revision) does not imply
-      // equal content the way it does for a client that writes its own
-      // record. Letting such a copy stand would silently undo the forced
-      // guest refresh the page shell asks for (guestNeedsServerRefresh).
-      const cacheStands =
-        verdict.kind === 'usable' &&
-        liveCampaign?.id === migrated.campaignId &&
-        // The roster lives under a separate browser key. A cached campaign
-        // alone cannot stand in for a record that also supplies a roster.
-        (!migrated.body.rosterProjection ||
-          useCampaignRosterStore.getState().campaignId === id) &&
-        liveCampaign.coopSession?.mode !== 'guest';
-      let loadedCampaign = cacheStands
-        ? liveCampaign
-        : deserializeCampaignRecord(migrated);
-      if (cacheStands) {
-        if (!guard && !refresh && !get().dirty && startedWithForeignRoster()) {
-          restoreRosterProjection(id, migrated.body.rosterProjection);
-        }
-        ensureRosterOwner(id, migrated.body.rosterProjection);
-      } else if (guard) {
-        const projection = migrated.body.rosterProjection;
-        const roster = useCampaignRosterStore.getState();
-        const units = projection
-          ? rosterUnitsOf(id, projection)
-          : roster.campaignId === id
-            ? roster.units
-            : [];
-        loadedCampaign = {
-          ...loadedCampaign,
-          unitMaxStates: await prepareCampaignUnitMaxStates(
-            units,
-            loadedCampaign.unitMaxStates,
-            projection ? id : undefined,
-          ),
-        };
-        if (!current()) return false;
-        writeLiveCampaign(loadedCampaign, 'server');
-        if (!current()) return false;
-        restoreRosterProjection(id, projection, [...units]);
-      } else {
-        writeLiveCampaign(loadedCampaign, 'server');
+    }
+    if (!response.ok) {
+      // The home door refuses with an HTML page, which has no code.
+      const body = (await response.json().catch(() => null)) as {
+        code?: string;
+      } | null;
+      throw new FailedLoad({ status: response.status, code: body?.code });
+    }
+    const migrated = migrateClientRecord(
+      (await response.json()) as SerializedCampaign,
+    );
+    if (!current()) return false;
+    // Publish read-only status before a pending edit can trigger a save
+    // or a conflict can offer to replace the browser's copy.
+    noteCampaignDamage(id, response);
+    // Unsaved edits of this campaign that another window, or this one when
+    // it opened another campaign, wrote over in browser storage.
+    if (!guard && !refresh && readPendingWrite()?.campaignId !== id) {
+      restoreUnsavedCopy(id, () => {
+        void useCampaignRosterStore.persist.rehydrate();
+        rehydrateStoredCampaign();
+      });
+    }
+    takeReadableLogs(migrated);
+    // The roster stored beside the campaign can be older than the server's.
+    if (!guard && rosterCopyLag() === 'server')
+      restoreRosterProjection(id, migrated.body.rosterProjection);
+    // A copy that still owes the server edits is decided BEFORE the cache
+    // verdict, which answers "is this the server's record?" and knows
+    // nothing about "is this newer than it?". Either of its answers loses
+    // such an edit: a matching key stamps the copy saved, a diverged key
+    // replaces it whole.
+    const marker = readPendingWrite();
+    const liveForPending = readLiveCampaign();
+    const pending = decidePendingWrite({
+      marker,
+      liveCampaignId: liveForPending?.id ?? null,
+      liveIsCoop: isCoopCampaign(liveForPending),
+      cachedInstanceId: readCachedCampaignKey()?.instanceId ?? null,
+      record: migrated,
+      digestOf: () => storedEnvelopeDigest(migrated),
+      // An edit this document made before its first read landed is not in
+      // the marker, so a flush that matches the marker alone must not clean.
+      editedBeforeLoad: get().dirty && get().baseVersion === 0,
+      localCopyMatchesFlush: () =>
+        liveForPending !== null &&
+        matchesFlushedCopy(
+          liveForPending,
+          readLiveRosterSnapshot(id),
+          migrated.body,
+        ),
+    });
+    if (pending.kind === 'conflict') {
+      // No push and no replace: the local copy stays visible and dirty, and
+      // the cache key keeps naming the record the copy was built on.
+      dispatchSaveEvent(set, {
+        type: 'pending-write-conflicted',
+        record: migrated,
+        localBaseVersion: pending.localBaseVersion,
+      });
+      return false;
+    }
+    if (pending.kind === 'keep-local' && marker) {
+      // The browser stores the roster separately. The verified base or
+      // our landed flush can be its only surviving copy. A local roster
+      // for this campaign takes precedence, even if deliberately empty.
+      if (pending.viaFlush && rosterCopyLag())
         restoreRosterProjection(id, migrated.body.rosterProjection);
-      }
-      // The campaign is on screen from here on, while the limits below still
-      // load. An edit made in that time is not in the row that was read.
-      const installedEditSeq = get().editSeq;
-      // A valid browser cache can predate version-aware repair limits.
-      // A guarded command refresh must never write through the live store.
-      if (
-        !guard &&
-        (!cacheStands || !refresh) &&
-        useCampaignRosterStore.getState().campaignId === id
-      ) {
-        // Only a stored roster has assigned copies to read.
-        await ensureCampaignUnitMaxStates(
-          migrated.body.rosterProjection ? id : undefined,
-        );
-      }
+      ensureRosterOwner(id, migrated.body.rosterProjection);
       if (!current()) return false;
       writeCachedCampaignKey(migrated);
       if (!current()) return false;
-      // A co-op copy has no ordinary save to wait for: its session writes.
-      const editedSinceInstall =
-        get().editSeq !== installedEditSeq &&
-        !isCoopCampaign(readLiveCampaign());
-      // The bridge excludes server installs. A timer from an earlier edit
-      // must also be disarmed before record-loaded acknowledges this row.
-      if (!editedSinceInstall) clearAutoSaveTimer();
-      // A commit refresh that read the row this client already holds (a
-      // snapshot-authority row, which a co-op command does not move)
-      // adopted nothing, so a fold the row lacks is still unsaved (2.3.61).
       dispatchSaveEvent(set, {
-        type: 'record-loaded',
+        type: 'pending-write-adopted',
         campaignId: id,
+        editSeq: marker.editSeq,
         record: migrated,
-        campaign: loadedCampaign,
-        keepsUnsaved: (refresh && cacheStands) || editedSinceInstall,
+        campaign: deserializeCampaignRecord(migrated),
       });
-      if (current()) await updateLoadedCampaign(id, response);
+      if (!current()) return false;
+      // The local edit stays pending. Only a writable base allows a save.
+      armAutoSaveTimer(set, get);
+      await updateLoadedCampaign(id, response);
       return true;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'load failed';
-      if (current()) {
-        dispatchSaveEvent(set, {
-          type: 'operation-failed',
-          message,
-          failedLoad: error instanceof FailedLoad ? error.answer : undefined,
-        });
-      }
-      return false;
     }
+    // A copy with the same cache key is the server's record and stays;
+    // anything else is replaced whole, never merged.
+    const verdict = evaluateCampaignCache(
+      readCachedCampaignKey(),
+      campaignCacheKeyOf(migrated),
+    );
+    const liveCampaign = readLiveCampaign();
+    // A guest's copy never stands though its key matches: the host changes it.
+    const cacheStands =
+      verdict.kind === 'usable' &&
+      liveCampaign?.id === migrated.campaignId &&
+      // The roster lives under a separate browser key. A cached campaign
+      // alone cannot stand in for a record that also supplies a roster.
+      (!migrated.body.rosterProjection ||
+        useCampaignRosterStore.getState().campaignId === id) &&
+      liveCampaign.coopSession?.mode !== 'guest';
+    let loadedCampaign = cacheStands
+      ? liveCampaign
+      : deserializeCampaignRecord(migrated);
+    if (cacheStands) {
+      if (!guard && !refresh && !get().dirty && startedWithForeignRoster()) {
+        restoreRosterProjection(id, migrated.body.rosterProjection);
+      }
+      ensureRosterOwner(id, migrated.body.rosterProjection);
+    } else if (guard) {
+      const projection = migrated.body.rosterProjection;
+      const roster = useCampaignRosterStore.getState();
+      const units = projection
+        ? rosterUnitsOf(id, projection)
+        : roster.campaignId === id
+          ? roster.units
+          : [];
+      loadedCampaign = {
+        ...loadedCampaign,
+        unitMaxStates: await prepareCampaignUnitMaxStates(
+          units,
+          loadedCampaign.unitMaxStates,
+          projection ? id : undefined,
+        ),
+      };
+      if (!current()) return false;
+      writeLiveCampaign(loadedCampaign, 'server');
+      if (!current()) return false;
+      restoreRosterProjection(id, projection, [...units]);
+    } else {
+      writeLiveCampaign(loadedCampaign, 'server');
+      restoreRosterProjection(id, migrated.body.rosterProjection);
+    }
+    // The campaign is on screen from here on, while the limits below still
+    // load. An edit made in that time is not in the row that was read.
+    const installedEditSeq = get().editSeq;
+    // A valid browser cache can predate version-aware repair limits.
+    // A guarded command refresh must never write through the live store.
+    if (
+      !guard &&
+      (!cacheStands || !refresh) &&
+      useCampaignRosterStore.getState().campaignId === id
+    ) {
+      // Only a stored roster has assigned copies to read.
+      await ensureCampaignUnitMaxStates(
+        migrated.body.rosterProjection ? id : undefined,
+      );
+    }
+    if (!current()) return false;
+    writeCachedCampaignKey(migrated);
+    if (!current()) return false;
+    // A co-op copy has no ordinary save to wait for: its session writes.
+    const editedSinceInstall =
+      get().editSeq !== installedEditSeq && !isCoopCampaign(readLiveCampaign());
+    // The bridge excludes server installs. A timer from an earlier edit
+    // must also be disarmed before record-loaded acknowledges this row.
+    if (!editedSinceInstall) clearAutoSaveTimer();
+    // A commit refresh that read the row this client already holds (a
+    // snapshot-authority row, which a co-op command does not move)
+    // adopted nothing, so a fold the row lacks is still unsaved (2.3.61).
+    dispatchSaveEvent(set, {
+      type: 'record-loaded',
+      campaignId: id,
+      record: migrated,
+      campaign: loadedCampaign,
+      keepsUnsaved: (refresh && cacheStands) || editedSinceInstall,
+    });
+    if (current()) await updateLoadedCampaign(id, response);
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'load failed';
+    if (current()) {
+      dispatchSaveEvent(set, {
+        type: 'operation-failed',
+        message,
+        failedLoad: error instanceof FailedLoad ? error.answer : undefined,
+      });
+    }
+    return false;
   }
 }
 
@@ -1762,25 +1704,15 @@ function flushPendingMutationsAction(
       });
       return;
     }
-    // Only on the branch that actually writes, so the discard path and the
-    // armed timer cannot both write. Clearing it earlier would also cancel
-    // the ordinary save on the over-cap branch above - and that save has no
-    // keepalive cap, so killing it there would destroy a write that was
-    // about to succeed and lose the very mutation this flush exists to
-    // rescue.
+    // Cancelled only when something is sent, or an over-limit save would be
+    // lost. The evidence of what is sent is stored before the request leaves.
     clearAutoSaveTimer();
     pendingFlushIssued = true;
-    // What was sent, so a later read can be checked against it rather
-    // than assumed to be ours. Recorded BEFORE the request, because the
-    // response is never read and this is the only trace the write leaves.
     issuedFlush = {
       campaignId,
       baseVersion,
       envelopeDigest: sentEnvelopeDigest(envelope),
     };
-    // The same evidence, persisted with the copy BEFORE the request leaves:
-    // it is what lets a reloaded document tell "our flush landed" from
-    // "someone else wrote this version".
     syncPendingWrite(state, {
       flush: {
         baseVersion,
@@ -1798,17 +1730,8 @@ function flushPendingMutationsAction(
 }
 
 /**
- * Adopt the revision the flush provably wrote, or leave the client
- * exactly where it was.
- *
- * "Provably" is the whole of it. The record must sit at the revision OUR
- * write would have produced AND digest to the envelope WE sent. Version
- * alone is not evidence: another device writing at the same moment also
- * lands `baseVersion + 1`, and adopting that would hand this client a
- * compare-and-swap token for a record it has never read - the silent
- * overwrite the strict CAS exists to prevent. When either check fails, or
- * the read does, nothing is adopted and the ordinary save carries the old
- * token into the server's judgement, exactly as it does today.
+ * Adopt the revision the flush wrote only when the row has our version and our
+ * digest; on any doubt, or a failed read, adopt nothing.
  */
 async function adoptFlushedRevision(
   set: PersistenceSet,
@@ -1846,26 +1769,9 @@ async function adoptFlushedRevision(
 }
 
 /**
- * A hidden transition fires on every ordinary tab switch, minimise and app
- * switch - cases where the document is NOT discarded. The flush treats
- * them as a departure because it cannot tell the difference in advance;
- * this is the other half of that bet, run once the document is proven to
- * have survived.
- *
- * An unread flush is not an acknowledgement, so the client still owes an
- * acknowledged save, and nothing else would re-arm the debounce until the
- * next mutation - which may never come, leaving the campaign dirty with
- * no pending write. Re-arming here cannot break the "the discard path and
- * the timer cannot both write" invariant: the document came back, so
- * there is no discard in flight.
- *
- * Re-arming ALONE is not enough, though, and that was the measured bug: a
- * flush that LANDED moved the server row to `baseVersion + 1` while this
- * client, which never read the response, still holds `baseVersion`, so
- * the re-armed save is refused 409 and the player is shown a conflict
- * produced by the fix's own successful write. So the token is earned the
- * only honest way - by READING the record back and checking it is the one
- * we wrote - before the save is armed.
+ * The page came back (a tab switch also flushes): read whether the closing save
+ * landed, so the save armed next does not conflict with our own write. Nothing
+ * else would arm that save again.
  */
 function reconcileAfterDiscardFlushAction(
   set: PersistenceSet,
@@ -1924,54 +1830,11 @@ function reconcileAfterDiscardFlushAction(
 }
 
 /**
- * Re-read the source record after a committed command acknowledgement
- * (task 6.4 - the admission brief's P-C).
- *
- * WHY A REFETCH AND NOT A MAPPING. Two optimistic-concurrency counters
- * exist and always will: the `SerializedCampaign` row `version` that the
- * whole-envelope PUT compares (held here as `baseVersion`, and stamped as
- * the `revision` half of task 1.3's `(instanceId, revision)` cache key by
- * `campaignCacheKeyOf`), and the journal stream revision the command
- * route compares. They count different things, so neither can be
- * computed from the other, and the acknowledgement carries only the
- * journal ones. The row version a source-side write produced is knowable
- * only by READING the row. So this bridge reads it.
- *
- * It reads through `runLoad` deliberately, rather than through a second
- * read path: that is where the cache verdict, the whole-record
- * replacement, the roster projection restore and the cache-key stamp
- * already live. The refreshed record is what makes the accepted mission
- * render without a reload, and the fence it carries is what the next PUT
- * echoes.
- *
- * WHAT IT DOES NOT DO. It never writes, never adopts a version it did not
- * read, and never treats either journal number as a row version. A read
- * that does not answer leaves `baseVersion` exactly where it was, so the
- * next save carries the pre-command token into the server's judgement and
- * takes today's conflict path - the same "nothing is adopted that was not
- * proven" rule the post-flush reconciliation follows.
- *
- * WHAT IT DOES DO THAT NO OTHER CALL SITE DOES, SAID PLAINLY. This is a
- * refetch-replace call site WITHOUT task 1.3's dirty-state exemption. The
- * other one has it - the page shell validates the cache only when the
- * client is clean (`campaignPageShell.tsx`, `!dirty`), deferring dirty
- * state to the save path's conflict handling. Here there is no such
- * guard, and this function has just cancelled the armed save, so an
- * acknowledgement arriving while the client is dirty DISCARDS those
- * unsaved local mutations: `runLoad` replaces the campaign whole on a
- * diverged cache key and clears `dirty`. That is a loss of local work, not
- * a silent overwrite of the server - nothing of this client's is written
- * over the authority's record. It is tolerable only because the design
- * intends the window not to exist: task 6.2a's client half obtains an
- * ACKNOWLEDGED save before submitting the command, so a correctly routed
- * acceptance reaches this point clean. The co-op host's fold of a committed
- * frame (U35f) reaches it dirty with its own projection of that event: on a
- * journal-native campaign the command rewrote the row, so the re-read
- * record carries the event; on a snapshot-authority campaign the row did not
- * move, so a cache key naming that row keeps the live campaign. Adding a
- * `!dirty` guard here is deliberately NOT done - skipping the refresh while
- * dirty would trade the lost edit for an unexplained 409 on the next save,
- * and choosing between those is task 6.2b's call, not this bridge's.
+ * Read the record again through `runLoad` after a committed command: only the
+ * row tells its version, and a failed read leaves `baseVersion` alone. Unsaved
+ * edits are replaced by the read record on purpose (`runLoad` replaces the
+ * campaign on a diverged cache key): skipping the refresh while dirty would
+ * trade the lost edit for an unexplained conflict on the next save.
  */
 function refreshAfterCommittedCommandAction(
   set: PersistenceSet,
@@ -1993,17 +1856,11 @@ function refreshAfterCommittedCommandAction(
     // An armed save holds the PRE-command token and would be refused by
     // the row the command just moved. This refresh owns the next write.
     clearAutoSaveTimer();
-    // Queued on the save chain, behind every write already on it, so a save
-    // in flight lands - version and cache key stamped - before the row is
-    // read. Read first, the row could already hold that save while the
-    // cache key did not name it yet, and runLoad would replace the live
-    // campaign with a copy from before anything folded onto it since
-    // (U35f). As the chain's tail it also makes a write requested meanwhile
-    // wait for the version this read establishes. Deliberately NOT
-    // published as `inFlightLoad`: a write queued ahead of this read awaits
-    // `inFlightLoad` when it starts, and this read waits for that write.
-    // A guarded refresh is current while its binding is, and while no load
-    // or reset has replaced the campaign this store held when it started.
+    // Queued behind the writes already on the save chain, so they land before
+    // the row is read. Not published as `inFlightLoad`: a write queued ahead
+    // awaits that when it starts, and this read waits for the write (deadlock).
+    // A guarded refresh is current while its binding is, and while no load or
+    // reset has replaced the campaign this store held when it started.
     let current = (): boolean => true;
     const refresh = saveChain
       .then(() => {
@@ -2017,15 +1874,8 @@ function refreshAfterCommittedCommandAction(
         return runLoad(set, get, campaignId, context && current, true);
       })
       .then((adopted) => {
-        // ...and owning it means handing it back when the read fails. A
-        // refetch that did not answer leaves `dirty` exactly as it was with
-        // the armed save already cancelled, so without this the campaign
-        // sits dirty with NO pending write until the player's next
-        // mutation, which may never come - verbatim the failure the
-        // post-flush reconciliation above exists to close, and it arms on
-        // every path for the same reason. Guarded rather than
-        // unconditional only because the ADOPTING path clears `dirty`, so
-        // arming there would fire a write with nothing to say.
+        // A failed read leaves the edits dirty with their save cancelled, so
+        // arm it again. Adopting clears `dirty`.
         if (!adopted && get().dirty && current()) {
           armAutoSaveTimer(set, get);
         }
@@ -2185,8 +2035,6 @@ function createPersistenceActions(
     },
     flushPendingMutations: flushPendingMutationsAction(set, get),
     reconcileAfterDiscardFlush: reconcileAfterDiscardFlushAction(set, get),
-    // Called by the co-op host's fold of a committed frame (U35f). The
-    // command route's client routing (task 6.2b) does not call it yet.
     refreshAfterCommittedCommand: refreshAfterCommittedCommandAction(set, get),
     adoptLegacyCampaign: () => runAdoptLegacyCampaign(set, get),
     resolveConflictTakeServer: resolveConflictTakeServerAction(set, get),

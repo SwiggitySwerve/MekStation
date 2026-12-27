@@ -198,15 +198,17 @@ export interface IRecordSheetMechCrew {
 
 /**
  * Printable Special Abilities entry.
- * Mirrors `ISPASectionEntry` from the recordsheet helper but is duplicated
- * here so the print-types layer doesn't depend on `@/lib/spa`.
  */
 export interface IRecordSheetSPAEntry {
   readonly abilityId: string;
   readonly displayName: string;
+  /** Catalog category — used by the renderer to pick an accent. */
   readonly category: string;
+  /** Pre-formatted "displayName (designation)" line. */
   readonly headline: string;
+  /** Trimmed description, max ~60 chars + ellipsis. */
   readonly truncatedDescription: string;
+  /** XP cost / refund — present for purchasable SPAs. */
   readonly xpSpent?: number;
 }
 
@@ -251,20 +253,9 @@ export class UnsupportedUnitTypeError extends Error {
 }
 
 /**
- * Positioning rectangle
- */
-export interface IRect {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-/**
  * Options for PDF export
  */
 export interface IPDFExportOptions {
   readonly paperSize: PaperSize;
-  readonly includePilotData: boolean;
   readonly filename?: string;
 }

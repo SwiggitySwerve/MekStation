@@ -4,6 +4,8 @@ import { act } from '@testing-library/react';
 
 import type { IHexTerrain, IMechToken } from '@/types/gameplay';
 
+import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import {
   Facing,
   GamePhase,
@@ -11,8 +13,15 @@ import {
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import type { IDemoClock, IDemoScenario, IDemoStep, IDemoUnit } from '../types';
+import type {
+  IDemoClock,
+  IDemoPlayback,
+  IDemoScenario,
+  IDemoStep,
+  IDemoUnit,
+} from '../types';
 
 function mech(
   unitId: string,
@@ -170,5 +179,58 @@ export function testClock(initial = 0): ITestClock {
         listeners.forEach((listener) => listener());
       });
     },
+  };
+}
+
+/** The tabletop projection of a board of `radius` with these raised hexes. */
+export function projectionFor(
+  radius: number,
+  terrain: readonly IHexTerrain[],
+  rotation: Parameters<typeof createTabletopProjection>[2] = 0,
+) {
+  return createTabletopProjection(
+    generateHexesInRadius(radius),
+    new Map(terrain.map((row) => [coordToKey(row.coordinate), row])),
+    rotation,
+  );
+}
+
+/** The kill step redrawn as an early-window melee against the Ogre. */
+export function contact(attack: 'punch' | 'charge' | 'dfa'): IDemoStep {
+  return {
+    ...KILL_STEP,
+    phase: GamePhase.PhysicalAttack,
+    after: KILL_STEP.before,
+    melee: {
+      window: 'early',
+      attack,
+      targetId: OGRE.unitId,
+      damage: 10,
+      selfDamage: attack === 'punch' ? 0 : 4,
+    },
+  };
+}
+
+/** An idle playback on the second step, with fresh spies. */
+export function demoPlayback(
+  overrides: Partial<IDemoPlayback> = {},
+): IDemoPlayback {
+  return {
+    clock: testClock(),
+    index: 1,
+    playing: false,
+    speed: 1,
+    loop: false,
+    pauseAtStepEnd: false,
+    ended: false,
+    reducedMotion: false,
+    toggle: jest.fn(),
+    setLoop: jest.fn(),
+    setPauseAtStepEnd: jest.fn(),
+    setSpeed: jest.fn(),
+    playStep: jest.fn(),
+    seek: jest.fn(),
+    restart: jest.fn(),
+    ...overrides,
   };
 }

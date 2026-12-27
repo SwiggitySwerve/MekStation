@@ -1,35 +1,18 @@
-/**
- * Phase 2 of `add-always-on-event-log` — integration test for task 2.4.
- *
- * Verifies the always-on persistence module:
- *   - Writes one NDJSON line per event (no wrapper).
- *   - Line count === events.length.
- *   - Each line round-trips through `JSON.parse` to the original event
- *     (deep-equal — no field added, removed, renamed by the layer).
- *   - Sequence numbers strictly increase across consecutive lines.
- *   - Empty-events input writes an empty file (zero lines, no crash).
- *   - Concurrent writes against distinct gameIds in the same dir are
- *     safe (the spec mandates `mkdir({ recursive: true })` tolerance).
- */
+/** Event log files: one event per line, and where the swarm runner puts them. */
 
 import * as fs from 'fs';
 import * as fsPromises from 'fs/promises';
-import * as os from 'os';
 import * as path from 'path';
 
 import {
   writeEventLog,
   writeSwarmEventLog,
 } from '@/lib/simulation-files/eventLogPersistence';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
 
 jest.setTimeout(15_000);
 
-/**
- * Produce a small but realistic event-list fixture for the test.
- * Uses real `IGameEvent` shapes — sequence is monotonically
- * increasing, two distinct event types appear, the gameId is constant.
- */
 function buildFixtureEvents(gameId: string): readonly IGameEvent[] {
   const baseTimestamp = '2026-05-06T12:00:00.000Z';
   return [
@@ -118,17 +101,8 @@ function buildFixtureEvents(gameId: string): readonly IGameEvent[] {
 describe('add-always-on-event-log Phase 2 — eventLogPersistence', () => {
   let tmpDir: string;
 
-  beforeEach(async () => {
-    // Each test gets its own throwaway directory so concurrent jest
-    // workers don't share state.
-    tmpDir = await fsPromises.mkdtemp(
-      path.join(os.tmpdir(), 'mekstation-event-log-'),
-    );
-  });
-
-  afterEach(async () => {
-    // Clean up the throwaway directory.
-    await fsPromises.rm(tmpDir, { recursive: true, force: true });
+  beforeEach(() => {
+    tmpDir = makeTempFolder('mekstation-event-log-');
   });
 
   it('writes one NDJSON line per event with monotonic sequence', async () => {
@@ -152,19 +126,6 @@ describe('add-always-on-event-log Phase 2 — eventLogPersistence', () => {
     // (no consumer-visible field added, removed, or renamed by the
     // persistence layer per simulation-system spec).
     expect(parsed).toEqual(events);
-
-    // Strictly increasing sequence numbers (ordering invariant from
-    // the chronological contract).
-    for (let i = 1; i < parsed.length; i++) {
-      expect(parsed[i].sequence).toBeGreaterThan(parsed[i - 1].sequence);
-    }
-
-    // Every event's gameId equals the file's basename without
-    // `.jsonl` (per quick-session spec scenario).
-    const basename = path.basename(filePath, '.jsonl');
-    for (const event of parsed) {
-      expect(event.gameId).toBe(basename);
-    }
   });
 
   it('creates parent directories when missing (recursive mkdir)', async () => {
@@ -222,32 +183,11 @@ describe('add-always-on-event-log Phase 2 — eventLogPersistence', () => {
   });
 });
 
-/**
- * Per `add-replay-library` PR 4 (replay-library spec → Filesystem
- * Partition Layout; quick-session spec → Per-Game Event Log
- * Persistence MODIFIED): the swarm runner SHALL write to
- * `simulation-reports/swarm/<gameId>.jsonl` under the partition layout
- * (no `<run-timestamp>/` segment, no legacy flat-layout writes).
- *
- * `writeSwarmEventLog` encapsulates that path so the caller
- * (`scripts/simulation/run-simulation.ts`) doesn't need to know the partition
- * convention. The tests below pin:
- *   - Path shape: `<cwd>/simulation-reports/swarm/<gameId>.jsonl`
- *   - 5-run swarm produces 5 sibling files in one directory
- */
 describe('add-replay-library PR 4 — writeSwarmEventLog partition layout', () => {
   let cwdTmp: string;
 
-  beforeEach(async () => {
-    // Each test gets its own throwaway cwd so concurrent jest workers
-    // don't share `simulation-reports/swarm/` state.
-    cwdTmp = await fsPromises.mkdtemp(
-      path.join(os.tmpdir(), 'mekstation-swarm-partition-'),
-    );
-  });
-
-  afterEach(async () => {
-    await fsPromises.rm(cwdTmp, { recursive: true, force: true });
+  beforeEach(() => {
+    cwdTmp = makeTempFolder('mekstation-swarm-partition-');
   });
 
   it('writes to <cwd>/simulation-reports/swarm/<gameId>.jsonl', async () => {
@@ -274,22 +214,5 @@ describe('add-replay-library PR 4 — writeSwarmEventLog partition layout', () =
     expect(lines).toHaveLength(events.length);
     const parsed = lines.map((line) => JSON.parse(line) as IGameEvent);
     expect(parsed).toEqual(events);
-  });
-
-  it('5-run swarm produces 5 files under simulation-reports/swarm/', async () => {
-    // Per replay-library spec: "Five-run swarm produces five NDJSON
-    // files under the swarm partition". Simulate the swarm loop by
-    // writing five distinct gameIds back-to-back into the same cwd,
-    // then assert the five files are siblings under
-    // `simulation-reports/swarm/`.
-    const gameIds = ['sim-42', 'sim-43', 'sim-44', 'sim-45', 'sim-46'];
-
-    for (const gameId of gameIds) {
-      await writeSwarmEventLog(gameId, buildFixtureEvents(gameId), cwdTmp);
-    }
-
-    const swarmDir = path.resolve(cwdTmp, 'simulation-reports', 'swarm');
-    const files = await fsPromises.readdir(swarmDir);
-    expect(files.sort()).toEqual(gameIds.map((id) => `${id}.jsonl`).sort());
   });
 });

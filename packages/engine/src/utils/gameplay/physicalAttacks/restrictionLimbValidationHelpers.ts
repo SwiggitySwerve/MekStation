@@ -78,7 +78,7 @@ export function bothArmsCarryingCargo(input: IPhysicalAttackInput): boolean {
 }
 
 /** True when either arm location is destroyed. */
-export function anyPunchArmDestroyed(input: IPhysicalAttackInput): boolean {
+export function eitherArmDestroyed(input: IPhysicalAttackInput): boolean {
   return (
     attackerLocationDestroyed(input, 'left_arm') ||
     attackerLocationDestroyed(input, 'right_arm')
@@ -187,7 +187,7 @@ export function zweihanderDeclarationRestriction(
     );
   }
 
-  if (anyPunchArmDestroyed(input)) {
+  if (eitherArmDestroyed(input)) {
     return blocked(
       'Two-handed Zweihander declaration requires both arms present',
       'LimbMissing',
@@ -226,14 +226,6 @@ export function anyKickLegDestroyed(input: IPhysicalAttackInput): boolean {
   return (
     attackerLocationDestroyed(input, 'left_leg') ||
     attackerLocationDestroyed(input, 'right_leg')
-  );
-}
-
-/** A quad's front legs, which are in its arm locations. */
-export function anyFrontLegDestroyed(input: IPhysicalAttackInput): boolean {
-  return (
-    attackerLocationDestroyed(input, 'left_arm') ||
-    attackerLocationDestroyed(input, 'right_arm')
   );
 }
 

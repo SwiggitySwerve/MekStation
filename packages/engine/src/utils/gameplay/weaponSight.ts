@@ -19,12 +19,12 @@ import {
   type IRepresentedIndirectFireEvaluation,
 } from './indirectFireResolution';
 import {
-  createOffMapBlockedLosResult,
   isOffMapGameUnit,
   resolveIndirectFireLosContext,
 } from './indirectFireSpotters';
 import {
   calculateLOS,
+  createOffMapBlockedLosResult,
   type ILOSCalculationOptions,
   type ILOSResult,
 } from './lineOfSight';

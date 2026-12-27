@@ -8,17 +8,10 @@
  */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
-import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
-import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
-import { GameSide } from '@/types/gameplay';
+import { requiredCatalogUnit as load } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { createDamageState } from '@/utils/gameplay/damage';
 
-function load(ref: string): IFullUnit {
-  const unit = catalogUnitById(ref);
-  if (!unit) throw new Error(`Missing fixture ${ref}`);
-  return unit;
-}
+import { enginePaths } from './bothEnginePaths.test-helpers';
 
 /** H, CT, side torso, arm, leg: one Mek.autoSetInternal row. */
 type Row = readonly [number, number, number, number, number];
@@ -44,23 +37,6 @@ function quad(row: Row): Record<string, number> {
 function tripod(row: Row): Record<string, number> {
   return { ...biped(row), center_leg: row[4] };
 }
-
-const enginePaths: readonly [
-  string,
-  (unit: IFullUnit) => Readonly<Record<string, number>>,
-][] = [
-  ['compendium adapter', (unit) => adaptUnitFromData(unit).structure],
-  [
-    'simulation runner',
-    (unit) =>
-      runnerConstruction({
-        runnerUnitId: 'u1',
-        side: GameSide.Player,
-        position: { q: 0, r: 0 },
-        fullUnit: unit,
-      }).state.structure,
-  ],
-];
 
 const cases: readonly [string, string, Record<string, number>][] = [
   ['Goliath GOL-1H (80 t quad)', 'goliath-gol-1h', quad([3, 25, 17, 13, 17])],
@@ -104,9 +80,9 @@ const cases: readonly [string, string, Record<string, number>][] = [
   ],
 ];
 
-describe.each(enginePaths)('%s', (_path, structureOf) => {
+describe.each(enginePaths)('%s', (_path, build) => {
   it.each(cases)('builds MegaMek structure for %s', (_name, id, expected) => {
-    expect(structureOf(load(id))).toEqual(expected);
+    expect(build(load(id)).structure).toEqual(expected);
   });
 });
 

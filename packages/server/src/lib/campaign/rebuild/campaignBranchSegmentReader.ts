@@ -6,14 +6,6 @@
  * suffix never happened - or refuse a path that did, depending on
  * which root revisions happened to overlap the window.
  *
- * `SQLiteEventJournal.readStream` binds `WHERE stream_type = ? AND
- * stream_id = ? AND
- * branch_id = ? AND stream_revision > ?`. This wrapper passes the
- * segment's own `branchId` through that bind. It never substitutes
- * root. Column mapping stays `SQLITE_EVENT_JOURNAL_EVENT_COLUMNS`
- * inside the journal hydrate, so a candidate row is the same shape
- * as a root row.
- *
  * Choosing which segment to ask for is the resolver's job. This
  * reader only answers the branch it was pointed at.
  */
@@ -26,10 +18,6 @@ import type {
 
 import { EVENT_JOURNAL_MAX_PAGE_SIZE } from '@/lib/events/journal/EventJournalContract';
 
-/**
- * Read one campaign segment from the branch it names, never from root
- * by default.
- */
 export function campaignBranchSegmentReader<TPayload>(
   journal: IEventJournal<TPayload>,
 ): IBranchSegmentReader<IStoredEvent<TPayload>> {

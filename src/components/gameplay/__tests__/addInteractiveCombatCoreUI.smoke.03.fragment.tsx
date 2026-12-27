@@ -32,7 +32,8 @@ describe('Physical attack map intent overlay', () => {
     expect(projectionLayer).toContainElement(arrow);
   });
 
-  it('highlights adjacent physical attack targets on the map', () => {
+  /** The physical phase with the player at the origin, selected. */
+  function renderPhysical(enemyQ: number): void {
     const session = createDemoSession();
     const physicalSession: IGameSession = {
       ...session,
@@ -47,7 +48,7 @@ describe('Physical attack map intent overlay', () => {
           },
           'unit-opponent-1': {
             ...session.currentState.units['unit-opponent-1'],
-            position: { q: 1, r: 0 },
+            position: { q: enemyQ, r: 0 },
           },
         },
       },
@@ -57,35 +58,16 @@ describe('Physical attack map intent overlay', () => {
       session: physicalSession,
       selectedUnitId: 'unit-player-1',
     });
+  }
+
+  it('highlights adjacent physical attack targets on the map', () => {
+    renderPhysical(1);
 
     expect(screen.getByTestId('unit-valid-target-ring')).toBeInTheDocument();
   });
 
   it('does not highlight physical attack targets outside adjacent range', () => {
-    const session = createDemoSession();
-    const physicalSession: IGameSession = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        phase: GamePhase.PhysicalAttack,
-        units: {
-          ...session.currentState.units,
-          'unit-player-1': {
-            ...session.currentState.units['unit-player-1'],
-            position: { q: 0, r: 0 },
-          },
-          'unit-opponent-1': {
-            ...session.currentState.units['unit-opponent-1'],
-            position: { q: 2, r: 0 },
-          },
-        },
-      },
-    };
-
-    renderLayout({
-      session: physicalSession,
-      selectedUnitId: 'unit-player-1',
-    });
+    renderPhysical(2);
 
     expect(screen.queryByTestId('unit-valid-target-ring')).toBeNull();
   });
@@ -94,30 +76,7 @@ describe('Physical attack map intent overlay', () => {
     usePhysicalAttackPlanStore
       .getState()
       .setPhysicalAttackTarget('unit-opponent-1');
-    const session = createDemoSession();
-    const physicalSession: IGameSession = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        phase: GamePhase.PhysicalAttack,
-        units: {
-          ...session.currentState.units,
-          'unit-player-1': {
-            ...session.currentState.units['unit-player-1'],
-            position: { q: 0, r: 0 },
-          },
-          'unit-opponent-1': {
-            ...session.currentState.units['unit-opponent-1'],
-            position: { q: 1, r: 0 },
-          },
-        },
-      },
-    };
-
-    renderLayout({
-      session: physicalSession,
-      selectedUnitId: 'unit-player-1',
-    });
+    renderPhysical(1);
 
     expect(screen.getByTestId('unit-active-target-pulse')).toBeInTheDocument();
   });

@@ -6,14 +6,9 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { buildDuplicateAerospaceState } from '@/stores/aerospaceStoreRegistry';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import {
-  clearAllVehicleStores,
-  duplicateVehicle,
-  registerVehicleStore,
-} from '@/stores/vehicleStoreRegistry';
+import { clearAllVehicleStores } from '@/stores/vehicleStoreRegistry';
 import { UnitContract } from '@/types/contracts';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { Era, getEraForYear } from '@/types/temporal/Era';
@@ -27,13 +22,9 @@ import { getLibrarySaveEditor } from '../MultiUnitTabsUnitState';
 import { serializeCustomLibraryState } from '../unitLibrarySave';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -108,7 +99,7 @@ it('keeps the source rules tag and era independently until their own fields chan
   expectWritten(editor.getState(), Era.IL_CLAN, 'UNOFFICIAL');
 });
 
-it('keeps the loaded labels in duplicates and in persisted drafts', () => {
+it('keeps the loaded labels in persisted drafts', () => {
   const a = aircraft();
   const v = hovercraft();
   const aDraft = JSON.parse(JSON.stringify(pickPersistedAerospaceState(a)));
@@ -123,20 +114,9 @@ it('keeps the loaded labels in duplicates and in persisted drafts', () => {
     'SUCCESSION_WARS',
     'UNOFFICIAL',
   );
-  expectWritten(
-    createAerospaceStore(buildDuplicateAerospaceState(a)).getState(),
-    'CIVIL_WAR',
-    'EXPERIMENTAL',
-  );
-  registerVehicleStore(createVehicleStore(v));
-  expectWritten(
-    duplicateVehicle(v.id)!.getState(),
-    'SUCCESSION_WARS',
-    'UNOFFICIAL',
-  );
 });
 
-it('keeps the combat role and source book in saves, duplicates and drafts', () => {
+it('keeps the combat role and source book in saves and drafts', () => {
   const a = aircraft();
   const v = hovercraft();
   const ofAircraft = { role: 'Attack Fighter', source: 'JHS:Terra' };
@@ -146,17 +126,15 @@ it('keeps the combat role and source book in saves, duplicates and drafts', () =
     createAerospaceStore(
       JSON.parse(JSON.stringify(pickPersistedAerospaceState(a))),
     ).getState(),
-    createAerospaceStore(buildDuplicateAerospaceState(a)).getState(),
   ])
     expect(serializeCustomLibraryState(state)).toMatchObject(ofAircraft);
-  registerVehicleStore(createVehicleStore(v));
-  for (const state of [
-    createVehicleStore(
-      JSON.parse(JSON.stringify(pickPersistedVehicleState(v))),
-    ).getState(),
-    duplicateVehicle(v.id)!.getState(),
-  ])
-    expect(serializeCustomLibraryState(state)).toMatchObject(ofHovercraft);
+  expect(
+    serializeCustomLibraryState(
+      createVehicleStore(
+        JSON.parse(JSON.stringify(pickPersistedVehicleState(v))),
+      ).getState(),
+    ),
+  ).toMatchObject(ofHovercraft);
 });
 
 it('derives an era when the source has no era', () => {

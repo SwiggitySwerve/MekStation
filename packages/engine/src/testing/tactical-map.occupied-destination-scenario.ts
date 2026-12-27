@@ -154,13 +154,15 @@ export const tacticalMapOccupiedDestinationMpLegend: MapMovementPointLegendState
     jumpAvailable: true,
   };
 
-export function tacticalMapOccupiedDestinationCommitInput(): ICommittedMovementValidationInput {
+function tacticalMapOccupiedDestinationInput(
+  movementType: MovementType,
+): ICommittedMovementValidationInput {
   return {
     grid: tacticalMapOccupiedDestinationGrid(),
     unit: tacticalMapOccupiedDestinationUnit,
     to: tacticalMapOccupiedDestinationHex,
     facing: Facing.Northeast,
-    movementType: MovementType.Walk,
+    movementType,
     capability: tacticalMapOccupiedDestinationCapability,
     path: [
       tacticalMapOccupiedDestinationOrigin,
@@ -169,17 +171,10 @@ export function tacticalMapOccupiedDestinationCommitInput(): ICommittedMovementV
   };
 }
 
+export function tacticalMapOccupiedDestinationCommitInput(): ICommittedMovementValidationInput {
+  return tacticalMapOccupiedDestinationInput(MovementType.Walk);
+}
+
 export function tacticalMapOccupiedDestinationJumpCommitInput(): ICommittedMovementValidationInput {
-  return {
-    grid: tacticalMapOccupiedDestinationGrid(),
-    unit: tacticalMapOccupiedDestinationUnit,
-    to: tacticalMapOccupiedDestinationHex,
-    facing: Facing.Northeast,
-    movementType: MovementType.Jump,
-    capability: tacticalMapOccupiedDestinationCapability,
-    path: [
-      tacticalMapOccupiedDestinationOrigin,
-      tacticalMapOccupiedDestinationHex,
-    ],
-  };
+  return tacticalMapOccupiedDestinationInput(MovementType.Jump);
 }

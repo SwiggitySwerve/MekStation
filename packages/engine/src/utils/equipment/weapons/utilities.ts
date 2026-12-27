@@ -1,14 +1,6 @@
 /**
- * Weapon Utility Functions
- *
- * Query functions for weapons. These are runtime helpers
- * (they call into `getEquipmentLoader()` for loaded weapon data) and
- * therefore must live under `src/utils/`, not `packages/engine/src/types/`. This file
- * was repatriated from `src/types/equipment/weapons/utilities.ts` —
- * the original location pulled a runtime import
- * (`@/services/equipment/EquipmentLoaderService`) into the type layer,
- * violating the rule that `packages/engine/src/types/` should not depend on runtime
- * services. Import these helpers from this runtime module directly.
+ * Looks up a loaded weapon by id. A runtime service call, so it lives here and
+ * not in `types/`.
  */
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { type IWeapon } from '@/types/equipment/weapons/interfaces';

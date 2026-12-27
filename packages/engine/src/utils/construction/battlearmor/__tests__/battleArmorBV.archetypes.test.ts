@@ -6,6 +6,12 @@
 import { BAArmorType, BAManipulator } from '@/types/unit/BattleArmorInterfaces';
 
 import { calculateBattleArmorBV } from '../battleArmorBV';
+import { baseInput } from './battleArmorBV.test.helpers';
+
+const battleClaws = {
+  left: BAManipulator.BATTLE_CLAW,
+  right: BAManipulator.BATTLE_CLAW,
+};
 
 describe('BA defensive fixtures (complete totals pending part 2)', () => {
   // MegaMek 48fcb2f64 BattleArmorBVCalculator.java:84-111,257-274.
@@ -13,117 +19,79 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
     'BA BV part 2: full archetype goldens from pinned sources, not valued fixture overrides',
   );
   it('Clan Elemental (Heavy, 5 troopers, SRM-2 + Small Laser)', () => {
-    const b = calculateBattleArmorBV({
-      squadSize: 5,
-      groundMP: 1,
-      jumpMP: 3,
-      umuMP: 0,
-      armorPointsPerTrooper: 10,
-      armorType: BAArmorType.STANDARD,
-      manipulators: {
-        left: BAManipulator.BATTLE_CLAW,
-        right: BAManipulator.BATTLE_CLAW,
-      },
-      weapons: [
-        { id: 'srm-2', bvOverride: 21 },
-        { id: 'small-laser', bvOverride: 9 },
-      ],
-      ammo: [{ id: 'srm-2-ammo', bvOverride: 3 }],
-      gunnery: 4,
-      piloting: 5,
-    });
+    const b = calculateBattleArmorBV(
+      baseInput({
+        jumpMP: 3,
+        armorPointsPerTrooper: 10,
+        manipulators: battleClaws,
+        weapons: [
+          { id: 'srm-2', bvOverride: 21 },
+          { id: 'small-laser', bvOverride: 9 },
+        ],
+        ammo: [{ id: 'srm-2-ammo', bvOverride: 3 }],
+      }),
+    );
 
     expect(b.perTrooper.defensive.total).toBeCloseTo(33.8, 10);
     expect(b.squadSize).toBe(5);
   });
 
-  it('IS Cavalier (Medium, 4 troopers, twin MG + Battle Claw)', () => {
-    const b = calculateBattleArmorBV({
-      squadSize: 4,
-      groundMP: 2,
-      jumpMP: 0,
-      umuMP: 0,
-      armorPointsPerTrooper: 7,
-      armorType: BAArmorType.STANDARD,
-      manipulators: {
-        left: BAManipulator.BATTLE_CLAW,
-        right: BAManipulator.BATTLE_CLAW,
+  it.each<[string, Parameters<typeof baseInput>[0], number]>([
+    [
+      'IS Cavalier (Medium, 4 troopers, twin MG + Battle Claw)',
+      {
+        squadSize: 4,
+        groundMP: 2,
+        armorPointsPerTrooper: 7,
+        manipulators: battleClaws,
+        weapons: [
+          { id: 'machine-gun', bvOverride: 5 },
+          { id: 'machine-gun', bvOverride: 5 },
+        ],
+        ammo: [{ id: 'mg-ammo', bvOverride: 1 }],
       },
-      weapons: [
-        { id: 'machine-gun', bvOverride: 5 },
-        { id: 'machine-gun', bvOverride: 5 },
-      ],
-      ammo: [{ id: 'mg-ammo', bvOverride: 1 }],
-      gunnery: 4,
-      piloting: 5,
-    });
-
-    expect(b.perTrooper.defensive.total).toBeCloseTo(20.35, 10);
-  });
-
-  it('Clan Sylph (Light VTOL, 5 troopers, ER Small Laser)', () => {
-    const b = calculateBattleArmorBV({
-      squadSize: 5,
-      groundMP: 1,
-      jumpMP: 7,
-      umuMP: 0,
-      armorPointsPerTrooper: 4,
-      armorType: BAArmorType.STANDARD,
-      manipulators: {
-        left: BAManipulator.NONE,
-        right: BAManipulator.NONE,
+      20.35,
+    ],
+    [
+      'Clan Sylph (Light VTOL, 5 troopers, ER Small Laser)',
+      {
+        jumpMP: 7,
+        armorPointsPerTrooper: 4,
+        weapons: [{ id: 'er-small-laser', bvOverride: 17 }],
       },
-      weapons: [{ id: 'er-small-laser', bvOverride: 17 }],
-      ammo: [],
-      gunnery: 4,
-      piloting: 5,
-    });
-
-    expect(b.perTrooper.defensive.total).toBe(16.5);
-  });
-
-  it('IS Standard (Medium, 4 troopers, SRM-2)', () => {
-    const b = calculateBattleArmorBV({
-      squadSize: 4,
-      groundMP: 1,
-      jumpMP: 3,
-      umuMP: 0,
-      armorPointsPerTrooper: 6,
-      armorType: BAArmorType.STANDARD,
-      manipulators: {
-        left: BAManipulator.BATTLE_CLAW,
-        right: BAManipulator.BATTLE_CLAW,
+      16.5,
+    ],
+    [
+      'IS Standard (Medium, 4 troopers, SRM-2)',
+      {
+        squadSize: 4,
+        jumpMP: 3,
+        armorPointsPerTrooper: 6,
+        manipulators: battleClaws,
+        weapons: [{ id: 'srm-2', bvOverride: 21 }],
+        ammo: [{ id: 'srm-2-ammo', bvOverride: 3 }],
       },
-      weapons: [{ id: 'srm-2', bvOverride: 21 }],
-      ammo: [{ id: 'srm-2-ammo', bvOverride: 3 }],
-      gunnery: 4,
-      piloting: 5,
-    });
-
-    expect(b.perTrooper.defensive.total).toBeCloseTo(20.8, 10);
-  });
-
-  it('Clan Gnome (Assault, 5 troopers, Heavy Battle Claw + heavy armor)', () => {
-    const b = calculateBattleArmorBV({
-      squadSize: 5,
-      groundMP: 1,
-      jumpMP: 0,
-      umuMP: 0,
-      armorPointsPerTrooper: 14,
-      armorType: BAArmorType.STANDARD,
-      manipulators: {
-        left: BAManipulator.HEAVY_CLAW,
-        right: BAManipulator.HEAVY_CLAW,
+      20.8,
+    ],
+    [
+      'Clan Gnome (Assault, 5 troopers, Heavy Battle Claw + heavy armor)',
+      {
+        armorPointsPerTrooper: 14,
+        manipulators: {
+          left: BAManipulator.HEAVY_CLAW,
+          right: BAManipulator.HEAVY_CLAW,
+        },
+        weapons: [
+          { id: 'srm-4', bvOverride: 39 },
+          { id: 'heavy-support-laser', bvOverride: 15 },
+        ],
+        ammo: [{ id: 'srm-4-ammo', bvOverride: 5 }],
       },
-      weapons: [
-        { id: 'srm-4', bvOverride: 39 },
-        { id: 'heavy-support-laser', bvOverride: 15 },
-      ],
-      ammo: [{ id: 'srm-4-ammo', bvOverride: 5 }],
-      gunnery: 4,
-      piloting: 5,
-    });
+      39.6,
+    ],
+  ])('%s', (_name, overrides, defensiveTotal) => {
+    const b = calculateBattleArmorBV(baseInput(overrides));
 
-    expect(b.perTrooper.defensive.total).toBeCloseTo(39.6, 10);
+    expect(b.perTrooper.defensive.total).toBe(defensiveTotal);
   });
 });

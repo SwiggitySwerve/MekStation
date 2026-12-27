@@ -1,7 +1,6 @@
 /**
  * A forward cockpit can sit between a high dorsal gun and a low chest rack.
  * Keep both carrier volumes local to the observed sockets.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { parseStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import {

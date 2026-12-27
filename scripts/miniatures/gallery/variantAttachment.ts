@@ -2,7 +2,6 @@
  * An alternate print can supply one replacement assembly for a variant.
  * Keep the evidence alongside its roster and never mask a failed ranged fit:
  * the fitted build's own issues become the variant's (see fittingIssues).
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

@@ -3,10 +3,7 @@
  *
  * Leaf module that defines the public selection shape, the
  * `ComponentValidator<T>` contract, the `createValidator` factory,
- * and the `COMPONENT_VALIDATORS` registry. Both `techBaseValidation.helpers.ts`
- * and `techBaseValidation.mapping.ts` depend on this module instead of
- * the orchestrator (`techBaseValidation.ts`), which previously formed
- * a 3-way cycle: orchestrator <-> helpers <-> mapping <-> orchestrator.
+ * and the `COMPONENT_VALIDATORS` registry.
  *
  * This file must not import from `./techBaseValidation`,
  * `./techBaseValidation.helpers`, or `./techBaseValidation.mapping` —

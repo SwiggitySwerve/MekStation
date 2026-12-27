@@ -120,7 +120,6 @@ interface TextSize {
   readonly width: number;
   /** The widest part that a line break cannot split. */
   readonly word: string;
-  readonly wordWidth: number;
 }
 
 /** Sizes by text. The library repeats a few thousand texts on every search. */
@@ -139,7 +138,7 @@ function textSize(text: string): TextSize {
         wordWidth = width;
       }
     }
-    size = { shape, width: roughWidth(shape), word, wordWidth };
+    size = { shape, width: roughWidth(shape), word };
     textSizes.set(text, size);
   }
   return size;

@@ -173,10 +173,7 @@ export function effectiveHeatBudget(
   // shrinks each turn the shutdown is further out.
   const riskTurn = projection.shutdownRiskTurn;
   const proximityScale = 1 / (riskTurn + 1);
-  const blended =
-    baseBudget - proximityScale * (baseBudget - sustainableBudget);
-
-  return Math.max(floor, blended);
+  return baseBudget - proximityScale * (baseBudget - sustainableBudget);
 }
 
 /**
@@ -200,9 +197,6 @@ export function planEffectiveThreshold(
   movementHeat: number,
   lookaheadTurns: number,
 ): number {
-  if (lookaheadTurns <= 0) {
-    return baseBudget;
-  }
   const projection = projectHeat(
     currentHeat,
     dissipation,

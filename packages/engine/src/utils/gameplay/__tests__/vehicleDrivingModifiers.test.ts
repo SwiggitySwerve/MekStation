@@ -102,33 +102,21 @@ describe('vehicle driving modifiers', () => {
     expect(drivingTarget(driver(motionType, gale))).toBe(target);
   });
 
-  // Entity.java:9041-9043: the relief is for a VTOL or WiGE in the air.
   it.each([
-    [0, 6],
-    [2, 5],
-  ])('a wind specialist at altitude %i rolls %i', (altitude, target) => {
-    const { unit, vehicle } = driver(GroundMotionType.VTOL, {
-      pilotingWeather: { precipitation: 'none', wind: 'moderate' },
-      abilities: ['env_specialist'],
-      designatedEnvironment: 'wind',
-    });
-    expect(drivingTarget({ unit, vehicle: { ...vehicle, altitude } })).toBe(
-      target,
-    );
-  });
-
-  // Entity.java:9045-9049: a 'Mech, a unit in the air or a hovercraft.
-  it.each([
-    [GroundMotionType.VTOL, 0, 7],
-    [GroundMotionType.VTOL, 2, 6],
-    [GroundMotionType.WIGE, 0, 7],
-    [GroundMotionType.WIGE, 1, 6],
-    [GroundMotionType.HOVER, 0, 6],
-  ])(
-    'a wind specialist in a strong wind: %s at altitude %i rolls %i',
-    (motionType, altitude, target) => {
+    // Entity.java:9041-9043: the relief is for a VTOL or WiGE in the air.
+    ['moderate', GroundMotionType.VTOL, 0, 6],
+    ['moderate', GroundMotionType.VTOL, 2, 5],
+    // Entity.java:9045-9049: a 'Mech, a unit in the air or a hovercraft.
+    ['strong', GroundMotionType.VTOL, 0, 7],
+    ['strong', GroundMotionType.VTOL, 2, 6],
+    ['strong', GroundMotionType.WIGE, 0, 7],
+    ['strong', GroundMotionType.WIGE, 1, 6],
+    ['strong', GroundMotionType.HOVER, 0, 6],
+  ] as const)(
+    'a wind specialist in a %s wind: %s at altitude %i rolls %i',
+    (wind, motionType, altitude, target) => {
       const { unit, vehicle } = driver(motionType, {
-        pilotingWeather: { precipitation: 'none', wind: 'strong' },
+        pilotingWeather: { precipitation: 'none', wind },
         abilities: ['env_specialist'],
         designatedEnvironment: 'wind',
       });

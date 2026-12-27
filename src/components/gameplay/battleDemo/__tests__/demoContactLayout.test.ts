@@ -4,10 +4,8 @@
 import type { IMechToken } from '@/types/gameplay';
 
 import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
-import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { tabletopLabelModelBounds } from '@/components/gameplay/tabletop/TabletopLabels.modelBounds';
 import { guidedBattleCatalog } from '@/pages-modules/gameplay/guidedBattleCatalog';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import {
   demoContactPoint,
@@ -18,24 +16,12 @@ import {
 import { demoMeleeLosses } from '../demoInspectorModel';
 import { createDemoScenario } from '../scenario';
 import { DEMO_TEAM_SIZES, type IDemoStep } from '../types';
-import { KILL_STEP, OGRE, SCENARIO } from './demoBoard.fixture';
+import { KILL_STEP, OGRE, SCENARIO, projectionFor } from './demoBoard.fixture';
 
 /** About what a 390px-wide phone shows of the whole board. */
 const PHONE_SCALE = 0.55;
 const ALPHA = KILL_STEP.before[0].token;
 const FIGURES = KILL_STEP.before.map((unit) => unit.token);
-
-function projectionFor(
-  radius: number,
-  terrain: typeof SCENARIO.terrain,
-  rotation: 0 | 1 | 2 | 3 | 4 | 5 = 0,
-) {
-  return createTabletopProjection(
-    generateHexesInRadius(radius),
-    new Map(terrain.map((row) => [coordToKey(row.coordinate), row])),
-    rotation,
-  );
-}
 
 const PROJECTION = projectionFor(SCENARIO.radius, SCENARIO.terrain);
 const NO_SPACING: ReadonlyMap<string, number> = new Map();

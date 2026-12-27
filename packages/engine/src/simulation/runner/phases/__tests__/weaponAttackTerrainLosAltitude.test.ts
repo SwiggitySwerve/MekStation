@@ -29,19 +29,14 @@
 
 import type { IAdaptedUnit } from '@/engine/types';
 import type {
-  IAttackDeclaredPayload,
   IAttackInvalidPayload,
   IGameEvent,
   IGameState,
-  IGameUnit,
   IHex,
   IHexGrid,
 } from '@/types/gameplay';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { InteractiveSession } from '@/engine/InteractiveSession';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   Facing,
   GameEventType,
@@ -49,7 +44,6 @@ import {
   MovementType,
   TerrainType,
 } from '@/types/gameplay';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { unitsPassing } from '@/utils/gameplay/aerospace/flightAttack';
 import { INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION } from '@/utils/gameplay/aerospace/groundToAir';
@@ -60,10 +54,6 @@ import {
   createC3Unit,
   createEmptyC3State,
 } from '@/utils/gameplay/c3Network';
-import {
-  createMovementDeclaredEvent,
-  createMovementLockedEvent,
-} from '@/utils/gameplay/gameEvents';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { aggregateModifiers, createBaseModifier } from '@/utils/gameplay/toHit';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
@@ -75,20 +65,13 @@ import { validateLineOfSightForAttack } from '../weaponAttackLineOfSight';
 import { buildWeaponAttackModifierPayload } from '../weaponAttackModifierPayload';
 import { buildWeaponAttackShotContext } from '../weaponAttackShotContext';
 import { calculateTargetTerrainToHitModifier } from '../weaponAttackTerrainModifiers';
-
-const MEDIUM_LASER: IWeapon = {
-  id: 'ml-1',
-  name: 'Medium Laser',
-  damage: 5,
-  heat: 3,
-  minRange: 0,
-  shortRange: 3,
-  mediumRange: 6,
-  longRange: 9,
-  ammoPerTon: 0,
-  destroyed: false,
-  location: 'right_torso',
-};
+import {
+  declaredAttackPayload,
+  makeAdaptedHovercraft,
+  makeAdaptedMech,
+  MEDIUM_LASER,
+  sessionOf,
+} from './weaponAttackSession.test-helpers';
 
 const LRM_10: IWeapon = {
   id: 'lrm-10-1',
@@ -116,85 +99,6 @@ function makeAeroCombatState(altitude: number) {
       maxThrust: 8,
       altitude,
     }),
-  };
-}
-
-function makeAdaptedMech(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-  facing: Facing,
-  weapons: readonly IWeapon[] = [MEDIUM_LASER],
-): IAdaptedUnit {
-  return {
-    ...createMinimalUnitState(id, side, position),
-    facing,
-    secondaryFacing: facing,
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-    heatSinks: 10,
-    tonnage: 50,
-    weapons: [...weapons],
-    armor: {
-      center_torso: 20,
-      right_torso: 15,
-      left_torso: 15,
-      head: 9,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    structure: {
-      center_torso: 16,
-      right_torso: 12,
-      left_torso: 12,
-      head: 3,
-      left_leg: 12,
-      right_leg: 12,
-    },
-    unitType: UnitType.BATTLEMECH,
-  };
-}
-
-function makeAdaptedHovercraft(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-  facing: Facing,
-): IAdaptedUnit {
-  const vehicleArmor: Record<string, number> = {
-    [VehicleLocation.FRONT]: 30,
-    [VehicleLocation.LEFT]: 20,
-    [VehicleLocation.RIGHT]: 20,
-    [VehicleLocation.REAR]: 15,
-    [VehicleLocation.TURRET]: 25,
-  };
-  const vehicleStructure: Record<string, number> = {
-    [VehicleLocation.FRONT]: 6,
-    [VehicleLocation.LEFT]: 6,
-    [VehicleLocation.RIGHT]: 6,
-    [VehicleLocation.REAR]: 6,
-    [VehicleLocation.TURRET]: 6,
-  };
-  return {
-    ...createMinimalUnitState(id, side, position),
-    facing,
-    secondaryFacing: facing,
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-    heatSinks: 0,
-    tonnage: 60,
-    weapons: [MEDIUM_LASER],
-    armor: { front: 30, left: 20, right: 20, rear: 15, turret: 25 },
-    structure: { front: 6, left: 6, right: 6, rear: 6, turret: 6 },
-    unitType: UnitType.VEHICLE,
-    vehicleInit: {
-      motionType: GroundMotionType.HOVER,
-      originalCruiseMP: 4,
-      armor: vehicleArmor,
-      structure: vehicleStructure,
-    },
   };
 }
 
@@ -250,115 +154,6 @@ function makeGridWithOverrides(
     });
   }
   return grid;
-}
-
-function makeGameUnits(
-  units: readonly {
-    readonly id: string;
-    readonly side: GameSide;
-    readonly unitType?: UnitType;
-    readonly vehicleInit?: IGameUnit['vehicleInit'];
-    readonly aerospaceInit?: IGameUnit['aerospaceInit'];
-  }[],
-): readonly IGameUnit[] {
-  return units.map((unit) => ({
-    id: unit.id,
-    name: unit.id,
-    side: unit.side,
-    unitRef: 'hunchback-hbk-4g',
-    pilotRef: `pilot-${unit.id}`,
-    gunnery: 4,
-    piloting: 5,
-    unitType: unit.unitType,
-    vehicleInit: unit.vehicleInit,
-    aerospaceInit: unit.aerospaceInit,
-  }));
-}
-
-function buildWeaponPhaseSession(options: {
-  readonly grid: IHexGrid;
-  readonly playerAdapted: readonly IAdaptedUnit[];
-  readonly opponentAdapted: readonly IAdaptedUnit[];
-  readonly gameUnits: readonly IGameUnit[];
-  readonly placements: readonly {
-    readonly id: string;
-    readonly to: { q: number; r: number };
-    readonly facing: Facing;
-    /** The hexes an aircraft flew over, at altitude 2, facing `facing`. */
-    readonly flightPath?: readonly { q: number; r: number }[];
-  }[];
-  readonly optionalRules?: readonly string[];
-}): InteractiveSession {
-  const session = new InteractiveSession(
-    options.grid.config.radius,
-    10,
-    new SeededRandom(42),
-    options.grid,
-    [...options.playerAdapted],
-    [...options.opponentAdapted],
-    options.gameUnits,
-    undefined,
-    () => 3,
-    options.optionalRules ? [...options.optionalRules] : [],
-    ['elimination'],
-    42,
-  );
-  session.advancePhase();
-
-  for (const placement of options.placements) {
-    const beforeMove = session.getSession();
-    session.appendEvent(
-      createMovementDeclaredEvent(
-        beforeMove.id,
-        beforeMove.events.length,
-        1,
-        placement.id,
-        beforeMove.currentState.units[placement.id]!.position,
-        placement.to,
-        placement.facing,
-        MovementType.Stationary,
-        0,
-        0,
-        placement.flightPath ?? [placement.to],
-        {
-          hexesMoved: 0,
-          ...(placement.flightPath
-            ? {
-                flight: {
-                  facings: placement.flightPath.map(() => placement.facing),
-                  altitude: 2,
-                  velocity: 4,
-                  straightHexes: placement.flightPath.length - 1,
-                  thrustInOneHex: 0,
-                },
-              }
-            : {}),
-        },
-      ),
-    );
-    const beforeLock = session.getSession();
-    session.appendEvent(
-      createMovementLockedEvent(
-        beforeLock.id,
-        beforeLock.events.length,
-        1,
-        placement.id,
-      ),
-    );
-  }
-
-  session.advancePhase();
-  return session;
-}
-
-function declaredAttackPayload(
-  session: InteractiveSession,
-): IAttackDeclaredPayload {
-  const event = [...session.getSession().events]
-    .reverse()
-    .find((entry) => entry.type === GameEventType.AttackDeclared);
-  expect(event).toBeDefined();
-  return event!.payload as IAttackDeclaredPayload;
 }
 
 function runShotContext(options: {
@@ -465,19 +260,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         { q: 2, r: 0 },
         Facing.Southwest,
       );
-      const session = buildWeaponPhaseSession({
-        grid,
-        playerAdapted: [attacker],
-        opponentAdapted: [target],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          { id: 'e1', side: GameSide.Opponent, unitType: UnitType.BATTLEMECH },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.Northeast },
-          { id: 'e1', to: { q: 2, r: 0 }, facing: Facing.Southwest },
-        ],
-      });
+      const session = sessionOf(grid, [attacker], [target]);
 
       const { shotContext } = runShotContext({
         state: session.getSession().currentState,
@@ -596,23 +379,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
           { q: 2, r: 0 },
           Facing.Southwest,
         );
-        const session = buildWeaponPhaseSession({
-          grid,
-          playerAdapted: [attacker],
-          opponentAdapted: [target],
-          gameUnits: makeGameUnits([
-            { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-            {
-              id: 'e1',
-              side: GameSide.Opponent,
-              unitType: UnitType.BATTLEMECH,
-            },
-          ]),
-          placements: [
-            { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.Northeast },
-            { id: 'e1', to: { q: 2, r: 0 }, facing: Facing.Southwest },
-          ],
-        });
+        const session = sessionOf(grid, [attacker], [target]);
 
         const { shotContext } = runShotContext({
           state: session.getSession().currentState,
@@ -661,24 +428,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         { q: 2, r: 0 },
         Facing.Southwest,
       );
-      const session = buildWeaponPhaseSession({
-        grid,
-        playerAdapted: [attacker],
-        opponentAdapted: [target],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          {
-            id: 'e-veh',
-            side: GameSide.Opponent,
-            unitType: UnitType.VEHICLE,
-            vehicleInit: target.vehicleInit,
-          },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.Northeast },
-          { id: 'e-veh', to: { q: 2, r: 0 }, facing: Facing.Southwest },
-        ],
-      });
+      const session = sessionOf(grid, [attacker], [target]);
 
       const { shotContext } = runShotContext({
         state: session.getSession().currentState,
@@ -704,9 +454,9 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
       const grid = makeGridWithOverrides(4, {
         '2,0': { terrain: TerrainType.LightWoods },
       });
-      const baseState = buildWeaponPhaseSession({
+      const baseState = sessionOf(
         grid,
-        playerAdapted: [
+        [
           makeAdaptedMech(
             'p1',
             GameSide.Player,
@@ -714,7 +464,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
             Facing.Northeast,
           ),
         ],
-        opponentAdapted: [
+        [
           makeAdaptedMech(
             'e1',
             GameSide.Opponent,
@@ -722,15 +472,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
             Facing.Southwest,
           ),
         ],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          { id: 'e1', side: GameSide.Opponent, unitType: UnitType.BATTLEMECH },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.Northeast },
-          { id: 'e1', to: { q: 2, r: 0 }, facing: Facing.Southwest },
-        ],
-      }).getSession().currentState;
+      ).getSession().currentState;
 
       const stateWithSpa: IGameState = {
         ...baseState,
@@ -791,25 +533,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         Facing.South,
         [MEDIUM_LASER],
       );
-      const session = buildWeaponPhaseSession({
-        grid,
-        playerAdapted: [attacker, spotter],
-        opponentAdapted: [target],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          {
-            id: 'spotter',
-            side: GameSide.Player,
-            unitType: UnitType.BATTLEMECH,
-          },
-          { id: 'e1', side: GameSide.Opponent, unitType: UnitType.BATTLEMECH },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.North },
-          { id: 'spotter', to: { q: 2, r: -2 }, facing: Facing.Southwest },
-          { id: 'e1', to: { q: 0, r: -2 }, facing: Facing.South },
-        ],
-      });
+      const session = sessionOf(grid, [attacker, spotter], [target]);
 
       const { shotContext } = runShotContext({
         state: session.getSession().currentState,
@@ -866,25 +590,11 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         Facing.South,
         [MEDIUM_LASER],
       );
-      const clearSpotterSession = buildWeaponPhaseSession({
-        grid: clearSpotterGrid,
-        playerAdapted: [attacker, spotter],
-        opponentAdapted: [target],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          {
-            id: 'spotter',
-            side: GameSide.Player,
-            unitType: UnitType.BATTLEMECH,
-          },
-          { id: 'e1', side: GameSide.Opponent, unitType: UnitType.BATTLEMECH },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.North },
-          { id: 'spotter', to: { q: 2, r: -2 }, facing: Facing.Southwest },
-          { id: 'e1', to: { q: 0, r: -2 }, facing: Facing.South },
-        ],
-      });
+      const clearSpotterSession = sessionOf(
+        clearSpotterGrid,
+        [attacker, spotter],
+        [target],
+      );
 
       const { shotContext: clearSpotterShot } = runShotContext({
         state: clearSpotterSession.getSession().currentState,
@@ -906,19 +616,8 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
       const narcGrid = makeGridWithOverrides(5, {
         '0,-1': { elevation: 4, terrain: TerrainType.LightWoods },
       });
-      const narcBase = buildWeaponPhaseSession({
-        grid: narcGrid,
-        playerAdapted: [attacker],
-        opponentAdapted: [target],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          { id: 'e1', side: GameSide.Opponent, unitType: UnitType.BATTLEMECH },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.North },
-          { id: 'e1', to: { q: 0, r: -2 }, facing: Facing.South },
-        ],
-      }).getSession().currentState;
+      const narcBase = sessionOf(narcGrid, [attacker], [target]).getSession()
+        .currentState;
       const narcState: IGameState = {
         ...narcBase,
         units: {
@@ -989,25 +688,8 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         Facing.South,
         [MEDIUM_LASER],
       );
-      const state = buildWeaponPhaseSession({
-        grid,
-        playerAdapted: [attacker, spotter],
-        opponentAdapted: [target],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          {
-            id: 'spotter',
-            side: GameSide.Player,
-            unitType: UnitType.BATTLEMECH,
-          },
-          { id: 'e1', side: GameSide.Opponent, unitType: UnitType.BATTLEMECH },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.North },
-          { id: 'spotter', to: { q: 2, r: -2 }, facing: Facing.Southwest },
-          { id: 'e1', to: { q: 0, r: -2 }, facing: Facing.South },
-        ],
-      }).getSession().currentState;
+      const state = sessionOf(grid, [attacker, spotter], [target]).getSession()
+        .currentState;
 
       const { shotContext } = runShotContext({
         state,
@@ -1046,26 +728,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         0,
         UnitType.DROPSHIP,
       );
-      const session = buildWeaponPhaseSession({
-        grid,
-        playerAdapted: [attacker],
-        opponentAdapted: [target, groundedDropShip],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          { id: 'e1', side: GameSide.Opponent, unitType: UnitType.BATTLEMECH },
-          {
-            id: 'ds-1',
-            side: GameSide.Opponent,
-            unitType: UnitType.DROPSHIP,
-            aerospaceInit: groundedDropShip.aerospaceInit,
-          },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.North },
-          { id: 'e1', to: { q: 0, r: -2 }, facing: Facing.South },
-          { id: 'ds-1', to: { q: 0, r: -1 }, facing: Facing.South },
-        ],
-      });
+      const session = sessionOf(grid, [attacker], [target, groundedDropShip]);
 
       const groundedState = session.getSession().currentState;
       const events: IGameEvent[] = [];
@@ -1172,39 +835,11 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         0,
         UnitType.DROPSHIP,
       );
-      const blockedBothState = buildWeaponPhaseSession({
+      const blockedBothState = sessionOf(
         grid,
-        playerAdapted: [attacker, spotter],
-        opponentAdapted: [target, dsDirect, dsSpot],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          {
-            id: 'spotter',
-            side: GameSide.Player,
-            unitType: UnitType.BATTLEMECH,
-          },
-          { id: 'e1', side: GameSide.Opponent, unitType: UnitType.BATTLEMECH },
-          {
-            id: 'ds-direct',
-            side: GameSide.Opponent,
-            unitType: UnitType.DROPSHIP,
-            aerospaceInit: dsDirect.aerospaceInit,
-          },
-          {
-            id: 'ds-spot',
-            side: GameSide.Opponent,
-            unitType: UnitType.DROPSHIP,
-            aerospaceInit: dsSpot.aerospaceInit,
-          },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.North },
-          { id: 'spotter', to: { q: 4, r: -4 }, facing: Facing.Southwest },
-          { id: 'e1', to: { q: 0, r: -4 }, facing: Facing.South },
-          { id: 'ds-direct', to: { q: 0, r: -2 }, facing: Facing.South },
-          { id: 'ds-spot', to: { q: 2, r: -4 }, facing: Facing.South },
-        ],
-      }).getSession().currentState;
+        [attacker, spotter],
+        [target, dsDirect, dsSpot],
+      ).getSession().currentState;
 
       const blockedEvents: IGameEvent[] = [];
       const blockedResult = validateLineOfSightForAttack({
@@ -1282,32 +917,11 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         0,
         UnitType.DROPSHIP,
       );
-      const baseState = buildWeaponPhaseSession({
+      const baseState = sessionOf(
         grid,
-        playerAdapted: [attacker, spotter],
-        opponentAdapted: [target, dsBlocker],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          {
-            id: 'c3-spotter',
-            side: GameSide.Player,
-            unitType: UnitType.BATTLEMECH,
-          },
-          { id: 'e1', side: GameSide.Opponent, unitType: UnitType.BATTLEMECH },
-          {
-            id: 'ds-c3',
-            side: GameSide.Opponent,
-            unitType: UnitType.DROPSHIP,
-            aerospaceInit: dsBlocker.aerospaceInit,
-          },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.Northeast },
-          { id: 'c3-spotter', to: { q: 5, r: -3 }, facing: Facing.South },
-          { id: 'e1', to: { q: 5, r: 0 }, facing: Facing.Southwest },
-          { id: 'ds-c3', to: { q: 6, r: -2 }, facing: Facing.South },
-        ],
-      }).getSession().currentState;
+        [attacker, spotter],
+        [target, dsBlocker],
+      ).getSession().currentState;
 
       const network = createC3MasterSlaveNetwork('c3-ds-test', [
         createC3Unit({
@@ -1399,24 +1013,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
           Facing.Southwest,
           altitude,
         );
-        const session = buildWeaponPhaseSession({
-          grid,
-          playerAdapted: [attacker],
-          opponentAdapted: [aeroTarget],
-          gameUnits: makeGameUnits([
-            { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-            {
-              id: 'aero-1',
-              side: GameSide.Opponent,
-              unitType: UnitType.AEROSPACE,
-              aerospaceInit: aeroTarget.aerospaceInit,
-            },
-          ]),
-          placements: [
-            { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.Northeast },
-            { id: 'aero-1', to: { q: 3, r: 0 }, facing: Facing.Southwest },
-          ],
-        });
+        const session = sessionOf(grid, [attacker], [aeroTarget]);
 
         const { shotContext } = runShotContext({
           state: session.getSession().currentState,
@@ -1468,24 +1065,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         Facing.Southwest,
         0,
       );
-      const session = buildWeaponPhaseSession({
-        grid,
-        playerAdapted: [attacker],
-        opponentAdapted: [groundedAero],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          {
-            id: 'aero-0',
-            side: GameSide.Opponent,
-            unitType: UnitType.AEROSPACE,
-            aerospaceInit: groundedAero.aerospaceInit,
-          },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.Northeast },
-          { id: 'aero-0', to: { q: 3, r: 0 }, facing: Facing.Southwest },
-        ],
-      });
+      const session = sessionOf(grid, [attacker], [groundedAero]);
 
       const { shotContext } = runShotContext({
         state: session.getSession().currentState,
@@ -1540,30 +1120,11 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         Facing.South,
         3,
       );
-      const state = buildWeaponPhaseSession({
+      const state = sessionOf(
         grid,
-        playerAdapted: [attacker, spotter],
-        opponentAdapted: [airborneAero],
-        gameUnits: makeGameUnits([
-          { id: 'p1', side: GameSide.Player, unitType: UnitType.BATTLEMECH },
-          {
-            id: 'spotter',
-            side: GameSide.Player,
-            unitType: UnitType.BATTLEMECH,
-          },
-          {
-            id: 'aero-air',
-            side: GameSide.Opponent,
-            unitType: UnitType.AEROSPACE,
-            aerospaceInit: airborneAero.aerospaceInit,
-          },
-        ]),
-        placements: [
-          { id: 'p1', to: { q: 0, r: 0 }, facing: Facing.North },
-          { id: 'spotter', to: { q: 2, r: -2 }, facing: Facing.Southwest },
-          { id: 'aero-air', to: { q: 0, r: -2 }, facing: Facing.South },
-        ],
-      }).getSession().currentState;
+        [attacker, spotter],
+        [airborneAero],
+      ).getSession().currentState;
 
       const events: IGameEvent[] = [];
       const { shotContext } = runShotContext({
@@ -1600,29 +1161,20 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
       );
       // It flew southeast from its own hex, over the target and one beyond.
       const flightPath = [0, 1, 2, 3, 4].map((q) => ({ q, r: 0 }));
-      const session = buildWeaponPhaseSession({
+      const session = sessionOf(
         grid,
-        playerAdapted: [{ ...airborneAttacker, weapons: [LRM_10] }],
-        opponentAdapted: [groundTarget],
-        gameUnits: makeGameUnits([
-          {
-            id: 'p-aero',
-            side: GameSide.Player,
-            unitType: UnitType.AEROSPACE,
-            aerospaceInit: airborneAttacker.aerospaceInit,
+        [{ ...airborneAttacker, weapons: [LRM_10] }],
+        [groundTarget],
+        {
+          moves: {
+            'p-aero': {
+              to: { q: 4, r: 0 },
+              facing: Facing.Southeast,
+              flightPath,
+            },
           },
-          { id: 'e1', side: GameSide.Opponent, unitType: UnitType.BATTLEMECH },
-        ]),
-        placements: [
-          {
-            id: 'p-aero',
-            to: { q: 4, r: 0 },
-            facing: Facing.Southeast,
-            flightPath,
-          },
-          { id: 'e1', to: { q: 3, r: 0 }, facing: Facing.Southwest },
-        ],
-      });
+        },
+      );
 
       const { currentState } = session.getSession();
 

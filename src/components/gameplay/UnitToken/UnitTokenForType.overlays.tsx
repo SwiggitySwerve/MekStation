@@ -11,9 +11,7 @@ import type { IsometricVisibilityRule } from './UnitTokenForType.effects';
 import { FrontMarker } from './FrontMarker';
 import { renderIsometricVisibilityRuleBadge } from './UnitTokenForType.effects';
 
-/** Radius of the spotter-ring overlay drawn around units currently elected
- *  as LOS spotters for indirect fire. Tuned to fit just outside the typical
- *  token chrome at the standard `HEX_SIZE = 25` rendering scale. */
+/** Radius of the ring around a unit elected as an indirect-fire spotter. */
 const HEX_SPOTTER_RING_RADIUS = 22;
 
 export function TokenOverlayBadges({

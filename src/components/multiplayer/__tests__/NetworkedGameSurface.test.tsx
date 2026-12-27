@@ -9,16 +9,6 @@ import {
 
 import type { IClientLifecycleState } from '@/lib/multiplayer/client';
 
-/**
- * NetworkedGameSurface component tests.
- *
- * Covers the delta-spec scenarios the surface owns:
- *   - loading state until the mirror is built (task 3.3)
- *   - turn-ownership gate enables/disables controls (task 4.3)
- *   - rejected-intent toast surfaces without breaking the surface (2.4)
- *   - fog-on rendering never crashes (task 5.3)
- *   - pause overlay / resume / terminal panel (task 6.4)
- */
 import '@testing-library/jest-dom';
 import type { ICommandCommitResult } from '@/types/command-screen';
 import type {

@@ -91,9 +91,7 @@ export interface ILOSCalculationOptions {
   /** Preserve current MekStation diagram-style terrain-effect checks by default. */
   readonly tacOpsLosDiagram?: boolean;
   /** Optional unit state keyed by hex occupantId for entity-aware LOS providers. */
-  readonly occupants?:
-    | ReadonlyMap<string, ILOSUnitOccupantState>
-    | Readonly<Record<string, ILOSUnitOccupantState>>;
+  readonly occupants?: Readonly<Record<string, ILOSUnitOccupantState>>;
   /**
    * Every occupant id per hex key, covering multi-hex footprints. When set,
    * LOS reads it instead of the single `hex.occupantId`.

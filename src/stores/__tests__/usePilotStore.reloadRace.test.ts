@@ -1,14 +1,6 @@
 /**
- * Row 2.3.32: a full pilot list load must not leave the vault on an older
- * list, or drop an award whose save is still landing.
- *
- * Pages call `loadPilots()` on mount, while pilots change. Each load once
- * replaced the vault with whatever it got back, in the order the responses
- * arrived:
- * - an older list answered last left the vault on the older list, and
- *   `applyWound` (which counts from the vault) then wrote a wrong `wounds`;
- * - a load the server handled before an award PUT landed replaced the vault
- *   (the authoritative `IPilot.awards`, row 2.3.20) with a list lacking it.
+ * A pilot list answered late must not replace a newer one, or drop an award
+ * whose save is still landing.
  *
  * Pilot requests go to the real Pages Router handlers over the real
  * `PilotService` / `PilotRepository` on an in-memory SQLite database, each
@@ -94,6 +86,12 @@ function grantAward(pilotId: string, awardId: string): Promise<boolean> {
   return usePilotStore.getState().savePilotAwards(pilotId);
 }
 
+/** One wound more than the vault shows. */
+const wound = (id: string): Promise<boolean> =>
+  usePilotStore
+    .getState()
+    .updatePilot(id, { wounds: (vaultPilot(id)?.wounds ?? 0) + 1 });
+
 /** The open PUT for the pilot whose body sets `field`. */
 function openPutOf(
   held: HeldRequest[],
@@ -148,7 +146,7 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
 
     // Wound 1 lands; the server answers a page's load (1 wound), but the
     // response is slow to arrive.
-    const wound1 = store.applyWound(id);
+    const wound1 = wound(id);
     await flush();
     await answer(openPutOf(held, id, 'wounds'));
     const stalePageLoad = store.loadPilots();
@@ -160,7 +158,7 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
     const pageLoad = store.loadPilots();
     await flush();
     await answer(openLoad(held, staleList));
-    const wound2 = store.applyWound(id);
+    const wound2 = wound(id);
     await flush();
     await answer(openPutOf(held, id, 'wounds'));
 
@@ -169,7 +167,7 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
     await Promise.all([wound1, stalePageLoad, pageLoad, wound2]);
     const vaultAfterStaleList = vaultPilot(id)?.wounds;
 
-    const wound3 = usePilotStore.getState().applyWound(id);
+    const wound3 = wound(id);
     await drain(held);
     await wound3;
 
@@ -191,7 +189,7 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
 
       let awardSave: Promise<boolean> | undefined;
       if (awardFirst) awardSave = grantAward(id, 'award-june');
-      const wound = usePilotStore.getState().applyWound(id);
+      const woundSave = wound(id);
       await flush();
       awardSave ??= grantAward(id, 'award-june');
       await flush();
@@ -200,7 +198,7 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
       await answer(openPutOf(held, id, 'wounds'));
       await answer(openPutOf(held, id, 'awards'));
       await drain(held);
-      await Promise.all([wound, awardSave]);
+      await Promise.all([woundSave, awardSave]);
 
       expect({
         vault: awardsOf(vaultPilot(id)),
@@ -348,7 +346,7 @@ describe('row 2.3.32: pilot list loads under out-of-order responses', () => {
       };
 
       // The next wound counts from the list the client had.
-      const wound2 = usePilotStore.getState().applyWound(id);
+      const wound2 = wound(id);
       await drain(held);
       await wound2;
 

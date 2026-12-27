@@ -1,12 +1,10 @@
 /**
  * Campaign-linked encounter launch path
  *
- * When the player opens a
- * campaign-generated encounter, the launch materialises the bridged
- * `IEncounter` into the `encounter-system` SQLite repository, then
- * launches it through the existing `EncounterService.launchEncounter`
- * with campaign linkage (`campaignId`, `contractId`, `scenarioId`)
- * stamped onto the resulting `GameSession`.
+ * A new encounter is configured in the `encounter-system` repository and
+ * launched through `EncounterService.launchEncounter` with campaign linkage
+ * (`campaignId`, `contractId`, `scenarioId`); an existing hosted battle is
+ * reused or linked instead.
  *
  * No new session-creation path: the campaign supplies the linkage
  * fields and reuses the encounter launch snapshot. The linkage fields

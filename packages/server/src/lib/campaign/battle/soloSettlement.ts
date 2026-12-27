@@ -32,8 +32,7 @@ import { readSoloBattleSnapshot } from './soloEncounter';
 import {
   readOpponentNames,
   readOpponentNewPrices,
-  soloSettlementDesignDigest,
-  soloSettlementNewPrice,
+  soloSettlementDesign,
 } from './soloSettlementDesign';
 
 export function applySoloBattle(
@@ -62,41 +61,29 @@ export function applySoloBattle(
       const repository = getPilotRepository();
       const designs = new Map<string, string>();
       const newPrices = new Map<string, IUnitNewPrice>();
-      const pilots = outcome.roster.map((delta) => {
-        designs.set(
-          delta.rosterUnitId,
-          soloSettlementDesignDigest(
-            db,
-            access.campaignId,
-            body,
-            delta.rosterUnitId,
-          ),
-        );
-        const newPrice = soloSettlementNewPrice(
-          db,
-          access.campaignId,
-          body,
-          delta.rosterUnitId,
-        );
-        if (newPrice) newPrices.set(delta.rosterUnitId, newPrice);
-        const pilot = delta.pilotRef && repository.getById(delta.pilotRef);
+      const careerPilot = (pilotId: string | null | undefined) => {
+        const pilot = pilotId ? repository.getById(pilotId) : undefined;
         if (
           !pilot ||
           pilot.battleRecords?.some((row) => row.matchId === matchId)
         )
           throw new Error('Missing or conflicting pilot career record');
         return pilot;
+      };
+      const pilots = outcome.roster.map((delta) => {
+        const design = soloSettlementDesign(
+          db,
+          access.campaignId,
+          body,
+          delta.rosterUnitId,
+        );
+        designs.set(delta.rosterUnitId, design.digest);
+        if (design.newPrice) newPrices.set(delta.rosterUnitId, design.newPrice);
+        return careerPilot(delta.pilotRef);
       });
       // A vehicle's other crew earn a career record of the battle as well.
-      for (const { pilotId } of soloCrewAboard(body, outcome.roster)) {
-        const member = repository.getById(pilotId);
-        if (
-          !member ||
-          member.battleRecords?.some((row) => row.matchId === matchId)
-        )
-          throw new Error('Missing or conflicting pilot career record');
-        pilots.push(member);
-      }
+      for (const { pilotId } of soloCrewAboard(body, outcome.roster))
+        pilots.push(careerPilot(pilotId));
       const settled = planSoloSettlement(
         body,
         battle,

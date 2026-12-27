@@ -1,7 +1,6 @@
 /**
  * Foot and shin: the level sole, split toes and the greave above the
  * pitched upper foot.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { Sculpt, M } from '../sculpt';
 

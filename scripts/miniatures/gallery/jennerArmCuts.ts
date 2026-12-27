@@ -2,7 +2,6 @@
  * Remove the JR7-F upper arm inside the flat outer wall of each shoulder,
  * so an arm loss does not leave a thin slab of the arm's shell standing
  * beside the capped torso. The same print's head cut is refined last.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

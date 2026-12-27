@@ -8,64 +8,10 @@
 
 import type { CombatLocation } from '@/types/gameplay';
 
-import { type IUnitDamageState, resolveDamage } from '..';
+import { resolveDamage } from '..';
+import { createTestState as freshState } from '../../__tests__/damage.test-helpers';
 
-jest.mock('../../hitLocation', () => {
-  const actual =
-    jest.requireActual<typeof import('../../hitLocation')>('../../hitLocation');
-  return {
-    ...actual,
-    roll2d6: jest.fn().mockReturnValue({
-      dice: [6, 6],
-      total: 12,
-      isSnakeEyes: false,
-      isBoxcars: true,
-    }),
-  };
-});
-
-function freshState(
-  overrides: Partial<IUnitDamageState> = {},
-): IUnitDamageState {
-  return {
-    armor: {
-      head: 9,
-      center_torso: 20,
-      left_torso: 15,
-      right_torso: 15,
-      left_arm: 10,
-      right_arm: 10,
-      left_leg: 12,
-      right_leg: 12,
-      center_torso_rear: 0,
-      left_torso_rear: 0,
-      right_torso_rear: 0,
-    },
-    rearArmor: {
-      center_torso: 8,
-      left_torso: 6,
-      right_torso: 6,
-    },
-    structure: {
-      head: 3,
-      center_torso: 16,
-      left_torso: 12,
-      right_torso: 12,
-      left_arm: 8,
-      right_arm: 8,
-      left_leg: 12,
-      right_leg: 12,
-      center_torso_rear: 16,
-      left_torso_rear: 12,
-      right_torso_rear: 12,
-    },
-    destroyedLocations: [],
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    ...overrides,
-  };
-}
+const sixes = () => 6;
 
 describe('resolveDamage head damage parity', () => {
   it('applies full AC/20 damage to head armor/internal structure without a 3-point cap', () => {
@@ -74,6 +20,7 @@ describe('resolveDamage head damage parity', () => {
       state,
       'head' as CombatLocation,
       20,
+      sixes,
     );
 
     expect(result.locationDamages).toHaveLength(1);
@@ -102,6 +49,7 @@ describe('resolveDamage head damage parity', () => {
         state,
         'head' as CombatLocation,
         1,
+        sixes,
       );
       expect(result.locationDamages[0].damage).toBe(1);
       state = next;
@@ -115,6 +63,7 @@ describe('resolveDamage head damage parity', () => {
       state,
       'head' as CombatLocation,
       5,
+      sixes,
     );
     expect(result.locationDamages[0].damage).toBe(5);
     expect(result.locationDamages[0].armorDamage).toBe(4);
@@ -123,31 +72,28 @@ describe('resolveDamage head damage parity', () => {
     expect(after.structure.head).toBe(2);
   });
 
-  it('still applies pilot damage once when armor is penetrated', () => {
-    const state = freshState({ armor: { ...freshState().armor, head: 2 } });
-    const { state: after, result } = resolveDamage(
-      state,
-      'head' as CombatLocation,
-      20,
-    );
-
-    expect(result.locationDamages[0].damage).toBe(20);
-    expect(result.locationDamages[0].armorDamage).toBe(2);
-    expect(result.locationDamages[0].structureDamage).toBe(3);
-    expect(after.structure.head).toBe(0);
-    expect(result.pilotDamage?.woundsInflicted).toBe(1);
-  });
-
-  it('suppresses head-hit pilot damage for Dermal Armor without suppressing full damage', () => {
+  it.each([
+    {
+      name: 'still applies pilot damage once when armor is penetrated',
+      pilotAbilities: undefined,
+      inflicted: 1,
+    },
+    {
+      name: 'suppresses head-hit pilot damage for Dermal Armor, not damage',
+      pilotAbilities: ['dermal_armor'],
+      inflicted: undefined,
+    },
+  ])('$name', ({ pilotAbilities, inflicted }) => {
     const state = freshState({
       armor: { ...freshState().armor, head: 2 },
-      pilotAbilities: ['dermal_armor'],
+      pilotAbilities,
     });
 
     const { state: after, result } = resolveDamage(
       state,
       'head' as CombatLocation,
       20,
+      sixes,
     );
 
     expect(result.locationDamages[0]).toMatchObject({
@@ -157,7 +103,8 @@ describe('resolveDamage head damage parity', () => {
       structureDamage: 3,
     });
     expect(after.structure.head).toBe(0);
-    expect(result.pilotDamage).toBeUndefined();
-    expect(after.pilotWounds).toBe(0);
+    expect(result.pilotDamage === undefined).toBe(inflicted === undefined);
+    expect(result.pilotDamage?.woundsInflicted).toBe(inflicted);
+    expect(after.pilotWounds).toBe(inflicted ?? 0);
   });
 });

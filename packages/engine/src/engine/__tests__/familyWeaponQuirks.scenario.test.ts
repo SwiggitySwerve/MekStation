@@ -1,3 +1,5 @@
+import type { InteractiveSession } from '@/engine/InteractiveSession';
+
 /** Vehicles, aircraft and battle armor fight with their weapon quirks. */
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
@@ -29,15 +31,9 @@ import {
 } from './catalogBattle';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      jest
-        .requireActual<typeof import('node:fs')>('node:fs')
-        .readFileSync(
-          `${process.cwd()}/public/data/equipment/official/${file}`,
-          'utf8',
-        ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -151,18 +147,21 @@ it.each([
   fire([gauss.id], [6, 6]);
   session.advancePhase();
   session.advancePhase();
-  const generated = session
+  expect(firingHeat(session, attacker.id)).toEqual([heat]);
+});
+
+/** The amount of each heat event the unit's firing generated. */
+function firingHeat(session: InteractiveSession, id: string): number[] {
+  return session
     .getSession()
     .events.flatMap((event) =>
       event.type === GameEventType.HeatGenerated
         ? [event.payload as { unitId: string; amount: number; source: string }]
         : [],
     )
-    .filter(
-      ({ unitId, source }) => unitId === attacker.id && source === 'firing',
-    );
-  expect(generated.map(({ amount }) => amount)).toEqual([heat]);
-});
+    .filter(({ unitId, source }) => unitId === id && source === 'firing')
+    .map(({ amount }) => amount);
+}
 
 it('a flanking VTOL or an aircraft gets nothing from Stable Weapon', () => {
   // ComputeAbilityMods.java:87-89 counts only MOVE_RUN; a flying VTOL moves
@@ -233,15 +232,7 @@ it.each([
   fire([lrm.id], [6, 6]);
   session.advancePhase();
   session.advancePhase();
-  const generated = session
-    .getSession()
-    .events.flatMap((event) =>
-      event.type === GameEventType.HeatGenerated
-        ? [event.payload as { unitId: string; amount: number; source: string }]
-        : [],
-    )
-    .filter(({ unitId, source }) => unitId === 'target' && source === 'firing');
-  expect(generated.map(({ amount }) => amount)).toEqual([heat]);
+  expect(firingHeat(session, 'target')).toEqual([heat]);
 });
 
 /** The library document of the editor's copy of a catalog unit. */

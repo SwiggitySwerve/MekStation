@@ -6,6 +6,7 @@ import {
   type MovementUnitHeightProfile,
 } from '@/types/gameplay';
 import { isHeavyDutyGyro } from '@/utils/gameplay/gyroRules';
+import { normalizeNonNegativeInteger } from '@/utils/gameplay/movement/altitudeControlAccounting';
 import { quadVeeConversionCost } from '@/utils/gameplay/movement/quadVee';
 import {
   normalizedConversionMode,
@@ -38,10 +39,6 @@ export function runtimeConversionActionUnavailableReason(
   );
   const targetMode = normalizedCommandConversionMode(conversionMode, profile);
 
-  if (currentMode === targetMode) {
-    return null;
-  }
-
   if (ctx.activeUnitHasPlannedMovement) {
     return 'Clear the current movement preview before converting.';
   }
@@ -69,12 +66,11 @@ export function runtimeConversionCommandMetadata(
   conversionMode: MovementConversionMode,
 ): IRuntimeConversionCommandMetadata {
   const profile = ctx.movementCapability?.unitHeightProfile;
-  const currentMode = profile
-    ? normalizedCommandConversionMode(ctx.activeUnitConversionMode, profile)
-    : undefined;
-  const targetMode = profile
-    ? normalizedCommandConversionMode(conversionMode, profile)
-    : undefined;
+  const currentMode = normalizedCommandConversionMode(
+    ctx.activeUnitConversionMode,
+    profile,
+  );
+  const targetMode = normalizedCommandConversionMode(conversionMode, profile);
   return {
     conversionStepCount: conversionStepCountFor(
       profile,
@@ -120,12 +116,6 @@ export function normalizedCommandConversionMode(
     return undefined;
   }
   return normalizedConversionMode(value, profile);
-}
-
-function normalizeNonNegativeInteger(value: number | undefined): number {
-  return value === undefined || !Number.isFinite(value)
-    ? 0
-    : Math.max(0, Math.floor(value));
 }
 
 function lamConversionUnavailableReason(

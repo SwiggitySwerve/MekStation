@@ -10,8 +10,6 @@
  * defeat / pay / desertion signals are all settled before morale is
  * evaluated.
  *
- * A day with no morale-affecting signals yields no transition — the
- * campaign is returned unchanged (reference equality preserved).
  *
  * @module lib/campaign/processors/moraleProcessor
  */
@@ -38,12 +36,6 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
-/**
- * Day-pipeline processor: evaluates company morale once per day and
- * applies at most one step transition.
- *
- * Runs in `DayPhase.EVENTS`.
- */
 export const moraleProcessor: IDayProcessor = {
   id: 'morale',
   phase: DayPhase.EVENTS,
@@ -62,10 +54,10 @@ export const moraleProcessor: IDayProcessor = {
     const stampedCampaign =
       stampedOutcomes === campaign.recentlyAppliedOutcomes
         ? campaign
-        : ({
+        : {
             ...campaign,
             recentlyAppliedOutcomes: stampedOutcomes,
-          } as ICampaign);
+          };
     const prunedOutcomes = filterRecentMoraleOutcomes(stampedCampaign, date);
     const originalOutcomeCount = campaign.recentlyAppliedOutcomes?.length ?? 0;
     const stampedChanged = stampedOutcomes !== campaign.recentlyAppliedOutcomes;

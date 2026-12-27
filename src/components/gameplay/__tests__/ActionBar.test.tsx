@@ -12,7 +12,6 @@ import { ActionBar } from '../ActionBar';
 describe('ActionBar', () => {
   const defaultProps = {
     phase: GamePhase.Movement,
-    canUndo: false,
     canAct: true,
     onAction: jest.fn(),
   };
@@ -24,7 +23,6 @@ describe('ActionBar', () => {
   it('should render movement phase actions', () => {
     render(<ActionBar {...defaultProps} />);
     expect(screen.getByText(/Lock Movement/)).toBeInTheDocument();
-    expect(screen.getByText(/Undo/)).toBeInTheDocument();
     expect(screen.getByText(/Skip/)).toBeInTheDocument();
   });
 
@@ -41,18 +39,6 @@ describe('ActionBar', () => {
 
     fireEvent.click(screen.getByText(/Lock Movement/));
     expect(onAction).toHaveBeenCalledWith('lock');
-  });
-
-  it('should disable undo when canUndo is false', () => {
-    render(<ActionBar {...defaultProps} canUndo={false} />);
-    const undoButton = screen.getByText(/Undo/).closest('button');
-    expect(undoButton).toBeDisabled();
-  });
-
-  it('should enable undo when canUndo is true', () => {
-    render(<ActionBar {...defaultProps} canUndo={true} />);
-    const undoButton = screen.getByText(/Undo/).closest('button');
-    expect(undoButton).not.toBeDisabled();
   });
 
   it('should disable all buttons when canAct is false', () => {
@@ -73,12 +59,7 @@ describe('ActionBar', () => {
     render(
       <>
         <button type="button">Use 2D map</button>
-        <ActionBar
-          phase={GamePhase.Movement}
-          canUndo={false}
-          canAct
-          onAction={onAction}
-        />
+        <ActionBar phase={GamePhase.Movement} canAct onAction={onAction} />
       </>,
     );
     const button = screen.getByRole('button', { name: 'Use 2D map' });

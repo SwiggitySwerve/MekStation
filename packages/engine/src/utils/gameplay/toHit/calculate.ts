@@ -473,15 +473,11 @@ function getVehicleChinTurretModifier(
     return null;
   }
 
-  // Vehicle-only chin-turret pivot penalty. Per archived
-  // `tier5-audit-cleanup` Phase C 1.A and the firing-arc-calculation spec
-  // ("Vehicle Chin Turret Pivot Penalty"), a ground vehicle that pivots its
-  // chin turret during the current turn incurs +1 to-hit on every weapon
-  // attack from that turret.
+  // Vehicle-only: a ground vehicle that pivots its chin turret this turn takes
+  // +1 to-hit on every weapon attack from that turret (MegaMek `Tank.java`).
   return calculateChinTurretPivotModifier({
     turretType: vehicleTurretType,
     turretPivotedThisTurn: attacker.vehicleTurretPivotedThisTurn ?? false,
-    weaponMountLocation: vehicleWeaponMountLocation,
     weaponIsTurretMounted: vehicleWeaponIsTurretMounted,
   });
 }

@@ -1,7 +1,6 @@
 /**
  * A plane through the MAD-3R's shoulder clips both bearings and leaves
  * the inboard lip of the raised arm plate hanging above them.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

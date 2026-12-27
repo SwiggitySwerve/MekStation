@@ -104,7 +104,6 @@ function uniqueIds(ids: readonly string[]): readonly string[] {
 
 function buildUnitProjection({
   unit,
-  selected,
   pilot,
   repairTickets,
   catalog,
@@ -117,7 +116,6 @@ function buildUnitProjection({
   unreachable,
 }: {
   readonly unit: IRosterUnitProjection;
-  readonly selected: boolean;
   readonly pilot: ICampaignRosterEntry | undefined;
   readonly repairTickets: readonly IRepairBayItem[];
   readonly catalog?: CanonicalCombatCatalogSnapshot;
@@ -128,7 +126,7 @@ function buildUnitProjection({
   readonly authority?: ReadinessAuthority;
   readonly airRefusal?: string;
   readonly unreachable?: string;
-}): IMissionReadinessUnitProjection {
+}): Omit<IMissionReadinessUnitProjection, 'selected'> {
   const reasons: IMissionReadinessReason[] = [];
   const parsedSource = parseRosterUnitSource(unit.unitSource);
   const admission = admitCanonicalExactReference({
@@ -167,7 +165,6 @@ function buildUnitProjection({
 
   return {
     unit: readiness.unit,
-    selected,
     parsedSource,
     pilotName: pilot?.pilotName,
     pilotStatus: pilot?.status,
@@ -210,7 +207,6 @@ export function buildMissionReadinessProjection({
   const projected = units.map((unit) =>
     buildUnitProjection({
       unit,
-      selected: false,
       pilot: unit.pilotId ? pilotById.get(unit.pilotId) : undefined,
       repairTickets: repairTicketsByUnit.get(unit.unitId) ?? [],
       catalog,

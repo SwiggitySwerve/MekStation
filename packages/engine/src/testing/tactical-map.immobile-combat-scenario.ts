@@ -8,24 +8,22 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { Facing, GameSide, TerrainType } from '@/types/gameplay';
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { Facing, GameSide } from '@/types/gameplay';
 
+import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
-  requireCombatProjection,
-  tacticalMapCombatSession,
+  tacticalMapAttackCommitInput,
+  tacticalMapDuelTokens,
   tacticalMapSelectedWeapons,
-  tacticalMapWeaponsByUnit,
 } from './tactical-map.combat-scenarios';
 import {
+  clearTacticalMapTerrain,
   createTacticalMapTerrainGrid,
   createTacticalMapUnitState,
-  overrideTacticalMapTokens,
 } from './tactical-map.fixture-helpers';
 import {
   tacticalMapCombatState,
   tacticalMapHexTerrain,
-  tacticalMapTokens,
 } from './tactical-map.fixtures';
 
 export const tacticalMapImmobileCombatTargetId = 'shutdown-target';
@@ -35,38 +33,12 @@ const tacticalMapImmobileAttackerHex = { q: 0, r: 0 } as const;
 const tacticalMapImmobileInterveningHex = { q: 1, r: 0 } as const;
 const tacticalMapImmobileTargetHex = { q: 2, r: 0 } as const;
 
-function isImmobileCombatTerrainOverride(terrain: IHexTerrain): boolean {
-  const { q, r } = terrain.coordinate;
-  return (
-    (q === tacticalMapImmobileAttackerHex.q &&
-      r === tacticalMapImmobileAttackerHex.r) ||
-    (q === tacticalMapImmobileInterveningHex.q &&
-      r === tacticalMapImmobileInterveningHex.r) ||
-    (q === tacticalMapImmobileTargetHex.q &&
-      r === tacticalMapImmobileTargetHex.r)
-  );
-}
-
-export const tacticalMapImmobileCombatHexTerrain: readonly IHexTerrain[] = [
-  ...tacticalMapHexTerrain.filter(
-    (terrain) => !isImmobileCombatTerrainOverride(terrain),
-  ),
-  {
-    coordinate: tacticalMapImmobileAttackerHex,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-  {
-    coordinate: tacticalMapImmobileInterveningHex,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-  {
-    coordinate: tacticalMapImmobileTargetHex,
-    elevation: 0,
-    features: [{ type: TerrainType.Clear, level: 0 }],
-  },
-];
+export const tacticalMapImmobileCombatHexTerrain: readonly IHexTerrain[] =
+  clearTacticalMapTerrain(tacticalMapHexTerrain, [
+    tacticalMapImmobileAttackerHex,
+    tacticalMapImmobileInterveningHex,
+    tacticalMapImmobileTargetHex,
+  ]);
 
 function tacticalMapImmobileCombatGrid(): IHexGrid {
   return createTacticalMapTerrainGrid(tacticalMapImmobileCombatHexTerrain, {
@@ -96,26 +68,19 @@ const tacticalMapImmobileTargetState: IUnitGameState =
   });
 
 export const tacticalMapImmobileCombatTokens: readonly IUnitToken[] =
-  overrideTacticalMapTokens(tacticalMapTokens, {
-    attacker: {
+  tacticalMapDuelTokens(
+    {
       name: 'Shadow Hawk SHD-2H',
       designation: 'SHD',
       position: tacticalMapImmobileAttackerHex,
-      facing: Facing.Southeast,
     },
-    'blocked-target': {
+    {
       unitId: tacticalMapImmobileCombatTargetId,
       name: 'Shutdown Locust LCT-1V',
       designation: 'SDN',
       position: tacticalMapImmobileTargetHex,
-      isActiveTarget: true,
     },
-    occluded: {
-      position: { q: -3, r: 3 },
-      isActiveTarget: false,
-      isValidTarget: false,
-    },
-  });
+  );
 
 export const tacticalMapImmobileCombatState: IGameState = {
   ...tacticalMapCombatState,
@@ -129,39 +94,26 @@ export const tacticalMapImmobileCombatState: IGameState = {
 const tacticalMapImmobileCombatGridFixture = tacticalMapImmobileCombatGrid();
 
 export const tacticalMapImmobileCombatProjection: ICombatRangeHex =
-  requireCombatProjection(
-    deriveCombatRangeHexes({
-      attacker: tacticalMapImmobileCombatTokens.find(
-        (token) => token.unitId === 'attacker',
-      )!,
-      targetUnitId: tacticalMapImmobileCombatTargetId,
-      hexes: Array.from(
-        tacticalMapImmobileCombatGridFixture.hexes.values(),
-        (hex) => hex.coord,
-      ),
-      grid: tacticalMapImmobileCombatGridFixture,
-      tokens: tacticalMapImmobileCombatTokens,
-      weapons: tacticalMapSelectedWeapons(
-        tacticalMapImmobileCombatSelectedWeaponIds,
-      ),
-      combatState: tacticalMapImmobileCombatState,
-    }).find(
-      (projection) =>
-        projection.hex.q === tacticalMapImmobileTargetHex.q &&
-        projection.hex.r === tacticalMapImmobileTargetHex.r,
+  tacticalMapCombatProjection({
+    attacker: tacticalMapImmobileCombatTokens.find(
+      (token) => token.unitId === 'attacker',
+    )!,
+    targetUnitId: tacticalMapImmobileCombatTargetId,
+    targetHex: tacticalMapImmobileTargetHex,
+    grid: tacticalMapImmobileCombatGridFixture,
+    tokens: tacticalMapImmobileCombatTokens,
+    weapons: tacticalMapSelectedWeapons(
+      tacticalMapImmobileCombatSelectedWeaponIds,
     ),
-  );
+    combatState: tacticalMapImmobileCombatState,
+  });
 
 export function tacticalMapImmobileCombatCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapImmobileCombatTokens,
-      combatState: tacticalMapImmobileCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapImmobileCombatTokens,
+    combatState: tacticalMapImmobileCombatState,
     targetId: tacticalMapImmobileCombatTargetId,
     weaponIds: tacticalMapImmobileCombatSelectedWeaponIds,
     grid: tacticalMapImmobileCombatGridFixture,
-  };
+  });
 }

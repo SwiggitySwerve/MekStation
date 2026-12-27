@@ -7,7 +7,6 @@ import type { IFogEventAudience } from '@/lib/battle-session/fogView/stateView';
  */
 import type {
   IAttackDeclaredPayload,
-  IAttackIntentState,
   IGameUnit,
   IWeaponStatus,
   UnitOrder,
@@ -220,11 +219,10 @@ function shot(played: Battle, from: string, at: string) {
   ).finalToHit;
   const { forecasts } = projectComposerAssignments(
     {
-      attackerId: from,
       focusedTargetId: at,
       composedTwist: null,
       assignments: [{ weaponId: weapon.id, targetId: at }],
-    } as unknown as IAttackIntentState,
+    },
     {
       active: true,
       attackerId: from,

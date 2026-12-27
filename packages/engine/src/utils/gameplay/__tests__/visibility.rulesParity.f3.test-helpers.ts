@@ -33,9 +33,18 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import { makeHex } from './lineOfSight.fixtures.test-helpers';
+
 export const PLAYER_ID = 'pid_player';
 
 export const OPPONENT_ID = 'pid_opponent';
+
+export const SIDE_OWNERS = {
+  [GameSide.Player]: PLAYER_ID,
+  [GameSide.Opponent]: OPPONENT_ID,
+} as const;
+
+export { makeHex };
 
 export const MEDIUM_LASER: IWeapon = {
   id: 'ml-1',
@@ -69,16 +78,6 @@ export const WALK6_RUN9: IMovementCapability = {
   movementHeatProfile: 'mek',
 };
 
-export function makeHex(
-  q: number,
-  r: number,
-  terrain: string = TerrainType.Clear,
-  elevation = 0,
-  occupantId: string | null = null,
-): IHex {
-  return { coord: { q, r }, occupantId, terrain, elevation };
-}
-
 export function makeGrid(hexes: readonly IHex[], radius = 12): IHexGrid {
   const hexMap = new Map<string, IHex>();
   for (const hex of hexes) {
@@ -102,14 +101,10 @@ export function makeElevatedMidPathWoodsGrid(): IHexGrid {
   ]);
 }
 
-export function makeFlatLineGrid(
-  qMax = 4,
-  overrides: Readonly<Record<string, Partial<IHex>>> = {},
-): IHexGrid {
+export function makeFlatLineGrid(qMax = 4): IHexGrid {
   const hexes: IHex[] = [];
   for (let q = 0; q <= qMax; q++) {
-    const base = makeHex(q, 0, TerrainType.Clear, 0);
-    hexes.push({ ...base, ...(overrides[`${q},0`] ?? {}) });
+    hexes.push(makeHex(q, 0));
   }
   return makeGrid(hexes);
 }
@@ -135,15 +130,8 @@ export function buildWeaponAttackSession(options: {
       optionalRules: options.optionalRules,
     },
     baseUnits,
-    { id: 'session-vis-f3' },
+    { id: 'session-vis-f3', sideOwners: SIDE_OWNERS },
   );
-  session = {
-    ...session,
-    sideOwners: {
-      [GameSide.Player]: PLAYER_ID,
-      [GameSide.Opponent]: OPPONENT_ID,
-    },
-  };
   session = startGame(session, GameSide.Player);
   session = rollInitiative(session, GameSide.Player, () => 4);
   session = advancePhase(session);

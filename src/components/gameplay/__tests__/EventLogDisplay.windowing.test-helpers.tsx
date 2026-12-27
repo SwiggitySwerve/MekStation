@@ -9,6 +9,7 @@ import React from 'react';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
+import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { EventRow } from '@/components/gameplay/EventLogDisplayRow';
 import {
   Facing,
@@ -188,4 +189,57 @@ export function mountedRowIds(): string[] {
   return screen
     .queryAllByTestId('event-row')
     .map((row) => row.getAttribute('data-event-id') ?? '');
+}
+
+export const MAX_HEIGHT = 150; // the play page's feed slot
+
+export function renderLog(
+  count: number,
+  props: Partial<React.ComponentProps<typeof EventLogDisplay>> = {},
+) {
+  const events = makeLog(count);
+  const utils = render(
+    <EventLogDisplay
+      events={events}
+      actorLookup={ACTORS}
+      maxHeight={MAX_HEIGHT}
+      {...props}
+    />,
+  );
+  return { events, ...utils };
+}
+
+type Props = Partial<React.ComponentProps<typeof EventLogDisplay>>;
+
+export function renderFloating(count: number, props: Props = {}) {
+  const events = makeLog(count);
+  const utils = render(
+    <EventLogDisplay
+      events={events}
+      actorLookup={ACTORS}
+      floating
+      collapsed
+      {...props}
+    />,
+  );
+  return { ...utils, events };
+}
+
+export function makeEvent(
+  sequence: number,
+  type: GameEventType,
+  payload: IGameEvent['payload'],
+  turn = 1,
+): IGameEvent {
+  return {
+    id: `event-${sequence}`,
+    gameId: 'map-1',
+    sequence,
+    timestamp: `2026-04-29T00:00:0${sequence}.000Z`,
+    type,
+    turn,
+    phase: GamePhase.Movement,
+    actorId: 'unit-a',
+    payload,
+  };
 }

@@ -30,7 +30,6 @@ function workerDouble(overrides: Partial<ServiceWorker> = {}): ServiceWorker {
   };
 }
 
-// Minimal mock for service worker - set up before any imports
 const mockNavigator = {
   serviceWorker: {
     register: jest.fn(
@@ -49,7 +48,6 @@ const mockNavigator = {
   },
 };
 
-// Set up navigator before importing the hook
 Object.defineProperty(global, 'navigator', {
   value: mockNavigator,
   writable: true,
@@ -62,17 +60,22 @@ async function mountServiceWorker(reloadPage?: () => void) {
   return hook;
 }
 
+/** Grab the controllerchange handler the hook registered. */
+function registeredControllerChangeHandler(): () => void {
+  const call = mockNavigator.serviceWorker.addEventListener.mock.calls.find(
+    (c: unknown[]) => c[0] === 'controllerchange',
+  );
+  expect(call).toBeDefined();
+  return call![1] as () => void;
+}
+
 // Runs first: the campaign store below stays registered once it is.
 it('reloads for an update when no page has loaded the campaign store', async () => {
   expect(campaignSaveSource()).toBeNull();
   mockNavigator.serviceWorker.controller = workerDouble();
   const reloadPage = jest.fn();
   await mountServiceWorker(reloadPage);
-  const [, onControllerChange] =
-    mockNavigator.serviceWorker.addEventListener.mock.calls.find(
-      ([type]) => type === 'controllerchange',
-    ) ?? [];
-  act(() => onControllerChange());
+  act(() => registeredControllerChangeHandler()());
   expect(reloadPage).toHaveBeenCalledTimes(1);
 });
 
@@ -84,13 +87,6 @@ describe('useServiceWorker', () => {
     // Reset controller
     mockNavigator.serviceWorker.controller = null;
     Reflect.deleteProperty(window, '__NEXT_DATA__');
-    mockNavigator.serviceWorker.register.mockResolvedValue({
-      installing: null,
-      waiting: null,
-      active: null,
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    });
     useCampaignPersistenceStore.setState({ dirty: false, saveState: 'saved' });
   });
 
@@ -101,7 +97,6 @@ describe('useServiceWorker', () => {
       const { result } = await mountServiceWorker();
 
       expect(result.current.isSupported).toBe(true);
-      expect(result.current).toBeDefined();
     });
   });
 
@@ -172,12 +167,7 @@ describe('useServiceWorker', () => {
           scriptURL: `${window.location.origin}/service-worker.js?build=build-B`,
           postMessage,
         });
-        const handler =
-          mockNavigator.serviceWorker.addEventListener.mock.calls.find(
-            (call: unknown[]) => call[0] === 'controllerchange',
-          )?.[1];
-        expect(handler).toBeDefined();
-        act(() => handler());
+        act(() => registeredControllerChangeHandler()());
         expect(postMessage).toHaveBeenCalledWith({
           type: 'BUILD_READY',
           build: buildId,
@@ -255,11 +245,6 @@ describe('useServiceWorker', () => {
       expect(mockNavigator.serviceWorker.register).toHaveBeenCalledWith(
         '/service-worker.js',
       );
-    });
-
-    it('should call serviceWorker.register only once', async () => {
-      await mountServiceWorker();
-
       expect(mockNavigator.serviceWorker.register).toHaveBeenCalledTimes(1);
     });
 
@@ -290,15 +275,6 @@ describe('useServiceWorker', () => {
       jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] }),
     );
     afterEach(() => jest.useRealTimers());
-    /** Grab the controllerchange handler the hook registered. */
-    function registeredControllerChangeHandler(): () => void {
-      const call = mockNavigator.serviceWorker.addEventListener.mock.calls.find(
-        (c: unknown[]) => c[0] === 'controllerchange',
-      );
-      expect(call).toBeDefined();
-      return call![1] as () => void;
-    }
-
     it('does NOT reload on the first install (no pre-existing controller)', async () => {
       // First visit: no controller yet. The SW's clients.claim() still
       // fires controllerchange — reloading here dumps every fresh

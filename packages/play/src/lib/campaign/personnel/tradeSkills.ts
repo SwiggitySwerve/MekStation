@@ -10,13 +10,12 @@
  * person learns a trade or trains.
  */
 import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
-import type { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
 import type { IPilotSkills } from '@/types/pilot/PilotInterfaces';
 
 import { MIN_SKILL_VALUE } from '@/constants/PilotConstants';
 import { calculateTraitMultiplier } from '@/lib/campaign/progression/skillCostTraits';
 import { skillLevelCost } from '@/lib/campaign/progression/skillLevelCosts';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { type SeatTrade, tradeList } from './crewTrade';
 import {
@@ -72,9 +71,7 @@ const recordSkills = (person: Trained): readonly string[] =>
 
 /** The trade the pilot record is trained as. People of old saves were all 'Mech pilots. */
 export const recordTrade = (person: Trained): Role =>
-  recordSkills(person).length > 0
-    ? person.primaryRole
-    : CampaignPersonnelRole.PILOT;
+  recordSkills(person).length > 0 ? person.primaryRole : Role.PILOT;
 
 /** What a new trade adds to the roster entry: its new skills at level 0. */
 export function learnedSkills(

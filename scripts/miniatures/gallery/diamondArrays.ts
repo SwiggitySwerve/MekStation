@@ -2,7 +2,6 @@
  * Four parallel machine guns in a diamond, each with four small tubes.
  * The backing castings overlap inside the chest. Removing the largest
  * protrusion alone leaves half-receivers and detached tubes on the print.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

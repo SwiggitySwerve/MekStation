@@ -1,13 +1,6 @@
 /**
- * Vehicle / VTOL family — template bindings.
- *
- * Pure function mapping an `IVehicleRecordSheetData` to the
- * `{ texts, pips }` structure consumed by `TemplateRecordSheetRenderer`.
- * Text targets are keyed against the Phase-0 `VEHICLE_TEMPLATE_IDS`
- * catalog; pip groups carry a typed `PipCounts` contract computed
- * directly from the unit's armor statistics.
- *
- * No I/O, no DOM, no asset access — a deterministic pure function.
+ * Maps vehicle and VTOL sheet data to text and armor-pip bindings. The element
+ * IDs are owned by `../templateElementIds`.
  */
 
 import type {
@@ -29,34 +22,27 @@ import {
 import { VEHICLE_TEMPLATE_IDS } from '../templateElementIds';
 import { vehicleJumpMP } from './movement';
 
+type VehicleLocationCode =
+  | 'FR'
+  | 'LS'
+  | 'RS'
+  | 'RR'
+  | 'TU'
+  | 'FT'
+  | 'RO'
+  | 'FRLS'
+  | 'FRRS'
+  | 'RRLS'
+  | 'RRRS'
+  | 'RT';
+
 /**
- * Per-location armor pip counts for a vehicle / VTOL.
- *
- * Keys are the canonical template location codes (FR / LS / RS / RR /
- * TU / FT / RO). A value is present only when the unit actually has
- * that location, including installed locations with zero armor.
+ * Armor pip counts by template location code. A location is present only when
+ * the unit has it, including installed locations with zero armor.
  */
-export interface VehiclePipCounts {
-  /** Front armor points. */
-  readonly FR?: number;
-  /** Left-side armor points. */
-  readonly LS?: number;
-  /** Right-side armor points. */
-  readonly RS?: number;
-  /** Rear armor points. */
-  readonly RR?: number;
-  /** Turret armor points (turret-equipped vehicles). */
-  readonly TU?: number;
-  /** Front-turret armor points (dual-turret vehicles). */
-  readonly FT?: number;
-  /** Rotor armor points (VTOLs). */
-  readonly RO?: number;
-  readonly FRLS?: number;
-  readonly FRRS?: number;
-  readonly RRLS?: number;
-  readonly RRRS?: number;
-  readonly RT?: number;
-}
+export type VehiclePipCounts = Readonly<
+  Partial<Record<VehicleLocationCode, number>>
+>;
 
 /** The result of binding a vehicle to its canonical template. */
 export interface VehicleBindings {

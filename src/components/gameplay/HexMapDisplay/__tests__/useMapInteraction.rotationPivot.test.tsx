@@ -27,6 +27,7 @@ import {
   fitBoardCamera,
   type CameraPoint,
 } from '../useMapInteraction.camera';
+import { sizedSvg } from './mapViewport.test-helpers';
 
 const RADIUS = 8;
 const hill = { q: 2, r: -1 };
@@ -37,22 +38,6 @@ const surface = {
 };
 const viewBox = buildMapViewBox(RADIUS);
 const VIEWPORT = { width: 720, height: 360 };
-
-function fakeViewport(): SVGSVGElement {
-  return {
-    getBoundingClientRect: () => ({
-      x: 0,
-      y: 0,
-      left: 0,
-      top: 0,
-      width: VIEWPORT.width,
-      height: VIEWPORT.height,
-      right: VIEWPORT.width,
-      bottom: VIEWPORT.height,
-      toJSON: () => ({}),
-    }),
-  } as unknown as SVGSVGElement;
-}
 
 function mount(
   mode: MapProjectionMode,
@@ -67,7 +52,7 @@ function mount(
   (
     hook.result.current
       .viewportSizerRef as React.MutableRefObject<SVGSVGElement>
-  ).current = fakeViewport();
+  ).current = sizedSvg(VIEWPORT.width, VIEWPORT.height);
   // A fresh array re-runs the fit now that a viewport is measured.
   hook.rerender({ fit: [...fitHexes] });
   return hook;

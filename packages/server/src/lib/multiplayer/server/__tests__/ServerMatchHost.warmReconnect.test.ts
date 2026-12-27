@@ -65,6 +65,7 @@ import {
   createWarmReconnectWire,
   type ISentIntent,
   type IWarmReconnectWire,
+  isSentIntent,
 } from './warmReconnectWire.test-helpers';
 
 const MATCH_ID = WARM_RECONNECT_MATCH_ID;
@@ -241,12 +242,7 @@ async function reconnectAgain(
 ): Promise<IReconnectFacts> {
   wire.drop();
   await wire.resume();
-  const resends = wire
-    .latest()
-    .writes.filter(
-      (frame): frame is ISentIntent =>
-        frame.kind === 'Intent' && !!frame.intentId,
-    );
+  const resends = wire.latest().writes.filter(isSentIntent);
   await deliverResends(host, wire, resends, original);
   return {
     resends: resends.length,

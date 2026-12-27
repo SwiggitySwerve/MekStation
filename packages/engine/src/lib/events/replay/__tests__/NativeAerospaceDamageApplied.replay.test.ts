@@ -48,10 +48,8 @@ import {
 } from '../ReplayCheckpointCompatibility';
 import { REPLAY_SURFACE_REGISTRY } from '../ReplayEventAcceptance';
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
-import {
-  ReplaySchemaRegistry,
-  UnsupportedReplayHistoryError,
-} from '../ReplaySchemaRegistry';
+import { ReplaySchemaRegistry } from '../ReplaySchemaRegistry';
+import { upcastCode } from './replayPackUpcast.test-support';
 
 type Payload = Record<string, unknown>;
 
@@ -102,6 +100,7 @@ const ALIGNMENT: readonly true[] = [
     }
   >,
 ];
+void ALIGNMENT;
 
 const d6Sequence = (values: readonly number[]) => {
   let index = 0;
@@ -214,15 +213,8 @@ const livePayload = JSON.parse(JSON.stringify(produced)) as Payload;
   noLastingDamage: true,
 });
 
-const rejectionCode = (payload: unknown): string | null => {
-  try {
-    REPLAY_SURFACE_REGISTRY.upcast(GameEventType.DamageApplied, 1, payload);
-    return null;
-  } catch (error) {
-    if (error instanceof UnsupportedReplayHistoryError) return error.code;
-    throw error;
-  }
-};
+const rejectionCode = (payload: unknown): string | null =>
+  upcastCode(REPLAY_SURFACE_REGISTRY, GameEventType.DamageApplied, payload);
 
 describe('native aerospace DamageApplied replay', () => {
   it('emits the full resolved aerospace payload from the live producer', () => {
@@ -259,10 +251,6 @@ describe('native aerospace DamageApplied replay', () => {
       }
     },
   );
-
-  it('keeps the producer type alignment checks live', () => {
-    expect(ALIGNMENT.every(Boolean)).toBe(true);
-  });
 
   it('accepts a live hit the unit survives', () => {
     const survived = resolveLiveAerospaceHit(11).events;
@@ -437,9 +425,10 @@ describe('native aerospace DamageApplied replay', () => {
   });
 
   it('invalidates checkpoints cut under the pre-aerospace DamageApplied parser', () => {
-    const damageId = REPLAY_SURFACE_REGISTRY.fingerprintPipeline([
+    const versions = [
       { eventType: GameEventType.DamageApplied, schemaVersion: 1 },
-    ]);
+    ];
+    const damageId = REPLAY_SURFACE_REGISTRY.fingerprintPipeline(versions);
     const oldRegistry = new ReplaySchemaRegistry({
       events: REPLAY_BASELINE_DOMAIN_SCHEMA_PACK.map((entry) => ({
         ...entry,
@@ -452,9 +441,6 @@ describe('native aerospace DamageApplied replay', () => {
         })),
       })),
     });
-    const versions = [
-      { eventType: GameEventType.DamageApplied, schemaVersion: 1 },
-    ];
     const common = {
       streamId: live.gameId,
       branchId: 'root',

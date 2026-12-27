@@ -7,7 +7,7 @@
  * and the grid-tag adapter the AI pathfinder consults.
  */
 
-import type { IHex, IHexTerrain, ITerrainFeature } from '@/types/gameplay';
+import type { IHexTerrain, ITerrainFeature } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay';
 import {
@@ -17,21 +17,14 @@ import {
   getTerrainMovementCost,
 } from '@/utils/gameplay/terrainMovementCost';
 
+import { originHex as hex } from './testHex.test-helpers';
+
 function terrain(features: ITerrainFeature[]): IHexTerrain {
   return { coordinate: { q: 0, r: 0 }, elevation: 0, features };
 }
 
 function feature(type: TerrainType, level = 1): ITerrainFeature {
   return { type, level };
-}
-
-function hex(tag: string): IHex {
-  return {
-    coord: { q: 0, r: 0 },
-    occupantId: null,
-    terrain: tag,
-    elevation: 0,
-  };
 }
 
 describe('getTerrainMovementCost', () => {
@@ -53,7 +46,6 @@ describe('getTerrainMovementCost', () => {
     const cost = getTerrainMovementCost(
       terrain([feature(TerrainType.HeavyWoods)]),
     );
-    expect(cost).toBeGreaterThan(1);
     // Heavy woods adds walk modifier 2 on top of the base 1.
     expect(cost).toBe(3);
   });
@@ -62,7 +54,6 @@ describe('getTerrainMovementCost', () => {
     const cost = getTerrainMovementCost(
       terrain([feature(TerrainType.LightWoods)]),
     );
-    expect(cost).toBeGreaterThan(1);
     expect(cost).toBe(2);
   });
 
@@ -153,45 +144,22 @@ describe('getTerrainFeatureMovementCostModifier (audit 2026-06-09 C-3)', () => {
   });
 
   it('applies level-dependent snow, ultra rough, and ultra rubble costs', () => {
-    expect(
-      getTerrainFeatureMovementCostModifier(feature(TerrainType.Snow), 'walk'),
-    ).toBe(0);
-    expect(
-      getTerrainFeatureMovementCostModifier(
-        feature(TerrainType.Snow),
-        'wheeled',
-      ),
-    ).toBe(1);
-    expect(
-      getTerrainFeatureMovementCostModifier(
-        feature(TerrainType.Snow, 2),
-        'walk',
-      ),
-    ).toBe(1);
-    expect(
-      getTerrainFeatureMovementCostModifier(
-        feature(TerrainType.Snow, 2),
-        'hover',
-      ),
-    ).toBe(0);
-    expect(
-      getTerrainFeatureMovementCostModifier(
-        feature(TerrainType.Rough, 2),
-        'walk',
-      ),
-    ).toBe(2);
-    expect(
-      getTerrainFeatureMovementCostModifier(
-        feature(TerrainType.Rubble, 6),
-        'walk',
-      ),
-    ).toBe(2);
-    // Airborne motives never pay ground terrain even at ultra levels.
-    expect(
-      getTerrainFeatureMovementCostModifier(
-        feature(TerrainType.Rough, 2),
-        'vtol',
-      ),
-    ).toBe(0);
+    for (const [type, level, motive, penalty] of [
+      [TerrainType.Snow, 1, 'walk', 0],
+      [TerrainType.Snow, 1, 'wheeled', 1],
+      [TerrainType.Snow, 2, 'walk', 1],
+      [TerrainType.Snow, 2, 'hover', 0],
+      [TerrainType.Rough, 2, 'walk', 2],
+      [TerrainType.Rubble, 6, 'walk', 2],
+      // Airborne motives never pay ground terrain even at ultra levels.
+      [TerrainType.Rough, 2, 'vtol', 0],
+    ] as const) {
+      expect([
+        type,
+        level,
+        motive,
+        getTerrainFeatureMovementCostModifier(feature(type, level), motive),
+      ]).toEqual([type, level, motive, penalty]);
+    }
   });
 });

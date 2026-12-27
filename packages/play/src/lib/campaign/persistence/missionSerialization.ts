@@ -39,15 +39,13 @@ function rehydratePaymentTerms(
   terms: IContract['paymentTerms'],
 ): IPaymentTerms {
   return createPaymentTerms({
-    basePayment: rehydrateMoney(terms.basePayment as SerializedMoneyLike),
-    successPayment: rehydrateMoney(terms.successPayment as SerializedMoneyLike),
-    partialPayment: rehydrateMoney(terms.partialPayment as SerializedMoneyLike),
-    failurePayment: rehydrateMoney(terms.failurePayment as SerializedMoneyLike),
+    basePayment: rehydrateMoney(terms.basePayment),
+    successPayment: rehydrateMoney(terms.successPayment),
+    partialPayment: rehydrateMoney(terms.partialPayment),
+    failurePayment: rehydrateMoney(terms.failurePayment),
     salvagePercent: terms.salvagePercent,
-    transportPayment: rehydrateMoney(
-      terms.transportPayment as SerializedMoneyLike,
-    ),
-    supportPayment: rehydrateMoney(terms.supportPayment as SerializedMoneyLike),
+    transportPayment: rehydrateMoney(terms.transportPayment),
+    supportPayment: rehydrateMoney(terms.supportPayment),
   });
 }
 
@@ -71,16 +69,15 @@ export function rehydrateCampaignMission(stored: IMission): IMission {
   const status = loadedStatus(stored);
   const mission = status === stored.status ? stored : { ...stored, status };
   if (!isContract(mission)) return mission;
-  const contract: IContract = mission;
   if (
-    getContractLifecyclePolicy(contract.lifecycleRulesVersion).kind === 'staged'
+    getContractLifecyclePolicy(mission.lifecycleRulesVersion).kind === 'staged'
   ) {
-    validateContractLifecycleState(contract.lifecycle);
+    validateContractLifecycleState(mission.lifecycle);
   }
 
   const rehydrated: IContract = {
-    ...contract,
-    paymentTerms: rehydratePaymentTerms(contract.paymentTerms),
+    ...mission,
+    paymentTerms: rehydratePaymentTerms(mission.paymentTerms),
   };
   return rehydrated;
 }

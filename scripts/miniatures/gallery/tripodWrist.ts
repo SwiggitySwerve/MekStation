@@ -1,7 +1,6 @@
 /**
  * A coarse wrist ring can contract to a triangle across the muzzle.
  * Reopen only that recess using the detailed print's lip vertices.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

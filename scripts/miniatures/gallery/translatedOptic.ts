@@ -2,7 +2,6 @@
  * A converted cockpit mask can paint a real barrel and lens. An independent
  * unpainted barrel must repeat that exact shape on the same artist print.
  * The observation alone warrants only a preview on the intact opening.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {

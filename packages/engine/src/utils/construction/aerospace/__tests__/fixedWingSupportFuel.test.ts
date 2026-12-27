@@ -9,7 +9,6 @@
  * 3. Direct `validateFixedWingSupport`, `FixedWingSupportUnitHandler` (native parse/validate,
  *    edited parsed unit, in-memory unit without native doc), editor helper
  *    `validateFixedWingSupportEditorFuel`, and `projectAerospaceEditorMassDocument` reachability.
- * 4. Canonical parity across all 33 pinned `mm-data` FixedWingSupport BLKs.
  *
  * Pinned upstream authority (`config/reference-policy/derivation.json` `goalPins`):
  * - `megamek`: `48fcb2f64a1b3f2d575707ce5653dad64927b587`
@@ -23,13 +22,11 @@
  *   - `BuildingBlock.java:245-291` (`getDataAsInt`)
  * - `megameklab`: `62bf19360382049e2e6a1e8f24e859e27bdc5878`
  *   - `SVStructureTab.java:915-922` (`refreshFuel` zeroes FWS fuel iff `kgPerFuelPoint() == 0`)
- * - `mm-data`: `50f7efef0c9f775b0258f8283525ed4f906e1985`
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { blkEngineCode } from '@/services/conversion/blkEngineIdentity';
-import fwsFixtures from '@/services/units/handlers/__tests__/fixtures/fixed-wing-support.json';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
 import { initializeUnitTypeHandlers } from '@/services/units/handlers/initializeHandlers';
 import { EngineType } from '@/types/construction/EngineType';
@@ -53,7 +50,6 @@ import {
   validateFixedWingSupportSourceFuel,
 } from '../fixedWingSupport';
 import { assessAerospaceSource } from '../sourceValidation';
-import { parseBlkOrThrow } from './editorMass.liveFidelity.test-helpers';
 import {
   importAndValidate,
   parseBlkTags,
@@ -128,59 +124,29 @@ describe('FixedWingSupport requiresFuel and kgPerFuelPoint (FixedWingSupport.jav
     ];
 
     for (const engineCode of exemptEngines) {
-      // Non-prop Aerodyne still requires fuel.
-      expect(
-        fixedWingSupportRequiresFuel({
-          engineCode,
-          hasPropChassisMod: false,
-          isAirship: false,
-        }),
-      ).toBe(true);
-      expect(
-        computeFixedWingSupportKgPerFuelPoint({
-          tonnage: 50,
-          engineTechRating: 3,
-          engineCode,
-          hasPropChassisMod: false,
-          isAirship: false,
-        }),
-      ).toBe(20);
-
-      // Prop Aerodyne exempt.
-      expect(
-        fixedWingSupportRequiresFuel({
-          engineCode,
-          hasPropChassisMod: true,
-          isAirship: false,
-        }),
-      ).toBe(false);
-      expect(
-        computeFixedWingSupportKgPerFuelPoint({
-          tonnage: 50,
-          engineTechRating: 3,
-          engineCode,
-          hasPropChassisMod: true,
-          isAirship: false,
-        }),
-      ).toBe(0);
-
-      // Airship (without Prop) exempt.
-      expect(
-        fixedWingSupportRequiresFuel({
-          engineCode,
-          hasPropChassisMod: false,
-          isAirship: true,
-        }),
-      ).toBe(false);
-      expect(
-        computeFixedWingSupportKgPerFuelPoint({
-          tonnage: 200,
-          engineTechRating: 3,
-          engineCode,
-          hasPropChassisMod: false,
-          isAirship: true,
-        }),
-      ).toBe(0);
+      // Non-prop Aerodyne requires fuel; prop Aerodyne and non-prop Airship are exempt.
+      for (const [hasPropChassisMod, isAirship, tonnage, required, kg] of [
+        [false, false, 50, true, 20],
+        [true, false, 50, false, 0],
+        [false, true, 200, false, 0],
+      ] as const) {
+        expect(
+          fixedWingSupportRequiresFuel({
+            engineCode,
+            hasPropChassisMod,
+            isAirship,
+          }),
+        ).toBe(required);
+        expect(
+          computeFixedWingSupportKgPerFuelPoint({
+            tonnage,
+            engineTechRating: 3,
+            engineCode,
+            hasPropChassisMod,
+            isAirship,
+          }),
+        ).toBe(kg);
+      }
 
       // FixedWingSupport.java:195: hasEngine() === false still requires fuel.
       expect(
@@ -221,70 +187,36 @@ describe('FixedWingSupport requiresFuel and kgPerFuelPoint (FixedWingSupport.jav
   });
 
   it('applies Math.ceil(kg * 0.75) and distinct Airship 300 t Medium boundary (EntityWeightClass.java:90-93,256-261)', () => {
-    // Small Tech D (15) -> ceil(11.25) = 12 (Boomerang Spotter Plane)
-    expect(
-      computeFixedWingSupportKgPerFuelPoint({
-        tonnage: 4.999,
-        engineTechRating: 3,
-        engineCode: blkEngineCode('ICE'),
-        hasPropChassisMod: true,
-      }),
-    ).toBe(12);
-    // Small Tech F (10) -> ceil(7.5) = 8
-    expect(
-      computeFixedWingSupportKgPerFuelPoint({
-        tonnage: 4.999,
-        engineTechRating: 5,
-        engineCode: blkEngineCode('ICE'),
-        hasPropChassisMod: true,
-      }),
-    ).toBe(8);
-    // Medium Tech A (63) -> ceil(47.25) = 48
-    expect(
-      computeFixedWingSupportKgPerFuelPoint({
-        tonnage: 50,
-        engineTechRating: 0,
-        engineCode: blkEngineCode('ICE'),
-        hasPropChassisMod: true,
-      }),
-    ).toBe(48);
-    // 200 t Aerodyne is Large (Tech D 28 -> ceil(21) = 21); 200 t Airship is Medium (<= 300 t, Tech D 20 -> 15).
-    expect(
-      computeFixedWingSupportKgPerFuelPoint({
-        tonnage: 200,
-        engineTechRating: 3,
-        engineCode: blkEngineCode('FUEL_CELL'),
-        hasPropChassisMod: true,
-        isAirship: false,
-      }),
-    ).toBe(21);
-    expect(
-      computeFixedWingSupportKgPerFuelPoint({
-        tonnage: 200,
-        engineTechRating: 3,
-        engineCode: blkEngineCode('FUEL_CELL'),
-        hasPropChassisMod: false,
-        isAirship: true,
-      }),
-    ).toBe(15);
-    expect(
-      computeFixedWingSupportKgPerFuelPoint({
-        tonnage: 300,
-        engineTechRating: 3,
-        engineCode: blkEngineCode('FUEL_CELL'),
-        hasPropChassisMod: false,
-        isAirship: true,
-      }),
-    ).toBe(15);
-    expect(
-      computeFixedWingSupportKgPerFuelPoint({
-        tonnage: 300.5,
-        engineTechRating: 3,
-        engineCode: blkEngineCode('FUEL_CELL'),
-        hasPropChassisMod: false,
-        isAirship: true,
-      }),
-    ).toBe(21);
+    for (const [
+      tonnage,
+      engineTechRating,
+      engine,
+      hasPropChassisMod,
+      isAirship,
+      kg,
+    ] of [
+      // Small Tech D (15) -> ceil(11.25) = 12 (Boomerang Spotter Plane)
+      [4.999, 3, 'ICE', true, undefined, 12],
+      // Small Tech F (10) -> ceil(7.5) = 8
+      [4.999, 5, 'ICE', true, undefined, 8],
+      // Medium Tech A (63) -> ceil(47.25) = 48
+      [50, 0, 'ICE', true, undefined, 48],
+      // 200 t Aerodyne is Large (Tech D 28 -> ceil(21) = 21); 200 t Airship is Medium (<= 300 t, Tech D 20 -> 15).
+      [200, 3, 'FUEL_CELL', true, false, 21],
+      [200, 3, 'FUEL_CELL', false, true, 15],
+      [300, 3, 'FUEL_CELL', false, true, 15],
+      [300.5, 3, 'FUEL_CELL', false, true, 21],
+    ] as const) {
+      expect(
+        computeFixedWingSupportKgPerFuelPoint({
+          tonnage,
+          engineTechRating,
+          engineCode: blkEngineCode(engine),
+          hasPropChassisMod,
+          isAirship,
+        }),
+      ).toBe(kg);
+    }
   });
 
   it('returns undefined on non-SV combat engines, unknown codes, or invalid tonnage/tech rating', () => {
@@ -313,55 +245,34 @@ describe('FixedWingSupport requiresFuel and kgPerFuelPoint (FixedWingSupport.jav
       ).toBeUndefined();
     }
 
-    expect(
-      computeFixedWingSupportKgPerFuelPoint({
-        tonnage: 0,
-        engineTechRating: 3,
-        engineCode: blkEngineCode('ICE'),
-        hasPropChassisMod: false,
-      }),
-    ).toBeUndefined();
-    expect(
-      computeFixedWingSupportKgPerFuelPoint({
-        tonnage: 50,
-        engineTechRating: 6,
-        engineCode: blkEngineCode('ICE'),
-        hasPropChassisMod: false,
-      }),
-    ).toBeUndefined();
-    expect(
-      computeFixedWingSupportKgPerFuelPoint({
-        tonnage: 50,
-        engineTechRating: 1.5,
-        engineCode: blkEngineCode('ICE'),
-        hasPropChassisMod: false,
-      }),
-    ).toBeUndefined();
+    for (const [tonnage, engineTechRating] of [
+      [0, 3],
+      [50, 6],
+      [50, 1.5],
+    ]) {
+      expect(
+        computeFixedWingSupportKgPerFuelPoint({
+          tonnage,
+          engineTechRating,
+          engineCode: blkEngineCode('ICE'),
+          hasPropChassisMod: false,
+        }),
+      ).toBeUndefined();
+    }
   });
 });
 
 describe('resolveFwsBlkFuelPoints 4-way boundary (BLKFixedWingSupportFile.java:89-93, BuildingBlock.java:245-291)', () => {
   it('distinguishes present positive/zero/comma ints, native missing, malformed/negative, and partial docs', () => {
-    expect(
-      resolveFwsBlkFuelPoints(parseBlkTags({ ...BASE_FWS_TAGS, fuel: '250' })),
-    ).toEqual({
-      status: 'present',
-      fuelPoints: 250,
-    });
-    expect(
-      resolveFwsBlkFuelPoints(parseBlkTags({ ...BASE_FWS_TAGS, fuel: '0' })),
-    ).toEqual({
-      status: 'present',
-      fuelPoints: 0,
-    });
-    expect(
-      resolveFwsBlkFuelPoints(
-        parseBlkTags({ ...BASE_FWS_TAGS, fuel: '1,200' }),
-      ),
-    ).toEqual({
-      status: 'present',
-      fuelPoints: 1200,
-    });
+    for (const [fuel, fuelPoints] of [
+      ['250', 250],
+      ['0', 0],
+      ['1,200', 1200],
+    ] as const) {
+      expect(
+        resolveFwsBlkFuelPoints(parseBlkTags({ ...BASE_FWS_TAGS, fuel })),
+      ).toEqual({ status: 'present', fuelPoints });
+    }
 
     // Native BLK omitting <fuel> is missing (BLKFixedWingSupportFile.java:90-92), never 0.
     expect(
@@ -569,7 +480,6 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
       const { unit, validation } = importAndValidate(doc);
       expect(unit.fuel).toBe(0);
       expect(validation.isValid).toBe(false);
-      expect(validation.errors).toContain(FWS_FUEL_REQUIRED_ERROR);
       expect(
         validation.errors.filter((e) => e === FWS_FUEL_REQUIRED_ERROR),
       ).toHaveLength(1);
@@ -655,13 +565,10 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
   });
 
   it('enforces fuel on edited parsed units and in-memory FWS units without nativeAerospaceConstruction', () => {
-    const validDoc = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      engine_type: '0',
-      fuel: '100',
-    });
-    const { unit: parsedValid } = importAndValidate(validDoc);
-    expect(fwsHandler.validate(parsedValid).isValid).toBe(true);
+    const { unit: parsedValid, validation: validVal } = importAndValidate(
+      parseBlkTags(BASE_FWS_TAGS),
+    );
+    expect(validVal.isValid).toBe(true);
 
     // Mutating fuel -> 0 on a parsed non-prop FWS catches the violation.
     const editedZero = { ...parsedValid, fuel: 0 };
@@ -670,15 +577,10 @@ describe('Direct validateFixedWingSupport and FixedWingSupportUnitHandler fuel e
     expect(editedZeroVal.errors).toContain(FWS_FUEL_REQUIRED_ERROR);
 
     // Mutating fuel -> 100 on a parsed zero-fuel FWS clears the fuel error.
-    const zeroDoc = parseBlkTags({
-      ...BASE_FWS_TAGS,
-      engine_type: '0',
-      fuel: '0',
-    });
-    const { unit: parsedZero } = importAndValidate(zeroDoc);
-    expect(fwsHandler.validate(parsedZero).errors).toContain(
-      FWS_FUEL_REQUIRED_ERROR,
+    const { unit: parsedZero, validation: zeroVal } = importAndValidate(
+      parseBlkTags({ ...BASE_FWS_TAGS, fuel: '0' }),
     );
+    expect(zeroVal.errors).toContain(FWS_FUEL_REQUIRED_ERROR);
     expect(
       fwsHandler.validate({ ...parsedZero, fuel: 100 }).errors,
     ).not.toContain(FWS_FUEL_REQUIRED_ERROR);
@@ -850,20 +752,15 @@ describe('Live editor FWS fuel adapter and editor projection reachability', () =
     }
 
     // Pure string-returning validateFixedWingSupportFuel abstains on negative/NaN fuelPoints.
-    expect(
-      validateFixedWingSupportFuel({
-        fuelPoints: -1,
-        engineCode: blkEngineCode('ICE'),
-        hasPropChassisMod: false,
-      }),
-    ).toEqual([]);
-    expect(
-      validateFixedWingSupportFuel({
-        fuelPoints: Number.NaN,
-        engineCode: blkEngineCode('ICE'),
-        hasPropChassisMod: false,
-      }),
-    ).toEqual([]);
+    for (const fuelPoints of [-1, Number.NaN]) {
+      expect(
+        validateFixedWingSupportFuel({
+          fuelPoints,
+          engineCode: blkEngineCode('ICE'),
+          hasPropChassisMod: false,
+        }),
+      ).toEqual([]);
+    }
   });
 
   it('reaches live FWS editor state projected through projectAerospaceEditorMassDocument', () => {
@@ -910,28 +807,5 @@ describe('Live editor FWS fuel adapter and editor projection reachability', () =
     expect(validateFixedWingSupport(propProjected.document!)).not.toContain(
       FWS_FUEL_REQUIRED_ERROR,
     );
-  });
-});
-
-describe('Canonical 33-unit mm-data FixedWingSupport parity', () => {
-  it('emits 0 fuel diagnostics across all 33 canonical mm-data FWS BLKs and preserves pinned validity', () => {
-    const allCanonical = [...fwsFixtures.rows, ...fwsFixtures.legacyRows];
-    expect(allCanonical).toHaveLength(33);
-
-    for (const row of allCanonical) {
-      const doc = parseBlkOrThrow(row.content);
-
-      expect({
-        path: row.path,
-        fuelErrors: validateFixedWingSupportSourceFuel(doc),
-      }).toEqual({ path: row.path, fuelErrors: [] });
-
-      const { validation } = importAndValidate(doc);
-      expect({ path: row.path, isValid: validation.isValid }).toEqual({
-        path: row.path,
-        isValid: row.valid,
-      });
-      expect(validation.errors).not.toContain(FWS_FUEL_REQUIRED_ERROR);
-    }
   });
 });

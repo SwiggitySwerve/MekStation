@@ -50,15 +50,12 @@ const makePilot = (overrides: Partial<IPilot> = {}): IPilot =>
     ...overrides,
   }) as IPilot;
 
-const makeUnit = (
-  overrides: Partial<ISkirmishUnitSelection> = {},
-): ISkirmishUnitSelection => ({
+const makeUnit = (): ISkirmishUnitSelection => ({
   unitId: 'wsp-1a',
   designation: 'Wasp WSP-1A',
   tonnage: 20,
   bv: 640,
   pilot: null,
-  ...overrides,
 });
 
 // ---------------------------------------------------------------------------
@@ -132,7 +129,6 @@ describe('preview of the map alone', () => {
         mission={{ kind: 'convoy', attacker }}
       />
     );
-    draw.mockClear();
     const { rerender } = render(preview('opponent'));
     rerender(preview('opponent'));
     expect(draw).toHaveBeenCalledTimes(1);
@@ -200,13 +196,7 @@ describe('preview start hexes', () => {
 describe('task 10.3 — pilot-move affordance is visible', () => {
   it('flags a pilot already assigned to another unit with the (move) suffix', () => {
     const pilot = makePilot({ id: 'pilot-elite', callsign: 'Elite' });
-    const units: ISkirmishUnitSelection[] = [
-      makeUnit({
-        unitId: 'wsp-1a',
-        designation: 'Wasp WSP-1A',
-        pilot: null,
-      }),
-    ];
+    const units: ISkirmishUnitSelection[] = [makeUnit()];
     const assigned = new Set<string>(['pilot-elite']);
     const onAssign = jest.fn();
     render(
@@ -226,13 +216,7 @@ describe('task 10.3 — pilot-move affordance is visible', () => {
 
   it('calls onAssignPilot when a pilot is selected so the caller can perform the move', () => {
     const pilot = makePilot({ id: 'pilot-new', callsign: 'New' });
-    const units: ISkirmishUnitSelection[] = [
-      makeUnit({
-        unitId: 'wsp-1a',
-        designation: 'Wasp WSP-1A',
-        pilot: null,
-      }),
-    ];
+    const units: ISkirmishUnitSelection[] = [makeUnit()];
     const onAssign = jest.fn();
     render(
       <PilotPicker

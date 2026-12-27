@@ -3,6 +3,7 @@ import { renderEquipmentTable } from '../equipment';
 import {
   createEquipment,
   createMockSvgDocument,
+  equipmentTextContents,
 } from './equipment.test-helpers';
 
 describe('basic rendering', () => {
@@ -81,15 +82,7 @@ it('should render weapon with all fields', () => {
 
   renderEquipmentTable(doc, [weapon]);
 
-  const equipmentRows = doc.getElementById('equipment-rows');
-  const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-  const textContents: string[] = [];
-  if (textElements) {
-    for (let i = 0; i < textElements.length; i++) {
-      textContents.push(textElements[i].textContent || '');
-    }
-  }
+  const textContents = equipmentTextContents(doc);
 
   expect(textContents).toContain('2'); // quantity
   expect(textContents).toContain('Large Laser'); // name
@@ -110,15 +103,7 @@ it('should display "-" for zero minimum range', () => {
 
   renderEquipmentTable(doc, [weapon]);
 
-  const equipmentRows = doc.getElementById('equipment-rows');
-  const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-  const textContents: string[] = [];
-  if (textElements) {
-    for (let i = 0; i < textElements.length; i++) {
-      textContents.push(textElements[i].textContent || '');
-    }
-  }
+  const textContents = equipmentTextContents(doc);
 
   expect(textContents.filter((t) => t === '-').length).toBeGreaterThanOrEqual(
     1,
@@ -135,15 +120,7 @@ it('should include damage code when present', () => {
 
   renderEquipmentTable(doc, [weapon]);
 
-  const equipmentRows = doc.getElementById('equipment-rows');
-  const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-  const textContents: string[] = [];
-  if (textElements) {
-    for (let i = 0; i < textElements.length; i++) {
-      textContents.push(textElements[i].textContent || '');
-    }
-  }
+  const textContents = equipmentTextContents(doc);
 
   expect(textContents).toContain('5 [DE]');
 });
@@ -158,15 +135,7 @@ it('should display damage without code when damageCode is not present', () => {
 
   renderEquipmentTable(doc, [weapon]);
 
-  const equipmentRows = doc.getElementById('equipment-rows');
-  const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-  const textContents: string[] = [];
-  if (textElements) {
-    for (let i = 0; i < textElements.length; i++) {
-      textContents.push(textElements[i].textContent || '');
-    }
-  }
+  const textContents = equipmentTextContents(doc);
 
   expect(textContents).toContain('10');
 });

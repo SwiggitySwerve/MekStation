@@ -46,10 +46,6 @@ import {
 import { FoggedContactPanel } from '../../FoggedContactPanel';
 import { TacticalUnitInspector } from '../TacticalUnitInspector';
 
-// =============================================================================
-// Minimal fixture helpers
-// =============================================================================
-
 function makeUnit(
   id: string,
   side: GameSide,
@@ -153,10 +149,6 @@ function makeSession(
   } as unknown as IGameSession;
 }
 
-// =============================================================================
-// Shared test data
-// =============================================================================
-
 const FRIENDLY_ID = 'friendly-1';
 const OPPONENT_ID = 'opponent-1';
 const VIEWER_PLAYER_ID: PlayerId = 'player-a';
@@ -190,21 +182,12 @@ const session = makeSession(
 const mediumLaser = makeWeapon('ml-1', 'Medium Laser');
 const lrm20 = makeWeapon('lrm-1', 'LRM-20', { ammoRemaining: 1 });
 
-// =============================================================================
-// Tests
-// =============================================================================
-
 describe('TacticalUnitInspector', () => {
-  // ---------------------------------------------------------------------------
-  // 1. Null / empty state
-  // ---------------------------------------------------------------------------
-
   it('renders the empty placeholder when inspectedUnitId is null', () => {
     render(
       <TacticalUnitInspector
         inspectedUnitId={null}
         session={session}
-        viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
         fogContact={null}
         opponentVisibilityScopes={{}}
@@ -217,16 +200,11 @@ describe('TacticalUnitInspector', () => {
     expect(screen.queryByTestId('inspector-redacted')).toBeNull();
   });
 
-  // ---------------------------------------------------------------------------
-  // 2. Friendly exact state
-  // ---------------------------------------------------------------------------
-
   it('renders full friendly view with correct data-testids and values', () => {
     render(
       <TacticalUnitInspector
         inspectedUnitId={FRIENDLY_ID}
         session={session}
-        viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
         fogContact={null}
         opponentVisibilityScopes={{}}
@@ -245,28 +223,13 @@ describe('TacticalUnitInspector', () => {
               RL: 32,
             },
           },
-          maxStructure: {
-            [FRIENDLY_ID]: {
-              HEAD: 3,
-              CT: 20,
-              LT: 14,
-              RT: 14,
-              LA: 10,
-              RA: 10,
-              LL: 14,
-              RL: 14,
-            },
-          },
-          heatSinks: { [FRIENDLY_ID]: 10 },
         }}
       />,
     );
 
-    // Root + sub-view
     expect(screen.getByTestId('tactical-unit-inspector')).toBeTruthy();
     expect(screen.getByTestId('inspector-friendly')).toBeTruthy();
 
-    // Unit identity
     expect(screen.getByTestId('inspector-unit-name').textContent).toBe(
       'Atlas AS7-D',
     );
@@ -274,7 +237,6 @@ describe('TacticalUnitInspector', () => {
       'atlas-as7-d',
     );
 
-    // Pilot
     expect(screen.getByTestId('inspector-pilot-name').textContent).toBe(
       'Mechwarrior Smith',
     );
@@ -285,7 +247,6 @@ describe('TacticalUnitInspector', () => {
       'P4',
     );
 
-    // Heat
     expect(screen.getByTestId('inspector-heat').textContent).toBe('12');
 
     // Armor / structure
@@ -300,16 +261,11 @@ describe('TacticalUnitInspector', () => {
     expect(screen.getByTestId(`inspector-weapon-lrm-1`)).toBeTruthy();
   });
 
-  // ---------------------------------------------------------------------------
-  // 3. Rough opponent — band visible, numbers absent
-  // ---------------------------------------------------------------------------
-
   it('renders target view at rough tier with damage band, no exact numbers', () => {
     render(
       <TacticalUnitInspector
         inspectedUnitId={OPPONENT_ID}
         session={session}
-        viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
         fogContact={null}
         opponentVisibilityScopes={{
@@ -337,7 +293,6 @@ describe('TacticalUnitInspector', () => {
       <TacticalUnitInspector
         inspectedUnitId={OPPONENT_ID}
         session={session}
-        viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
         fogContact={null}
         opponentVisibilityScopes={{
@@ -353,16 +308,11 @@ describe('TacticalUnitInspector', () => {
     expect(screen.getByTestId('inspector-structure')).toBeTruthy();
   });
 
-  // ---------------------------------------------------------------------------
-  // 4. Hidden / unknown opponent — DOM-level redaction
-  // ---------------------------------------------------------------------------
-
   it('renders redacted view at hidden tier — zero identifying info in DOM', () => {
     render(
       <TacticalUnitInspector
         inspectedUnitId={OPPONENT_ID}
         session={session}
-        viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
         fogContact={null}
         opponentVisibilityScopes={{
@@ -373,7 +323,6 @@ describe('TacticalUnitInspector', () => {
 
     const root = screen.getByTestId('tactical-unit-inspector');
 
-    // Correct sub-view is mounted.
     expect(screen.getByTestId('inspector-redacted')).toBeTruthy();
 
     // Friendly / target sub-views MUST NOT be present.
@@ -398,7 +347,6 @@ describe('TacticalUnitInspector', () => {
       <TacticalUnitInspector
         inspectedUnitId={OPPONENT_ID}
         session={session}
-        viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
         fogContact={null}
         opponentVisibilityScopes={{
@@ -416,24 +364,17 @@ describe('TacticalUnitInspector', () => {
     expect(domText).toContain('Unknown Contact');
   });
 
-  // ---------------------------------------------------------------------------
-  // 5. Default tier fallback: missing opponentVisibilityScopes entry → 'rough'
-  // ---------------------------------------------------------------------------
-
   it('falls back to rough tier when opponent is absent from scope map', () => {
     render(
       <TacticalUnitInspector
         inspectedUnitId={OPPONENT_ID}
         session={session}
-        viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
         fogContact={null}
-        // No entry for OPPONENT_PLAYER_ID — should default to 'rough'
         opponentVisibilityScopes={{}}
       />,
     );
 
-    // Target view (rough) renders damage band, not exact numbers.
     expect(screen.getByTestId('inspector-target')).toBeTruthy();
     expect(screen.getByTestId('inspector-damage-band')).toBeTruthy();
     expect(screen.queryByTestId('inspector-heat')).toBeNull();
@@ -455,7 +396,6 @@ describe('TacticalUnitInspector', () => {
       <TacticalUnitInspector
         inspectedUnitId={OPPONENT_ID}
         session={session}
-        viewerPlayerId={VIEWER_PLAYER_ID}
         viewerSide={GameSide.Player}
         opponentVisibilityScopes={{ [OPPONENT_PLAYER_ID]: tier }}
         fogContact={FOG_CONTACT}
@@ -548,7 +488,6 @@ describe('TacticalUnitInspector', () => {
         <TacticalUnitInspector
           inspectedUnitId={OPPONENT_ID}
           session={{ ...shocked, config: { ...shocked.config, fogOfWar } }}
-          viewerPlayerId={VIEWER_PLAYER_ID}
           viewerSide={GameSide.Player}
           fogContact={null}
           opponentVisibilityScopes={{ [OPPONENT_PLAYER_ID]: tier }}

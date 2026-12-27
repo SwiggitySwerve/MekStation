@@ -41,13 +41,10 @@ interface IAdaptedUnitProjection {
 export function toMovementCapability(
   adapted: IAdaptedMovementFacts,
 ): IMovementCapability {
-  const capability: IMovementCapability = {
+  return {
     walkMP: adapted.walkMP,
     runMP: adapted.runMP,
     jumpMP: adapted.jumpMP,
-  };
-  return {
-    ...capability,
     ...(adapted.landMP !== undefined ? { landMP: adapted.landMP } : {}),
     ...(adapted.landedMP !== undefined ? { landedMP: adapted.landedMP } : {}),
     ...(adapted.hardenedLegArmor ? { hardenedLegArmor: true } : {}),

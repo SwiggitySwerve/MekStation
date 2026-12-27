@@ -18,14 +18,7 @@ import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
 import { BattleArmorToken } from '../BattleArmorToken';
 import { EMPTY_EVENT_STATE } from '../tokenTypes';
-
-// -----------------------------------------------------------------------------
-// Fixtures
-// -----------------------------------------------------------------------------
-
-function renderInSvg(ui: React.ReactElement) {
-  return render(<svg>{ui}</svg>);
-}
+import { renderInSvg } from './renderInSvg.test-helpers';
 
 function makeBAToken(
   overrides: Partial<IBattleArmorToken> = {},
@@ -57,10 +50,6 @@ function countPipCircles(container: HTMLElement): number {
     c.hasAttribute('cx'),
   ).length;
 }
-
-// -----------------------------------------------------------------------------
-// Standalone pip cluster
-// -----------------------------------------------------------------------------
 
 describe('BattleArmorToken standalone cluster', () => {
   it('renders exactly N pips for trooperCount = 4', () => {
@@ -143,10 +132,6 @@ describe('BattleArmorToken mounted-badge variant', () => {
     expect(countPipCircles(container)).toBe(0);
   });
 });
-
-// -----------------------------------------------------------------------------
-// Destroyed overlay
-// -----------------------------------------------------------------------------
 
 describe('BattleArmorToken destroyed state', () => {
   it('renders destroyed overlay when isDestroyed is true (standalone)', () => {

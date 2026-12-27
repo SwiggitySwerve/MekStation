@@ -5,7 +5,6 @@ import type {
 
 import {
   type IProtoMechMountedEquipment,
-  type IProtoMechUnit,
   ProtoLocation,
 } from '@/types/unit/ProtoMechInterfaces';
 
@@ -107,23 +106,6 @@ const OFFENSIVE_EQUIPMENT_HINTS: readonly string[] = [
   'tag',
 ];
 
-function sumNumericRecord(rec: object | undefined): number {
-  if (!rec) return 0;
-  let sum = 0;
-  for (const v of Object.values(rec)) {
-    if (typeof v === 'number') sum += v;
-  }
-  return sum;
-}
-
-function armorTotal(unit: IProtoMechUnit): number {
-  return sumNumericRecord(unit.armorByLocation);
-}
-
-function structureTotal(unit: IProtoMechUnit): number {
-  return sumNumericRecord(unit.structureByLocation);
-}
-
 function classifyEquipment(
   mount: IProtoMechMountedEquipment,
 ): 'weapon' | 'defensive' | 'offensive' | 'ammo' | 'other' {
@@ -147,4 +129,4 @@ function classifyEquipment(
   return 'other';
 }
 
-export { armorTotal, structureTotal, classifyEquipment };
+export { classifyEquipment };

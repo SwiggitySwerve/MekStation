@@ -11,20 +11,13 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { normalizeUnitSaveEquipmentIds } from '@/unit-editor/unitSaveFingerprints';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 
-import {
-  buildEditableMechBVInput,
-  buildEditableMechProjectionInput,
-  projectEditableMech,
-} from '../editableMechProjection';
+import { bvInput as project } from './editableMechProjection.sourceMarkers.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual<
+    typeof import('@/__tests__/helpers/officialEquipmentDiskReader.test-helpers')
+  >('@/__tests__/helpers/officialEquipmentDiskReader.test-helpers')
+    .readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -49,14 +42,6 @@ const raw = (file: string): RawUnit =>
   );
 const load = (source: RawUnit) =>
   new UnitLoaderService().mapToUnitState(parseUnit(source), true);
-const project = (state: UnitState) =>
-  buildEditableMechBVInput(
-    projectEditableMech(
-      buildEditableMechProjectionInput(state),
-      Math.floor(state.engineRating / state.tonnage),
-      state.id,
-    ),
-  );
 const bv = (input: ReturnType<typeof project>) =>
   calculateUnitBV(input, input.id).bv;
 const range = (from: number, to: number) =>

@@ -31,7 +31,6 @@ import {
   Facing,
   MovementType,
   type IGameEvent,
-  type IGameUnit,
 } from '@/types/gameplay';
 import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
@@ -39,6 +38,7 @@ import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { gameUnit } from './sequencedHost.test-helpers';
 import { recordOnHost } from './viewerHead.test-helpers';
 
 function sealedDeclaration(
@@ -89,15 +89,13 @@ function replayedIds(socket: { sent: IRecordedSend[] }): string[] {
 
 /** A real multiplayer client over a scripted socket. */
 function scriptedClientSocket() {
-  const sockets: (IClientWebSocket & {
+  interface IScriptedSocket extends IClientWebSocket {
     inject(message: unknown): void;
     fireOpen(): void;
-  })[] = [];
+  }
+  const sockets: IScriptedSocket[] = [];
   const factory = (): IClientWebSocket => {
-    const socket: IClientWebSocket & {
-      inject(message: unknown): void;
-      fireOpen(): void;
-    } = {
+    const socket: IScriptedSocket = {
       readyState: 1,
       onopen: null,
       onmessage: null,
@@ -147,18 +145,6 @@ function makeSocket(): IMatchSocket & {
     sent,
     closes,
   } as IMatchSocket & { sent: IRecordedSend[]; closes: unknown[][] };
-}
-
-function makeUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  };
 }
 
 function publicPhaseEvent(sequence: number): IGameEvent {
@@ -218,9 +204,9 @@ async function makeHostWithSpectator(fogOfWar: boolean) {
     playerUnits: [],
     opponentUnits: [],
     gameUnits: [
-      makeUnit('player-scout', GameSide.Player),
+      gameUnit('player-scout', GameSide.Player),
       ...Array.from({ length: 4 }, (_, i) =>
-        makeUnit(`opp-${i}`, GameSide.Opponent),
+        gameUnit(`opp-${i}`, GameSide.Opponent),
       ),
     ],
   });
@@ -261,6 +247,30 @@ function loseConfig(store: InMemoryMatchStore): void {
     ...(await original(id)),
     config: undefined as never,
   }));
+}
+
+/** The opponent asks to reconnect over the peer channel; returns its replies. */
+async function reconnectAsOpponent(host: ServerMatchHost) {
+  const channel = {
+    broadcastReplayStream: jest.fn(),
+    broadcastRejection: jest.fn(),
+    broadcastReconnectReject: jest.fn(),
+  };
+  await host.handleReconnectRequest(
+    {
+      matchId: 'match-spectator',
+      lastLocalSeq: -1,
+      authorPeerId: 'pid_opp',
+    } as never,
+    channel as never,
+    {
+      getMatchMetadata: async () => ({
+        hostPeerId: 'pid_host',
+        guestPeerId: 'pid_opp',
+      }),
+    } as never,
+  );
+  return channel;
 }
 
 /**
@@ -375,14 +385,10 @@ describe('fog containment at the combat host', () => {
     const { host, store } = await makeHostWithSpectator(false);
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_host');
-    const original = store.getMatchMeta.bind(store);
-    let calls = 0;
-    jest.spyOn(store, 'getMatchMeta').mockImplementation(async (id) => {
-      calls += 1;
-      // The publication config read fails; membership reads still succeed.
-      if (calls === 1) throw new Error('private-config-secret');
-      return original(id);
-    });
+    // The publication config read fails; membership reads still succeed.
+    jest
+      .spyOn(store, 'getMatchMeta')
+      .mockRejectedValueOnce(new Error('private-config-secret'));
     await broadcast(host, publicPhaseEvent(55));
     expect(sock.sent.map((s) => s.parsed)).toEqual([
       expect.objectContaining({
@@ -396,11 +402,7 @@ describe('fog containment at the combat host', () => {
   });
   it('refuses a readable but unknown config with the fog policy (1008)', async () => {
     const { host, store } = await makeHostWithSpectator(false);
-    const original = store.getMatchMeta.bind(store);
-    jest.spyOn(store, 'getMatchMeta').mockImplementation(async (id) => ({
-      ...(await original(id)),
-      config: undefined as never,
-    }));
+    loseConfig(store);
     const admitted = makeSocket();
     expect(await host.admitSocket(admitted, 'pid_host')).toBeNull();
     expect(admitted.closes).toEqual([[1008, 'fog-projection-unavailable']]);
@@ -441,25 +443,7 @@ describe('fog containment at the combat host', () => {
     jest
       .spyOn(store, 'getMatchMeta')
       .mockRejectedValueOnce(new Error('private-config-secret'));
-    const channel = {
-      broadcastReplayStream: jest.fn(),
-      broadcastRejection: jest.fn(),
-      broadcastReconnectReject: jest.fn(),
-    };
-    await host.handleReconnectRequest(
-      {
-        matchId: 'match-spectator',
-        lastLocalSeq: -1,
-        authorPeerId: 'pid_opp',
-      } as never,
-      channel as never,
-      {
-        getMatchMetadata: async () => ({
-          hostPeerId: 'pid_host',
-          guestPeerId: 'pid_opp',
-        }),
-      } as never,
-    );
+    const channel = await reconnectAsOpponent(host);
     expect(channel.broadcastReplayStream).not.toHaveBeenCalled();
     expect(channel.broadcastReconnectReject.mock.calls).toEqual([
       [{ matchId: 'match-spectator', reason: 'Match in progress' }],
@@ -555,16 +539,10 @@ describe('fog containment at the combat host', () => {
     );
     await store.appendEvent(matchId, declaration);
     recordOnHost(host, declaration);
-    const original = store.getMatchMeta.bind(store);
-    let calls = 0;
+    // The publication config read fails; membership reads succeed.
     const read = jest
       .spyOn(store, 'getMatchMeta')
-      .mockImplementation(async (id) => {
-        calls += 1;
-        // The publication config read fails; membership reads succeed.
-        if (calls === 1) throw new Error('private-config-secret');
-        return original(id);
-      });
+      .mockRejectedValueOnce(new Error('private-config-secret'));
     await broadcast(host, declaration);
     for (const socket of [actor, other]) {
       expect(socket.sent.map((row) => row.parsed.kind)).toEqual(['Error']);
@@ -817,25 +795,7 @@ describe('fog containment at the combat host', () => {
   });
   it('keeps the peer-to-peer reconnect channel closed before replay', async () => {
     const { host } = await makeHostWithSpectator(true);
-    const channel = {
-      broadcastReplayStream: jest.fn(),
-      broadcastRejection: jest.fn(),
-      broadcastReconnectReject: jest.fn(),
-    };
-    await host.handleReconnectRequest(
-      {
-        matchId: 'match-spectator',
-        lastLocalSeq: -1,
-        authorPeerId: 'pid_opp',
-      } as never,
-      channel as never,
-      {
-        getMatchMetadata: async () => ({
-          hostPeerId: 'pid_host',
-          guestPeerId: 'pid_opp',
-        }),
-      } as never,
-    );
+    const channel = await reconnectAsOpponent(host);
     expect(channel.broadcastReplayStream).not.toHaveBeenCalled();
     // A durable current member gets the fixed fog reason (review F3/R1).
     expect(channel.broadcastReconnectReject.mock.calls).toEqual([

@@ -1,5 +1,4 @@
 import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
-import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   initializeAmmoState,
@@ -9,36 +8,7 @@ import {
   findAvailableAmmoBin,
   normalizeAmmoWeaponType,
 } from '../ammoTracking';
-
-// =============================================================================
-// Test Helpers
-// =============================================================================
-
-function makeAmmoBin(overrides: Partial<IAmmoSlotState> = {}): IAmmoSlotState {
-  return {
-    binId: 'bin-1',
-    weaponType: 'AC/10',
-    location: 'right_torso',
-    remainingRounds: 10,
-    maxRounds: 10,
-    isExplosive: true,
-    ...overrides,
-  };
-}
-
-function makeConstructionData(
-  overrides: Partial<IAmmoConstructionData> = {},
-): IAmmoConstructionData {
-  return {
-    binId: 'bin-1',
-    weaponType: 'AC/10',
-    location: 'right_torso',
-    maxRounds: 10,
-    damagePerRound: 10,
-    isExplosive: true,
-    ...overrides,
-  };
-}
+import { makeAmmoBin, makeConstructionData } from './ammoTracking.test-helpers';
 
 // =============================================================================
 // Task 6.3: Initialize Ammo State

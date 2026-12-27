@@ -1,24 +1,7 @@
 /**
- * E2E Test Harness for opponent-intel tier projection.
- *
- * Mounts `TacticalUnitInspector` against a synthetic `IGameSession` with one
- * friendly unit AND one opponent unit. The opponent's intel tier is driven by
- * the `?tier=` URL query param (one of: 'exact' | 'rough' | 'silhouette' |
- * 'hidden'). Two inspectors render side-by-side so a single page load can
- * assert both the friendly full-state view AND the redacted/quantized
- * opponent view.
- *
- * This route lets an e2e spec exercise the 4 opponent tiers end to end. The
- * redaction policy
- * (`packages/engine/src/lib/battle-session/intelGuardrails.ts`) is otherwise
- * reached only through `useUnitInspectorProjection` inside the gameplay screen,
- * where a refactor could break it without an end-to-end signal.
- *
- * Only available in development/test environments. Guarded by the same
- * `isTestEnv` check the sibling E2E harnesses use; production builds render
- * the "Not Available" placeholder.
- *
- * @internal For E2E testing only — never linked from production UI.
+ * Test-only harness: a friendly and an opponent unit inspector side by side,
+ * so an end-to-end spec can check intel redaction. `?tier=` picks the
+ * opponent's tier: exact, rough, silhouette or hidden.
  */
 
 import { useRouter } from 'next/router';
@@ -48,16 +31,11 @@ const isTestEnv =
   process.env.NEXT_PUBLIC_E2E_TEST === 'true' ||
   process.env.NEXT_PUBLIC_E2E_MODE === 'true';
 
-// =============================================================================
-// Synthetic-session constants
-// =============================================================================
-
 /** Stable test-ids used by the e2e spec to grab each inspector instance. */
 const FRIENDLY_INSPECTOR_TESTID = 'intel-harness-friendly-inspector';
 const OPPONENT_INSPECTOR_TESTID = 'intel-harness-opponent-inspector';
 const TIER_BADGE_TESTID = 'intel-harness-active-tier';
 
-/** Unit ids — picked so they cannot be confused with the opponent's name. */
 const FRIENDLY_UNIT_ID = 'friendly-1';
 const OPPONENT_UNIT_ID = 'opponent-1';
 const VIEWER_PLAYER_ID: PlayerId = 'player-a';
@@ -74,7 +52,6 @@ const FRIENDLY_PILOT = 'Mechwarrior Smith';
 const OPPONENT_NAME = 'Mad Cat Prime';
 const OPPONENT_CHASSIS = 'mad-cat-prime';
 
-/** Whitelist of tiers this harness exposes to the e2e spec. */
 const SUPPORTED_TIERS: readonly OpponentIntelTier[] = [
   'exact',
   'rough',
@@ -102,10 +79,6 @@ function resolveTier(raw: string | string[] | undefined): OpponentIntelTier {
 // Synthetic fixture builders
 // =============================================================================
 
-/**
- * Build a minimal IGameUnit with stable fields. Cast through `unknown` because
- * the test harness only needs the fields the inspector projection reads.
- */
 function buildGameUnit(
   id: string,
   side: GameSide,
@@ -294,20 +267,6 @@ export default function IntelTierProjectionHarnessPage(): React.JSX.Element {
           change the active opponent tier.
         </p>
         <div data-testid={TIER_BADGE_TESTID}>Active tier: {tier}</div>
-        <nav
-          style={{ display: 'flex', gap: 8, fontSize: 12 }}
-          data-testid="intel-harness-tier-links"
-        >
-          {SUPPORTED_TIERS.map((t) => (
-            <a
-              key={t}
-              href={`?tier=${t}`}
-              data-testid={`intel-harness-tier-link-${t}`}
-            >
-              {t}
-            </a>
-          ))}
-        </nav>
       </header>
 
       <section
@@ -338,7 +297,6 @@ export default function IntelTierProjectionHarnessPage(): React.JSX.Element {
           <TacticalUnitInspector
             inspectedUnitId={FRIENDLY_UNIT_ID}
             session={session}
-            viewerPlayerId={VIEWER_PLAYER_ID}
             viewerSide={GameSide.Player}
             fogContact={null}
             opponentVisibilityScopes={opponentVisibilityScopes}
@@ -367,7 +325,6 @@ export default function IntelTierProjectionHarnessPage(): React.JSX.Element {
           <TacticalUnitInspector
             inspectedUnitId={OPPONENT_UNIT_ID}
             session={session}
-            viewerPlayerId={VIEWER_PLAYER_ID}
             viewerSide={GameSide.Player}
             fogContact={null}
             opponentVisibilityScopes={opponentVisibilityScopes}

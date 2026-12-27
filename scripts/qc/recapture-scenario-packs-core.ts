@@ -1,4 +1,6 @@
 #!/usr/bin/env npx tsx
+import type { ZodError } from 'zod';
+
 import { execFileSync } from 'node:child_process';
 /**
  * Scenario Pack Nightly Recapture — core logic (task 6.1, design D7 layer
@@ -99,7 +101,10 @@ import {
   type ManifestEntry,
 } from '../../packages/play/src/lib/scenarioPacks/packSchemas';
 import {
+  type FileBackup,
   type PackRecaptureResult,
+  type ValidationIssue,
+  type ValidationResult,
   classifyGenesisSource,
   remintPack,
   summarizeRecaptureResults,
@@ -120,12 +125,6 @@ const MINT_SCRIPT_PATH = path.join(
 // =============================================================================
 // File backup/restore — a local recapture run must not dirty the tree
 // =============================================================================
-
-interface FileBackup {
-  readonly absolutePath: string;
-  readonly existed: boolean;
-  readonly content: string | null;
-}
 
 function backupFile(absolutePath: string): FileBackup {
   if (!fs.existsSync(absolutePath)) {
@@ -156,23 +155,19 @@ function provenancePathFor(payloadAbsolutePath: string): string {
 }
 
 // =============================================================================
-// Genesis-class dispatch (design D9's parityAnchorJourney prefixes == D7's
-// three genesis classes, 1:1)
-// =============================================================================
-
-// =============================================================================
 // (a)/(b) Schema + pin re-validation (design D7 layer 3, spec: "Version
 // Pinning and CI Drift Recapture")
 // =============================================================================
 
-interface ValidationIssue {
-  readonly path: string;
-  readonly message: string;
-}
-
-interface ValidationResult {
-  readonly ok: boolean;
-  readonly issues: readonly ValidationIssue[];
+/** A failed zod parse as this job's issue list; the root path reads `(root)`. */
+function schemaFailure(error: ZodError): ValidationResult {
+  return {
+    ok: false,
+    issues: error.issues.map((issue) => ({
+      path: issue.path.join('.') || '(root)',
+      message: issue.message,
+    })),
+  };
 }
 
 function validatePayloadAgainstSchemaAndPins(
@@ -181,15 +176,7 @@ function validatePayloadAgainstSchemaAndPins(
 ): ValidationResult {
   if (entry.kind === 'campaign') {
     const parsed = campaignPackSchema.safeParse(raw);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        issues: parsed.error.issues.map((issue) => ({
-          path: issue.path.join('.') || '(root)',
-          message: issue.message,
-        })),
-      };
-    }
+    if (!parsed.success) return schemaFailure(parsed.error);
     const issues: ValidationIssue[] = [];
     // The zod schema itself already rejects schemaVersion > CURRENT (design
     // D3's "future version fails loud"); the pin CONSULTATION SITE this job
@@ -205,18 +192,9 @@ function validatePayloadAgainstSchemaAndPins(
   }
 
   const parsed = encounterPackSchema.safeParse(raw);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      issues: parsed.error.issues.map((issue) => ({
-        path: issue.path.join('.') || '(root)',
-        message: issue.message,
-      })),
-    };
-  }
+  if (!parsed.success) return schemaFailure(parsed.error);
   const issues: ValidationIssue[] = [];
-  // Strict equality in EITHER direction (design D3: "no ladder exists for
-  // the match-log store") — never a <=/>= tolerance like the campaign pin.
+  // Design D3: no migration ladder exists for the match-log store.
   if (entry.pins.matchLogDbVersion !== MATCH_LOG_DB_VERSION) {
     issues.push({
       path: 'pins.matchLogDbVersion',
@@ -386,24 +364,9 @@ function assertMatchlogSeedAgnosticInvariants(
 }
 
 // =============================================================================
-// (c, fast-forward committed-payload financial reconciliation) — the ONE
-// gap flow/anchor packs don't have: their committed payloads get their
-// invariant predicate asserted DIRECTLY (above), but fast-forward's own
-// comparison (below, in `recapturePack`) was sidecar-to-sidecar only
-// (fresh provenance.invariantSummary vs committed provenance.
-// invariantSummary) — the committed PAYLOAD's actual `body.finances` was
-// never an input, so a hand-edited `balance` or a deleted/altered
-// transaction on the committed file passed undetected. Fast-forward is the
-// one genesis class whose fixture is deterministic (design D7: "deterministic
-// per fixture"), so its committed payload's finances CAN be reconciled
-// against the fresh re-mint's payload directly — reusing `ledger.ts`'s
-// audited per-`TransactionType` sign map rather than a second hand-rolled
-// reconciliation rule, and never a byte-structural diff (there is no
-// starting-balance ground truth recoverable from a single committed file,
-// so the starting balance is backed out from each payload's OWN ending
-// balance + transactions via the sign map, then the two payloads' implied
-// starting balances are compared to each other — never against an
-// unknowable absolute).
+// (c, fast-forward committed-payload financial reconciliation, design D7) —
+// no file records the starting balance, so it is inferred from each payload's
+// own ending balance and transactions, and the two inferences are compared.
 // =============================================================================
 
 interface CampaignPackFinancesLike {
@@ -436,7 +399,7 @@ function deriveComparableTransactions(raw: unknown): ComparableTransaction[] {
 
 /**
  * Backs out the implied starting balance from a payload's own ending
- * balance and transactions via `ledger.ts`'s audited sign map — the ONE
+ * balance and transactions via `transactionSign.ts`'s sign map — the ONE
  * balance-reconciliation value derivable purely from a single committed
  * file, with no external ground truth (no `startingBalanceCents` is
  * persisted anywhere on disk — it lives only transiently inside the

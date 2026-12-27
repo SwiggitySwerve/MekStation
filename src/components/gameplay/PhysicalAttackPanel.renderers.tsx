@@ -356,7 +356,6 @@ function PhysicalAttackOptionRow({
         <Button
           type="button"
           variant="primary"
-          size="sm"
           onClick={() => onDeclare(option)}
           disabled={!isEligible}
           aria-label={`Declare ${attackLabel}`}

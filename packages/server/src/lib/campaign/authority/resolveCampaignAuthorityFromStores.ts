@@ -10,7 +10,7 @@
 
 import type Database from 'better-sqlite3';
 
-import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
+import type { CampaignMigrationMarkerReadResult } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -39,11 +39,8 @@ import {
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
 
-/** The marker store's read result, narrowed to what authority needs. */
-export type CampaignMarkerRead =
-  | { readonly kind: 'ok'; readonly marker: ICampaignCutoverMarker }
-  | { readonly kind: 'not_found' }
-  | { readonly kind: 'corrupt'; readonly campaignId: string };
+/** The marker store's read result, as authority takes it. */
+export type CampaignMarkerRead = CampaignMigrationMarkerReadResult;
 
 export interface IResolveCampaignAuthorityDeps {
   readonly readMarker: (campaignId: string) => CampaignMarkerRead;
@@ -254,14 +251,6 @@ export function readIntactJournal(
     incomplete: usableThrough < expected,
     revision: usableThrough,
   };
-}
-
-export function readIntactJournalState(
-  db: Database.Database,
-  campaignId: string,
-  through?: number,
-): ICampaignAuthoritativeState {
-  return readIntactJournal(db, campaignId, through).state;
 }
 
 /** What is wrong with a log of `total` steps that still has `stored`. */

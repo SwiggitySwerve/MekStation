@@ -24,6 +24,7 @@ import {
   createInteractiveSessionStub,
   GameplayLayout,
 } from '../../__tests__/addInteractiveCombatCoreUI.smoke.test-helpers';
+import { resizeTo } from '../../__tests__/viewport.test-helpers';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
@@ -57,24 +58,6 @@ const BUDGETS: readonly IBudgetOption[] = [
 ];
 
 const original = { width: window.innerWidth, height: window.innerHeight };
-
-/** Resize the window and wait out the viewport hook's debounce. */
-async function resizeTo(width: number, height: number): Promise<void> {
-  await act(async () => {
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      writable: true,
-      value: width,
-    });
-    Object.defineProperty(window, 'innerHeight', {
-      configurable: true,
-      writable: true,
-      value: height,
-    });
-    window.dispatchEvent(new Event('resize'));
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  });
-}
 
 function play(withRoute = false) {
   const base = createDemoSession();
@@ -157,7 +140,6 @@ async function pickRun(): Promise<void> {
   await userEvent.click(
     screen.getByTestId(`budget-option-${MovementType.Run}`),
   );
-  // OrderStep now projects `lock-in`: the chip names the picked mode.
   expect(screen.getByTestId('compact-orders')).toHaveTextContent(
     /Run 1 of 5 MP/,
   );
@@ -482,7 +464,6 @@ describe('Phone movement draft: direct Lock In', () => {
     await userEvent.keyboard('{Escape}');
     expect(facing).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByTestId('budget-option-run')).toBeVisible();
-    expect(onlyLockIn()).toBeEnabled();
     // The warning remains a distinct control beside the commit.
     expect(screen.getByTestId('movement-risk')).toBeVisible();
     const button = onlyLockIn();

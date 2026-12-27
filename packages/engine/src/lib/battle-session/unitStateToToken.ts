@@ -1,19 +1,3 @@
-/**
- * Unified `unitStateToToken` projection adapter.
- *
- * This is the single
- * shared call-site that converts `IUnitGameState` into `IUnitToken` for
- * tactical-map and spectator-view rendering. It narrows on
- * `IUnitGameState.combatState.kind` and projects per-type fields
- * (`altitude`, `infantryCount`, `trooperCount`, `protoCount`, `isGlider`,
- * `hasMainGun`) into the token. The fog-of-war redaction branch lives here
- * as a single early-return so per-type fields never leak through `lastKnown`
- * projections to a hidden enemy.
- *
- * Replaces the two divergent inline copies that used to live in
- * `GameplayLayout.tsx` (line 181) and `SpectatorViewPanels.tsx` (line 19).
- */
-
 import type {
   GameSide,
   IMechToken,
@@ -40,7 +24,10 @@ import {
   onlyMainGunTurns,
   resolveAttackerTorsoFacing,
 } from '@/utils/gameplay/weaponMountFiringArc';
-import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
+import {
+  isBattleMechLikeUnitType,
+  normalizedKey,
+} from '@/utils/unit/mekUnitTypeTokens';
 
 import { unitDesignation } from './unitDesignation';
 
@@ -97,17 +84,11 @@ const FALLBACK_TOKEN_TYPE_BY_UNIT_TYPE_KEY: Readonly<
   protomek: TokenUnitType.ProtoMech,
 };
 
-function normalizeLookupKey(value: string | undefined): string | undefined {
-  if (!value) return undefined;
-  const normalized = value.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return normalized.length > 0 ? normalized : undefined;
-}
-
 function fallbackVehicleMotionType(
   unitTypeKey: string,
   motionType: string | undefined,
 ): VehicleMotionType | undefined {
-  const motionKey = normalizeLookupKey(motionType);
+  const motionKey = normalizedKey(motionType);
   if (motionKey && motionKey in VEHICLE_MOTION_TYPE_BY_KEY) {
     return VEHICLE_MOTION_TYPE_BY_KEY[motionKey];
   }
@@ -174,7 +155,7 @@ function fallbackTokenWithoutCombatState(
   fallbackUnitType: string | undefined,
   mech: MechMiniatureDescriptors,
 ): IUnitToken {
-  const unitTypeKey = normalizeLookupKey(state.unitType ?? fallbackUnitType);
+  const unitTypeKey = normalizedKey(state.unitType ?? fallbackUnitType);
   const tokenType = unitTypeKey
     ? FALLBACK_TOKEN_TYPE_BY_UNIT_TYPE_KEY[unitTypeKey]
     : undefined;
@@ -379,9 +360,8 @@ export function unitStateToToken(
     ...fog,
   };
 
-  // Fog redaction: hidden enemies expose ONLY the fog-projection fields
-  // (lastKnown position / sensor ring). Per-type combat-derived fields are
-  // never populated, so trooper counts / altitude / chassis flags can't leak.
+  // Fog redaction: per-type combat-derived fields are never populated for a
+  // hidden enemy, so trooper counts / altitude / chassis flags can't leak.
   // Returned as the Mech variant — the safe default that exposes no per-type
   // fields, so a hidden contact's true chassis class can't leak.
   if (isHidden) {

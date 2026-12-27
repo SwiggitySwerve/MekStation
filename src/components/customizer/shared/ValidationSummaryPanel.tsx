@@ -100,6 +100,14 @@ export function ValidationSummaryPanel({
 }: ValidationSummaryPanelProps): React.ReactElement {
   const noteIssues = shown.filter((item) => item.severity === 'info');
   useDrawerPush(layout);
+  const issueRow = (item: ValidationIssue, index: number) => (
+    <ValidationIssueRow
+      key={`${item.error.ruleId}-${item.error.field ?? ''}-${index}`}
+      issue={item}
+      headingId={`${id}-${item.severity}-${index}`}
+      destinations={issueDestinations(item)}
+    />
+  );
   return createPortal(
     <>
       {/* Dims the page behind a sheet or popover; a press closes it.
@@ -189,14 +197,7 @@ export function ValidationSummaryPanel({
               <section key={severity} aria-label={title}>
                 <ValidationGroupHeading kind={severity} />
                 <ul>
-                  {group.map((item, index) => (
-                    <ValidationIssueRow
-                      key={`${item.error.ruleId}-${item.error.field ?? ''}-${index}`}
-                      issue={item}
-                      headingId={`${id}-${severity}-${index}`}
-                      destinations={issueDestinations(item)}
-                    />
-                  ))}
+                  {group.map(issueRow)}
                   {readouts.map((note) => (
                     <ValidationNoteRow
                       key={note.id}
@@ -222,16 +223,7 @@ export function ValidationSummaryPanel({
           {noteIssues.length > 0 && (
             <section aria-label="Notes">
               <ValidationGroupHeading kind="note" />
-              <ul>
-                {noteIssues.map((item, index) => (
-                  <ValidationIssueRow
-                    key={`${item.error.ruleId}-${item.error.field ?? ''}-${index}`}
-                    issue={item}
-                    headingId={`${id}-info-${index}`}
-                    destinations={issueDestinations(item)}
-                  />
-                ))}
-              </ul>
+              <ul>{noteIssues.map(issueRow)}</ul>
             </section>
           )}
           {details !== undefined && (

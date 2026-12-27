@@ -151,6 +151,20 @@ export function interveningHexesForLine(
   );
 }
 
+/** The hexes between the ends on each side of a divided line, clockwise first. */
+export function dividedInterveningHexes(
+  from: IHexCoordinate,
+  to: IHexCoordinate,
+): readonly [readonly IHexCoordinate[], readonly IHexCoordinate[]] {
+  const side = (nudge: -1 | 1): readonly IHexCoordinate[] =>
+    interveningHexesForLine(
+      hexLineWithPerpendicularNudge(from, to, nudge),
+      from,
+      to,
+    );
+  return [side(1), side(-1)];
+}
+
 export function losSeverity(result: ILOSResult): number {
   if (!result.hasLOS) return Number.POSITIVE_INFINITY;
   return result.interveningTerrainEffects.reduce(

@@ -22,7 +22,6 @@ import {
   selectBudgetOptions,
   selectLedgerTotalMp,
   setFinalFacingReducer,
-  type IBudgetProjectionContext,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
   buildIntentEnvelopeHexes,
@@ -33,8 +32,6 @@ import {
 } from '@/lib/battle-session/planning/movementIntentRoutes';
 import {
   Facing,
-  GameSide,
-  LockState,
   MovementType,
   TerrainType,
   type IHexCoordinate,
@@ -52,6 +49,11 @@ import {
 } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 
+import {
+  budgetCtx,
+  stationaryUnit as makeUnit,
+} from './movementIntent.test-helpers';
+
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const N1: IHexCoordinate = { q: 0, r: -1 };
 const N2: IHexCoordinate = { q: 0, r: -2 };
@@ -68,30 +70,6 @@ const HEAVY_WOODS = terrainStringFromFeatures([
   { type: TerrainType.HeavyWoods, level: 1 },
 ]);
 
-function makeUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
-    id: 'unit-a',
-    side: GameSide.Player,
-    position: ORIGIN,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    prone: false,
-    hullDown: false,
-    lockState: LockState.Pending,
-    ...overrides,
-  };
-}
-
 function mekCap(
   walkMP: number,
   runMP: number,
@@ -104,19 +82,6 @@ function mekCap(
     movementMode: 'walk',
     movementHeatProfile: 'mek',
     ...overrides,
-  };
-}
-
-function budgetCtx(
-  unit: IUnitGameState,
-  capability: IMovementCapability,
-): IBudgetProjectionContext {
-  return {
-    capability,
-    currentHeat: unit.heat,
-    movementHeatProfile: capability.movementHeatProfile,
-    unit,
-    unitId: unit.id,
   };
 }
 
@@ -738,28 +703,25 @@ describe('G2 — Movement Intent Composer hull-down exit & implicit stand-up bud
       hullDownMek.position,
       hullDownMek.facing,
     )!;
-    expect(
+    const commitAs = (movementType: MovementType) =>
       validateCommittedMovement({
         grid: clearGrid,
         unit: hullDownMek,
         to: decl.destination,
         facing: decl.facing,
-        movementType: MovementType.Walk,
+        movementType,
         capability: cap,
         path: decl.path,
-      }),
-    ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 5 });
-    expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: hullDownMek,
-        to: decl.destination,
-        facing: decl.facing,
-        movementType: MovementType.Run,
-        capability: cap,
-        path: decl.path,
-      }),
-    ).toMatchObject({ valid: true, mpCost: 5 });
+      });
+    expect(commitAs(MovementType.Walk)).toMatchObject({
+      valid: false,
+      reason: 'InsufficientMP',
+      mpCost: 5,
+    });
+    expect(commitAs(MovementType.Run)).toMatchObject({
+      valid: true,
+      mpCost: 5,
+    });
   });
 
   it('does not double-count hull-down exit in envelopes, multi-leg hovers, or when STAND_UP is explicitly in the ledger', () => {
@@ -890,16 +852,16 @@ describe('G2 — Movement Intent Composer hull-down exit & implicit stand-up bud
       to: N1,
       finalFacing: Facing.Southeast,
     });
+    const proneOptions = selectBudgetOptions(
+      proneIntent,
+      budgetCtx(proneMek, cap),
+    );
     expect(
-      selectBudgetOptions(proneIntent, budgetCtx(proneMek, cap)).find(
-        (b) => b.mode === MovementType.Walk,
-      ),
+      proneOptions.find((b) => b.mode === MovementType.Walk),
     ).toMatchObject({ budgetMp: 3, ledgerMp: 5, affordable: false });
-    expect(
-      selectBudgetOptions(proneIntent, budgetCtx(proneMek, cap)).find(
-        (b) => b.mode === MovementType.Run,
-      ),
-    ).toMatchObject({ budgetMp: 5, ledgerMp: 5, affordable: true });
+    expect(proneOptions.find((b) => b.mode === MovementType.Run)).toMatchObject(
+      { budgetMp: 5, ledgerMp: 5, affordable: true },
+    );
   });
 
   it('combines G1 + G2 accurately for hull-down MA QuadMek vs hull-down ordinary QuadMek', () => {
@@ -949,16 +911,15 @@ describe('G2 — Movement Intent Composer hull-down exit & implicit stand-up bud
         finalFacing: Facing.North,
       });
     expect(quadTurn).toBe(1);
-    expect(
-      selectBudgetOptions(quadIntent, budgetCtx(hdQuad, cap)).find(
-        (b) => b.mode === MovementType.Walk,
-      ),
-    ).toMatchObject({ budgetMp: 3, ledgerMp: 4, affordable: false });
-    expect(
-      selectBudgetOptions(quadIntent, budgetCtx(hdQuad, cap)).find(
-        (b) => b.mode === MovementType.Run,
-      ),
-    ).toMatchObject({ budgetMp: 5, ledgerMp: 4, affordable: true });
+    const quadOptions = selectBudgetOptions(quadIntent, budgetCtx(hdQuad, cap));
+    expect(quadOptions.find((b) => b.mode === MovementType.Walk)).toMatchObject(
+      { budgetMp: 3, ledgerMp: 4, affordable: false },
+    );
+    expect(quadOptions.find((b) => b.mode === MovementType.Run)).toMatchObject({
+      budgetMp: 5,
+      ledgerMp: 4,
+      affordable: true,
+    });
     expect(
       validateCommittedMovement({
         grid: clearGrid,

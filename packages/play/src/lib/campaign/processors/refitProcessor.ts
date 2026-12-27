@@ -8,7 +8,7 @@
  * `hoursCompleted` reaches its `estimatedHours` the order completes: the
  * unit's repair limits and any damage still to repair move to the order's
  * saved design (`refitDesign.ts`), repairs of parts it no longer has are
- * cancelled, the systems it took off go into stores (`refitTakenOff.ts`), work
+ * cancelled, the systems it took off go into stores (`refitSpares.ts`), work
  * beyond Class B lowers its quality by one level, its campaign
  * configuration
  * (`campaign.unitConfigurations[unitId]`) becomes the order's
@@ -54,19 +54,11 @@ import {
   getConflictingRefitUnitIds,
   isActiveRefitOrder,
 } from '../refit/refitPipeline';
-import { sparesForStores } from '../refit/refitTakenOff';
+import { sparesForStores } from '../refit/refitSpares';
 import { refitTechnicians } from '../refit/refitTechnicians';
 import { cancelRepairsOfRemovedParts } from '../repair/repairQueueBuilder.reconcile';
 import { createDailyRandom } from '../utils/campaignRng';
 
-/**
- * Day-pipeline processor: advances every `in-progress` refit order by the
- * day's available tech-hours and completes a refit when its hour budget is
- * met.
- *
- * Runs in `DayPhase.UNITS`. Order-tolerant: it only depends on
- * `campaign.refitOrders` being populated by the time it runs.
- */
 export const createRefitProcessor = (
   stores: Pick<ICampaignDayStores, 'roster'>,
 ): IDayProcessor => ({

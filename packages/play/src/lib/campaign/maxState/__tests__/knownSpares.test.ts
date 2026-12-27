@@ -11,35 +11,10 @@ import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 
 import galahad from '../../../../../../../public/data/units/battlemechs/1-age-of-war/advanced/Galahad GLH-1D.json';
 import { rememberSpares, sparesOf } from '../knownSpares';
-import {
-  designFacts,
-  reconcileAssignedUnitMaxStates,
-  unitMaxStateFromAdapted,
-} from '../unitMaxStateResolver';
+import { reconcileAssignedUnitMaxStates } from '../unitMaxStateResolver';
+import { boundUnit } from './boundUnit.test-helpers';
 
-const design = galahad as unknown as IFullUnit;
-const unit = {
-  unitId: 'u1',
-  unitRef: design.id,
-  unitSource: 'canonical' as const,
-};
-const copy = {
-  kind: 'bound' as const,
-  unitSource: 'canonical' as const,
-  digest: 'd'.repeat(64),
-  design,
-};
-const fresh = unitMaxStateFromAdapted(
-  'u1',
-  adaptUnitFromData(design),
-  designFacts(design),
-);
-const load = async (saved: IUnitMaxState) =>
-  (
-    await reconcileAssignedUnitMaxStates([unit], { u1: saved }, async () =>
-      Promise.resolve(copy as never),
-    )
-  ).get('u1');
+const { design, unit, copy, fresh, load } = boundUnit(galahad);
 const old = (from: IUnitMaxState, cBills = from.newPrice!.cBills) => {
   const { spares: _, ...newPrice } = from.newPrice!;
   // As read from a file: new objects, nothing remembered for them.

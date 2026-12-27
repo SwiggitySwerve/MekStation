@@ -1,29 +1,16 @@
 import { act, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 
-import type {
-  IDamageAppliedPayload,
-  IGameEvent,
-  IHexCoordinate,
-  IUnitToken,
-} from '@/types/gameplay';
+import type { IDamageAppliedPayload, IGameEvent } from '@/types/gameplay';
 
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { REDUCED_MOTION_QUERY } from '@/hooks/useReducedMotion';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  TokenUnitType,
-} from '@/types/gameplay';
-import {
-  ATTACK_EFFECT_COLORS,
-  type AttackWeaponEffectPayload,
-} from '@/utils/effects/weaponEffectMap';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { ATTACK_EFFECT_COLORS } from '@/utils/effects/weaponEffectMap';
 
 import { AttackEffectsLayer } from '../AttackEffectsLayer';
+import { type AttackLayerPayload } from '../AttackEffectsLayer.geometry';
 import { HitLocationFlash } from '../HitLocationFlash';
 import {
   AttackEffectDefs,
@@ -34,15 +21,10 @@ import {
   Shockwave,
   Tracer,
 } from '../primitives';
-
-type AttackLayerTestPayload = AttackWeaponEffectPayload & {
-  readonly hitProjectiles?: number;
-};
+import { makeToken } from './effectsToken.test-helpers';
 
 function setReducedMotion(matches: boolean): void {
-  const matchMedia = window.matchMedia as jest.MockedFunction<
-    typeof window.matchMedia
-  >;
+  const matchMedia = jest.mocked(window.matchMedia);
   matchMedia.mockImplementation(
     (query: string): MediaQueryList => ({
       matches: query === REDUCED_MOTION_QUERY ? matches : false,
@@ -57,31 +39,11 @@ function setReducedMotion(matches: boolean): void {
   );
 }
 
-function makeToken(
-  unitId: string,
-  position: IHexCoordinate,
-  overrides: Partial<IUnitToken> = {},
-): IUnitToken {
-  return {
-    unitId,
-    name: unitId,
-    side: GameSide.Player,
-    position,
-    facing: Facing.North,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: unitId.toUpperCase(),
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
-
 function makeAttackEvent(
   id: string,
-  overrides: Partial<AttackLayerTestPayload>,
+  overrides: Partial<AttackLayerPayload>,
 ): IGameEvent {
-  const payload: AttackLayerTestPayload = {
+  const payload: AttackLayerPayload = {
     attackerId: 'attacker',
     targetId: 'target',
     weaponId: 'weapon',
@@ -107,12 +69,11 @@ function makeAttackEvent(
 function makeDamageEvent(
   id: string,
   payload: IDamageAppliedPayload,
-  sequence = 2,
 ): IGameEvent {
   return {
     id,
     gameId: 'game',
-    sequence,
+    sequence: 2,
     timestamp: '2026-04-30T00:00:01.000Z',
     type: GameEventType.DamageApplied,
     turn: 1,
@@ -130,7 +91,7 @@ function renderLayer(event: IGameEvent): void {
         events={[event]}
         tokens={[
           makeToken('attacker', { q: 0, r: 0 }),
-          makeToken('target', { q: 1, r: 0 }, { side: GameSide.Opponent }),
+          makeToken('target', { q: 1, r: 0 }, GameSide.Opponent),
         ]}
       />
     </svg>,
@@ -393,7 +354,7 @@ describe('AttackEffectsLayer', () => {
           events={[attack, damage]}
           tokens={[
             makeToken('attacker', { q: 0, r: 0 }),
-            makeToken('target', { q: 1, r: 0 }, { side: GameSide.Opponent }),
+            makeToken('target', { q: 1, r: 0 }, GameSide.Opponent),
           ]}
         />
         <HitLocationFlash unitId="target" events={[attack, damage]} />

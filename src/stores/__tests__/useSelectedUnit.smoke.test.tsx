@@ -1,11 +1,3 @@
-/**
- * Per-change smoke test for add-interactive-combat-core-ui task 2.4.
- *
- * Asserts the `useSelectedUnit` derived selector projects the full
- * unit + state record for the currently selected id and returns null
- * for the no-selection / no-session / unknown-id cases.
- */
-
 import { renderHook, act } from '@testing-library/react';
 
 import { useGameplayStore, useSelectedUnit } from '@/stores/useGameplayStore';

@@ -8,7 +8,6 @@
  * destroyed grey and caller overrides — keeps the same modelling. Nothing
  * here emits an `id`, so any number of pieces can share one map SVG.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  *        §Built-in Facing Indicator
  *        §Side Tint and Selection Ring

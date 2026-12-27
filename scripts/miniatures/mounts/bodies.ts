@@ -1,7 +1,6 @@
 /**
  * Read every body recipe in `bodies/` and the shared mating profiles. A new
  * prepared body is one JSON file here; no code changes.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';

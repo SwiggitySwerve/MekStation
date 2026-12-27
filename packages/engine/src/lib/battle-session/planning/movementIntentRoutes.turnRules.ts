@@ -42,10 +42,7 @@ export function hasStandUpPostureBeforeLocomotion(
 ): boolean {
   for (const item of intent.items) {
     if (item.kind === 'locomotion') return false;
-    if (
-      item.kind === 'posture' &&
-      (item.action === 'STAND_UP' || item.action === 'CAREFUL_STAND')
-    ) {
+    if (item.action === 'STAND_UP' || item.action === 'CAREFUL_STAND') {
       return true;
     }
   }

@@ -1,6 +1,6 @@
 import type { IGameSession } from '@/types/gameplay';
 
-import { entryAt, itemAt } from '@/utils/indexed';
+import { entryAt } from '@/utils/indexed';
 
 import type { IResolveWeaponHitInput } from './gameSessionAttackResolution.hit';
 
@@ -8,6 +8,7 @@ import {
   computeDamageableCoverTerrainChange,
   resolveTargetDamageableCoverProvider,
 } from './damageableCover';
+import { d6RollerFromDice } from './diceTypes';
 import { createTerrainChangedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import {
@@ -56,10 +57,7 @@ export function appendAbsorbedCoverDamage(
       attackerId: input.attackerId,
       targetId: provider.unitId,
       damage,
-      d6Roller:
-        input.criticalD6Roller ??
-        input.diceRoller.d6 ??
-        (() => itemAt(input.diceRoller().dice, 0)),
+      d6Roller: input.criticalD6Roller ?? d6RollerFromDice(input.diceRoller),
     });
     return events.reduce(appendEvent, session);
   }

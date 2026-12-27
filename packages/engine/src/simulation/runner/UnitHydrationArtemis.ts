@@ -1,4 +1,7 @@
 /** Which launcher each Artemis or Apollo fire control system guides. */
+import type { IArtemisFcsKind } from '@/types/gameplay/GameSessionStateTypes';
+
+import { artemisFcsKindFromNormalizedId } from '@/utils/gameplay/gameState/criticalHitPayloadPredicates';
 import {
   isArtemisCompatibleMissileWeapon,
   isMRM,
@@ -9,11 +12,9 @@ import type { IWeapon } from '../ai/types';
 import { bindCriticalSlotWeaponsForLocation } from './criticalSlotWeaponIdentity';
 import { normalizeEquipmentLocation } from './UnitHydrationText';
 
-export type ArtemisFcsKind =
-  | 'artemis_iv'
-  | 'prototype_artemis_iv'
-  | 'artemis_v'
-  | 'apollo';
+export type ArtemisFcsKind = IArtemisFcsKind;
+
+export { artemisFcsKindFromNormalizedId };
 
 const GUIDANCE_FLAG = {
   artemis_iv: 'hasArtemisIV',
@@ -31,20 +32,6 @@ interface IArtemisLink {
   readonly weapon: IWeapon;
   /** The critical slots the system fills, when they are known. */
   readonly slotIndexes: readonly number[];
-}
-
-export function artemisFcsKindFromNormalizedId(
-  normalized: string,
-): ArtemisFcsKind | undefined {
-  if (normalized.includes('ammo') || normalized.includes('capable')) {
-    return undefined;
-  }
-  if (/prototypeartemisiv|artemisivproto|protoartemisiv/.test(normalized)) {
-    return 'prototype_artemis_iv';
-  }
-  if (normalized.includes('apollo')) return 'apollo';
-  if (normalized.includes('artemisv')) return 'artemis_v';
-  return normalized.includes('artemisiv') ? 'artemis_iv' : undefined;
 }
 
 function fcsKind(name: string): ArtemisFcsKind | undefined {

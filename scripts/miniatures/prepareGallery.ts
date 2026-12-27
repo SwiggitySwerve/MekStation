@@ -1,6 +1,5 @@
 /**
  * Offline measurement and review of installed artist models.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { join, resolve } from 'node:path';
 

@@ -149,9 +149,14 @@ export function getBattleValueReadout(
     return { text: battleValue.toLocaleString(), status: 'normal' };
   }
   if (!equipmentDataUnavailable) return { text: '-', status: 'normal' };
+  return unavailableReadout(equipmentDataError);
+}
+
+/** The readout of a figure whose equipment data is missing. */
+function unavailableReadout(equipmentDataError: string | undefined) {
   return {
     text: EQUIPMENT_DATA_UNAVAILABLE_TEXT,
-    status: 'warning',
+    status: 'warning' as const,
     unavailableReason: getEquipmentDataUnavailableReason(equipmentDataError),
     detail: getEquipmentDataUnavailableDetail(equipmentDataError),
   };
@@ -198,22 +203,15 @@ export function getHeatReadout(
   dissipation: number,
   equipmentDataError?: string,
 ): HeatReadout {
-  const status = getHeatStatus(generated, dissipation);
-  if (generated !== undefined) return { text: String(generated), status };
+  if (generated === undefined) return unavailableReadout(equipmentDataError);
   return {
-    text: EQUIPMENT_DATA_UNAVAILABLE_TEXT,
-    status,
-    unavailableReason: getEquipmentDataUnavailableReason(equipmentDataError),
-    detail: getEquipmentDataUnavailableDetail(equipmentDataError),
+    text: String(generated),
+    status: getHeatStatus(generated, dissipation),
   };
 }
 
-/** Heat generated at full fire beyond dissipation; zero when in budget or unavailable. */
-function getHeatExcess(
-  generated: number | undefined,
-  dissipation: number,
-): number {
-  if (generated === undefined) return 0;
+/** Heat generated at full fire beyond dissipation; zero when in budget. */
+function getHeatExcess(generated: number, dissipation: number): number {
   return Math.max(0, generated - dissipation);
 }
 
@@ -252,7 +250,6 @@ function describeHeatBalance(
   return `${generated} heat at full fire${sources} / ${dissipation} dissipation`;
 }
 
-/** Plain-language explanation of running hot, shared by tooltip and panel. */
 function describeHeatExcess(excess: number): string {
   return `${excess} over: legal; add heat sinks to run cool.`;
 }

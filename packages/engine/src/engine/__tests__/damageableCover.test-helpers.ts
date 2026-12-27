@@ -85,24 +85,18 @@ const lakeAroundTarget = hexesInRange({ q: 0, r: 0 }, 7)
     features: [{ type: TerrainType.Water, level: 2 }],
   }));
 
-export function declareVolley(tile: IHexTerrain, shotCount = 1) {
-  const inside = coordToKey(tile.coordinate) === coordToKey(target);
-  const grid = createGridFromHexTerrain(7, [
-    tile,
-    ...(inside ? lakeAroundTarget : []),
-  ]);
-  const [attacker, defender] = units(shotCount);
-  // Initiative, then a hit (9) and a leg location (5) for each shot.
-  const dice = [
-    6,
-    6,
-    1,
-    1,
-    ...Array.from({ length: shotCount }, () => [4, 5, 2, 3]).flat(),
-  ];
+/** The two units on `grid` in the weapon phase; `dice` follow initiative. */
+export function weaponPhase(
+  grid: IHexGrid,
+  [attacker, defender]: readonly IAdaptedUnit[],
+  dice: readonly number[],
+  exhausted: string,
+  rules?: readonly string[],
+) {
+  const queue = [6, 6, 1, 1, ...dice];
   const roller = jest.fn(() => {
-    const die = dice.shift();
-    if (die === undefined) throw new Error('Extra draw on cover hit');
+    const die = queue.shift();
+    if (die === undefined) throw new Error(exhausted);
     return die;
   });
   const live = new InteractiveSession(
@@ -115,9 +109,27 @@ export function declareVolley(tile: IHexTerrain, shotCount = 1) {
     roster,
     {},
     roller,
+    rules,
   );
   live.advancePhase();
   live.advancePhase();
+  return { live, grid, roller };
+}
+
+export function declareVolley(tile: IHexTerrain, shotCount = 1) {
+  const inside = coordToKey(tile.coordinate) === coordToKey(target);
+  const grid = createGridFromHexTerrain(7, [
+    tile,
+    ...(inside ? lakeAroundTarget : []),
+  ]);
+  const [attacker, defender] = units(shotCount);
+  // A hit (9) and a leg location (5) for each shot.
+  const { live, roller } = weaponPhase(
+    grid,
+    [attacker, defender],
+    Array.from({ length: shotCount }, () => [4, 5, 2, 3]).flat(),
+    'Extra draw on cover hit',
+  );
   live.applyAttack(
     'attacker',
     'target',

@@ -1,11 +1,3 @@
-/**
- * Copy-only file cutover adapter over synthetic trees in a fresh temp
- * directory: inventory of exact bytes and recognized shapes, replay-index
- * links, fail-closed path, alias, link, missing and shape rules, verified
- * backup and repeatable restore.
- *
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';

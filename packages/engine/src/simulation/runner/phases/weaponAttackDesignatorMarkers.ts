@@ -12,11 +12,6 @@ import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
 import { createGameEvent } from './utils';
 
-export {
-  iNarcHomingTeams,
-  hasINarcPodType,
-} from '@/utils/gameplay/missileGuidance';
-
 /** The units with a Nemesis pod that a confusable shot goes for first. */
 export function findINarcNemesisInterceptors(options: {
   currentState: IGameState;

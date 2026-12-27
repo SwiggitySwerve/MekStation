@@ -121,8 +121,6 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     if (orders) return { kind: 'Fly', unitId, orders };
     // A pass flies the aircraft straight on.
     if (isInFlight(unit)) return pass;
-  }
-  if (phase === GamePhase.Movement) {
     if (
       shouldClearRotaryJams(unit, maps.weaponsByUnit.get(unitId) ?? []) &&
       mayGiveUnitOrder(session, unitId, 'clear-jam')

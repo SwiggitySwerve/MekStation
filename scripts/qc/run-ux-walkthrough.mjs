@@ -90,7 +90,6 @@ function run() {
     env: {
       ...process.env,
       MEKSTATION_UX_WALKTHROUGH_RUN_DIR: runDir,
-      MEKSTATION_UX_WALKTHROUGH_BUILD_MODE: prod ? 'production' : 'development',
     },
     stdio: 'inherit',
   });
@@ -193,6 +192,11 @@ function printSummary(manifest) {
   );
 }
 
+/** A step's console errors followed by its page errors. */
+function stepErrors(step) {
+  return [...(step.consoleErrors ?? []), ...(step.pageErrors ?? [])];
+}
+
 /**
  * Self-contained review page: journey sections with step cards, screenshots
  * inlined by relative path, console errors surfaced loudly. No external
@@ -204,10 +208,7 @@ export function writeIndexHtml(manifest, options = {}) {
     .map((journey) => {
       const cards = journey.steps
         .map((step) => {
-          const errors = [
-            ...(step.consoleErrors ?? []),
-            ...(step.pageErrors ?? []),
-          ];
+          const errors = stepErrors(step);
           return `
       <div class="card ${step.status}" id="${stepAnchorId(journey, step.index)}">
         <div class="card-head">
@@ -357,10 +358,7 @@ export function writeReviewSkeleton(manifest, options = {}) {
       lines.push('- _No steps recorded._');
     } else {
       for (const step of steps) {
-        const errors = [
-          ...(step.consoleErrors ?? []),
-          ...(step.pageErrors ?? []),
-        ];
+        const errors = stepErrors(step);
         lines.push(
           `- [${markdownText(step.status)}] ${step.index}. ${markdownText(step.title)} (${markdownText(step.surface ?? 'default')})`,
           `  - Route: ${markdownText(stripOrigin(step.route) || '_unknown_')}`,

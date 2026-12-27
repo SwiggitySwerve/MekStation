@@ -1,10 +1,3 @@
-/**
- * Lobby type/helper tests — Wave 3b.
- *
- * Asserts the layout -> seat-matrix expansion plus the `slotId` format
- * that the lobby state machine + WS broadcasts depend on.
- */
-
 import {
   buildSlotId,
   defaultSeats,

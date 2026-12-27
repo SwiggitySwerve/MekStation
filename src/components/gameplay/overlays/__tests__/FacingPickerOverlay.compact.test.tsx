@@ -21,6 +21,8 @@ import { compactFacingGlyph } from '@/components/gameplay/overlays/compactFacing
 import { FacingPickerOverlay } from '@/components/gameplay/overlays/FacingPickerOverlay';
 import { Facing } from '@/types/gameplay';
 
+import { angleGap, bearing } from './facingPicker.test-helpers';
+
 const HEX: IHexCoordinate = { q: 0, r: 0 };
 const FACINGS = [0, 1, 2, 3, 4, 5] as const;
 const STEPS = [0, 1, 2, 3, 4, 5] as const;
@@ -40,34 +42,18 @@ function renderCompact(
     rotationStep === undefined
       ? null
       : createTabletopProjection([HEX], new Map(), rotationStep);
-  const wrap = (node: React.ReactElement) => (
-    <BattleSurface.Provider value={surface}>
+  const wrap = (value: Surface) => (
+    <BattleSurface.Provider value={value}>
       <TabletopProjectionContext.Provider value={projection}>
-        {node}
+        {ui}
       </TabletopProjectionContext.Provider>
     </BattleSurface.Provider>
   );
-  const result = render(wrap(ui));
+  const result = render(wrap(surface));
   return {
     ...result,
-    rerenderWith: (next: Surface) =>
-      result.rerender(
-        <BattleSurface.Provider value={next}>
-          <TabletopProjectionContext.Provider value={projection}>
-            {ui}
-          </TabletopProjectionContext.Provider>
-        </BattleSurface.Provider>,
-      ),
+    rerenderWith: (next: Surface) => result.rerender(wrap(next)),
   };
-}
-
-function degreesFrom(dx: number, dy: number): number {
-  return ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
-}
-
-function angleGap(a: number, b: number): number {
-  const d = Math.abs(a - b) % 360;
-  return Math.min(d, 360 - d);
 }
 
 describe('compactFacingGlyph', () => {
@@ -76,7 +62,7 @@ describe('compactFacingGlyph', () => {
     (step) => {
       for (const facing of FACINGS) {
         const glyph = compactFacingGlyph(facing, step);
-        const heading = degreesFrom(
+        const heading = bearing(
           glyph.tip.x - glyph.centre,
           glyph.tip.y - glyph.centre,
         );
@@ -94,7 +80,7 @@ describe('compactFacingGlyph', () => {
     'keeps map north on the north edge (camera step %i)',
     (step) => {
       const { north, centre } = compactFacingGlyph(Facing.South, step);
-      const mid = degreesFrom(
+      const mid = bearing(
         (north.x1 + north.x2) / 2 - centre,
         (north.y1 + north.y2) / 2 - centre,
       );

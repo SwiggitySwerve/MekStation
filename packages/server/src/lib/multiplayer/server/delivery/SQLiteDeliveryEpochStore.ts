@@ -1,5 +1,6 @@
 /**
- * SQLite delivery-epoch store.
+ * SQLite delivery-epoch store: numbers what each viewer of a campaign was
+ * sent, without gaps.
  *
  * Borrowed-handle adapter over the v13 delivery_epoch,
  * delivery_event_mapping, and delivery_generation tables. Epoch ids are
@@ -11,9 +12,6 @@
  * (epoch, identity) mapping or allocate MAX(sequence)+1 starting at 1.
  * A thrown transaction rolls back every new row, so failed work leaves
  * no reserved gap. Timestamps come from the injected clock.
- *
- * Server-internal only. Not wired into live socket or route paths;
- * PR 8 owns that seam.
  */
 
 import type Database from 'better-sqlite3';
@@ -31,7 +29,6 @@ import {
   type IDeliveryMapping,
   type IDeliverySequenceAssignment,
 } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
-import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 
 import {
   assertAuthorizedViewer,
@@ -43,11 +40,7 @@ import {
   generateOpaqueEpochId,
   hydrateMappingRow,
   invalidRequest,
-  isIdentityUniqueViolation,
-  isSequenceUniqueViolation,
   staleEpochResult,
-  MAX_EPOCH_ID_ATTEMPTS,
-  MAX_SEQUENCE_ALLOC_ATTEMPTS,
   type IDeliveryEpochRow,
   type IDeliveryEpochTuple,
   type IDeliveryMappingRow,
@@ -80,8 +73,7 @@ export class SQLiteDeliveryEpochStore implements IDeliveryEpochStore {
 
   /**
    * Resolves the opaque epoch for the viewer's current 8-tuple.
-   * Creates the row atomically when missing; a UNIQUE race re-reads
-   * the winner so concurrent resolve calls share one id.
+   * Creates the row in the same transaction when missing.
    */
   public resolveEpoch(
     viewer: IAuthorizedViewer,
@@ -101,7 +93,7 @@ export class SQLiteDeliveryEpochStore implements IDeliveryEpochStore {
       if (existing !== null) {
         return this.toBaseline(existing);
       }
-      return this.insertEpochOrReload(tuple, createdAt);
+      return this.insertEpoch(tuple, createdAt);
     })();
   }
 
@@ -275,50 +267,37 @@ export class SQLiteDeliveryEpochStore implements IDeliveryEpochStore {
   }
 
   /**
-   * Inserts a minted opaque id for `tuple`. Id collisions retry mint.
-   * Tuple UNIQUE races reload the winner. Constraint: the id is never
+   * Inserts a minted opaque id for `tuple`. Constraint: the id is never
    * computed from key material.
    */
-  private insertEpochOrReload(
+  private insertEpoch(
     tuple: IDeliveryEpochTuple,
     createdAt: string,
   ): IDeliveryEpochBaseline {
-    for (let attempt = 0; attempt < MAX_EPOCH_ID_ATTEMPTS; attempt += 1) {
-      const deliveryEpochId = generateOpaqueEpochId();
-      try {
-        this.db
-          .prepare(INSERT_EPOCH_SQL)
-          .run(
-            deliveryEpochId,
-            tuple.principalId,
-            tuple.campaignSessionId,
-            tuple.participantId,
-            tuple.membershipRevision,
-            tuple.streamType,
-            tuple.streamId,
-            tuple.projectorVersion,
-            tuple.effectiveGeneration,
-            createdAt,
-          );
-      } catch (error) {
-        if (!isSqliteUniqueConstraintError(error)) throw error;
-        const raced = this.loadEpochByTuple(tuple);
-        if (raced !== null) return this.toBaseline(raced);
-        continue;
-      }
-      const created = this.loadEpochById(deliveryEpochId);
-      if (created === null) {
-        throw invalidRequest();
-      }
-      return this.toBaseline(created);
-    }
-    throw invalidRequest();
+    const deliveryEpochId = generateOpaqueEpochId();
+    this.db
+      .prepare(INSERT_EPOCH_SQL)
+      .run(
+        deliveryEpochId,
+        tuple.principalId,
+        tuple.campaignSessionId,
+        tuple.participantId,
+        tuple.membershipRevision,
+        tuple.streamType,
+        tuple.streamId,
+        tuple.projectorVersion,
+        tuple.effectiveGeneration,
+        createdAt,
+      );
+    return Object.freeze({
+      deliveryEpochId,
+      effectiveGeneration: tuple.effectiveGeneration,
+    });
   }
 
   /**
-   * Reuses an existing mapping or inserts MAX+1. Identity UNIQUE races
-   * re-read and reuse. Sequence UNIQUE races retry allocation inside
-   * this loop so a colliding slot is never left reserved.
+   * Reuses an existing mapping or inserts MAX+1, inside the caller's
+   * IMMEDIATE transaction.
    */
   private allocateOne(
     deliveryEpochId: string,
@@ -334,33 +313,15 @@ export class SQLiteDeliveryEpochStore implements IDeliveryEpochStore {
         reused: true,
       });
     }
-    for (let attempt = 0; attempt < MAX_SEQUENCE_ALLOC_ATTEMPTS; attempt += 1) {
-      const next = this.nextSequence(deliveryEpochId);
-      try {
-        this.db
-          .prepare(INSERT_MAPPING_SQL)
-          .run(deliveryEpochId, identity, next, createdAt);
-      } catch (error) {
-        if (isIdentityUniqueViolation(error)) {
-          const raced = this.loadMapping(deliveryEpochId, identity);
-          if (raced !== null) {
-            return Object.freeze({
-              projectedEventIdentity: identity,
-              deliverySequence: raced.delivery_sequence,
-              reused: true,
-            });
-          }
-        }
-        if (isSequenceUniqueViolation(error)) continue;
-        throw error;
-      }
-      return Object.freeze({
-        projectedEventIdentity: identity,
-        deliverySequence: next,
-        reused: false,
-      });
-    }
-    throw invalidRequest();
+    const next = this.nextSequence(deliveryEpochId);
+    this.db
+      .prepare(INSERT_MAPPING_SQL)
+      .run(deliveryEpochId, identity, next, createdAt);
+    return Object.freeze({
+      projectedEventIdentity: identity,
+      deliverySequence: next,
+      reused: false,
+    });
   }
 
   /** Next gapless sequence for the epoch: 1 when no rows exist. */

@@ -2,7 +2,6 @@ import {
   Facing,
   GameEventType as Event,
   GamePhase as Phase,
-  GameSide as Side,
   MovementType,
   RangeBracket,
   WeaponCategory,
@@ -12,7 +11,11 @@ import {
   type IPilotHitPayload,
   type IWeaponAttack,
 } from '@/types/gameplay';
-import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
+import {
+  MELEE_CONTEXT,
+  mediumLaser,
+  turnUnit,
+} from '@/utils/gameplay/__tests__/sequencedRoster';
 
 import { createPilotHitEvent, createUnitEjectedEvent } from '../gameEvents';
 import {
@@ -27,10 +30,7 @@ import {
   advancePhase,
   appendEvent,
   canAdvancePhase,
-  createGameSession,
   hydrateGameSessionFromEvents,
-  rollInitiative,
-  startGame,
   declareMovement,
   lockMovement,
   declareAttack,
@@ -39,12 +39,13 @@ import {
 } from '../gameSessionCore';
 import { declarePhysicalAttack } from '../gameSessionPhysical';
 import { createDiceRoll } from '../hitLocation';
-import { chooseFirstMover } from '../turnSequence';
+import { rebuild } from './replayForms.test-helpers';
+import { cold, startSequencedMovement } from './sequenced.test-helpers';
 
 const SHOOTERS = ['p', 'o'];
-function finishMovement(adjacent: boolean) {
-  const ids = adjacent ? [...SHOOTERS, 'p2', 'o2'] : SHOOTERS;
-  const units: IGameUnit[] = ids.map((id) =>
+/** Gunnery-1 units, each with one AC/20 round in `<id>-bin`. */
+function ac20Units(ids: readonly string[]): IGameUnit[] {
+  return ids.map((id) =>
     turnUnit(id, {
       gunnery: 1,
       ammoConstruction: [
@@ -59,19 +60,10 @@ function finishMovement(adjacent: boolean) {
       ],
     }),
   );
-  const config = {
-    mapRadius: 8,
-    turnLimit: 10,
-    optionalRules: [],
-    victoryConditions: ['elimination'],
-    seed: 12,
-  };
-  const session = startGame(
-    createGameSession(config, units, { id: 'volley', sequencedTurns: true }),
-    Side.Player,
-  );
-  const rolled = rollInitiative(session, undefined, () => 4);
-  let s = advancePhase(chooseFirstMover(rolled, Side.Player, Side.Player));
+}
+function finishMovement(adjacent: boolean) {
+  const ids = adjacent ? [...SHOOTERS, 'p2', 'o2'] : SHOOTERS;
+  let s = startSequencedMovement('volley', ac20Units(ids));
   // Adjacent: p/o meet at distance 1; p2/o2 are an adjacent pair 3 hexes away.
   const adjacentTo: Record<string, { q: number; r: number }> = {
     p: { q: 0, r: 0 },
@@ -98,7 +90,12 @@ function finishMovement(adjacent: boolean) {
 function prepare(adjacent = false) {
   return advancePhase(finishMovement(adjacent));
 }
-function fire(s: IGameSession, id: string, range = 2) {
+function fire(
+  s: IGameSession,
+  id: string,
+  range = 2,
+  target = id === 'p' ? 'o' : 'p',
+) {
   const w: IWeaponAttack = {
     weaponId: 'ac-' + id,
     weaponName: 'AC/20',
@@ -109,19 +106,21 @@ function fire(s: IGameSession, id: string, range = 2) {
     shortRange: 3,
     mediumRange: 6,
     longRange: 9,
-    isCluster: false,
   };
   return lockAttack(
-    declareAttack(
-      s,
-      id,
-      id === 'p' ? 'o' : 'p',
-      [w],
-      range,
-      RangeBracket.Short,
-    ),
+    declareAttack(s, id, target, [w], range, RangeBracket.Short),
     id,
   );
+}
+
+/** Every longer log up to `after` rebuilds the same through JSON as without. */
+function expectPrefixesRebuild(before: IGameSession, after: IGameSession) {
+  for (let n = before.events.length; n <= after.events.length; n++) {
+    const prefix = after.events.slice(0, n);
+    expect(rebuild(before, prefix).currentState).toEqual(
+      hydrateGameSessionFromEvents(before.id, prefix).currentState,
+    );
+  }
 }
 
 it('keeps a declaration inert while the other side has a shot to declare', () => {
@@ -156,18 +155,7 @@ it.each(['lock', 'eject'])(
     const shooting = advancePhase(injured);
     const order = ['p', 'o2', 'p2'];
     expect(getPhaseActivationOrder(shooting)).toEqual(order);
-    const laser: IWeaponAttack = {
-      weaponId: 'laser',
-      weaponName: 'Medium Laser',
-      damage: 5,
-      heat: 3,
-      category: WeaponCategory.ENERGY,
-      minRange: 0,
-      shortRange: 3,
-      mediumRange: 6,
-      longRange: 9,
-      isCluster: false,
-    };
+    const laser = mediumLaser('laser');
     const declared = declareAttack(
       shooting,
       'p',
@@ -261,21 +249,8 @@ it('reserves both final rounds at lock and honors both lethal return shots in a 
   ]);
   expect(after.currentState.units.p.destroyed).toBe(true);
   expect(after.currentState.units.o.destroyed).toBe(true);
-  for (let n = s.events.length; n <= after.events.length; n++) {
-    const prefix = after.events.slice(0, n);
-    const restored = hydrateGameSessionFromEvents(
-      s.id,
-      JSON.parse(JSON.stringify(prefix)),
-    );
-    expect(restored.currentState).toEqual(
-      hydrateGameSessionFromEvents(s.id, prefix).currentState,
-    );
-  }
-  const loaded = hydrateGameSessionFromEvents(
-    s.id,
-    JSON.parse(JSON.stringify(after.events)),
-  );
-  expect(loaded.currentState).toEqual(after.currentState);
+  expectPrefixesRebuild(s, after);
+  const loaded = cold(after);
   const dice = jest.fn(() => createDiceRoll(1, 1));
   expect(resolveAllAttacks(loaded, dice)).toBe(loaded);
   expect(dice).not.toHaveBeenCalled();
@@ -303,30 +278,28 @@ it('removes adjacent units killed in the shooting volley from later melee while 
 
   const melee = advancePhase(after);
   expect(melee.currentState.phase).toBe(Phase.PhysicalAttack);
-  const ctx = {
-    attackerTonnage: 50,
-    pilotingSkill: 5,
-    targetMovementComplete: true,
-    hexesMoved: 3,
-  };
   for (const [a, t] of [
     ['p', 'o'],
     ['o', 'p'],
     ['p', 'o2'],
   ]) {
     expect(canActInPhysicalAttack(melee, a)).toBe(false);
-    expect(declarePhysicalAttack(melee, a, t, 'punch', ctx)).toBe(melee);
+    expect(declarePhysicalAttack(melee, a, t, 'punch', MELEE_CONTEXT)).toBe(
+      melee,
+    );
   }
-  const loaded = hydrateGameSessionFromEvents(
-    melee.id,
-    JSON.parse(JSON.stringify(melee.events)),
-  );
-  expect(loaded.currentState).toEqual(melee.currentState);
+  const loaded = cold(melee);
   for (const session of [melee, loaded]) {
     expect(getPhaseActivationOrder(session)).toEqual(['p2', 'o2']);
     expect(getActivePhaseUnitId(session)).toBe('p2');
     expect(canActInPhysicalAttack(session, 'p2')).toBe(true);
-    const punched = declarePhysicalAttack(session, 'p2', 'o2', 'punch', ctx);
+    const punched = declarePhysicalAttack(
+      session,
+      'p2',
+      'o2',
+      'punch',
+      MELEE_CONTEXT,
+    );
     expect(punched.events.at(-1)).toEqual(
       expect.objectContaining({
         type: Event.PhysicalAttackDeclared,
@@ -336,38 +309,7 @@ it('removes adjacent units killed in the shooting volley from later melee while 
   }
 });
 it('resolves both allied shots on one target when the earlier shot is lethal, destroying it once', () => {
-  const ids = ['p', 'p2', 'o'];
-  const units: IGameUnit[] = ids.map((id) =>
-    turnUnit(id, {
-      gunnery: 1,
-      ammoConstruction: [
-        {
-          binId: id + '-bin',
-          weaponType: 'AC/20',
-          location: 'right_torso',
-          maxRounds: 1,
-          damagePerRound: 20,
-          isExplosive: true,
-        },
-      ],
-    }),
-  );
-  const session = startGame(
-    createGameSession(
-      {
-        mapRadius: 8,
-        turnLimit: 10,
-        optionalRules: [],
-        victoryConditions: ['elimination'],
-        seed: 12,
-      },
-      units,
-      { id: 'focus-fire', sequencedTurns: true },
-    ),
-    Side.Player,
-  );
-  const rolled = rollInitiative(session, undefined, () => 4);
-  let s = advancePhase(chooseFirstMover(rolled, Side.Player, Side.Player));
+  let s = startSequencedMovement('focus-fire', ac20Units(['p', 'p2', 'o']));
   // Both allies end two hexes from o.
   const dest: Record<string, { q: number; r: number }> = {
     p: { q: 0, r: 1 },
@@ -401,30 +343,7 @@ it('resolves both allied shots on one target when the earlier shot is lethal, de
       s = lockAttack(s, id);
       continue;
     }
-    s = lockAttack(
-      declareAttack(
-        s,
-        id,
-        'o',
-        [
-          {
-            weaponId: 'ac-' + id,
-            weaponName: 'AC/20',
-            damage: 20,
-            heat: 7,
-            category: WeaponCategory.BALLISTIC,
-            minRange: 0,
-            shortRange: 3,
-            mediumRange: 6,
-            longRange: 9,
-            isCluster: false,
-          },
-        ],
-        2,
-        RangeBracket.Short,
-      ),
-      id,
-    );
+    s = fire(s, id, 2, 'o');
     declared++;
     // No shot resolves until every unit has locked.
     if (getActivePhaseUnitId(s)) {
@@ -486,18 +405,8 @@ it('resolves both allied shots on one target when the earlier shot is lethal, de
   }
   expect(after.currentState.units.o.destroyed).toBe(true);
 
-  for (let n = s.events.length; n <= after.events.length; n++) {
-    const prefix = after.events.slice(0, n);
-    expect(
-      hydrateGameSessionFromEvents(s.id, JSON.parse(JSON.stringify(prefix)))
-        .currentState,
-    ).toEqual(hydrateGameSessionFromEvents(s.id, prefix).currentState);
-  }
-  const loaded = hydrateGameSessionFromEvents(
-    s.id,
-    JSON.parse(JSON.stringify(after.events)),
-  );
-  expect(loaded.currentState).toEqual(after.currentState);
+  expectPrefixesRebuild(s, after);
+  const loaded = cold(after);
   const again = jest.fn(dice);
   expect(resolveAllAttacks(loaded, again)).toBe(loaded);
   expect(again).not.toHaveBeenCalled();

@@ -11,12 +11,6 @@
  * returned and the caller can stamp it onto the WebSocket query string
  * via the multiplayer client.
  *
- * Wave 5 of Phase 4 (capstone integration). This endpoint exists so the
- * lobby UI doesn't have to ask the user to expose their vault private
- * key to the browser. A future hardened auth path would mint short-lived
- * tokens against an OAuth provider; for the capstone scope, password +
- * server-side signing is sufficient.
- *
  * Body: `{password?, displayName?, ttlMs?}`.
  * Response: `{token: <base64-json>, playerId, displayName, publicKey}`
  *           or `{error}`.

@@ -25,30 +25,37 @@ import { mapEquipmentWithDiagnostics } from '../equipmentMapping';
 import { UnitLoaderService } from '../unitLoader';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
 });
 
-// MtfFile.java:1044-1049 and 1130-1150 mount both halves (MegaMek 48fcb2f64).
-it('weighs every bin of Orca OC-1X once, both halves of a shared slot included', () => {
-  const orca: IRawSerializedUnit = JSON.parse(
+const read = (file: string): IRawSerializedUnit =>
+  JSON.parse(
     readFileSync(
-      join(
-        process.cwd(),
-        'public/data/units/battlemechs/6-dark-age/standard/Orca OC-1X.json',
-      ),
+      join(process.cwd(), 'public/data/units/battlemechs', file),
       'utf8',
     ),
   );
+const issues = (state: UnitState) =>
+  getEquipmentSlotIssues(
+    state.equipment,
+    state.configuration,
+    state.engineType,
+    state.engineRating,
+    state.gyroType,
+    state.armActuators,
+    state.cockpitType,
+    state.tonnage,
+  );
+
+// MtfFile.java:1044-1049 and 1130-1150 mount both halves (MegaMek 48fcb2f64).
+it('weighs every bin of Orca OC-1X once, both halves of a shared slot included', () => {
+  const orca = read('6-dark-age/standard/Orca OC-1X.json');
   const listed = Object.values(orca.criticalSlots ?? {})
     .flat()
     .flatMap((text) => (/ammo/i.test(text ?? '') ? text!.split('|') : []));
@@ -72,18 +79,7 @@ it('restores Omega SHP-5R weapons into their native superheavy entries', () => {
     expect(item.slots).toEqual([3, 4, 5]);
     expect(item.weight).toBe(11);
   }
-  expect(
-    getEquipmentSlotIssues(
-      state.equipment,
-      state.configuration,
-      state.engineType,
-      state.engineRating,
-      state.gyroType,
-      state.armActuators,
-      state.cockpitType,
-      state.tonnage,
-    ),
-  ).toEqual([]);
+  expect(issues(state)).toEqual([]);
 });
 
 it.each([
@@ -205,9 +201,6 @@ it('reserves native superheavy system entries while retaining standard systems',
  * 1130-1150, 48fcb2f64) and writes the pair back (Mek.java:5562-5563).
  */
 describe('ammunition bins sharing a superheavy slot', () => {
-  const BATTLEMECHS = 'public/data/units/battlemechs';
-  const read = (file: string): IRawSerializedUnit =>
-    JSON.parse(readFileSync(join(process.cwd(), BATTLEMECHS, file), 'utf8'));
   const load = (source: IRawSerializedUnit) =>
     new UnitLoaderService().mapToUnitState(source, true);
   const save = (state: UnitState): IRawSerializedUnit =>
@@ -239,17 +232,6 @@ describe('ammunition bins sharing a superheavy slot', () => {
           other.location === item.location &&
           other.slots?.[0] === item.slots?.[0],
       ),
-    );
-  const issues = (state: UnitState) =>
-    getEquipmentSlotIssues(
-      state.equipment,
-      state.configuration,
-      state.engineType,
-      state.engineRating,
-      state.gyroType,
-      state.armActuators,
-      state.cockpitType,
-      state.tonnage,
     );
   const OMEGA = '5-civil-war/standard/Omega SHP-4X.json';
 
@@ -297,16 +279,7 @@ describe('ammunition bins sharing a superheavy slot', () => {
 
   it('moves both bins of a slot together when the location is compacted', () => {
     const state = load(read(OMEGA));
-    const { assignments, unassigned } = compactEquipmentSlots(
-      state.equipment,
-      state.engineType,
-      state.engineRating,
-      state.gyroType,
-      state.configuration,
-      state.isOmni,
-      state.armActuators,
-      state.cockpitType,
-    );
+    const { assignments, unassigned } = compactEquipmentSlots(state);
     expect(unassigned).toEqual([]);
     const moved = state.equipment.map((item) => ({
       ...item,

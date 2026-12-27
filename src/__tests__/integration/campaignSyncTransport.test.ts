@@ -2,10 +2,8 @@ import type {
   ICampaignSyncTransport,
   ICampaignSyncWebSocket,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { IVaultIdentity } from '@/types/vault';
 
-import * as transportModule from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   campaignSnapshotFromMessage,
   connectCampaignSyncTransport,
@@ -13,7 +11,14 @@ import {
   connectStoredCampaignSyncTransport,
   getActiveCampaignSyncTransport,
   registerCampaignSyncTransport,
+  subscribeActiveCampaignSyncTransport as subscribeActive,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import {
+  boundCampaignSyncTransport,
+  followCampaignSyncSeat,
+  waitForSeatCampaignSnapshot,
+  type ICampaignSyncSeat as ISeat,
+} from '@/lib/campaign/coop/campaignSyncTransportSeat';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import {
   credentialProtocols,
@@ -506,46 +511,6 @@ describe('campaignSyncTransport', () => {
 // G2-RESEAT-1 (P2CG1G2): registry invalidation and seat following
 // =============================================================================
 
-// The new seams are read lazily so this suite still compiles and its other
-// rows still run against a product without them (RED).
-interface ISeat {
-  readonly matchId: string;
-  readonly campaignId: string;
-  readonly playerId: string;
-  readonly role: 'host' | 'guest';
-}
-interface ISeatModule {
-  boundCampaignSyncTransport(seat: ISeat): ICampaignSyncTransport | null;
-  followCampaignSyncSeat(
-    seat: ISeat,
-    attach: (
-      transport: ICampaignSyncTransport,
-      replaced: boolean,
-    ) => () => void,
-  ): () => void;
-  waitForSeatCampaignSnapshot(
-    seat: ISeat,
-    signal: AbortSignal,
-    timeoutMs: number,
-  ): Promise<ICampaignEvent<'CampaignSnapshotPublished'>>;
-}
-function seatModule(): ISeatModule {
-  return jest.requireActual(
-    '@/lib/campaign/coop/campaignSyncTransportSeat',
-  ) as ISeatModule;
-}
-function subscribeActive(matchId: string, onChange: () => void): () => void {
-  const subscribe = (transportModule as unknown as Record<string, unknown>)
-    .subscribeActiveCampaignSyncTransport;
-  if (typeof subscribe !== 'function') {
-    throw new Error('subscribeActiveCampaignSyncTransport is not exported');
-  }
-  return (subscribe as (m: string, f: () => void) => () => void)(
-    matchId,
-    onChange,
-  );
-}
-
 describe('a join the campaign has no seat for', () => {
   afterEach(() => _resetCampaignSyncTransportsForTest());
 
@@ -565,7 +530,7 @@ describe('a join the campaign has no seat for', () => {
       wireToken: 'token',
       socketFactory: sockets.factory,
     });
-    const joined = seatModule().waitForSeatCampaignSnapshot(
+    const joined = waitForSeatCampaignSnapshot(
       seat,
       new AbortController().signal,
       50,
@@ -598,7 +563,7 @@ describe('a join the campaign has no seat for', () => {
       wireToken: 'token',
       socketFactory: sockets.factory,
     });
-    const joined = seatModule().waitForSeatCampaignSnapshot(
+    const joined = waitForSeatCampaignSnapshot(
       seat,
       new AbortController().signal,
       50,
@@ -729,7 +694,6 @@ describe('G2-RESEAT-1 registry invalidation and seat following', () => {
   });
 
   it('follows a seat from A to B, detaching A first, and never attaches or closes a foreign transport', () => {
-    const { followCampaignSyncSeat, boundCampaignSyncTransport } = seatModule();
     const log: [string, ICampaignSyncTransport, boolean?][] = [];
     const a = connect();
     const stop = followCampaignSyncSeat(seat, (transport, replaced) => {
@@ -755,7 +719,6 @@ describe('G2-RESEAT-1 registry invalidation and seat following', () => {
   });
 
   it('waits for the snapshot on the transport currently bound to the seat', async () => {
-    const { waitForSeatCampaignSnapshot } = seatModule();
     connect();
     const controller = new AbortController();
     const waiting = waitForSeatCampaignSnapshot(
@@ -778,7 +741,6 @@ describe('G2-RESEAT-1 registry invalidation and seat following', () => {
   ])(
     'rejects a snapshot whose %s names another campaign',
     async (_label, eventCampaign, stateCampaign) => {
-      const { waitForSeatCampaignSnapshot } = seatModule();
       connect();
       const waiting = waitForSeatCampaignSnapshot(
         seat,
@@ -792,7 +754,6 @@ describe('G2-RESEAT-1 registry invalidation and seat following', () => {
 
   it('settles once on abort or the fixed timeout and stops listening', async () => {
     jest.useFakeTimers();
-    const { waitForSeatCampaignSnapshot } = seatModule();
     connect();
     // The transport's own timers, which the waiters must add nothing to.
     const idle = jest.getTimerCount();

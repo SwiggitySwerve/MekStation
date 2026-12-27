@@ -2,7 +2,6 @@
  * The workshop's stock loadout against the unit loader the editor uses, on
  * real catalog records. Facing that a record keeps only in its "(R)" critical
  * cells must reach the miniature.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

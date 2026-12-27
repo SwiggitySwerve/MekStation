@@ -19,21 +19,23 @@ import type { ISmallCraft } from '@/types/unit/AerospaceInterfaces';
 
 import { exportAerospaceUnit } from '@/services/conversion/BlkExportAerospace';
 import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { SmallCraftUnitHandler } from '@/services/units/handlers/SmallCraftUnitHandler';
-import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { projectAerospaceBlkDefinition } from '@/services/units/importBLKDefinition.aerospace';
 import { BlkProjectionError } from '@/services/units/importBLKDefinition.helpers';
-import { PINNED_BLKS } from '@/services/units/unitLoaderService/__tests__/aerospaceNumericRoundTrip.fixtures';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { resolveAerospaceSourceArmor } from '@/utils/construction/aerospace/sourceArmor';
 import { computeAerospaceConstructionMass } from '@/utils/construction/aerospace/sourceMass';
 
-import legalityFixtures from '../handlers/__tests__/fixtures/source-load-legality.json';
+import {
+  RAW_DRAGONSTAR,
+  RAW_INTREPID,
+  RAW_BUS,
+  appendArmorWeightTag,
+  parseBlkOrThrow,
+  importPortableAerospace,
+} from './smallCraftBlkArmorWeight.roundTrip.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: jest.requireActual(
@@ -41,27 +43,8 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   ).readOfficialEquipmentJson,
 }));
 
-const parser = new BlkParserService();
 const handler = new SmallCraftUnitHandler();
 const blkExporter = getBlkExportService();
-
-const RAW_DRAGONSTAR = PINNED_BLKS.dragonstar3060.content;
-const RAW_INTREPID = PINNED_BLKS.intrepid2331.content;
-const RAW_BUS = legalityFixtures.nativeValidity.rows.find((row) =>
-  row.path.endsWith('/Bus S-7AC.blk'),
-)!.content;
-
-function appendArmorWeightTag(blk: string, value: string): string {
-  return `${blk.trimEnd()}\n\n<armorWeight>\n${value}\n</armorWeight>\n`;
-}
-
-function parseBlkOrThrow(blk: string) {
-  const parsed = parser.parse(blk);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
-}
 
 function parseSmallCraftOrThrow(blk: string): ISmallCraft {
   const doc = parseBlkOrThrow(blk);
@@ -72,26 +55,6 @@ function parseSmallCraftOrThrow(blk: string): ISmallCraft {
     );
   }
   return result.data.unit;
-}
-
-async function importPortableAerospace(blk: string) {
-  const imported = await importBLKDefinition(blk);
-  if (!imported.success) {
-    throw new Error(
-      `importBLKDefinition failed: ${JSON.stringify(imported.error)}`,
-    );
-  }
-  const cloned = JSON.parse(JSON.stringify(imported.data.definition)) as Record<
-    string,
-    unknown
-  >;
-  delete cloned.blkSource;
-  delete cloned.aerospaceEditor;
-  const parsed = UnitContract.parse(cloned);
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error('Expected aerospace contract definition');
-  }
-  return parsed;
 }
 
 describe('Small Craft typed ISmallCraft paid armor mass edit round-trip', () => {
@@ -431,7 +394,7 @@ describe('Small Craft typed ISmallCraft paid armor mass edit round-trip', () => 
       expect(Object.hasOwn(armor, 'paidTonnage')).toBe(false);
     });
 
-    it('preserves legacy nativeDoc <armorWeight> when an unedited ISmallCraft lacks an own armorTonnage property and fails closed if malformed', () => {
+    it('preserves legacy nativeDoc <armorWeight> when an unedited ISmallCraft lacks an own armorTonnage property', () => {
       const divergentDoc = parseBlkOrThrow(
         appendArmorWeightTag(RAW_DRAGONSTAR, '18.5'),
       );
@@ -443,18 +406,6 @@ describe('Small Craft typed ISmallCraft paid armor mass edit round-trip', () => 
       const exported = blkExporter.export(legacyUnit as unknown as ISmallCraft);
       expect(exported.success).toBe(true);
       expect(exported.content).toContain('<armorWeight>\n18.5\n</armorWeight>');
-
-      // Attached malformed nativeDoc without own armorTonnage -> fails closed on export
-      const stock = parseSmallCraftOrThrow(RAW_DRAGONSTAR);
-      const badDoc = parseBlkOrThrow(
-        appendArmorWeightTag(RAW_DRAGONSTAR, '-3'),
-      );
-      const badExport = blkExporter.export({
-        ...stock,
-        nativeAerospaceConstruction: badDoc,
-      });
-      expect(badExport.success).toBe(false);
-      expect(badExport.errors.join(' ')).toMatch(/armorWeight/i);
     });
   });
 

@@ -19,10 +19,6 @@ import {
   _resetEventCounter,
 } from '../prisoner/prisonerEventProcessor';
 
-beforeEach(() => {
-  _resetEventCounter();
-});
-
 // =============================================================================
 // calculatePrisonerCapacity
 // =============================================================================
@@ -64,18 +60,31 @@ describe('calculatePrisonerCapacity', () => {
 });
 
 // =============================================================================
-// MINOR_EVENT_DEFINITIONS
+// MINOR_EVENT_DEFINITIONS and MAJOR_EVENT_DEFINITIONS
 // =============================================================================
 
-describe('MINOR_EVENT_DEFINITIONS', () => {
-  it('has an entry for every MINOR_PRISONER_EVENTS type', () => {
-    for (const eventType of MINOR_PRISONER_EVENTS) {
-      expect(MINOR_EVENT_DEFINITIONS.has(eventType)).toBe(true);
+describe.each([
+  [
+    'MINOR_EVENT_DEFINITIONS',
+    MINOR_EVENT_DEFINITIONS,
+    'MINOR_PRISONER_EVENTS',
+    MINOR_PRISONER_EVENTS,
+  ],
+  [
+    'MAJOR_EVENT_DEFINITIONS',
+    MAJOR_EVENT_DEFINITIONS,
+    'MAJOR_PRISONER_EVENTS',
+    MAJOR_PRISONER_EVENTS,
+  ],
+] as const)('%s', (_map, definitions, listName, eventTypes) => {
+  it(`has an entry for every ${listName} type`, () => {
+    for (const eventType of eventTypes) {
+      expect(definitions.has(eventType)).toBe(true);
     }
   });
 
   it('each entry has a title, description, and something it does', () => {
-    MINOR_EVENT_DEFINITIONS.forEach((def) => {
+    definitions.forEach((def) => {
       expect(def.title).toBeTruthy();
       expect(def.description).toBeTruthy();
       expect(def.effects.length > 0 || EVENT_RESPONSES.has(def.type)).toBe(
@@ -85,39 +94,13 @@ describe('MINOR_EVENT_DEFINITIONS', () => {
   });
 
   it('each entry type matches its map key', () => {
-    MINOR_EVENT_DEFINITIONS.forEach((def, key) => {
+    definitions.forEach((def, key) => {
       expect(def.type).toBe(key);
     });
   });
 });
 
-// =============================================================================
-// MAJOR_EVENT_DEFINITIONS
-// =============================================================================
-
-describe('MAJOR_EVENT_DEFINITIONS', () => {
-  it('has an entry for every MAJOR_PRISONER_EVENTS type', () => {
-    for (const eventType of MAJOR_PRISONER_EVENTS) {
-      expect(MAJOR_EVENT_DEFINITIONS.has(eventType)).toBe(true);
-    }
-  });
-
-  it('each entry has a title, description, and something it does', () => {
-    MAJOR_EVENT_DEFINITIONS.forEach((def) => {
-      expect(def.title).toBeTruthy();
-      expect(def.description).toBeTruthy();
-      expect(def.effects.length > 0 || EVENT_RESPONSES.has(def.type)).toBe(
-        true,
-      );
-    });
-  });
-
-  it('each entry type matches its map key', () => {
-    MAJOR_EVENT_DEFINITIONS.forEach((def, key) => {
-      expect(def.type).toBe(key);
-    });
-  });
-
+describe('MAJOR_EVENT_DEFINITIONS effects', () => {
   it('BREAKOUT has prisoner_escape effect', () => {
     const breakout = MAJOR_EVENT_DEFINITIONS.get(PrisonerEventType.BREAKOUT);
     expect(breakout).toBeDefined();

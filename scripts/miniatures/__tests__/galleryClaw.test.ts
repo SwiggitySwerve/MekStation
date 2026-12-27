@@ -1,11 +1,7 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry, ConeGeometry, type BufferGeometry } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { IStripMesh } from '../gallery/stripMesh';
@@ -16,6 +12,7 @@ import { resolveAmbiguous } from '../gallery/resolveAmbiguous';
 import { supported } from '../gallery/stripCandidates';
 import { articulatedClaw } from '../gallery/stripClaw';
 import { stripMesh } from '../gallery/stripMesh';
+import { geometrySurface } from './geometrySurface.test-support';
 
 function claw(
   change: 'intact' | 'empty' | 'straight' | 'larger' | 'gap' | 'brace',
@@ -41,13 +38,7 @@ function claw(
   if (change === 'brace')
     parts.push(new BoxGeometry(1, 1, 1).translate(4.65, 12, 0));
   const mesh = stripMesh(
-    parts.map((b) => ({
-      positions: Float32Array.from(b.getAttribute('position').array),
-      normals: Float32Array.from(b.getAttribute('normal').array),
-      indices: Uint32Array.from(b.getIndex()!.array),
-      group: G.Upper,
-      material: M.Armor,
-    })),
+    parts.map((b) => geometrySurface(b)),
     G.Upper,
   );
   const { lo, hi } = mesh.shells[2];

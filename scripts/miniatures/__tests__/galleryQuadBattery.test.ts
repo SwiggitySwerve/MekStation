@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry, CylinderGeometry } from 'three';
 
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
@@ -25,6 +24,7 @@ import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { rotaryCluster } from '../gallery/stripRotary';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { geometrySurface } from './geometrySurface.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 65;
@@ -52,13 +52,9 @@ it('requires a complete rotary assembly with four aligned bands and five separat
     ];
   }).flat();
   const detect = (parts: typeof links) => {
-    const surfaces = [armor, plate, ...parts].map((g) => ({
-      material: M.Armor,
-      group: G.Lower,
-      positions: Float32Array.from(g.getAttribute('position').array),
-      normals: Float32Array.from(g.getAttribute('normal').array),
-      indices: Uint32Array.from(g.getIndex()!.array),
-    }));
+    const surfaces = [armor, plate, ...parts].map((g) =>
+      geometrySurface(g, M.Armor, G.Lower),
+    );
     return rotaryCluster(stripMesh(surfaces, G.Lower), L.RIGHT_TORSO, 7);
   };
   const good = detect([...links, ...shafts]);

@@ -9,8 +9,7 @@
  *
  * Anti-tautology rules enforced here (design D7):
  *  1. Independence — `fastForwardLiveEquivalent.ts` never imports the
- *     fast-forward driver or combat runner; the third test in this file
- *     proves it by grep against that module's own source.
+ *     fast-forward driver or combat runner.
  *  2. Honest coverage claim — see this file's + `fastForwardLiveEquivalent
  *     .ts`'s doc comments: a bug INSIDE a shared primitive (fixture
  *     builder, router, `deriveBattleSeed`) would pass both sides
@@ -34,10 +33,7 @@ import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
-import {
-  createInProcessApiFetch,
-  initializeInProcessApiDatabase,
-} from '@/lib/campaign/fastForward/inProcessApiRouter';
+import { createInProcessApiFetch } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import {
   assertRunStatesEqual,
   buildComparableRunState,
@@ -45,14 +41,13 @@ import {
 } from '@/lib/campaign/fastForward/invariants/comparableRunState';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { GameSide } from '@/types/gameplay';
 
 import type { CapturedBattleOutcome } from './fastForwardTestSupport';
 
 import { runLiveEquivalent } from './fastForwardLiveEquivalent';
 import {
   createCapturingRunner,
-  makeAdaptedUnit,
+  primeWorld,
   resetWorld,
 } from './fastForwardTestSupport';
 
@@ -75,15 +70,6 @@ const MAX_DRAIN_DAYS = 5;
 
 const COUNCIL_CONSEQUENCE =
   'Per the 2026-07-09 council decision (open risk 1): a seam-invariant divergence here keeps scenario packs (W4) triage-only permanently — this is the load-bearing check this whole change ultimately exists to make honest.';
-
-function primeWorld(): void {
-  resetWorld();
-  initializeInProcessApiDatabase();
-  adaptUnitMock.mockReset();
-  adaptUnitMock.mockImplementation(async (unitRef, options) =>
-    makeAdaptedUnit(unitRef, options?.side ?? GameSide.Player),
-  );
-}
 
 interface RunResult {
   readonly totalDays: number;
@@ -177,7 +163,7 @@ async function runLiveEquivalentSide(
 
 describe('fastForwardCampaign — live-parity acceptance on seam invariants (design D7)', () => {
   beforeEach(() => {
-    primeWorld();
+    primeWorld(adaptUnitMock);
   });
 
   afterEach(() => {
@@ -187,7 +173,7 @@ describe('fastForwardCampaign — live-parity acceptance on seam invariants (des
 
   it('parity holds between fast-forward and the identical-ordering discrete-step live-equivalent', async () => {
     const fastForwardSide = await runFastForwardSide();
-    primeWorld();
+    primeWorld(adaptUnitMock);
     const liveSide = await runLiveEquivalentSide(0);
 
     // D7 rule 4: day counts (and the in-fiction date they land on) must
@@ -218,7 +204,7 @@ describe('fastForwardCampaign — live-parity acceptance on seam invariants (des
     // prisoners return, e7adc2c). So nobody is taken on either side here.
     const nobodyTaken = { allowPilotCapture: false };
     const fastForwardSide = await runFastForwardSide(nobodyTaken);
-    primeWorld();
+    primeWorld(adaptUnitMock);
     const deferredSide = await runLiveEquivalentSide(1, nobodyTaken);
 
     expect(deferredSide.totalDays).toBe(fastForwardSide.totalDays);

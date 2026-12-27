@@ -4,8 +4,7 @@
  * to a hand-written reset, the paths can drift again (the audit's C7 finding).
  *
  * The reducer's boundary also owns damageThisPhase/lockState (per-phase), and
- * the runner's reset still zeroes damageThisPhase itself; both are the pending
- * D1/D8 questions and are asserted explicitly here, not hidden in the helper.
+ * the runner's reset still zeroes damageThisPhase itself.
  */
 
 import {

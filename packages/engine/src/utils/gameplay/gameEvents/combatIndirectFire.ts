@@ -87,11 +87,6 @@ export function createIndirectFireNarcOverrideEvent(
   };
 }
 
-/**
- * Emitted in addition to IndirectFireSpotterSelected when the spotter's pilot
- * holds the FORWARD_OBSERVER SPA and the +1 spotter-walked penalty is
- * cancelled.
- */
 export function createIndirectFireForwardObserverEvent(
   gameId: string,
   sequence: number,
@@ -128,10 +123,6 @@ export function createIndirectFireForwardObserverEvent(
   };
 }
 
-/**
- * Emitted when the elected spotter is destroyed between to-hit time and damage
- * resolution, forcing an auto-miss.
- */
 export function createIndirectFireSpotterLostEvent(
   gameId: string,
   sequence: number,

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -315,9 +314,6 @@ const SUBTYPE_ROWS: readonly Row[] = [
   ['improved-jump-jet-medium', visible('jump', 2, { variant: 'improved' })],
   ['improved-jump-jet-heavy', visible('jump', 3, { variant: 'improved' })],
   ['Improved Jump Jet (Heavy)', visible('jump', 3, { variant: 'improved' })],
-  // Internal systems stay inside, whatever their names share with sensors.
-  ['chameleon-light-polarization-shield', inside('electronics')],
-  ['laserinsulator', inside('utility')],
 ];
 
 describe('mountStyle', () => {

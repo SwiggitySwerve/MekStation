@@ -3,7 +3,6 @@
  * thigh plate in place, and the center of its pelvis hangs below the cut.
  * Keep the small hip crowns that meet the upper group at the waist.
  * The Clint fits its own thigh cuts from the same measured hip box.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

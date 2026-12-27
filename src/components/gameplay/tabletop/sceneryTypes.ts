@@ -79,11 +79,6 @@ export interface ISceneryPlanInput {
   readonly subdued: boolean;
 }
 
-/** Palette sizes; indices are resolved by the renderer's palette owner. */
-export const SCENERY_WALL_TONES = 6;
-export const SCENERY_ROOF_TONES = 6;
-export const SCENERY_BLOCK_TONES = 3;
-
 export type SceneryTheme =
   | 'lightUrban'
   | 'mediumUrban'

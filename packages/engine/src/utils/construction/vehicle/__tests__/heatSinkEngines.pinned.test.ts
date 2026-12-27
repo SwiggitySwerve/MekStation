@@ -29,8 +29,7 @@ beforeAll(async () => {
  * mass = TestTank.getWeightHeatSinks (TestTank.java:264-270), which subtracts
  * Engine.getWeightFreeEngineHeatSinks (Engine.java:480-493: fusion-class 10,
  * fission 5, fuel cell 1, otherwise 0) and clamps at zero. Values come from a
- * HeatSweepProbe run over all 1,444 mobile vehicles; MekStation matched Java
- * on count and mass for every one of the 1,150 complete combat weights.
+ * HeatSweepProbe run of those classes.
  * Count > free allowance pins the allowance; count <= allowance pins the clamp.
  */
 const rows: readonly (readonly [

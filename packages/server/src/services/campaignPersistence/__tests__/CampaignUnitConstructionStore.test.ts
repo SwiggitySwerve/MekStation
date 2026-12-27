@@ -1,15 +1,6 @@
 /**
- * Immutable assigned-design store over an in-memory database migrated
- * through the real catalog. The store takes the caller's handle and must
- * never reach for the service singleton, so the service is mocked to
- * throw: any fallback to it fails every test.
- *
- * Pins: missing reads null; canonical and custom records round-trip the
- * exact JSON bytes; a repeat of the same record is a no-op; any changed
- * identity, version or byte is a conflict that leaves the row intact;
- * tampered rows throw on read and on write; invalid records write
- * nothing; delete is per campaign; no campaigns foreign key, so a
- * campaign save by INSERT OR REPLACE keeps the constructions.
+ * The store takes the caller's handle; the service singleton is mocked to
+ * throw, so any use of it fails.
  */
 
 import Database from 'better-sqlite3';

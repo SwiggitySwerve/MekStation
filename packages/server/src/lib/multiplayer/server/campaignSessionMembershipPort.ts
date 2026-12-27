@@ -1,23 +1,16 @@
 /**
- * Store-backed membership port for the campaign socket.
- *
- * `bindCampaignSyncConnection` takes membership as an optional port and
- * keeps its pre-6.2 behaviour when none is supplied. This is the adapter
- * production passes, so the durable record is actually consulted rather
- * than merely written.
- *
- * Kept as a separate module rather than a default inside the bind
- * function on purpose: a default would reach for SQLite from every test
- * that binds a socket, and those tests have no database. Absence stays
- * the structural flag; production is the thing that supplies it.
+ * The durable membership port production passes to the campaign socket. A
+ * separate module rather than a default in the bind function: a default would
+ * reach for SQLite from every test that binds a socket. A socket bound without
+ * a port admits on the room code alone.
  */
 
 import {
   activeCampaignSessionMembership,
   bindCampaignSessionParticipant,
+  isRevokedCampaignSessionParticipant,
   revokeCampaignSessionParticipant,
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
-import * as CampaignSessionParticipantStore from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 
 import type { ICampaignSessionMembershipPort } from './bindCampaignSyncConnection';
 
@@ -27,23 +20,14 @@ export function createCampaignSessionMembershipPort(): ICampaignSessionMembershi
     isActive: (campaignId, sessionId, participantId) =>
       activeCampaignSessionMembership(campaignId, sessionId, participantId) !==
       null,
-    isRevoked: (campaignId, sessionId, participantId) =>
-      CampaignSessionParticipantStore.isRevokedCampaignSessionParticipant(
-        campaignId,
-        sessionId,
-        participantId,
-      ),
-    bind: (input) => {
-      // The store's answer, refusals included, goes back whole: the caller
-      // decides.
-      return bindCampaignSessionParticipant({
-        campaignId: input.campaignId,
-        sessionId: input.sessionId,
-        participantId: input.participantId,
-        seat: input.seat,
+    isRevoked: isRevokedCampaignSessionParticipant,
+    // The store's answer, refusals included, goes back whole: the caller
+    // decides.
+    bind: (input) =>
+      bindCampaignSessionParticipant({
+        ...input,
         boundAt: new Date().toISOString(),
-      });
-    },
-    revoke: (input) => revokeCampaignSessionParticipant(input),
+      }),
+    revoke: revokeCampaignSessionParticipant,
   };
 }

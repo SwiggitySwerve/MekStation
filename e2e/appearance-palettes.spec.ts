@@ -1,18 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
-async function savedAppearance(page: Page) {
-  return page.evaluate(
-    () => JSON.parse(localStorage.getItem('mekstation-appearance')!).state,
-  );
-}
-
-async function surface(page: Page) {
-  return page
-    .locator('body')
-    .evaluate((body) =>
-      getComputedStyle(body).getPropertyValue('--surface-base').trim(),
-    );
-}
+import { paletteSurface, savedAppearance } from './helpers/appearance';
 
 test('appearance palettes save immediately and survive navigation and reload @appearance', async ({
   page,
@@ -21,7 +9,7 @@ test('appearance palettes save immediately and survive navigation and reload @ap
   await expect(
     page.getByRole('button', { name: 'Gunmetal', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => surface(page)).toBe('#14181a');
+  await expect.poll(() => paletteSurface(page)).toBe('#14181a');
   const palettes = [
     ['Petrol Teal', 'petrol', '#0e353d'],
     ['Field Olive', 'field', '#2a381e'],
@@ -39,7 +27,7 @@ test('appearance palettes save immediately and survive navigation and reload @ap
   ];
   for (const [name, id, color] of palettes) {
     await page.getByRole('button', { name, exact: true }).click();
-    await expect.poll(() => surface(page)).toBe(color);
+    await expect.poll(() => paletteSurface(page)).toBe(color);
     expect(await savedAppearance(page)).toMatchObject({ uiTheme: id });
     await expect(
       page.getByRole('button', { name: 'Save Theme', exact: true }),
@@ -68,17 +56,17 @@ test('appearance palettes save immediately and survive navigation and reload @ap
     accentColor: 'violet',
   });
   await page.reload();
-  await expect.poll(() => surface(page)).toBe('#0e353d');
+  await expect.poll(() => paletteSurface(page)).toBe('#0e353d');
   await expect(
     page.getByRole('button', { name: 'Violet', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Field Olive', exact: true }).click();
-  await expect.poll(() => surface(page)).toBe('#2a381e');
+  await expect.poll(() => paletteSurface(page)).toBe('#2a381e');
   await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   // Arrive first: checked mid-navigation the palette trivially still holds,
   // and the late route change would then override the next page.goto.
   await expect(page).toHaveURL(/\/$/);
-  await expect.poll(() => surface(page)).toBe('#2a381e');
+  await expect.poll(() => paletteSurface(page)).toBe('#2a381e');
   expect(await savedAppearance(page)).toMatchObject({
     uiTheme: 'field',
     accentColor: 'violet',
@@ -86,7 +74,7 @@ test('appearance palettes save immediately and survive navigation and reload @ap
   await page.goto('/settings#appearance');
   await page.getByRole('button', { name: 'Gunmetal', exact: true }).click();
   await page.reload();
-  await expect.poll(() => surface(page)).toBe('#14181a');
+  await expect.poll(() => paletteSurface(page)).toBe('#14181a');
   const palettePicker = page
     .getByRole('button', { name: 'Gunmetal', exact: true })
     .locator('xpath=../..');

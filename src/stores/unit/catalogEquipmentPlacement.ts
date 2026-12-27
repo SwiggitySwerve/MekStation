@@ -3,10 +3,7 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { keptSourceCells } from '@/services/construction/editableMechProjection';
-import {
-  getPlacementRule,
-  getSplitEquipmentRule,
-} from '@/types/equipment/EquipmentPlacement';
+import { isSplitEquipment } from '@/types/equipment/EquipmentPlacement';
 import {
   createCalculatedEquipment,
   recalculateTargetingComputers,
@@ -77,7 +74,7 @@ export function previewCatalogEquipmentPlacement(
     nextEquipment.reduce((sum, mounted) => sum + mounted.weight, 0),
     state.equipment.reduce((sum, mounted) => sum + mounted.weight, 0),
   );
-  if (getSplitEquipmentRule(item.id) || getPlacementRule(item.id)?.canSplit) {
+  if (isSplitEquipment(item.id)) {
     return {
       equipment,
       locations: [],
@@ -86,10 +83,9 @@ export function previewCatalogEquipmentPlacement(
         'This equipment uses split allocation. Add it unassigned, then allocate it in Critical Slots.',
     };
   }
-  const locations = singleLocationOptions(
-    equipment,
-    { ...state, keptCells: keptSourceCells(state) },
-    readOnly,
-  );
+  const locations = singleLocationOptions(equipment, {
+    ...state,
+    keptCells: keptSourceCells(state),
+  });
   return { equipment, locations, weightChange };
 }

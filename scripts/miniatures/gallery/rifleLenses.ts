@@ -2,7 +2,6 @@
  * A fist can hide the center of the box around an inboard wrist laser.
  * Follow the outboard rifle back to the forearm and check the actual
  * shaft and exposed lens there before removing anything from either arm.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { transformByFrame } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {

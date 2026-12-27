@@ -34,7 +34,6 @@ function created(name: string) {
 const originalNodeEnv = process.env.NODE_ENV;
 
 afterEach(() => {
-  jest.restoreAllMocks();
   if (originalNodeEnv === undefined) {
     // @ts-expect-error Next types NODE_ENV as a required readonly key; restore its absence.
     delete process.env.NODE_ENV;

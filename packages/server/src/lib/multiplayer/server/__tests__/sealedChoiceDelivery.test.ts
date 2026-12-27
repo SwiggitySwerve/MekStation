@@ -3,15 +3,12 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createMocks } from 'node-mocks-http';
 import { randomUUID } from 'node:crypto';
 
-import type { IAdaptedUnit } from '@/engine/types';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import type { IWeapon } from '@/simulation/ai/types';
-import type { IGameUnit } from '@/types/gameplay';
 import type { IGameEvent } from '@/types/gameplay';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { InteractiveSession } from '@/engine/InteractiveSession';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { createSealedChoiceReveal } from '@/lib/battle-session/sealedChoices';
 import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
@@ -24,20 +21,12 @@ import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats'
 import { createMatchWireSealedChoiceAudienceContext } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
 import { sealedDeclarationsRevealedBy } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
 import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
-import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { readUnitOwners } from '@/lib/multiplayer/unitCommand';
 import spectateHandler from '@/pages/api/multiplayer/matches/[id]/spectate';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -51,25 +40,26 @@ import { disableTestMode, enableTestMode } from '@/utils/logger';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { getMatchHostRegistry } from '../MatchHostRegistry';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-import {
-  handleLobbyIntent,
-  type IServerMatchHostLobbyContext,
-} from '../ServerMatchHostLobbyIntents';
+import { ServerMatchHost } from '../ServerMatchHost';
 import { fixtureIdentity } from './coopMissionCreate.fixture';
 import {
   MissionReplySchema,
   openRouteFixture,
   post,
 } from './coopMissionCreate.harness';
+import { expectNoAuthorityNumbers } from './deliveryFixtures';
 import {
   activeUnit,
+  adaptedUnit,
   createIntentSender,
   createSequencedHost,
   errorCodes,
   flushDrop,
+  gameUnit,
+  replayed,
   SEAT_OF,
-  socket as sequencedSocket,
+  socket,
+  type IRecordedSocket,
 } from './sequencedHost.test-helpers';
 import { heldGeneration } from './viewerHead.test-helpers';
 
@@ -79,10 +69,6 @@ afterAll(disableTestMode);
 
 const MATCH_ID = 'sealed-choice-delivery';
 
-interface IRecordedSocket extends IMatchSocket {
-  readonly sent: IServerMessage[];
-}
-
 /** What the others are told of a stored event: not which order it came from. */
 function told(event: IGameEvent | undefined): Record<string, unknown> {
   const { intentId: _order, ...payload } = {
@@ -91,58 +77,8 @@ function told(event: IGameEvent | undefined): Record<string, unknown> {
   return payload;
 }
 
-function socket(): IRecordedSocket {
-  const sent: IServerMessage[] = [];
-  return {
-    send(data: string) {
-      sent.push(JSON.parse(data) as IServerMessage);
-    },
-    close() {},
-    readyState: 1,
-    sent,
-  } as IRecordedSocket;
-}
-
-function adaptedUnit(
-  id: string,
-  side: GameSide,
-  position: { readonly q: number; readonly r: number },
-): IAdaptedUnit {
-  return {
-    id,
-    side,
-    position,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  } as IAdaptedUnit;
-}
-
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  } as IGameUnit;
-}
+const bareUnit = (id: string, side: GameSide, r: number) =>
+  adaptedUnit({ id, side, position: { q: 0, r }, weapons: [], armored: false });
 
 function eventFrames(socketValue: IRecordedSocket): Array<{
   readonly deliverySequence?: number;
@@ -166,20 +102,11 @@ function eventFrames(socketValue: IRecordedSocket): Array<{
   );
 }
 
-function isMovementFinalization(event: {
-  readonly type: GameEventType;
-  readonly payload: unknown;
-}): boolean {
-  if (event.type !== GameEventType.PhaseChanged) return false;
-  if (
-    typeof event.payload !== 'object' ||
-    event.payload === null ||
-    Array.isArray(event.payload)
-  ) {
-    return false;
-  }
-  return Object.entries(event.payload).some(
-    ([key, value]) => key === 'fromPhase' && value === GamePhase.Movement,
+function isMovementFinalization(event: IGameEvent): boolean {
+  return (
+    event.type === GameEventType.PhaseChanged &&
+    (event.payload as { readonly fromPhase?: GamePhase }).fromPhase ===
+      GamePhase.Movement
   );
 }
 
@@ -201,37 +128,6 @@ async function intent(
     `connection-${playerId}`,
     playerId,
   );
-}
-
-/**
- * Every event a replay bundle delivered to one socket, flattened out of
- * its `ReplayChunk` pages. Replay is the surface that serves the
- * COMMITTED rows, so this is what a reveal has to agree with.
- */
-function replayedEvents(socketValue: IRecordedSocket): Array<{
-  readonly id?: string;
-  readonly payload?: unknown;
-  readonly type?: string;
-}> {
-  const out: Array<{
-    readonly id?: string;
-    readonly payload?: unknown;
-    readonly type?: string;
-  }> = [];
-  for (const message of socketValue.sent as Array<{
-    readonly kind?: string;
-    readonly events?: Array<{
-      readonly id?: string;
-      readonly payload?: unknown;
-      readonly type?: string;
-    }>;
-  }>) {
-    if (message.kind !== 'ReplayChunk' || !Array.isArray(message.events)) {
-      continue;
-    }
-    out.push(...message.events);
-  }
-  return out;
 }
 
 /** `spectator` adds a current spectator seat for `watcher` (B10). */
@@ -329,8 +225,8 @@ async function makeHost(
     turnLimit: 5,
     random: new SeededRandom(11),
     grid: createMinimalGrid(6),
-    playerUnits: [adaptedUnit('unit-one', GameSide.Player, { q: 0, r: 0 })],
-    opponentUnits: [adaptedUnit('unit-two', GameSide.Opponent, { q: 0, r: 3 })],
+    playerUnits: [bareUnit('unit-one', GameSide.Player, 0)],
+    opponentUnits: [bareUnit('unit-two', GameSide.Opponent, 3)],
     gameUnits: [
       gameUnit('unit-one', GameSide.Player),
       gameUnit('unit-two', GameSide.Opponent),
@@ -338,8 +234,7 @@ async function makeHost(
     diceSeed: 11,
     ...(options.sequencedTurns ? { sequencedTurns: true } : {}),
   });
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
   const playerOne = socket();
   const playerTwo = socket();
   host.attachSocket(playerOne, 'player-one');
@@ -383,13 +278,14 @@ async function driveToMovementReveal(
   if (playerOnePosition === undefined) {
     throw new Error('player one has no position');
   }
-  await intent(host, 'player-one', 'move-one', {
+  const declared = await intent(host, 'player-one', 'move-one', {
     kind: 'Move',
     unitId: 'unit-one',
     to: { q: playerOnePosition.q, r: playerOnePosition.r - 1 },
     facing: Facing.North,
     movementType: 'walk',
   });
+  expect(errorCodes(declared)).toEqual([]);
   const playerTwoPosition =
     host.getSessionForTests().currentState.units['unit-two']?.position;
   if (playerTwoPosition === undefined) {
@@ -415,82 +311,38 @@ async function driveToMovementReveal(
   return { move };
 }
 
+function expectUnbrokenDelivery(frames: ReturnType<typeof eventFrames>): void {
+  const delivery = frames.map((frame) => frame.deliverySequence);
+  expect(delivery).toEqual(
+    delivery.map((_value, index) => (delivery[0] ?? 0) + index),
+  );
+}
+
 describe('sealed two-player tactical choices', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   it('withholds a committed move without a delivery gap, then delivers its original after movement finalization', async () => {
-    const { host, playerOne, playerTwo, store } = await makeHost();
-
-    for (let step = 0; step < 3; step += 1) {
-      if (host.getSessionForTests().currentState.phase === GamePhase.Movement) {
-        break;
-      }
-      await intent(host, 'player-one', `to-movement-${step}`, {
-        kind: 'AdvancePhase',
-      });
-    }
-    expect(host.getSessionForTests().currentState.phase).toBe(
-      GamePhase.Movement,
-    );
-    playerOne.sent.length = 0;
-    playerTwo.sent.length = 0;
-    const playerOnePosition =
-      host.getSessionForTests().currentState.units['unit-one']?.position;
-    expect(playerOnePosition).toBeDefined();
-    if (playerOnePosition === undefined) return;
-
-    const moveMessages = await intent(host, 'player-one', 'move-one', {
-      kind: 'Move',
-      unitId: 'unit-one',
-      to: { q: playerOnePosition.q, r: playerOnePosition.r - 1 },
-      facing: Facing.North,
-      movementType: 'walk',
+    const { host, playerOne, playerTwo } = await makeHost();
+    let actorFrames: ReturnType<typeof eventFrames> = [];
+    let preReveal: ReturnType<typeof eventFrames> = [];
+    const { move } = await driveToMovementReveal(host, () => {
+      expect(host.getSessionForTests().currentState.phase).toBe(
+        GamePhase.Movement,
+      );
+      actorFrames = eventFrames(playerOne);
+      preReveal = eventFrames(playerTwo);
     });
-    expect(moveMessages.filter((message) => message.kind === 'Error')).toEqual(
-      [],
-    );
-    const committed = host.getSessionForTests().events;
-    expect(committed.map((event) => event.type)).toContain(
-      GameEventType.MovementDeclared,
-    );
-    const move = committed.find(
-      (event) => event.type === GameEventType.MovementDeclared,
-    );
-    expect(move).toBeDefined();
-    if (move === undefined) return;
-
-    const actorFrames = eventFrames(playerOne);
     expect(actorFrames.map((frame) => frame.event?.id)).toContain(move.id);
-
-    const preReveal = eventFrames(playerTwo);
     expect(preReveal.map((frame) => frame.event?.id)).not.toContain(move.id);
     expect(JSON.stringify(preReveal)).not.toContain('"q":0,"r":-1');
-    const preRevealDelivery = preReveal.map((frame) => frame.deliverySequence);
-    expect(preRevealDelivery).toEqual(
-      preRevealDelivery.map(
-        (_delivery, index) => (preRevealDelivery[0] ?? 0) + index,
-      ),
-    );
+    expectUnbrokenDelivery(preReveal);
 
-    const playerTwoPosition =
-      host.getSessionForTests().currentState.units['unit-two']?.position;
-    expect(playerTwoPosition).toBeDefined();
-    if (playerTwoPosition === undefined) return;
-
-    await intent(host, 'player-two', 'move-two', {
-      kind: 'Move',
-      unitId: 'unit-two',
-      to: { q: playerTwoPosition.q, r: playerTwoPosition.r + 1 },
-      facing: Facing.South,
-      movementType: 'walk',
-    });
-    await intent(host, 'player-one', 'finalize-movement', {
-      kind: 'AdvancePhase',
-    });
     expect(host.getSessionForTests().currentState.phase).toBe(
       GamePhase.WeaponAttack,
     );
     const finalization = host
       .getSessionForTests()
-      .events.findLast((event) => isMovementFinalization(event));
+      .events.findLast(isMovementFinalization);
     expect(finalization).toBeDefined();
     if (finalization === undefined) return;
     expect(
@@ -501,41 +353,23 @@ describe('sealed two-player tactical choices', () => {
     ).toContain(move.id);
 
     const postReveal = eventFrames(playerTwo);
-    expect(postReveal.map((frame) => frame.event?.id)).toContain(move.id);
-    const revealed = postReveal.filter((frame) => frame.event?.id === move.id);
-    expect(revealed).toHaveLength(1);
-    // The yardstick is the COMMITTED row, not the session's copy of it.
-    // The two differ by the fields the commit path stamps onto its copy
-    // (`intentId`, captured `rolls`), so comparing the reveal against
-    // the session made this row blind to a reveal that republished an
-    // event the authority never wrote down.
-    const committedMove = (await store.getEvents(MATCH_ID)).find(
-      (event) => event.id === move.id,
-    );
-    expect(committedMove).toBeDefined();
-    expect(revealed[0]?.event?.payload).toEqual(told(committedMove));
     expect(
-      postReveal.some(
-        (frame) => frame.event?.type === GameEventType.PhaseChanged,
-      ),
+      postReveal.filter((frame) => frame.event?.id === move.id),
+    ).toHaveLength(1);
+    expect(
+      postReveal
+        .slice(preReveal.length)
+        .some((frame) => frame.event?.type === GameEventType.PhaseChanged),
     ).toBe(true);
-    const postRevealDelivery = postReveal.map(
-      (frame) => frame.deliverySequence,
-    );
-    expect(postRevealDelivery).toEqual(
-      postRevealDelivery.map(
-        (_delivery, index) => (postRevealDelivery[0] ?? 0) + index,
-      ),
-    );
+    expectUnbrokenDelivery(postReveal);
   });
 
   it('reveals the COMMITTED declaration, byte-identical to what replay serves the same viewer', async () => {
     const { host, playerTwo, store } = await makeHost();
     const { move } = await driveToMovementReveal(host);
 
-    // The committed record is the store row, not the session's copy:
-    // `commitThenPublish` persists the stamped batch while the engine's
-    // in-memory log keeps the pre-stamp original.
+    // Compare with the stored row: it carries the order ID, the session's copy
+    // does not.
     const committedRow = (await store.getEvents(MATCH_ID)).find(
       (event) => event.id === move.id,
     );
@@ -549,12 +383,8 @@ describe('sealed two-player tactical choices', () => {
       (frame) => frame.event?.id === move.id,
     );
     expect(revealed).toHaveLength(1);
-    // The letter of E2E-22: the reveal is the COMMITTED event, not a
-    // copy the authority never wrote down.
     expect(revealed[0]?.event?.payload).toEqual(told(committedRow));
 
-    // The letter of E2E-26: replay of the same event for the same
-    // viewer carries the same payload fields the live reveal did.
     const rejoin = socket();
     host.attachSocket(rejoin, 'player-two');
     await host.handleSessionJoin(
@@ -565,7 +395,7 @@ describe('sealed two-player tactical choices', () => {
       0,
       REPLAY_FIDELITY_READER_MAX_VERSION,
     );
-    const replayedMove = replayedEvents(rejoin).filter(
+    const replayedMove = replayed(rejoin).filter(
       (event) => event.id === move.id,
     );
     expect(replayedMove).toHaveLength(1);
@@ -577,36 +407,32 @@ describe('sealed two-player tactical choices', () => {
     const warned = jest
       .spyOn(console, 'warn')
       .mockImplementation(() => undefined);
-    try {
-      const realGetEvents = store.getEvents;
-      const { move } = await driveToMovementReveal(host, () => {
-        // The commit path is untouched; only the reveal's lookup of the
-        // committed row comes up empty. Fail-closed means the opponent
-        // gets NO copy - never the session's uncommitted one.
-        jest
-          .spyOn(store, 'getEvents')
-          .mockImplementation(async (matchId, fromSeq) =>
-            (await realGetEvents(matchId, fromSeq)).filter(
-              (event) => event.type !== GameEventType.MovementDeclared,
-            ),
-          );
-      });
+    const realGetEvents = store.getEvents;
+    const { move } = await driveToMovementReveal(host, () => {
+      // The commit path is untouched; only the reveal's lookup of the
+      // committed row comes up empty. Fail-closed means the opponent
+      // gets NO copy - never the session's uncommitted one.
+      jest
+        .spyOn(store, 'getEvents')
+        .mockImplementation(async (matchId, fromSeq) =>
+          (await realGetEvents(matchId, fromSeq)).filter(
+            (event) => event.type !== GameEventType.MovementDeclared,
+          ),
+        );
+    });
 
-      const opponentFrames = eventFrames(playerTwo);
-      expect(opponentFrames.map((frame) => frame.event?.id)).not.toContain(
-        move.id,
-      );
-      // The trigger itself still published, so the row is measuring a
-      // withheld reveal and not a dead run that published nothing.
-      expect(
-        opponentFrames.some(
-          (frame) => frame.event?.type === GameEventType.PhaseChanged,
-        ),
-      ).toBe(true);
-      expect(warned).toHaveBeenCalled();
-    } finally {
-      jest.restoreAllMocks();
-    }
+    const opponentFrames = eventFrames(playerTwo);
+    expect(opponentFrames.map((frame) => frame.event?.id)).not.toContain(
+      move.id,
+    );
+    // The trigger itself still published, so the row is measuring a
+    // withheld reveal and not a dead run that published nothing.
+    expect(
+      opponentFrames.some(
+        (frame) => frame.event?.type === GameEventType.PhaseChanged,
+      ),
+    ).toBe(true);
+    expect(warned).toHaveBeenCalled();
   });
 });
 
@@ -657,7 +483,7 @@ describe('sealed choices to a current spectator seat', () => {
         REPLAY_FIDELITY_READER_MAX_VERSION,
       );
       expect(
-        replayedEvents(rejoin)
+        replayed(rejoin)
           .filter((event) => event.id === move.id)
           .map((event) => event.payload),
       ).toEqual([revealed[0]?.event?.payload]);
@@ -672,7 +498,7 @@ describe('sealed choices to a current spectator seat', () => {
       const { move } = await driveToMovementReveal(host, async () => {
         await host.sendReplay(early, 0, 'watcher');
       });
-      const ids = replayedEvents(early).map((event) => event.id);
+      const ids = replayed(early).map((event) => event.id);
       expect(ids.length).toBeGreaterThan(0);
       expect(ids).not.toContain(move.id);
       expect(JSON.stringify(early.sent)).not.toContain(
@@ -721,13 +547,12 @@ describe('mission match membership after spectating', () => {
     );
     const watcher = fixtureIdentity();
     expect((await spectate(matchId, watcher)).statusCode).toBe(201);
-    const epoch = await source.currentMembershipRevision(matchId);
+    // Every member's row carries the session's epoch; the host stays seated.
+    const sessionEpoch = async () =>
+      (await source.lookupMembership(fixture.host.playerId, matchId))!
+        .membershipRevision;
+    const epoch = await sessionEpoch();
     expect(epoch).not.toBe(before.membershipRevision);
-    expect(
-      await new MatchSeatMembershipSource(
-        fixture.store,
-      ).currentMembershipRevision(matchId),
-    ).toBe(epoch);
     const renewed = await resolver.resolve(
       mintVerifiedPrincipal(fixture.guest.playerId),
       matchId,
@@ -814,17 +639,15 @@ describe('mission match membership after spectating', () => {
       await host.admitSocket(socket(), fixtureIdentity().playerId),
     ).toBeNull();
     expect((await spectate(matchId, watcher)).statusCode).toBe(201);
-    expect(await source.currentMembershipRevision(matchId)).toBe(epoch);
+    expect(await sessionEpoch()).toBe(epoch);
     expect((await spectate(matchId, fixture.guest)).statusCode).toBe(409);
     expect((await spectate(matchId, fixtureIdentity())).statusCode).toBe(201);
-    const secondEpoch = await source.currentMembershipRevision(matchId);
+    const secondEpoch = await sessionEpoch();
     expect(secondEpoch).not.toBe(epoch);
     await fixture.store.updateMatchMeta(matchId, {
       playerIds: [fixture.host.playerId],
     });
-    expect(await source.currentMembershipRevision(matchId)).not.toBe(
-      secondEpoch,
-    );
+    expect(await sessionEpoch()).not.toBe(secondEpoch);
     expect(
       await source.lookupMembership(fixture.guest.playerId, matchId),
     ).toBeNull();
@@ -870,11 +693,7 @@ describe('same-side sealed declaration delivery', () => {
     const row = host
       .getSessionForTests()
       .events.find((e) => e.type === GameEventType.MovementDeclared);
-    expect({
-      row,
-      result,
-      phase: host.getSessionForTests().currentState.phase,
-    }).toMatchObject({ row: expect.any(Object) });
+    expect(row).toBeDefined();
     for (const receiver of [playerOne, ally])
       expect(eventFrames(receiver).map((f) => f.event?.id)).toContain(row?.id);
     if (!watcher) throw new Error('missing watcher');
@@ -997,15 +816,9 @@ describe('mission membership modes', () => {
   );
   it('the pure spectator owner rejects roster membership before idempotent rejoin', () => {
     const watcher = { playerId: 'watcher', displayName: 'Watcher' };
-    // Typed with the roster parameter so the row compiles before it exists.
-    const withRoster: (
-      seats: Parameters<typeof addSpectatorSeat>[0],
-      player: Parameters<typeof addSpectatorSeat>[1],
-      roster: readonly string[],
-    ) => unknown = addSpectatorSeat;
     const seats = addSpectatorSeat([], watcher);
-    expect(() => withRoster([], watcher, ['watcher'])).toThrow();
-    expect(() => withRoster(seats, watcher, ['watcher'])).toThrow();
+    expect(() => addSpectatorSeat([], watcher, ['watcher'])).toThrow();
+    expect(() => addSpectatorSeat(seats, watcher, ['watcher'])).toThrow();
   });
 });
 
@@ -1074,7 +887,7 @@ describe('same-side sealed declarations on replay and reconnect', () => {
         ]) {
           const viewer = await viewFor(host, path, playerId);
           seen.set(playerId, {
-            ids: replayedEvents(viewer).map((event) => event.id),
+            ids: replayed(viewer).map((event) => event.id),
             wire: JSON.stringify(viewer.sent),
           });
         }
@@ -1103,7 +916,7 @@ describe('same-side sealed declarations on replay and reconnect', () => {
       'watcher',
     ])
       expect(
-        replayedEvents(await viewFor(host, 'replay', playerId)).filter(
+        replayed(await viewFor(host, 'replay', playerId)).filter(
           (event) => event.id === move.id,
         ),
       ).toHaveLength(1);
@@ -1338,7 +1151,7 @@ describe('version-4 movement reveal at each unit lock', () => {
         await heldGeneration(host, playerId),
       );
       expect(
-        replayedEvents(rejoin).filter((event) => event.id === moveOne.id),
+        replayed(rejoin).filter((event) => event.id === moveOne.id),
       ).toHaveLength(1);
       const deliveries = rejoin.sent.flatMap((frame) =>
         frame.kind === 'ReplayChunk' ? (frame.deliverySequences ?? []) : [],
@@ -1351,7 +1164,7 @@ describe('version-4 movement reveal at each unit lock', () => {
       const replay = socket();
       await host.sendReplay(replay, 0, playerId);
       expect(
-        replayedEvents(replay).filter((event) => event.id === moveOne.id),
+        replayed(replay).filter((event) => event.id === moveOne.id),
       ).toHaveLength(1);
     }
   });
@@ -1658,7 +1471,7 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
     expect(
       events().find((event) => event.id === last?.id)?.sequence,
     ).toBeGreaterThan(shot.sequence);
-    const rejoin = sequencedSocket();
+    const rejoin = socket();
     await host.handleSessionJoin(
       rejoin,
       viewerId,
@@ -1697,7 +1510,7 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
     ).toBe(true);
     expect(received(viewer).map((frame) => frame.id)).not.toContain(shot.id);
 
-    const rejoin = sequencedSocket();
+    const rejoin = socket();
     await host.handleSessionJoin(
       rejoin,
       viewerId,
@@ -1760,7 +1573,7 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
 
     host.detachSocket(viewer);
     await flushDrop();
-    const rejoin = sequencedSocket();
+    const rejoin = socket();
     host.attachSocket(rejoin, viewerId);
     await host.handleSessionJoin(
       rejoin,
@@ -1789,18 +1602,6 @@ describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
     // Resume reuses issued numbers and never mints new ones.
     expect(host.viewerIssued(viewerId)).toBe(issued);
     // No authority number reaches the seat.
-    for (const frame of rejoin.sent as unknown as Array<{
-      readonly kind?: string;
-      readonly events?: readonly object[];
-      readonly event?: object;
-    }>) {
-      if (frame.kind === 'ReplayStart')
-        expect(frame).not.toHaveProperty('fromSeq');
-      if (frame.kind === 'ReplayEnd') expect(frame).not.toHaveProperty('toSeq');
-      for (const event of frame.events ?? [])
-        expect(event).not.toHaveProperty('sequence');
-      if (frame.event !== undefined)
-        expect(frame.event).not.toHaveProperty('sequence');
-    }
+    expectNoAuthorityNumbers(rejoin.sent);
   });
 });

@@ -9,6 +9,7 @@ import {
   createHexGrid,
   deriveMovementRangeHexForDestination,
   makeComponentDamage,
+  projectAdjacent,
   makeUnitAtOrigin,
 } from './reachable.test-helpers';
 
@@ -48,22 +49,16 @@ it('preserves tracked and wheeled destroyed-gyro movement exceptions', () => {
 });
 
 it('keeps Playtest3 three-hit heavy-duty gyro ground movement unblocked', () => {
-  const grid = createHexGrid({ radius: 5 });
-  const unit = {
-    ...makeUnitAtOrigin(),
-    facing: Facing.Southeast,
-    gyroType: GyroType.HEAVY_DUTY,
-    componentDamage: makeComponentDamage({ gyroHits: 3 }),
-  };
-
-  const projection = deriveMovementRangeHexForDestination(
-    unit,
-    MovementType.Walk,
-    grid,
-    { walkMP: 4, runMP: 6, jumpMP: 0 },
-    { q: 1, r: 0 },
+  const projection = projectAdjacent(
+    {
+      gyroType: GyroType.HEAVY_DUTY,
+      componentDamage: makeComponentDamage({ gyroHits: 3 }),
+    },
+    {},
     'normal',
-    { optionalRules: ['playtest_3'] },
+    {
+      optionalRules: ['playtest_3'],
+    },
   );
 
   expect(projection).toMatchObject({
@@ -74,23 +69,11 @@ it('keeps Playtest3 three-hit heavy-duty gyro ground movement unblocked', () => 
 });
 
 it('keeps a two-hit heavy-duty gyro stand-up rollable instead of destroyed', () => {
-  const grid = createHexGrid({ radius: 5 });
-  const unit = {
-    ...makeUnitAtOrigin(),
-    facing: Facing.Southeast,
+  const projected = projectAdjacent({
     prone: true,
     gyroType: GyroType.HEAVY_DUTY,
     componentDamage: makeComponentDamage({ gyroHits: 2 }),
-  };
-  const cap: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
-
-  const projected = deriveMovementRangeHexForDestination(
-    unit,
-    MovementType.Walk,
-    grid,
-    cap,
-    { q: 1, r: 0 },
-  );
+  });
 
   expect(projected).toMatchObject({
     mpCost: 3,
@@ -107,23 +90,11 @@ it('keeps a two-hit heavy-duty gyro stand-up rollable instead of destroyed', () 
 });
 
 it('blocks prone ground projection when a heavy-duty gyro reaches three hits', () => {
-  const grid = createHexGrid({ radius: 5 });
-  const unit = {
-    ...makeUnitAtOrigin(),
-    facing: Facing.Southeast,
+  const projected = projectAdjacent({
     prone: true,
     gyroType: GyroType.HEAVY_DUTY,
     componentDamage: makeComponentDamage({ gyroHits: 3 }),
-  };
-  const cap: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
-
-  const projected = deriveMovementRangeHexForDestination(
-    unit,
-    MovementType.Walk,
-    grid,
-    cap,
-    { q: 1, r: 0 },
-  );
+  });
 
   expect(projected).toMatchObject({
     mpCost: 2,
@@ -142,24 +113,17 @@ it('blocks prone ground projection when a heavy-duty gyro reaches three hits', (
 });
 
 it('keeps a three-hit heavy-duty gyro rollable under Playtest3 rules', () => {
-  const grid = createHexGrid({ radius: 5 });
-  const unit = {
-    ...makeUnitAtOrigin(),
-    facing: Facing.Southeast,
-    prone: true,
-    gyroType: GyroType.HEAVY_DUTY,
-    componentDamage: makeComponentDamage({ gyroHits: 3 }),
-  };
-  const cap: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
-
-  const projected = deriveMovementRangeHexForDestination(
-    unit,
-    MovementType.Walk,
-    grid,
-    cap,
-    { q: 1, r: 0 },
+  const projected = projectAdjacent(
+    {
+      prone: true,
+      gyroType: GyroType.HEAVY_DUTY,
+      componentDamage: makeComponentDamage({ gyroHits: 3 }),
+    },
+    {},
     'normal',
-    { optionalRules: ['playtest_3'] },
+    {
+      optionalRules: ['playtest_3'],
+    },
   );
 
   expect(projected).toMatchObject({
@@ -177,24 +141,17 @@ it('keeps a three-hit heavy-duty gyro rollable under Playtest3 rules', () => {
 });
 
 it('blocks Playtest3 heavy-duty gyro stand-up at four hits', () => {
-  const grid = createHexGrid({ radius: 5 });
-  const unit = {
-    ...makeUnitAtOrigin(),
-    facing: Facing.Southeast,
-    prone: true,
-    gyroType: GyroType.HEAVY_DUTY,
-    componentDamage: makeComponentDamage({ gyroHits: 4 }),
-  };
-  const cap: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
-
-  const projected = deriveMovementRangeHexForDestination(
-    unit,
-    MovementType.Walk,
-    grid,
-    cap,
-    { q: 1, r: 0 },
+  const projected = projectAdjacent(
+    {
+      prone: true,
+      gyroType: GyroType.HEAVY_DUTY,
+      componentDamage: makeComponentDamage({ gyroHits: 4 }),
+    },
+    {},
     'normal',
-    { optionalRules: ['playtest_3'] },
+    {
+      optionalRules: ['playtest_3'],
+    },
   );
 
   expect(projected).toMatchObject({
@@ -214,24 +171,12 @@ it('blocks Playtest3 heavy-duty gyro stand-up at four hits', () => {
 });
 
 it('projects stand-up PSR modifier details from represented pilot and gyro state', () => {
-  const grid = createHexGrid({ radius: 5 });
-  const unit = {
-    ...makeUnitAtOrigin(),
-    facing: Facing.Southeast,
+  const projected = projectAdjacent({
     prone: true,
     piloting: 4,
     pilotWounds: 1,
     componentDamage: makeComponentDamage({ gyroHits: 1 }),
-  };
-  const cap: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
-
-  const projected = deriveMovementRangeHexForDestination(
-    unit,
-    MovementType.Walk,
-    grid,
-    cap,
-    { q: 1, r: 0 },
-  );
+  });
 
   expect(projected).toMatchObject({
     reachable: true,

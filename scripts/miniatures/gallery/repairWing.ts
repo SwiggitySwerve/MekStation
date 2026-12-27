@@ -2,7 +2,6 @@
  * A winged biped can have separate inner and outer skins that cross the
  * normal cut planes. Keep the original shells, including the split vane
  * at the waist. A failed ownership check leaves the candidate unchanged.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

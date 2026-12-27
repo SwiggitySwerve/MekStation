@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import path from 'node:path';
 
 import { ForceStatsCompleteness } from '@/components/force/ForceStatsCompleteness';
 import { calculateStats } from '@/services/forces/ForceRepository.helpers';

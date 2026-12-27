@@ -1,7 +1,6 @@
 /**
  * A rigid quad can carry twin bores on one side and a single lined bore
  * on the other. Their casings overlap the tops of the front hip joints.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

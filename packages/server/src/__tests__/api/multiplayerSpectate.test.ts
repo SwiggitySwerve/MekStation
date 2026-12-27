@@ -60,6 +60,33 @@ async function seedMatch(
   });
 }
 
+/** A live host of an empty seeded battle, after its opening has been queued. */
+async function seededHost(
+  matchId: string,
+  store: ReturnType<typeof getDefaultMatchStore>,
+) {
+  const host = ServerMatchHost.create(matchId, store, {
+    mapRadius: 8,
+    turnLimit: 20,
+    random: new SeededRandom(42),
+    grid: createMinimalGrid(8),
+    playerUnits: [],
+    opponentUnits: [],
+    gameUnits: [],
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  return host;
+}
+
+/** A signed-in player who is about to watch. */
+const watcher = (playerId: string) => ({
+  ok: true,
+  playerId,
+  publicKey: 'pk',
+  token: {},
+});
+
 describe('POST /api/multiplayer/matches/:id/spectate', () => {
   it('admits a new spectator at the cap after a middle viewer detaches with a unique slot', async () => {
     await seedMatch('capacity-reuse', 'active');
@@ -73,23 +100,8 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
       });
     }
     await store.updateMatchMeta(meta.matchId, { seats });
-    const host = ServerMatchHost.create(meta.matchId, store, {
-      mapRadius: 8,
-      turnLimit: 20,
-      random: new SeededRandom(42),
-      grid: createMinimalGrid(8),
-      playerUnits: [],
-      opponentUnits: [],
-      gameUnits: [],
-    });
-    await Promise.resolve();
-    await Promise.resolve();
-    authMock.mockResolvedValue({
-      ok: true,
-      playerId: 'new-watcher',
-      publicKey: 'pk',
-      token: {},
-    });
+    const host = await seededHost(meta.matchId, store);
+    authMock.mockResolvedValue(watcher('new-watcher'));
     const full = spectateCall(meta.matchId);
     await handler(full.req, full.res);
     expect(full.result.statusCode).toBe(409);
@@ -115,17 +127,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
   it('refuses a match completed through gameplay without adding a spectator', async () => {
     await seedMatch('finished-game', 'active');
     const store = getDefaultMatchStore();
-    const host = ServerMatchHost.create('finished-game', store, {
-      mapRadius: 8,
-      turnLimit: 20,
-      random: new SeededRandom(42),
-      grid: createMinimalGrid(8),
-      playerUnits: [],
-      opponentUnits: [],
-      gameUnits: [],
-    });
-    await Promise.resolve();
-    await Promise.resolve();
+    const host = await seededHost('finished-game', store);
     await store.updateMatchMeta('finished-game', {
       seats: defaultSeats('1v1').map((seat) =>
         seat.slotId === 'alpha-1'
@@ -144,12 +146,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
       intent: { kind: 'Concede', side: 'player' },
     });
     const before = await store.getMatchMeta('finished-game');
-    authMock.mockResolvedValue({
-      ok: true,
-      playerId: 'pid_watcher',
-      publicKey: 'pk',
-      token: {},
-    });
+    authMock.mockResolvedValue(watcher('pid_watcher'));
     const { req, res, result } = spectateCall('finished-game');
     await handler(req, res);
     expect(result.statusCode).toBe(409);
@@ -164,12 +161,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
   });
 
   it('appends a spectator seat for an active match', async () => {
-    authMock.mockResolvedValue({
-      ok: true,
-      playerId: 'pid_watcher',
-      publicKey: 'pk',
-      token: {},
-    });
+    authMock.mockResolvedValue(watcher('pid_watcher'));
     await seedMatch('m1', 'active');
     const { req, res, result } = spectateCall('m1');
     await handler(req, res);
@@ -184,12 +176,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
   });
 
   it('answers 500 when the stored match lacks the new seat', async () => {
-    authMock.mockResolvedValue({
-      ok: true,
-      playerId: 'pid_watcher',
-      publicKey: 'pk',
-      token: {},
-    });
+    authMock.mockResolvedValue(watcher('pid_watcher'));
     await seedMatch('m1', 'active');
     const store = getDefaultMatchStore();
     const meta = await store.getMatchMeta('m1');
@@ -204,12 +191,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
   });
 
   it('rejects spectating a lobby match with 409', async () => {
-    authMock.mockResolvedValue({
-      ok: true,
-      playerId: 'pid_watcher',
-      publicKey: 'pk',
-      token: {},
-    });
+    authMock.mockResolvedValue(watcher('pid_watcher'));
     await seedMatch('m-lobby', 'lobby');
     const { req, res, result } = spectateCall('m-lobby');
     await handler(req, res);
@@ -225,12 +207,7 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
   });
 
   it('404s an unknown match', async () => {
-    authMock.mockResolvedValue({
-      ok: true,
-      playerId: 'pid_watcher',
-      publicKey: 'pk',
-      token: {},
-    });
+    authMock.mockResolvedValue(watcher('pid_watcher'));
     const { req, res, result } = spectateCall('nope');
     await handler(req, res);
     expect(result.statusCode).toBe(404);
@@ -258,13 +235,6 @@ describe('POST /api/multiplayer/matches/:id/spectate', () => {
         });
       return { reached, release };
     }
-
-    const watcher = (playerId: string) => ({
-      ok: true,
-      playerId,
-      publicKey: 'pk',
-      token: {},
-    });
 
     afterEach(() => jest.restoreAllMocks());
 

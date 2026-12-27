@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
+import {
+  getBlkExportService,
+  type ExportableBlkUnit,
+} from '@/services/conversion/BlkExportServiceCore';
 import { parseBlkLineList } from '@/services/conversion/BlkParserService.helpers';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
@@ -12,9 +14,12 @@ import {
 } from '@/unit-editor/infantryState';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 
+import { parseBlkOrThrow } from './parseBlk.test-helpers';
+
+export { parseBlkOrThrow };
+
 export const INFANTRY_DIR = 'public/data/units/infantry';
 export const blkExporter = getBlkExportService();
-export const blkParser = new BlkParserService();
 
 export function loadCatalogDoc(filename: string): IUnitContract {
   return UnitContract.parse(
@@ -35,20 +40,12 @@ export function detach(state: InfantryState, isModified = true): InfantryState {
   };
 }
 
-export function exportBlkOrThrow(state: InfantryState): string {
-  const result = blkExporter.export(state);
+export function exportBlkOrThrow(unit: ExportableBlkUnit): string {
+  const result = blkExporter.export(unit);
   if (!result.success || !result.content) {
     throw new Error(`BLK export failed: ${result.errors.join('; ')}`);
   }
   return result.content;
-}
-
-export function parseBlkOrThrow(blk: string) {
-  const parsed = blkParser.parse(blk);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
 }
 
 export function fieldGunLines(

@@ -1,4 +1,5 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
@@ -209,33 +210,45 @@ itWithModels(
   120000,
 );
 
+/** The rack is refused once the picked board vertices move by `dy`. */
+function expectShiftRefused(
+  print: Awaited<ReturnType<typeof fixture>>,
+  from: (s: IMiniatureSurface) => boolean,
+  picked: (x: number, y: number, z: number) => boolean,
+  dy: number,
+) {
+  const { board } = print;
+  let moved = 0;
+  const surfaces = board.strip.surfaces.map((s) => {
+    if (!from(s)) return s;
+    const positions = s.positions.slice();
+    for (let i = 0; i < positions.length; i += 3) {
+      if (picked(positions[i], positions[i + 1], positions[i + 2])) {
+        positions[i + 1] += dy;
+        moved++;
+      }
+    }
+    return { ...s, positions };
+  });
+  expect(moved).toBeGreaterThan(0);
+  expect(
+    pairedRetainedRack({
+      ...print,
+      board: { ...board, strip: { ...board.strip, surfaces } },
+    }),
+  ).toBeUndefined();
+}
+
 itWithModels(
   'rejects a displaced Grigori helmet brow even with all six original wells intact',
   async () => {
     const print = await fixture();
-    const { board } = print;
-    let moved = 0;
-    const surfaces = board.strip.surfaces.map((s) => {
-      if (s.group !== G.Upper || s.material !== M.Helmet) return s;
-      const positions = s.positions.slice();
-      for (let i = 0; i < positions.length; i += 3) {
-        if (
-          Math.abs(positions[i + 1] - 0.609) < 0.001 &&
-          positions[i + 2] > 48
-        ) {
-          positions[i + 1] += 0.12;
-          moved++;
-        }
-      }
-      return { ...s, positions };
-    });
-    expect(moved).toBeGreaterThan(0);
-    expect(
-      pairedRetainedRack({
-        ...print,
-        board: { ...board, strip: { ...board.strip, surfaces } },
-      }),
-    ).toBeUndefined();
+    expectShiftRefused(
+      print,
+      (s) => s.group === G.Upper && s.material === M.Helmet,
+      (_x, y, z) => Math.abs(y - 0.609) < 0.001 && z > 48,
+      0.12,
+    );
   },
   120000,
 );
@@ -245,29 +258,14 @@ itWithModels(
   async () => {
     const print = await fixture();
     expect(pairedRetainedRack(print)?.wells).toHaveLength(6);
-    const { board } = print;
-    let moved = 0;
-    const surfaces = board.strip.surfaces.map((s) => {
-      if (s.group !== G.Upper) return s;
-      const positions = s.positions.slice();
-      for (let i = 0; i < positions.length; i += 3) {
-        if (
-          Math.abs(positions[i + 1] + 0.6574) < 0.001 &&
-          Math.hypot(positions[i] - 1.7355, positions[i + 2] - 47.8515) < 0.36
-        ) {
-          positions[i + 1] -= 0.04;
-          moved++;
-        }
-      }
-      return { ...s, positions };
-    });
-    expect(moved).toBeGreaterThan(0);
-    expect(
-      pairedRetainedRack({
-        ...print,
-        board: { ...board, strip: { ...board.strip, surfaces } },
-      }),
-    ).toBeUndefined();
+    expectShiftRefused(
+      print,
+      (s) => s.group === G.Upper,
+      (x, y, z) =>
+        Math.abs(y + 0.6574) < 0.001 &&
+        Math.hypot(x - 1.7355, z - 47.8515) < 0.36,
+      -0.04,
+    );
   },
   120000,
 );

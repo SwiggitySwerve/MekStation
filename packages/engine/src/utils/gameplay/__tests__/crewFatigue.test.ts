@@ -84,7 +84,6 @@ const laser: IWeaponAttack = {
   shortRange: 3,
   mediumRange: 6,
   longRange: 9,
-  isCluster: false,
 } as IWeaponAttack;
 
 function battle(attacker: Partial<IGameUnit>): IGameSession {

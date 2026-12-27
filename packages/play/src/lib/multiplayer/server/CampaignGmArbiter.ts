@@ -45,10 +45,7 @@ import type {
   IGuestProposal,
 } from '@/types/campaign/CoopCampaign';
 
-import {
-  defaultArbiterTimers,
-  type ICampaignGmArbiterTimers,
-} from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
+import { PRODUCTION_PROPOSAL_TIMEOUT_MS } from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
 import { loadStarMapFor } from '@/lib/multiplayer/server/CampaignMatchHost.doors';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import {
@@ -116,31 +113,11 @@ export type ProposalResolvedListener = (result: GuestProposalResult) => void;
 // Arbiter
 
 /**
- * Per `polish-wave-6.2-gaps` (gap #3): the default host-review timeout. A
- * proposal that sits in `pending` longer than this without a host
- * decision auto-resolves as `vetoed` with `reason: 'host-review-timeout'`
- * so the guest's `<GuestProposalSurface>` pending overlay clears.
- *
- * Five minutes is long enough for a host to read the proposal and decide,
- * short enough that a guest doesn't sit blocked indefinitely if the host
- * went AFK / disconnected.
- */
-const DEFAULT_PROPOSAL_TIMEOUT_MS = 5 * 60_000;
-
-/**
- * Options for `CampaignGmArbiter`. Per `polish-wave-6.2-gaps` (gap #3),
- * `proposalTimeoutMs` configures how long a `host-review` proposal may
- * sit `pending` before the arbiter auto-vetoes it. Pass `0` to disable
- * the timeout (legacy behavior).
+ * Options for `CampaignGmArbiter`. `proposalTimeoutMs` is how long a
+ * `host-review` proposal may sit `pending` before the auto-veto; `0` disables it.
  */
 export interface ICampaignGmArbiterOptions {
   readonly proposalTimeoutMs?: number;
-  /**
-   * Injectable setTimeout/clearTimeout pair. Production omits this.
-   * Tests pass a recording pair so cancel-on-decide and release-on-close
-   * can be asserted without depending on Jest fake timers alone.
-   */
-  readonly timers?: ICampaignGmArbiterTimers;
 }
 
 export class CampaignGmArbiter {
@@ -162,19 +139,13 @@ export class CampaignGmArbiter {
   private readonly closedListeners = new Set<() => void>();
   private readonly listeners = new Set<PendingProposalListener>();
   private readonly resolvedListeners = new Set<ProposalResolvedListener>();
-  /**
-   * Per polish-wave-6.2-gaps (gap #3): the maximum time a proposal may
-   * sit in `pending` before the arbiter auto-vetoes it. 0 disables.
-   */
+  /** How long a proposal may stay `pending` before the auto-veto; 0 disables. */
   private readonly timeoutMs: number;
-  private readonly scheduleTimeout: ICampaignGmArbiterTimers['setTimeout'];
-  private readonly cancelScheduled: ICampaignGmArbiterTimers['clearTimeout'];
   /**
-   * Per polish-wave-6.2-gaps (gap #3): active auto-veto timers keyed by
-   * proposalId, so `decide()` can cancel the timer when the host resolves
-   * the proposal before timeout fires.
+   * Active auto-veto timers keyed by proposalId, so `decide()` can cancel
+   * the timer when the host resolves the proposal before timeout fires.
    */
-  private readonly timers = new Map<string, unknown>();
+  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private closed = false;
 
   /** Transport checks this immediately before submit, without an intervening await. */
@@ -188,15 +159,13 @@ export class CampaignGmArbiter {
   ) {
     this.host = host;
     this.mode = mode;
-    this.timeoutMs = options.proposalTimeoutMs ?? DEFAULT_PROPOSAL_TIMEOUT_MS;
-    const timers = options.timers ?? defaultArbiterTimers;
-    this.scheduleTimeout = timers.setTimeout;
-    this.cancelScheduled = timers.clearTimeout;
+    this.timeoutMs =
+      options.proposalTimeoutMs ?? PRODUCTION_PROPOSAL_TIMEOUT_MS;
   }
 
   /**
-   * The armed auto-veto interval. Production sites must pass
-   * `PRODUCTION_PROPOSAL_TIMEOUT_MS`; 0 means the watchdog is off.
+   * The armed auto-veto interval, `PRODUCTION_PROPOSAL_TIMEOUT_MS` unless
+   * told otherwise; 0 means the watchdog is off.
    */
   get proposalTimeoutMs(): number {
     return this.timeoutMs;
@@ -379,8 +348,8 @@ export class CampaignGmArbiter {
     }
     // The proposal leaves the queue regardless of the decision.
     this.pending.delete(proposalId);
-    // Per polish-wave-6.2-gaps (gap #3): cancel the auto-veto timer so a
-    // resolved proposal never receives a stale timeout-veto.
+    // Cancel the auto-veto timer so a resolved proposal never receives a
+    // stale timeout-veto.
     this.cancelTimeoutFor(proposalId);
     this.notifyPending();
 
@@ -400,8 +369,8 @@ export class CampaignGmArbiter {
   };
 
   /**
-   * Per `polish-wave-6.2-gaps` (gap #3): auto-veto a proposal that has
-   * sat in `pending` longer than `proposalTimeoutMs`. Unlike `decide()`,
+   * Auto-veto a proposal that has sat in `pending` longer than
+   * `proposalTimeoutMs`. Unlike `decide()`,
    * the rejection envelope carries `reason: 'host-review-timeout'` so the
    * guest UI can label the badge "host didn't respond" rather than
    * "host said no". The proposal is removed from the queue, timer cleared,
@@ -453,13 +422,7 @@ export class CampaignGmArbiter {
       undefined,
       this.host.intentContext,
     );
-    if (validation.ok) return { ok: true };
-    // `validateCampaignIntent` touches no head, so it cannot produce a
-    // stale-head refusal. Narrowing here keeps that fact local instead of
-    // making every caller handle a case that cannot occur.
-    return validation.code === CAMPAIGN_STALE_HEAD
-      ? { ok: false, code: INVALID_CAMPAIGN_INTENT, reason: 'malformed-intent' }
-      : validation;
+    return validation;
   }
 
   /**
@@ -519,7 +482,7 @@ export class CampaignGmArbiter {
   private cancelTimeoutFor(proposalId: string): void {
     const timer = this.timers.get(proposalId);
     if (timer !== undefined) {
-      this.cancelScheduled(timer);
+      clearTimeout(timer);
       this.timers.delete(proposalId);
     }
   }
@@ -539,13 +502,13 @@ export class CampaignGmArbiter {
       effectSummary: describeProposalEffect(proposal),
     });
 
-    // Per polish-wave-6.2-gaps (gap #3): arm the auto-veto timer. The
-    // arbiter fires its own callback rather than going through `decide()`
+    // Arm the auto-veto timer. The arbiter fires its own callback rather
+    // than going through `decide()`
     // so the resulting rejection carries `reason: 'host-review-timeout'`
     // (distinguishable in the guest UI). 0 means "no timeout" — preserves
     // legacy behavior for callers that opt out.
     if (this.timeoutMs > 0) {
-      const timer = this.scheduleTimeout(() => {
+      const timer = setTimeout(() => {
         this.autoVetoForTimeout(proposal.proposalId);
       }, this.timeoutMs);
       // Node-only: don't keep the event loop alive for an idle timer.

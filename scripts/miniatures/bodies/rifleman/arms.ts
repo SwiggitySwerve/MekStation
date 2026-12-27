@@ -321,23 +321,17 @@ export function arm(part: AddPart, side: Side): void {
     [4.2 - k, 7.3 - k],
     [0.135, 7.3 - k],
   ];
-  for (const sign of [-1, 1] as const) {
-    add(
-      'cheek-' + sign,
-      place(
-        wedge(
-          [
-            [11, half(0.7)],
-            [12, half(0)],
-            [19.7, half(0)],
-            [20.2, half(0.3)],
-          ],
-          0.2,
-        ),
-        { scale: [sign, 1, 1] },
-      ),
-    );
-  }
+  const sideCheek = wedge(
+    [
+      [11, half(0.7)],
+      [12, half(0)],
+      [19.7, half(0)],
+      [20.2, half(0.3)],
+    ],
+    0.2,
+  );
+  for (const sign of [-1, 1] as const)
+    add('cheek-' + sign, place(sideCheek, { scale: [sign, 1, 1] }));
   add('rail', box(5.05, 6.3, 14.1, 16.3, -3.6, 2.8, 0.3));
   // Three small round ribs in each flank, at the front edge of the casing.
   const rib = lathe(

@@ -1,7 +1,4 @@
 /**
- * Encounter Store
- *
- * Zustand store for managing encounter state in the UI.
  * Uses API routes for persistence to avoid bundling SQLite in the browser.
  */
 

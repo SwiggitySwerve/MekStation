@@ -9,6 +9,7 @@ import type { IAwayCampaign } from '@/lib/multiplayer/awayCampaign';
 import type { AwayGameState, IAwayGame } from '@/lib/multiplayer/awayGame';
 import type { IDoorBuild, IDoorGameInfo } from '@/lib/multiplayer/homeDoorGame';
 
+import { parseDoorAddress } from '@/lib/multiplayer/doorAddress';
 import { DIFFERENT_GAME } from '@/lib/multiplayer/homeDoorGame';
 import { logger } from '@/utils/logger';
 
@@ -23,7 +24,6 @@ import {
   type IDestination,
   type IDeviceRequests,
 } from './deviceRequest';
-import { parseDoorAddress } from './doorAddress';
 import { createDoorClient } from './doorClient';
 import { copyRecord, type IRecordStore } from './recordCopy';
 import { compareBuilds } from './sameBuild';
@@ -44,8 +44,6 @@ export interface IAwayGamesOptions {
   readonly connect?: (options: IDoorClientOptions) => IDoorClient;
   readonly askMs?: number;
 }
-
-export type { AwayAnswer } from './awayAnswer';
 
 export interface IAwayGames extends IDeviceRequests {
   /** Joins with the code, begins the copy and returns the game. */

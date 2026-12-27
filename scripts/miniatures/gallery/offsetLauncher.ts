@@ -2,7 +2,6 @@
  * On the offset cockpit casting the three sockets under the grille are
  * laser bores. Fit a removable missile plate to the closed armor above
  * them. The plate is an estimate, never an additional artist removal.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 

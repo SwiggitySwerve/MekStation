@@ -2,7 +2,6 @@
  * Some simplified torso housings bridge a socket that is open on the studio
  * mesh. Restore clearance behind the measured lip, without moving the mount,
  * shrinking the wells or replacing the artist's surrounding armor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

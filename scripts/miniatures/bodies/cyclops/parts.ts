@@ -2,9 +2,7 @@
  * Shapes the Cyclops needs beyond the shared ones: plates from an outline,
  * pods from planes, pocketed fronts and parts set onto a sloped face.
  */
-import { ShapeUtils, Vector2 } from 'three';
-
-import { facing, prism } from '../concave';
+import { cover, facing, prism } from '../concave';
 import {
   add,
   cross,
@@ -175,25 +173,9 @@ function closeFront(
   recesses: readonly (readonly Point2[])[],
   floor: number,
 ): Mesh {
-  const flat = (p: Point2): Vector2 => new Vector2(...p);
-  /** Faces at height y over an outline and its holes, facing +Y. */
-  const cover = (
-    outer: readonly Point2[],
-    holes: readonly (readonly Point2[])[],
-    y: number,
-  ): void => {
-    const points = [outer, ...holes].flat();
-    for (const face of ShapeUtils.triangulateShape(
-      outer.map(flat),
-      holes.map((h) => h.map(flat)),
-    )) {
-      const [a, b, c] = face.map((i): Vec3 => [points[i][0], y, points[i][1]]);
-      facing(out, a, b, c, [0, 1, 0]);
-    }
-  };
-  cover(outline, recesses, front);
+  cover(out, outline, recesses, front);
   for (const hole of recesses) {
-    cover(hole, [], floor);
+    cover(out, hole, [], floor);
     const [hx, hz] = centre(hole);
     hole.forEach((p, i) => {
       const q = hole[(i + 1) % hole.length];

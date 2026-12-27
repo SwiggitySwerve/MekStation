@@ -11,24 +11,19 @@ import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState'
 import type { ForcesStore } from './useForcesStore';
 import type { MissionsStore } from './useMissionsStore';
 
+// Optional fields may be missing in test doubles.
 interface CampaignStoreForRosterState {
   campaign: ICampaign | null;
-  /** A day is being advanced; optional for test doubles. */
+  /** A day is being advanced. */
   dayAdvanceInFlight?: boolean;
-  /**
-   * Id of a campaign that entered the store by storage rehydration. The
-   * persistence store reads it to tell a legacy browser copy from a
-   * campaign created this session; optional so existing test doubles of
-   * this accessor keep satisfying the shape.
-   */
+  /** Set by rehydration: it tells a legacy browser copy from this session's campaign. */
   rehydratedCampaignId?: string | null;
-  /** Identity of the persisted copy (task 1.3); optional for test doubles. */
   cachedCampaignKey?: ICampaignCacheKey | null;
   setCachedCampaignKey?: (key: ICampaignCacheKey | null) => void;
-  /** The unsaved-edit marker (`campaignPendingWrite`); optional for test doubles. */
+  /** The unsaved-edit marker (`campaignPendingWrite`). */
   pendingWrite?: IPendingWrite | null;
   setPendingWrite?: (marker: IPendingWrite | null) => void;
-  /** The battle results it holds; optional for test doubles. */
+  /** The battle results it holds. */
   pendingBattleOutcomes?: ICampaign['pendingBattleOutcomes'];
   processedBattleIds?: ICampaign['processedBattleIds'];
   updateCampaign: (updates: Partial<ICampaign>) => void;

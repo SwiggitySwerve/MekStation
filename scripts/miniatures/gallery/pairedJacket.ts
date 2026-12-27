@@ -1,6 +1,5 @@
 /**
  * A ridged gun jacket can lose the intervening peaks during simplification.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 import { Vector3 } from 'three';

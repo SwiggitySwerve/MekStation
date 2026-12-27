@@ -135,7 +135,7 @@ export class PendingPeerTracker {
   };
 
   /**
-   * True iff this player currently has an active grace timer.
+   * True iff this player is awaited, with or without a grace timer.
    */
   isPending = (playerId: string): boolean => {
     return this.entries.has(playerId);
@@ -147,10 +147,7 @@ export class PendingPeerTracker {
    */
   getAllPending = (): readonly IPendingPeerEntry[] => {
     const out: IPendingPeerEntry[] = [];
-    // `Array.from(values())` instead of `for..of` so the codebase's
-    // pre-ES2015 iteration target stays happy without flipping the
-    // tsconfig globally.
-    for (const e of Array.from(this.entries.values())) {
+    for (const e of this.entries.values()) {
       const { timer: _timer, ...entry } = e;
       out.push(entry);
     }
@@ -168,7 +165,7 @@ export class PendingPeerTracker {
     this.entries.clear();
   };
 
-  /** Test/observability: total number of pending entries. */
+  /** Total number of pending entries. */
   size = (): number => {
     return this.entries.size;
   };

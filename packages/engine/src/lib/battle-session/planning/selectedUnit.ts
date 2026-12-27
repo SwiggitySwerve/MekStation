@@ -14,10 +14,7 @@ export interface ISelectedUnitProjection {
 }
 
 /**
- * Project the currently-selected unit (or `null`) from the relevant
- * store fields. Pure helper so the hook wrapper can compose the three
- * Zustand selector reads (`id`, `session`, etc.) and combine them
- * outside of an effectful render.
+ * Project the currently-selected unit (or `null`).
  *
  * Returns `null` when:
  *   - no unit is selected,

@@ -15,10 +15,7 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
-import { Money } from '@/types/campaign/Money';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import type { ICampaignWithBattleState } from '../planBattleOutcome';
 
@@ -26,6 +23,8 @@ import {
   processSettlementRepairQueue,
   repairQueueBuilderProcessor,
 } from '../repairQueueBuilderProcessor';
+import { outcomeFixture, unitDelta } from './planBattleOutcome.scenarios';
+import { makeBaseCampaign } from './repairQueueCampaign.test-helpers';
 
 const DAY_1 = new Date('3025-01-02T00:00:00.000Z');
 const DAY_2 = new Date('3025-01-09T00:00:00.000Z');
@@ -39,19 +38,13 @@ const MAX: IUnitMaxState = {
   maxAmmoPerBin: { 'lrm-a': 8, 'lrm-b': 8, 'srm-c': 15 },
 };
 
-function fullState(unitId = UNIT): IUnitCombatState {
-  return {
-    unitId,
-    currentArmorPerLocation: { ...MAX.maxArmorPerLocation },
-    currentStructurePerLocation: { ...MAX.maxStructurePerLocation },
-    destroyedLocations: [],
-    destroyedComponents: [],
-    heatEnd: 0,
-    ammoRemaining: { ...MAX.maxAmmoPerBin },
-    combatReady: true,
-    lastCombatOutcomeId: null,
-    lastUpdated: null,
-  };
+function fullState(): IUnitCombatState {
+  return createInitialCombatState({
+    unitId: UNIT,
+    armorPerLocation: MAX.maxArmorPerLocation,
+    structurePerLocation: MAX.maxStructurePerLocation,
+    ammoPerBin: MAX.maxAmmoPerBin,
+  });
 }
 
 /** Campaign #055 after D1: right leg stripped and all three bins empty. */
@@ -74,32 +67,16 @@ function component(
 
 function baseCampaign(state: IUnitCombatState): ICampaignWithBattleState {
   return {
+    ...makeBaseCampaign(DAY_1),
     id: 'camp-055',
     name: 'Campaign 055',
-    currentDate: DAY_1,
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'force-root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    createdAt: DAY_1.toISOString(),
-    updatedAt: DAY_1.toISOString(),
     unitCombatStates: { [state.unitId]: state },
     unitMaxStates: { [UNIT]: MAX, [OTHER]: { ...MAX, unitId: OTHER } },
   };
 }
 
-/** Player deltas for roster units, with the manifest that names them. */
-function playerUnits(unitIds: readonly string[]) {
-  return {
-    unitDeltas: unitIds.map((unitId) => ({ unitId, side: GameSide.Player })),
-    unitManifest: Object.fromEntries(
-      unitIds.map((unitId) => [unitId, { rosterUnitId: unitId }]),
-    ),
-  };
+function appliedOutcome(matchId: string) {
+  return outcomeFixture({ matchId, unitDeltas: [unitDelta(UNIT)] });
 }
 
 /** Mirrors planSoloSettlement: only the newest outcome, nothing pending. */
@@ -107,7 +84,6 @@ function settlementInput(
   campaign: ICampaignWithBattleState,
   matchId: string,
   state?: IUnitCombatState,
-  unitIds: readonly string[] = [UNIT],
 ): ICampaign {
   return {
     ...campaign,
@@ -120,8 +96,8 @@ function settlementInput(
         }
       : {}),
     pendingBattleOutcomes: [],
-    recentlyAppliedOutcomes: [{ matchId, ...playerUnits(unitIds) }],
-  } as unknown as ICampaign;
+    recentlyAppliedOutcomes: [appliedOutcome(matchId)],
+  };
 }
 
 function settle(
@@ -137,7 +113,7 @@ function settle(
   return {
     result,
     campaign: result.campaign as ICampaignWithBattleState,
-    queue: (result.campaign as ICampaignWithBattleState).repairQueue ?? [],
+    queue: result.campaign.repairQueue ?? [],
   };
 }
 
@@ -197,9 +173,7 @@ describe('processSettlementRepairQueue', () => {
       settlementInput(first.campaign, 'd2'),
       DAY_2,
     );
-    expect((second.campaign as ICampaignWithBattleState).repairQueue).toBe(
-      first.queue,
-    );
+    expect(second.campaign.repairQueue).toBe(first.queue);
   });
 
   it('the day processor cancels the overlap an older save stacked up', () => {
@@ -239,10 +213,7 @@ describe('processSettlementRepairQueue', () => {
       'null|armor|RL||26|queued',
     ]);
     expect(
-      (
-        repairQueueBuilderProcessor.process(day, DAY_2)
-          .campaign as ICampaignWithBattleState
-      ).repairQueue,
+      repairQueueBuilderProcessor.process(day, DAY_2).campaign.repairQueue,
     ).toBe(day.repairQueue);
   });
 
@@ -539,17 +510,13 @@ describe('processSettlementRepairQueue', () => {
   });
 
   it('does not double-queue when two outcomes in one call share a unit', () => {
-    const campaign = {
+    const campaign: ICampaignWithBattleState = {
       ...baseCampaign(afterDuel1()),
       pendingBattleOutcomes: [],
-      recentlyAppliedOutcomes: [
-        { matchId: 'd1', ...playerUnits([UNIT]) },
-        { matchId: 'd2', ...playerUnits([UNIT]) },
-      ],
-    } as unknown as ICampaign;
+      recentlyAppliedOutcomes: [appliedOutcome('d1'), appliedOutcome('d2')],
+    };
     const result = processSettlementRepairQueue(campaign, DAY_2);
-    const queue =
-      (result.campaign as ICampaignWithBattleState).repairQueue ?? [];
+    const queue = result.campaign.repairQueue ?? [];
     expect(queue.map((t) => t.matchId)).toEqual(['d1', 'd1', 'd1', 'd1']);
     expect(result.events).toHaveLength(1);
     expect(result.events[0].data).toEqual({ matchId: 'd1', ticketCount: 4 });

@@ -13,9 +13,8 @@
  *   - VTOL Rotor Damage: cumulative MP penalty; immobilized once the penalty
  *     reaches the original cruise MP (MegaMek `VTOL.CRIT_ROTOR_DAMAGE`).
  *
- * The legacy `vehicleCritFromRoll` generic table remains for direct callers;
- * committed session attacks pass a location context to `rollVehicleCrit` so
- * Tank / VTOL critical results follow the struck location table.
+ * Session attacks pass a location context to `rollVehicleCrit` so Tank / VTOL
+ * critical results follow the struck location table.
  */
 
 import type { EngineType } from '@/types/construction/EngineType';
@@ -35,59 +34,14 @@ import {
   type IVehicleCriticalTableContext,
 } from './vehicleCriticalTables';
 
-const VEHICLE_CRIT_ROLL_TABLE: readonly {
-  readonly maxRoll: number;
-  readonly kind: VehicleCritKind;
-}[] = [
-  { maxRoll: 5, kind: 'none' },
-  { maxRoll: 6, kind: 'crew_stunned' },
-  { maxRoll: 7, kind: 'weapon_destroyed' },
-  { maxRoll: 8, kind: 'cargo_hit' },
-  { maxRoll: 9, kind: 'driver_hit' },
-  { maxRoll: 10, kind: 'fuel_tank' },
-  { maxRoll: 11, kind: 'engine_hit' },
-  { maxRoll: 12, kind: 'ammo_explosion' },
-];
-
 // Crit Table
 
-/**
- * Vehicle 2d6 crit table (spec delta, authoritative):
- *   2-5  = no critical
- *   6    = Crew Stunned
- *   7    = Weapon Destroyed
- *   8    = Cargo / Infantry Hit
- *   9    = Driver Hit
- *   10   = Fuel Tank Hit (ICE/Fuel Cell only; energy → reroll)
- *   11   = Engine Hit
- *   12   = Ammo Explosion (if ammo in slot)
- */
-export function vehicleCritFromRoll(
-  dice: readonly [number, number],
-): IVehicleCritRollResult {
-  const [d1, d2] = dice;
-  const roll = d1 + d2;
-  const kind =
-    VEHICLE_CRIT_ROLL_TABLE.find((entry) => roll <= entry.maxRoll)?.kind ??
-    'ammo_explosion';
-
-  return { dice: [d1, d2], roll, kind };
-}
-
-/**
- * Roll a vehicle crit. With a location context the roll resolves against the
- * MegaMek Tank/VTOL struck-location table; without one it falls back to the
- * legacy generic 2d6 table for older direct callers.
- */
+/** Roll a vehicle crit on the MegaMek Tank/VTOL struck-location table. */
 export function rollVehicleCrit(
   diceRoller: D6Roller = defaultD6Roller,
-  context?: IVehicleCriticalTableContext,
+  context: IVehicleCriticalTableContext,
 ): IVehicleCritRollResult {
-  const rolled = roll2d6(diceRoller);
-  if (context) {
-    return vehicleCritFromRollForLocation(dicePair(rolled), context);
-  }
-  return vehicleCritFromRoll(dicePair(rolled));
+  return vehicleCritFromRollForLocation(dicePair(roll2d6(diceRoller)), context);
 }
 
 // Crit Effect Application
@@ -113,15 +67,6 @@ type VehicleCritEffectHandler = (
   state: IVehicleCombatState,
   ctx: IVehicleCritEffectContext,
 ) => IVehicleCombatState;
-
-const noStateEffectKinds = new Set<VehicleCritKind>([
-  'weapon_destroyed',
-  'weapon_jammed',
-  'cargo_hit',
-  'stabilizer_hit',
-  'sensor_hit',
-  'flight_stabilizer',
-]);
 
 const vehicleCritEffectHandlers: Partial<
   Record<VehicleCritKind, VehicleCritEffectHandler>
@@ -170,14 +115,9 @@ export function applyVehicleCritEffect(
     return noVehicleCritEffect(state, crit);
   }
 
-  const applied = crit;
-  if (applied.kind === 'none' || noStateEffectKinds.has(applied.kind)) {
-    return noVehicleCritEffect(state, applied);
-  }
-
-  if (applied.kind === 'fuel_tank') {
+  if (crit.kind === 'fuel_tank') {
     if (!engineHasFuelTank(ctx.engineType)) {
-      return noVehicleCritEffect(state, { ...applied, kind: 'none' });
+      return noVehicleCritEffect(state, { ...crit, kind: 'none' });
     }
     return {
       state: {
@@ -185,14 +125,14 @@ export function applyVehicleCritEffect(
         destroyed: true,
         destructionCause: 'fuel_tank_explosion',
       },
-      applied,
+      applied: crit,
       ammoExplosion: false,
     };
   }
 
-  if (applied.kind === 'ammo_explosion') {
+  if (crit.kind === 'ammo_explosion') {
     if (!ctx.hasAmmoInSlot) {
-      return noVehicleCritEffect(state, { ...applied, kind: 'none' });
+      return noVehicleCritEffect(state, { ...crit, kind: 'none' });
     }
     return {
       state: {
@@ -200,19 +140,20 @@ export function applyVehicleCritEffect(
         destroyed: true,
         destructionCause: 'ammo_explosion',
       },
-      applied,
+      applied: crit,
       ammoExplosion: true,
     };
   }
 
-  const handled = vehicleCritEffectHandlers[applied.kind]?.(state, ctx);
+  // A kind without a handler changes no state.
+  const handled = vehicleCritEffectHandlers[crit.kind]?.(state, ctx);
   if (!handled) {
-    return noVehicleCritEffect(state, applied);
+    return noVehicleCritEffect(state, crit);
   }
 
   return {
     state: handled,
-    applied,
+    applied: crit,
     ammoExplosion: false,
   };
 }

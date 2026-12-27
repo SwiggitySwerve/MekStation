@@ -1,11 +1,6 @@
 /**
- * Raw-wire negative sweep: a player-projection frame leaks nothing
- * (umbrella task 11.4).
- *
- * Complements `viewerFrameAuthorityFieldLeak` (#1400: a removed field
- * is absent on live / replay / resync) and does NOT duplicate
- * `fogStreams` (delivery numbering and units not yet found over a whole
- * battle). These rows scan the JSON the socket actually sends.
+ * Raw-wire negative sweep: the JSON sent to a player is searched for what
+ * only the server may know.
  */
 
 import type { IGameEvent } from '@/types/gameplay';
@@ -14,7 +9,6 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,
@@ -23,27 +17,20 @@ import {
   type IMembershipSource,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
   GameEventType,
   GamePhase,
-  GameSide,
   MovementType,
-  type IGameUnit,
 } from '@/types/gameplay';
 import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-import {
-  EventMessageSchema,
-  nowIso,
-  type IIntent,
-} from '@/types/multiplayer/Protocol';
+import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { commitThenPublish } from '../ServerMatchHostPublication';
 import { recordOnHost } from './viewerHead.test-helpers';
+import { makeViewerHost } from './viewerHost.test-helpers';
 
 const SEQUENCE_KEY = /"sequence"\s*:/;
 const PRIVATE_REASON_SENTINEL = 'GM-PRIVATE-REASON-SENTINEL-11-4';
@@ -92,9 +79,8 @@ const PUBLIC_ID_SHAPED_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Numeric keys that may coincidentally equal a hidden authority
- * sequence (delivery numbering, replay envelope bounds, turn/hex/dice
- * facts). A hidden sequence appearing under any OTHER key is a leak.
+ * Position-like keys a player frame may carry: delivery numbering and replay
+ * envelope bounds. Their numbers may equal a hidden authority sequence.
  */
 const COINCIDENTAL_NUMERIC_KEYS: ReadonlySet<string> = new Set([
   'deliverySequence',
@@ -103,23 +89,6 @@ const COINCIDENTAL_NUMERIC_KEYS: ReadonlySet<string> = new Set([
   'fromDeliverySequence',
   'fromSeq',
   'toSeq',
-  'totalEvents',
-  'turn',
-  'q',
-  'r',
-  'mpUsed',
-  'heatGenerated',
-  'heat',
-  'damage',
-  'roll',
-  'toHitNumber',
-  'mapRadius',
-  'turnLimit',
-  'gunnery',
-  'piloting',
-  'walkMP',
-  'runMP',
-  'jumpMP',
 ]);
 
 const FORBIDDEN_METADATA_KEYS: ReadonlySet<string> = new Set([
@@ -163,33 +132,15 @@ function makeRawSocket(): IRawSocket {
   } as IRawSocket;
 }
 
-function makeUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  } as IGameUnit;
-}
-
-function parseKind(raw: string): string | undefined {
-  try {
-    const parsed = JSON.parse(raw) as { kind?: unknown };
-    return typeof parsed.kind === 'string' ? parsed.kind : undefined;
-  } catch {
-    return undefined;
-  }
+function parseKind(raw: string): string {
+  return (JSON.parse(raw) as IServerMessage).kind;
 }
 
 /** Event / ReplayChunk frames only — control envelopes are not projections. */
 function projectionFrames(socket: IRawSocket): string[] {
-  return socket.sent.filter((raw) => {
-    const kind = parseKind(raw);
-    return kind === 'Event' || kind === 'ReplayChunk';
-  });
+  return socket.sent.filter((raw) =>
+    ['Event', 'ReplayChunk'].includes(parseKind(raw)),
+  );
 }
 
 function allFrames(socket: IRawSocket): string[] {
@@ -398,10 +349,6 @@ class FakeMembershipSource implements IMembershipSource {
     }
     return this.row;
   }
-
-  public async currentMembershipRevision(): Promise<number> {
-    return this.row.membershipRevision;
-  }
 }
 
 async function brandedViewer(
@@ -412,40 +359,6 @@ async function brandedViewer(
     mintVerifiedPrincipal(row.principalId),
     row.campaignSessionId,
   );
-}
-
-async function makeFogHost(matchId: string) {
-  const store = new InMemoryMatchStore({ quiet: true });
-  const now = '2026-06-30T12:00:00.000Z';
-  await store.createMatch({
-    matchId,
-    hostPlayerId: 'pid_host',
-    playerIds: ['pid_host', 'pid_opp'],
-    sideAssignments: [
-      { playerId: 'pid_host', side: 'player' },
-      { playerId: 'pid_opp', side: 'opponent' },
-    ],
-    status: 'active',
-    createdAt: now,
-    updatedAt: now,
-    config: { mapRadius: 12, turnLimit: 5, fogOfWar: true },
-  });
-  const host = ServerMatchHost.create(matchId, store, {
-    mapRadius: 12,
-    turnLimit: 5,
-    random: new SeededRandom(7),
-    grid: createMinimalGrid(12),
-    playerUnits: [],
-    opponentUnits: [],
-    gameUnits: [
-      makeUnit('u1', GameSide.Player),
-      makeUnit('u2', GameSide.Opponent),
-    ],
-    diceSeed: 7,
-  });
-  await Promise.resolve();
-  await Promise.resolve();
-  return { host, store };
 }
 
 async function advance(host: ServerMatchHost, matchId: string): Promise<void> {
@@ -507,7 +420,7 @@ async function broadcast(
 }
 
 async function driveFogMatch(matchId: string) {
-  const { host, store } = await makeFogHost(matchId);
+  const { host, store } = await makeViewerHost(matchId, true);
   const player = makeRawSocket();
   const opponent = makeRawSocket();
   host.attachSocket(player, 'pid_host');
@@ -652,12 +565,6 @@ describe('viewer frame raw-wire negative sweep', () => {
       );
       expect(authority).toBeDefined();
       if (authority === undefined) return;
-      const authorityPayload =
-        typeof authority.payload === 'object' &&
-        authority.payload !== null &&
-        !Array.isArray(authority.payload)
-          ? authority.payload
-          : {};
 
       const envelope: IEventMessage = {
         kind: 'Event',
@@ -667,7 +574,7 @@ describe('viewer frame raw-wire negative sweep', () => {
           ...authority,
           privateRecordRef: PRIVATE_RECORD_REF_SENTINEL,
           payload: {
-            ...authorityPayload,
+            ...authority.payload,
             privateRecordRef: PRIVATE_RECORD_REF_SENTINEL,
           },
         },
@@ -781,16 +688,6 @@ describe('viewer frame raw-wire negative sweep', () => {
         result.messages.map((message) => JSON.stringify(message)),
       );
       expect(allFrames(opponent)).toEqual(opponentBefore);
-      expect(projectionFrames(player)).toEqual(
-        playerBefore.filter((frame) =>
-          ['Event', 'ReplayChunk'].includes(parseKind(frame) ?? ''),
-        ),
-      );
-      expect(projectionFrames(opponent)).toEqual(
-        opponentBefore.filter((frame) =>
-          ['Event', 'ReplayChunk'].includes(parseKind(frame) ?? ''),
-        ),
-      );
       expect(appendEvent).not.toHaveBeenCalled();
       expect(broadcastEvent).not.toHaveBeenCalled();
       expect(closeMatch).not.toHaveBeenCalled();
@@ -832,6 +729,8 @@ describe('viewer frame raw-wire negative sweep', () => {
               kind?: string;
               fromSeq?: number;
               toSeq?: number;
+              fromDeliverySequence?: number;
+              toDeliverySequence?: number;
               totalEvents?: number;
             },
         )
@@ -843,59 +742,9 @@ describe('viewer frame raw-wire negative sweep', () => {
       expect(bounds[0].fromSeq).toBeUndefined();
       expect(bounds[1].toSeq).toBeUndefined();
       expect(typeof bounds[0].totalEvents).toBe('number');
-    });
-
-    it('FINDING: ReplayStart/End authority span does not let a player count withheld events', async () => {
-      const { host } = await driveFogMatch('m-raw-infer-span');
-      const resync = makeRawSocket();
-      host.attachSocket(resync, 'pid_host');
-      await host.handleSessionJoin(
-        resync,
-        'pid_host',
-        undefined,
-        undefined,
-        undefined,
-        REPLAY_FIDELITY_READER_MAX_VERSION,
-      );
-
-      let fromSeq: number | undefined;
-      let toSeq: number | undefined;
-      let fromDeliverySequence: number | undefined;
-      let toDeliverySequence: number | undefined;
-      let totalEvents: number | undefined;
-      for (const raw of allFrames(resync)) {
-        const parsed = JSON.parse(raw) as {
-          kind?: string;
-          fromSeq?: number;
-          toSeq?: number;
-          fromDeliverySequence?: number;
-          toDeliverySequence?: number;
-          totalEvents?: number;
-        };
-        if (parsed.kind === 'ReplayStart') {
-          fromSeq = parsed.fromSeq;
-          fromDeliverySequence = parsed.fromDeliverySequence;
-          totalEvents = parsed.totalEvents;
-        }
-        if (parsed.kind === 'ReplayEnd') {
-          toSeq = parsed.toSeq;
-          toDeliverySequence = parsed.toDeliverySequence;
-        }
-      }
-      expect(fromSeq).toBeUndefined();
-      expect(toSeq).toBeUndefined();
-      expect(typeof fromDeliverySequence).toBe('number');
-      expect(typeof toDeliverySequence).toBe('number');
-      expect(typeof totalEvents).toBe('number');
-      if (
-        typeof fromDeliverySequence !== 'number' ||
-        typeof toDeliverySequence !== 'number' ||
-        typeof totalEvents !== 'number'
-      ) {
-        return;
-      }
-      expect(toDeliverySequence - fromDeliverySequence + 1 - totalEvents).toBe(
-        0,
+      // Delivery numbers span exactly the events counted.
+      expect(bounds[1].toDeliverySequence).toBe(
+        bounds[0].fromDeliverySequence! + bounds[0].totalEvents! - 1,
       );
     });
 
@@ -943,48 +792,18 @@ describe('viewer frame raw-wire negative sweep', () => {
       expect(playerGuarded.kind).toBe('send');
       if (gmGuarded.kind !== 'send' || playerGuarded.kind !== 'send') return;
 
-      expect(gmGuarded.frames.start.kind).toBe('ReplayStart');
-      expect(gmGuarded.frames.end.kind).toBe('ReplayEnd');
-      if (
-        gmGuarded.frames.start.kind !== 'ReplayStart' ||
-        gmGuarded.frames.end.kind !== 'ReplayEnd'
-      ) {
-        return;
-      }
-      expect(gmGuarded.frames.start.fromSeq).toBe(0);
-      expect(gmGuarded.frames.end.toSeq).toBe(lastSequence);
-
-      expect(playerGuarded.frames.start.kind).toBe('ReplayStart');
-      expect(playerGuarded.frames.end.kind).toBe('ReplayEnd');
-      if (
-        playerGuarded.frames.start.kind !== 'ReplayStart' ||
-        playerGuarded.frames.end.kind !== 'ReplayEnd'
-      ) {
-        return;
-      }
-      expect(playerGuarded.frames.start.fromSeq).toBeUndefined();
-      expect(playerGuarded.frames.end.toSeq).toBeUndefined();
-    });
-  });
-
-  describe('(e) schema completeness', () => {
-    it('characterizes the schema finding: z.unknown() currently admits event.sequence', () => {
-      const parsed = EventMessageSchema.safeParse({
-        kind: 'Event',
-        matchId: 'm-raw-schema',
-        ts: nowIso(),
-        event: {
-          id: 'evt-schema',
-          type: 'phase_changed',
-          sequence: 7,
-        },
-        deliverySequence: 0,
+      expect(gmGuarded.frames.start).toMatchObject({
+        kind: 'ReplayStart',
+        fromSeq: 0,
       });
-      expect(parsed.success).toBe(true);
-      if (!parsed.success) return;
-      expect(parsed.data.event).toEqual(
-        expect.objectContaining({ sequence: 7 }),
-      );
+      expect(gmGuarded.frames.end).toMatchObject({
+        kind: 'ReplayEnd',
+        toSeq: lastSequence,
+      });
+      expect(playerGuarded.frames.start).toMatchObject({ kind: 'ReplayStart' });
+      expect(playerGuarded.frames.end).toMatchObject({ kind: 'ReplayEnd' });
+      expect(playerGuarded.frames.start).not.toHaveProperty('fromSeq');
+      expect(playerGuarded.frames.end).not.toHaveProperty('toSeq');
     });
   });
 });

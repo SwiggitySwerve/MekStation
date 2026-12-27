@@ -1,30 +1,10 @@
 /**
- * A match's JOURNAL history, read as a branch segment (U21;
- * FN-u2b-rewind-commit-verifies-through-the-match-store).
+ * A match's journal history, read as a branch segment (any branch).
  *
- * WHY THE JOURNAL. A GM rewind cuts its candidate at the journal's own
- * event for the target revision (`EventHistoryCandidateBuild` reads the
- * base from `event_journal_events`). `matchStoreBranchSegmentReader`
- * re-derives a second line from `mp_match_events` - other event ids,
- * other digests - so a candidate verified through it is "anchored to a
- * base its parent does not hold" on every commit. This reader serves the
- * journal's stored events, so the anchor and the path that verifies it
- * are one history.
- *
- * ANY BRANCH. Each segment is read under its own `branchId`: the live
- * path (`main` for a mirrored stream, `root` at genesis) and an
- * activated candidate alike.
- *
- * STORED DIGESTS, NEVER RECHAINED. Every event carries the predecessor
- * digest the journal recorded when it was appended, so a window that
- * starts mid-stream chains from its real predecessor and is exactly the
- * same slice of a full read.
- *
- * THE PAYLOAD IS THE MATCH EVENT. The mirror wraps each game event in an
- * `IMatchJournalEnvelope`; the verification projector, the viewer probe
- * and the rebuild fold all consume the game event itself, so
- * `payload.matchEvent` is what each projectable event carries. A stored
- * event without a game event there is refused as `branch-integrity`.
+ * A rewind candidate is cut at the journal's own event, so it is verified
+ * against the journal's stored events and digests, never rechained. Each
+ * event's payload is the game event inside its `IMatchJournalEnvelope`; a
+ * stored event without one is refused as `branch-integrity`.
  */
 
 import type {
@@ -78,13 +58,7 @@ function toProjectableMatchEvent(
   };
 }
 
-/**
- * Read `(fromRevision, throughRevision]` of the segment's own branch from
- * the journal (`campaignBranchSegmentReader` pages it), then map each
- * stored event through `toProjectableMatchEvent`. A short branch answers
- * fewer events and the resolver's count check refuses it; nothing is
- * padded or re-derived.
- */
+/** A short branch answers fewer events; the resolver's count check refuses it. */
 export function matchJournalBranchSegmentReader(
   journal: IEventJournal<IMatchJournalEnvelope>,
 ): IBranchSegmentReader<IProjectableBranchEvent> {

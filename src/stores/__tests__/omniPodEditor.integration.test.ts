@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { UnitLoaderService } from '@/services/units/unitLoaderService';
@@ -21,23 +18,18 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 import puma from '../../../public/data/units/battlemechs/3-succession-wars/advanced/Puma A.json';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentLookupService().initialize();
   await getEquipmentRegistry().initialize();
 });
 
-// mm-data 50f7efe: meks/3050U/Puma (Adder) A.mtf, Config:Biped OmniMek.
-// This is the phase-b declaration, without modifying the committed catalog.
+// mm-data 50f7efe meks/3050U/Puma (Adder) A.mtf, with the OmniMek flag added.
 // Pinned Java 48fcb2f64 probe: the represented set has eight pods and one fixed
-// CLFlamer at CT:10. Jump jets/structure/armor remain separate discovery work.
+// CLFlamer at CT:10.
 const load = () =>
   new UnitLoaderService().mapToUnitState({ ...puma, isOmni: true }, true);
 

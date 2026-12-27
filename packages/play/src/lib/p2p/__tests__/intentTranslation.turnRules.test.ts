@@ -14,9 +14,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   GameEventType,
   GamePhase,
-  GameSide,
   type IGameSession,
-  type IGameUnit,
   type IHexCoordinate,
   type IHexGrid,
   type IMovementCapability,
@@ -28,28 +26,23 @@ import {
   createDamageAppliedEvent,
   createUnitFellEvent,
 } from '@/utils/gameplay/gameEvents';
-import {
-  advancePhase,
-  appendEvent,
-  createGameSession,
-  declareMovement,
-  lockMovement,
-  rollInitiative,
-  startGame,
-} from '@/utils/gameplay/gameSessionCore';
+import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import {
   buildDeclareMovementIntent,
-  type IIntentTranslationAuthorityContext,
   translateIntentToEvents,
 } from '../intentTranslation';
+import {
+  advanceToNextMovementPhase,
+  authorityFor,
+  GUEST_PEER,
+  ORIGIN,
+  placedDuel,
+} from './intentTranslation.turnRulesFixtures.test-helpers';
 
 const FIXED_TIMESTAMP = '2026-04-30T00:00:00.000Z';
-const HOST_PEER = 'host-peer';
-const GUEST_PEER = 'guest-peer';
-const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const S1: IHexCoordinate = { q: 0, r: 1 };
 const S2: IHexCoordinate = { q: 0, r: 2 };
 const S3: IHexCoordinate = { q: 0, r: 3 };
@@ -57,44 +50,6 @@ const SE1: IHexCoordinate = { q: 1, r: 0 };
 const S1_SE: IHexCoordinate = { q: 1, r: 1 };
 
 const PASSING_DICE_ROLLER: DiceRoller = () => roll2d6(() => 6);
-
-function fixtureUnits(
-  guestUnitOverrides: Partial<IGameUnit> = {},
-): readonly IGameUnit[] {
-  return [
-    {
-      id: 'host-0',
-      name: 'Wasp',
-      side: GameSide.Player,
-      unitRef: 'wsp-1a',
-      pilotRef: 'p-host',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'guest-0',
-      name: 'Cicada',
-      side: GameSide.Opponent,
-      unitRef: 'cda-2a',
-      pilotRef: 'p-guest',
-      gunnery: 4,
-      piloting: 5,
-      ...guestUnitOverrides,
-    },
-  ];
-}
-
-function advanceToNextMovementPhase(session: IGameSession): IGameSession {
-  let next = session;
-  // Movement -> WeaponAttack -> PhysicalAttack -> Heat -> End -> Initiative -> Movement
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = advancePhase(next);
-  next = rollInitiative(next, GameSide.Player, () => 6);
-  return advancePhase(next);
-}
 
 function movementSessionWithGuest(
   options: {
@@ -104,60 +59,16 @@ function movementSessionWithGuest(
     readonly hullDown?: boolean;
   } = {},
 ): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 6,
-      turnLimit: 30,
-      victoryConditions: ['destroy_all'],
-      optionalRules: [],
+  let session = placedDuel({
+    matchId: 'match-turn-rules',
+    createdAt: FIXED_TIMESTAMP,
+    guest: {
+      name: 'Cicada',
+      unitRef: 'cda-2a',
+      ...(options.isTripod !== undefined ? { isTripod: options.isTripod } : {}),
     },
-    fixtureUnits(
-      options.isTripod !== undefined ? { isTripod: options.isTripod } : {},
-    ),
-    {
-      id: 'match-turn-rules',
-      createdAt: FIXED_TIMESTAMP,
-      hostPeerId: HOST_PEER,
-      guestPeerId: GUEST_PEER,
-      sideOwners: {
-        [GameSide.Player]: HOST_PEER,
-        [GameSide.Opponent]: GUEST_PEER,
-      },
-    },
-  );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session, GameSide.Player, () => 6);
-  session = advancePhase(session); // Turn 1 Movement
-
-  // Position units via canonical movement on Turn 1, then advance to Turn 2 Movement.
-  const hostPos = session.currentState.units['host-0'].position;
-  session = declareMovement(
-    session,
-    'host-0',
-    hostPos,
-    { q: -4, r: 0 },
-    Facing.North,
-    MovementType.Stationary,
-    0,
-    0,
-    [{ q: -4, r: 0 }],
-  );
-  session = lockMovement(session, 'host-0');
-
-  const guestPos = session.currentState.units['guest-0'].position;
-  session = declareMovement(
-    session,
-    'guest-0',
-    guestPos,
-    ORIGIN,
-    Facing.North,
-    MovementType.Stationary,
-    0,
-    0,
-    [ORIGIN],
-    options.hullDown ? { hullDownEntryAttempt: true } : undefined,
-  );
-  session = lockMovement(session, 'guest-0');
+    guestHullDown: options.hullDown,
+  });
 
   for (const location of options.destroyedLocations ?? []) {
     session = appendEvent(
@@ -198,18 +109,6 @@ function movementSessionWithGuest(
   }
 
   return session;
-}
-
-function authorityFor(
-  capability: IMovementCapability,
-  grid: IHexGrid = createHexGrid({ radius: 6 }),
-  diceRoller?: DiceRoller,
-): IIntentTranslationAuthorityContext {
-  return {
-    grid,
-    movementByUnit: new Map([['guest-0', capability]]),
-    ...(diceRoller ? { diceRoller } : {}),
-  };
 }
 
 /**

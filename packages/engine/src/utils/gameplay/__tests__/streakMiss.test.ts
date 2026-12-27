@@ -2,7 +2,7 @@
  * A Streak launcher that fails to lock on does not fire: no round and no heat
  * (MegaMek 48fcb2f64 StreakHandler.java:160, :195).
  */
-import type { IGameSession, IWeaponAttack } from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
 import { GameEventType, RangeBracket } from '@/types/gameplay';
 
@@ -37,12 +37,6 @@ function fire(weaponName: string, die: number): IGameSession {
       turnUnit('o'),
     ],
   );
-  const weapon = {
-    weaponId,
-    weaponName,
-    damage: 12,
-    heat: 4,
-  } as IWeaponAttack;
   const declared = appendEvent(
     session,
     createAttackDeclaredEvent(
@@ -54,7 +48,7 @@ function fire(weaponName: string, die: number): IGameSession {
       [weaponId],
       8,
       [],
-      [weapon],
+      [{ weaponId, weaponName, damage: 12, heat: 4 }],
       RangeBracket.Short,
     ),
   );

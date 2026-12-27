@@ -23,10 +23,6 @@ describe('VTOLUnitHandler', () => {
     handler = createVTOLHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('parse - armor', () => {
     it('should parse armor array by location in BLK order (Front, Right, Left, Rear, Rotor, Turret)', () => {
       const doc = createMockBlkDocument({
@@ -286,8 +282,4 @@ describe('VTOLUnitHandler', () => {
       expect(result.data?.unit?.rotorType).toBe('Standard');
     });
   });
-
-  // ==========================================================================
-  // Parsing - Tonnage Limit
-  // ==========================================================================
 });

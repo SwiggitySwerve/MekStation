@@ -57,7 +57,6 @@ export function ReplayControls({
       {/* Go to Start */}
       <Button
         variant="ghost"
-        size="sm"
         onClick={onStop}
         disabled={atStoppedStart}
         title="Go to Start (Home)"
@@ -70,7 +69,6 @@ export function ReplayControls({
       {/* Step Backward */}
       <Button
         variant="ghost"
-        size="sm"
         onClick={onStepBackward}
         disabled={!canStepBackward}
         title="Step Backward (Left Arrow)"
@@ -83,7 +81,6 @@ export function ReplayControls({
       {/* Play/Pause - Primary Action */}
       <Button
         variant="primary"
-        size="md"
         onClick={isPlaying ? onPause : onPlay}
         title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
         className="min-h-11 min-w-[56px]"
@@ -95,7 +92,6 @@ export function ReplayControls({
       {/* Stop */}
       <Button
         variant="ghost"
-        size="sm"
         onClick={onStop}
         disabled={atStoppedStart}
         title="Stop"
@@ -108,7 +104,6 @@ export function ReplayControls({
       {/* Step Forward */}
       <Button
         variant="ghost"
-        size="sm"
         onClick={onStepForward}
         disabled={!canStepForward}
         title="Step Forward (Right Arrow)"
@@ -121,7 +116,6 @@ export function ReplayControls({
       {/* Go to End */}
       <Button
         variant="ghost"
-        size="sm"
         onClick={onGoToEnd}
         disabled={!canStepForward}
         title="Go to End (End)"

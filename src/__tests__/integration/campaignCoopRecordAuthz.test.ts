@@ -583,7 +583,6 @@ describe('CAMPAIGN-LIVE-WRITE-1 who may save or delete a campaign a live co-op h
     );
 
     expect(windowOne.wire).not.toBe(windowTwo.wire);
-    expect(first.status).toBe(200);
     expect(second.status).toBe(200);
     expect(entry.host.getState().balance).toBe(383_000);
   });

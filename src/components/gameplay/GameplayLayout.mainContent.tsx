@@ -66,13 +66,10 @@ export function GameplayMainContentArea({
   hitChance,
   onStartDragging,
   selectedUnitId,
-  localFogPlayerId,
   fogContactFor,
   recordSheetBody,
   maxArmor,
-  maxStructure,
   pilotNames,
-  heatSinks,
 }: {
   readonly serverBattle: MapBattleSource | undefined;
   readonly planningPanel?: React.ReactNode;
@@ -110,13 +107,10 @@ export function GameplayMainContentArea({
   readonly hitChance: number | null | undefined;
   readonly onStartDragging: () => void;
   readonly selectedUnitId: string | null;
-  readonly localFogPlayerId: string;
   readonly fogContactFor: (unitId: string) => IFoggedContact | null;
   readonly recordSheetBody: React.ReactNode;
   readonly maxArmor: Record<string, Record<string, number>>;
-  readonly maxStructure: Record<string, Record<string, number>>;
   readonly pilotNames: Record<string, string>;
-  readonly heatSinks: Record<string, number>;
 }): React.ReactElement {
   const equipment = React.useMemo(
     () => mapEquipment(session, playerSide, unitWeapons, serverBattle),
@@ -177,17 +171,14 @@ export function GameplayMainContentArea({
           planningPanel={planningPanel}
           selectedUnitId={selectedUnitId}
           session={session}
-          viewerPlayerId={localFogPlayerId}
           fogContactFor={fogContactFor}
           viewerSide={playerSide}
           onStartDragging={onStartDragging}
           friendlyRecordSheet={recordSheetBody}
           supplemental={{
             maxArmor,
-            maxStructure,
             pilotNames,
             unitWeapons,
-            heatSinks,
           }}
         />
       )}

@@ -6,9 +6,7 @@ import {
 import { AerospaceArc } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-/** Family-specific session seam: native aerospace resolvers in, replay events out.
- * No hit-location, damage, critical, control-roll or SI arithmetic lives here.
- */
+/** Family-specific session seam: native aerospace resolvers in, replay events out. */
 import type { IAerospaceCriticalResult } from './aerospace/criticalHits';
 import type { IGroundedDropshipHitResult } from './aerospace/groundedDropshipHit';
 import type { D6Roller } from './diceTypes';
@@ -30,6 +28,7 @@ import {
   getArcArmor,
   type IAerospaceCombatState,
 } from './aerospace/state';
+import { structureAloneLoss } from './aerospace/structureLoss';
 import { resolveAircraftExplosionPilotDamage } from './ammoTracking/pilotDamage';
 import { GUN_DAMAGED } from './autocannonHolds';
 import { isPopUpMineLauncher } from './battlearmor/popUpMines';
@@ -80,9 +79,9 @@ function burnFighter(
   );
   emitAircraftHit(input, output, { damage: 0, targetHeat: missiles });
   if (triples === 0) return undefined;
-  const newSI = Math.max(0, state.currentSI - triples);
-  const destroyed = newSI === 0;
   const unitId = input.targetId;
+  const { newSI, destroyed, aerospaceState, aerospaceEvents } =
+    structureAloneLoss(state, unitId, triples);
   if (
     destroyed &&
     hasAutomaticSeat(input.targetState, recordedRules(output.history))
@@ -104,31 +103,8 @@ function burnFighter(
       armorRemaining: getArcArmor(state, AerospaceArc.NOSE),
       structureRemaining: newSI,
       locationDestroyed: destroyed,
-      aerospaceState: {
-        ...state,
-        currentSI: newSI,
-        ...(destroyed && { destroyed: true }),
-      },
-      aerospaceEvents: [
-        {
-          type: AerospaceEventType.SI_REDUCED,
-          unitId,
-          previousSI: state.currentSI,
-          newSI,
-          damageApplied: triples,
-          // Nothing is halved: the hit's damage is what the structure lost.
-          halvedFrom: triples,
-        },
-        ...(destroyed
-          ? [
-              {
-                type: AerospaceEventType.UNIT_DESTROYED as const,
-                unitId,
-                cause: 'si_zero' as const,
-              },
-            ]
-          : []),
-      ],
+      aerospaceState,
+      aerospaceEvents,
     }),
   );
   return destroyed ? 'damage' : undefined;
@@ -381,29 +357,26 @@ function emitLostParts(
   const slot = gun
     ? 0
     : (params.unit?.componentDamage?.heatSinksDestroyed ?? 0) + sinks;
-  const resolved = createCriticalHitResolvedEvent(
-    output.gameId,
-    output.nextSequence,
-    output.turn,
-    GamePhase.WeaponAttack,
-    unitId,
-    location,
-    slot,
-    type,
-    name,
-    gun?.holds ? GUN_DAMAGED : gun ? 'weapon_destroyed' : 'heat_sink_destroyed',
-    !gun?.holds,
-    undefined,
-    undefined,
-    gun?.id,
-  );
   output.emit(
-    gun?.explosion === undefined
-      ? resolved
-      : {
-          ...resolved,
-          payload: { ...resolved.payload, explosionDamage: gun.explosion },
-        },
+    createCriticalHitResolvedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      phase: GamePhase.WeaponAttack,
+      unitId,
+      location,
+      slotIndex: slot,
+      componentType: type,
+      componentName: name,
+      effect: gun?.holds
+        ? GUN_DAMAGED
+        : gun
+          ? 'weapon_destroyed'
+          : 'heat_sink_destroyed',
+      destroyed: !gun?.holds,
+      weaponId: gun?.id,
+      flags: { explosionDamage: gun?.explosion },
+    }),
   );
   if (gun?.holds) return;
   output.emit(

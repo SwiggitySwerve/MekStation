@@ -3,9 +3,7 @@
  *
  * The sheet lives in the fixed dark tactical rail, so it carries its own
  * restrained palette: ink-steel surfaces, pale type, cyan for allied
- * identity, coral for damage and amber as the single accent. Every class
- * the sheet's panels use for colour comes from here so the instrument has
- * one owner for its look.
+ * identity, coral for damage and amber as the single accent.
  */
 export const SHEET_TONE = {
   panel: 'bg-tactical-surface',

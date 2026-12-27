@@ -1,35 +1,7 @@
 /**
- * Zod-validated `persist` merge helper.
- *
- * Zustand's `persist` middleware rehydrates a `localStorage` payload straight
- * into store state with no schema check. A stale or hand-edited payload becomes
- * live application state — an app-wide corruption vector that is hard to
- * diagnose because the failure surfaces deep inside domain code, not at the
- * boundary.
- *
- * `localStorage` is an I/O boundary: per the `validation-patterns` spec
- * (Zod Schema Validation at I/O Boundaries) the rehydrated payload SHALL be
- * validated against a Zod schema. The failure mode for this boundary is
- * fall-back-to-default — a user must never be locked out by a stale payload,
- * so on a `safeParse` failure the payload is discarded and the store keeps its
- * default state. The failure is logged, never thrown.
- *
- * Usage — pass the result as the `persist` config's `merge` option:
- *
- * ```typescript
- * import { z } from 'zod';
- * import { createZodPersistMerge } from '@/stores/utils/zodPersistMerge';
- *
- * const PersistedSchema = z.object({ theme: z.enum(['light', 'dark']) });
- *
- * persist(creator, {
- *   name: 'theme-preference',
- *   merge: createZodPersistMerge(PersistedSchema, 'theme-preference'),
- * });
- * ```
- *
- * The boundary type is `z.infer` of the schema (per project convention) so the
- * persisted shape and its TypeScript type cannot drift.
+ * Zod-validated `persist` merge: a saved `localStorage` state is checked before
+ * it is merged. A bad one is logged and gives the defaults; it never throws, so
+ * a stale payload cannot lock a user out.
  */
 
 import type { z } from 'zod';

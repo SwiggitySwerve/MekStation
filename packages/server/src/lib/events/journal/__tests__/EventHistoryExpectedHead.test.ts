@@ -126,8 +126,7 @@ describe('EventHistoryExpectedHead', () => {
   });
 
   it('refuses a superseded branch with STALE_BRANCH, the active head, and a resync action', () => {
-    // Promote the candidate the way PR 2's activation will, so the root is
-    // genuinely superseded rather than merely non-effective.
+    // The root is genuinely superseded, not merely non-effective.
     store.createBranch(candidate());
     store.transitionBranchStatus(STREAM, 'root', 'superseded');
     store.transitionBranchStatus(STREAM, 'candidate-1', 'effective');

@@ -8,7 +8,7 @@ import React, { ReactElement } from 'react';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { useMobileSidebarSelector } from '@/stores/useNavigationStore';
+import { useMobileSidebarStore } from '@/stores/useNavigationStore';
 
 interface NavItem {
   label: string;
@@ -53,7 +53,7 @@ const navItems: NavItem[] = [
 
 export function MobileBottomNav(): ReactElement {
   const router = useRouter();
-  const isMobileMenuOpen = useMobileSidebarSelector((state) => state.isOpen);
+  const isMobileMenuOpen = useMobileSidebarStore((state) => state.isOpen);
   const isUnitCustomizer = /^\/customizer\/[^/?#]+/.test(router.asPath ?? '');
 
   if (isMobileMenuOpen) {

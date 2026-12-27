@@ -43,13 +43,12 @@ import {
   GameSide,
   GameStatus,
   getTransferCombatLocation,
-  getTransferLocation,
-  isLimbLocation,
   MovementType,
   PSRTrigger,
   RangeBracket,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   applyActuatorHit,
   asCombatLocation,
@@ -85,26 +84,11 @@ import { planRunningWithDamagePSR } from '@/utils/gameplay/movement/runningDamag
 import { determinePhysicalHitLocation } from '@/utils/gameplay/physicalAttacks/resolution';
 import { destroyedLegAndArmsStandBlock } from '@/utils/gameplay/standUpRules';
 
-function loadCatalogUnit(id: string) {
-  const unit = catalogUnitById(id);
-  if (!unit) throw new Error(`Missing catalog fixture: ${id}`);
-  return unit;
-}
-
-function scriptedD6(values: readonly number[]): () => number {
-  let index = 0;
-  return () => {
-    if (index >= values.length) {
-      throw new Error(`Scripted roller exhausted after ${values.length} rolls`);
-    }
-    return values[index++];
-  };
-}
+import { scriptedD6 } from './d6Stream.test-helpers';
 
 describe('Tripod center-leg location metadata and transfer', () => {
-  it('recognizes center_leg as a leg, limb, and MechLocation.CENTER_LEG', () => {
+  it('recognizes center_leg as a leg and MechLocation.CENTER_LEG', () => {
     expect(isLegLocation('center_leg', {})).toBe(true);
-    expect(isLimbLocation(MechLocation.CENTER_LEG)).toBe(true);
     expect(combatLocationToMechLocation('center_leg')).toBe(
       MechLocation.CENTER_LEG,
     );
@@ -114,11 +98,25 @@ describe('Tripod center-leg location metadata and transfer', () => {
 
   it('transfers center_leg overflow damage to center_torso (Mek.java:491,3155)', () => {
     expect(getTransferCombatLocation('center_leg')).toBe('center_torso');
-    expect(getTransferLocation(MechLocation.CENTER_LEG)).toBe(
-      MechLocation.CENTER_TORSO,
-    );
   });
 });
+
+function expectSideArcLegSlot(
+  arc: FiringArc,
+  legDie: number,
+  expected: CombatLocation,
+) {
+  for (const [d1, d2] of [
+    [1, 2], // 3
+    [3, 3], // 6
+    [5, 6], // 11
+  ] as const) {
+    const res = determineHitLocation(arc, scriptedD6([d1, d2, legDie]), {
+      isTripod: true,
+    });
+    expect(res.location).toBe(expected);
+  }
+}
 
 describe('Tripod hit location tables (TripodMek.java:396-722)', () => {
   it.each([
@@ -154,20 +152,8 @@ describe('Tripod hit location tables (TripodMek.java:396-722)', () => {
     [6, 'left_leg'],
   ] as const)(
     'Left arc maps leg-slot rolls (3, 6, 11) with 1d6+1 (d6=%i -> %s)',
-    (legDie, expected) => {
-      for (const [d1, d2] of [
-        [1, 2], // 3
-        [3, 3], // 6
-        [5, 6], // 11
-      ] as const) {
-        const res = determineHitLocation(
-          FiringArc.Left,
-          scriptedD6([d1, d2, legDie]),
-          { isTripod: true },
-        );
-        expect(res.location).toBe(expected);
-      }
-    },
+    (legDie, expected) =>
+      expectSideArcLegSlot(FiringArc.Left, legDie, expected),
   );
 
   it.each([
@@ -179,20 +165,8 @@ describe('Tripod hit location tables (TripodMek.java:396-722)', () => {
     [6, 'left_leg'],
   ] as const)(
     'Right arc maps leg-slot rolls (3, 6, 11) with 1d6-1 (d6=%i -> %s)',
-    (legDie, expected) => {
-      for (const [d1, d2] of [
-        [1, 2], // 3
-        [3, 3], // 6
-        [5, 6], // 11
-      ] as const) {
-        const res = determineHitLocation(
-          FiringArc.Right,
-          scriptedD6([d1, d2, legDie]),
-          { isTripod: true },
-        );
-        expect(res.location).toBe(expected);
-      }
-    },
+    (legDie, expected) =>
+      expectSideArcLegSlot(FiringArc.Right, legDie, expected),
   );
 
   it('produces exact analytic leg-hit distributions across all 216 (d1,d2,legDie) triples per arc', () => {
@@ -294,30 +268,37 @@ describe('Tripod hit location tables (TripodMek.java:396-722)', () => {
   });
 });
 
+/** A 60t battle tripod at 1,0 with a copy of it as the attacker at 0,0. */
+function battleTripodScene(gameId: string) {
+  const battleTripod = catalogUnitById('battle-tripod-r-h3l-2x');
+  const hydrated = runnerConstruction({
+    runnerUnitId: 'target',
+    side: GameSide.Opponent,
+    position: { q: 1, r: 0 },
+    fullUnit: battleTripod,
+  }).state;
+  const attacker: IUnitGameState = {
+    ...hydrated,
+    id: 'attacker',
+    side: GameSide.Player,
+    position: { q: 0, r: 0 },
+    isTripod: undefined,
+  };
+  const state: IGameState = {
+    gameId,
+    status: GameStatus.Active,
+    turn: 1,
+    phase: GamePhase.WeaponAttack,
+    activationIndex: 0,
+    units: { attacker, target: hydrated },
+    turnEvents: [],
+  };
+  return { battleTripod, hydrated, state };
+}
+
 describe('Tripod hydration, center-leg internal structure, and combat damage', () => {
-  it('sets isTripod=true and gives center_leg IS equal to leg IS on both engine paths', () => {
-    const ares = loadCatalogUnit('ares-ars-v1-zeus'); // 135t Tripod
-    const battleTripod = loadCatalogUnit('battle-tripod-r-h3l-2x'); // 60t Tripod
-    const goliath = loadCatalogUnit('goliath-gol-1h'); // 80t Quad (control)
-
-    for (const unit of [ares, battleTripod]) {
-      const adapted = adaptUnitFromData(unit);
-      expect(adapted.isTripod).toBe(true);
-      expect(adapted.structure.center_leg).toBeGreaterThan(0);
-      expect(adapted.structure.center_leg).toBe(adapted.structure.left_leg);
-      expect(adapted.structure.center_leg).toBe(adapted.structure.right_leg);
-
-      const hydrated = runnerConstruction({
-        runnerUnitId: 'tripod-1',
-        side: GameSide.Opponent,
-        position: { q: 1, r: 0 },
-        fullUnit: unit,
-      }).state;
-      expect(hydrated.isTripod).toBe(true);
-      expect(hydrated.structure.center_leg).toBeGreaterThan(0);
-      expect(hydrated.structure.center_leg).toBe(hydrated.structure.left_leg);
-      expect(hydrated.structure.center_leg).toBe(hydrated.structure.right_leg);
-    }
+  it('keeps isTripod and center_leg structure off a non-tripod on both engine paths', () => {
+    const goliath = catalogUnitById('goliath-gol-1h'); // 80t Quad (control)
 
     // Control: non-tripod must not get isTripod or center_leg structure.
     const adaptedQuad = adaptUnitFromData(goliath);
@@ -346,10 +327,11 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
   ])(
     '%s (%it) gets center_leg IS %i through the structure owner on every path',
     (id, tonnage, legStructure) => {
-      const unit = loadCatalogUnit(id);
+      const unit = catalogUnitById(id);
       expect(unit.tonnage).toBe(tonnage);
 
-      expect(adaptUnitFromData(unit).structure.center_leg).toBe(legStructure);
+      const adapted = adaptUnitFromData(unit);
+      expect(adapted.structure.center_leg).toBe(legStructure);
       const hydrated = runnerConstruction({
         runnerUnitId: 'tripod-1',
         side: GameSide.Opponent,
@@ -357,6 +339,12 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
         fullUnit: unit,
       }).state;
       expect(hydrated.structure.center_leg).toBe(legStructure);
+      for (const state of [adapted, hydrated]) {
+        expect(state.isTripod).toBe(true);
+        expect(state.structure.center_leg).toBeGreaterThan(0);
+        expect(state.structure.center_leg).toBe(state.structure.left_leg);
+        expect(state.structure.center_leg).toBe(state.structure.right_leg);
+      }
       expect(
         createDamageState(tonnage, {} as CombatLocationValues, {} as never, {
           isTripod: true,
@@ -366,36 +354,16 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
   );
 
   it('tripod takes a center-leg weapon hit in simulation runner, losing CL armor then structure, and transferring excess to CT', () => {
-    const battleTripod = loadCatalogUnit('battle-tripod-r-h3l-2x'); // 60t Tripod
-    const hydrated = runnerConstruction({
-      runnerUnitId: 'target',
-      side: GameSide.Opponent,
-      position: { q: 1, r: 0 },
-      fullUnit: battleTripod,
-    }).state;
+    const {
+      battleTripod,
+      hydrated,
+      state: initialState,
+    } = battleTripodScene('tripod-runner-test');
     const clArmor = hydrated.armor.center_leg;
     const clStructure = hydrated.structure.center_leg;
     const ctArmorBefore = hydrated.armor.center_torso;
     expect(clArmor).toBeGreaterThan(0);
     expect(clStructure).toBe(14); // 60t leg IS
-
-    const attacker: IUnitGameState = {
-      ...hydrated,
-      id: 'attacker',
-      side: GameSide.Player,
-      position: { q: 0, r: 0 },
-      isTripod: undefined,
-    };
-
-    const initialState: IGameState = {
-      gameId: 'tripod-runner-test',
-      status: GameStatus.Active,
-      turn: 1,
-      phase: GamePhase.WeaponAttack,
-      activationIndex: 0,
-      units: { attacker, target: hydrated },
-      turnEvents: [],
-    };
 
     // Hit 1 strips the CL armor and deals 4 IS to CL.
     // Ferro-Lamellor takes a fifth off the hit, rounded in the target's favour
@@ -413,22 +381,25 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       ammoPerTon: -1,
       destroyed: false,
     };
-    const events1: IGameEvent[] = [];
-    // 2d6 = [2, 3] (5 -> leg slot), leg d6 = 3 (-> center_leg), crit trigger 2d6 = [2, 2] (4 -> no crit)
-    const stateAfterHit1 = resolveRunnerWeaponHit({
-      currentState: initialState,
-      events: events1,
+    const strike = {
       gameId: 'tripod-runner-test',
       unitId: 'attacker',
       targetId: 'target',
-      weaponId: weapon1.id,
-      weapon: weapon1,
       attackRoll: 9,
       toHitNumber: 7,
       firingArc: FiringArc.Front,
       partialCover: false,
-      d6Roller: scriptedD6([2, 3, 3, 2, 2]),
       getOrSeedManifest: () => ({}),
+    };
+    const events1: IGameEvent[] = [];
+    // 2d6 = [2, 3] (5 -> leg slot), leg d6 = 3 (-> center_leg), crit trigger 2d6 = [2, 2] (4 -> no crit)
+    const stateAfterHit1 = resolveRunnerWeaponHit({
+      ...strike,
+      currentState: initialState,
+      events: events1,
+      weaponId: weapon1.id,
+      weapon: weapon1,
+      d6Roller: scriptedD6([2, 3, 3, 2, 2]),
     });
 
     const targetAfter1 = stateAfterHit1.units.target;
@@ -444,19 +415,12 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
     const weapon2: IWeapon = { ...weapon1, damage: clStructure - 4 + 5 };
     const events2: IGameEvent[] = [];
     const stateAfterHit2 = resolveRunnerWeaponHit({
+      ...strike,
       currentState: stateAfterHit1,
       events: events2,
-      gameId: 'tripod-runner-test',
-      unitId: 'attacker',
-      targetId: 'target',
       weaponId: weapon2.id,
       weapon: weapon2,
-      attackRoll: 9,
-      toHitNumber: 7,
-      firingArc: FiringArc.Front,
-      partialCover: false,
       d6Roller: scriptedD6([4, 5, 4]), // 2d6=9 -> leg slot, leg d6=4 -> center_leg
-      getOrSeedManifest: () => ({}),
     });
 
     const targetAfter2 = stateAfterHit2.units.target;
@@ -464,19 +428,19 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
     expect(targetAfter2.destroyedLocations).toContain('center_leg');
     // The torso's Ferro-Lamellor reduces the 5 transferred points to 4.
     expect(targetAfter2.armor.center_torso).toBe(ctArmorBefore - 4);
-    expect(
-      events2.some(
-        (e) =>
-          e.type === GameEventType.TransferDamage &&
-          (e.payload as { fromLocation?: string; toLocation?: string })
-            .fromLocation === 'center_leg' &&
-          (e.payload as { toLocation?: string }).toLocation === 'center_torso',
-      ),
-    ).toBe(true);
+    expect(events2).toContainEqual(
+      expect.objectContaining({
+        type: GameEventType.TransferDamage,
+        payload: expect.objectContaining({
+          fromLocation: 'center_leg',
+          toLocation: 'center_torso',
+        }),
+      }),
+    );
   });
 
   it('tripod takes a center-leg weapon hit in interactive session path with combat seeds', () => {
-    const ares = loadCatalogUnit('ares-ars-v1-zeus');
+    const ares = catalogUnitById('ares-ars-v1-zeus');
     const adaptedTarget = adaptUnitFromData(ares, { side: GameSide.Opponent });
     const [seededTarget] = gameUnitsWithAdaptedCombatSeeds(
       [
@@ -506,7 +470,6 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
       shortRange: 3,
       mediumRange: 6,
       longRange: 9,
-      isCluster: false,
     };
 
     let session = createGameSession(
@@ -540,12 +503,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
 
     // 1st call: locationRoll = 2+3=5 (leg slot). 2nd call (tripodLegRoll): d6=3 -> center_leg.
     // Remaining rolls for crit check: [2, 2] -> no crit.
-    const rolls = [
-      createDiceRoll(2, 3),
-      createDiceRoll(3, 1),
-      createDiceRoll(2, 2),
-      createDiceRoll(2, 2),
-    ];
+    const rolls = [createDiceRoll(2, 3), createDiceRoll(3, 1)];
     let idx = 0;
     const nextSession = resolveSessionWeaponHit({
       session,
@@ -584,29 +542,7 @@ describe('Tripod hydration, center-leg internal structure, and combat damage', (
   });
 
   it('partial cover absorbs a tripod center-leg hit as a miss', () => {
-    const battleTripod = loadCatalogUnit('battle-tripod-r-h3l-2x');
-    const hydrated = runnerConstruction({
-      runnerUnitId: 'target',
-      side: GameSide.Opponent,
-      position: { q: 1, r: 0 },
-      fullUnit: battleTripod,
-    }).state;
-    const attacker: IUnitGameState = {
-      ...hydrated,
-      id: 'attacker',
-      side: GameSide.Player,
-      position: { q: 0, r: 0 },
-      isTripod: undefined,
-    };
-    const state: IGameState = {
-      gameId: 'tripod-cover-test',
-      status: GameStatus.Active,
-      turn: 1,
-      phase: GamePhase.WeaponAttack,
-      activationIndex: 0,
-      units: { attacker, target: hydrated },
-      turnEvents: [],
-    };
+    const { hydrated, state } = battleTripodScene('tripod-cover-test');
     const events: IGameEvent[] = [];
     let rollsConsumed = 0;
     const dice = [2, 3, 3];
@@ -706,17 +642,7 @@ describe('Tripod center-leg criticals, PSRs, and movement', () => {
       },
       'tripod-1',
       'center_leg',
-      {
-        engineHits: 0,
-        gyroHits: 0,
-        sensorHits: 0,
-        lifeSupport: 0,
-        cockpitHit: false,
-        actuators: {},
-        weaponsDestroyed: [],
-        heatSinksDestroyed: 0,
-        jumpJetsDestroyed: 0,
-      },
+      buildDefaultComponentDamageState(),
       events,
     );
 
@@ -735,18 +661,11 @@ describe('Tripod center-leg criticals, PSRs, and movement', () => {
 
   it('triggers RunningDamagedHip PSR when intact center_leg has a hip crit, and suppresses once center_leg is destroyed (Mek.java:1410-1432)', () => {
     const componentDamage = {
-      engineHits: 0,
-      gyroHits: 0,
-      sensorHits: 0,
-      lifeSupport: 0,
-      cockpitHit: false,
+      ...buildDefaultComponentDamageState(),
       actuators: { [ActuatorType.HIP]: true },
       actuatorsByLocation: {
         center_leg: { [ActuatorType.HIP]: true },
       },
-      weaponsDestroyed: [],
-      heatSinksDestroyed: 0,
-      jumpJetsDestroyed: 0,
     };
 
     const psrWhenIntact = planRunningWithDamagePSR({
@@ -779,11 +698,7 @@ describe('Tripod center-leg criticals, PSRs, and movement', () => {
       hullDown: false,
       destroyedLocations: [],
       componentDamage: {
-        engineHits: 0,
-        gyroHits: 0,
-        sensorHits: 0,
-        lifeSupport: 0,
-        cockpitHit: false,
+        ...buildDefaultComponentDamageState(),
         actuators: { [ActuatorType.HIP]: true },
         actuatorsByLocation: {
           center_leg: {
@@ -791,9 +706,6 @@ describe('Tripod center-leg criticals, PSRs, and movement', () => {
             [ActuatorType.FOOT]: true,
           },
         },
-        weaponsDestroyed: [],
-        heatSinksDestroyed: 0,
-        jumpJetsDestroyed: 0,
       },
     };
     // Base 1 + 1 (hip) + 1 (foot) = 3 MP
@@ -813,7 +725,7 @@ describe('Tripod center-leg criticals, PSRs, and movement', () => {
   });
 
   it('does not apply the biped-only 1-leg + 2-arms stand-up block to a tripod (Entity.java:9083-9089)', () => {
-    const ares = loadCatalogUnit('ares-ars-v1-zeus');
+    const ares = catalogUnitById('ares-ars-v1-zeus');
     const tripod = runnerConstruction({
       runnerUnitId: 'tripod-1',
       side: GameSide.Player,

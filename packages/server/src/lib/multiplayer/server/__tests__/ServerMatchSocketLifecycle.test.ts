@@ -13,7 +13,6 @@ import {
 import { ServerMatchSocketLifecycle } from '../ServerMatchSocketLifecycle';
 
 interface IRecordedSend {
-  payload: string;
   parsed: IServerMessage;
 }
 
@@ -31,7 +30,6 @@ function makeMockSocket(bufferedAmount = 0): IMatchSocket & {
     bufferedAmount,
     send(data: string) {
       sent.push({
-        payload: data,
         parsed: JSON.parse(data) as IServerMessage,
       });
     },
@@ -256,12 +254,8 @@ describe('ServerMatchSocketLifecycle', () => {
   });
 
   it('survives indefinitely on the client heartbeat cadence alone', () => {
-    // The two halves of the contract, joined. The row above proves ONE
-    // refresh keeps a socket alive; this drives the cadence the client
-    // actually sends at against the reaper for several timeout windows.
-    // It is what binds the two constants together - set the client
-    // interval above the server timeout and this reds, while every
-    // other row here stays green.
+    // Drives the client's actual send cadence against the reaper: set the
+    // client interval above the server timeout and only this row reds.
     const { lifecycle, onLastSocketDropped } = makeLifecycle();
     const socket = makeMockSocket();
 

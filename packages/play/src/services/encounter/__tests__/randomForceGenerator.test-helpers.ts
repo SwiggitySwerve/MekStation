@@ -19,45 +19,20 @@ import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
-import { Era } from '@/types/temporal/Era';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
   BudgetUnsatisfiableError,
   generateRandomForce,
   type IRandomForceOptions,
 } from '../randomForceGenerator';
+import {
+  buildPT010Catalog,
+  makeUnit,
+} from './randomForceGenerator.units.test-helpers';
 
 // =============================================================================
 // Helpers
 // =============================================================================
-
-/**
- * Build a minimal IUnitIndexEntry fixture.
- */
-function makeUnit(
-  id: string,
-  chassis: string,
-  bv: number,
-  overrides: Partial<IUnitIndexEntry> = {},
-): IUnitIndexEntry {
-  return {
-    id,
-    name: `${chassis} ${id}`,
-    chassis,
-    variant: id,
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-    era: Era.CLAN_INVASION,
-    weightClass: WeightClass.MEDIUM,
-    unitType: UnitType.BATTLEMECH,
-    filePath: `/units/${id}.json`,
-    year: 3050,
-    bv,
-    ...overrides,
-  };
-}
 
 /**
  * Build a catalog of `n` units with diverse chassis and BV values.
@@ -436,30 +411,7 @@ describe('generateRandomForce — default bvTolerance is ±5%', () => {
   });
 });
 
-// =============================================================================
-// PT-010 — unitCount widening retry
-// =============================================================================
-//
-// Per `polish-wave-6.2-gaps` (gap #11, closes PT-010): when the requested
-// `count` cannot satisfy the BV budget, the generator retries once at
-// `count + 1` before re-throwing.
-// Reproduces the scenario from playtest/ISSUES.md PT-010:
-// 10 000 BV / count=2 — the catalog tops out at ~4500 per unit, so count=2
-// can't reach 9500 (lower bound) but count=3 can hit ~10 000 with three
-// ~3300-BV picks.
-
-describe('generateRandomForce — PT-010 unitCount retry', () => {
-  // Catalog: 20 chassis each at 3000-3500 BV (mid-weight). count=2 can hit
-  // at most 7000 BV (still under 9500 lower bound at ±5% on 10k budget),
-  // but count=3 can sum to ~10 000.
-  function buildPT010Catalog(): IUnitIndexEntry[] {
-    const catalog: IUnitIndexEntry[] = [];
-    for (let i = 0; i < 20; i++) {
-      catalog.push(makeUnit(`pt010-${i}`, `Chassis${i}`, 3000 + i * 25));
-    }
-    return catalog;
-  }
-
+describe('generateRandomForce — second throw after the count+1 retry', () => {
   it('re-throws when even count+1 cannot satisfy the budget', () => {
     // Budget 100 000 with 20 mid-BV units (max ~3500 per unit) — count+1 still
     // can't reach the lower bound.

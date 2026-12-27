@@ -543,11 +543,8 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
     });
 
     it('threads optionalRules into indirect-fire spotter LOS in combatProjection', () => {
-      // Attacker at (0,0) blocked by elev-4 wall at (1,0) from target at (5,0).
-      // Spotter at (0,2) elev 1 looks along (0,2)->(5,0) across (2,1) HeavyWoods
-      // and (3,1) LightWoods (neither adjacent to spotter or target, elev 0).
-      // Actually place target at (5,1), spotter at (0,1) elev 1, (2,1) HeavyWoods,
-      // (3,1) LightWoods, attacker at (0,0) blocked by elev-4 hill at (1,0) & (2,0).
+      // The level 4 hill blocks the attacker at (0,0); the spotter at (0,1),
+      // level 1, looks across the woods at (2,1) and (3,1).
       const grid = makeBaseGrid([
         makeHex(0, 0, TerrainType.Clear, 0),
         makeHex(1, 0, TerrainType.Clear, 4),
@@ -557,7 +554,6 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         makeHex(3, 1, TerrainType.LightWoods, 0),
         makeHex(5, 1, TerrainType.Clear, 0),
       ]);
-      const weaponsByUnit = new Map([['a1', [LRM_10]]]);
 
       // Under standard TW (optionalRules: []), spotter at (0,1) elev 1 sees over
       // non-adjacent level-0 woods at (2,1) & (3,1) -> indirect fire IS available!

@@ -81,4 +81,4 @@ builds the plan; the status-bar read itself is the shared observer
 `scripts/runtime-parity/shared/status-observer.js` (one owner, also used by the reopen capture); `capture.jest.js` is the Jest/jsdom capture
 (selected only by `config/jest/runtime-path-bv.config.js`, and not named `*.test.*`, so default discovery never runs it);
 `report.mjs` maps records to rows and counts. Tests: `node --test scripts/runtime-parity/path-bv/run.test.mjs`.
-Families: battlemechs first; BA/infantry and the others follow.
+Families: `scripts/ci/parity-runtime-families.mjs` says which are enabled.

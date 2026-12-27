@@ -20,10 +20,7 @@ import { setImmediate as drainMicrotasks } from 'node:timers/promises';
 import { deserialize, serialize } from 'node:v8';
 
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
-import {
-  flushMatchLogWrites,
-  matchLogStorage,
-} from '@/lib/p2p/matchLogStorage';
+import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 
 import type { ServerMatchHost } from '../ServerMatchHost';
 import type { IWarmReconnectFiles } from './warmReconnectStorage.test-helpers';
@@ -48,7 +45,7 @@ export function installWarmReconnectEnvironment(): void {
   });
 
   afterEach(async () => {
-    await flushMatchLogWrites();
+    await matchLogStorage.flushPendingWrites();
     matchLogStorage.close();
   });
 }
@@ -73,35 +70,16 @@ export async function endWarmReconnectCase(
   await files.remove();
 }
 
-/** Upper bound on queue links awaited before `untilHostIdle` gives up. */
-const IDLE_LINK_LIMIT = 1000;
-
 /**
- * Resolve once the host's serialized command queue has no work left,
- * including commands queued by the work it waited for (a detached last
- * socket queues its drop handling there), and every microtask that work
- * left behind has run. Reads the private queue tail: a rename fails
- * loudly here rather than silently skipping the wait. `setImmediate`
- * must stay real (see `installWarmReconnectTimers`).
+ * Resolve once the host's serialized command queue has no work left and the
+ * microtasks that work left behind have run. The second wait covers a command
+ * queued by the first one's leftovers (a detached last socket queues its drop
+ * handling there). `setImmediate` must stay real (see
+ * `installWarmReconnectTimers`).
  */
 export async function untilHostIdle(host: ServerMatchHost): Promise<void> {
-  const tailOf = (): PromiseLike<unknown> => {
-    const tail: unknown = Reflect.get(host, 'intentChain');
-    if (
-      typeof tail !== 'object' ||
-      tail === null ||
-      typeof Reflect.get(tail, 'then') !== 'function'
-    )
-      throw new Error('ServerMatchHost has no intentChain command queue');
-    return tail as PromiseLike<unknown>;
-  };
-  for (let link = 0; link < IDLE_LINK_LIMIT; link++) {
-    const tail = tailOf();
-    await tail;
-    await drainMicrotasks();
-    if (tailOf() === tail) return;
-  }
-  throw new Error(
-    `ServerMatchHost command queue still busy after ${IDLE_LINK_LIMIT} links`,
-  );
+  await host.whenIdle();
+  await drainMicrotasks();
+  await host.whenIdle();
+  await drainMicrotasks();
 }

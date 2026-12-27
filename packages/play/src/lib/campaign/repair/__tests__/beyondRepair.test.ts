@@ -108,9 +108,7 @@ it('gives no repair to a Mech without a center torso', () => {
 });
 
 it('keeps a wreck from an older save lost', () => {
-  const { wreckRecovered: _, ...saved } = wreck() as IUnitCombatState & {
-    wreckRecovered?: boolean;
-  };
+  const { wreckRecovered: _, ...saved } = wreck();
   expect(tickets(saved)).toEqual([]);
 });
 

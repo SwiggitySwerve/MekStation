@@ -1,27 +1,8 @@
-/**
- * MTF Parser Service Tests
- *
- * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
- */
-
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
-describe('MTFParserService', () => {
-  let service: MTFParserService;
-
-  beforeEach(() => {
-    service = new MTFParserService();
-  });
-
-  // ============================================================================
-  // mapEngineType()
-  // ============================================================================
-
-  describe('OmniMech Parsing', () => {
-    it('should detect Biped OmniMech from Config field', () => {
-      const mtf = `
+const TIMBER_WOLF_PRIME = `
 chassis:Timber Wolf
 model:Prime
 Config:Biped Omnimech
@@ -30,29 +11,36 @@ era:2945
 mass:75
 `;
 
-      const result = service.parse(withRequiredMtfLines(mtf));
+describe('MTFParserService', () => {
+  let service: MTFParserService;
 
-      expect(result.success).toBe(true);
-      expect(result.unit?.isOmni).toBe(true);
-      expect(result.unit?.configuration).toBe('Biped');
-    });
+  beforeEach(() => {
+    service = new MTFParserService();
+  });
 
-    it('should detect Quad OmniMech from Config field', () => {
-      const mtf = `
-chassis:Supernova
+  describe('OmniMech Parsing', () => {
+    it.each([
+      ['Biped', 'Timber Wolf', 2945, 75],
+      ['Quad', 'Supernova', 3055, 90],
+    ])(
+      'should detect %s OmniMech from Config field',
+      (base, chassis, year, mass) => {
+        const mtf = `
+chassis:${chassis}
 model:Prime
-Config:Quad Omnimech
+Config:${base} Omnimech
 techbase:Clan
-era:3055
-mass:90
+era:${year}
+mass:${mass}
 `;
 
-      const result = service.parse(withRequiredMtfLines(mtf));
+        const result = service.parse(withRequiredMtfLines(mtf));
 
-      expect(result.success).toBe(true);
-      expect(result.unit?.isOmni).toBe(true);
-      expect(result.unit?.configuration).toBe('Quad');
-    });
+        expect(result.success).toBe(true);
+        expect(result.unit?.isOmni).toBe(true);
+        expect(result.unit?.configuration).toBe(base);
+      },
+    );
 
     it('should not set isOmni for standard mechs', () => {
       const mtf = `
@@ -71,14 +59,7 @@ mass:100
     });
 
     it('should parse Base Chassis Heat Sinks field', () => {
-      const mtf = `
-chassis:Timber Wolf
-model:Prime
-Config:Biped Omnimech
-techbase:Clan
-era:2945
-mass:75
-engine:375 XL Engine(Clan)
+      const mtf = `${TIMBER_WOLF_PRIME}engine:375 XL Engine(Clan)
 heat sinks:20 Double
 Base Chassis Heat Sinks:15
 walk mp:5
@@ -92,14 +73,7 @@ jump mp:0
     });
 
     it('should leave baseChassisHeatSinks undefined when not specified', () => {
-      const mtf = `
-chassis:Timber Wolf
-model:Prime
-Config:Biped Omnimech
-techbase:Clan
-era:2945
-mass:75
-heat sinks:20 Double
+      const mtf = `${TIMBER_WOLF_PRIME}heat sinks:20 Double
 `;
 
       const result = service.parse(withRequiredMtfLines(mtf));
@@ -259,7 +233,6 @@ LRM 20 (omnipod), Right Torso
       expect(result.unit?.structure.type).toBe('ENDO_STEEL_CLAN');
       expect(result.unit?.armor.type).toBe('FERRO_FIBROUS_CLAN');
 
-      // All weapons should be pod-mounted
       expect(result.unit?.equipment).toHaveLength(6);
       expect(result.unit?.equipment.every((eq) => eq.isOmniPodMounted)).toBe(
         true,

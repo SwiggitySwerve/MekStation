@@ -1,7 +1,6 @@
 /**
  * Some biped conversions assign hip caps or leg armor to the upper pose.
  * Move only isolated shells with support proved by the actual leg cuts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

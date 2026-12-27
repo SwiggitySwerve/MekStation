@@ -8,7 +8,6 @@ import React from 'react';
 import { useStore } from 'zustand';
 
 import type { ReadinessCampaignFacts } from '@/lib/campaign/readiness/selectUnitReadiness';
-import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPrisoner } from '@/types/campaign/Prisoner';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
@@ -17,11 +16,7 @@ import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import { PrisonersCard } from '@/components/campaign/personnel/PrisonersCard';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
-import {
-  deserializeCampaignBody,
-  serializeCampaign as serializeBody,
-} from '@/lib/campaign/persistence/serializeCampaign';
-import { applyPreset } from '@/lib/campaign/presetService';
+import { serializeCampaign as serializeBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { prisonerCapacity } from '@/lib/campaign/prisoners/capacity';
 import { capturePrisoners } from '@/lib/campaign/prisoners/capture';
 import { openPrisonerDecision } from '@/lib/campaign/prisoners/decisions';
@@ -30,14 +25,10 @@ import { getCombatTeamsForContract } from '@/lib/campaign/processors/scenarioGen
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { ForceRolePicker } from '@/pages-modules/gameplay/campaigns/ForceRolePicker';
-import { CampaignPreset } from '@/types/campaign/CampaignPreset';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { ForceRole, MissionStatus } from '@/types/campaign/enums';
+import { ForceRole } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
-import { createContract, type IContract } from '@/types/campaign/Mission';
-import { Money } from '@/types/campaign/Money';
-import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
+import { type IContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import {
@@ -48,20 +39,14 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { usePilotStore } from '../../usePilotStore';
-import { acceptContractOffer } from '../campaignCommandActions';
 import { campaignDayStores } from '../campaignDayStores';
 import { assignForceType } from '../campaignForceActions';
 import { assignForceRole } from '../contractBattleActions';
-import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
-import {
-  resetCampaignStore,
-  useCampaignStore as campaignStore,
-} from '../useCampaignStore';
-import {
-  deserializeCampaign,
-  serializeCampaign,
-} from '../useCampaignStore.persistence';
+import { useCampaignStore as campaignStore } from '../useCampaignStore';
+import { bothSaves } from './bothSaves.test-helpers';
+import { held as heldPrisoners } from './heldPrisoners.test-helpers';
+import { signBorderRaid } from './signedContract.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -88,68 +73,22 @@ const unit = (
 
 /** A new campaign under contract whose root force holds these units. */
 function sign(units: readonly IRosterUnitProjection[]): void {
-  window.localStorage.clear();
-  resetCampaignStore();
-  useCampaignRosterStore.getState().reset();
-  useCampaignPersistenceStore.getState().reset();
-  state().createCampaign('Gray Dawn', 'mercenary', {
-    ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
-    useRandomEvents: false,
-    useContractEvents: false,
-    payForSalaries: false,
-    payForMaintenance: false,
-    useRoleBasedSalaries: false,
-    useTurnover: false,
-  });
-  const start = new Date('3025-01-01T00:00:00.000Z');
-  const base = campaign();
-  state().switchCampaign({
-    ...base,
-    rngSeed: 7,
-    currentDate: start,
-    forces: new Map([
-      [
-        base.rootForceId,
-        {
-          ...base.forces.get(base.rootForceId)!,
-          unitIds: units.map(({ unitId }) => unitId),
-        },
-      ],
-    ]),
-    contractMarket: {
-      offers: [
-        createContract({
-          id: CONTRACT,
-          name: 'Border Raid',
-          employerId: 'Davion',
-          targetId: 'Kurita',
-          status: MissionStatus.PENDING,
-          startDate: start.toISOString(),
-          endDate: '3025-12-01T00:00:00.000Z',
-          paymentTerms: createPaymentTerms({
-            basePayment: new Money(0),
-            successPayment: new Money(0),
-            partialPayment: new Money(0),
-            failurePayment: new Money(0),
-          }),
-        }),
-      ],
-      declinedOfferIds: [],
+  signBorderRaid({
+    seed: 7,
+    start: new Date('3025-01-01T00:00:00.000Z'),
+    end: '3025-12-01T00:00:00.000Z',
+    payments: [0, 0, 0],
+    unitIds: units.map(({ unitId }) => unitId),
+    options: {
+      useRandomEvents: false,
+      useContractEvents: false,
+      payForSalaries: false,
+      payForMaintenance: false,
+      useRoleBasedSalaries: false,
+      useTurnover: false,
     },
-  } as ICampaignWithCommand);
-  useCampaignRosterStore.setState({ units: [...units] });
-  expect(acceptContractOffer(CONTRACT)).toEqual({ applied: true });
-}
-
-/** The campaign as each of the two saved copies reads back. */
-function bothSaves() {
-  const local = deserializeCampaign(
-    JSON.parse(JSON.stringify(serializeCampaign(campaign(), [], [], {}))),
-  );
-  const server = deserializeCampaignBody(
-    JSON.parse(JSON.stringify(serializeBody(campaign()))),
-  );
-  return [local, server];
+    beforeAccept: () => useCampaignRosterStore.setState({ units: [...units] }),
+  });
 }
 
 const soldier = (
@@ -169,18 +108,9 @@ const soldier = (
   pilotId,
 });
 
-function held(count: number, over: Partial<IPrisoner> = {}): IPrisoner[] {
-  return Array.from({ length: count }, (_, index) => ({
-    id: `prisoner-${over.wounds ?? 0}-${index}`,
-    name: `Captive ${index}`,
-    faction: 'Kurita',
-    capturedOn: '3025-01-01',
-    matchId: 'match-old',
-    contractId: CONTRACT,
-    willingToDefect: false,
-    ...over,
-  }));
-}
+/** Whole and wounded prisoners of one list need ids of their own. */
+const held = (count: number, over: Partial<IPrisoner> = {}) =>
+  heldPrisoners(count, over, `prisoner-${over.wounds ?? 0}`);
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -313,7 +243,7 @@ describe('security forces', () => {
   it('are set by the host alone, and survive both saves', async () => {
     sign([unit('mech')]);
     await assignForceType(rootId(), ForceRole.SECURITY);
-    for (const loaded of bothSaves())
+    for (const loaded of bothSaves(campaign()))
       expect(loaded.forces.get(rootId())!.forceType).toBe(ForceRole.SECURITY);
     state().updateCampaign({
       coopSession: { mode: 'guest' } as never,
@@ -415,7 +345,7 @@ describe('wounded prisoners', () => {
   it('are shown on the card, counted twice, and kept through both saves', () => {
     sign([]);
     state().updateCampaign({ prisoners: held(1, { wounds: 3 }) });
-    for (const loaded of bothSaves())
+    for (const loaded of bothSaves(campaign()))
       expect(loaded.prisoners![0].wounds).toBe(3);
     render(<PrisonersCard campaign={campaign()} />);
     expect(

@@ -33,7 +33,7 @@ import { TabletopLabels } from '../../tabletop/TabletopLabels';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { tabletopVisibleRect } from '../TabletopContext';
 import { createTabletopProjection } from '../tabletopProjection';
-import { parseLayerTransform } from './mapViewport.test-helpers';
+import { stubSizerFromMount } from './mapViewport.test-helpers';
 
 const RADIUS = 7;
 const VIEWPORT = { width: 900, height: 600 };
@@ -78,29 +78,7 @@ const RealResizeObserver = global.ResizeObserver;
 beforeEach(() => {
   sizerBox = { ...VIEWPORT };
   resize = undefined;
-  const realSvg = SVGElement.prototype.getBoundingClientRect;
-  jest
-    .spyOn(SVGElement.prototype, 'getBoundingClientRect')
-    .mockImplementation(function (this: SVGElement) {
-      if (this.getAttribute('data-testid') !== 'map-viewport-sizer') {
-        return realSvg.call(this);
-      }
-      const layer = this.parentElement as HTMLElement;
-      const { x, y, scale } = parseLayerTransform(layer.style.transform);
-      const width = sizerBox.width * scale;
-      const height = sizerBox.height * scale;
-      return {
-        left: x,
-        top: y,
-        x,
-        y,
-        width,
-        height,
-        right: x + width,
-        bottom: y + height,
-        toJSON: () => ({}),
-      } as DOMRect;
-    });
+  stubSizerFromMount(() => sizerBox);
   // Only the layer rail intrudes into this label's placement area.
   const realHtml = HTMLElement.prototype.getBoundingClientRect;
   jest

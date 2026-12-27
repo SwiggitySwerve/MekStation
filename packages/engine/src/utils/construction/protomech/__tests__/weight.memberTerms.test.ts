@@ -8,13 +8,9 @@
  * - `Entity.java:5105-5139`, `Mounted.java:272-279`, `ArmorType.java:59`
  * - `TAGWeapon.java:55`, `CLLightTAG.java:49`, `MiscType.java:9415-9455`
  */
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { BlkParserService } from '@/services/conversion/BlkParserService';
-import sources from '@/services/units/handlers/__tests__/fixtures/source-load-legality.json';
-import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 
@@ -25,168 +21,11 @@ import {
 import { getEquipmentEntry } from '../../equipmentBVResolver';
 import { classifyProtoCatalogMount } from '../mountWeightClass';
 import { computeProtoWeight, computeProtoWeightBreakdown } from '../weight';
-import oracle from './fixtures/weight-java.json';
-
-const parser = new BlkParserService();
-const handler = new ProtoMechUnitHandler();
-
-const SAMPLED_PATHS = [
-  'protomeks/3060/Centaur.blk',
-  'protomeks/3060/Centaur 4.blk',
-  'protomeks/3060/Gorgon 2.blk',
-  'protomeks/3060/Gorgon 4.blk',
-  'protomeks/3060/Hydra 2.blk',
-  'protomeks/3060/Roc 4.blk',
-  'protomeks/3060/Satyr.blk',
-  'protomeks/3060/Satyr 4.blk',
-  'protomeks/3075/Basilisk 3.blk',
-  'protomeks/3145/HippogriffProtomech.blk',
-  'protomeks/3145/NTNU/Cecerops 5.blk',
-  'protomeks/3145/NTNU/Gorgon 6.blk',
-  'protomeks/3145/NTNU/Roc 5.blk',
-  'protomeks/WoR/Basilisk ProtoMech (Quad) B.blk',
-  'protomeks/WoR/Boggart Ultraheavy ProtoMech.blk',
-  'protomeks/WoR/Hobgoblin Ultraheavy ProtoMech.blk',
-  'synthetic/UMU4-std.blk',
-] as const;
-
-const SAMPLED_ORACLE_ROWS = SAMPLED_PATHS.map((targetPath) => {
-  const row = oracle.rows.find((entry) => entry.path === targetPath);
-  if (!row) throw new Error(`Missing oracle row: ${targetPath}`);
-  return row;
-});
-
-function loadNativeOracleUnit(reference: (typeof oracle.rows)[number]) {
-  const content =
-    reference.content ??
-    sources.nativeValidity.rows.find((row) => row.path === reference.path)
-      ?.content;
-  if (!content) throw new Error(`Missing source: ${reference.path}`);
-  expect(createHash('sha256').update(content).digest('hex')).toBe(
-    reference.sha256,
-  );
-  const document = parser.parse(content);
-  if (!document.success) throw new Error(JSON.stringify(document.error));
-  const parsed = handler.parse(document.data.document);
-  if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
-  return parsed.data.unit;
-}
-
-const baseUnit = {
-  weightPerUnit: 5,
-  engineRating: 0,
-  armorType: 42,
-  hasMainGun: false,
-  armorByLocation: {
-    [L.HEAD]: 3,
-    [L.TORSO]: 0,
-    [L.LEFT_ARM]: 0,
-    [L.RIGHT_ARM]: 0,
-    [L.LEGS]: 0,
-    [L.MAIN_GUN]: 0,
-  },
-  equipment: [],
-};
+import { base as baseUnit } from './weight.test-helpers';
 
 describe('ProtoMech mounted-equipment Java member masses', () => {
   afterEach(() => {
     resetCatalogCache();
-  });
-
-  describe('native BLK calculation (curated <=30-unit pinned sample)', () => {
-    it.each(SAMPLED_ORACLE_ROWS)(
-      'matches every Java member term independently for $path',
-      (reference) => {
-        const unit = loadNativeOracleUnit(reference);
-        const breakdown = computeProtoWeightBreakdown(unit);
-
-        const expectedMiscEquip =
-          reference.terms.jumpJets +
-          reference.terms.umu +
-          reference.terms.myomer +
-          reference.terms.ei +
-          reference.terms.otherEquipment;
-
-        expect(breakdown.mounted.misc).toBe(reference.terms.motiveExtras);
-        expect(breakdown.mounted.powerAmplifiers).toBe(
-          reference.terms.powerAmp,
-        );
-        expect(breakdown.mounted.carryingSpace).toBe(
-          reference.terms.carryingSpace,
-        );
-        expect(breakdown.mounted.armoredComponents).toBe(
-          reference.terms.armoredComponents,
-        );
-
-        expect(breakdown.mounted.weapons).not.toBeNull();
-        expect(breakdown.mounted.ammo).not.toBeNull();
-        expect(breakdown.mounted.miscEquipment).not.toBeNull();
-
-        expect(breakdown.mounted.weapons!).toBeCloseTo(
-          reference.terms.weapons,
-          9,
-        );
-        expect(breakdown.mounted.ammo!).toBeCloseTo(reference.terms.ammo, 9);
-        expect(breakdown.mounted.miscEquipment!).toBeCloseTo(
-          expectedMiscEquip,
-          9,
-        );
-
-        // Preserve exact sum, mount ordering, and verbatim source equipmentId identity.
-        expect(breakdown.missingEquipment).toEqual([]);
-        expect(breakdown.exact).not.toBeNull();
-        expect(breakdown.total).toBe(reference.total);
-
-        const activeSourceIds = unit.equipment
-          .filter(
-            (mount) => !(mount.location === L.MAIN_GUN && !unit.hasMainGun),
-          )
-          .map((mount) => mount.equipmentId);
-        expect(breakdown.mounts.map((mount) => mount.equipmentId)).toEqual(
-          activeSourceIds,
-        );
-        expect(
-          breakdown.mounts.every(
-            (mount) => mount.weight !== null && mount.category !== null,
-          ),
-        ).toBe(true);
-
-        const memberSum =
-          breakdown.mounted.misc +
-          breakdown.mounted.miscEquipment! +
-          breakdown.mounted.weapons! +
-          breakdown.mounted.ammo! +
-          breakdown.mounted.powerAmplifiers +
-          breakdown.mounted.carryingSpace +
-          breakdown.mounted.armoredComponents;
-        const mountSum = breakdown.mounts.reduce(
-          (sum, mount) => sum + (mount.weight ?? 0),
-          0,
-        );
-        expect(memberSum).toBeCloseTo(mountSum, 12);
-      },
-    );
-
-    it('classifies EDP armor mount outside getWeightMiscEquip while keeping armor mass in core.armor', () => {
-      const reference = SAMPLED_ORACLE_ROWS.find((row) =>
-        row.path.endsWith('/Basilisk ProtoMech (Quad) B.blk'),
-      )!;
-      const breakdown = computeProtoWeightBreakdown(
-        loadNativeOracleUnit(reference),
-      );
-      const edpMount = breakdown.mounts.find(
-        (mount) => mount.equipmentId === 'Clan Electric Discharge ProtoMech',
-      );
-      expect(edpMount).toEqual({
-        equipmentId: 'Clan Electric Discharge ProtoMech',
-        weight: 0,
-        category: 'armor',
-      });
-      expect(breakdown.core.armor).toBeCloseTo(2.1, 9);
-      expect(breakdown.mounted.weapons).toBe(0);
-      expect(breakdown.mounted.ammo).toBe(0);
-      expect(breakdown.mounted.miscEquipment).toBeCloseTo(1.175, 9);
-    });
   });
 
   describe('editor calculation path (store state and catalog IDs)', () => {

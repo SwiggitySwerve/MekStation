@@ -149,12 +149,11 @@ function recoveredCheckpoint(
   cache: BranchCheckpointCache,
   pipeline: IBranchCheckpointPipeline,
   headRevision: number,
-  state: IGameSession,
+  recovered: IGameSession,
 ): {
   readonly assertSlotAccepts: () => Promise<void>;
   readonly write: () => Promise<void>;
 } {
-  const recovered = state;
   const last = recovered.events[recovered.events.length - 1];
   const endsAtHead =
     last !== undefined &&
@@ -196,21 +195,7 @@ function isRecoverableMatchStore(
   );
 }
 
-/**
- * Rebuild an `InteractiveSession` from a persisted event log.
- *
- * `hydrateGameSessionFromEvents` reconstructs the `IGameSession` data
- * shape (config, units, derived state) from the ordered log; we then
- * adopt that session into a fresh `InteractiveSession` so the recovered
- * host can accept new intents and drive the engine. Throws if the log
- * is empty or does not begin with `GameCreated`.
- *
- * Per `fix-recovered-session-adapted-units` (closes playtest gap #2):
- * the recovered host has its per-unit adapted state (weaponsByUnit /
- * movementByUnit / etc.) populated, or move/attack throws. Catalog
- * units are read from disk: boot recovery runs before the listener the
- * fetch catalog would call (MP-RECOVERY-UNITS-1).
- */
+/** Throws unless the host-restart replay surface can read this history. */
 function assertReadableRecoveryHistory(
   matchId: string,
   events: readonly IGameEvent[],
@@ -232,8 +217,12 @@ function assertReadableRecoveryHistory(
 }
 
 /**
- * Every recovery fold below goes through `recoverStoredMatchSession`, which
- * owns the stored-match recovery and its producer-3 trusted-host dice guard.
+ * Rebuild an `InteractiveSession` from a persisted event log. Every recovery
+ * fold below goes through `recoverStoredMatchSession`, which owns the
+ * stored-match recovery and its producer-3 trusted-host dice guard. Catalog
+ * units are read from disk: boot recovery runs before the listener the fetch
+ * catalog would call (MP-RECOVERY-UNITS-1), and a recovered host without its
+ * per-unit adapted state throws on move or attack.
  */
 export async function rebuildSessionFromEvents(
   matchId: string,
@@ -345,17 +334,15 @@ export async function recoverActiveMatches(
     deferred === null
       ? { hosts, failed, blocked }
       : { hosts, failed, blocked, deferredCheckpointWrites: deferred };
-  // InMemory / uninitialized SQLite keeps the reference port, so the
-  // existing blocked-verdict suite stays byte-identical. A live SQLite
-  // handle is the only thing that can offer a checkpoint.
+  // Only an open global database can offer a checkpoint, whatever the store;
+  // without one the reference port is used.
   const sqlite = getSQLiteService();
   const cache = sqlite.isInitialized()
     ? new BranchCheckpointCache(sqlite.getDatabase())
     : null;
 
   if (!isRecoverableMatchStore(store)) {
-    // The in-memory dev store has nothing to recover after a restart;
-    // an empty result is the correct, non-erroring outcome.
+    // A store without the recovery hook has nothing to recover.
     return result();
   }
 

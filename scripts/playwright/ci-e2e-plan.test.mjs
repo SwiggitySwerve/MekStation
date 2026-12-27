@@ -36,18 +36,7 @@ import {
 import { checkSharedFlows } from './shared-flows.mjs';
 
 function census() {
-  return CI_SUITES.flatMap(({ files }) =>
-    files.flatMap((file) =>
-      [0, 1].map((i) => {
-        const row = {
-          file,
-          titles: ['group', `case ${i}`],
-          project: 'chromium',
-        };
-        return { ...row, key: testDescription(row) };
-      }),
-    ),
-  );
+  return rows(CI_SUITES.flatMap(({ files }) => files));
 }
 const seed = (tests) => ({
   version: 1,
@@ -782,7 +771,13 @@ test('a missing or duplicated planned test fails the union check; a zero-test sh
   );
 });
 
-function nightlyReport(file, duration, retry = 0, status = 'passed') {
+function nightlyReport(
+  file,
+  duration,
+  retry = 0,
+  status = 'passed',
+  expectedStatus = 'passed',
+) {
   return {
     suites: [
       {
@@ -794,7 +789,7 @@ function nightlyReport(file, duration, retry = 0, status = 'passed') {
             tests: [
               {
                 projectName: 'chromium',
-                expectedStatus: 'passed',
+                expectedStatus,
                 results: [{ duration, retry, status }],
               },
             ],
@@ -872,28 +867,8 @@ test('only the recorder writes nightly-durations.json', (t) => {
 // ---- Nightly Full E2E shards (E1) ----
 
 test('test.fail() rows record their expected failure; census-skipped rows weigh nothing', () => {
-  const report = (expectedStatus, status) => ({
-    suites: [
-      {
-        title: 'r.spec.ts',
-        specs: [
-          {
-            title: 'case',
-            file: 'r.spec.ts',
-            tests: [
-              {
-                projectName: 'chromium',
-                expectedStatus,
-                results: [{ duration: 4000, retry: 0, status }],
-              },
-            ],
-          },
-        ],
-        suites: [],
-      },
-    ],
-    errors: [],
-  });
+  const report = (expectedStatus, status) =>
+    nightlyReport('r.spec.ts', 4000, 0, status, expectedStatus);
   const suites = nightlySuites(collectTests(report('failed', 'failed')));
   assert.deepEqual(
     Object.values(

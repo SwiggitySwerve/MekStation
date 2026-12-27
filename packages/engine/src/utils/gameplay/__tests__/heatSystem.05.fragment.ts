@@ -1,188 +1,20 @@
 import {
   GameEventType,
-  GamePhase,
   GameSide,
-  type IGameEvent,
   type IGameUnit,
-  type IComponentDamageState,
   type IHeatPayload,
 } from '@/types/gameplay';
 
+import { resolveHeatPhase } from '../gameSession';
 import {
-  createGameSession,
-  startGame,
-  advancePhase,
-  resolveHeatPhase,
-  type DiceRoller,
-} from '../gameSession';
-
-// =============================================================================
-// Test Helpers
-// =============================================================================
-
-function createDiceRoller(total: number): DiceRoller {
-  return () => ({
-    dice: [Math.ceil(total / 2), Math.floor(total / 2)] as readonly number[],
-    total,
-    isSnakeEyes: total === 2,
-    isBoxcars: total === 12,
-  });
-}
-
-function createTestUnits(): IGameUnit[] {
-  return [
-    {
-      id: 'unit-1',
-      name: 'Atlas AS7-D',
-      side: GameSide.Player,
-      unitRef: 'atlas',
-      pilotRef: 'pilot-1',
-      gunnery: 4,
-      piloting: 5,
-      heatSinks: 20,
-    },
-    {
-      id: 'unit-2',
-      name: 'Hunchback HBK-4G',
-      side: GameSide.Opponent,
-      unitRef: 'hunchback',
-      pilotRef: 'pilot-2',
-      gunnery: 4,
-      piloting: 5,
-      heatSinks: 10,
-    },
-  ];
-}
-
-function setupGameAtHeatPhase() {
-  const config = {
-    mapRadius: 10,
-    turnLimit: 10,
-    victoryConditions: ['destruction'],
-    optionalRules: [],
-  };
-
-  let session = createGameSession(config, createTestUnits());
-  session = startGame(session, GameSide.Player);
-
-  // Advance through Initiative -> Movement -> WeaponAttack -> PhysicalAttack -> Heat
-  session = advancePhase(session); // -> Movement
-  session = advancePhase(session); // -> WeaponAttack
-  session = advancePhase(session); // -> PhysicalAttack
-  session = advancePhase(session); // -> Heat
-
-  return session;
-}
-
-/**
- * Injects heat into a unit by appending a HeatGenerated event.
- * This survives deriveState replay (unlike direct state mutation).
- */
-function setUnitHeat(
-  session: ReturnType<typeof setupGameAtHeatPhase>,
-  unitId: string,
-  targetHeat: number,
-) {
-  const currentHeat = session.currentState.units[unitId]?.heat ?? 0;
-  const delta = targetHeat - currentHeat;
-  if (delta <= 0) return session;
-
-  const event: IGameEvent = {
-    id: `heat-inject-${unitId}`,
-    gameId: session.id,
-    sequence: session.events.length,
-    timestamp: new Date().toISOString(),
-    type: GameEventType.HeatGenerated,
-    turn: session.currentState.turn,
-    phase: GamePhase.Heat,
-    actorId: unitId,
-    payload: {
-      unitId,
-      amount: delta,
-      source: 'external' as const,
-      newTotal: targetHeat,
-    },
-  };
-
-  const events = [...session.events, event];
-  const { deriveState } = require('../gameState');
-  const currentState = deriveState(session.id, events);
-
-  return { ...session, events, currentState };
-}
-
-/**
- * Injects component damage into a unit by appending CriticalHitResolved events.
- * This survives deriveState replay.
- */
-function setComponentDamage(
-  session: ReturnType<typeof setupGameAtHeatPhase>,
-  unitId: string,
-  damage: Partial<IComponentDamageState>,
-) {
-  let currentSession = session;
-
-  const damageEntries: Array<{ componentType: string; count: number }> = [];
-  if (damage.engineHits)
-    damageEntries.push({ componentType: 'engine', count: damage.engineHits });
-  if (damage.heatSinksDestroyed)
-    damageEntries.push({
-      componentType: 'heat_sink',
-      count: damage.heatSinksDestroyed,
-    });
-  if (damage.lifeSupport)
-    damageEntries.push({
-      componentType: 'life_support',
-      count: damage.lifeSupport,
-    });
-  if (damage.gyroHits)
-    damageEntries.push({ componentType: 'gyro', count: damage.gyroHits });
-  if (damage.sensorHits)
-    damageEntries.push({ componentType: 'sensor', count: damage.sensorHits });
-
-  for (const entry of damageEntries) {
-    for (let i = 0; i < entry.count; i++) {
-      const event: IGameEvent = {
-        id: `crit-inject-${unitId}-${entry.componentType}-${i}`,
-        gameId: currentSession.id,
-        sequence: currentSession.events.length,
-        timestamp: new Date().toISOString(),
-        type: GameEventType.CriticalHitResolved,
-        turn: currentSession.currentState.turn,
-        phase: GamePhase.Heat,
-        actorId: unitId,
-        payload: {
-          unitId,
-          location: 'center_torso',
-          slotIndex: i,
-          componentType: entry.componentType,
-          componentName: entry.componentType,
-          effect: `${entry.componentType}_hit`,
-          destroyed: false,
-        },
-      };
-      const events = [...currentSession.events, event];
-      const { deriveState } = require('../gameState');
-      const currentState = deriveState(currentSession.id, events);
-      currentSession = { ...currentSession, events, currentState };
-    }
-  }
-
-  return currentSession;
-}
-
-// =============================================================================
-// constants/heat.ts Formula Tests
-// =============================================================================
+  createDiceRoller,
+  setupGameAtHeatPhase,
+  setUnitHeat,
+  setComponentDamage,
+} from './heatSystem.test-helpers';
 
 describe('Heat Sink Rating (Task 4.3)', () => {
   function setupWithHeatSinkType(heatSinks: number, type: 'single' | 'double') {
-    const config = {
-      mapRadius: 10,
-      turnLimit: 10,
-      victoryConditions: ['destruction'],
-      optionalRules: [],
-    };
     const units: IGameUnit[] = [
       {
         id: 'unit-1',
@@ -206,13 +38,7 @@ describe('Heat Sink Rating (Task 4.3)', () => {
         heatSinkType: type,
       },
     ];
-    let session = createGameSession(config, units);
-    session = startGame(session, GameSide.Player);
-    session = advancePhase(session); // Movement
-    session = advancePhase(session); // Weapon
-    session = advancePhase(session); // Physical
-    session = advancePhase(session); // Heat
-    return session;
+    return setupGameAtHeatPhase(units);
   }
 
   it('10 single heat sinks dissipate 10 (rating 1)', () => {
@@ -252,39 +78,36 @@ describe('Heat Sink Rating (Task 4.3)', () => {
     expect(payload.breakdown?.baseDissipation).toBe(20);
   });
 
-  it('10 single heat sinks with 3 destroyed dissipate 7', () => {
-    let session = setupWithHeatSinkType(10, 'single');
-    session = setUnitHeat(session, 'unit-2', 10);
+  it.each([
+    {
+      name: '10 single heat sinks with 3 destroyed dissipate 7',
+      type: 'single' as const,
+      startHeat: 10,
+      remaining: 3,
+      cooling: 7,
+    },
+    {
+      name: '10 double heat sinks with 3 destroyed dissipate 14 (rating respected on loss)',
+      type: 'double' as const,
+      startHeat: 20,
+      remaining: 6,
+      cooling: 14,
+    },
+  ])('$name', ({ type, startHeat, remaining, cooling }) => {
+    let session = setupWithHeatSinkType(10, type);
+    session = setUnitHeat(session, 'unit-2', startHeat);
     session = setComponentDamage(session, 'unit-2', {
       heatSinksDestroyed: 3,
     });
 
     session = resolveHeatPhase(session, createDiceRoller(12));
 
-    // (10 - 3) × 1 = 7 dissipation. 10 - 7 = 3.
-    expect(session.currentState.units['unit-2'].heat).toBe(3);
+    // (10 - 3) × rating dissipation, taken from the starting heat
+    expect(session.currentState.units['unit-2'].heat).toBe(remaining);
     const dissipationEvents = session.events.filter(
       (e) => e.type === GameEventType.HeatDissipated && e.actorId === 'unit-2',
     );
     const payload = dissipationEvents[0].payload as IHeatPayload;
-    expect(payload.breakdown?.baseDissipation).toBe(7);
-  });
-
-  it('10 double heat sinks with 3 destroyed dissipate 14 (rating respected on loss)', () => {
-    let session = setupWithHeatSinkType(10, 'double');
-    session = setUnitHeat(session, 'unit-2', 20);
-    session = setComponentDamage(session, 'unit-2', {
-      heatSinksDestroyed: 3,
-    });
-
-    session = resolveHeatPhase(session, createDiceRoller(12));
-
-    // (10 - 3) × 2 = 14 dissipation. 20 - 14 = 6.
-    expect(session.currentState.units['unit-2'].heat).toBe(6);
-    const dissipationEvents = session.events.filter(
-      (e) => e.type === GameEventType.HeatDissipated && e.actorId === 'unit-2',
-    );
-    const payload = dissipationEvents[0].payload as IHeatPayload;
-    expect(payload.breakdown?.baseDissipation).toBe(14);
+    expect(payload.breakdown?.baseDissipation).toBe(cooling);
   });
 });

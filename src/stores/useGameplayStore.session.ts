@@ -1,16 +1,5 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
 
-/**
- * Session lifecycle helpers for `useGameplayStore`.
- *
- * Pulled out of the main store file so the per-file LOC budget stays
- * under the lint warning threshold. Each function takes Zustand's
- * `set` / `get` directly (typed against a minimal slice of the
- * gameplay state) so the store can compose them as thin pass-throughs.
- *
- * Behavior is byte-for-byte identical to the original inline
- * implementation.
- */
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
 import {
   INTERACTIVE_SESSION_STORAGE_UNAVAILABLE_MESSAGE,
@@ -46,12 +35,6 @@ export interface SpectatorMode {
   speed: 1 | 2 | 4;
 }
 
-/**
- * Minimal slice of the gameplay store the session-lifecycle helpers
- * need. Listing the fields explicitly here lets us tighten the
- * `set` / `get` signatures so a caller can't accidentally widen the
- * surface area we touch.
- */
 interface SessionSlice {
   session: IGameSession | null;
   interactiveSession: InteractiveSession | null;
@@ -169,15 +152,8 @@ function recordsResolvedPilotName(unit: IGameUnit): boolean {
  * Derive the record-sheet supplemental display maps (max armor /
  * structure, pilot names, heat-sink capacity) from a live session.
  *
- * Before this seam existed only the demo path populated these maps
- * (from `@/__fixtures__/gameplay`), so every REAL interactive session
- * rendered the unit card with 0/0 armor+structure, 'Unknown Pilot', and
- * the 10-sink default (re-audit UXF-06/DC-01). The GameCreated payload
- * units now carry `armorByLocation` / `structureByLocation` / `heatSinks`
- * (spliced from the adapted catalog units by
- * `gameUnitsWithAdaptedCombatSeeds`), which double as the display maxima —
- * construction values are the per-location caps regardless of current
- * damage, so this also holds for sessions recovered mid-battle.
+ * Built values are the most a location can hold, so they suit a recovered
+ * battle too.
  *
  * Pilot names come only from what the session recorded at launch (see
  * `recordsEncounterPilotNames`); nothing is read from the pilot vault, so a

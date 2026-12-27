@@ -6,8 +6,8 @@
  * committed in the meantime. That question is only as trustworthy as the
  * paths it is asked in, so the vocabulary is CLOSED and pinned: the
  * classification below `satisfies Record<keyof ICampaignAuthoritativeState,
- * ...>`, which makes a ninth ledger field a compile error here rather than
- * a field that silently never conflicts with anything.
+ * ...>`, so an unclassified ledger field is a compile error here rather
+ * than one that never conflicts.
  *
  * THE VOCABULARY IS THE LEDGER PROJECTION, not the serialized campaign
  * envelope, and that is forced rather than chosen. Disjointness needs the

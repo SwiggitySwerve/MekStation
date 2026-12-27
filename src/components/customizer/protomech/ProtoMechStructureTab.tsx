@@ -1,10 +1,6 @@
 /**
- * ProtoMech Structure Tab Component
- *
- * Exposes all construction fields: chassis type (radio), tonnage, weight class,
- * walk MP, jump MP, myomer booster and gliding wings. Armor type, totals,
- * allocation and the armor diagram live in the Armor tab (ProtoMechArmorTab);
- * the Main Gun mount lives in the Main Gun tab (ProtoMechMainGunTab).
+ * ProtoMech Structure tab: chassis, mass and movement. Armor and the Main Gun
+ * mount have their own tabs.
  */
 
 import React from 'react';

@@ -1,22 +1,10 @@
-/**
- * Layout Constants
- *
- * Centralized constants for layout dimensions, breakpoints, and z-indexes.
- * Single source of truth for responsive design values.
- */
-
-// Sidebar Dimensions
-
-// Z-Index Layers
-
 // Breakpoints (matches Tailwind defaults)
 
 /**
  * Canonical responsive breakpoint values.
  *
- * Other breakpoint shapes, including `src/utils/responsive.ts` lowercase
- * Tailwind keys and `src/hooks/useDeviceType.ts` mobile/tablet keys, derive
- * from this export.
+ * Other breakpoint shapes, including `src/hooks/useDeviceType.ts`
+ * mobile/tablet keys, derive from this export.
  */
 export const BREAKPOINTS = {
   /** Small devices (phones) */
@@ -39,8 +27,6 @@ export const TOUCH = {
   /** Standard touch spacing */
   SPACING: 8,
 } as const;
-
-// Animation Durations (in ms)
 
 // Header Heights
 

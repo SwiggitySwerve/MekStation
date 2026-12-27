@@ -4,12 +4,9 @@
  * The lifecycle is derived from the existing flags and must not change any
  * caller's answer. Everything here is checked against FROZEN verbatim copies
  * of the formulas as they stood before the model existed (the `before*`
- * helpers), over the whole declared flag domain, so a site that delegates to
- * the model can't drift without a red row. Odd and legacy combinations are
- * pinned as literals.
- *
- * Domain: every flag is `boolean | undefined` as declared; `pilotConscious`
- * also takes `undefined`, which old fixtures omit.
+ * helpers), over the sampled flag matrix in unitFlagDomain.test-helpers, so a
+ * site that delegates to the model can't drift without a red row. Odd and
+ * legacy combinations are pinned as literals.
  */
 
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
@@ -23,18 +20,12 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGameState,
-  type IGameUnit,
   type IUnitGameState,
 } from '@/types/gameplay';
 import {
   createPilotHitEvent,
-  createRetreatTriggeredEvent,
   createShutdownCheckEvent,
   createStartupAttemptEvent,
-  createUnitDestroyedEvent,
-  createUnitEjectedEvent,
-  createUnitRetreatedEvent,
-  createWithdrawalDeclaredEvent,
 } from '@/utils/gameplay/gameEvents';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
@@ -52,15 +43,26 @@ import {
 import { canAttemptHeatStartup } from '@/utils/gameplay/shutdownStartup';
 
 import {
+  UNIT,
+  UNITS,
+  at,
+  destroyed,
+  ejected,
+  retreatTriggered as retreatTriggeredToward,
+  retreated,
+  withdrawalDeclared,
+  type EventFactory,
+} from '../gameState/__tests__/unitExitLatch.c11.test-helpers';
+import {
   getUnitExitReason,
   getUnitLifecycle,
   getUnitOperability,
 } from '../unitOperability';
 import {
-  FLAG_DOMAIN,
+  FLAG_DOMAIN as COMBOS,
   beforeLeftPlay,
   beforeSurvives,
-  flagLabel,
+  flagLabel as label,
   unitWith,
   type Flags,
 } from './unitFlagDomain.test-helpers';
@@ -85,9 +87,6 @@ function beforeOperability(u: Flags) {
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
-
-const COMBOS = FLAG_DOMAIN;
-const label = flagLabel;
 
 function stateOf(
   units: IUnitGameState[],
@@ -118,6 +117,15 @@ function objectiveMarker(
     controlRule: 'sole-occupancy',
     holdTurnsRequired: 1,
     holdProgress: 0,
+  };
+}
+
+function eliminationConfig(turnLimit: number): IGameConfig {
+  return {
+    mapRadius: 5,
+    turnLimit,
+    victoryConditions: ['elimination'],
+    optionalRules: [],
   };
 }
 
@@ -199,47 +207,9 @@ describe('odd and legacy flag combinations (pinned as today)', () => {
 // ---------------------------------------------------------------------------
 
 describe('reducer orderings produce the pinned flag combinations', () => {
-  const UNIT = 'guest-0';
-  const UNITS: readonly IGameUnit[] = [
-    {
-      id: 'host-0',
-      name: 'Wasp',
-      side: GameSide.Player,
-      unitRef: 'wsp-1a',
-      pilotRef: 'p-host',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: UNIT,
-      name: 'Cicada',
-      side: GameSide.Opponent,
-      unitRef: 'cda-2a',
-      pilotRef: 'p-guest',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
-  type Factory = (session: IGameSession) => IGameEvent;
-  const at = (s: IGameSession) =>
-    [s.id, s.events.length, s.currentState.turn, s.currentState.phase] as const;
-
-  const destroyed: Factory = (s) =>
-    createUnitDestroyedEvent(...at(s), UNIT, 'damage');
-  const ejected: Factory = (s) =>
-    createUnitEjectedEvent(...at(s), UNIT, 'player_declared');
-  const retreated: Factory = (s) =>
-    createUnitRetreatedEvent(...at(s), UNIT, 'north');
-  const retreatTriggered: Factory = (s) =>
-    createRetreatTriggeredEvent(
-      ...at(s),
-      UNIT,
-      'north',
-      'structural_threshold',
-    );
-  const withdrawal: Factory = (s) =>
-    createWithdrawalDeclaredEvent(...at(s), UNIT, 'south', 'forced');
-  const shutdownCheck: Factory = (s) =>
+  const retreatTriggered = retreatTriggeredToward('north');
+  const withdrawal = withdrawalDeclared('south');
+  const shutdownCheck: EventFactory = (s) =>
     createShutdownCheckEvent({
       gameId: s.id,
       sequence: s.events.length,
@@ -251,11 +221,11 @@ describe('reducer orderings produce the pinned flag combinations', () => {
       roll: 0,
       shutdownOccurred: true,
     });
-  const startupSuccess: Factory = (s) =>
+  const startupSuccess: EventFactory = (s) =>
     createStartupAttemptEvent(...at(s), UNIT, 8, 12, true);
-  const pilotKnockedOut: Factory = (s) =>
+  const pilotKnockedOut: EventFactory = (s) =>
     createPilotHitEvent(...at(s), UNIT, 1, 1, 'head_hit', true, false);
-  const empShutdown: Factory = (s): IGameEvent => ({
+  const empShutdown: EventFactory = (s): IGameEvent => ({
     ...createEventBase(
       s.id,
       s.events.length,
@@ -276,7 +246,7 @@ describe('reducer orderings produce the pinned flag combinations', () => {
     },
   });
 
-  function play(...factories: Factory[]): IUnitGameState {
+  function play(...factories: EventFactory[]): IUnitGameState {
     let session = startGame(
       createGameSession(
         {
@@ -347,12 +317,7 @@ describe('reducer orderings produce the pinned flag combinations', () => {
 
 describe('delegated site: gameStateReducer getSurvivingUnitsForSide', () => {
   it('checkVictoryConditions: side elimination follows the frozen formula', () => {
-    const config: IGameConfig = {
-      mapRadius: 5,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    };
+    const config = eliminationConfig(0);
     // A neutral capture marker keeps the objective engine undecided so the
     // survivor count is what decides.
     const objectives = { o: objectiveMarker('capture', '9,9') };
@@ -375,12 +340,7 @@ describe('delegated site: gameStateReducer getSurvivingUnitsForSide', () => {
   });
 
   it('checkVictoryConditions: the turn limit is a draw while both sides keep a unit', () => {
-    const config: IGameConfig = {
-      mapRadius: 5,
-      turnLimit: 1,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    };
+    const config = eliminationConfig(1);
     const objectives = { o: objectiveMarker('capture', '9,9') };
     for (const flags of COMBOS) {
       const state = stateOf(
@@ -477,14 +437,8 @@ describe('delegated site: forcedWithdrawal.ts:84', () => {
 
 describe('delegated site: withdrawalProcessing.ts:194', () => {
   it('declarePlayerWithdrawal: no event for a unit that left play, or already declared', () => {
-    const config: IGameConfig = {
-      mapRadius: 5,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    };
     const base = startGame(
-      createGameSession(config, [
+      createGameSession(eliminationConfig(0), [
         {
           id: 'player-1',
           name: 'p',

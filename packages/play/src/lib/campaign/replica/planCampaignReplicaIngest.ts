@@ -15,7 +15,7 @@ import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaig
 
 import {
   applyCampaignGrantDelivery,
-  type ICampaignGrantReplicaApplyState,
+  lastVerifiedCursor,
 } from '@/lib/campaign/delivery/applyCampaignGrantDelivery';
 
 import type { CampaignReplicaIngestFault } from './campaignReplicaTypes';
@@ -36,20 +36,6 @@ export type CampaignReplicaIngestPlan =
       readonly lastCursor: IDeliveryCursor | null;
     }
   | CampaignReplicaIngestFault;
-
-/**
- * Cursor a replica should present after a fail-closed identity error.
- * afterSequence is the last contiguous stored sequence (0 if none).
- */
-function lastVerifiedCursor(
-  state: ICampaignGrantReplicaApplyState,
-  incomingEpochId: string,
-): IDeliveryCursor {
-  return {
-    deliveryEpochId: state.deliveryEpochId ?? incomingEpochId,
-    afterSequence: state.lastAppliedSequence,
-  };
-}
 
 /**
  * Plans ingest of one delivered page against the folded stored stream

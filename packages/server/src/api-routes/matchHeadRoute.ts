@@ -1,10 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+
 import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource';
 import {
   MATCH_HISTORY_AUTHORIZATION_REFUSED,
   prepareMatchHistoryGet,
   rejectMatchHistoryFailure,
+  rejectMatchLookupFailure,
 } from '@/api-routes/matchHistoryViewerChain';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
@@ -19,10 +22,6 @@ import { recordIsClosedTo } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { readGmRewindPoints } from '@/lib/multiplayer/server/history/gmRewindPoints';
-import {
-  isMatchNotFound,
-  type IMatchMeta,
-} from '@/lib/multiplayer/server/IMatchStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 export default async function handler(
@@ -37,11 +36,7 @@ export default async function handler(
   try {
     meta = await store.getMatchMeta(caller.matchId);
   } catch (error) {
-    if (!isMatchNotFound(error)) {
-      rejectMatchHistoryFailure(res, error, 'failed to read the match head');
-      return;
-    }
-    res.status(404).json({ error: 'unknown match' });
+    rejectMatchLookupFailure(res, error, 'failed to read the match head');
     return;
   }
 
@@ -67,8 +62,7 @@ export default async function handler(
       return;
     }
 
-    // The digest and the points tell of hidden orders. Only a host without a
-    // side may know them, and none without a readable configuration.
+    // Sealed orders show in the digest and points: see `recordIsClosedTo`.
     if (recordIsClosedTo(meta, viewer.principalId)) {
       res.status(403).json({ error: FOG_REFUSAL });
       return;

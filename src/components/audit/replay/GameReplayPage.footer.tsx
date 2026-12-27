@@ -47,8 +47,7 @@ export function ReplayFooter({
           markers={replay.markers}
           onSeek={replay.seek}
           currentSequence={replay.currentSequence}
-          keyMoments={events}
-          phaseChanges={events}
+          events={events}
         />
       </div>
       <div className="flex items-center justify-center">

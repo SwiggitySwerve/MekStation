@@ -2,8 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
-import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
+import { smallLaser } from '@/components/customizer/__tests__/smallLaser.test-fixture';
 import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -52,18 +51,7 @@ jest.mock('@/utils/equipment/weapons/utilities', () => ({
         : undefined,
 }));
 
-const laser: IEquipmentItem = {
-  id: 'small-laser',
-  name: 'Small Laser',
-  category: EquipmentCategory.ENERGY_WEAPON,
-  techBase: TechBase.INNER_SPHERE,
-  rulesLevel: RulesLevel.STANDARD,
-  weight: 0.5,
-  criticalSlots: 1,
-  costCBills: 11250,
-  battleValue: 9,
-  introductionYear: 2300,
-};
+const laser: IEquipmentItem = smallLaser;
 
 it('shows mounted count as plain text and marks an overweight item in the Tons cells', async () => {
   const user = userEvent.setup();

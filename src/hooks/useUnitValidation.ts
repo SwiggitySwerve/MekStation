@@ -14,7 +14,6 @@ import {
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
 import {
   IUnitValidationResult,
-  UnitValidationSeverity,
   IUnitValidationOptions,
 } from '@/types/validation/UnitValidationInterfaces';
 import { ValidationStatus } from '@/utils/colors/statusColors';
@@ -70,17 +69,6 @@ export interface UseUnitValidationOptions extends IUnitValidationOptions {
   debounceMs?: number;
 }
 
-/**
- * Hook that provides real-time validation results for the current unit
- *
- * @param options - Validation options
- * @returns Validation state for UI display
- *
- * @example
- * ```tsx
- * const { isValid, errorCount, warningCount } = useUnitValidation();
- * ```
- */
 export function useUnitValidation(
   options?: UseUnitValidationOptions,
 ): UnitValidationState {
@@ -132,32 +120,12 @@ export function useUnitValidation(
     }
 
     try {
-      const result = validateUnit(debouncedSnapshot.validatableUnit, {
-        campaignYear: debouncedSnapshot.campaignYear,
-        validationYear: debouncedSnapshot.validationYear,
-        campaignPartLimits: debouncedSnapshot.campaignPartLimits,
-        rulesLevelFilter: debouncedSnapshot.rulesLevelFilter,
-        skipRules: debouncedSnapshot.skipRules,
-        maxErrors: debouncedSnapshot.maxErrors,
-        categories: debouncedSnapshot.categories,
-      });
-
-      let criticalCount = 0;
-      let errorCount = 0;
-
-      for (const ruleResult of result.results) {
-        for (const error of ruleResult.errors) {
-          if (error.severity === UnitValidationSeverity.CRITICAL_ERROR) {
-            criticalCount++;
-          } else {
-            errorCount++;
-          }
-        }
-      }
+      const { validatableUnit: unit, ...validationOptions } = debouncedSnapshot;
+      const result = validateUnit(unit, validationOptions);
 
       return {
         status: mapToValidationStatus(result),
-        errorCount: criticalCount + errorCount,
+        errorCount: result.criticalErrorCount + result.errorCount,
         warningCount: result.warningCount,
         infoCount: result.infoCount,
         isValid: result.isValid,

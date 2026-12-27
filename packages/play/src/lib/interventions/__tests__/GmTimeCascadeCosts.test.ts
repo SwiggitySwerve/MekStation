@@ -5,21 +5,18 @@ import type { ICampaign } from '@/types/campaign/Campaign';
  */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
-import { _resetDayPipeline, getDayPipeline } from '@/lib/campaign/dayPipeline';
+import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { applyPreset } from '@/lib/campaign/presetService';
 import {
   _resetBuiltinRegistration,
   registerBuiltinProcessors,
 } from '@/lib/campaign/processors';
-import { loadStarMap } from '@/lib/starmap/starMap';
 import { createCampaign } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import {
   ALL_PRESETS,
   type CampaignPreset,
 } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { ForceRole } from '@/types/campaign/enums/ForceRole';
 import { FormationLevel } from '@/types/campaign/enums/FormationLevel';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -29,10 +26,11 @@ import {
   campaignDayStores,
   useCampaignRosterStore,
 } from '../../campaign/__tests__/campaignDayStores.test-helpers';
+import {
+  makeRosterPilot,
+  playDays,
+} from '../../campaign/processors/__tests__/campaignDays.test-helpers';
 import { buildGmTimeCascadeProjectedEffect } from '../GmTimeCascadePreview';
-
-// A month start draws contract offers, which need the map.
-beforeAll(loadStarMap);
 
 /** Processors whose charges a jump must repeat; the rest are left out of it. */
 const UPKEEP_TYPES: ReadonlySet<TransactionType> = new Set([
@@ -50,20 +48,12 @@ function seedRoster(): void {
   useCampaignRosterStore.setState({
     campaignId: 'campaign-costs',
     units: [],
-    pilots: ['pilot-1', 'pilot-2'].map((pilotId) => ({
-      pilotId,
-      pilotName: pilotId,
-      status: CampaignPilotStatus.Active,
-      wounds: 0,
-      recoveryTime: 0,
-      xp: 0,
-      campaignXpEarned: 0,
-      campaignKills: 0,
-      campaignMissions: 0,
-      primaryRole: CampaignPersonnelRole.PILOT,
-      rankIndex: 0,
-      hireDate: new Date('3020-01-01T00:00:00.000Z'),
-    })),
+    pilots: ['pilot-1', 'pilot-2'].map((pilotId) =>
+      makeRosterPilot(pilotId, {
+        pilotName: pilotId,
+        hireDate: new Date('3020-01-01T00:00:00.000Z'),
+      }),
+    ),
     missions: [],
     activeMissionId: null,
     missionCount: 0,
@@ -122,19 +112,6 @@ function makeCampaign(
   };
 }
 
-/** The campaign after `days` runs of the registered day pipeline. */
-function advanceOrdinaryDays(
-  campaign: ICampaignWithCommand,
-  days: number,
-): ICampaignWithCommand {
-  let current = campaign;
-  for (let day = 0; day < days; day += 1) {
-    current = getDayPipeline().processDay(current)
-      .campaign as ICampaignWithCommand;
-  }
-  return current;
-}
-
 /** The campaign a game-master jump of `days` previews. */
 function jump(
   campaign: ICampaignWithCommand,
@@ -182,7 +159,7 @@ describe('costs of a game-master time jump', () => {
     ])('charges two ordinary days %s', (_name, startDate) => {
       const campaign = makeCampaign(id, startDate);
       const jumped = jump(campaign, 2).afterCampaign;
-      const advanced = advanceOrdinaryDays(campaign, 2);
+      const advanced = playDays(campaign, 2);
 
       expect(jumped.currentDate).toEqual(advanced.currentDate);
       expect(upkeep(advanced).length).toBeGreaterThan(0);

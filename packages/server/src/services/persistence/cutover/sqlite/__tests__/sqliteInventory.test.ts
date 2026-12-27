@@ -1,11 +1,3 @@
-/**
- * Deterministic per-table inventory for the offline SQLite copy boundary.
- * Hashes must separate storage classes, keep 64-bit integers exact, cover
- * binary cells byte for byte, ignore physical row order, keep unknown
- * tables and count declared foreign-key edges and dangling references.
- *
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import Database from 'better-sqlite3';
 import { Buffer } from 'node:buffer';
 

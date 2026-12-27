@@ -10,7 +10,7 @@ import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/sele
 import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import {
   Facing,
   GamePhase,

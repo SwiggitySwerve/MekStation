@@ -1,7 +1,6 @@
 /**
  * Confirm each replacement patch is clear and the mounting point lands on
  * the actual visible plate, including a sloped or coarsened board surface.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Ray, Vector3 } from 'three';
 

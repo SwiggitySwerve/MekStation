@@ -36,6 +36,7 @@ import {
   type CatalogUnitFile,
   type ICatalogBattle,
 } from './catalogBattle';
+import { weaponId, withSemiGuided } from './catalogSupport.test-helpers';
 
 const SLING = 'battlemechs/2-star-league/advanced/Sling SL-1G';
 /** A BattleMech with three Mech Mortar 8. */
@@ -45,44 +46,17 @@ const ANTLION = 'battlemechs/6-dark-age/standard/Antlion LK-3D';
 /** A BattleMech with a Guardian ECM suite. */
 const RAVEN = 'battlemechs/3-succession-wars/advanced/Raven RVN-3L';
 
-/** The unit with its LRM rounds renamed, as a custom design may name them. */
-function withSemiGuided(file: string): CatalogUnitFile {
-  const unit = readCatalogUnit(file);
-  return {
-    ...unit,
-    criticalSlots: Object.fromEntries(
-      Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
-        location,
-        slots.map((slot) =>
-          slot?.startsWith('IS Ammo LRM') ? `${slot} Semi-guided` : slot,
-        ),
-      ]),
-    ),
-  } as CatalogUnitFile;
-}
-
-function weaponId(battle: ICatalogBattle, name: RegExp): string {
-  const found = battle.attacker.weapons.find((w) => name.test(w.name));
-  if (!found) throw new Error(`No ${name} weapon`);
-  return found.id;
-}
-
 const unitState = (battle: ICatalogBattle, id: string) =>
   battle.session.getSession().currentState.units[id];
 
-function payloadOf<T>(
-  events: readonly IGameEvent[],
-  type: GameEventType,
-  id: string,
-): T {
+function resolvedOf(events: readonly IGameEvent[], id: string) {
   const found = events.find(
     (event) =>
-      event.type === type &&
-      (event.payload as { weaponId?: string; weapons?: string[] }).weaponId ===
-        (type === GameEventType.AttackResolved ? id : undefined),
+      event.type === GameEventType.AttackResolved &&
+      (event.payload as { weaponId?: string }).weaponId === id,
   );
-  if (!found) throw new Error(`No ${type} of ${id}`);
-  return found.payload as T;
+  if (!found) throw new Error(`No ${GameEventType.AttackResolved} of ${id}`);
+  return found.payload as IAttackResolvedPayload;
 }
 
 const declaredBy = (events: readonly IGameEvent[], attackerId: string) =>
@@ -156,11 +130,7 @@ function directVolley(target?: string) {
   const shown = preview(battle, [lrm, tag], lrm);
   const { events } = battle.fire([lrm, tag], [6, 6, 6, 6]);
   const declared = shotModifiers(declaredBy(events, battle.attacker.id), lrm);
-  const resolved = payloadOf<IAttackResolvedPayload>(
-    events,
-    GameEventType.AttackResolved,
-    lrm,
-  );
+  const resolved = resolvedOf(events, lrm);
   return { shown, declared, resolved };
 }
 
@@ -216,18 +186,9 @@ describe('semi-guided LRMs with TAG, indirect fire', () => {
     battle.session.applyAttack('friend', battle.target.id, [tag]);
     const shown = preview(battle, [lrm], lrm);
 
-    const from = battle.session.getSession().events.length;
     const { events } = battle.fire([lrm], [6, 6, 6, 6], { [lrm]: 'Indirect' });
-    const all = [
-      ...battle.session.getSession().events.slice(0, from),
-      ...events,
-    ];
-    const declared = shotModifiers(declaredBy(all, battle.attacker.id), lrm);
-    const resolved = payloadOf<IAttackResolvedPayload>(
-      events,
-      GameEventType.AttackResolved,
-      lrm,
-    );
+    const declared = shotModifiers(declaredBy(events, battle.attacker.id), lrm);
+    const resolved = resolvedOf(events, lrm);
 
     expect(declared.map(({ name }) => name)).toEqual(
       expect.arrayContaining(['Target Terrain', 'Indirect fire']),
@@ -323,11 +284,7 @@ describe.each([
       declaredBy(events, battle.attacker.id),
       mortar,
     );
-    const { toHitNumber, ammoBinId } = payloadOf<IAttackResolvedPayload>(
-      events,
-      GameEventType.AttackResolved,
-      mortar,
-    );
+    const { toHitNumber, ammoBinId } = resolvedOf(events, mortar);
     return { declared, toHitNumber, ammoBinId };
   }
 

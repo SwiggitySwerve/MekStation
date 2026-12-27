@@ -12,7 +12,6 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
@@ -29,13 +28,11 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
 import {
   GameEventType,
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
@@ -43,6 +40,7 @@ import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
+import { openingEvents, sessionFrom } from './recoveryOpening.test-helpers';
 
 const MATCH_ID = 'match-recovery-journal-head';
 const AT = '2026-09-15T00:00:00.000Z';
@@ -61,29 +59,6 @@ function meta(): IMatchMeta {
     updatedAt: AT,
     config: { mapRadius: 4, turnLimit: 5 },
   };
-}
-
-function twoSidedRoster(): IGameUnit[] {
-  return [
-    {
-      id: 'journal-head-player',
-      name: 'journal-head-player',
-      side: GameSide.Player,
-      unitRef: 'journal-head-player',
-      pilotRef: 'journal-head-player-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'journal-head-opponent',
-      name: 'journal-head-opponent',
-      side: GameSide.Opponent,
-      unitRef: 'journal-head-opponent',
-      pilotRef: 'journal-head-opponent-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ] as IGameUnit[];
 }
 
 /** A legacy-only append, i.e. the shape that never reaches the mirror. */
@@ -116,55 +91,13 @@ function openStore(): DurableMatchStore {
   });
 }
 
-function sessionFrom(events: readonly IGameEvent[]): InteractiveSession {
-  return InteractiveSession.fromHydratedSession(
-    hydrateGameSessionFromEvents(MATCH_ID, [...events]),
-    { random: new SeededRandom(42) },
-  );
-}
-
 /**
- * A real opening log (GameCreated + first phase), minted on a throwaway
- * in-memory store so the events are the host's own rather than a
- * hand-rolled shape hydration would reject.
- */
-async function openingEvents(): Promise<IGameEvent[]> {
-  const scratch = new InMemoryMatchStore({ quiet: true });
-  await scratch.createMatch(meta());
-  ServerMatchHost.create(MATCH_ID, scratch, {
-    // Production bootstraps carry the match's immutable identity.
-    matchId: MATCH_ID,
-    mapRadius: 4,
-    turnLimit: 5,
-    random: new SeededRandom(42),
-    randomSeed: 42,
-    grid: createMinimalGrid(4),
-    playerUnits: [],
-    opponentUnits: [],
-    gameUnits: twoSidedRoster(),
-    diceSeed: 42,
-  });
-  const deadline = Date.now() + 2000;
-  while ((await scratch.getEvents(MATCH_ID)).length < 2) {
-    if (Date.now() > deadline) {
-      throw new Error('initial events did not persist');
-    }
-    await Promise.resolve();
-  }
-  return JSON.parse(
-    JSON.stringify(await scratch.getEvents(MATCH_ID)),
-  ) as IGameEvent[];
-}
-
-/**
- * Commit the stream's FIRST batch through the real store path, so S1's
- * mirror installs a genuine head. It has to be the first batch on an
- * empty log: a batch landing on top of unmirrored events is a revision
- * conflict on the journal side and installs no head (row 4).
+ * Commit the stream's first batch through the real store path. Only a first
+ * batch, on an empty log, makes the mirror install a head.
  */
 async function commitFirstBatch(): Promise<readonly IGameEvent[]> {
-  const events = await openingEvents();
-  const projected = sessionFrom(events);
+  const events = await openingEvents(meta());
+  const projected = sessionFrom(MATCH_ID, events);
   const result = await store.appendCommandBatch!(MATCH_ID, {
     commandId: 'cmd-1',
     actorId: 'p1',
@@ -221,8 +154,7 @@ describe('restart recovery rebuilds the live host from the journal head', () => 
       foldMatchSession(MATCH_ID, events),
     );
     coldReopen();
-    // The mirror installed the baseline head, so this match is exactly
-    // the case the ordinary path never consulted before this seam.
+    // The mirror installed the baseline head.
     expect(effectiveHeadBranchId()).toBe(MATCH_BASELINE_BRANCH_ID);
 
     const result = await recoverActiveMatches(store);
@@ -237,9 +169,8 @@ describe('restart recovery rebuilds the live host from the journal head', () => 
   });
 
   it('leaves the legacy rebuild unchanged for a stream the mirror never started', async () => {
-    // Mode off: nothing mirrors, so no journal row of any kind exists
-    // and recovery must behave exactly as it did before this seam.
-    const events = await openingEvents();
+    // Mode off: nothing mirrors, so no journal row of any kind exists.
+    const events = await openingEvents(meta());
     for (const event of events) {
       await store.appendEvent(MATCH_ID, event);
     }
@@ -263,10 +194,8 @@ describe('restart recovery rebuilds the live host from the journal head', () => 
   it('refuses typed when the journal head and the legacy log disagree, and serves nothing', async () => {
     _setCombatJournalAuthorityModeForTests('enabled');
     const events = await commitFirstBatch();
-    // One append straight past the batch boundary: the mirror never
-    // sees it, so the legacy log now runs one revision past the head.
-    // This is S1's disclosed no-catch-up (and RR-1's SQLITE_BUSY drop)
-    // reproduced at the store boundary where it actually happens.
+    // One append straight past the batch boundary: the mirror never sees it,
+    // so the legacy log now runs one revision past the head.
     await store.appendEvent(MATCH_ID, unmirroredEvent(events.length));
     coldReopen();
 
@@ -290,7 +219,7 @@ describe('restart recovery rebuilds the live host from the journal head', () => 
     // first command batch is not the first of the battle, so it is not
     // mirrored and installs no head; no head is the legacy path.
     _setCombatJournalAuthorityModeForTests('enabled');
-    const events = await openingEvents();
+    const events = await openingEvents(meta());
     for (const event of events) {
       await store.appendEvent(MATCH_ID, event);
     }

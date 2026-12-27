@@ -37,10 +37,6 @@ import {
   useCampaignStore as getCampaignStore,
 } from '../useCampaignStore';
 
-// =============================================================================
-// Fixtures
-// =============================================================================
-
 function makeRepairTicket(
   overrides: Partial<IRepairTicket> = {},
 ): IRepairTicket {
@@ -70,6 +66,36 @@ function makeForce(id: string): IForce {
     formationLevel: FormationLevel.LANCE,
     createdAt: '3025-01-01T00:00:00.000Z',
     updatedAt: '3025-01-01T00:00:00.000Z',
+  };
+}
+
+/** A contract-split salvage allocation whose only candidate goes to the unit. */
+function allocationOf(
+  candidate: ISalvageAllocation['pool']['candidates'][number],
+): ISalvageAllocation {
+  const totalValue = candidate.recoveredValue;
+  return {
+    pool: {
+      battleId: candidate.destroyedFromBattle,
+      contractId: 'contract-1',
+      candidates: [candidate],
+      totalEstimatedValue: totalValue,
+      hostileTerritory: false,
+    },
+    employerAward: {
+      side: 'employer',
+      candidates: [],
+      totalValue: 0,
+      estimatedRepairCost: 0,
+    },
+    mercenaryAward: {
+      side: 'mercenary',
+      candidates: [candidate],
+      totalValue,
+      estimatedRepairCost: candidate.repairCostEstimate,
+    },
+    splitMethod: 'contract',
+    processed: false,
   };
 }
 
@@ -113,29 +139,7 @@ function makeAllocation(): ISalvageAllocation {
     disposition: 'mercenary' as const,
     status: 'pending' as const,
   };
-  return {
-    pool: {
-      battleId: 'match-1',
-      contractId: 'contract-1',
-      candidates: [candidate],
-      totalEstimatedValue: 2_000_000,
-      hostileTerritory: false,
-    },
-    employerAward: {
-      side: 'employer',
-      candidates: [],
-      totalValue: 0,
-      estimatedRepairCost: 0,
-    },
-    mercenaryAward: {
-      side: 'mercenary',
-      candidates: [candidate],
-      totalValue: 2_000_000,
-      estimatedRepairCost: 500_000,
-    },
-    splitMethod: 'contract',
-    processed: false,
-  };
+  return allocationOf(candidate);
 }
 
 function makePartAllocation(): ISalvageAllocation {
@@ -155,29 +159,7 @@ function makePartAllocation(): ISalvageAllocation {
     disposition: 'mercenary' as const,
     status: 'pending' as const,
   };
-  return {
-    pool: {
-      battleId: 'match-2',
-      contractId: 'contract-1',
-      candidates: [candidate],
-      totalEstimatedValue: 150_000,
-      hostileTerritory: false,
-    },
-    employerAward: {
-      side: 'employer',
-      candidates: [],
-      totalValue: 0,
-      estimatedRepairCost: 0,
-    },
-    mercenaryAward: {
-      side: 'mercenary',
-      candidates: [candidate],
-      totalValue: 150_000,
-      estimatedRepairCost: 0,
-    },
-    splitMethod: 'contract',
-    processed: false,
-  };
+  return allocationOf(candidate);
 }
 
 /**

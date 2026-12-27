@@ -2,9 +2,8 @@
  * The field vocabulary a conflict decision is made in (umbrella 8.4).
  *
  * Disjointness is only as trustworthy as the paths it compares. Pins:
- *  - the classification names every key of the authoritative state, so a
- *    ninth ledger field cannot arrive unclassified and then be incapable
- *    of ever conflicting;
+ *  - the classification names every key of the authoritative state, so no
+ *    ledger field can arrive unclassified and then never conflict;
  *  - keyed collections diff by MEMBER, not wholesale - two players
  *    touching different roster units are disjoint, and a vocabulary that
  *    reported `rosterUnits` for both would refuse them for no reason;

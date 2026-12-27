@@ -34,6 +34,8 @@ const BOARD_SHORTCUT_KEYS: readonly string[] = [
   MAP_ROTATE_RIGHT_KEY,
 ];
 
+const press = (key: string) => new KeyboardEvent('keydown', { key });
+
 describe('tactical shortcut owner', () => {
   it('keeps posture keys disjoint from board camera and overlay keys', () => {
     const postureKeys = POSTURE_SHORTCUTS.map((entry) => entry.key);
@@ -57,7 +59,6 @@ describe('tactical shortcut owner', () => {
   });
 
   it('blocks one-shot posture and waypoint keys while the shortcuts help is open', () => {
-    const press = (key: string) => new KeyboardEvent('keydown', { key });
     expect(isOneShotShortcutBlocked(press('p'))).toBe(false);
 
     const help = document.createElement('div');
@@ -73,7 +74,6 @@ describe('tactical shortcut owner', () => {
   });
 
   it('blocks one-shot keys behind a non-orders compact battle panel only', () => {
-    const press = (key: string) => new KeyboardEvent('keydown', { key });
     const panel = document.createElement('section');
     document.body.appendChild(panel);
     try {
@@ -106,7 +106,6 @@ describe('tactical shortcut owner', () => {
   });
 
   it('gives a visible board context menu every global keystroke and phase commit', () => {
-    const press = (key: string) => new KeyboardEvent('keydown', { key });
     const menu = document.createElement('div');
     menu.setAttribute('role', 'menu');
     document.body.appendChild(menu);
@@ -125,7 +124,6 @@ describe('tactical shortcut owner', () => {
   });
 
   it('ignores hidden menus and non-menu roles when deciding ownership', () => {
-    const press = (key: string) => new KeyboardEvent('keydown', { key });
     const hiddenMenus: Array<(menu: HTMLElement, host: HTMLElement) => void> = [
       (menu) => menu.setAttribute('hidden', ''),
       (menu) => (menu.style.visibility = 'hidden'),

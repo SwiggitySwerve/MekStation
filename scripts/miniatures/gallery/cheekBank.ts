@@ -1,7 +1,6 @@
 /**
  * Fit a replacement over a molded cheek bank without attributing its
  * openings to stock weapons or modifying the artist's original triangles.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

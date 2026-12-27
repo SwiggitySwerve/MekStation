@@ -126,15 +126,7 @@ const UNAVAILABLE: CustomUnitListCardProjection = {
   movementLabel: null,
 };
 
-/**
- * Compact custom-unit list view.
- *
- * `UnitEntry` (from `GET /api/units/custom`) intentionally omits full design
- * payloads and cached BV. Rather than fabricating `0` BV or `0/0/0` movement,
- * this view loads full
- * saved designs for the visible page via `customUnitApiService.getById` and
- * projects verified BV (`bvAdapter.calculateUnitBV`) or explicit `Unavailable`.
- */
+/** Loads each visible unit's full design for its BV and movement. */
 export function UnitCardListView({
   units,
   selection,
@@ -254,14 +246,6 @@ export function UnitCardListView({
   );
 }
 
-interface TableViewProps extends ViewProps {
-  /** Opens a unit detail route; the app router unless a test passes its own. */
-  readonly navigate?: (href: string) => void;
-}
-
-const INTERACTIVE_ROW_TARGET =
-  'a, button, input, select, textarea, [role="button"], [role="link"]';
-
 function isPlainPrimaryClick(event: React.MouseEvent): boolean {
   return (
     !event.defaultPrevented &&
@@ -276,10 +260,8 @@ function isPlainPrimaryClick(event: React.MouseEvent): boolean {
 export function UnitTableView({
   units,
   selection,
-  navigate: given,
-}: TableViewProps): React.ReactElement {
+}: ViewProps): React.ReactElement {
   const router = useRouter();
-  const navigate = given ?? ((href: string) => void router.push(href));
   return (
     <div className="bg-surface-base/30 border-border-theme-subtle/50 overflow-hidden rounded-lg border">
       <div className="overflow-x-auto">
@@ -325,9 +307,7 @@ export function UnitTableView({
                   }`}
                   onClick={(event) => {
                     if (!isPlainPrimaryClick(event)) return;
-                    const target = event.target as Element;
-                    if (target.closest(INTERACTIVE_ROW_TARGET)) return;
-                    navigate(href);
+                    void router.push(href);
                   }}
                 >
                   {selection && (
@@ -346,7 +326,7 @@ export function UnitTableView({
                       onClick={(event) => {
                         if (!isPlainPrimaryClick(event)) return;
                         event.preventDefault();
-                        navigate(href);
+                        void router.push(href);
                       }}
                       className="focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none max-sm:flex max-sm:min-h-[44px] max-sm:items-center"
                     >

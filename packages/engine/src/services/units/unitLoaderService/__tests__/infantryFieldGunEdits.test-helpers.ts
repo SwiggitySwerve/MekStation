@@ -4,12 +4,16 @@ import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import {
   computeInfantryStateBV,
-  createDefaultInfantryState,
   type InfantryState,
 } from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
-import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
+import {
+  buildFieldGun,
+  findFieldGunById,
+} from '@/utils/construction/infantry/fieldGuns';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
+
+import { reopen as opened } from './infantryEditorPersistence.test-helpers';
 
 export type Mount = Pick<
   NonNullable<IUnitContract['equipment']>[number],
@@ -32,10 +36,7 @@ export function authored(equipment: Mount[]): IUnitContract {
   return UnitContract.parse({ ...catalog, equipment });
 }
 
-export function opened(definition: IUnitContract): InfantryState {
-  const config = mapInfantryDefinition(definition);
-  return { ...createDefaultInfantryState(config), ...config };
-}
+export { opened };
 
 const identity = {
   id: 'custom-field-gun-point',
@@ -76,3 +77,10 @@ export function expectSavedAs(edited: InfantryState, expected: Mount[]) {
   expect(calculateUnitBV(again.stored)).toBe(oracleBV.final);
   return { stored, oracleBV };
 }
+
+/** The catalog field gun `id`, built for a platoon. */
+export const added = (id: string, rounds?: number) => {
+  const entry = findFieldGunById(id);
+  if (!entry) throw new Error(`no field gun ${id}`);
+  return buildFieldGun(entry, rounds);
+};

@@ -86,12 +86,6 @@ export function lastControlChanges(
   return last;
 }
 
-export function unitControlNotices(
-  input: IUnitControlNoticeInput,
-): readonly string[] {
-  return unitControlMessages(input).map(({ text }) => text);
-}
-
 export function unitControlMessages({
   session,
   owners,

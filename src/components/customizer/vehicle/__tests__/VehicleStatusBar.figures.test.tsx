@@ -25,9 +25,8 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
+import { loadOfficialCatalogs } from '@/hooks/__tests__/officialCatalogs.test-helpers';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
 import { EngineType } from '@/types/construction/EngineType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
@@ -42,6 +41,7 @@ import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 
 import { VehicleStatusBar } from '../VehicleStatusBar';
+import { shownFree, statusItem as item } from './VehicleStatusBar.test-support';
 
 jest.mock('@/stores/useVehicleStore');
 const mockUseVehicleStore = useVehicleStore as jest.MockedFunction<
@@ -112,25 +112,11 @@ function renderBar(overrides: Record<string, unknown> = {}) {
   return render(<VehicleStatusBar />);
 }
 
-function item(label: string): string[] {
-  const root = screen.getByText(label).parentElement as HTMLElement;
-  return Array.from(root.children)
-    .slice(1)
-    .filter((c) => c.getAttribute('aria-hidden') !== 'true')
-    .map((c) => c.textContent ?? '');
-}
-
 /** The accessible name of the checks button. */
 function checksName(): string | null {
   return screen
     .getByRole('button', { name: /^Review vehicle checks/ })
     .getAttribute('aria-label');
-}
-
-/** Free tons: the design weight under the Weight cell minus the weight used. */
-function shownFree(): number {
-  const [used, design] = item('Weight');
-  return Number(design.replace(/^\/ | t$/g, '')) - Number(used);
 }
 
 function weightFree(overrides: Record<string, unknown> = {}): number {
@@ -140,14 +126,24 @@ function weightFree(overrides: Record<string, unknown> = {}): number {
   return value;
 }
 
-beforeAll(async () => {
-  const loader = getEquipmentLoader();
-  if (!loader.getIsLoaded()) {
-    await loader.loadOfficialEquipment();
-  }
-  await getEquipmentLookupService().initialize();
-  await getEquipmentRegistry().initialize();
-}, 30000);
+beforeAll(loadOfficialCatalogs, 30000);
+
+// Name, engine, weapon and the tons free with that weapon mounted.
+const NO_AMPLIFIER_CASES = [
+  [
+    'a fission engine with a medium laser',
+    EngineType.FISSION,
+    'medium-laser',
+    34,
+  ],
+  ['an ICE engine with a vehicle flamer', EngineType.ICE, 'vehicle-flamer', 41],
+  [
+    'an ICE engine with a Clan medium chemical laser',
+    EngineType.ICE,
+    'clan-medium-chemical-laser',
+    40.5,
+  ],
+] as const;
 
 describe('VehicleStatusBar — reference unit', () => {
   const TAMERLANE = {
@@ -427,26 +423,7 @@ describe('VehicleStatusBar — power amplifiers', () => {
     ).toBe(33);
   });
 
-  it.each([
-    [
-      'a fission engine with a medium laser',
-      EngineType.FISSION,
-      'medium-laser',
-      34,
-    ],
-    [
-      'an ICE engine with a vehicle flamer',
-      EngineType.ICE,
-      'vehicle-flamer',
-      41,
-    ],
-    [
-      'an ICE engine with a Clan medium chemical laser',
-      EngineType.ICE,
-      'clan-medium-chemical-laser',
-      40.5,
-    ],
-  ])(
+  it.each(NO_AMPLIFIER_CASES)(
     'needs no amplifiers on %s',
     (_name, engineType, equipmentId, expected) => {
       // Fission needs none; vehicle flamers and chemical lasers burn ammo.
@@ -506,19 +483,7 @@ describe('VehicleStatusBar — Valid', () => {
     expect(checksName()).toBe('Review vehicle checks, Ready');
   });
 
-  it.each([
-    [
-      'a fission engine with a medium laser',
-      EngineType.FISSION,
-      'medium-laser',
-    ],
-    ['an ICE engine with a vehicle flamer', EngineType.ICE, 'vehicle-flamer'],
-    [
-      'an ICE engine with a Clan medium chemical laser',
-      EngineType.ICE,
-      'clan-medium-chemical-laser',
-    ],
-  ])('passes %s', (_name, engineType, equipmentId) => {
+  it.each(NO_AMPLIFIER_CASES)('passes %s', (_name, engineType, equipmentId) => {
     renderBar({
       ...LEGAL,
       engineType,

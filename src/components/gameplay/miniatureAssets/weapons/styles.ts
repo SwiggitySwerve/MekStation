@@ -1,6 +1,5 @@
 /**
  * Reviewed weapon keys, shared by the table validator and weapon sculptor.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IModuleOptions } from './guns';
 
@@ -47,7 +46,6 @@ export const MODULE_STYLES = [
   'rocket.s2.r15',
   'rocket.s3.r20',
   'artillery.arrow-iv.s3',
-  // Added by the module lane, 2026-12-18.
   'missile.mml.s1.r3',
   'missile.mml.s1.r5',
   'missile.mrm.s2.r10',

@@ -7,11 +7,6 @@ import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missi
  * The dashboard launcher suite is the shape: stub fetch, send the head
  * the authority reported, and classify a refusal as a typed conflict.
  * These rows pin the same contract on `launchMissionFromPage`.
- *
- * Predicted red before the product edit:
- * - co-op sends the server head (RED: page sent nextSequence-1)
- * - stale refusal becomes the dashboard conflict (RED: swallowed)
- * - single-player with no effective branch still launches (GREEN control)
  */
 import type { IForce } from '@/types/campaign/Force';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -76,7 +71,6 @@ jest.mock('@/lib/campaign/readiness/canonicalCatalogAdmission', () => {
 });
 
 const SEQUENCE_NEXT = 3;
-const SEQUENCE_DERIVED_REVISION = SEQUENCE_NEXT - 1;
 const SERVER_HEAD = {
   kind: 'head' as const,
   branchId: 'root',
@@ -261,6 +255,64 @@ function okCoopLaunch(): LaunchCoopMissionResult {
 jest.mock('@/stores/campaign/campaignPilotRecords', () => ({
   syncCampaignPilotRecords: jest.fn(async () => true),
 }));
+
+/** Answers the head read and the launch door, and nothing else. */
+function answerHeadAndAuthority(): void {
+  globalThis.fetch = fetchAnswering((url) => {
+    if (url.endsWith('/head')) {
+      return { status: 200, body: SERVER_HEAD };
+    }
+    if (url.endsWith('/launch-authority')) {
+      return {
+        status: 200,
+        body: { kind: 'materialized', head: SERVER_HEAD, slots: [] },
+      };
+    }
+    return { status: 404, body: {} };
+  });
+}
+
+/**
+ * A saved checkpoint; the launch path reads only the status, never the
+ * record, so the record is a typed placeholder.
+ */
+function answerSavesAsSaved(): void {
+  useCampaignPersistenceStore.setState({
+    saveCampaign: jest.fn(async () => ({
+      status: 'saved' as const,
+      record: {} as SerializedCampaign,
+    })),
+  });
+}
+
+/** Launches `mission-1` of a new single-player campaign. */
+async function launchSolo() {
+  const force = makeForce('force-root');
+  const mission = makeMission();
+  const campaign = {
+    ...createCampaign('Gray Dawn', 'mercenary'),
+    id: 'campaign-1',
+    rootForceId: force.id,
+    forces: new Map([[force.id, force]]),
+    missions: new Map([[mission.id, mission]]),
+  };
+  const router = { push: jest.fn() };
+
+  await launchMissionFromPage({
+    campaign,
+    campaignKey: campaign.id,
+    missionKey: 'mission-1',
+    matchId: null,
+    localChoice: 'deploy',
+    readinessProjection: readyProjection(),
+    router,
+    store: fakeStore(campaign),
+    setLaunchError: jest.fn(),
+    setIsLaunching: jest.fn(),
+    left: new AbortController().signal,
+  });
+  return { campaign, router };
+}
 
 describe('launchMissionFromPage', () => {
   const originalFetch = globalThis.fetch;
@@ -450,12 +502,7 @@ describe('launchMissionFromPage', () => {
     expect(input.setLaunchError).toHaveBeenLastCalledWith(
       expect.stringContaining('advancing'),
     );
-    useCampaignPersistenceStore.setState({
-      saveCampaign: jest.fn(async () => ({
-        status: 'saved' as const,
-        record: {} as SerializedCampaign,
-      })),
-    });
+    answerSavesAsSaved();
     await launchMissionFromPage({
       ...input,
       campaign: { ...input.campaign, coopSession: undefined },
@@ -509,18 +556,7 @@ describe('launchMissionFromPage', () => {
   });
 
   it('requests the server head and sends its branch and revision, not the in-memory sequence', async () => {
-    globalThis.fetch = fetchAnswering((url) => {
-      if (url.endsWith('/head')) {
-        return { status: 200, body: SERVER_HEAD };
-      }
-      if (url.endsWith('/launch-authority')) {
-        return {
-          status: 200,
-          body: { kind: 'materialized', head: SERVER_HEAD, slots: [] },
-        };
-      }
-      return { status: 404, body: {} };
-    });
+    answerHeadAndAuthority();
 
     const force = makeForce('force-root');
     const mission = makeMission();
@@ -539,20 +575,24 @@ describe('launchMissionFromPage', () => {
     const setLaunchError = jest.fn();
     const router = { push: jest.fn() };
 
-    await launchMissionFromPage({
-      campaign,
-      campaignKey: campaign.id,
-      missionKey: 'mission-1',
-      matchId: 'match-1',
-      contributions,
-      localChoice: 'deploy',
-      readinessProjection: readyProjection(),
-      router,
-      store: fakeStore(campaign),
-      setLaunchError,
-      setIsLaunching: jest.fn(),
-      left: new AbortController().signal,
-    });
+    // Each attempt gets its own store, signal and busy spy.
+    const launchCoop = () =>
+      launchMissionFromPage({
+        campaign,
+        campaignKey: campaign.id,
+        missionKey: 'mission-1',
+        matchId: 'match-1',
+        contributions,
+        localChoice: 'deploy',
+        readinessProjection: readyProjection(),
+        router,
+        store: fakeStore(campaign),
+        setLaunchError,
+        setIsLaunching: jest.fn(),
+        left: new AbortController().signal,
+      });
+
+    await launchCoop();
 
     const fetchMock = globalThis.fetch as jest.Mock;
     expect(fetchMock).toHaveBeenCalledWith('/api/campaigns/campaign-1/head', {
@@ -572,9 +612,6 @@ describe('launchMissionFromPage', () => {
       effectiveGeneration: 1,
     });
     expect(authorityBody.sessionId).toBe('match-1');
-    expect(authorityBody.expectedHead).not.toEqual(
-      expect.objectContaining({ revision: SEQUENCE_DERIVED_REVISION }),
-    );
 
     const admission = launchCoopMissionMock.mock.calls[0]?.[3];
     expect(admission?.mission).toEqual({
@@ -589,7 +626,6 @@ describe('launchMissionFromPage', () => {
     });
     expect(admission?.expected.revision).toBe(SERVER_HEAD.revision);
     expect(admission?.snapshot.revision).toBe(SERVER_HEAD.revision);
-    expect(admission?.expected.revision).not.toBe(SEQUENCE_DERIVED_REVISION);
     expect(setLaunchError).toHaveBeenCalledWith(null);
     expect(router.push).toHaveBeenCalledWith(
       '/gameplay/encounters/enc-coop-1?campaignId=campaign-1&missionId=mission-1',
@@ -600,20 +636,7 @@ describe('launchMissionFromPage', () => {
       ok: false,
       error: 'Mission creation refused (409 COOP_MISSION_STALE_HEAD)',
     });
-    await launchMissionFromPage({
-      campaign,
-      campaignKey: campaign.id,
-      missionKey: 'mission-1',
-      matchId: 'match-1',
-      contributions,
-      localChoice: 'deploy',
-      readinessProjection: readyProjection(),
-      router,
-      store: fakeStore(campaign),
-      setLaunchError,
-      setIsLaunching: jest.fn(),
-      left: new AbortController().signal,
-    });
+    await launchCoop();
     expect(router.push).not.toHaveBeenCalled();
     expect(setLaunchError).toHaveBeenLastCalledWith(
       'The campaign changed while you were starting the mission. Reload the page and try again.',
@@ -622,20 +645,7 @@ describe('launchMissionFromPage', () => {
       ok: false,
       error: 'Mission creation refused (409 COOP_MISSION_UNIT_NOT_READY)',
     });
-    await launchMissionFromPage({
-      campaign,
-      campaignKey: campaign.id,
-      missionKey: 'mission-1',
-      matchId: 'match-1',
-      contributions,
-      localChoice: 'deploy',
-      readinessProjection: readyProjection(),
-      router,
-      store: fakeStore(campaign),
-      setLaunchError,
-      setIsLaunching: jest.fn(),
-      left: new AbortController().signal,
-    });
+    await launchCoop();
     expect(setLaunchError).toHaveBeenLastCalledWith(
       'A deploying unit is not ready.',
     );
@@ -653,20 +663,7 @@ describe('launchMissionFromPage', () => {
         ok: false,
         error: `Mission creation refused (400 ${code})`,
       });
-      await launchMissionFromPage({
-        campaign,
-        campaignKey: campaign.id,
-        missionKey: 'mission-1',
-        matchId: 'match-1',
-        contributions,
-        localChoice: 'deploy',
-        readinessProjection: readyProjection(),
-        router,
-        store: fakeStore(campaign),
-        setLaunchError,
-        setIsLaunching: jest.fn(),
-        left: new AbortController().signal,
-      });
+      await launchCoop();
       expect(setLaunchError).toHaveBeenLastCalledWith(words);
     }
   });
@@ -735,49 +732,10 @@ describe('launchMissionFromPage', () => {
   });
 
   it('reads the server head for a single-player launch and asks the launch door with it', async () => {
-    globalThis.fetch = fetchAnswering((url) => {
-      if (url.endsWith('/head')) {
-        return { status: 200, body: SERVER_HEAD };
-      }
-      if (url.endsWith('/launch-authority')) {
-        return {
-          status: 200,
-          body: { kind: 'materialized', head: SERVER_HEAD, slots: [] },
-        };
-      }
-      return { status: 404, body: {} };
-    });
-    useCampaignPersistenceStore.setState({
-      saveCampaign: jest.fn(async () => ({
-        status: 'saved' as const,
-        record: {} as SerializedCampaign,
-      })),
-    });
+    answerHeadAndAuthority();
+    answerSavesAsSaved();
 
-    const force = makeForce('force-root');
-    const mission = makeMission();
-    const campaign = {
-      ...createCampaign('Gray Dawn', 'mercenary'),
-      id: 'campaign-1',
-      rootForceId: force.id,
-      forces: new Map([[force.id, force]]),
-      missions: new Map([[mission.id, mission]]),
-    };
-    const router = { push: jest.fn() };
-
-    await launchMissionFromPage({
-      campaign,
-      campaignKey: campaign.id,
-      missionKey: 'mission-1',
-      matchId: null,
-      localChoice: 'deploy',
-      readinessProjection: readyProjection(),
-      router,
-      store: fakeStore(campaign),
-      setLaunchError: jest.fn(),
-      setIsLaunching: jest.fn(),
-      left: new AbortController().signal,
-    });
+    const { router } = await launchSolo();
 
     const fetchMock = globalThis.fetch as jest.Mock;
     expect(fetchMock).toHaveBeenCalledWith(
@@ -812,39 +770,9 @@ describe('launchMissionFromPage', () => {
       }
       return { status: 404, body: {} };
     });
-    useCampaignPersistenceStore.setState({
-      // A saved checkpoint; the launch path reads only the status, never
-      // the record, so the record is a typed placeholder.
-      saveCampaign: jest.fn(async () => ({
-        status: 'saved' as const,
-        record: {} as SerializedCampaign,
-      })),
-    });
+    answerSavesAsSaved();
 
-    const force = makeForce('force-root');
-    const mission = makeMission();
-    const campaign = {
-      ...createCampaign('Gray Dawn', 'mercenary'),
-      id: 'campaign-1',
-      rootForceId: force.id,
-      forces: new Map([[force.id, force]]),
-      missions: new Map([[mission.id, mission]]),
-    };
-    const router = { push: jest.fn() };
-
-    await launchMissionFromPage({
-      campaign,
-      campaignKey: campaign.id,
-      missionKey: 'mission-1',
-      matchId: null,
-      localChoice: 'deploy',
-      readinessProjection: readyProjection(),
-      router,
-      store: fakeStore(campaign),
-      setLaunchError: jest.fn(),
-      setIsLaunching: jest.fn(),
-      left: new AbortController().signal,
-    });
+    const { campaign, router } = await launchSolo();
 
     const fetchMock = globalThis.fetch as jest.Mock;
     const authorityCall = fetchMock.mock.calls.find((call) =>

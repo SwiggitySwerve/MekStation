@@ -1,6 +1,5 @@
 /**
  * The stock review names each seat which a mech holds somewhere else.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

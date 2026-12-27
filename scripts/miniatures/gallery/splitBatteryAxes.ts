@@ -1,7 +1,6 @@
 /**
  * Observe the small upper row of a stepped arm battery without changing
  * either of its existing cuts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

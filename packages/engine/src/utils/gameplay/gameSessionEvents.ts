@@ -240,6 +240,18 @@ export class LocalEventBatchLog {
     let copy: IGameEvent[] | undefined;
     let prefixAligned = false;
 
+    // Puts the stamped event back where `next` holds the unstamped one, and
+    // says whether the two logs then agree at this index.
+    const restoreAt = (index: number): boolean => {
+      const event = itemAt(next.events, index);
+      const kept = itemAt(held, index);
+      if (event === kept) return true;
+      if (this.stamped.get(event) !== kept) return false;
+      copy ??= next.events.slice();
+      copy[index] = kept;
+      return true;
+    };
+
     if (this.stampedAt.length === 0) {
       prefixAligned = true;
     } else if (
@@ -254,25 +266,10 @@ export class LocalEventBatchLog {
       ) {
         const index = itemAt(this.stampedAt, slot);
         if (index >= prefix) break;
-        const event = itemAt(next.events, index);
-        const kept = itemAt(held, index);
-        if (event === kept) continue;
-        if (this.stamped.get(event) === kept) {
-          copy ??= next.events.slice();
-          copy[index] = kept;
-        } else {
-          prefixAligned = false;
-        }
+        if (!restoreAt(index)) prefixAligned = false;
       }
     } else {
-      for (let index = 0; index < prefix; index++) {
-        const event = itemAt(next.events, index);
-        const kept = itemAt(held, index);
-        if (event !== kept && this.stamped.get(event) === kept) {
-          copy ??= next.events.slice();
-          copy[index] = kept;
-        }
-      }
+      for (let index = 0; index < prefix; index++) restoreAt(index);
     }
 
     let events: readonly IGameEvent[] = copy ?? next.events;

@@ -44,10 +44,8 @@ export interface ILobbyPanelProps {
 }
 
 /**
- * Group seats by side (`Alpha`, `Bravo`, ...). Stable order — relies on
- * the array order returned by the server which itself comes from
- * `defaultSeats` / mutations through the lobby state machine. Keeps the
- * UI deterministic across renders.
+ * Group seats by side, each side sorted by seat number whatever order the
+ * server sent.
  */
 function groupSeatsBySide(
   seats: readonly IMatchSeat[],
@@ -61,10 +59,6 @@ function groupSeatsBySide(
       map.set(seat.side, [seat]);
     }
   }
-  // Sort each side's seats by seatNumber so the UI is predictable even
-  // if the server reordered them. Using `forEach` here instead of a
-  // `for-of map.values()` keeps the build target compatible without
-  // requiring downlevelIteration.
   map.forEach((list: IMatchSeat[]) => {
     list.sort((a, b) => a.seatNumber - b.seatNumber);
   });

@@ -14,10 +14,10 @@
  * the W3 D9 precedent): `campaignPersistence` on
  * `window.__ZUSTAND_STORES__` (`src/lib/e2e/storeExposure.ts`) — the ONE
  * production touch this change makes (proposal.md Impact). Success is
- * `saveState: 'saved'` with `campaignId` matching the stamped id; any
- * reported `errorMessage` (the catch-all `'error'` state or the not-found
- * `'idle'` path, `useCampaignPersistenceStore.ts:450-453/477-481`) throws
- * immediately naming the store's own message — never a bare Playwright
+ * `saveState: 'saved'` with `campaignId` matching the stamped id. A missing
+ * record that cannot be adopted sets `'error'`; an adoptable one goes `'idle'`
+ * with no message. A reported `errorMessage` throws at once, naming the
+ * store's own message — never a bare Playwright
  * selector-timeout message (spec: "A client-side load failure surfaces loud
  * and named").
  */
@@ -133,17 +133,21 @@ test.afterAll(async ({}, testInfo) => {
 // Payload loading (fail-loud, pre-PUT — design D3)
 // =============================================================================
 
-/** Reads and zod-parses a campaign pack payload off disk. Throws naming the offending path on any schema violation — never a soft skip. */
-function readCampaignPackPayload(
-  entry: ScenarioPackManifestEntry,
-): CampaignPackPayload {
+function readPackJson(entry: ScenarioPackManifestEntry): unknown {
   const absolutePath = path.join(
     process.cwd(),
     'e2e',
     'scenario-packs',
     entry.payloadPath,
   );
-  const raw: unknown = JSON.parse(fs.readFileSync(absolutePath, 'utf8'));
+  return JSON.parse(fs.readFileSync(absolutePath, 'utf8'));
+}
+
+/** Reads and zod-parses a campaign pack payload off disk. Throws naming the offending path on any schema violation — never a soft skip. */
+function readCampaignPackPayload(
+  entry: ScenarioPackManifestEntry,
+): CampaignPackPayload {
+  const raw = readPackJson(entry);
   // `.parse` (not `.safeParse`) is deliberate: a schema violation throws a
   // `ZodError` whose message enumerates every offending path, satisfying
   // "throw naming the offending path... never soft-skip" before any PUT.
@@ -159,14 +163,9 @@ function readCampaignPackPayload(
  * never this loader.
  */
 function assertCampaignPin(
-  entry: ScenarioPackManifestEntry,
+  entry: Extract<ScenarioPackManifestEntry, { kind: 'campaign' }>,
   payload: CampaignPackPayload,
 ): void {
-  if (entry.kind !== 'campaign') {
-    throw new Error(
-      `loadCampaignPack: manifest entry "${entry.id}" is kind "${entry.kind}", not "campaign"`,
-    );
-  }
   if (payload.schemaVersion !== entry.pins.schemaVersion) {
     throw new Error(
       `loadCampaignPack: pack "${entry.id}" schemaVersion pin mismatch — payload carries ${payload.schemaVersion}, manifest pins ${entry.pins.schemaVersion}`,
@@ -215,16 +214,11 @@ async function assertCampaignPackMounted(
       // Named-error paths first — these are terminal regardless of how
       // long the loop has been running, so they never wait out the
       // deadline before reporting the store's own message.
-      if (state.saveState === 'error' && state.errorMessage) {
-        throw new Error(
-          `loadCampaignPack: pack "${packId}" load failed — ${state.errorMessage}`,
-        );
-      }
-      if (state.saveState === 'idle' && state.errorMessage) {
-        // The not-found branch resolves `saveState` back to `'idle'`
-        // (`useCampaignPersistenceStore.ts:451`) rather than `'error'`, so
-        // it needs its own check — `errorMessage` is still set and still
-        // names the failure (`'campaign not found'`).
+      // A not-found load has resolved to 'idle' with its message still set.
+      if (
+        (state.saveState === 'error' || state.saveState === 'idle') &&
+        state.errorMessage
+      ) {
         throw new Error(
           `loadCampaignPack: pack "${packId}" load failed — ${state.errorMessage}`,
         );
@@ -474,13 +468,7 @@ export async function loadCampaignPack(
 function readEncounterPackPayload(
   entry: ScenarioPackManifestEntry,
 ): EncounterPackPayload {
-  const absolutePath = path.join(
-    process.cwd(),
-    'e2e',
-    'scenario-packs',
-    entry.payloadPath,
-  );
-  const raw: unknown = JSON.parse(fs.readFileSync(absolutePath, 'utf8'));
+  const raw = readPackJson(entry);
   return encounterPackSchema.parse(raw);
 }
 
@@ -494,12 +482,9 @@ function readEncounterPackPayload(
  * tolerance (spec: "A stale encounter pack pin fails loud"). Consulted
  * before any IndexedDB write.
  */
-function assertEncounterPin(entry: ScenarioPackManifestEntry): void {
-  if (entry.kind !== 'encounter') {
-    throw new Error(
-      `loadEncounterPack: manifest entry "${entry.id}" is kind "${entry.kind}", not "encounter"`,
-    );
-  }
+function assertEncounterPin(
+  entry: Extract<ScenarioPackManifestEntry, { kind: 'encounter' }>,
+): void {
   if (entry.pins.matchLogDbVersion !== MATCH_LOG_DB_VERSION) {
     throw new Error(
       `loadEncounterPack: pack "${entry.id}" MATCH_LOG_DB_VERSION pin mismatch — manifest pins ${entry.pins.matchLogDbVersion}, live matchLogStorageSchema.ts constant is ${MATCH_LOG_DB_VERSION}; the match-log store has no migration ladder, so the only remedy is a re-capture of the pack`,

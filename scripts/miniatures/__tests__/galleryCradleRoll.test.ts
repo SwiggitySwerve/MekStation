@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { Vector3 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -78,7 +77,6 @@ itWithModels(
         ...data.registrationIssues,
         ...data.customIssues,
         ...data.probeIssues,
-        ...data.sectionIssues,
       ]).toEqual([]);
     }
   },

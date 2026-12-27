@@ -114,16 +114,13 @@ function applyEffect(
     return {
       campaign: {
         ...campaign,
-        finances: {
-          ...campaign.finances,
-          ...recordTransaction(campaign.finances, {
-            id: `tx-contract-event-${contract.id}-${key}`,
-            type: change > 0 ? TransactionType.Income : TransactionType.Expense,
-            amount,
-            date,
-            description: `${change > 0 ? 'Bonus on' : 'Pay held back on'} contract ${contract.name}`,
-          }),
-        },
+        finances: recordTransaction(campaign.finances, {
+          id: `tx-contract-event-${contract.id}-${key}`,
+          type: change > 0 ? TransactionType.Income : TransactionType.Expense,
+          amount,
+          date,
+          description: `${change > 0 ? 'Bonus on' : 'Pay held back on'} contract ${contract.name}`,
+        }),
       },
       note: `${change > 0 ? 'Received' : 'Lost'} ${amount.format()}.`,
     };

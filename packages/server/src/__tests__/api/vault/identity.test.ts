@@ -14,6 +14,7 @@ import { createMocks } from 'node-mocks-http';
 import handler from '@/pages/api/vault/identity';
 
 import { parseApiResponse, parseErrorResponse } from '../apiTestHelpers';
+import { mockStoredIdentity } from './storedIdentity.test-helpers';
 
 // =============================================================================
 // Mocks
@@ -31,7 +32,6 @@ jest.mock('@/services/vault/IdentityRepository', () => ({
     getActive: mockGetActive,
     saveFirst: mockSaveFirst,
     update: mockUpdate,
-    initialize: jest.fn().mockResolvedValue(undefined),
   }),
 }));
 
@@ -43,24 +43,6 @@ jest.mock('@/services/vault/IdentityService', () => ({
   createIdentity: (...args: unknown[]): Promise<unknown> =>
     mockCreateIdentity(...args),
 }));
-
-// =============================================================================
-// Test Data
-// =============================================================================
-
-const mockStoredIdentity = {
-  id: 'test-id-123',
-  displayName: 'TestUser',
-  publicKey: 'dGVzdC1wdWJsaWMta2V5',
-  friendCode: 'ABCD-EFGH-JKLM-NPQR',
-  encryptedPrivateKey: {
-    ciphertext: 'encrypted',
-    iv: 'iv',
-    salt: 'salt',
-    algorithm: 'AES-GCM-256' as const,
-  },
-  createdAt: '2024-01-01T00:00:00.000Z',
-};
 
 // =============================================================================
 // Tests

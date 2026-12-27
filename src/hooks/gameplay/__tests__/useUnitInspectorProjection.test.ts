@@ -80,7 +80,6 @@ describe('useUnitInspectorProjection', () => {
     const projection = useUnitInspectorProjection({
       unitId: 'player-1',
       session: makeSession(),
-      viewerPlayerId: 'player-owner',
       viewerSide: GameSide.Player,
       fogContact: null,
       opponentVisibilityScopes: {},
@@ -102,7 +101,6 @@ describe('useUnitInspectorProjection', () => {
     const projection = useUnitInspectorProjection({
       unitId: 'opponent-1',
       session: makeSession(),
-      viewerPlayerId: 'player-owner',
       viewerSide: GameSide.Player,
       fogContact: null,
       opponentVisibilityScopes: {
@@ -123,7 +121,6 @@ describe('useUnitInspectorProjection silhouette chassis class', () => {
     const projection = useUnitInspectorProjection({
       unitId: 'opponent-1',
       session: makeSession(opponent),
-      viewerPlayerId: 'player-owner',
       viewerSide: GameSide.Player,
       fogContact: null,
       opponentVisibilityScopes: { 'opponent-owner': 'silhouette' },
@@ -207,7 +204,6 @@ describe('useUnitInspectorProjection cockpit hit', () => {
         config: { ...session.config, optionalRules },
         currentState: { ...currentState, units },
       },
-      viewerPlayerId: 'player-owner',
       viewerSide: GameSide.Player,
       fogContact: null,
       opponentVisibilityScopes: {},
@@ -273,7 +269,6 @@ describe('useUnitInspectorProjection cockpit hit', () => {
         },
       },
       viewerSide: GameSide.Player,
-      viewerPlayerId: 'player-owner',
       opponentVisibilityScopes: {},
       fogContact: null,
     });

@@ -386,11 +386,6 @@ export async function buildMatchHostBootstrapFromMeta(
   };
 }
 
-/**
- * WHAT: a unit the engine recovers from its recorded custom snapshot or
- * authoritative custom definition, never from the canonical catalog.
- * WHY: those keep the engine path; only catalog units change source.
- */
 function isEngineRecoveredUnit(gameUnit: IGameUnit): boolean {
   return (
     gameUnit.customUnitDefinition !== undefined ||
@@ -414,13 +409,11 @@ export type ReadAssignedDesign = NonNullable<
 >;
 
 /**
- * WHAT: per-unit adapted state for a recovered session, in session order,
- * with canonical units read from the bundled catalog files on disk, except
- * a built-in `mission` lists, which adapts its verified assigned copy.
- * WHY: boot recovery runs before server.js listens, so the fetch catalog
- * (HTTP to this same server) cannot answer and every unit was skipped
- * (FINDING-A1-REV-1). Same adapter and skip rule as the engine path. A
- * listed copy that is missing or changed throws; it never reads the catalog.
+ * Adapted state per unit, in session order. Custom units take the engine path.
+ * Catalog units come from the files on disk because boot recovery runs before
+ * server.js listens; a `mission` listed built-in uses its verified assigned
+ * copy. A listed copy that is missing or changed throws; it never reads the
+ * catalog.
  */
 export async function deriveServerAdaptedUnits(
   session: IGameSession,
@@ -509,12 +502,10 @@ export interface IRecoverServerInteractiveSessionOptions {
 }
 
 /**
- * WHAT: the recovered InteractiveSession for a replayed match session.
- * WHY: InteractiveSession.fromSessionAsync reads catalog units over HTTP;
- * this adopts the same session with disk-read units and the same reseed
- * rule (explicit randomSeed, else config.seed when finite, else legacy 0xc0ffee).
- * An explicit `d6Roller` is used as given; without one, a producer-3
- * session never rolls on its public seed.
+ * Recovers the session with disk-read units and the reseed rule of
+ * `InteractiveSession.fromSessionAsync` (explicit randomSeed, else config.seed
+ * when finite, else legacy 0xc0ffee). An explicit `d6Roller` is used as given;
+ * without one, a producer-3 session never rolls on its public seed.
  */
 export async function recoverServerInteractiveSession(
   session: IGameSession,

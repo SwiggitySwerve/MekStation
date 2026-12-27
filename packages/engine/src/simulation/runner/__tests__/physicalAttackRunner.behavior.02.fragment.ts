@@ -11,11 +11,12 @@ import {
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { chooseBestPhysicalAttack } from '@/utils/gameplay/physicalAttacks';
 
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
+import { Loaded } from './loadedDice.test-helpers';
 import {
   runPhase,
-  runAutomaticPhase,
   damageEventsFor,
   resolvedPayload,
   declaredByPlayer1,
@@ -197,17 +198,22 @@ it('preserves attached iNARC pods on a missed brush-off', () => {
   expect(result.units['opponent-1'].iNarcPods).toEqual(iNarcPods);
 });
 
-it('automatically selects brush-off against attached iNARC pods when it is the best legal attack', () => {
+it('ranks brush-off best against attached iNARC pods, and takes one off on a hit', () => {
   const iNarcPods = [{ teamId: GameSide.Player, podType: 'homing' as const }];
-  const { events, result } = runAutomaticPhase({
-    attacker: {
-      piloting: 1,
-      componentDamage: {
-        ...DEFAULT_COMPONENT_DAMAGE,
-        actuators: { [ActuatorType.HIP]: true },
-      },
-    },
+  const componentDamage = {
+    ...DEFAULT_COMPONENT_DAMAGE,
+    actuators: { [ActuatorType.HIP]: true },
+  };
+  expect(
+    chooseBestPhysicalAttack(80, 1, componentDamage, {
+      targetIsINarcPod: true,
+    }),
+  ).toBe('brush-off');
+
+  const { events, result } = runPhase('brush-off', {
+    attacker: { piloting: 1, componentDamage },
     target: { iNarcPods },
+    random: new Loaded(6),
   });
 
   const declared = declaredByPlayer1(events);

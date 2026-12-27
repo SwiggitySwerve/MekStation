@@ -94,39 +94,20 @@ export interface EncounterStoreActions {
   deleteEncounter: (id: string) => Promise<boolean>;
   /** Select an encounter */
   selectEncounter: (id: string | null) => void;
-  /** Set player force */
   setPlayerForce: (encounterId: string, forceId: string) => Promise<boolean>;
-  /**
-   * Clear the player force on an encounter. Routes through the existing
-   * `DELETE /api/encounters/[id]/player-force` endpoint — used by the
-   * detail-page repair banner when the operator confirms the broken
-   * reference should be cleared.
-   */
   clearPlayerForce: (encounterId: string) => Promise<boolean>;
-  /** Set opponent force */
   setOpponentForce: (encounterId: string, forceId: string) => Promise<boolean>;
-  /** Clear opponent force */
   clearOpponentForce: (encounterId: string) => Promise<boolean>;
   /**
-   * POST `/api/encounters/seed-samples` — creates 4 starter encounters,
-   * one per `ScenarioTemplateType` value (Duel/Skirmish/Battle/Custom),
-   * then refreshes the local list. Used by the empty-state seed button.
-   *
    * Returns the array of newly-created ids on success, `null` on failure
    * (with `error` populated on the store).
    */
   seedSampleEncounters: () => Promise<readonly string[] | null>;
-  /** Validate an encounter */
   validateEncounter: (id: string) => Promise<IEncounterValidationResult | null>;
-  /** Clone an encounter */
   cloneEncounter: (id: string, newName: string) => Promise<string | null>;
-  /** Set status filter */
   setStatusFilter: (status: EncounterStatus | 'all') => void;
-  /** Set search query */
   setSearchQuery: (query: string) => void;
-  /** Get filtered encounters */
   getFilteredEncounters: () => IEncounter[];
-  /** Clear error */
   clearError: () => void;
 }
 

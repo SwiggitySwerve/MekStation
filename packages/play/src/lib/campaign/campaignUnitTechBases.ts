@@ -1,19 +1,14 @@
 /** The technology campaign units are built with, read from each design. */
-import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
 
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 
-type UnitDesignReference = Pick<
-  IRosterUnitProjection,
-  'unitId' | 'unitRef' | 'unitSource' | 'sourceVersion'
->;
-
 /** The `techBase` one unit's design states; undefined when it cannot be read. */
 async function statedTechBase(
-  unit: UnitDesignReference,
+  unit: AssignedDesignUnit,
 ): Promise<string | undefined> {
   if (!unit.unitRef) return undefined;
   try {
@@ -37,7 +32,7 @@ async function statedTechBase(
 
 /** By unit id; a unit whose design cannot be read is left out. */
 export async function readUnitTechBases(
-  units: readonly UnitDesignReference[],
+  units: readonly AssignedDesignUnit[],
 ): Promise<ReadonlyMap<string, string>> {
   const read = await Promise.all(
     units.map(

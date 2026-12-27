@@ -2,9 +2,6 @@
  * Real stock records against copies saved through the editor's own
  * load and save path, with the real equipment catalog.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { UnitState } from '@/unit-editor/unitState';
 
 import {
@@ -40,14 +37,12 @@ import {
   serializeCustomVehicleState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
+import { stock } from './stockRecord.test-support';
+
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -63,15 +58,6 @@ const MAD_CAT = 'battlemechs/3-succession-wars/advanced/Mad Cat Prime';
 const MANTICORE = 'vehicles/Manticore Heavy Tank';
 const CORSAIR = 'aerospace/Corsair CSR-V12';
 const AQUARIUS = 'aerospace/Aquarius Escort M1';
-
-function stock(path: string): Dict {
-  return JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/units', `${path}.json`),
-      'utf8',
-    ),
-  ) as Dict;
-}
 
 const identity = {
   id: 'custom-copy',

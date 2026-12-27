@@ -98,7 +98,7 @@ describe('veto confirmation', () => {
     const { onDecide } = renderSurface();
 
     fireEvent.click(screen.getByTestId('veto-p1'));
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
 
     expect(onDecide).not.toHaveBeenCalled();
     expect(screen.queryByTestId('veto-confirmation')).toBeNull();

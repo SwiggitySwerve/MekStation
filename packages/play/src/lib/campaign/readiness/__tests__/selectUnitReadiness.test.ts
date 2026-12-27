@@ -6,6 +6,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import { selectUnitReadiness } from '../selectUnitReadiness';
+import { makeRepairTicket } from './repairBayTicket.test-helpers';
 
 const unit: IRosterUnitProjection = {
   unitId: 'unit-1',
@@ -18,15 +19,7 @@ const pilot = {
   pilotName: 'Ari',
   status: CampaignPilotStatus.Active,
 } satisfies Pick<ICampaignRosterEntry, 'pilotId' | 'pilotName' | 'status'>;
-const ticket: IRepairBayItem = {
-  ticketId: 'ticket-1',
-  unitId: unit.unitId,
-  kind: 'armor',
-  location: 'CT',
-  expectedHours: 4,
-  partsReady: true,
-  status: 'queued',
-};
+const ticket: IRepairBayItem = makeRepairTicket({ unitId: unit.unitId });
 
 describe('selectUnitReadiness consolidation', () => {
   it('preserves condition, pilot and queued-repair reasons and actions', () => {

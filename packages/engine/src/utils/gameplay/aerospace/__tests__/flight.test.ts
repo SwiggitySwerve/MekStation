@@ -1,4 +1,4 @@
-import type { Facing, IHexCoordinate } from '@/types/gameplay';
+import { Facing, type IHexCoordinate } from '@/types/gameplay';
 
 import {
   flyPath,
@@ -10,14 +10,13 @@ import {
   type IFlyingAircraft,
 } from '../flight';
 
-const NORTH = 0 as Facing;
 const START: IHexCoordinate = { q: 0, r: 0 };
 const everywhere = () => true;
 
 function aircraft(changes: Partial<IFlyingAircraft> = {}): IFlyingAircraft {
   return {
     position: START,
-    facing: NORTH,
+    facing: Facing.North,
     kind: 'fighter',
     velocity: 1,
     altitude: 5,

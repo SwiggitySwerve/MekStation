@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { equipmentNameResolver } from '@/services/conversion/EquipmentNameResolver';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
@@ -12,15 +9,12 @@ import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogDat
 import { resolveEquipmentBV } from '@/utils/construction/equipmentBVResolver';
 
 import { UnitLoaderService } from '../unitLoader';
+import { mechJson } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -45,15 +39,7 @@ it.each([
     1,
   ],
 ])('%s mounts %s on its crits', (path, id, count, slots) => {
-  const state = new UnitLoaderService().mapToUnitState(
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/units/battlemechs', `${path}.json`),
-        'utf8',
-      ),
-    ),
-    true,
-  );
+  const state = new UnitLoaderService().mapToUnitState(mechJson(path), true);
   const launchers = state.equipment.filter((item) =>
     /^rl1[05]$|rocketlauncher1[05]/.test(item.equipmentId),
   );

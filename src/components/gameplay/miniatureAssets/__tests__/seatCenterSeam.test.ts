@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { applyFrame, invertFrame } from '../../miniatureHierarchy/frames';

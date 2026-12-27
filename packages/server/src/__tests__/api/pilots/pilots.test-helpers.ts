@@ -1,15 +1,4 @@
-/**
- * Pilots API Routes - Comprehensive Tests
- *
- * Tests all pilot API endpoints:
- * - GET/POST /api/pilots - List and create pilots
- * - GET/PUT/DELETE /api/pilots/[id] - Individual pilot operations
- * - POST /api/pilots/[id]/improve-gunnery - Skill improvement
- * - POST /api/pilots/[id]/improve-piloting - Skill improvement
- * - POST /api/pilots/[id]/purchase-ability - Special abilities
- */
-
-import type { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest } from 'next';
 
 import Database from 'better-sqlite3';
 
@@ -19,7 +8,7 @@ import improvePilotingHandler from '@/pages/api/pilots/[id]/improve-piloting';
 import purchaseAbilityHandler from '@/pages/api/pilots/[id]/purchase-ability';
 import indexHandler from '@/pages/api/pilots/index';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { getPilotService, getPilotRepository } from '@/services/pilots';
+import { getPilotService } from '@/services/pilots';
 import {
   type IPilot,
   PilotType,
@@ -27,6 +16,8 @@ import {
   PilotExperienceLevel,
   type ICreatePilotOptions,
 } from '@/types/pilot';
+
+import { createMockResponse } from '../nextApiMocks';
 
 // =============================================================================
 // Mocks
@@ -56,21 +47,12 @@ const mockPilotService = {
   createRandom: jest.fn(),
   updatePilot: jest.fn(),
   deletePilot: jest.fn(),
-  improveGunnery: jest.fn(),
-  improvePiloting: jest.fn(),
-  canImproveGunnery: jest.fn(),
-  canImprovePiloting: jest.fn(),
-};
-
-const mockPilotRepository = {
-  spendXp: jest.fn(),
-  addXp: jest.fn(),
-  addAbility: jest.fn(),
+  improve: jest.fn(),
+  canImprove: jest.fn(),
 };
 
 (getSQLiteService as jest.Mock).mockReturnValue(mockSQLiteService);
 (getPilotService as jest.Mock).mockReturnValue(mockPilotService);
-(getPilotRepository as jest.Mock).mockReturnValue(mockPilotRepository);
 
 // =============================================================================
 // Test Helpers
@@ -86,21 +68,6 @@ function createMockRequest(
     body,
     query: query || {},
   } as NextApiRequest;
-}
-
-interface MockNextApiResponse extends NextApiResponse {
-  status: jest.Mock;
-  json: jest.Mock;
-  setHeader: jest.Mock;
-}
-
-function createMockResponse(): MockNextApiResponse {
-  const res: Partial<MockNextApiResponse> = {
-    status: jest.fn().mockReturnThis(),
-    json: jest.fn().mockReturnThis(),
-    setHeader: jest.fn().mockReturnThis(),
-  };
-  return res as MockNextApiResponse;
 }
 
 function createMockPilot(overrides?: Partial<IPilot>): IPilot {
@@ -133,16 +100,12 @@ function createMockPilot(overrides?: Partial<IPilot>): IPilot {
   };
 }
 
-// =============================================================================
-// Test Suite: GET /api/pilots
-// =============================================================================
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockSQLiteService.initialize.mockImplementation(() => {});
+});
 
 describe('GET /api/pilots - List pilots', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockSQLiteService.initialize.mockImplementation(() => {});
-  });
-
   it('should list all pilots when no filter provided', async () => {
     const mockPilots = [
       createMockPilot({ id: 'pilot-1', name: 'Pilot One' }),
@@ -216,16 +179,7 @@ describe('GET /api/pilots - List pilots', () => {
   });
 });
 
-// =============================================================================
-// Test Suite: POST /api/pilots - Create pilot
-// =============================================================================
-
 describe('POST /api/pilots - Create pilot', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockSQLiteService.initialize.mockImplementation(() => {});
-  });
-
   it('should create pilot with full mode', async () => {
     const options: ICreatePilotOptions = {
       identity: {
@@ -371,64 +325,25 @@ describe('POST /api/pilots - Create pilot', () => {
     },
   );
 
-  it('should reject request without mode', async () => {
-    const req = createMockRequest('POST', {});
+  it.each<[Record<string, unknown>, string]>([
+    [{}, 'Missing required field: mode (full | template | random)'],
+    [{ mode: 'full' }, 'Missing required field: options (for full mode)'],
+    [
+      { mode: 'template' },
+      'Missing required fields: template, identity (for template mode)',
+    ],
+    [{ mode: 'random' }, 'Missing required field: identity (for random mode)'],
+    [
+      { mode: 'invalid' },
+      'Invalid mode: invalid. Must be full, template, or random',
+    ],
+  ])('should reject the request body %j', async (body, error) => {
     const res = createMockResponse();
 
-    await indexHandler(req, res);
+    await indexHandler(createMockRequest('POST', body), res);
 
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'Missing required field: mode (full | template | random)',
-    });
-  });
-
-  it('should reject full mode without options', async () => {
-    const req = createMockRequest('POST', { mode: 'full' });
-    const res = createMockResponse();
-
-    await indexHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'Missing required field: options (for full mode)',
-    });
-  });
-
-  it('should reject template mode without template or identity', async () => {
-    const req = createMockRequest('POST', { mode: 'template' });
-    const res = createMockResponse();
-
-    await indexHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'Missing required fields: template, identity (for template mode)',
-    });
-  });
-
-  it('should reject random mode without identity', async () => {
-    const req = createMockRequest('POST', { mode: 'random' });
-    const res = createMockResponse();
-
-    await indexHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'Missing required field: identity (for random mode)',
-    });
-  });
-
-  it('should reject invalid mode', async () => {
-    const req = createMockRequest('POST', { mode: 'invalid' });
-    const res = createMockResponse();
-
-    await indexHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'Invalid mode: invalid. Must be full, template, or random',
-    });
+    expect(res.json).toHaveBeenCalledWith({ error });
   });
 
   it('should handle service creation failure', async () => {
@@ -471,16 +386,7 @@ describe('POST /api/pilots - Create pilot', () => {
   });
 });
 
-// =============================================================================
-// Test Suite: GET /api/pilots/[id]
-// =============================================================================
-
 describe('GET /api/pilots/[id] - Get pilot', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockSQLiteService.initialize.mockImplementation(() => {});
-  });
-
   it('should get pilot by ID', async () => {
     const mockPilot = createMockPilot({ id: 'pilot-1' });
     mockPilotService.getPilot.mockReturnValue(mockPilot);
@@ -522,16 +428,7 @@ describe('GET /api/pilots/[id] - Get pilot', () => {
   });
 });
 
-// =============================================================================
-// Test Suite: PUT /api/pilots/[id] - Update pilot
-// =============================================================================
-
 describe('PUT /api/pilots/[id] - Update pilot', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockSQLiteService.initialize.mockImplementation(() => {});
-  });
-
   it.each([undefined, null, 1, false, 'active', []].map((body) => ({ body })))(
     'rejects a malformed update body $body before mutation',
     async ({ body }) => {
@@ -635,7 +532,6 @@ describe('PUT /api/pilots/[id] - Update pilot', () => {
 
     await idHandler(req, res);
 
-    // Verify immutable fields were stripped
     expect(mockPilotService.updatePilot).toHaveBeenCalledWith('pilot-1', {
       name: 'Updated Name',
     });
@@ -666,16 +562,7 @@ describe('PUT /api/pilots/[id] - Update pilot', () => {
   });
 });
 
-// =============================================================================
-// Test Suite: DELETE /api/pilots/[id]
-// =============================================================================
-
 describe('DELETE /api/pilots/[id] - Delete pilot', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockSQLiteService.initialize.mockImplementation(() => {});
-  });
-
   it('should delete pilot', async () => {
     mockPilotService.deletePilot.mockReturnValue({ success: true });
 
@@ -724,16 +611,7 @@ describe('DELETE /api/pilots/[id] - Delete pilot', () => {
   });
 });
 
-// =============================================================================
-// Test Suite: POST /api/pilots/[id]/improve-gunnery
-// =============================================================================
-
 describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockSQLiteService.initialize.mockImplementation(() => {});
-  });
-
   it('should improve gunnery skill successfully', async () => {
     const pilot = createMockPilot({
       id: 'pilot-1',
@@ -756,18 +634,19 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
     mockPilotService.getPilot
       .mockReturnValueOnce(pilot)
       .mockReturnValueOnce(improvedPilot);
-    mockPilotService.canImproveGunnery.mockReturnValue({
+    mockPilotService.canImprove.mockReturnValue({
       canImprove: true,
       cost: 200,
     });
-    mockPilotService.improveGunnery.mockReturnValue({ success: true });
+    mockPilotService.improve.mockReturnValue({ success: true });
 
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });
     const res = createMockResponse();
 
     await improveGunneryHandler(req, res);
 
-    expect(mockPilotService.improveGunnery).toHaveBeenCalledWith(
+    expect(mockPilotService.improve).toHaveBeenCalledWith(
+      'gunnery',
       'pilot-1',
       undefined,
     );
@@ -788,11 +667,11 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
     });
 
     mockPilotService.getPilot.mockReturnValue(pilot);
-    mockPilotService.canImproveGunnery.mockReturnValue({
+    mockPilotService.canImprove.mockReturnValue({
       canImprove: false,
       cost: null,
     });
-    mockPilotService.improveGunnery.mockReturnValue({
+    mockPilotService.improve.mockReturnValue({
       success: false,
       error: 'Gunnery is already at maximum (1)',
     });
@@ -835,16 +714,7 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
   });
 });
 
-// =============================================================================
-// Test Suite: POST /api/pilots/[id]/improve-piloting
-// =============================================================================
-
 describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockSQLiteService.initialize.mockImplementation(() => {});
-  });
-
   it('should improve piloting skill successfully', async () => {
     const pilot = createMockPilot({
       id: 'pilot-1',
@@ -867,18 +737,19 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
     mockPilotService.getPilot
       .mockReturnValueOnce(pilot)
       .mockReturnValueOnce(improvedPilot);
-    mockPilotService.canImprovePiloting.mockReturnValue({
+    mockPilotService.canImprove.mockReturnValue({
       canImprove: true,
       cost: 150,
     });
-    mockPilotService.improvePiloting.mockReturnValue({ success: true });
+    mockPilotService.improve.mockReturnValue({ success: true });
 
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });
     const res = createMockResponse();
 
     await improvePilotingHandler(req, res);
 
-    expect(mockPilotService.improvePiloting).toHaveBeenCalledWith(
+    expect(mockPilotService.improve).toHaveBeenCalledWith(
+      'piloting',
       'pilot-1',
       undefined,
     );
@@ -899,11 +770,11 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
     });
 
     mockPilotService.getPilot.mockReturnValue(pilot);
-    mockPilotService.canImprovePiloting.mockReturnValue({
+    mockPilotService.canImprove.mockReturnValue({
       canImprove: true,
       cost: 75,
     });
-    mockPilotService.improvePiloting.mockReturnValue({
+    mockPilotService.improve.mockReturnValue({
       success: false,
       error: 'Update failed',
     });
@@ -921,16 +792,7 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
   });
 });
 
-// =============================================================================
-// Test Suite: POST /api/pilots/[id]/purchase-ability
-// =============================================================================
-
 describe('POST /api/pilots/[id]/purchase-ability - Purchase special ability', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockSQLiteService.initialize.mockImplementation(() => {});
-  });
-
   it('should reject purchase when missing spaId', async () => {
     const req = createMockRequest('POST', {}, { id: 'pilot-1' });
     const res = createMockResponse();

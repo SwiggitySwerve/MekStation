@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 import type { UnitState } from '@/unit-editor/unitState';
 
@@ -9,19 +6,11 @@ import { Era } from '@/types/temporal/Era';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { getCriticalSlotsForLocation } from '../criticalSlotGrid';
-import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { readMech as read } from './mechCatalog.test-helpers';
 
 export const loader = new UnitLoaderService();
-export const read = (file: string) =>
-  parseUnit(
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/units/battlemechs', `${file}.json`),
-        'utf8',
-      ),
-    ),
-  );
+export { read };
 export const markerCellsOf = (
   source: ReturnType<typeof read>,
   token: string,

@@ -1,7 +1,6 @@
 /**
  * One central lens. Wide twin banks change the outline on the visible half
  * of the barrel. Ported unchanged from the weapon study.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   M,

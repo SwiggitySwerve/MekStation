@@ -10,19 +10,10 @@
 
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 
-function jsonResponse(payload: unknown, status = 200): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    json: async () => payload,
-  } as Response;
-}
-
-function fetchReturning(response: Response | (() => Promise<never>)) {
-  return jest.fn(async () =>
-    typeof response === 'function' ? response() : response,
-  ) as unknown as typeof fetch;
-}
+import {
+  fetchReturning,
+  jsonResponse,
+} from './materializeCampaignMissionEncounter.test-helpers';
 
 describe('readCampaignLaunchHead', () => {
   it('preserves validated journal unit statuses', async () => {

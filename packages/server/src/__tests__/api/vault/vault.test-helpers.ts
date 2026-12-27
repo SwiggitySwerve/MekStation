@@ -1,13 +1,4 @@
-/**
- * Vault API Routes Comprehensive Tests
- *
- * Tests all vault API endpoints:
- * - Identity management (create, unlock, update)
- * - Folder operations (CRUD, hierarchy)
- * - Share links (create, redeem, expire)
- * - Permissions (bulk operations)
- * - Signing (bundle creation)
- */
+/** Tests of the vault folder, share, share redemption and sign routes. */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -21,12 +12,7 @@ import shareRedeemHandler from '@/pages/api/vault/share/redeem';
 import signHandler from '@/pages/api/vault/sign';
 
 // Mock services
-jest.mock('@/services/vault/IdentityService', () => ({
-  ...jest.createMockFromModule<object>('@/services/vault/IdentityService'),
-  getPublicIdentity: jest.fn(
-    jest.requireActual('@/services/vault/IdentityService').getPublicIdentity,
-  ),
-}));
+jest.mock('@/services/vault/IdentityService');
 jest.mock('@/services/vault/IdentityRepository');
 jest.mock('@/services/vault/VaultService');
 jest.mock('@/services/vault/ShareLinkService');
@@ -39,6 +25,9 @@ import {
 } from '@/services/vault/IdentityService';
 import { getShareLinkService } from '@/services/vault/ShareLinkService';
 import { getVaultService } from '@/services/vault/VaultService';
+import { type IShareableBundle } from '@/types/vault/VaultImportExportTypes';
+
+import { parseApiResponse as getResponseData } from '../apiTestHelpers';
 
 // =============================================================================
 // Response Types
@@ -46,14 +35,8 @@ import { getVaultService } from '@/services/vault/VaultService';
 
 interface SignBundleResponse {
   success: boolean;
-  bundle?: {
-    format: string;
-    content: string;
-    signature: string;
-    publicKey: string;
-  };
-  suggestedFilename?: string;
-  error?: string;
+  bundle: IShareableBundle;
+  suggestedFilename: string;
 }
 
 // Mock service types
@@ -64,23 +47,10 @@ interface MockVaultService {
   getSharedFolders: jest.Mock;
   createFolder: jest.Mock;
   getFolder: jest.Mock;
-  getFolderWithPermissions: jest.Mock;
-  renameFolder: jest.Mock;
-  setFolderDescription: jest.Mock;
-  moveFolder: jest.Mock;
-  deleteFolder: jest.Mock;
 }
 
 interface MockShareLinkService {
   create: jest.Mock;
-  redeem: jest.Mock;
-  redeemByUrl: jest.Mock;
-}
-
-// Helper to get typed response data
-function getResponseData<T>(res: { _getData: () => string }): T {
-  const data = res._getData();
-  return JSON.parse(data) as T;
 }
 
 // =============================================================================
@@ -161,11 +131,6 @@ describe('Vault Folders API', () => {
       getSharedFolders: jest.fn(),
       createFolder: jest.fn(),
       getFolder: jest.fn(),
-      renameFolder: jest.fn(),
-      moveFolder: jest.fn(),
-      deleteFolder: jest.fn(),
-      setFolderDescription: jest.fn(),
-      getFolderWithPermissions: jest.fn(),
     };
 
     (getVaultService as jest.Mock).mockReturnValue(mockVaultService);
@@ -518,8 +483,6 @@ describe('Vault Share Links API', () => {
 
     mockShareService = {
       create: jest.fn(),
-      redeem: jest.fn(),
-      redeemByUrl: jest.fn(),
     };
 
     (getShareLinkService as jest.Mock).mockReturnValue(mockShareService);
@@ -876,77 +839,42 @@ describe('Vault Share Redeem API', () => {
       expect(data.errorCode).toBe('NOT_FOUND');
     });
 
-    it('should return 410 for expired link', async () => {
-      const result = {
-        success: false,
-        error: {
-          message: 'Share link has expired',
-          errorCode: 'EXPIRED' as const,
-        },
-      };
-      mockShareService.redeem.mockResolvedValue(result);
+    it.each([
+      {
+        errorCode: 'EXPIRED',
+        message: 'Share link has expired',
+        token: 'expired-token',
+      },
+      {
+        errorCode: 'MAX_USES',
+        message: 'Share link has reached maximum uses',
+        token: 'maxed-token',
+      },
+      {
+        errorCode: 'INACTIVE',
+        message: 'Share link is inactive',
+        token: 'inactive-token',
+      },
+    ])(
+      'should return 410 for $errorCode',
+      async ({ errorCode, message, token }) => {
+        mockShareService.redeem.mockResolvedValue({
+          success: false,
+          error: { message, errorCode },
+        });
 
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          token: 'expired-token',
-        },
-      });
+        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+          method: 'POST',
+          body: { token },
+        });
 
-      await shareRedeemHandler(req, res);
+        await shareRedeemHandler(req, res);
 
-      expect(res._getStatusCode()).toBe(410);
-      const data = getResponseData<Record<string, unknown>>(res);
-      expect(data.errorCode).toBe('EXPIRED');
-    });
-
-    it('should return 410 for max uses reached', async () => {
-      const result = {
-        success: false,
-        error: {
-          message: 'Share link has reached maximum uses',
-          errorCode: 'MAX_USES' as const,
-        },
-      };
-      mockShareService.redeem.mockResolvedValue(result);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          token: 'maxed-token',
-        },
-      });
-
-      await shareRedeemHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(410);
-      const data = getResponseData<Record<string, unknown>>(res);
-      expect(data.errorCode).toBe('MAX_USES');
-    });
-
-    it('should return 410 for inactive link', async () => {
-      const result = {
-        success: false,
-        error: {
-          message: 'Share link is inactive',
-          errorCode: 'INACTIVE' as const,
-        },
-      };
-      mockShareService.redeem.mockResolvedValue(result);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          token: 'inactive-token',
-        },
-      });
-
-      await shareRedeemHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(410);
-      const data = getResponseData<Record<string, unknown>>(res);
-      expect(data.errorCode).toBe('INACTIVE');
-    });
+        expect(res._getStatusCode()).toBe(410);
+        const data = getResponseData<Record<string, unknown>>(res);
+        expect(data.errorCode).toBe(errorCode);
+      },
+    );
 
     it('should reject missing token and url', async () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -1113,15 +1041,7 @@ describe('Vault Sign API', () => {
       expect(res.getHeader('X-Frame-Options')).toBe('DENY');
       expect(res.getHeader('Referrer-Policy')).toBe('no-referrer');
       expect(res.getHeader('Cross-Origin-Resource-Policy')).toBe('same-origin');
-      const data = getResponseData<
-        SignBundleResponse & {
-          bundle: {
-            metadata: Record<string, unknown>;
-            payload: unknown;
-            signature: string;
-          };
-        }
-      >(res);
+      const data = getResponseData<SignBundleResponse>(res);
       expect(data.success).toBe(true);
       expect(data.bundle).toBeDefined();
       expect(data.bundle.metadata).toBeDefined();
@@ -1145,13 +1065,7 @@ describe('Vault Sign API', () => {
 
       await signHandler(req, res);
 
-      const data = getResponseData<
-        SignBundleResponse & {
-          bundle: {
-            metadata: Record<string, unknown>;
-          };
-        }
-      >(res);
+      const data = getResponseData<SignBundleResponse>(res);
       expect(data.bundle.metadata.version).toBe('1.0.0');
       expect(data.bundle.metadata.contentType).toBe('pilot');
       expect(data.bundle.metadata.itemCount).toBe(1);

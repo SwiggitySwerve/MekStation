@@ -1,11 +1,10 @@
 /**
  * Single-owner right-handed frame math (+X right, +Y forward, +Z up) and
- * hierarchical section-joint composition from PELVIS down to any section.
+ * the section-joint record.
  * Moved verbatim from scripts/miniatures/mounts/contract.ts so floating-point
  * evaluation order stays identical.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
-import { SectionId, sectionParent } from './sectionHierarchy';
+import type { SectionId } from './sectionHierarchy';
 
 export type FrameVec3 = readonly [number, number, number];
 export type FrameMatrix = readonly [FrameVec3, FrameVec3, FrameVec3];
@@ -22,7 +21,7 @@ export interface IFrame {
 const EPS = 1e-9;
 export const dot = (a: FrameVec3, b: FrameVec3): number =>
   a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const cross = (a: FrameVec3, b: FrameVec3): FrameVec3 => [
+export const cross = (a: FrameVec3, b: FrameVec3): [number, number, number] => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
@@ -184,33 +183,4 @@ export interface ISectionJoint {
   readonly parent: SectionId;
   /** The child section's joint frame in its parent section's frame. */
   readonly rest: IFrame;
-}
-
-/** Composes joints from PELVIS (identity) down to `section`. A section with
- * no joint shares its parent's frame. */
-export function sectionToBody(
-  joints: readonly ISectionJoint[],
-  section: SectionId,
-): IFrame {
-  if (section === SectionId.PELVIS || joints.length === 0) {
-    return IDENTITY_FRAME;
-  }
-  const jointBySection = new Map<SectionId, ISectionJoint>();
-  for (const joint of joints) {
-    jointBySection.set(joint.section, joint);
-  }
-  const chain: SectionId[] = [];
-  let cursor: SectionId | null = section;
-  while (cursor !== null && cursor !== SectionId.PELVIS) {
-    chain.push(cursor);
-    cursor = sectionParent(cursor);
-  }
-  let frame = IDENTITY_FRAME;
-  for (let i = chain.length - 1; i >= 0; i--) {
-    const joint = jointBySection.get(chain[i]);
-    if (joint) {
-      frame = composeFrames(frame, joint.rest);
-    }
-  }
-  return frame;
 }

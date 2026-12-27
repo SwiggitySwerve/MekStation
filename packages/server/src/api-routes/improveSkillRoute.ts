@@ -11,29 +11,17 @@ import type { NextApiHandler } from 'next';
 import { z } from 'zod';
 
 import { skillTrainingPrice } from '@/lib/campaign/progression/skillTrainingCost';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService } from '@/services/pilots';
 import { buyOnce, purchaseIdSchema } from '@/services/pilots/pilotPurchase';
 
-import {
-  pilotHeldBySoloWorkspace,
-  SOLO_WORKSPACE_REFUSAL,
-} from './legacySoloWorkspaceGuard';
-import { initializeApiDatabase, rejectUnexpectedMethod } from './routeHelpers';
+import { openPilotPurchase, xpTermsSchema } from './spendPilotXp';
 
 const requestSchema = z.object({
   purchaseId: purchaseIdSchema,
-  campaign: z
-    .object({
-      xpCostMultiplier: z.number().nonnegative().finite().optional(),
+  campaign: xpTermsSchema
+    .extend({
       trainingCostsMoney: z.boolean().optional(),
       trainingCostMultiplier: z.number().nonnegative().finite().optional(),
-      traits: z
-        .object({
-          slowLearner: z.boolean().optional(),
-          fastLearner: z.boolean().optional(),
-        })
-        .optional(),
     })
     .optional(),
 });
@@ -43,21 +31,9 @@ export function improveSkillRoute(
 ): NextApiHandler {
   const name = skill === 'gunnery' ? 'Gunnery' : 'Piloting';
   return async (req, res) => {
-    const refuse = (status: number, error: string): void =>
-      res.status(status).json({ success: false, error });
-    const failure = (error?: string) => ({ success: false, error });
-    if (
-      rejectUnexpectedMethod(req, res, ['POST'], (method) =>
-        failure(`Method ${method} Not Allowed`),
-      ) ||
-      !initializeApiDatabase(res, failure)
-    )
-      return;
-
-    const { id } = req.query;
-    if (typeof id !== 'string') return refuse(400, 'Invalid pilot ID');
-    if (pilotHeldBySoloWorkspace(getSQLiteService().getDatabase(), id))
-      return refuse(403, SOLO_WORKSPACE_REFUSAL);
+    const opened = openPilotPurchase(req, res);
+    if (!opened) return;
+    const { id, refuse } = opened;
     // A request without a JSON body asks for the general price.
     const body = requestSchema.safeParse(req.body || {});
     if (!body.success) return refuse(400, 'Invalid campaign terms');
@@ -72,14 +48,8 @@ export function improveSkillRoute(
       if (!pilot) return refused(404, `Pilot ${id} not found`);
       if (skillTrainingPrice(skill, pilot.skills[skill], terms ?? {}) > 0)
         return refused(400, 'This training costs C-bills. Pay for it first.');
-      const { cost } =
-        skill === 'gunnery'
-          ? service.canImproveGunnery(pilot, terms)
-          : service.canImprovePiloting(pilot, terms);
-      const result =
-        skill === 'gunnery'
-          ? service.improveGunnery(id, terms)
-          : service.improvePiloting(id, terms);
+      const { cost } = service.canImprove(skill, pilot, terms);
+      const result = service.improve(skill, id, terms);
       return result.success
         ? { success: true, xpSpent: cost ?? 0 }
         : refused(400, result.error || `Failed to improve ${skill}`);

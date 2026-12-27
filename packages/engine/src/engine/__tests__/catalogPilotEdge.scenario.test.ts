@@ -22,6 +22,8 @@ import {
   catalogUnitFiles,
   type ICatalogBattle,
 } from './catalogBattle';
+import { of as payloads } from './catalogSupport.test-helpers';
+import { closeQuarters as adjacent, strike } from './meleeBattle';
 import { recordEvent } from './recordEvent';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -45,10 +47,6 @@ const LEFT_TORSO = [4, 4];
 /** A die of a damage, critical or consciousness roll takes a pair. */
 const die = (...values: number[]) => values.flatMap((value) => [value, 3]);
 
-const payloads = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map((event) => event.payload as T);
 const shots = (events: readonly IGameEvent[]) =>
   payloads<IAttackResolvedPayload>(events, GameEventType.AttackResolved);
 const wounds = (events: readonly IGameEvent[]) =>
@@ -228,31 +226,10 @@ describe('Edge against weapon fire', () => {
 
 /** To the physical phase, one hex apart. */
 function closeQuarters(targetPilot: ReturnType<typeof owning>) {
-  const battle = catalogBattle(ATLAS, 1, ATLAS, [], { targetPilot });
-  const { session } = battle;
-  while (session.getSession().currentState.phase !== GamePhase.PhysicalAttack) {
-    session.advancePhase();
-  }
+  const battle = adjacent(ATLAS, ATLAS, { targetPilot });
   // The other side may hold the first activation; it passes.
-  session.completePhysicalAttack('target');
+  battle.session.completePhysicalAttack('target');
   return battle;
-}
-
-function strike(
-  battle: ICatalogBattle,
-  attack: 'punch' | 'kick',
-  dice: readonly number[],
-) {
-  const from = battle.session.getSession().events.length;
-  battle.session.applyPhysicalAttack(
-    'attacker',
-    'target',
-    attack,
-    attack === 'kick' ? 'rightLeg' : 'rightArm',
-  );
-  battle.load(dice);
-  battle.session.advancePhase();
-  return battle.session.getSession().events.slice(from);
 }
 
 describe('Edge for a fighter pilot', () => {
@@ -336,7 +313,7 @@ describe('Edge in melee', () => {
   it('rolls a punch to the head again', () => {
     const battle = closeQuarters(owning('edge_when_headhit'));
     // Attack 12; punch die 6 is the head, then 3 the left torso.
-    const events = strike(battle, 'punch', die(6, 6, 6, 3));
+    const { events } = strike(battle, 'punch', [6, 6, 6, 3], 'rightArm');
     expect(damaged(events)[0]).toMatchObject({
       unitId: 'target',
       edgeTrigger: 'edge_when_headhit',
@@ -357,12 +334,7 @@ describe('Edge in melee', () => {
     // Kick 12 to the right leg; the piloting roll fails; the fall is on the
     // front, its first group to the head, rolled again to the center torso.
     const from = battle.session.getSession().events.length;
-    strike(battle, 'kick', [
-      ...die(6, 6, 1),
-      ...die(1, 1),
-      ...die(1),
-      ...die(6, 6, 4, 3),
-    ]);
+    strike(battle, 'kick', [6, 6, 1, 1, 1, 1, 6, 6, 4, 3], 'rightLeg');
     // The piloting roll the kick owes is made in the end phase.
     battle.session.advancePhase();
     battle.session.advancePhase();

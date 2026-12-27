@@ -8,35 +8,17 @@ import { act, fireEvent, renderHook } from '@testing-library/react';
 
 import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
-import { useGameplayLayoutControls } from '@/components/gameplay/GameplayLayout.controls';
-import { noopInteraction } from '@/components/gameplay/GameplayLayout.sections';
 import { useSelectedToken } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.derivedStateHooks';
 import { useOrderedTokens } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.stateHooks';
-import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
+
+import { fogMechTokenAt, renderFogControls } from './battleMapFog.test-helpers';
 
 const OWN_HEX: IHexCoordinate = { q: 0, r: 2 };
 const GHOST_HEX: IHexCoordinate = { q: 2, r: 0 };
 const LIVE_HEX: IHexCoordinate = { q: 4, r: -3 };
 
-function mechToken(
-  unitId: string,
-  overrides: Partial<IUnitToken> = {},
-): IUnitToken {
-  return {
-    unitId,
-    name: unitId,
-    side: GameSide.Opponent,
-    position: LIVE_HEX,
-    facing: Facing.Southwest,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: unitId.toUpperCase(),
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
-
+const mechToken = fogMechTokenAt(LIVE_HEX);
 const OWN = mechToken('own', { side: GameSide.Player, position: OWN_HEX });
 const GHOST = mechToken('ghost', {
   fogStatus: 'lastKnown',
@@ -45,19 +27,8 @@ const GHOST = mechToken('ghost', {
 const HIDDEN = mechToken('hidden', { fogStatus: 'hidden' });
 const UNRECORDED = mechToken('unrecorded', { fogStatus: 'lastKnown' });
 
-function renderControls(selectedUnitId: string | null) {
-  const centerOn = jest.fn();
-  const onUnitSelect = jest.fn();
-  const hook = renderHook(() =>
-    useGameplayLayoutControls({
-      tokens: [OWN, GHOST, HIDDEN, UNRECORDED],
-      selectedUnitId,
-      mapInteraction: { ...noopInteraction, centerOn },
-      onUnitSelect,
-    }),
-  );
-  return { centerOn, onUnitSelect, hook };
-}
+const renderControls = (selectedUnitId: string | null) =>
+  renderFogControls(() => [OWN, GHOST, HIDDEN, UNRECORDED], selectedUnitId);
 
 describe('camera controls on a withheld contact', () => {
   it.each(['hidden', 'unrecorded'])(

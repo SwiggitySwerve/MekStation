@@ -4,6 +4,7 @@ import type {
   IMovementRangeHex,
 } from '@/types/gameplay';
 
+import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { TerrainType } from '@/types/gameplay';
 
 import type {
@@ -28,7 +29,6 @@ import {
   TERRAIN_ELEVATION_RULE_REFERENCES,
 } from './tacticalMapProjection.ruleReferences';
 import { formatTacticalProjectionSourceReference } from './tacticalMapProjection.sourceReferenceFormatting';
-import { getFacingAbbreviation } from './unitPosition';
 
 export function collectProjectionSourceReferences({
   terrain,
@@ -200,7 +200,7 @@ export function formatTerrainFeatureSourceDetail(
   ).sort((a, b) => a - b);
   if (cliffExits.length > 0) {
     parts.push(
-      `cliff edges ${cliffExits.map(getFacingAbbreviation).join('/')}`,
+      `cliff edges ${cliffExits.map((exit) => HEX6_LABELS[exit]).join('/')}`,
     );
   }
   return parts.join(' ');

@@ -335,26 +335,15 @@ export function applyPilotDamage(
       coreRoll: state.coreRoll,
     },
   );
-  let newPilotConscious = state.pilotConscious;
-  let newDestroyed = state.destroyed;
-  let newDestructionCause = state.destructionCause;
-
-  if (consciousnessCheck.conscious === false) newPilotConscious = false;
-
-  if (dead) {
-    newPilotConscious = false;
-    newDestroyed = true;
-    newDestructionCause = 'pilot_death';
-  }
-
   const newState: IUnitDamageState = {
     ...withCrewHit(state, newPilotWounds, consciousnessCheck.knockedOutRoles),
     pilotWounds: newPilotWounds,
-    pilotConscious: newPilotConscious,
+    pilotConscious:
+      state.pilotConscious && consciousnessCheck.conscious !== false && !dead,
     edgePointsRemaining:
       consciousnessCheck.edgePointsRemaining ?? state.edgePointsRemaining,
-    destroyed: newDestroyed,
-    destructionCause: newDestructionCause,
+    destroyed: state.destroyed || dead,
+    destructionCause: dead ? 'pilot_death' : state.destructionCause,
   };
 
   return {

@@ -16,16 +16,14 @@ import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core';
 import { evaluateRunnerMountPreShotLegality } from '@/simulation/runner/phases/weaponAttackMountLegality';
 import { GameEventType, TerrainType } from '@/types/gameplay';
-import {
-  createDamageAppliedEvent,
-  createUnitFellEvent,
-} from '@/utils/gameplay/gameEvents';
+import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 import { PRONE_FIRE_ONE_ARM } from '@/utils/gameplay/proneFireId';
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
 import { recordEvent } from './recordEvent';
+import { hasFallen } from './unitCircumstances';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const GOLIATH = 'battlemechs/2-star-league/standard/Goliath GOL-1H';
@@ -42,17 +40,10 @@ function proneBattle(
 ) {
   const battle = catalogBattle(file, 3, ATLAS, rules);
   const unitId = 'attacker';
-  recordEvent(battle.session, ({ id, currentState }, sequence) =>
-    createUnitFellEvent({
-      gameId: id,
-      sequence,
-      turn: currentState.turn,
-      phase: currentState.phase,
-      unitId,
-      fallDamage: 0,
-      newFacing: currentState.units[unitId].facing,
-      pilotDamage: 0,
-    }),
+  hasFallen(
+    battle.session,
+    unitId,
+    battle.session.getSession().currentState.units[unitId].facing,
   );
   for (const location of lost)
     recordEvent(battle.session, ({ id, currentState }, sequence) =>
@@ -151,14 +142,13 @@ function simulated(
 /** The composer's reason for each weapon assigned in this order. */
 function composed(battle: ProneBattle, weaponIds: readonly string[]) {
   const intent: IAttackIntentState = {
-    attackerId: 'attacker',
     focusedTargetId: 'target',
     composedTwist: null,
     assignments: weaponIds.map((weaponId) => ({
       weaponId,
       targetId: 'target',
     })),
-  } as unknown as IAttackIntentState;
+  };
   const { blockedReasons, forecasts } = projectComposerAssignments(intent, {
     active: true,
     attackerId: 'attacker',

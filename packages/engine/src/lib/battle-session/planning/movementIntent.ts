@@ -25,7 +25,6 @@ import {
   composedJumpHexes,
   draftFacing,
   intentToMovementDeclaration,
-  moveWithOrder,
   isGearedDraft,
   plannedMovementDeclaration,
   selectLedgerTotalMpForMode,

@@ -1,7 +1,6 @@
 /**
  * A quad can carry a fixed gun under its visor and a matching pair on the
  * moving turret. Measure the lower bore independently at both detail levels.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

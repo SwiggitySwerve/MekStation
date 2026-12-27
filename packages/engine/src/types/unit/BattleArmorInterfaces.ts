@@ -87,33 +87,6 @@ export enum BAArmorType {
   FIRE_RESISTANT = 'Fire-Resistant',
 }
 
-/**
- * Per-armor-type metadata for BA construction.
- */
-export interface BAArmorTypeData {
-  /** Armor types only valid on certain weight classes (undefined = any) */
-  readonly forbiddenClasses?: readonly BAWeightClass[];
-}
-
-/**
- * Armor type catalog.
- * Mimetic is not available on Heavy or Assault per standard rules.
- */
-export const BA_ARMOR_TYPE_DATA: Readonly<
-  Record<BAArmorType, BAArmorTypeData>
-> = {
-  [BAArmorType.STANDARD]: {},
-  [BAArmorType.STEALTH_BASIC]: {},
-  [BAArmorType.STEALTH_IMPROVED]: {},
-  [BAArmorType.STEALTH_PROTOTYPE]: {},
-  [BAArmorType.MIMETIC]: {
-    forbiddenClasses: [BAWeightClass.HEAVY, BAWeightClass.ASSAULT],
-  },
-  [BAArmorType.REACTIVE]: {},
-  [BAArmorType.REFLECTIVE]: {},
-  [BAArmorType.FIRE_RESISTANT]: {},
-};
-
 // Manipulators
 
 /**

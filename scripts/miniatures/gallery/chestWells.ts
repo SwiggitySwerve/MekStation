@@ -1,7 +1,6 @@
 /**
  * A small launcher can share floor vertices with the armor behind it.
  * Follow opposite edges from each mouth instead of flooding those vertices.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Ray, Vector3 } from 'three';
 

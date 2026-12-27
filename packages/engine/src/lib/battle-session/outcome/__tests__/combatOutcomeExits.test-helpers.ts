@@ -1,7 +1,6 @@
 import { type ICombatOutcome } from '@/types/combat/CombatOutcome';
 import {
   GameSide,
-  type IGameConfig,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
@@ -14,37 +13,21 @@ import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { appendEvent, endGame } from '@/utils/gameplay/gameSessionCore';
 
 import { deriveCombatOutcome } from '../combatOutcome';
+import {
+  config,
+  units as baseUnits,
+} from './combatOutcome.fixtures.test-helpers';
 
-export const config: IGameConfig = {
-  mapRadius: 10,
-  turnLimit: 10,
-  victoryConditions: ['destruction'],
-  optionalRules: [],
-};
+export { config };
 
 export const PLAYER = 'player-1';
 export const ENEMY = 'enemy-1';
 export const STAYER = 'enemy-2';
 
+const [attacker, target] = baseUnits;
 export const units: IGameUnit[] = [
-  {
-    id: PLAYER,
-    name: 'Hunchback',
-    side: GameSide.Player,
-    unitRef: 'hbk-4g',
-    pilotRef: 'p1',
-    gunnery: 4,
-    piloting: 5,
-  },
-  {
-    id: ENEMY,
-    name: 'Marauder',
-    side: GameSide.Opponent,
-    unitRef: 'mad-3r',
-    pilotRef: 'p2',
-    gunnery: 4,
-    piloting: 5,
-  },
+  { ...attacker, id: PLAYER },
+  { ...target, id: ENEMY },
   {
     id: STAYER,
     name: 'Wasp',

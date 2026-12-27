@@ -90,14 +90,12 @@ function battle(
   );
 }
 
-/** `p` attacks `o`; the first two dice are the attack roll, sixes at the end. */
+/** `p` attacks `o`; every roll of the attack is two sixes. */
 function attack(
   session: IGameSession,
   attackType: 'push' | 'kick',
-  script: readonly number[],
   grid = board(),
 ) {
-  let drawn = 0;
   const context = {
     attackerTonnage: 50,
     pilotingSkill: 5,
@@ -118,7 +116,7 @@ function attack(
     contextByAttacker: new Map(
       Object.keys(session.currentState.units).map((id) => [id, context]),
     ),
-    diceRoller: () => createDiceRoll(script[drawn++] ?? 6, 6),
+    diceRoller: () => createDiceRoll(6, 6),
     grid,
     turn: session.currentState.turn,
   });
@@ -134,17 +132,20 @@ function attack(
   };
 }
 
+/** `p` pushes `o` north from the next hex, with `others` placed after them. */
+const push = (
+  others: readonly (readonly [IGameUnit, IHexCoordinate])[],
+  grid?: IHexGrid,
+) =>
+  attack(
+    battle([[mek('p'), north(0)], [mek('o'), north(1)], ...others]),
+    'push',
+    grid,
+  );
+
 describe('a push into a hex with other units', () => {
   it("leaves a tank there, as a 'Mech may join it", () => {
-    const { at, resolved } = attack(
-      battle([
-        [mek('p'), north(0)],
-        [mek('o'), north(1)],
-        [tank('o2'), north(2)],
-      ]),
-      'push',
-      [],
-    );
+    const { at, resolved } = push([[tank('o2'), north(2)]]);
     expect(resolved.hit).toBe(true);
     expect([at('o'), at('o2'), at('p')]).toEqual([
       north(2),
@@ -154,16 +155,10 @@ describe('a push into a hex with other units', () => {
   });
 
   it("pushes on only the 'Mech in a mixed stack", () => {
-    const { at } = attack(
-      battle([
-        [mek('p'), north(0)],
-        [mek('o'), north(1)],
-        [tank('p2'), north(2)],
-        [mek('p3'), north(2)],
-      ]),
-      'push',
-      [],
-    );
+    const { at } = push([
+      [tank('p2'), north(2)],
+      [mek('p3'), north(2)],
+    ]);
     expect([at('o'), at('p2'), at('p3')]).toEqual([
       north(2),
       north(2),
@@ -172,16 +167,10 @@ describe('a push into a hex with other units', () => {
   });
 
   it('pushes on one unit of a full stack', () => {
-    const { at } = attack(
-      battle([
-        [mek('p'), north(0)],
-        [mek('o'), north(1)],
-        [tank('o2'), north(2)],
-        [tank('o3'), north(2)],
-      ]),
-      'push',
-      [],
-    );
+    const { at } = push([
+      [tank('o2'), north(2)],
+      [tank('o3'), north(2)],
+    ]);
     expect([at('o'), at('o2'), at('o3')]).toEqual([
       north(2),
       north(2),
@@ -190,15 +179,7 @@ describe('a push into a hex with other units', () => {
   });
 
   it('follows into a hex where a tank stays behind', () => {
-    const { at } = attack(
-      battle([
-        [mek('p'), north(0)],
-        [mek('o'), north(1)],
-        [tank('o2'), north(1)],
-      ]),
-      'push',
-      [],
-    );
+    const { at } = push([[tank('o2'), north(1)]]);
     expect([at('o'), at('o2'), at('p')]).toEqual([
       north(2),
       north(1),
@@ -208,15 +189,8 @@ describe('a push into a hex with other units', () => {
 });
 
 describe('a fall into a hex with other units', () => {
-  const ledge = () =>
-    battle([
-      [mek('p'), north(0)],
-      [mek('o'), north(1)],
-      [tank('o2'), north(2)],
-    ]);
-
   it('hits a tank that then stays in the hex', () => {
-    const { at, resolved } = attack(ledge(), 'push', [], board(2, 1));
+    const { at, resolved } = push([[tank('o2'), north(2)]], board(2, 1));
     expect(resolved.fallsOnUnits).toMatchObject([
       { unitId: 'o', targetId: 'o2', hit: true, damage: 10 },
     ]);
@@ -299,7 +273,7 @@ describe('melee inside one hex', () => {
       hit: true,
       hitArc: FiringArc.Right,
     });
-    expect(attack(session, 'kick', []).resolved.hit).toBe(true);
+    expect(attack(session, 'kick').resolved.hit).toBe(true);
   });
 
   it('opens no early melee for a charge at a unit in the same hex', () => {
@@ -329,7 +303,6 @@ describe('melee inside one hex', () => {
         [mek('o'), north(1)],
       ]),
       'push',
-      [],
     );
     expect(resolved).toMatchObject({
       hit: false,

@@ -340,5 +340,4 @@ export class UnitLoaderService {
   }
 }
 
-// Singleton instance
 export const unitLoaderService = new UnitLoaderService();

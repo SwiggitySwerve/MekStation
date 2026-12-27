@@ -6,8 +6,7 @@ import { createNewUnitStore } from '../useUnitStore';
 
 beforeEach(() => localStorage.clear());
 
-// 48fcb2f64 MiscType.java:498-503,2248-2306. These four weight/critical
-// vectors are also in the retained direct-Java WingSizingProbe results.
+// 48fcb2f64 MiscType.java:498-503,2248-2306.
 it.each([
   [50, TechBase.CLAN, TechBase.INNER_SPHERE, 2.5, 6],
   [100, TechBase.CLAN, TechBase.INNER_SPHERE, 5, 6],

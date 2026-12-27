@@ -1,18 +1,3 @@
-/**
- * Phase 3 of `add-combat-fidelity-suite` — per-event-type unit tests
- * for `runAttackPhase`'s critical-hit event chain plus direct
- * `resolveDamage` dispatch tests.
- *
- * Determinism strategy:
- *   - Layer 1 (resolveDamage): a custom `D6Roller` closure returns a
- *     scripted sequence so the 2d6 trigger + slot-selection roll are
- *     fully predictable.
- *   - Layer 2 (runAttackPhase): a fixed `SeededRandom` seed picks the
- *     to-hit + hit-location rolls; the test asserts on the structural
- *     event chain (causal ordering, count parity) rather than which
- *     specific slot is destroyed.
- */
-
 import {
   FiringArc,
   GameEventType,
@@ -23,19 +8,6 @@ import { buildCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
 import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
-// =============================================================================
-// Scripted-roller helpers
-// =============================================================================
-/**
- * Build a `D6Roller` that returns a scripted sequence of d6 values.
- * After the scripted values are exhausted, the roller falls back to
- * the supplied `tail` value (default: 1) so cluster cascades that
- * out-roll the script don't crash.
- *
- * Example: `scriptedRoller([4, 4, 1])` returns 4, 4, 1, 1, 1, ...
- *   - first two calls: roll1=4, roll2=4 → 2d6 sum = 8 (crit triggers)
- *   - third call: slot-selection d6 = 1 → idx (1-1) % 7 = 0 (engine slot)
- */
 import {
   buildPrimedRunnerScenario,
   createCritProbeWeapon,

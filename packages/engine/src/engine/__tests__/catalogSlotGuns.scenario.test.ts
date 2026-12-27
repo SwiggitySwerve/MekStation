@@ -5,32 +5,11 @@
  */
 import { GameEventType } from '@/types/gameplay';
 
-import {
-  catalogBattle,
-  readCatalogUnit,
-  type CatalogUnitFile,
-} from './catalogBattle';
+import { catalogBattle } from './catalogBattle';
+import { bare } from './catalogSupport.test-helpers';
 
 const MECHS = 'battlemechs';
 const ATLAS = `${MECHS}/2-star-league/standard/Atlas AS7-D`;
-
-/** The unit with no armour on one location. */
-function bare(file: string, location: string): CatalogUnitFile {
-  const unit = readCatalogUnit(file);
-  const armor = unit.armor as unknown as {
-    allocation: Record<string, unknown>;
-  };
-  return {
-    ...unit,
-    armor: {
-      ...armor,
-      allocation: {
-        ...armor.allocation,
-        [location]: location.endsWith('TORSO') ? { front: 0, rear: 0 } : 0,
-      },
-    },
-  } as unknown as CatalogUnitFile;
-}
 
 /**
  * An Atlas medium laser hits the bare location (`hitRoll` is each location

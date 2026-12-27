@@ -22,6 +22,7 @@ import type { IExtractedAdvancedAerospaceInputs } from './advancedTechnologySour
 import {
   convertSimpleOrdinalToCompoundLevel,
   formatCompoundTechLevelName,
+  selectMinRulesLevel,
   TA_PLACEHOLDER_ENGINE,
   TA_STANDARD_AERO_COCKPIT,
   type ISystemTechComponentFact,
@@ -71,11 +72,7 @@ export function scanAdvancedAerospaceStage2Violations(
   // 1. Mounted equipment & ammunition (`TestEntity.java:1256-1304`).
   for (const { location, fact } of resolvedMounts) {
     if (fact.ignoredForTechLevel) continue;
-    const eqRulesLevel = inp.isMixedTech
-      ? fact.minRulesLevelAny
-      : inp.isClan
-        ? fact.minRulesLevelClan
-        : fact.minRulesLevelIS;
+    const eqRulesLevel = selectMinRulesLevel(fact, inp.isClan, inp.isMixedTech);
     const eqLevelName = formatCompoundTechLevelName(
       convertSimpleOrdinalToCompoundLevel(
         eqRulesLevel,
@@ -120,11 +117,7 @@ export function scanAdvancedAerospaceStage2Violations(
     label: 'Cockpit' | 'Engine',
     fact: ISystemTechComponentFact,
   ) => {
-    const level = inp.isMixedTech
-      ? fact.minRulesLevelAny
-      : inp.isClan
-        ? fact.minRulesLevelClan
-        : fact.minRulesLevelIS;
+    const level = selectMinRulesLevel(fact, inp.isClan, inp.isMixedTech);
     const reason = classifyViolationReason(
       level > entityMinRulesLevel,
       isOppositeTechBase(fact.techBase, inp.isClan, inp.isMixedTech),

@@ -9,8 +9,6 @@
  * disabled with the rules-backed reason and a NON-COLOR-ONLY blocked glyph
  * (same a11y encoding as the movement PosturePalette).
  *
- * Cells flow into as many columns as fit; on desktop the list is capped in
- * height and is the only part of the band that scrolls.
  *
  * Toggling calls `onToggleWeapon(weaponId)` — assignment routing (against
  * the focused target) lives in the store reducer, never here.

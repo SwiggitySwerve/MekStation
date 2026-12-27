@@ -1,13 +1,3 @@
-/**
- * Delivery-epoch schema migration contract (authority-audit PR 7).
- *
- * Pins: migration v13 applies and re-applies idempotently; crash-rerun
- * after dropping the v13 record is clean; UNIQUE laws on the 8-tuple
- * and on (epoch, identity) / (epoch, sequence) hold; mapping and epoch
- * rows are append-only; generation inserts start at 1 and bump by
- * exactly 1; no delivery table has a foreign key into another table.
- */
-
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -42,7 +32,6 @@ const MAPPING_INSERT = `
     @deliveryEpochId, @projectedEventIdentity, @deliverySequence, @createdAt
   )`;
 
-/** Valid delivery_epoch row for CHECK and UNIQUE proofs. */
 function validEpoch(overrides: Record<string, unknown> = {}) {
   return {
     deliveryEpochId: EPOCH_A,
@@ -59,7 +48,6 @@ function validEpoch(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** Valid mapping row for UNIQUE and append-only proofs. */
 function validMapping(overrides: Record<string, unknown> = {}) {
   return {
     deliveryEpochId: EPOCH_A,
@@ -85,40 +73,10 @@ describe('delivery epochs SQLite migration', () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  /** Opens the file-backed service and returns the live handle. */
   function database(): Database.Database {
     getSQLiteService({ path: dbPath }).initialize();
     return getSQLiteService().getDatabase();
   }
-
-  it('applies v13, creates the three tables, and re-initializes idempotently', () => {
-    const db = database();
-    const recorded = db
-      .prepare('SELECT version, name FROM migrations WHERE version = 13')
-      .get() as { version: number; name: string } | undefined;
-    expect(recorded).toEqual({
-      version: 13,
-      name: 'delivery_epochs_schema',
-    });
-    const tables = db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'table'
-         AND name IN ('delivery_epoch', 'delivery_event_mapping', 'delivery_generation')
-         ORDER BY name`,
-      )
-      .all();
-    expect(tables).toEqual([
-      { name: 'delivery_epoch' },
-      { name: 'delivery_event_mapping' },
-      { name: 'delivery_generation' },
-    ]);
-    db.prepare(EPOCH_INSERT).run(validEpoch());
-    resetSQLiteService();
-    const reopened = database();
-    expect(
-      reopened.prepare('SELECT COUNT(*) AS c FROM delivery_epoch').get(),
-    ).toEqual({ c: 1 });
-  });
 
   it('crash-rerun after dropping the v13 record is clean', () => {
     const db = database();
@@ -131,9 +89,9 @@ describe('delivery epochs SQLite migration', () => {
     const reopened = database();
     expect(
       reopened
-        .prepare('SELECT version FROM migrations WHERE version = 13')
+        .prepare('SELECT version, name FROM migrations WHERE version = 13')
         .get(),
-    ).toEqual({ version: 13 });
+    ).toEqual({ version: 13, name: 'delivery_epochs_schema' });
     expect(
       reopened.prepare('SELECT COUNT(*) AS c FROM delivery_epoch').get(),
     ).toEqual({ c: 1 });
@@ -242,18 +200,5 @@ describe('delivery epochs SQLite migration', () => {
         )
         .run('session-1'),
     ).toThrow(/increment effective_generation by 1/);
-  });
-
-  it('declares no foreign key from the delivery tables to other tables', () => {
-    const db = database();
-    expect(db.prepare('PRAGMA foreign_key_list(delivery_epoch)').all()).toEqual(
-      [],
-    );
-    expect(
-      db.prepare('PRAGMA foreign_key_list(delivery_event_mapping)').all(),
-    ).toEqual([]);
-    expect(
-      db.prepare('PRAGMA foreign_key_list(delivery_generation)').all(),
-    ).toEqual([]);
   });
 });

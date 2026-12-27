@@ -4,6 +4,17 @@ import {
   type SweptScreenEntry,
 } from './screenInventory.types';
 
+/** The rules index anchors that must not overlap, on the list and a section. */
+export const RULES_ANCHOR_TARGETS = [
+  affordance({
+    label: 'internal structure anchor',
+    role: 'button',
+    name: /Internal Structure/i,
+  }),
+  affordance({ label: 'engine anchor', role: 'button', name: /^Engine$/i }),
+  affordance({ label: 'armor anchor', role: 'button', name: /^Armor$/i }),
+];
+
 /** Standalone catalog, utility, and account routes. */
 export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
   {
@@ -131,15 +142,7 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
         name: /Internal Structure/i,
       }),
     ],
-    overlapTargets: [
-      affordance({
-        label: 'internal structure anchor',
-        role: 'button',
-        name: /Internal Structure/i,
-      }),
-      affordance({ label: 'engine anchor', role: 'button', name: /^Engine$/i }),
-      affordance({ label: 'armor anchor', role: 'button', name: /^Armor$/i }),
-    ],
+    overlapTargets: RULES_ANCHOR_TARGETS,
     quarantine: [],
   },
   {

@@ -8,13 +8,13 @@ import type { IAIUnitState } from '@/simulation/ai/types';
 import type {
   IGameConfig,
   IGameSession,
-  IGameUnit,
   IHexCoordinate,
   IHexGrid,
   IMovementCapability,
   IMovementDeclaredPayload,
 } from '@/types/gameplay';
 
+import { makeGameUnits as makeUnits } from '@/__tests__/helpers/roster';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -32,7 +32,7 @@ import {
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSession';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { createHexGrid, setTerrain } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { runMovementPhase } from '../GameEngine.phases';
@@ -109,48 +109,11 @@ function makeConfig(): IGameConfig {
   };
 }
 
-function makeUnits(): readonly IGameUnit[] {
-  return [
-    {
-      id: 'unit-player',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-player',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'unit-opponent',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-opponent',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
-}
-
 function createMovementPhaseSession(): IGameSession {
   let session = createGameSession(makeConfig(), makeUnits());
   session = startGame(session, GameSide.Player);
   session = rollInitiative(session, GameSide.Player, () => 6);
   return advancePhase(session);
-}
-
-function setHex(
-  grid: IHexGrid,
-  coord: IHexCoordinate,
-  terrain: TerrainType,
-): IHexGrid {
-  const key = coordToKey(coord);
-  const existing = grid.hexes.get(key);
-  if (!existing) throw new Error(`Hex at ${key} does not exist in grid`);
-
-  const hexes = new Map(grid.hexes);
-  hexes.set(key, { ...existing, terrain });
-  return { ...grid, hexes };
 }
 
 function setElevation(
@@ -238,7 +201,7 @@ describe('GameEngine movement phase validation', () => {
     const session = createMovementPhaseSession();
     const from = session.currentState.units['unit-player'].position;
     const target = { q: from.q, r: from.r - 1 };
-    const grid = setHex(
+    const grid = setTerrain(
       createHexGrid({ radius: 5 }),
       target,
       TerrainType.LightWoods,

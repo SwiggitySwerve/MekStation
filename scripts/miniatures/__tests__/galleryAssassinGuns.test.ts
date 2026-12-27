@@ -2,7 +2,6 @@
  * The gallery uses the ASN-22 print for the ASN-21 family.
  * @spec docs/miniature-weapon-mounts.md
  */
-import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
@@ -26,6 +25,12 @@ import { measureLevel } from '../gallery/measure';
 import { createGalleryVerifier } from '../gallery/verify';
 import { segmentBodySurfaces } from '../meshMemory';
 import { weaponSizeFailures } from '../weaponSizeCheck';
+import {
+  laser,
+  laserBattery,
+  row,
+  sections as capacity,
+} from './galleryGuns.test-support';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
@@ -55,30 +60,7 @@ async function measure() {
 let cached: ReturnType<typeof measure> | undefined;
 const measured = () => (cached ??= measure());
 
-const capacity = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
-const laser = 'Medium Laser';
-
-function row(location: L, names: string[]): IMiniatureMount[] {
-  return names.map((name, index) => ({
-    instanceId: `${location}-${index}`,
-    equipmentId: name,
-    name,
-    location,
-    isRearMounted: false,
-  }));
-}
-const battery = capacity.flatMap(([location, n]) =>
-  row(location, Array(n).fill(laser)),
-);
+const battery = laserBattery();
 
 itWithModels(
   'fits all ten Assassin variants and the full battery at medium size',

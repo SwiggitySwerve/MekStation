@@ -26,19 +26,24 @@ import {
   expect,
   test,
   type APIRequestContext,
-  type Browser,
   type Page,
 } from '@playwright/test';
 
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
+import {
+  campaignIdFromUrl,
+  expectGuestDashboardSynced,
+} from './helpers/coopCampaign';
+import {
+  deleteIdentities,
+  e2eRunId,
+  openContextPage,
+  RUN_ID_HEADER,
+  seedIdentity,
+} from './helpers/gmTwoPlayerMatchFlow';
+
 const HOST_PASSWORD = 'HostPassword123!';
 const GUEST_PASSWORD = 'GuestPassword123!';
 const GUEST_SPEND_AMOUNT = 50_000;
-
-interface ISeededIdentity {
-  readonly id: string;
-  readonly displayName: string;
-}
 
 interface ITokenResponse {
   readonly token: string;
@@ -59,52 +64,6 @@ interface ICampaignRecordResponse {
     readonly currentDate: string;
     readonly factionId: string;
   };
-}
-
-function e2eRunId(): string {
-  const runId = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!runId) {
-    throw new Error('PLAYWRIGHT_E2E_RUN_ID missing from Playwright config');
-  }
-  return runId;
-}
-
-async function seedIdentity(
-  request: APIRequestContext,
-  displayName: string,
-  password: string,
-): Promise<ISeededIdentity> {
-  const response = await request.post('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: e2eRunId() },
-    data: { displayName, password },
-  });
-  expect(response.status(), await response.text()).toBe(201);
-  return (await response.json()) as ISeededIdentity;
-}
-
-async function deleteIdentities(
-  request: APIRequestContext,
-  ids: readonly string[],
-): Promise<void> {
-  if (ids.length === 0) return;
-  const response = await request.delete('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: e2eRunId() },
-    data: { ids },
-  });
-  expect(response.status(), await response.text()).toBe(200);
-}
-
-async function openContextPage(browser: Browser): Promise<Page> {
-  const context = await browser.newContext();
-  return context.newPage();
-}
-
-function campaignIdFromUrl(page: Page): string {
-  const match = /\/gameplay\/campaigns\/([^/?#]+)/.exec(page.url());
-  if (!match?.[1]) {
-    throw new Error(`Campaign id missing from URL ${page.url()}`);
-  }
-  return decodeURIComponent(match[1]);
 }
 
 async function readGuestMirrorBalance(page: Page): Promise<number> {
@@ -280,23 +239,8 @@ async function readServerCampaignDate(
   return record.body.currentDate.slice(0, 10);
 }
 
-async function expectGuestDashboardSynced(page: Page): Promise<void> {
-  await expect(page.getByTestId('coop-session-badge')).toContainText(
-    'Co-op session: Guest',
-    { timeout: 20_000 },
-  );
-  await expect(page.getByTestId('guest-mirror-sync-summary')).toBeVisible({
-    timeout: 20_000,
-  });
-  await expect(page.getByTestId('campaign-sync-state')).toHaveAttribute(
-    'data-sync-state',
-    'live',
-    { timeout: 20_000 },
-  );
-  await expect(page.getByTestId('host-gm-review-surface')).toHaveCount(0);
-  await expect(page.getByTestId('host-command-authority-private')).toHaveCount(
-    0,
-  );
+async function expectReadOnlyGuestDashboard(page: Page): Promise<void> {
+  await expectGuestDashboardSynced(page);
   await expect(
     page.getByText('Only the host can advance the day.'),
   ).toBeVisible();
@@ -492,7 +436,7 @@ test.describe('live co-op campaign two-browser journey', () => {
       ]);
       await guestTokenResponse;
 
-      await expectGuestDashboardSynced(guestPage);
+      await expectReadOnlyGuestDashboard(guestPage);
       const hostTitle = await hostPage
         .getByRole('heading', { level: 1 })
         .innerText();
@@ -584,7 +528,7 @@ test.describe('live co-op campaign two-browser journey', () => {
       await followGmAbsence(hostPage, guestPage);
 
       await guestPage.goto(`/gameplay/campaigns/${guestCampaignId}`);
-      await expectGuestDashboardSynced(guestPage);
+      await expectReadOnlyGuestDashboard(guestPage);
       await expect
         .poll(() => readGuestMirrorBalance(guestPage), { timeout: 20_000 })
         .toBe(initialGuestBalance - GUEST_SPEND_AMOUNT);
@@ -599,7 +543,7 @@ test.describe('live co-op campaign two-browser journey', () => {
         ),
         guestPage.reload(),
       ]);
-      await expectGuestDashboardSynced(guestPage);
+      await expectReadOnlyGuestDashboard(guestPage);
       const savedRules = guestPage.getByTestId('shared-battle-rules');
       await expect(savedRules).toContainText('You reviewed these rules.');
       await expect(savedRules).toContainText(

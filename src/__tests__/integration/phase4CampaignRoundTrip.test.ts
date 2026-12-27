@@ -10,11 +10,9 @@
  *     reflects matches processed, XP awarded, pilots
  *     wounded/KIA/MIA, salvage value secured, repair tickets created,
  *     contracts closed.
- *   - `pendingFulfilledContractIds` enqueued by post-battle and drained
- *     by contractProcessor on the same day, with final payment posted
- *     and contract removed from the active list.
- *   - downstream `pendingFulfilledContractIds` set is empty after the
- *     pipeline runs.
+ *   - the contract settled as the outcome is applied, with final payment
+ *     posted, its ID in `processedFulfilledContractIds` and nothing left in
+ *     `pendingFulfilledContractIds`.
  *
  * The dataflow under test (Slice 1 → Slice 7):
  *
@@ -24,7 +22,7 @@
  *       → postBattle (XP, wounds, unit state, contract flip)
  *       → salvage (allocation by contract terms)
  *       → repair (per-location tickets from damage diff)
- *       → contractProcessor (final payment, drains pending fulfilled set)
+ *       → contractProcessor (pays legacy pending results)
  *       → daily-audit-builder (single rollup row appended to
  *         campaign.dailyBattleAudit)
  *
@@ -37,107 +35,26 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import type { IDailyBattleAuditEntry } from '@/types/campaign/IDailyBattleAuditEntry';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
-import type {
-  ICombatOutcome,
-  IUnitCombatDelta,
-} from '@/types/combat/CombatOutcome';
-import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import {
-  _resetCombatOutcomeBus,
-  publishCombatOutcome,
-} from '@/engine/combatOutcomeBus';
-import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
-import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
-import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
+import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { salvageReport } from '@/lib/campaign/salvage/storedSalvage';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import {
-  resetCampaignStore,
-  useCampaignStore,
-} from '@/stores/campaign/useCampaignStore';
-import { usePilotStore } from '@/stores/usePilotStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
-import {
-  COMBAT_OUTCOME_VERSION,
-  CombatEndReason,
-  PilotFinalStatus,
-  UnitFinalStatus,
-} from '@/types/combat/CombatOutcome';
+import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-// ---------------------------------------------------------------------------
-// Test fixtures (kept local so this file is self-contained)
-// ---------------------------------------------------------------------------
+import { makeDelta, makeOutcome, resetWorld } from './roundTrip.test-helpers';
 
-/**
- * Build an `IUnitCombatDelta` with reasonable damage. Reused by both
- * the synthetic outcome construction and the unit max-state seeding.
- */
-function makeDelta(
-  unitId: string,
-  overrides: Partial<IUnitCombatDelta> = {},
-): IUnitCombatDelta {
-  return {
-    unitId,
-    side: GameSide.Player,
-    destroyed: false,
-    finalStatus: UnitFinalStatus.Damaged,
-    armorRemaining: { CT: 18, LT: 12, RT: 12 },
-    internalsRemaining: { CT: 10, LT: 8, RT: 8 },
-    destroyedLocations: [],
-    destroyedComponents: [],
-    heatEnd: 4,
-    ammoRemaining: { 'srm6-1': 12 },
-    pilotState: {
-      conscious: true,
-      wounds: 0,
-      killed: false,
-      finalStatus: PilotFinalStatus.Active,
-    },
-    ...overrides,
-  };
-}
-
-/**
- * Build the full `ICombatOutcome` shape the bus publishes. Caller
- * specifies winner via `report.winner` so contract status flipping can
- * be asserted in either direction.
- */
-function makeOutcome(opts: {
-  matchId: string;
-  contractId: string;
-  scenarioId?: string;
-  winner?: GameSide | 'draw';
-  unitDeltas: readonly IUnitCombatDelta[];
-}): ICombatOutcome {
-  const winner = opts.winner ?? GameSide.Player;
-  const report: IPostBattleReport = {
-    version: 1,
-    matchId: opts.matchId,
-    winner,
-    reason: 'destruction',
-    turnCount: 5,
-    units: [],
-    mvpUnitId: null,
-    log: [],
-  };
-  return withIdentityManifest({
-    version: COMBAT_OUTCOME_VERSION,
-    matchId: opts.matchId,
-    contractId: opts.contractId,
-    scenarioId: opts.scenarioId ?? null,
-    endReason: CombatEndReason.Destruction,
-    report,
-    unitDeltas: opts.unitDeltas,
-    capturedAt: '3025-06-15T12:00:00Z',
-  });
-}
+// ---------------------------------------------------------------------------
+// Test fixtures
+// ---------------------------------------------------------------------------
 
 /**
  * Seed a unit's pre-battle armor / structure max state on the campaign
@@ -152,21 +69,6 @@ function seedUnitMaxState(unitId: string): IUnitMaxState {
     maxStructurePerLocation: { CT: 15, LT: 12, RT: 12 },
     maxAmmoPerBin: {},
   };
-}
-
-/**
- * Reset every singleton this test mutates. Without these, prior runs'
- * subscriptions leak across tests and `pendingBattleOutcomes` carries
- * stale data into the next case.
- */
-function resetWorld(): void {
-  resetCampaignStore();
-  _resetCombatOutcomeBus();
-  _resetDayPipeline();
-  _resetBuiltinRegistration();
-  // No pilot API here: the vault in memory is the whole vault, loaded as it
-  // stands (pilotVaultReadiness).
-  usePilotStore.setState({ vaultLoaded: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -240,12 +142,7 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger', () =
         transactions: [],
         balance: new Money(1_000_000),
       },
-      // Type narrowing: campaign extensions live on the postBattle
-      // processor's extended type, not on the core ICampaign — we
-      // cast to the same shape the processor expects.
-      ...({
-        unitMaxStates: { 'unit-A': seedUnitMaxState('unit-A') },
-      } as unknown as Record<string, unknown>),
+      unitMaxStates: { 'unit-A': seedUnitMaxState('unit-A') },
     });
 
     const startingBalance = store.getState().getCampaign()?.finances
@@ -382,16 +279,15 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger', () =
     const updatedContract = updatedCampaign?.missions.get(contract.id);
     expect(updatedContract?.status).toBe(MissionStatus.SUCCESS);
 
-    // (iii) `pendingFulfilledContractIds` was enqueued by post-battle
-    //       and drained by contractProcessor on the SAME day, so the
-    //       set is empty after the pipeline runs.
+    // (iii) The contract settled when the outcome was applied, so no
+    //       legacy pending work remains.
     expect(extended?.pendingFulfilledContractIds ?? []).toHaveLength(0);
     expect(extended?.processedFulfilledContractIds ?? []).toContain(
       contract.id,
     );
 
-    // (iv) Final payment hit the campaign balance — contractProcessor
-    //      posted an Income transaction. Even with payment terms at
+    // (iv) Final payment hit the campaign balance as an Income
+    //      transaction. Even with payment terms at
     //      defaults the balance should differ from the starting
     //      1,000,000 (either up or down depending on outcome math),
     //      and the txn list should carry one record tagged with the
@@ -445,10 +341,7 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger', () =
     // Repair ticket count for this match must not double — the
     // processor short-circuits when the matchId is already in the
     // processed-battle ledger.
-    const finalExtended = finalCampaign as typeof finalCampaign & {
-      readonly repairQueue?: readonly { matchId: string }[];
-    };
-    const finalTickets = (finalExtended?.repairQueue ?? []).filter(
+    const finalTickets = (finalCampaign?.repairQueue ?? []).filter(
       (t) => t.matchId === outcome.matchId,
     );
     expect(finalTickets.length).toBe(ticketsAfterFirst);
@@ -476,12 +369,10 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger', () =
         transactions: [],
         balance: new Money(500_000),
       },
-      ...({
-        unitMaxStates: {
-          'unit-A': seedUnitMaxState('unit-A'),
-          'unit-B': seedUnitMaxState('unit-B'),
-        },
-      } as unknown as Record<string, unknown>),
+      unitMaxStates: {
+        'unit-A': seedUnitMaxState('unit-A'),
+        'unit-B': seedUnitMaxState('unit-B'),
+      },
     });
 
     // Match 1 — pilot A wounded.

@@ -9,11 +9,10 @@
  * - Always-visible loadout bar at bottom
  * - Full-screen expansion for detailed equipment management
  * - Category filtering (Energy, Ballistic, Missile, etc.)
- * - Only shows removable equipment (filters structural items)
  * - Touch-friendly 44px row heights
  */
 
-import React, { useMemo, useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect } from 'react';
 
 import { useDeviceType } from '@/hooks/useDeviceType';
 import { usePersistedState, STORAGE_KEYS } from '@/hooks/usePersistedState';
@@ -29,7 +28,6 @@ import {
   MobileLoadoutHeader,
   MobileLoadoutList,
   MobileLoadoutStats,
-  MobileEquipmentItem,
 } from '../mobile';
 import { BrowseEquipmentButton } from './BrowseEquipmentButton';
 
@@ -89,27 +87,6 @@ export function BottomSheetTray({
     if (openRequest > 0) setIsExpanded(true);
   }, [openRequest, setIsExpanded]);
 
-  // Convert LoadoutEquipmentItem to MobileEquipmentItem
-  const mobileEquipment: MobileEquipmentItem[] = useMemo(() => {
-    return equipment.map((item) => ({
-      instanceId: item.instanceId,
-      name: item.name,
-      techTwin: item.techTwin,
-      category: item.category,
-      weight: item.weight,
-      criticalSlots: item.criticalSlots,
-      heat: item.heat,
-      damage: item.damage,
-      ranges: item.ranges,
-      isAllocated: item.isAllocated,
-      location: item.location,
-      otherLocations: item.otherLocations,
-      isRemovable: item.isRemovable,
-      isOmniPodMounted: item.isOmniPodMounted,
-      targetingComputerCompatible: item.targetingComputerCompatible,
-    }));
-  }, [equipment]);
-
   // Toggle expanded/collapsed
   const handleToggle = () => {
     setIsExpanded(!isExpanded);
@@ -125,14 +102,7 @@ export function BottomSheetTray({
     (instanceId: string) => {
       // Use the dedicated function if provided (more accurate, checks per-item restrictions)
       if (getAvailableLocationsForEquipment) {
-        const locations = getAvailableLocationsForEquipment(instanceId);
-        return locations.map((loc) => ({
-          location: loc.location as string,
-          label: loc.label,
-          availableSlots: loc.availableSlots,
-          canFit: loc.canFit,
-          reason: loc.reason,
-        }));
+        return getAvailableLocationsForEquipment(instanceId);
       }
 
       // Fallback: Filter available locations based on equipment size
@@ -182,7 +152,7 @@ export function BottomSheetTray({
       {/* Expanded State: Full-Screen List */}
       {isExpanded && isMobile && (
         <MobileLoadoutList
-          equipment={mobileEquipment}
+          equipment={equipment}
           stats={stats}
           isOmni={isOmni}
           selectedEquipmentId={selectedEquipmentId}

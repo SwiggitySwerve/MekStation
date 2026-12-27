@@ -4,27 +4,23 @@ import { join } from 'node:path';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
-import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import {
   projectCustomCombatSnapshot,
   recordedCustomCombatSnapshotSchema,
 } from '@/types/contracts/CustomCombatSnapshot';
-import { Era } from '@/types/temporal/Era';
-import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import type { IAdaptedUnit } from '../../types';
 
-import { adaptUnitFromData } from '../CompendiumAdapter';
+import {
+  adaptUnitFromData,
+  fullUnitFromCustomSnapshot,
+} from '../CompendiumAdapter';
+import { load, save } from './savedDesign.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -42,20 +38,7 @@ function catalog(name: string) {
 
 /** The library document of the editor's copy of a catalog 'Mech. */
 function savedCopy(name: string): Record<string, unknown> {
-  const state = new UnitLoaderService().mapToUnitState(
-    parseUnit(catalog(name)),
-    true,
-  );
-  return JSON.parse(
-    JSON.stringify(
-      serializeCustomUnitState(state, {
-        id: 'custom-copy',
-        chassis: state.chassis,
-        variant: state.model,
-        era: Era.DARK_AGE,
-      }),
-    ),
-  );
+  return save(load(catalog(name), true));
 }
 
 /** Each battle weapon with its quirks. A save may list weapons in another order. */
@@ -78,9 +61,7 @@ it.each([
   const original = adaptUnitFromData(catalog(name));
   const snapshot = projectCustomCombatSnapshot(savedCopy(name));
   if (!snapshot) throw new Error('Expected a combat snapshot');
-  const saved = adaptUnitFromData(
-    snapshot as unknown as Parameters<typeof adaptUnitFromData>[0],
-  );
+  const saved = adaptUnitFromData(fullUnitFromCustomSnapshot(snapshot));
 
   expect(Object.keys(original.weaponQuirks ?? {}).length).toBeGreaterThan(0);
   expect(quirksByWeapon(saved)).toEqual(quirksByWeapon(original));
@@ -88,17 +69,14 @@ it.each([
 
 it('keeps a snapshot recorded without weapon quirks as it was', () => {
   const snapshot = projectCustomCombatSnapshot(savedCopy('Cestus CTS-6Y'));
-  const { weaponQuirks: _later, ...earlier } = snapshot as unknown as Record<
-    string,
-    unknown
-  >;
+  if (!snapshot || !('weaponQuirks' in snapshot))
+    throw new Error('Expected a snapshot with weapon quirks');
+  const { weaponQuirks: _later, ...earlier } = snapshot;
   const read = recordedCustomCombatSnapshotSchema.parse(earlier);
 
   expect(JSON.stringify(read)).toBe(JSON.stringify(earlier));
   expect(
-    adaptUnitFromData(
-      read as unknown as Parameters<typeof adaptUnitFromData>[0],
-    ).weaponQuirks,
+    adaptUnitFromData(fullUnitFromCustomSnapshot(read)).weaponQuirks,
   ).toBeUndefined();
 });
 

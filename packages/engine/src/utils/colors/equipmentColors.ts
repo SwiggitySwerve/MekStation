@@ -24,7 +24,6 @@ import {
   type CategoryColorDefinition,
 } from './equipmentColors.types';
 
-// Re-export the shared type + map so existing consumers keep working.
 export { EQUIPMENT_CATEGORY_COLORS } from './equipmentColors.types';
 
 export {

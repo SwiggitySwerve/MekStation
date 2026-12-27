@@ -16,14 +16,9 @@ import type { IContract } from '@/types/campaign/Mission';
  * draws from the same tables with the same roll as STALEMATE.
  */
 import { loadStarMap } from '@/lib/starmap/starMap';
-import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { Money } from '@/types/campaign/Money';
 import {
   AtBMoraleLevel,
   CombatRole,
-  type ICombatTeam,
 } from '@/types/campaign/scenario/scenarioTypes';
 
 import {
@@ -34,6 +29,11 @@ import {
   selectTrainingScenario,
 } from '../../scenario/scenarioTypeSelection';
 import { createScenarioGenerationProcessor } from '../scenarioGenerationProcessor';
+import {
+  createMockCampaign,
+  createMockContract,
+  createMockTeam,
+} from './scenarioGenerationFixtures.test-helpers';
 
 const MONDAY = new Date('2025-01-27');
 
@@ -41,61 +41,23 @@ function contract(
   id: string,
   moraleLevel: AtBMoraleLevel | undefined,
 ): IContract {
-  return {
+  // An unrecorded level leaves the field off the contract.
+  const { moraleLevel: _default, ...base } = createMockContract({
     id,
     name: `Contract ${id}`,
-    status: MissionStatus.ACTIVE,
-    type: 'contract',
-    systemId: 'test-system',
-    scenarioIds: [],
-    description: 'Test contract',
-    briefing: 'Test briefing',
-    startDate: '3025-01-01',
-    createdAt: '2025-01-01T00:00:00Z',
-    updatedAt: '2025-01-01T00:00:00Z',
-    employerId: 'davion',
-    targetId: 'liao',
-    paymentTerms: {
-      basePayment: new Money(100000),
-      successPayment: new Money(0),
-      partialPayment: new Money(0),
-      failurePayment: new Money(0),
-      salvagePercent: 50,
-      transportPayment: new Money(0),
-      supportPayment: new Money(0),
-    },
-    salvageRights: 'Integrated',
-    commandRights: 'Independent',
-    ...(moraleLevel !== undefined ? { moraleLevel } : {}),
-  };
+  });
+  return moraleLevel === undefined ? base : { ...base, moraleLevel };
 }
 
 function campaignWith(
   contracts: readonly IContract[],
   role: CombatRole = CombatRole.MANEUVER,
 ): ICampaign {
-  const team: ICombatTeam = { forceId: 'force-001', role, battleChance: 40 };
-  return {
-    id: 'campaign-test',
-    name: 'Test Campaign',
-    currentDate: MONDAY,
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'force-root',
+  return createMockCampaign({
     missions: new Map(contracts.map((c) => [c.id, c])),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    combatTeams: [team],
-    options: {
-      ...createDefaultCampaignOptions(),
-      useAtBScenarios: true,
-      difficultyMultiplier: 1.0,
-    },
-    campaignType: CampaignType.MERCENARY,
-    createdAt: '2025-01-01T00:00:00Z',
-    updatedAt: '2025-01-01T00:00:00Z',
-    unitCombatStates: {},
-  };
+    combatTeams: [createMockTeam({ role })],
+    options: { ...createMockCampaign().options, useAtBScenarios: true },
+  });
 }
 
 /** The first draw is the battle roll, the second is the scenario-type roll; later draws are 0.5. */

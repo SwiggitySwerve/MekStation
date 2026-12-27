@@ -1,6 +1,5 @@
 /** Original art directions for the miniature review gallery. These are
  * presentation data, never game mechanics or live unit identifiers.
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
  */
 import type { IPartTilt, Vec3 } from '../tabletop/mechKitParts';
 

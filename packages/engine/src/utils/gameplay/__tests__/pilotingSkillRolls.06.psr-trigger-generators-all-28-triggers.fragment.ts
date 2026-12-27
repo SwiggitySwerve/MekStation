@@ -10,7 +10,6 @@ import {
   createDFATargetPSR,
   createDamagePSR,
   createEnteringWaterPSR,
-  createExitingWaterPSR,
   createFlankingAndTurningPSR,
   createIcePSR,
   createKickMissPSR,
@@ -20,7 +19,6 @@ import {
   createRubblePSR,
   createRunningDamagedGyroPSR,
   createRunningDamagedHipPSR,
-  createRunningRoughTerrainPSR,
   createShutdownPSR,
   createSkiddingPSR,
   createStandingUpPSR,
@@ -30,126 +28,34 @@ import {
 
 describe('Piloting Skill Rolls', () => {
   describe('PSR Trigger Generators', () => {
-    const triggerTests: Array<{
-      fn: (id: string) => IPendingPSR;
-      expectedSource: PSRTrigger;
-      expectedMod: number;
-    }> = [
-      {
-        fn: createDamagePSR,
-        expectedSource: PSRTrigger.PhaseDamage20Plus,
-        expectedMod: 1,
-      },
-      {
-        fn: createKickedPSR,
-        expectedSource: PSRTrigger.Kicked,
-        expectedMod: 0,
-      },
-      {
-        fn: createChargedPSR,
-        expectedSource: PSRTrigger.Charged,
-        expectedMod: 2,
-      },
-      {
-        fn: createDFATargetPSR,
-        expectedSource: PSRTrigger.DFATarget,
-        expectedMod: 2,
-      },
-      {
-        fn: createPushedPSR,
-        expectedSource: PSRTrigger.Pushed,
-        expectedMod: 0,
-      },
-      {
-        fn: createKickMissPSR,
-        expectedSource: PSRTrigger.KickMiss,
-        expectedMod: 0,
-      },
-      {
-        fn: createChargeMissPSR,
-        expectedSource: PSRTrigger.ChargeMiss,
-        expectedMod: 0,
-      },
-      {
-        fn: createDFAMissPSR,
-        expectedSource: PSRTrigger.DFAMiss,
-        expectedMod: 4,
-      },
-      {
-        fn: createShutdownPSR,
-        expectedSource: PSRTrigger.Shutdown,
-        expectedMod: 0,
-      },
-      {
-        fn: createStandingUpPSR,
-        expectedSource: PSRTrigger.StandingUp,
-        expectedMod: 0,
-      },
-      {
-        fn: createRubblePSR,
-        expectedSource: PSRTrigger.EnteringRubble,
-        expectedMod: 0,
-      },
-      {
-        fn: createRunningRoughTerrainPSR,
-        expectedSource: PSRTrigger.RunningRoughTerrain,
-        expectedMod: 0,
-      },
-      {
-        fn: createIcePSR,
-        expectedSource: PSRTrigger.MovingOnIce,
-        expectedMod: 0,
-      },
-      {
-        fn: createEnteringWaterPSR,
-        expectedSource: PSRTrigger.EnteringWater,
-        expectedMod: 0,
-      },
-      {
-        fn: createExitingWaterPSR,
-        expectedSource: PSRTrigger.ExitingWater,
-        expectedMod: 0,
-      },
-      {
-        fn: createSwampBogDownPSR,
-        expectedSource: PSRTrigger.SwampBogDown,
-        expectedMod: 0,
-      },
-      {
-        fn: createSkiddingPSR,
-        expectedSource: PSRTrigger.Skidding,
-        expectedMod: 0,
-      },
-      {
-        fn: createRunningDamagedHipPSR,
-        expectedSource: PSRTrigger.RunningDamagedHip,
-        expectedMod: 0,
-      },
-      {
-        fn: createRunningDamagedGyroPSR,
-        expectedSource: PSRTrigger.RunningDamagedGyro,
-        expectedMod: 0,
-      },
-      {
-        fn: createFlankingAndTurningPSR,
-        expectedSource: PSRTrigger.FlankingAndTurning,
-        expectedMod: 0,
-      },
-      {
-        fn: createMASCFailurePSR,
-        expectedSource: PSRTrigger.MASCFailure,
-        expectedMod: 0,
-      },
-      {
-        fn: createSuperchargerFailurePSR,
-        expectedSource: PSRTrigger.SuperchargerFailure,
-        expectedMod: 0,
-      },
+    const triggerTests: Array<
+      [source: PSRTrigger, fn: (id: string) => IPendingPSR, mod: number]
+    > = [
+      [PSRTrigger.PhaseDamage20Plus, createDamagePSR, 1],
+      [PSRTrigger.Kicked, createKickedPSR, 0],
+      [PSRTrigger.Charged, createChargedPSR, 2],
+      [PSRTrigger.DFATarget, createDFATargetPSR, 2],
+      [PSRTrigger.Pushed, createPushedPSR, 0],
+      [PSRTrigger.KickMiss, createKickMissPSR, 0],
+      [PSRTrigger.ChargeMiss, createChargeMissPSR, 0],
+      [PSRTrigger.DFAMiss, createDFAMissPSR, 4],
+      [PSRTrigger.Shutdown, createShutdownPSR, 0],
+      [PSRTrigger.StandingUp, createStandingUpPSR, 0],
+      [PSRTrigger.EnteringRubble, createRubblePSR, 0],
+      [PSRTrigger.MovingOnIce, createIcePSR, 0],
+      [PSRTrigger.EnteringWater, createEnteringWaterPSR, 0],
+      [PSRTrigger.SwampBogDown, createSwampBogDownPSR, 0],
+      [PSRTrigger.Skidding, createSkiddingPSR, 0],
+      [PSRTrigger.RunningDamagedHip, createRunningDamagedHipPSR, 0],
+      [PSRTrigger.RunningDamagedGyro, createRunningDamagedGyroPSR, 0],
+      [PSRTrigger.FlankingAndTurning, createFlankingAndTurningPSR, 0],
+      [PSRTrigger.MASCFailure, createMASCFailurePSR, 0],
+      [PSRTrigger.SuperchargerFailure, createSuperchargerFailurePSR, 0],
     ];
 
     it.each(triggerTests)(
-      'trigger $expectedSource should create valid IPendingPSR',
-      ({ fn, expectedSource, expectedMod }) => {
+      'trigger %s should create valid IPendingPSR',
+      (expectedSource, fn, expectedMod) => {
         const psr = fn('test-unit');
         expect(psr.entityId).toBe('test-unit');
         expect(psr.triggerSource).toBe(expectedSource);
@@ -158,8 +64,8 @@ describe('Piloting Skill Rolls', () => {
       },
     );
 
-    it('should list all 22 trigger generators', () => {
-      expect(triggerTests).toHaveLength(22);
+    it('should list all 20 trigger generators', () => {
+      expect(triggerTests).toHaveLength(20);
     });
 
     it.each([

@@ -1,7 +1,6 @@
 /**
  * A raised knee can hide an outer tube while all five central rays clear.
  * Keep the measured heel and fit a plain box rack around that leg.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';

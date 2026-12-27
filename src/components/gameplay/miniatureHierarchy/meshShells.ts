@@ -1,6 +1,5 @@
 /**
  * The separate shells of a mesh, welded where corners have the same position.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 

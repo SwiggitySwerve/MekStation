@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -28,13 +27,12 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { IRemoval } from '../gallery/types';
 
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
-import { readGalleryJobs } from '../gallery/inputs';
 import { registerRaisedRacks } from '../gallery/raisedRacks';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { area2 } from '../mounts/trimPieces';
+import { readStockPrint } from './galleryPrint.test-support';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -45,14 +43,7 @@ function box(
   size: FrameVec3,
   material = M.Armor,
 ): IMiniatureSurface {
-  const g = new BoxGeometry(...size).translate(...at);
-  return {
-    group: G.Upper,
-    material,
-    positions: Float32Array.from(g.getAttribute('position').array),
-    normals: Float32Array.from(g.getAttribute('normal').array),
-    indices: Uint32Array.from(g.getIndex()!.array),
-  };
+  return geometrySurface(new BoxGeometry(...size).translate(...at), material);
 }
 const walls = [
   [S.LEFT_TORSO, -4.25],
@@ -209,15 +200,7 @@ describe('an offset roof cannon owned by the center torso', () => {
 itWithModels(
   'retains all the Blitzkrieg 3F roof and hip hardware on both artist meshes',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs(['blitzkrieg-btz-3f']);
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const pick = selectGalleryPrint(job, recipes, rosters, directory);
+    const { rosters, print: pick } = await readStockPrint('blitzkrieg-btz-3f');
     expect(pick.stockId).toBe('blitzkrieg-btz-3f');
     for (const { strip, paired } of [pick.board, pick.studio]) {
       const body = strip.surfaces;

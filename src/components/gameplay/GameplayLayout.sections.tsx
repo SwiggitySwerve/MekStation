@@ -16,14 +16,13 @@ import type {
 
 import { IconButton } from '@/components/ui/IconButton';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { passengerStatusLines } from '@/utils/gameplay/transport/passengers';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { IFoggedContact } from './fogVisibility';
-import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
+import type { MapActions } from './GameplayLayout.controls';
 
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import { ConcedeButton } from './ConcedeButton';
@@ -41,53 +40,13 @@ import {
 } from './recordSheetLiveFacts';
 import { WithdrawControl, WithdrawDisclosure } from './WithdrawControl';
 
-export const noopInteraction: MapInteractionState = {
-  svgRef: { current: null },
-  cameraLayerRef: { current: null },
-  viewportSizerRef: { current: null },
-  viewportSize: null,
-  transformedViewBox: '0 0 0 0',
-  renderedViewBox: '0 0 0 0',
-  overscan: 0,
-  viewBox: { x: 0, y: 0, width: 0, height: 0 },
-  zoom: 1,
-  pan: { x: 0, y: 0 },
-  setZoom: () => {},
-  setPan: () => {},
+/** Stands in for the map's actions until the map reports them. */
+export const noopInteraction: MapActions = {
   zoomBy: () => {},
-  projectionMode: 'topDown',
-  setProjectionMode: () => {},
-  isometricRotationStep: 0,
-  setIsometricRotationStep: () => {},
-  rotateIsometricLeft: () => {},
-  rotateIsometricRight: () => {},
-  layerState: DEFAULT_MAP_LAYER_STATE,
-  setLayerVisibility: () => {},
-  showMovementOverlay: false,
-  setShowMovementOverlay: () => {},
-  showElevationBadges: true,
-  setShowElevationBadges: () => {},
-  showCoverOverlay: false,
-  setShowCoverOverlay: () => {},
-  showFiringArcOverlay: true,
   setShowFiringArcOverlay: () => {},
-  showLOSOverlay: false,
   setShowLOSOverlay: () => {},
   panBy: () => {},
-  zoomTo: () => {},
   centerOn: () => {},
-  resetView: () => {},
-  handleWheel: () => {},
-  handlePointerDown: () => {},
-  handleMouseDown: () => {},
-  handleMouseMove: () => {},
-  handleMouseUp: () => {},
-  handleMouseLeave: () => {},
-  handlePointerEnd: () => {},
-  handleKeyDown: () => {},
-  handleTouchStart: () => {},
-  handleTouchMove: () => {},
-  handleTouchEnd: () => {},
 };
 
 export function useResponsiveRecordSheet(): {

@@ -1,6 +1,5 @@
 /**
  * Compare a separately fitted artist print against its own stock geometry.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';

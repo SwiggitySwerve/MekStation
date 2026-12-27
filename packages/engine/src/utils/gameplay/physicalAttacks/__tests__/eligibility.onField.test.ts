@@ -1,10 +1,7 @@
 /**
- * Wave 4 C1 PR2, site 3: the opening guard of `getEligiblePhysicalAttacks`.
- *
- * Frozen pre-delegation formula:
- * `attacker.destroyed || target.destroyed || target.hasRetreated || target.hasEjected`
- * returns no options. The attacker is only ever checked for `destroyed`, so
- * the attacker's `destroyed` is crossed with the whole target flag domain.
+ * `getEligiblePhysicalAttacks` returns no options for a destroyed attacker, or
+ * a target that is destroyed, has retreated or has ejected. The attacker is
+ * only checked for `destroyed`, so that flag is crossed with every target flag.
  */
 
 import { GameSide } from '@/types/gameplay';

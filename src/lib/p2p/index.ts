@@ -1,8 +1,5 @@
 /**
- * P2P Vault Sync Module
- *
- * Provides peer-to-peer synchronization for vault items using
- * WebRTC (via y-webrtc) and CRDTs (via Yjs).
+ * P2P exports: room codes, sync provider, game session, lobby and match log.
  */
 
 // Room Codes

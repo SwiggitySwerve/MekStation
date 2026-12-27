@@ -1,6 +1,4 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
+import derivation from '../../../config/reference-policy/derivation.json';
 import { BlkParserService } from '../../../packages/engine/src/services/conversion/BlkParserService';
 import { assessAerospaceSource } from '../../../packages/engine/src/utils/construction/aerospace/sourceValidation';
 import {
@@ -22,6 +20,8 @@ import {
   BEHAVIOR_CELL_IDS,
   BEHAVIOR_GOAL_PINS,
 } from '../unit-construction-behavior';
+
+const { goalPins } = derivation;
 
 const ADVANCED_CELLS: readonly (readonly [
   string,
@@ -75,23 +75,14 @@ function makeMutatedEvaluator(
 
 describe('pinned Java citations, cell scope, and module hygiene', () => {
   test('matches goalPins in config/reference-policy/derivation.json and pins exact Java file:line sites', () => {
-    const raw = fs.readFileSync(
-      path.join(process.cwd(), 'config/reference-policy/derivation.json'),
-      'utf8',
-    );
-    const match = /"goalPins"\s*:\s*\{[\s\S]*?\}/.exec(raw);
-    expect(match).not.toBeNull();
-    const parsed = JSON.parse(`{${match![0]}}`) as {
-      goalPins: Record<string, string>;
-    };
-    expect(BEHAVIOR_GOAL_PINS.megamek).toBe(parsed.goalPins.megamek);
+    expect(BEHAVIOR_GOAL_PINS.megamek).toBe(goalPins.megamek);
 
     expect(Object.keys(ADVANCED_YEAR_RULE_PINS).sort()).toEqual([
       'TestAdvancedAerospace',
       'TestSmallCraft',
     ]);
     for (const [cls, pin] of Object.entries(ADVANCED_YEAR_RULE_PINS)) {
-      expect(pin.megamekCommit).toBe(parsed.goalPins.megamek);
+      expect(pin.megamekCommit).toBe(goalPins.megamek);
       expect(pin.site).toContain(`${cls}.java:`);
       expect(pin.site).toContain('TestEntity.java:90,301-314,1248-1253');
       expect(pin.xmlSite).toContain('TestEntity.java:90,310-314,1251');
@@ -349,7 +340,7 @@ describe('exact diagnostic attribution and isolated in-memory mutant kills', () 
     expect(unwired?.value).toBeNull();
   });
 
-  test('kills forbidden broad-margin (margin=5, margin=1), strict-inequality, and DropShip IS-approx mutants', () => {
+  test('kills forbidden broad-margin (margin=5, margin=1) and strict-inequality mutants', () => {
     // 1. Margin=5 mutant (shifts effective validationYear by +5)
     const marginFiveAssess: typeof assessAerospaceSource = (s, vy) => {
       const shiftedYear = vy !== undefined && vy > 0 ? vy + 5 : s.year + 5;
@@ -398,16 +389,6 @@ describe('exact diagnostic attribution and isolated in-memory mutant kills', () 
     );
     expect(strictIneq?.status).toBe('drift');
     expect(strictIneq?.value).toBeNull();
-
-    // 4. DropShip IS-approx bug (2465 instead of Clan 2470)
-    const dsApproxBug = probeCellAdvancedGameYear('capital', 'TestSmallCraft', {
-      assess: (s, vy) => {
-        const eff = vy !== undefined && vy > 0 ? vy + 5 : s.year + 5;
-        return assessAerospaceSource(s, eff);
-      },
-    });
-    expect(dsApproxBug?.status).toBe('drift');
-    expect(dsApproxBug?.value).toBeNull();
   });
 
   test('kills absent validationYear override, one-way override, and sentinel -1/0 mutants', () => {

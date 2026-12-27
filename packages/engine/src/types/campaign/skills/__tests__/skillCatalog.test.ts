@@ -55,28 +55,7 @@ const EXPECTED_CATEGORIES = Object.keys(EXPECTED_SKILLS_BY_CATEGORY) as Array<
   keyof typeof EXPECTED_SKILLS_BY_CATEGORY
 >;
 
-const EXPECTED_CATEGORY_COUNTS = EXPECTED_CATEGORIES.map(
-  (category) =>
-    [category, EXPECTED_SKILLS_BY_CATEGORY[category].length] as const,
-);
-
-const EXPECTED_SKILL_CATEGORY_BY_ID = new Map<
-  string,
-  keyof typeof EXPECTED_SKILLS_BY_CATEGORY
->(
-  EXPECTED_CATEGORIES.flatMap((category) =>
-    EXPECTED_SKILLS_BY_CATEGORY[category].map(
-      (skillId) => [skillId, category] as const,
-    ),
-  ),
-);
-
 describe('SKILL_CATALOG Structure', () => {
-  it('should have 40+ skill types (40 defined, room for expansion)', () => {
-    const skillCount = Object.keys(SKILL_CATALOG).length;
-    expect(skillCount).toBeGreaterThanOrEqual(40);
-  });
-
   it('should have exactly 40 skills', () => {
     const skillCount = Object.keys(SKILL_CATALOG).length;
     expect(skillCount).toBe(40);

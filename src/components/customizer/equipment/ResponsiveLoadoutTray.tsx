@@ -8,9 +8,6 @@
  * - Mobile (<768px): Bottom sheet with simple expand/collapse toggle
  * - Desktop (768px+): Sidebar with expand/collapse toggle
  *
- * Both states are persisted to localStorage so user preferences are remembered.
- * No auto-collapse behavior - only changes state on explicit user interaction.
- *
  * Uses CSS-based responsive display (md: breakpoint) for smooth transitions
  * without layout shift on resize.
  */
@@ -18,56 +15,26 @@
 import React, { useId } from 'react';
 
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
-import { MechLocation } from '@/types/construction';
 
 import type { MobileLoadoutStats } from '../mobile';
+import type { GlobalLoadoutTrayProps } from './GlobalLoadoutTray.types';
 
 import { BottomSheetTray } from './BottomSheetTray';
-import {
-  GlobalLoadoutTray,
-  LoadoutEquipmentItem,
-  AvailableLocation,
-} from './GlobalLoadoutTray';
+import { GlobalLoadoutTray } from './GlobalLoadoutTray';
 
 // =============================================================================
 // Types
 // =============================================================================
 
-export interface ResponsiveLoadoutTrayProps {
-  /** Equipment items to display */
-  equipment: LoadoutEquipmentItem[];
+export interface ResponsiveLoadoutTrayProps extends Omit<
+  GlobalLoadoutTrayProps,
+  'className'
+> {
   /** Hide only the desktop sidebar; the mobile drawer remains available. */
   hideDesktopSidebar?: boolean;
   drawerOpen?: boolean;
   onCloseDrawer?: () => void;
   openRequest?: number;
-  /** Total equipment count */
-  equipmentCount: number;
-  /** Called when equipment is removed */
-  onRemoveEquipment: (instanceId: string) => void;
-  onBrowseEquipment?: () => void;
-  /** Called when removing all equipment */
-  onRemoveAllEquipment: () => void;
-  /** Whether the desktop sidebar is expanded */
-  isExpanded: boolean;
-  /** Toggle desktop sidebar expansion */
-  onToggleExpand: () => void;
-  /** Currently selected equipment ID */
-  selectedEquipmentId?: string | null;
-  /** Called when equipment is selected */
-  onSelectEquipment?: (instanceId: string | null) => void;
-  /** Called to unassign equipment from its slot */
-  onUnassignEquipment?: (instanceId: string) => void;
-  /** Called for quick assignment to a specific location */
-  onQuickAssign?: (instanceId: string, location: MechLocation) => void;
-  /** Available locations with slot info for context menu */
-  availableLocations?: AvailableLocation[];
-  /** Function to get available locations for any equipment item */
-  getAvailableLocationsForEquipment?: (
-    instanceId: string,
-  ) => AvailableLocation[];
-  /** Whether this is an OmniMech */
-  isOmni?: boolean;
   /** Unit stats for mobile status bar */
   mobileStats: MobileLoadoutStats;
 }
@@ -77,13 +44,8 @@ export interface ResponsiveLoadoutTrayProps {
 // =============================================================================
 
 /**
- * Responsive loadout tray that switches between sidebar (desktop) and
- * bottom sheet (mobile) layouts.
- *
- * - Mobile (<768px): Bottom sheet with simple toggle
- * - Desktop (768px+): Sidebar with expand/collapse
- *
- * State is persisted to localStorage - no auto-collapse behavior.
+ * The caller controls desktop sidebar expansion and the drawer for wide
+ * workspaces; the phone bottom sheet persists its own expanded state.
  */
 export function ResponsiveLoadoutTray({
   equipment,
@@ -107,28 +69,28 @@ export function ResponsiveLoadoutTray({
   mobileStats,
 }: ResponsiveLoadoutTrayProps): React.ReactElement {
   const drawerTitleId = useId();
-  // No auto-collapse behavior - state is persisted and only changed by user interaction
+  const desktopTrayProps = {
+    equipment,
+    equipmentCount,
+    onBrowseEquipment,
+    onRemoveEquipment,
+    onRemoveAllEquipment,
+    isExpanded,
+    onToggleExpand,
+    selectedEquipmentId,
+    onSelectEquipment,
+    onUnassignEquipment,
+    onQuickAssign,
+    availableLocations,
+    getAvailableLocationsForEquipment,
+    isOmni,
+  };
 
   return (
     <>
       {/* Desktop/Tablet: Sidebar tray (hidden on mobile) */}
       <div className={hideDesktopSidebar ? 'hidden' : 'hidden h-full md:flex'}>
-        <GlobalLoadoutTray
-          equipment={equipment}
-          equipmentCount={equipmentCount}
-          onBrowseEquipment={onBrowseEquipment}
-          onRemoveEquipment={onRemoveEquipment}
-          onRemoveAllEquipment={onRemoveAllEquipment}
-          isExpanded={isExpanded}
-          onToggleExpand={onToggleExpand}
-          selectedEquipmentId={selectedEquipmentId}
-          onSelectEquipment={onSelectEquipment}
-          onUnassignEquipment={onUnassignEquipment}
-          onQuickAssign={onQuickAssign}
-          availableLocations={availableLocations}
-          getAvailableLocationsForEquipment={getAvailableLocationsForEquipment}
-          isOmni={isOmni}
-        />
+        <GlobalLoadoutTray {...desktopTrayProps} />
       </div>
 
       {drawerOpen && hideDesktopSidebar && (
@@ -150,22 +112,9 @@ export function ResponsiveLoadoutTray({
               className="min-w-11 flex-1"
             />
             <GlobalLoadoutTray
-              equipment={equipment}
-              equipmentCount={equipmentCount}
-              onBrowseEquipment={onBrowseEquipment}
-              onRemoveEquipment={onRemoveEquipment}
-              onRemoveAllEquipment={onRemoveAllEquipment}
+              {...desktopTrayProps}
               isExpanded
               onToggleExpand={onCloseDrawer}
-              selectedEquipmentId={selectedEquipmentId}
-              onSelectEquipment={onSelectEquipment}
-              onUnassignEquipment={onUnassignEquipment}
-              onQuickAssign={onQuickAssign}
-              availableLocations={availableLocations}
-              getAvailableLocationsForEquipment={
-                getAvailableLocationsForEquipment
-              }
-              isOmni={isOmni}
               className="!w-80 max-w-[calc(100vw-3rem)]"
             />
           </div>

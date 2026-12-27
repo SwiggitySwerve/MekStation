@@ -29,11 +29,6 @@ const FRAME_CLASSES: Record<
   },
 };
 
-const isTestEnv =
-  process.env.NODE_ENV === 'development' ||
-  process.env.NODE_ENV === 'test' ||
-  process.env.NEXT_PUBLIC_E2E_MODE === 'true';
-
 export default function TacticalMapE2EHarness(): React.JSX.Element {
   const router = useRouter();
   const [legendMode, setLegendMode] = useState<MapMovementKind>('run');
@@ -45,10 +40,6 @@ export default function TacticalMapE2EHarness(): React.JSX.Element {
     scenario,
     typeof router.query.view === 'string' ? router.query.view : undefined,
   );
-
-  if (!isTestEnv) {
-    return <main style={{ padding: 40 }}>Not Available</main>;
-  }
 
   return (
     <main

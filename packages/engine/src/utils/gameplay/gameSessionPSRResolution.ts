@@ -22,13 +22,10 @@ import { queueLostLegPSRs } from './lostLegFall';
 import { duringItsMove } from './movement/quadVee';
 import { failedBogDownGrantsJumpUnstick } from './movement/stuckState';
 import { canFall } from './movement/terrainPsrTriggers';
-import {
-  type IPSRBatchResult,
-  type IPSRResult,
-  resolveAllPSRs,
-} from './pilotingSkillRolls';
+import { type IPSRBatchResult, resolveAllPSRs } from './pilotingSkillRolls';
 import { projectPsrResolutionTarget } from './pilotingSkillRolls/eventTargets';
 import { type IRollGround } from './pilotingSkillRolls/ground';
+import { psrModifierTotal } from './pilotingSkillRolls/resolution';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 import { effectiveSessionGrid } from './sessionTerrain';
 import { appendUnitFall, type IUnitFall } from './unitFall';
@@ -339,7 +336,7 @@ function appendBatchedPsrAftermath(
     return appendUnitStuckForPsrFailure(failedSession, context, batchResult);
   }
 
-  const failed = firstFailedPsr(batchResult);
+  const failed = batchResult.failedResult;
   return appendUnitFall(failedSession, {
     unitId: context.unitId,
     pilotingTarget:
@@ -377,7 +374,7 @@ function appendUnitStuckForPsrFailure(
   batchResult: IPSRBatchResult,
 ): IGameSession {
   const reason = fallReasonForFailedPsr(context, batchResult);
-  const failedPsr = firstFailedPsr(batchResult)?.psr;
+  const failedPsr = batchResult.failedResult?.psr;
   const sequence = session.events.length;
 
   return appendEvent(
@@ -403,18 +400,10 @@ function fallReasonForFailedPsr(
   context: IPsrUnitResolutionContext,
   batchResult: IPSRBatchResult,
 ): IPsrFallReason {
-  const failedPsr = firstFailedPsr(batchResult);
+  const failedPsr = batchResult.failedResult;
 
   return {
     reason: failedPsr?.psr.reason ?? context.pendingPSRs[0]?.reason,
     reasonCode: failedPsr?.psr.reasonCode ?? context.pendingPSRs[0]?.reasonCode,
   };
-}
-
-function firstFailedPsr(batchResult: IPSRBatchResult): IPSRResult | undefined {
-  return batchResult.failedResult ?? batchResult.results.find((r) => !r.passed);
-}
-
-function psrModifierTotal(result: IPSRResult): number {
-  return result.modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
 }

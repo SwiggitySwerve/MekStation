@@ -2,7 +2,6 @@
  * Read one hash-pinned gallery print and enumerate its connected shells.
  * Shell ordinals are only meaningful for these exact bytes and this reader:
  * zero-based, in the order of each shell's first triangle.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 

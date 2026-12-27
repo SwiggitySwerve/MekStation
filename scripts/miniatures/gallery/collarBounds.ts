@@ -1,7 +1,6 @@
 /**
  * Wide arms can push an estimated flank beyond a printed torso gun.
  * Register the flanks to paired collars while preserving the cockpit.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

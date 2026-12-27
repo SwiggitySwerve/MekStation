@@ -10,13 +10,13 @@ import {
   GamePhase,
   GameSide,
   type IGameEvent,
-  type IGameUnit,
 } from '@/types/gameplay';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 
 import { deriveAllMoraleShifts } from '../moraleEvaluation';
+import { gameUnit } from './morale.test-helpers';
 
 let mockApplied = 0;
 jest.mock('@/utils/gameplay/gameState', () => {
@@ -31,18 +31,6 @@ jest.mock('@/utils/gameplay/gameState', () => {
     },
   };
 });
-
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: 'atlas-as7-d',
-    pilotRef: `pilot-${id}`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
 
 function createComponentDestroyedEvent(): IGameEvent {
   const base = createUnitDestroyedEvent(

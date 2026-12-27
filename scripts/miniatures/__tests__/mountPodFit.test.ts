@@ -2,8 +2,6 @@
  * Cross-check custom swaps against the actual seat recipes used by the
  * offline builder. The isolated hardware makes depth errors visible even
  * when a front view would hide them.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
@@ -12,9 +10,7 @@ import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
   applyFrame,
   IDENTITY_FRAME,
-  invertFrame,
 } from '@/components/gameplay/miniatureHierarchy/frames';
-import { HardpointAnchorKind } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { PREPARED_HARDPOINTS } from '@/components/gameplay/miniatureHierarchy/preparedHardpointRegistry';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
@@ -190,11 +186,10 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
         stock = inTube(surface);
       for (let j = 0; j < surface.positions.length / 3; j++) {
         if (
-          ['positions', 'normals'].every((key) =>
+          (['positions', 'normals'] as const).every((key) =>
             [0, 1, 2].every((k) => {
               const at = 3 * j + k;
-              const name = key as 'positions' | 'normals';
-              return actual[name][at] === surface[name][at];
+              return actual[key][at] === surface[key][at];
             }),
           )
         )
@@ -314,16 +309,12 @@ describe.each(LEVELS)('prepared pod fit at %s detail', (level) => {
 
   it('gives the C1 LRM-20 four rows of five full-size bores and preserves shared plugs', () => {
     for (const seat of pod.hardpoints.filter((h) => h.podFace)) {
-      if (seat.anchor.kind !== HardpointAnchorKind.SEAT) throw Error(seat.id);
-      const hp = { ...seat, anchor: seat.anchor };
-      const local = invertFrame(hp.anchor.rest);
+      const hp = frameOf(seat).seat;
       const { front } = hp.podFace!;
       const gun = seatHardware(hp, [lrm20], level, SIZING).weapons[0];
-      const rim = gun.flatMap(({ positions: v }) =>
-        Array.from({ length: v.length / 3 }, (_, i) =>
-          applyFrame(local, [v[3 * i], v[3 * i + 1], v[3 * i + 2]]),
-        ).filter((p) => Math.abs(p[1] - front) < 1e-5),
-      );
+      const rim = gun
+        .flatMap((s) => seatPoints(s, hp))
+        .filter((p) => Math.abs(p[1] - front) < 1e-5);
       // Check each recessed lip at its measured center, including the
       // outer rows.
       const { mouth } = gunFactors(lrm20, SIZING);

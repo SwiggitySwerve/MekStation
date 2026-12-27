@@ -44,29 +44,10 @@ interface ICreateGameCreatedEventInput {
 }
 
 /**
- * Optional `encounterMeta` is stamped onto the GameCreated event payload when
- * the session originates from an encounter launch. Snapshot semantics — see
- * `IEncounterMeta` doc comment. Null/omitted for non-encounter sessions (swarm
- * runner, raw quick-game). Carried verbatim onto the payload so the
- * replay-library backfill scan can recover the per-encounter fields without
- * resolving any external references.
- *
- * Optional `objectives` carries
- * the placed objective markers so `deriveState` can reconstruct the
- * objective map from the event log. Omitted for destruction-only
- * scenarios.
- *
- * Optional `hexTerrain` carries non-default starting map terrain so
- * replay projection and recovery can reconstruct initial elevation and
- * terrain without depending on a live engine grid.
- *
- * Optional `c3Network` carries producer-authored C3/C3i network formation
- * as an event-sourced seed. Combat consumers refresh member positions and
- * lifecycle state from live unit state before using it.
- *
- * Optional `minefields` carries explicit coordinate-authored represented
- * minefield state. Abstract/random scenario modifier data must be resolved
- * by a producer before it reaches this event payload.
+ * The optional parts are documented on `IGameCreatedPayload` and
+ * `IEncounterMeta`. A producer resolves abstract or random minefields to
+ * coordinates before this event, and combat refreshes C3 member positions and
+ * lifecycle state from live unit state before using `c3Network`.
  */
 export function createGameCreatedEvent(
   input: ICreateGameCreatedEventInput,
@@ -149,10 +130,7 @@ export function createGameEndedEvent(
   winner: GameSide | 'draw',
   reason: 'destruction' | 'concede' | 'turn_limit' | 'objective' | 'aborted',
 ): IGameEvent {
-  // Per `denormalize-event-envelope-and-close-emission-contract-gaps`
-  // (game-event-system / piloting-skill-rolls deltas): backfill the final
-  // turn count onto `IGameEndedPayload.turns` so summary consumers don't
-  // have to re-derive it from the last `turn_started` event.
+  // `turns` spares summary consumers a scan for the last `TurnStarted` event.
   const payload: IGameEndedPayload = { winner, reason, turns: turn };
   return {
     ...createEventBase(gameId, sequence, GameEventType.GameEnded, turn, phase),

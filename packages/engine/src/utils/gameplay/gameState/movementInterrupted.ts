@@ -5,6 +5,7 @@ import {
 } from '@/types/gameplay';
 
 import { heatWithMove } from '../movement/declaredHeat';
+import { unitsAfterDisplacements } from '../movement/occupancy';
 import { turretFacingAfterChassisTurn } from '../vehicleFiringArc';
 
 /**
@@ -34,11 +35,7 @@ export function applyMovementInterrupted(
   if (!unit) {
     return state;
   }
-  const units = { ...state.units };
-  for (const { unitId, to } of payload.displaced ?? []) {
-    const other = units[unitId];
-    if (other) units[unitId] = { ...other, position: to };
-  }
+  const units = unitsAfterDisplacements(state.units, payload.displaced ?? []);
   return {
     ...state,
     units: {

@@ -1,6 +1,4 @@
 /** Earlier versions saved the state of the side trays per battle. Nothing reads it any more. */
-import { render } from '@testing-library/react';
-
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 const session = H.createDemoSession();
@@ -13,23 +11,10 @@ const saved = JSON.stringify({
 
 /** The parts on the screen, in order, and all its words. */
 function drawn(): readonly unknown[] {
-  const { container, unmount } = render(
-    <H.GameplayLayout
-      session={session}
-      interactiveSession={H.createInteractiveSessionStub(session)}
-      selectedUnitId={null}
-      onUnitSelect={jest.fn()}
-      onAction={jest.fn()}
-      isPlayerTurn
-      unitWeapons={H.createDemoWeapons()}
-      maxArmor={H.createDemoMaxArmor()}
-      maxStructure={H.createDemoMaxStructure()}
-      pilotNames={H.createDemoPilotNames()}
-      heatSinks={H.createDemoHeatSinks()}
-      unitSpas={H.createDemoUnitSpas()}
-      playerSide={H.GameSide.Player}
-    />,
-  );
+  const { container, unmount } = H.renderLayout({
+    session,
+    interactiveSession: H.createInteractiveSessionStub(session),
+  });
   const parts = [...container.querySelectorAll('[data-testid]')].map((part) =>
     part.getAttribute('data-testid'),
   );

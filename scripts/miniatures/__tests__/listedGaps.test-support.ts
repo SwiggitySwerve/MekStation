@@ -3,7 +3,6 @@
  * place, in both directions: a new gap fails, and so does a listed one that
  * is gone. A gun whose back stands in the air is held to its own list, which
  * only says how far it may hang.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   LEVELS,

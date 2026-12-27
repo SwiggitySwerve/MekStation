@@ -2,7 +2,6 @@
  * The Firestarter OE carries its complete sword outboard in the left hand.
  * The OU's raised right sword crosses the visor paint and contains Helmet
  * faces forbidden by MKPL. Keep those faces protected on the original.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

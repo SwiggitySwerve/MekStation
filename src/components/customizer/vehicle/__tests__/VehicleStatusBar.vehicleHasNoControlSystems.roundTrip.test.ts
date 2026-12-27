@@ -14,9 +14,6 @@
  * - `TestTank.java:243-250,415-418` (`getWeightControls()` returns `0` iff `hasNoControlSystems()`)
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
 import {
   calculateWeightBreakdown,
   validateStatusBarState,
@@ -35,13 +32,9 @@ import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMap
 import { createVehicleStore } from '@/stores/useVehicleStore';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 const bokkusuTrailerBlk = pinnedVehicles.rows.find((row) =>
   row.path.endsWith('Bokkusu Support Trailer.blk'),
@@ -115,7 +108,6 @@ describe('vehicleMapping and CustomUnitSerializer distinguish true, false, and a
 
   it('keeps absent value absent (never guessed from isTrailer) and charges standard controls', () => {
     const { hasNoControlSystems: _omitted, ...legacyTrailer } = j27Stock;
-    expect('hasNoControlSystems' in legacyTrailer).toBe(false);
     expect(legacyTrailer.isTrailer).toBe(true);
 
     const state = mapToVehicleState(legacyTrailer);

@@ -1,14 +1,3 @@
-/**
- * NodeCanonicalUnitService — Live Catalog BV Enrichment Tests
- *
- * Verifies live BV enrichment across all seven unit families via
- * `calculateUnitBV` and family-qualified `getByIdSync`, stale BV correction,
- * retirement of automatic `megamek-bv-cache.json` reads, valid `0` preservation,
- * `undefined` on invalid/unresolved units, per-(family, id) caching until
- * `clearCache()`, concurrent cold-load deduplication, chunked async yielding,
- * and explicit custom `bvReportPath` contract preservation.
- */
-
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -124,6 +113,22 @@ function makeSevenFamilyTempCatalog(options?: {
   return root;
 }
 
+/** A catalog of `count` Atlas BattleMechs, each under its own id. */
+function atlasCopies(count: number): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-bv-copies-'));
+  const atlasRow = readShippedIndexRow('battlemechs', 'atlas-as7-d');
+  copyShippedUnit(root, 'battlemechs', atlasRow);
+  writeFamilyIndex(
+    root,
+    'battlemechs',
+    Array.from({ length: count }, (_, i) => ({
+      ...atlasRow,
+      id: `atlas-copy-${i}`,
+    })),
+  );
+  return root;
+}
+
 describe('NodeCanonicalUnitService — live catalog BV across all seven families', () => {
   const tempDirs: string[] = [];
 
@@ -220,6 +225,30 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
     );
   });
 
+  it('computes live BV for the starter BattleMechs', () => {
+    const root = trackTempDir(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'mek-bv-starter-')),
+    );
+    const rows = [
+      'locust-lct-1v',
+      'hunchback-hbk-4g',
+      'marauder-mad-3r',
+      'atlas-as7-d',
+    ].map((id) => readShippedIndexRow('battlemechs', id));
+    rows.forEach((row) => copyShippedUnit(root, 'battlemechs', row));
+    writeFamilyIndex(root, 'battlemechs', rows);
+
+    const entries = new NodeCanonicalUnitService(root).getIndexSyncWithBV();
+
+    // The four values add up to 4733.
+    expect(entries.map(({ id, tonnage, bv }) => [id, tonnage, bv])).toEqual([
+      ['locust-lct-1v', 20, 432],
+      ['hunchback-hbk-4g', 50, 1041],
+      ['marauder-mad-3r', 75, 1363],
+      ['atlas-as7-d', 100, 1897],
+    ]);
+  });
+
   it('preserves valid 0 BV and returns undefined on invalid or unresolved units', async () => {
     const root = trackTempDir(
       fs.mkdtempSync(path.join(os.tmpdir(), 'mek-bv-edge-')),
@@ -240,63 +269,28 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
       }),
     );
 
-    const zeroBVRow: RawUnitIndexEntry = {
-      ...atlasRow,
-      id: 'zero-bv-unit',
-      bv: 555,
+    // What the calculation gives for each row that reaches it.
+    const calculations: Record<string, () => number> = {
+      'zero-bv-unit': () => 0,
+      'throwing-bv-unit': () => {
+        throw new Error('BV calculation failed');
+      },
+      'negative-bv-unit': () => -5,
+      'nan-bv-unit': () => Number.NaN,
+      'inf-bv-unit': () => Number.POSITIVE_INFINITY,
     };
-    const throwingRow: RawUnitIndexEntry = {
-      ...atlasRow,
-      id: 'throwing-bv-unit',
-      bv: 666,
-    };
-    const negativeRow: RawUnitIndexEntry = {
-      ...atlasRow,
-      id: 'negative-bv-unit',
-      bv: 777,
-    };
-    const nanRow: RawUnitIndexEntry = {
-      ...atlasRow,
-      id: 'nan-bv-unit',
-      bv: 778,
-    };
-    const infRow: RawUnitIndexEntry = {
-      ...atlasRow,
-      id: 'inf-bv-unit',
-      bv: 779,
-    };
-    const missingFileRow: RawUnitIndexEntry = {
-      ...atlasRow,
-      id: 'missing-file-unit',
-      path: 'does-not-exist.json',
-      bv: 888,
-    };
-    const malformedRow: RawUnitIndexEntry = {
-      ...atlasRow,
-      id: 'malformed-mech',
-      path: 'malformed.json',
-      bv: 999,
-    };
-
+    // Every row carries an old stored value that must not show.
+    const row = { ...atlasRow, bv: 555 };
     writeFamilyIndex(root, 'battlemechs', [
-      zeroBVRow,
-      throwingRow,
-      negativeRow,
-      nanRow,
-      infRow,
-      missingFileRow,
-      malformedRow,
+      ...Object.keys(calculations).map((id) => ({ ...row, id })),
+      { ...row, id: 'missing-file-unit', path: 'does-not-exist.json' },
+      { ...row, id: 'malformed-mech', path: 'malformed.json' },
     ]);
 
     const service = new NodeCanonicalUnitService(root, {
       calculateBV: (source) => {
-        const id = (source as { id?: string }).id;
-        if (id === 'zero-bv-unit') return 0;
-        if (id === 'throwing-bv-unit') throw new Error('BV calculation failed');
-        if (id === 'negative-bv-unit') return -5;
-        if (id === 'nan-bv-unit') return Number.NaN;
-        if (id === 'inf-bv-unit') return Number.POSITIVE_INFINITY;
-        return calculateUnitBV(source);
+        const { id } = source as { id: string };
+        return calculations[id]?.() ?? calculateUnitBV(source);
       },
     });
     const origGetByIdSync = service.getByIdSync;
@@ -307,19 +301,17 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
 
     const enriched = await service.getIndexWithBV();
 
-    expect(enriched.find((e) => e.id === 'zero-bv-unit')?.bv).toBe(0);
     expect(
-      enriched.find((e) => e.id === 'throwing-bv-unit')?.bv,
-    ).toBeUndefined();
-    expect(
-      enriched.find((e) => e.id === 'negative-bv-unit')?.bv,
-    ).toBeUndefined();
-    expect(enriched.find((e) => e.id === 'nan-bv-unit')?.bv).toBeUndefined();
-    expect(enriched.find((e) => e.id === 'inf-bv-unit')?.bv).toBeUndefined();
-    expect(
-      enriched.find((e) => e.id === 'missing-file-unit')?.bv,
-    ).toBeUndefined();
-    expect(enriched.find((e) => e.id === 'malformed-mech')?.bv).toBeUndefined();
+      Object.fromEntries(enriched.map(({ id, bv }) => [id, bv])),
+    ).toStrictEqual({
+      'zero-bv-unit': 0,
+      'throwing-bv-unit': undefined,
+      'negative-bv-unit': undefined,
+      'nan-bv-unit': undefined,
+      'inf-bv-unit': undefined,
+      'missing-file-unit': undefined,
+      'malformed-mech': undefined,
+    });
   });
 
   it('caches per (family, id) until clearCache and shares cache across sync and async paths', async () => {
@@ -347,17 +339,7 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
   });
 
   it('yields between chunks on cold async loads and dedupes concurrent cold calls', async () => {
-    const root = trackTempDir(
-      fs.mkdtempSync(path.join(os.tmpdir(), 'mek-bv-chunk-')),
-    );
-    const atlasRow = readShippedIndexRow('battlemechs', 'atlas-as7-d');
-    copyShippedUnit(root, 'battlemechs', atlasRow);
-
-    const rows: RawUnitIndexEntry[] = Array.from({ length: 6 }, (_, i) => ({
-      ...atlasRow,
-      id: `atlas-clone-${i}`,
-    }));
-    writeFamilyIndex(root, 'battlemechs', rows);
+    const root = trackTempDir(atlasCopies(6));
 
     const events: string[] = [];
     const trackedSpy = jest.fn((source: unknown) => {
@@ -423,16 +405,7 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
   });
 
   it('shares liveBVCache when sync getIndexSyncWithBV overlaps an in-flight async getIndexWithBV', async () => {
-    const root = trackTempDir(
-      fs.mkdtempSync(path.join(os.tmpdir(), 'mek-bv-overlap-')),
-    );
-    const atlasRow = readShippedIndexRow('battlemechs', 'atlas-as7-d');
-    copyShippedUnit(root, 'battlemechs', atlasRow);
-    const rows: RawUnitIndexEntry[] = Array.from({ length: 4 }, (_, i) => ({
-      ...atlasRow,
-      id: `overlap-${i}`,
-    }));
-    writeFamilyIndex(root, 'battlemechs', rows);
+    const root = trackTempDir(atlasCopies(4));
 
     const calcSpy = jest.fn((source: unknown) => calculateUnitBV(source));
     const service = new NodeCanonicalUnitService(root, {
@@ -451,16 +424,7 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
   });
 
   it('prevents an in-flight async load cancelled by clearCache from polluting the fresh cache', async () => {
-    const root = trackTempDir(
-      fs.mkdtempSync(path.join(os.tmpdir(), 'mek-bv-clear-')),
-    );
-    const atlasRow = readShippedIndexRow('battlemechs', 'atlas-as7-d');
-    copyShippedUnit(root, 'battlemechs', atlasRow);
-    const rows: RawUnitIndexEntry[] = Array.from({ length: 4 }, (_, i) => ({
-      ...atlasRow,
-      id: `unit-${i}`,
-    }));
-    writeFamilyIndex(root, 'battlemechs', rows);
+    const root = trackTempDir(atlasCopies(4));
 
     let phase = 1;
     const service = new NodeCanonicalUnitService(root, {

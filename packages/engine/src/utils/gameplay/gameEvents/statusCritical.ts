@@ -7,23 +7,18 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 
-import type { IGameplayEventContext } from './eventContext';
+import type {
+  GameplayEventContextArgs,
+  IGameplayEventContext,
+} from './eventContext';
 
 import { createEventBase } from './base';
+import { createStatusCheckEvent } from './statusChecksCommon';
 
-/**
- * Emitted when an
- * explosive ammo bin detonates. `source` distinguishes heat-induced
- * (rolled during the heat phase) from crit-induced explosions.
- */
-interface IAmmoExplosionEventOptions {
-  readonly binId?: string;
-  readonly equipmentName?: string;
-  readonly weaponType?: string;
-  readonly roundsDestroyed?: number;
-  readonly caseProtection?: IAmmoExplosionPayload['caseProtection'];
-  readonly reducedTo?: number;
-}
+type IAmmoExplosionEventOptions = Omit<
+  IAmmoExplosionPayload,
+  'unitId' | 'location' | 'damage' | 'source'
+>;
 
 export function createAmmoExplosionEvent(
   gameId: string,
@@ -72,29 +67,24 @@ export function createAmmoExplosionEvent(
   };
 }
 
-export interface ICreateCriticalHitEventInput extends IGameplayEventContext {
-  readonly location: string;
-  readonly sourceUnitId?: string;
-  readonly component?: string;
-  readonly count?: number;
-}
+export interface ICreateCriticalHitEventInput
+  extends IGameplayEventContext, ICriticalHitPayload {}
 
-export function createCriticalHitEvent(
-  input: ICreateCriticalHitEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        location: string,
-        sourceUnitId?: string,
-        component?: string,
-        count?: number,
-      ]
-): IGameEvent {
+type CriticalHitEventArgs = [
+  ...GameplayEventContextArgs,
+  location: string,
+  sourceUnitId?: string,
+  component?: string,
+  count?: number,
+];
+
+function normalizeCriticalHitEventInput(
+  args: [ICreateCriticalHitEventInput] | CriticalHitEventArgs,
+): ICreateCriticalHitEventInput {
+  if (args.length === 1) return args[0];
+
   const [
+    gameId,
     sequence,
     turn,
     phase,
@@ -103,30 +93,24 @@ export function createCriticalHitEvent(
     sourceUnitId,
     component,
     count,
-  ] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    string,
-    string | undefined,
-    string | undefined,
-    number | undefined,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : {
-          gameId: input,
-          sequence,
-          turn,
-          phase,
-          unitId,
-          location,
-          sourceUnitId,
-          component,
-          count,
-        };
+  ] = args;
+  return {
+    gameId,
+    sequence,
+    turn,
+    phase,
+    unitId,
+    location,
+    sourceUnitId,
+    component,
+    count,
+  };
+}
+
+export function createCriticalHitEvent(
+  ...args: [ICreateCriticalHitEventInput] | CriticalHitEventArgs
+): IGameEvent {
+  const eventInput = normalizeCriticalHitEventInput(args);
   const payload: ICriticalHitPayload = {
     unitId: eventInput.unitId,
     location: eventInput.location,
@@ -174,28 +158,27 @@ export interface ICreateCriticalHitResolvedEventInput extends IGameplayEventCont
   readonly flags?: ICriticalHitResolvedEventFlags;
 }
 
-export function createCriticalHitResolvedEvent(
-  input: ICreateCriticalHitResolvedEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        location: string,
-        slotIndex: number,
-        componentType: string,
-        componentName: string,
-        effect: string,
-        destroyed: boolean,
-        ammoBinId?: string,
-        edgePointsRemaining?: number,
-        weaponId?: string,
-        flags?: ICriticalHitResolvedEventFlags,
-      ]
-): IGameEvent {
+type CriticalHitResolvedEventArgs = [
+  ...GameplayEventContextArgs,
+  location: string,
+  slotIndex: number,
+  componentType: string,
+  componentName: string,
+  effect: string,
+  destroyed: boolean,
+  ammoBinId?: string,
+  edgePointsRemaining?: number,
+  weaponId?: string,
+  flags?: ICriticalHitResolvedEventFlags,
+];
+
+function normalizeCriticalHitResolvedEventInput(
+  args: [ICreateCriticalHitResolvedEventInput] | CriticalHitResolvedEventArgs,
+): ICreateCriticalHitResolvedEventInput {
+  if (args.length === 1) return args[0];
+
   const [
+    gameId,
     sequence,
     turn,
     phase,
@@ -210,42 +193,30 @@ export function createCriticalHitResolvedEvent(
     edgePointsRemaining,
     weaponId,
     flags,
-  ] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    string,
-    number,
-    string,
-    string,
-    string,
-    boolean,
-    string | undefined,
-    number | undefined,
-    string | undefined,
-    ICriticalHitResolvedEventFlags | undefined,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : {
-          gameId: input,
-          sequence,
-          turn,
-          phase,
-          unitId,
-          location,
-          slotIndex,
-          componentType,
-          componentName,
-          effect,
-          destroyed,
-          ammoBinId,
-          edgePointsRemaining,
-          weaponId,
-          flags,
-        };
+  ] = args;
+  return {
+    gameId,
+    sequence,
+    turn,
+    phase,
+    unitId,
+    location,
+    slotIndex,
+    componentType,
+    componentName,
+    effect,
+    destroyed,
+    ammoBinId,
+    edgePointsRemaining,
+    weaponId,
+    flags,
+  };
+}
+
+export function createCriticalHitResolvedEvent(
+  ...args: [ICreateCriticalHitResolvedEventInput] | CriticalHitResolvedEventArgs
+): IGameEvent {
+  const eventInput = normalizeCriticalHitResolvedEventInput(args);
   const payload: ICriticalHitResolvedPayload = {
     unitId: eventInput.unitId,
     location: eventInput.location,
@@ -283,15 +254,9 @@ export function createCriticalHitResolvedEvent(
       : {}),
   };
 
-  return {
-    ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
-      GameEventType.CriticalHitResolved,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
-    ),
+  return createStatusCheckEvent(
+    GameEventType.CriticalHitResolved,
+    eventInput,
     payload,
-  };
+  );
 }

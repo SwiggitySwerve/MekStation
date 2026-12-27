@@ -75,9 +75,7 @@ describe('UnsavedChangesDialog', () => {
   });
 
   it('should not show Yes button when onSave is not provided', () => {
-    const { onSave: _omitted, ...propsWithoutSave } = defaultProps;
-    void _omitted;
-    render(<UnsavedChangesDialog {...propsWithoutSave} onSave={undefined} />);
+    render(<UnsavedChangesDialog {...defaultProps} onSave={undefined} />);
 
     expect(screen.queryByText('Yes')).not.toBeInTheDocument();
     expect(screen.getByText('No')).toBeInTheDocument();

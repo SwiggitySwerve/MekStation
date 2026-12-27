@@ -1,7 +1,4 @@
-/**
- * What a force is for: a combat force, whose contract role sets how often it
- * meets the enemy and whose, or a security force that guards prisoners.
- */
+/** What a force is for: combat, with a contract role, or guarding prisoners. */
 import { useState } from 'react';
 
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';

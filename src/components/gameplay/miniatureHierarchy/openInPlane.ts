@@ -1,6 +1,5 @@
 /**
  * How much of a finished cut is open, read from the mesh itself.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type { ISectionCut } from './hardpoints';

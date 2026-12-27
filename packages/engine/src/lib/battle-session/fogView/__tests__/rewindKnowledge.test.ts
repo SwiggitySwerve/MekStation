@@ -149,8 +149,7 @@ describe('a sealed order', () => {
   )!;
   const secret = {
     kind: 'order',
-    unitId: (order.payload as unknown as { readonly attackerId: string })
-      .attackerId,
+    unitId: (order.payload as { readonly attackerId: string }).attackerId,
     given: { sequence: order.sequence, turn: order.turn, phase: order.phase },
   };
 

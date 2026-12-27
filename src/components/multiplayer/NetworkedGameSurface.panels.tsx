@@ -1,10 +1,3 @@
-/**
- * Presentational panels split from `NetworkedGameSurface`: the command
- * result feed and the selection summary render read-only session facts
- * and change for display reasons, not for the surface's wiring reasons
- * (the split also keeps the surface inside the modularity budget).
- */
-
 import React from 'react';
 
 import type { ICommandAuthorityProjection } from '@/types/command-screen';

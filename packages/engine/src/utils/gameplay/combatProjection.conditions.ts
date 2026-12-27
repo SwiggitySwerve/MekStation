@@ -62,13 +62,12 @@ export function buildEnvironmentalAttackModifiers({
 }): readonly IToHitModifierDetail[] {
   if (!environmentalConditions) return [];
 
+  const weaponType = weapon && weaponTypeText(weapon.id, weapon.name);
   return calculateEnvironmentalModifiers(environmentalConditions, {
     isEnergyWeapon: weapon ? isEnergyWeapon(weapon.name) : false,
-    isMissileWeapon: weapon
-      ? isMissileWeapon(weaponTypeText(weapon.id, weapon.name))
-      : false,
-    isBallisticWeapon: weapon
-      ? isDirectFireBallisticWeapon(weaponTypeText(weapon.id, weapon.name))
+    isMissileWeapon: weaponType ? isMissileWeapon(weaponType) : false,
+    isBallisticWeapon: weaponType
+      ? isDirectFireBallisticWeapon(weaponType)
       : false,
     targetHeat: targetUnit.heat,
     pilotAbilities: unitAbilityIds(attackerUnit),
@@ -107,7 +106,6 @@ export function buildC3TargetingOptions({
   const endpoints = combatState
     ? { units: combatState.units, targetId }
     : undefined;
-  // MegaMek 48fcb2f64, TWRulesC3.java:91 and CoreRulesC3.java:101.
   const sightNeeded = hasPlaytest3Rule(optionalRules);
   if (!sightNeeded && !usesCoreC3UnderEcm(optionalRules)) {
     return endpoints;

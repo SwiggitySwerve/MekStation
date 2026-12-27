@@ -8,43 +8,12 @@ interface IC3EquipmentClassification {
   readonly boosted?: boolean;
 }
 
+/** Names the word checks in `classifyC3Equipment` miss. */
 const C3_EQUIPMENT_BY_ID: Readonly<Record<string, IC3EquipmentClassification>> =
   {
-    c3master: { role: 'master' },
-    c3mastercomputer: { role: 'master' },
-    c3computermaster: { role: 'master' },
     isc3computer: { role: 'master' },
-    isc3mastercomputer: { role: 'master' },
-    isc3masterunit: { role: 'master' },
-    c3boostedmaster: { role: 'master', boosted: true },
-    c3boostedsystemmaster: { role: 'master', boosted: true },
-    c3boostedsystemc3bsmaster: { role: 'master', boosted: true },
     c3bsmaster: { role: 'master', boosted: true },
-    isc3masterboostedsystemunit: { role: 'master', boosted: true },
-    isc3mastercomputerboosted: { role: 'master', boosted: true },
-    c3slave: { role: 'slave' },
-    c3slaveunit: { role: 'slave' },
-    c3computerslave: { role: 'slave' },
-    isc3slave: { role: 'slave' },
-    isc3slaveunit: { role: 'slave' },
-    c3boostedslave: { role: 'slave', boosted: true },
-    c3boostedsystemslave: { role: 'slave', boosted: true },
-    c3boostedsystemc3bsslave: { role: 'slave', boosted: true },
     c3bsslave: { role: 'slave', boosted: true },
-    isc3boostedsystemslaveunit: { role: 'slave', boosted: true },
-    c3i: { role: 'c3i' },
-    c3iunit: { role: 'c3i' },
-    c3icomputer: { role: 'c3i' },
-    isc3iunit: { role: 'c3i' },
-    isc3icomputer: { role: 'c3i' },
-    isimprovedc3cpu: { role: 'c3i' },
-    improvedc3: { role: 'c3i' },
-    improvedc3computer: { role: 'c3i' },
-    improvedc3computerc3i: { role: 'c3i' },
-    clncews: { role: 'nova' },
-    clnovacews: { role: 'nova' },
-    novacews: { role: 'nova' },
-    novacombinedelectronicwarfaresystemcews: { role: 'nova' },
   };
 
 function isBattleArmorC3Equipment(id: string): boolean {

@@ -39,7 +39,6 @@ import {
   sumMountedWeights,
   type TestTankMountedEquipmentTerms,
 } from './mountedEquipmentTerms';
-export type { TestTankMountedEquipmentTerms } from './mountedEquipmentTerms';
 import { isPowerAmplifierEnergyWeapon } from './powerAmplifier';
 import { smallSupportClipWeight } from './smallSupportWeapons';
 import {

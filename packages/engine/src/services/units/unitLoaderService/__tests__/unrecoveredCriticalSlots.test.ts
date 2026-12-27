@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
@@ -17,7 +14,6 @@ import {
   stringifyUnitSaveFingerprint,
 } from '@/unit-editor/unitSaveFingerprints';
 import { LIBRARY_WRITER_VERSION } from '@/unit-editor/unitSaveState';
-import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 import { SOURCE_ONLY_FACTS } from '@/utils/serialization/CustomUnitSerializer';
 
 import crab from '../../../../../../../public/data/units/battlemechs/3-succession-wars/standard/King Crab KGC-0000.json';
@@ -54,13 +50,9 @@ import {
 const scarecrow = { ...scarecrowFile, rulesLevel: 'UNOFFICIAL' };
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -282,12 +274,9 @@ it('keeps pinned draft and source-cell save fingerprints independent of residual
     draftFingerprint: withScarecrowClanBin(SCARECROW_DRAFT_LITERAL),
   };
   expect(receipt.writerVersion).toBeLessThan(LIBRARY_WRITER_VERSION);
-  expect(
-    getEditorSaveState({
-      store: 'battlemech',
-      state: { ...state, librarySave: receipt },
-    }).library.state,
-  ).toBe('saved-older-writer');
+  expect(libraryState({ ...state, librarySave: receipt })).toBe(
+    'saved-older-writer',
+  );
   const changedDiagnostics = {
     ...state,
     unrecoveredCriticalSlots: SCARECROW_LOSS,
@@ -323,41 +312,27 @@ it('recognizes an unchanged pre-A2 receipt through the real source-cell writer c
   };
   expect(getUnitDraftFingerprint(state)).toBe(SCARECROW_DRAFT_LITERAL);
   expect(getUnitLibraryFingerprint(state)).not.toBe(SCARECROW_LIBRARY_LITERAL);
+  expect(libraryState({ ...state, librarySave: receipt })).toBe(
+    'saved-older-writer',
+  );
   expect(
-    getEditorSaveState({
-      store: 'battlemech',
-      state: { ...state, librarySave: receipt },
-    }).library.state,
-  ).toBe('saved-older-writer');
-  expect(
-    getEditorSaveState({
-      store: 'battlemech',
+    libraryState(
       // A store edit sets isModified, as every editor action does.
-      state: {
+      {
         ...state,
         model: 'UCU-F4 edited',
         isModified: true,
         librarySave: receipt,
       },
-    }).library.state,
+    ),
   ).toBe('changed');
   const current = createLibrarySaveReceipt(state, {
     id: receipt.id,
     version: 3,
   });
-  expect(
-    getEditorSaveState({
-      store: 'battlemech',
-      state: { ...state, librarySave: current },
-    }).library.state,
-  ).toBe('matched');
+  expect(libraryState({ ...state, librarySave: current })).toBe('matched');
   const { draftFingerprint: _missing, ...legacy } = receipt;
-  expect(
-    getEditorSaveState({
-      store: 'battlemech',
-      state: { ...state, librarySave: legacy },
-    }).library.state,
-  ).toBe('unknown');
+  expect(libraryState({ ...state, librarySave: legacy })).toBe('unknown');
 });
 
 describe('library receipts from before the S1 writer version', () => {

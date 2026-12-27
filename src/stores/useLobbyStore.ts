@@ -4,7 +4,6 @@
 
 import { create } from 'zustand';
 
-import type { IPeerRejectedEnvelope } from '@/lib/p2p/gameSessionChannel';
 import type {
   ILobbyChannel,
   ILobbyChannelResult,
@@ -22,8 +21,6 @@ interface LobbyStoreState {
   readonly channel: ILobbyChannel | null;
   readonly lobbyState: ILobbyState | null;
   readonly localPeerId: string | null;
-  readonly roomCode: string | null;
-  readonly lastRejection: IPeerRejectedEnvelope | null;
   readonly error: string | null;
   readonly unsubscribeState: (() => void) | null;
   readonly unsubscribeRejection: (() => void) | null;
@@ -32,7 +29,7 @@ interface LobbyStoreState {
 interface LobbyStoreActions {
   readonly bindChannel: (
     channel: ILobbyChannel,
-    options: { readonly localPeerId: string; readonly roomCode?: string },
+    options: { readonly localPeerId: string },
   ) => void;
   readonly unbindChannel: () => void;
   readonly initializeHost: () => ILobbyState | null;
@@ -58,8 +55,6 @@ const initialState: LobbyStoreState = {
   channel: null,
   lobbyState: null,
   localPeerId: null,
-  roomCode: null,
-  lastRejection: null,
   error: null,
   unsubscribeState: null,
   unsubscribeRejection: null,
@@ -75,18 +70,13 @@ export const useLobbyStore = create<LobbyStore>((set, get) => ({
       set({ lobbyState: state });
     });
     const unsubscribeRejection = channel.onPeerRejection((envelope) => {
-      set({
-        lastRejection: envelope,
-        error: formatLobbyRejection(envelope.reason),
-      });
+      set({ error: formatLobbyRejection(envelope.reason) });
     });
 
     set({
       channel,
       localPeerId: options.localPeerId,
-      roomCode: options.roomCode ?? null,
       lobbyState: channel.getState(),
-      lastRejection: null,
       error: null,
       unsubscribeState,
       unsubscribeRejection,

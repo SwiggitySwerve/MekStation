@@ -37,12 +37,6 @@ const canonical = (value) => {
   return value;
 };
 const json = (value) => JSON.stringify(canonical(value));
-// A token change without the reopened text, i.e. the plain cell it started from.
-const withoutReopenedText = (change) => {
-  const cell = { ...change };
-  delete cell.reopenedText;
-  return cell;
-};
 
 function createRoundTripDiff() {
   const bucketNames = [
@@ -214,14 +208,16 @@ function createRoundTripDiff() {
     // Unfiltered: every lost cell (system or not) and every rewritten cell, as plain triples.
     const rawIdentityLosses = [
       ...lostCells.map(triple),
-      ...tokenChanges.map(withoutReopenedText),
+      ...tokenChanges.map(triple),
     ];
 
-    const residual = noticeBefore.map((e) => ({
-      location: e.location,
-      slot: e.slot,
-      text: e.text,
-    }));
+    const noticeTriples = (entries) =>
+      entries.map((e) => ({
+        location: e.location,
+        slot: e.slot,
+        text: e.text,
+      }));
+    const residual = noticeTriples(noticeBefore);
     const exact = (c) => json([c.location, c.slot, c.text]);
     const nonSystem = lostCells
       .filter((c) => c.identity === 'non-system')
@@ -236,11 +232,7 @@ function createRoundTripDiff() {
     // is a harness failure, never a second reading kept beside the first. Unknown stays null.
     const saveLossBlock = (observed, storeEntries, noticeKey, unit, label) => {
       assert(observed, `Missing the ${label} save-loss observation`);
-      const triples = (storeEntries ?? []).map((e) => ({
-        location: e.location,
-        slot: e.slot,
-        text: e.text,
-      }));
+      const triples = noticeTriples(storeEntries ?? []);
       if (observed.entries !== null)
         assert.deepEqual(
           observed.entries,

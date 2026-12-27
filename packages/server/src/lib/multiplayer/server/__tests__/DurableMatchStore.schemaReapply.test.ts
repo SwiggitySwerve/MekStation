@@ -148,6 +148,11 @@ describe('DurableMatchStore SCHEMA_SQL re-apply', () => {
     }
   });
 
+  const readRows = (db: ReturnType<typeof openRaw>, table: string) =>
+    (db.prepare(`SELECT * FROM ${table}`).all() as object[]).map((row) =>
+      plain(row),
+    );
+
   it('preserves rows across re-apply', () => {
     applyStore(dbPath);
     const db = openRaw(dbPath);
@@ -156,12 +161,8 @@ describe('DurableMatchStore SCHEMA_SQL re-apply', () => {
     try {
       seedParentMatch(db);
       seedReceiptAndOutbox(db);
-      seededReceipts = (
-        db.prepare(`SELECT * FROM ${RECEIPTS}`).all() as object[]
-      ).map((row) => plain(row));
-      seededOutbox = (
-        db.prepare(`SELECT * FROM ${OUTBOX}`).all() as object[]
-      ).map((row) => plain(row));
+      seededReceipts = readRows(db, RECEIPTS);
+      seededOutbox = readRows(db, OUTBOX);
     } finally {
       db.close();
     }
@@ -169,16 +170,8 @@ describe('DurableMatchStore SCHEMA_SQL re-apply', () => {
     applyStore(dbPath);
     const reopened = openRaw(dbPath);
     try {
-      expect(
-        (reopened.prepare(`SELECT * FROM ${RECEIPTS}`).all() as object[]).map(
-          (row) => plain(row),
-        ),
-      ).toStrictEqual(seededReceipts);
-      expect(
-        (reopened.prepare(`SELECT * FROM ${OUTBOX}`).all() as object[]).map(
-          (row) => plain(row),
-        ),
-      ).toStrictEqual(seededOutbox);
+      expect(readRows(reopened, RECEIPTS)).toStrictEqual(seededReceipts);
+      expect(readRows(reopened, OUTBOX)).toStrictEqual(seededOutbox);
     } finally {
       reopened.close();
     }

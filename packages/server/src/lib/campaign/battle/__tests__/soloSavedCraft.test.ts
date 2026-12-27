@@ -1,9 +1,7 @@
 /**
- * A saved vehicle or fighter in a Solo campaign, fighter control rolls included. The same seeded campaign is
- * played with the catalog unit and with the editor's saved copy of it: the
- * first battle damages it, settlement records the damage, and the next battle
- * opens with that damage. The saved copy plays both exactly as the catalog
- * unit does.
+ * A saved vehicle or fighter in a Solo campaign. The same seeded campaign with
+ * the catalog unit and with the editor's saved copy must match in event types,
+ * end state, limits and settlement, and the next battle opens damaged.
  */
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
@@ -48,12 +46,6 @@ import {
 } from './soloOperationsFixture';
 
 type Family = 'vehicles' | 'aerospace';
-
-const settings = {
-  ...operationSettings,
-  radius: 4,
-  turnLimit: 3,
-};
 
 /** The aircraft meets guns that reach its altitude. */
 const opponentRef: Record<Family, string> = {
@@ -135,7 +127,7 @@ async function playTwoMissions(
     const opening = await launchSoloOperation(
       access,
       prepareSoloOperation(access, {
-        ...settings,
+        ...operationSettings,
         opponentRef: opponentRef[family],
         commandId,
         rosterUnitIds: ['alpha'],

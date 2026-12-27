@@ -1,11 +1,7 @@
 /**
- * DurableMatchStore capability compose (seam 2.2-COMPOSE).
- *
- * this.db is the match file (multiplayer-matches.db). Branch,
- * participant, and cursor tables live in SQLiteService's campaign
- * database. Building the branch store on this.db would either throw
- * "no such table" or, worse, grow an event_history_branches table
- * beside the match log.
+ * DurableMatchStore capability compose. These methods use the campaign database,
+ * where the branch, participant and cursor tables live, not the match file the
+ * store itself opens.
  */
 
 import type Database from 'better-sqlite3';
@@ -27,11 +23,8 @@ import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventH
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 /**
- * The campaign handle itself, for writers needing more than the branch
- * port's six questions — the S1 journal mirror appends events, a head
- * and a genesis branch in ONE transaction, which no narrow port can
- * express. Bound here rather than resolved by the store so "the
- * journal lives in the other file" stays one module's knowledge.
+ * The campaign database itself, for writers that need one transaction over
+ * several of its tables, which no narrow port can express.
  */
 export interface ICapabilityDatabaseHandle {
   capabilityDatabase(): Database.Database;

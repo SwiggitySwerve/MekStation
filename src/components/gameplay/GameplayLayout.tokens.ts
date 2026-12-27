@@ -76,56 +76,47 @@ export function buildGameplayTokenProjection({
     config.optionalRules,
   ).visibilityState as GameplayVisibilityState;
 
-  const baseTokens = buildGameplayTokens({
+  const projection = {
     currentState,
     config,
     session,
     unitInfoLookup,
     selectedUnitId,
-    validTargetIds:
-      currentState.phase === GamePhase.WeaponAttack ? [] : validTargetIds,
     activeTargetId,
     validPhysicalTargetIds,
     activePhysicalTargetId,
     playerSide,
     localFogPlayerId,
     visibilityState: effectiveVisibilityState,
-  });
+  };
 
-  const weaponTargetIds = deriveValidWeaponTargetIds({
-    // View-only: LOS blockers come from the units the viewer can see, the
-    // same units as the map's weapon-range projection.
-    currentState: viewerKnownCombatState(currentState, baseTokens),
-    selectedUnitId,
-    tokens: baseTokens,
-    mapRadius: config.mapRadius,
-    grid: combatGrid,
-    unitWeapons,
-    selectedWeaponIds,
-    optionalRules: config.optionalRules,
-    environmentalConditions: config.environmentalConditions,
-  });
+  let effectiveTargetIds = validTargetIds;
+  // An interactive weapon attack derives its targets from line of sight.
+  if (currentState.phase === GamePhase.WeaponAttack && hasInteractiveSession) {
+    const baseTokens = buildGameplayTokens({
+      ...projection,
+      validTargetIds: [],
+    });
+    effectiveTargetIds = deriveValidWeaponTargetIds({
+      // View-only: LOS blockers come from the units the viewer can see, the
+      // same units as the map's weapon-range projection.
+      currentState: viewerKnownCombatState(currentState, baseTokens),
+      selectedUnitId,
+      tokens: baseTokens,
+      mapRadius: config.mapRadius,
+      grid: combatGrid,
+      unitWeapons,
+      selectedWeaponIds,
+      optionalRules: config.optionalRules,
+      environmentalConditions: config.environmentalConditions,
+    });
+  }
 
   const tokens = buildGameplayTokens({
-    currentState,
-    config,
-    session,
-    unitInfoLookup,
-    selectedUnitId,
-    validTargetIds: selectEffectiveTargetIds({
-      currentState,
-      hasInteractiveSession,
-      validTargetIds,
-      weaponTargetIds,
-    }),
-    activeTargetId,
-    validPhysicalTargetIds,
-    activePhysicalTargetId,
+    ...projection,
+    validTargetIds: effectiveTargetIds,
     secondaryTargetIds,
     attackInfeasibleReasonByUnitId,
-    playerSide,
-    localFogPlayerId,
-    visibilityState: effectiveVisibilityState,
     activeUnitId,
     tonnageFallbackByUnitId,
   });
@@ -138,21 +129,4 @@ export function buildGameplayTokenProjection({
       ? { ...token, plannedTorso: composedTwist }
       : token,
   );
-}
-
-function selectEffectiveTargetIds({
-  currentState,
-  hasInteractiveSession,
-  validTargetIds,
-  weaponTargetIds,
-}: {
-  readonly currentState: IGameSession['currentState'];
-  readonly hasInteractiveSession: boolean;
-  readonly validTargetIds: readonly string[];
-  readonly weaponTargetIds: readonly string[];
-}): readonly string[] {
-  if (currentState.phase === GamePhase.WeaponAttack && hasInteractiveSession) {
-    return weaponTargetIds;
-  }
-  return validTargetIds;
 }

@@ -4,7 +4,6 @@
  * it, but the ARC-7L and a custom loadout can leave the arm empty. Close
  * the lug with armour that belongs to the forearm (owner ruling for the
  * equivalent UrbanMech socket, 2026-12-21: "Armour plate cap").
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

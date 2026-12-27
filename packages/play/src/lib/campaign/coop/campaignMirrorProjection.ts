@@ -20,7 +20,7 @@ import { Money } from '@/types/campaign/Money';
  * runs the day, a guest's never does.
  */
 export function applyAuthoritativeStateToGuestCampaign(
-  campaign: ICampaign,
+  campaign: ICampaignWithCommand,
   state: ICampaignAuthoritativeState,
 ): ICampaign {
   const currentDate = latestCampaignDate(
@@ -53,15 +53,16 @@ export function applyAuthoritativeStateToGuestCampaign(
 }
 
 /**
- * The viewer's markets without the offers the ledger has consumed (K14b): a
- * recruit whose deterministic `hired-<offerId>` pilot the ledger holds, and a
+ * The markets without the offers the ledger has consumed (K14b): a recruit
+ * whose deterministic `hired-<offerId>` pilot the ledger holds, and a
  * contract the ledger holds as accepted. So the co-op host's own page never
  * offers a hired recruit again. A decline stays only beside an offer still
- * listed (K14a's normalizer rule); a campaign without a market gains none.
- * The saved record is pruned the same way when a co-op command rewrites it.
+ * listed (K14a's normalizer rule, since a marker without its offer carries no
+ * fact); a campaign without a market gains none. The server prunes the saved
+ * record through this when a co-op command rewrites it.
  */
-function withoutConsumedOffers(
-  campaign: ICampaignWithCommand,
+export function withoutConsumedOffers(
+  campaign: Pick<ICampaignWithCommand, 'personnelMarket' | 'contractMarket'>,
   state: ICampaignAuthoritativeState,
 ): Pick<ICampaignWithCommand, 'personnelMarket' | 'contractMarket'> {
   const market = campaign.contractMarket;

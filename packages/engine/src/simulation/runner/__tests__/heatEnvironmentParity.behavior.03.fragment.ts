@@ -1,12 +1,3 @@
-/**
- * Behavior-class coverage for heat environment parity boundaries.
- *
- * The event-session heat resolver accepts water/fire providers, and the
- * quick-sim runner heat phase consumes occupied grid terrain for water/fire
- * effects. These tests keep the remaining generic environment boundary explicit
- * so the validation catalog does not overstate runner parity.
- */
-
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
@@ -143,6 +134,7 @@ describe('heat environment runner/interactive parity boundaries', () => {
 
     const runnerEvents: IGameEvent[] = [];
     const runnerD6 = [6, 6, 3, 3, 1].map((roll) => (roll - 1) / 6 + 0.001);
+    const runnerManifests = new Map<string, CriticalSlotManifest>();
     const runnerState = runHeatPhase({
       state: createRunnerHeatState(
         createRunnerUnit({
@@ -157,7 +149,7 @@ describe('heat environment runner/interactive parity boundaries', () => {
         nextInt: () => 2,
       } as unknown as SeededRandom,
       maxTechHeatScale: true,
-      manifestsByUnit: new Map<string, CriticalSlotManifest>(),
+      manifestsByUnit: runnerManifests,
     });
 
     const interactiveCritical = interactive.events.find(
@@ -189,5 +181,31 @@ describe('heat environment runner/interactive parity boundaries', () => {
       interactive.currentState.units['player-1'].componentDamage?.engineHits,
     ).toBe(1);
     expect(runnerState.units['player-1'].componentDamage?.engineHits).toBe(1);
+    expect(
+      runnerEvents.find((event) => event.type === GameEventType.CriticalHit),
+    ).toMatchObject({
+      phase: GamePhase.Heat,
+      payload: expect.objectContaining({
+        unitId: 'player-1',
+        location: 'right_torso',
+        component: 'engine',
+        count: 1,
+      }),
+    });
+    expect(
+      runnerEvents.find(
+        (event) => event.type === GameEventType.ComponentDestroyed,
+      ),
+    ).toMatchObject({
+      phase: GamePhase.Heat,
+      payload: expect.objectContaining({
+        unitId: 'player-1',
+        location: 'right_torso',
+        componentType: 'engine',
+      }),
+    });
+    expect(runnerManifests.get('player-1')?.right_torso?.[0]?.destroyed).toBe(
+      true,
+    );
   });
 });

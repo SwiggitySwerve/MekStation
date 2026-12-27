@@ -40,37 +40,25 @@ import {
 
 interface ForceOperationResponse {
   readonly success: boolean;
-  readonly id?: string;
-  readonly error?: string;
   readonly force?: {
     readonly id: string;
-    readonly assignments: readonly {
-      readonly id: string;
-      readonly slot: number;
-    }[];
+    readonly assignments: readonly { readonly id: string }[];
   };
 }
 
 interface ForceGetResponse {
   readonly force: {
-    readonly id: string;
-    readonly assignments: readonly {
-      readonly id: string;
-      readonly unitId: string | null;
-    }[];
+    readonly assignments: readonly { readonly unitId: string | null }[];
   };
 }
 
 interface EncounterOperationResponse {
   readonly success: boolean;
-  readonly id?: string;
-  readonly error?: string;
   readonly encounter?: { readonly id: string; readonly description?: string };
 }
 
 interface EncounterGetResponse {
   readonly encounter: {
-    readonly id: string;
     readonly description?: string;
     readonly playerForce?: { readonly forceId: string } | null;
     readonly opponentForce?: { readonly forceId: string } | null;
@@ -252,9 +240,7 @@ describe('createInProcessApiFetch', () => {
       (await validationRes.json()) as EncounterValidationResponse;
     expect(validation.validation).toMatchObject({ valid: true, errors: [] });
 
-    // `getForceService()` / `getEncounterService()` prove the singletons
-    // the router bootstrapped are the same ones production code reaches —
-    // no parallel service instance was created for the test.
+    // Read both back through the production services.
     expect(getForceService().getForce(playerForceId)?.id).toBe(playerForceId);
     expect(getEncounterService().getEncounter(encounterId)?.id).toBe(
       encounterId,

@@ -1,5 +1,4 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { maintenanceToday } from '@/lib/finances/FinanceService';
@@ -10,6 +9,7 @@ import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
+import { createTestForce } from '../../__tests__/marketCampaign.test-helpers';
 import { selectDailyCostProjection } from '../../dailyCostProjection';
 import { processDailyCosts } from '../../dailyCostsProcessing';
 import { createMaintenanceProcessor } from '../maintenanceProcessor';
@@ -21,12 +21,13 @@ function company(
   arrivesOn?: string,
 ): ICampaign {
   const base = createCampaign('Test', 'davion', {}, CampaignType.MERCENARY);
-  const root = {
-    id: base.rootForceId,
-    name: 'Company',
-    subForceIds: [],
-    unitIds: ['unit'],
-  } as unknown as IForce;
+  const root = createTestForce(
+    base.rootForceId,
+    'Company',
+    undefined,
+    [],
+    ['unit'],
+  );
   const missions = new Map(base.missions);
   if (contract)
     missions.set('c', {

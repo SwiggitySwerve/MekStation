@@ -75,7 +75,7 @@ import {
 import { GameSide } from '@/types/gameplay';
 import { PilotType } from '@/types/pilot';
 
-import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
+import { campaignBattleFixture, WHOLE } from './campaignBattleFixture';
 
 jest.mock('@/lib/campaign/sync/campaignJournalAuthorityEnabled', () => ({
   isCampaignJournalAuthorityEnabled: () => true,
@@ -93,10 +93,8 @@ jest.mock('@/lib/multiplayer/server/CampaignHostRegistry', () => ({
 jest.mock('@/lib/multiplayer/server/getDefaultMatchStore', () => ({
   getDefaultMatchStore: () => ({ listMatches: mockMatches }),
 }));
-useCampaignE2eEnvironment();
 
 const ID = 'damaged';
-const WHOLE = { CT: 10, LT: 8 };
 let folder: string;
 let pilotId: string;
 
@@ -142,6 +140,12 @@ const record = (id = ID): SerializedCampaign => {
   return read.record;
 };
 const vaultPilot = () => getPilotRepository().getById(pilotId)!;
+const { first, lostBattle, count } = campaignBattleFixture(
+  ID,
+  () => pilotId,
+  record,
+  put,
+);
 const ids = (list: readonly { matchId: string }[] | undefined) =>
   (list ?? []).map(({ matchId }) => matchId);
 
@@ -159,143 +163,6 @@ async function put(body: SerializedCampaign['body'], id = ID): Promise<void> {
     id,
   );
   if (saved.status !== 200) throw new Error(JSON.stringify(saved.body));
-}
-
-function first(): SerializedCampaign {
-  const campaign = buildPopulatedCampaign();
-  const root = campaign.forces.get(campaign.rootForceId)!;
-  return buildSerializedCampaign(
-    {
-      ...campaign,
-      id: ID,
-      forces: new Map([[root.id, { ...root, unitIds: ['unit-a'] }]]),
-      unitMaxStates: {
-        'unit-a': {
-          maxArmorPerLocation: WHOLE,
-          maxStructurePerLocation: WHOLE,
-          maxAmmoPerBin: {},
-        },
-      },
-    } as unknown as typeof campaign,
-    'device',
-    1,
-    {
-      campaignId: ID,
-      units: [
-        {
-          unitId: 'unit-a',
-          unitRef: 'locust-lct-1v',
-          unitSource: 'canonical',
-          unitName: 'Locust LCT-1V',
-          chassisVariant: 'LCT-1V',
-          readiness: 'Ready',
-          pilotId,
-        },
-      ],
-      pilots: [
-        {
-          pilotId,
-          pilotName: 'Natasha',
-          status: CampaignPilotStatus.Active,
-          wounds: 0,
-          recoveryTime: 0,
-          xp: 0,
-          campaignXpEarned: 0,
-          campaignKills: 0,
-          campaignMissions: 0,
-          primaryRole: CampaignPersonnelRole.PILOT,
-          rankIndex: 0,
-          hireDate: '3025-01-01T00:00:00.000Z',
-          injuries: [],
-        },
-      ],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-    } as unknown as Parameters<typeof buildSerializedCampaign>[3],
-  );
-}
-
-/** The company's Locust is destroyed and its pilot dies; the enemy wins. */
-function lostBattle(matchId: string, crew = pilotId): ICombatOutcome {
-  const unit = (unitId: string, side: GameSide, lost: boolean) => ({
-    unitId,
-    side,
-    destroyed: lost,
-    finalStatus: lost ? UnitFinalStatus.Destroyed : UnitFinalStatus.Intact,
-    armorRemaining: lost ? { CT: 0, LT: 0 } : WHOLE,
-    internalsRemaining: lost ? { CT: 0, LT: 3 } : WHOLE,
-    destroyedLocations: lost ? ['CT'] : [],
-    destroyedComponents: [],
-    heatEnd: 0,
-    ammoRemaining: {},
-    ...(side === GameSide.Player && { pilotRef: crew }),
-    pilotState: {
-      conscious: !lost,
-      wounds: lost ? 6 : 0,
-      killed: lost,
-      finalStatus: lost ? PilotFinalStatus.KIA : PilotFinalStatus.Active,
-    },
-  });
-  return {
-    version: COMBAT_OUTCOME_VERSION,
-    matchId,
-    contractId: null,
-    scenarioId: null,
-    endReason: CombatEndReason.Destruction,
-    report: {
-      version: 1,
-      matchId,
-      winner: GameSide.Opponent,
-      reason: 'destruction',
-      turnCount: 4,
-      units: [
-        {
-          unitId: 'unit-a',
-          side: GameSide.Player,
-          designation: 'Locust LCT-1V',
-          damageDealt: 3,
-          damageReceived: 30,
-          kills: 0,
-          heatProblems: 0,
-          physicalAttacks: 0,
-          xpPending: true,
-        },
-      ],
-      mvpUnitId: null,
-      log: [],
-    },
-    unitDeltas: [
-      unit('unit-a', GameSide.Player, true),
-      {
-        ...unit('ally-a', GameSide.Player, true),
-        pilotRef: undefined,
-        playedBy: 'computer',
-      },
-      unit('enemy-a', GameSide.Opponent, false),
-    ],
-    capturedAt: '2026-12-24T12:00:00.000Z',
-  };
-}
-
-/** Counts a battle as the browser does: the pilots first, then the campaign. */
-async function count(outcome: ICombatOutcome, id = ID): Promise<void> {
-  const repository = getPilotRepository();
-  const pilots = record(id).body.rosterProjection!.pilots.map(
-    (entry) => repository.getById(entry.pilotId)!,
-  );
-  const settled = planCoopBattle(
-    record(id),
-    outcome,
-    pilots,
-    '2026-12-24T12:01:00.000Z',
-  );
-  creditBattlePilots(repository, pilots, settled.plan, settled.roster);
-  await put(settled.body, id);
-  applyCampaignPilotRecords(
-    getSQLiteService().getDatabase(),
-    campaignPilotRecords(id, settled.roster),
-  );
 }
 
 /** Everything stored of the damaged campaign, byte for byte. */
@@ -1855,7 +1722,7 @@ it.each([
   'keeps XP earned elsewhere after training (lost save $lost, roster sent first $rosterFirst)',
   async ({ lost, rosterFirst }) => {
     await put(first().body);
-    const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+    const { cost } = getPilotService().canImprove('gunnery', vaultPilot());
     if (cost === null) throw new Error('No gunnery improvement available');
     getPilotRepository().addXp(pilotId, cost - 2);
     if (rosterFirst)
@@ -1900,7 +1767,7 @@ it.each([
   'counts a backup’s previously credited waiting battle once (paid $paid, indexed $index)',
   async ({ paid, index }) => {
     const pending = wounded('paid-battle');
-    const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+    const { cost } = getPilotService().canImprove('gunnery', vaultPilot());
     if (cost === null) throw new Error('No gunnery improvement available');
     getPilotRepository().addXp(pilotId, cost - 1);
     await put({ ...first().body, pendingBattleOutcomes: [pending] });
@@ -2146,7 +2013,7 @@ it.each([
 
 it('keeps a paid roster receipt sent before a backup’s waiting battle was saved', async () => {
   const pending = wounded('roster-first');
-  const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+  const { cost } = getPilotService().canImprove('gunnery', vaultPilot());
   if (cost === null) throw new Error('No gunnery improvement available');
   getPilotRepository().addXp(pilotId, cost - 1);
   await put({ ...first().body, pendingBattleOutcomes: [pending] });
@@ -2199,7 +2066,7 @@ it('a battle first counted on a backup repair keeps one credit after deleting th
 
 it('keeps the skill and its price after repair and recount', async () => {
   await put(first().body);
-  const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+  const { cost } = getPilotService().canImprove('gunnery', vaultPilot());
   expect(cost).toBeGreaterThan(1);
   if (cost === null) throw new Error('No gunnery improvement available');
   getPilotRepository().addXp(pilotId, cost - 1);
@@ -2301,8 +2168,8 @@ describe('recounting a repaired battle after correction', () => {
     },
   });
 
-  function won(): ICombatOutcome {
-    const battle = wounded(matchId);
+  function won(target = matchId): ICombatOutcome {
+    const battle = wounded(target);
     return {
       ...battle,
       report: { ...battle.report, winner: GameSide.Player },
@@ -2356,6 +2223,13 @@ describe('recounting a repaired battle after correction', () => {
     }
   }
 
+  /** Repairs `from` and counts the copy's first waiting battle. */
+  const countCopy = async (from: string) => {
+    const copy = await repair(from);
+    await settle(copy.campaignId, copy.body.pendingBattleOutcomes![0]!);
+    return copy.campaignId;
+  };
+
   async function correct(id: string, target = matchId, hits = 2) {
     const result = await call(
       correctionHandler,
@@ -2377,7 +2251,7 @@ describe('recounting a repaired battle after correction', () => {
   it.each([false, true])(
     'keeps pilot credit after a correction, paid training %s',
     async (paid) => {
-      const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+      const { cost } = getPilotService().canImprove('gunnery', vaultPilot());
       if (cost === null) throw new Error('No training');
       getPilotRepository().addXp(pilotId, cost - 1);
       await put({ ...first().body, battleUnitManifests: launch() });
@@ -2448,9 +2322,7 @@ describe('recounting a repaired battle after correction', () => {
           const deleted = 'recount' in scenario;
           const gun = skill === 'gunnery';
           const service = getPilotService();
-          const { cost } = gun
-            ? service.canImproveGunnery(vaultPilot())
-            : service.canImprovePiloting(vaultPilot());
+          const { cost } = service.canImprove(skill, vaultPilot());
           if (cost === null) throw new Error('No training');
           getPilotRepository().addXp(pilotId, cost - 1);
           await put({ ...first().body, battleUnitManifests: launch() });
@@ -2652,12 +2524,7 @@ describe('recounting a repaired battle after correction', () => {
           ).toBe(200);
         };
         const win = async (id: string, match: string) => {
-          const battle = won();
-          await settle(id, {
-            ...battle,
-            matchId: match,
-            report: { ...battle.report, matchId: match },
-          });
+          await settle(id, won(match));
         };
         const fallbackCopy = async (id: string, discarded: boolean) => {
           cutOff(id);
@@ -2741,14 +2608,6 @@ describe('recounting a repaired battle after correction', () => {
           battleUnitManifests: launch(),
           coopSession,
         });
-        const victory = (id: string) => {
-          const result = won();
-          return {
-            ...result,
-            matchId: id,
-            report: { ...result.report, matchId: id },
-          };
-        };
         await settle(ID, won());
         let outside = 0;
         for (const action of order.split(' then ')) {
@@ -2769,7 +2628,7 @@ describe('recounting a repaired battle after correction', () => {
               campaignId: 'other',
               pilots: [{ pilotId, earned: outside, unspent: outside }],
             });
-          } else await settle(ID, victory('excluded'));
+          } else await settle(ID, won('excluded'));
         }
         const trained = order.includes('training');
         const before = career();
@@ -2789,7 +2648,7 @@ describe('recounting a repaired battle after correction', () => {
         await settle(id, copy.body.pendingBattleOutcomes![0]!);
         expect(original()).toEqual(source);
         const retained = career();
-        await settle(id, victory('fresh'));
+        await settle(id, won('fresh'));
         const total = expected + (trained ? 200 : 0);
         expect([retained, career()]).toEqual([
           { xp: expected, total, gunnery: trained ? 3 : 4 },
@@ -2807,25 +2666,17 @@ describe('recounting a repaired battle after correction', () => {
   ])(
     'keeps paid training and $elsewhere outside XP when correcting an older fallback with $waiting waiting',
     async ({ elsewhere, waiting }) => {
-      const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+      const { cost } = getPilotService().canImprove('gunnery', vaultPilot());
       if (cost === null) throw new Error('No training');
       getPilotRepository().addXp(pilotId, cost - waiting - 1);
-      const battle = (id: string) => {
-        const result = won();
-        return {
-          ...result,
-          matchId: id,
-          report: { ...result.report, matchId: id },
-        };
-      };
-      const pending = [won(), battle('second')].slice(0, waiting);
+      const pending = [won(), won('second')].slice(0, waiting);
       await put({
         ...first().body,
         coopSession: { mode: 'host', matchId: 'session' },
         pendingBattleOutcomes: pending,
       });
       for (const outcome of pending) await settle(ID, outcome);
-      await settle(ID, battle('lost'));
+      await settle(ID, won('lost'));
       expect(career().xp).toBe(cost);
       expect(
         (await call(trainHandler, 'POST', { purchaseId: 'gunnery' }, pilotId))
@@ -2875,7 +2726,7 @@ describe('recounting a repaired battle after correction', () => {
         expect(pool(id)).toBe(salvage);
         expect(career()).toEqual(expected);
       }
-      await settle(id, battle('fresh'));
+      await settle(id, won('fresh'));
       expect(career().xp).toBe(elsewhere + 1);
       const fresh = await correct(id, 'fresh');
       expect(career()).toEqual(expected);
@@ -2891,7 +2742,7 @@ describe('recounting a repaired battle after correction', () => {
   it.each(['before', 'after', 'none', 'untrained'])(
     'keeps vault purchases between corrections with outside credit %s',
     async (timing) => {
-      const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+      const { cost } = getPilotService().canImprove('gunnery', vaultPilot());
       if (cost === null) throw new Error('No training');
       getPilotRepository().addXp(pilotId, cost - (timing === 'before' ? 2 : 1));
       await put({
@@ -2899,12 +2750,7 @@ describe('recounting a repaired battle after correction', () => {
         coopSession: { mode: 'host', matchId: 'session' },
       });
       await settle(ID, won());
-      const later = won();
-      await settle(ID, {
-        ...later,
-        matchId: 'later',
-        report: { ...later.report, matchId: 'later' },
-      });
+      await settle(ID, won('later'));
       cutOff();
       damageNewest('missing player delta');
       const source = original();
@@ -2970,7 +2816,7 @@ describe('recounting a repaired battle after correction', () => {
   ])(
     'counts a recovered award once after correction and recreation ($initial, training $trained, outside $outside)',
     async ({ initial, trained, outside, deleteFirst }) => {
-      const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+      const { cost } = getPilotService().canImprove('gunnery', vaultPilot());
       if (cost === null) throw new Error('No training');
       getPilotRepository().addXp(pilotId, cost - 1);
       const fatal = lostBattle(matchId);
@@ -2995,12 +2841,7 @@ describe('recounting a repaired battle after correction', () => {
       await settle(ID, outcome);
       cutOff();
       const source = original();
-      const openCopy = async () => {
-        const copy = await repair();
-        await settle(copy.campaignId, copy.body.pendingBattleOutcomes![0]!);
-        return copy.campaignId;
-      };
-      let id = await openCopy();
+      let id = await countCopy(ID);
       const correctHits = async (hits: number) =>
         settle(id, await correct(id, matchId, hits));
       if (initial !== 'won') {
@@ -3030,7 +2871,7 @@ describe('recounting a repaired battle after correction', () => {
         expect((await call(idHandler, 'DELETE', undefined, id)).status).toBe(
           204,
         );
-        id = await openCopy();
+        id = await countCopy(ID);
         if (initial !== 'won') await correctHits(1);
         expect(career()).toEqual(expected);
       }
@@ -3042,7 +2883,7 @@ describe('recounting a repaired battle after correction', () => {
             204,
           );
           const previous = id;
-          id = await openCopy();
+          id = await countCopy(ID);
           expect(id).not.toBe(previous);
           expect(career()).toEqual(initial === 'won' ? expected : fatalCareer);
         }
@@ -3054,7 +2895,7 @@ describe('recounting a repaired battle after correction', () => {
       // Delete with a live award, then correct the replacement. A point
       // still available to spend must remain reversible.
       expect((await call(idHandler, 'DELETE', undefined, id)).status).toBe(204);
-      id = await openCopy();
+      id = await countCopy(ID);
       if (initial === 'won') await correctHits(6);
       expect(career()).toEqual(fatalCareer);
       // The fatal pilot cannot fly another mission. A later roster
@@ -3075,7 +2916,7 @@ describe('recounting a repaired battle after correction', () => {
       };
       expect(career()).toEqual(afterFresh);
       expect((await call(idHandler, 'DELETE', undefined, id)).status).toBe(204);
-      id = await openCopy();
+      id = await countCopy(ID);
       if (initial !== 'won') await correctHits(1);
       expect(career()).toEqual({
         ...expected,
@@ -3096,7 +2937,7 @@ describe('recounting a repaired battle after correction', () => {
   ])(
     'repairs a damaged copy without returning spent credit (training $trained, hits $hits, outside $outside)',
     async ({ trained, hits, outside }) => {
-      const { cost } = getPilotService().canImproveGunnery(vaultPilot());
+      const { cost } = getPilotService().canImprove('gunnery', vaultPilot());
       if (cost === null) throw new Error('No training');
       getPilotRepository().addXp(pilotId, cost - 1);
       await put({
@@ -3106,11 +2947,6 @@ describe('recounting a repaired battle after correction', () => {
       await settle(ID, won());
       cutOff();
       const source = original();
-      const countCopy = async (id: string) => {
-        const copy = await repair(id);
-        await settle(copy.campaignId, copy.body.pendingBattleOutcomes![0]!);
-        return copy.campaignId;
-      };
       let id = await countCopy(ID);
       if (trained)
         expect(
@@ -3141,12 +2977,7 @@ describe('recounting a repaired battle after correction', () => {
       // The next fallback contains a different result. The old price
       // must not swallow a later roster payment while that result waits.
       await settle(id, await correct(id, matchId, 6));
-      const fresh = won();
-      await settle(id, {
-        ...fresh,
-        matchId: 'different',
-        report: { ...fresh.report, matchId: 'different' },
-      });
+      await settle(id, won('different'));
       cutOff(id);
       const later = await repair(id);
       expect(ids(later.body.pendingBattleOutcomes)).toEqual(['different']);
@@ -3176,18 +3007,13 @@ describe('recounting a repaired battle after correction', () => {
       await settle(ID, won());
       cutOff();
       const source = original();
-      const recount = async (parent: string) => {
-        const copy = await repair(parent);
-        await settle(copy.campaignId, copy.body.pendingBattleOutcomes![0]!);
-        return copy.campaignId;
-      };
-      let id = await recount(ID);
+      let id = await countCopy(ID);
       const copies = [id];
       for (let i = 0; i < depth; i++) {
         await settle(id, await correct(id, matchId, 6));
         expect(career().xp).toBe(199);
         cutOff(id);
-        id = await recount(id);
+        id = await countCopy(id);
         copies.push(id);
         await settle(id, await correct(id, matchId, 1));
         expect(career().xp).toBe(200);
@@ -3223,7 +3049,7 @@ describe('recounting a repaired battle after correction', () => {
           204,
         );
       for (let i = 0; i < 2; i++) {
-        id = await recount(ID);
+        id = await countCopy(ID);
         expect(career()).toEqual(expected);
         expect(original()).toEqual(source);
         await settle(id, await correct(id, matchId, 6));

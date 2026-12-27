@@ -170,10 +170,6 @@ describe('SaveUnitDialog', () => {
   });
 
   it('accepts Save while the name is validating and waits for the result', () => {
-    (unitNameValidator.validateUnitName as jest.Mock).mockImplementation(
-      () => new Promise(() => {}), // Never resolves
-    );
-
     render(<SaveUnitDialog {...defaultProps} />);
 
     const saveButton = screen.getByRole('button', { name: /Save/i });

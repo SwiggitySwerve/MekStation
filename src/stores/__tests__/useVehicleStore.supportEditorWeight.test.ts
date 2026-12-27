@@ -17,6 +17,7 @@ import {
   SUPPORT_LASER,
   makeCatalogResolver,
 } from '@/utils/construction/vehicle/__tests__/supportEditorWeight.test-helpers';
+import { makeSupportValidationInput } from '@/utils/construction/vehicle/__tests__/supportFireControlActionsAndValidation.test-helpers';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/supportWeight';
 import { validateVehicleConstruction } from '@/utils/construction/vehicle/vehicleValidation';
@@ -103,7 +104,6 @@ describe('Small support vehicle (< 5 t) live editor turret, power amp, fuel and 
       secondaryTurretType: TurretType.NONE,
       secondaryTurretEquipmentWeight: 0,
       secondaryTurretStructureWeight: 0,
-      armorType: ArmorTypeEnum.STANDARD,
       armorAllocation: { Front: 4, Left: 4, Right: 4, Rear: 4, Turret: 4 },
       energyWeaponWeight: figures.energyWeapons,
       powerAmpWeight: figures.powerAmplifiers,
@@ -118,26 +118,18 @@ describe('Small support vehicle (< 5 t) live editor turret, power amp, fuel and 
 
   it('rejects half-ton turret mismatch on small support while keeping >= 5 t threshold at half-ton + power amp', () => {
     // 4.999 t: stale 0.5 t turret weight is rejected.
-    const smallBadTurret = validateVehicleConstruction({
-      unitType: UnitType.SUPPORT_VEHICLE,
-      tonnage: 4.999,
-      motionType: GroundMotionType.WHEELED,
-      engineType: EngineType.ICE,
-      engineTechRating: 3,
-      cruiseMP: 4,
-      turretType: TurretType.SINGLE,
-      turretEquipmentWeight: 0.015,
-      turretStructureWeight: 0.5,
-      secondaryTurretType: TurretType.NONE,
-      secondaryTurretEquipmentWeight: 0,
-      secondaryTurretStructureWeight: 0,
-      armorType: ArmorTypeEnum.STANDARD,
-      armorAllocation: { Front: 4, Left: 4, Right: 4, Rear: 4, Turret: 4 },
-      energyWeaponWeight: 0.015,
-      powerAmpWeight: 0,
-      structureType: VehicleStructureType.STANDARD,
-      totalWeight: 2,
-    });
+    const smallBadTurret = validateVehicleConstruction(
+      makeSupportValidationInput({
+        tonnage: 4.999,
+        motionType: GroundMotionType.WHEELED,
+        turretType: TurretType.SINGLE,
+        turretEquipmentWeight: 0.015,
+        turretStructureWeight: 0.5,
+        armorAllocation: { Front: 4, Left: 4, Right: 4, Rear: 4, Turret: 4 },
+        energyWeaponWeight: 0.015,
+        totalWeight: 2,
+      }),
+    );
     expect(smallBadTurret.errors.map((e) => e.ruleId)).toEqual([
       'VAL-VEHICLE-TURRET',
     ]);
@@ -156,7 +148,6 @@ describe('Small support vehicle (< 5 t) live editor turret, power amp, fuel and 
       secondaryTurretType: TurretType.NONE,
       secondaryTurretEquipmentWeight: 0,
       secondaryTurretStructureWeight: 0,
-      armorType: ArmorTypeEnum.STANDARD,
       armorAllocation: { Front: 4, Left: 4, Right: 4, Rear: 4, Turret: 4 },
       energyWeaponWeight: 0.25,
       powerAmpWeight: 0,
@@ -206,7 +197,6 @@ describe('Small support vehicle (< 5 t) live editor turret, power amp, fuel and 
       secondaryTurretType: TurretType.NONE,
       secondaryTurretEquipmentWeight: 0,
       secondaryTurretStructureWeight: 0,
-      armorType: ArmorTypeEnum.STANDARD,
       armorAllocation: { Front: 4, Left: 4, Right: 4, Rear: 4, Turret: 4 },
       energyWeaponWeight: 0.015,
       powerAmpWeight: 0,

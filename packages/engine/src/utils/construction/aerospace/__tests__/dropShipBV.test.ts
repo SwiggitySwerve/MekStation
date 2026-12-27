@@ -70,10 +70,11 @@ describe('DropShip defensive BV slice (MegaMek 48fcb2f64)', () => {
       ...union,
       equipment: [{ equipmentId: 'ISGuardianECMSuite', arc: 'FL' }],
     };
-    expect(
-      calculateBattleValueForUnit(unit, { gunnery: 0, piloting: 0 }),
-    ).toEqual(calculateBattleValueForUnit(unit));
-    expect(calculateBattleValueForUnit(unit)?.breakdown).toMatchObject({
+    const skilled = { gunnery: 0, piloting: 0 };
+    const skilledResult = calculateBattleValueForUnit(unit, skilled);
+    const baseline = calculateBattleValueForUnit(unit);
+    expect(skilledResult).toEqual(baseline);
+    expect(baseline?.breakdown).toMatchObject({
       defensive: 1693,
     });
   });
@@ -88,22 +89,19 @@ describe('DropShip defensive BV slice (MegaMek 48fcb2f64)', () => {
       explosivePenalties: 99,
     };
     expect(calculateAerospaceDefensiveBV(input).defensive).toBe(0);
-    expect(
-      calculateAerospaceDefensiveBV({
-        ...input,
-        totalArmorPoints: 40,
-        structuralIntegrity: 5,
-        armorType: 'stealth',
-      }).defensive,
-    ).toBe(143);
-    expect(
-      calculateAerospaceDefensiveBV({
-        ...input,
-        totalArmorPoints: 40,
-        structuralIntegrity: 5,
-        armorType: 'reactive',
-      }).defensive,
-    ).toBe(160);
+    for (const [armorType, defensive] of [
+      ['stealth', 143],
+      ['reactive', 160],
+    ] as const) {
+      expect(
+        calculateAerospaceDefensiveBV({
+          ...input,
+          totalArmorPoints: 40,
+          structuralIntegrity: 5,
+          armorType,
+        }).defensive,
+      ).toBe(defensive);
+    }
   });
 
   it('rejects absent required contract defense facts while preserving zero', () => {

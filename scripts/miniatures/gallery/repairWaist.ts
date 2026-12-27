@@ -1,7 +1,6 @@
 /**
  * Rejoin flank or shoulder details split at the exact conversion waist.
  * Only the owning section may remove them. Never widen a cut to claim a seam.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

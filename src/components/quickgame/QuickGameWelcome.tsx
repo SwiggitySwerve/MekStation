@@ -77,7 +77,6 @@ export function QuickGameWelcome({
 
         <Button
           variant="primary"
-          size="lg"
           className="w-full"
           onClick={onStart}
           data-testid="start-quick-game-btn"

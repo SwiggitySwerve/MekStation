@@ -2,7 +2,6 @@
  * A horizontal conversion seam can leave two upper thigh pieces on each
  * side of a broad torso. Rejoin their original rims before fitting an arm
  * or torso cut. The central pelvis must survive either complete leg loss.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

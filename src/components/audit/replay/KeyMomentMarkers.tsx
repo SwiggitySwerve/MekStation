@@ -35,33 +35,45 @@ interface KeyMoment {
   readonly sequence: number;
   readonly position: number;
   readonly type: GameEventType;
+  readonly color: string;
   readonly label: string;
 }
 
 // =============================================================================
-// Color mapping
+// Badges
 // =============================================================================
 
-/**
- * Five key-moment event types and their badge colors. Per the spec
- * scenario "Key-moment markers render at the correct positions": red /
- * orange / purple / yellow / gray.
- *
- * `CriticalHit` and `CriticalHitResolved` share the orange badge —
- * legacy and Phase-4 emitters both surface as critical hits.
- */
-const MARKER_COLOR: Partial<Record<GameEventType, string>> = {
-  [GameEventType.UnitDestroyed]: 'bg-red-500 hover:bg-red-400',
-  [GameEventType.CriticalHit]: 'bg-orange-500 hover:bg-orange-400',
-  [GameEventType.CriticalHitResolved]: 'bg-orange-500 hover:bg-orange-400',
-  [GameEventType.AmmoExplosion]: 'bg-purple-500 hover:bg-purple-400',
-  [GameEventType.PilotHit]: 'bg-yellow-500 hover:bg-yellow-400',
-  [GameEventType.UnitFell]: 'bg-gray-400 hover:bg-gray-300',
+const CRITICAL_HIT = {
+  color: 'bg-orange-500 hover:bg-orange-400',
+  label: 'Critical Hit',
 };
 
-const TARGET_TYPES: ReadonlySet<GameEventType> = new Set(
-  Object.keys(MARKER_COLOR) as GameEventType[],
-);
+/**
+ * Badge colour and tooltip name of each key-moment event type. The legacy and
+ * resolved critical-hit events share one badge.
+ */
+const MARKERS: Partial<
+  Record<GameEventType, { readonly color: string; readonly label: string }>
+> = {
+  [GameEventType.UnitDestroyed]: {
+    color: 'bg-red-500 hover:bg-red-400',
+    label: 'Unit Destroyed',
+  },
+  [GameEventType.CriticalHit]: CRITICAL_HIT,
+  [GameEventType.CriticalHitResolved]: CRITICAL_HIT,
+  [GameEventType.AmmoExplosion]: {
+    color: 'bg-purple-500 hover:bg-purple-400',
+    label: 'Ammo Explosion',
+  },
+  [GameEventType.PilotHit]: {
+    color: 'bg-yellow-500 hover:bg-yellow-400',
+    label: 'Pilot Hit',
+  },
+  [GameEventType.UnitFell]: {
+    color: 'bg-gray-400 hover:bg-gray-300',
+    label: 'Unit Fell',
+  },
+};
 
 // =============================================================================
 // Component
@@ -84,13 +96,15 @@ export function KeyMomentMarkers({
     const scale = { minSequence, maxSequence, positions };
     const out: KeyMoment[] = [];
     for (const event of events) {
-      if (!TARGET_TYPES.has(event.type)) continue;
+      const marker = MARKERS[event.type];
+      if (!marker) continue;
       out.push({
         id: event.id,
         sequence: event.sequence,
         position: replayMarkerPosition(event.sequence, scale),
         type: event.type,
-        label: formatLabel(event),
+        color: marker.color,
+        label: `${marker.label} — Turn ${event.turn} (#${event.sequence})`,
       });
     }
     return out;
@@ -110,7 +124,7 @@ export function KeyMomentMarkers({
           data-testid={`key-moment-marker-${moment.id}`}
           data-event-type={moment.type}
           className={`pointer-events-auto absolute top-0 h-full w-2 cursor-pointer rounded-sm transition-all duration-150 ${
-            MARKER_COLOR[moment.type]
+            moment.color
           } opacity-80 hover:scale-110 hover:opacity-100`}
           style={{
             left: `${moment.position * 100}%`,
@@ -125,33 +139,4 @@ export function KeyMomentMarkers({
       ))}
     </div>
   );
-}
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-/**
- * Build a hover-tooltip label for a key-moment badge. Plain-English so
- * the user can identify the event without parsing the type string.
- */
-function formatLabel(event: IGameEvent): string {
-  const baseLabel = ((): string => {
-    switch (event.type) {
-      case GameEventType.UnitDestroyed:
-        return 'Unit Destroyed';
-      case GameEventType.CriticalHit:
-      case GameEventType.CriticalHitResolved:
-        return 'Critical Hit';
-      case GameEventType.AmmoExplosion:
-        return 'Ammo Explosion';
-      case GameEventType.PilotHit:
-        return 'Pilot Hit';
-      case GameEventType.UnitFell:
-        return 'Unit Fell';
-      default:
-        return String(event.type);
-    }
-  })();
-  return `${baseLabel} — Turn ${event.turn} (#${event.sequence})`;
 }

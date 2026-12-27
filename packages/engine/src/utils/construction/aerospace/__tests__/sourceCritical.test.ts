@@ -549,6 +549,32 @@ Small Laser
 5.0
 </tonnage>`;
 
+const STUKA_NOSE_OVERFLOW_BLK = replaceBlock(
+  STUKA_STU_K10_BLK,
+  'Nose Equipment',
+  [
+    'LRM 20',
+    'Small Laser',
+    'Small Laser',
+    'Small Laser',
+    'Small Laser',
+    'Small Laser',
+  ],
+);
+
+const HYDASPES_LEFT_WING_OVERFLOW_BLK = replaceBlock(
+  HYDASPES_BLK,
+  'Left Wing Equipment',
+  [
+    'CLERLargeLaser',
+    'CLLRM15',
+    'CLArtemisIV',
+    'CLMediumPulseLaser',
+    'CLMediumPulseLaser',
+    'CLERSmallLaser',
+  ],
+);
+
 describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek 48fcb2f64)', () => {
   describe('baseline genuine pinned fixtures pass with zero issues and zero gaps', () => {
     it.each([
@@ -573,16 +599,7 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
 
   describe('arc weapon slot limits (TestAero.availableSpace, TestAero.java:209-248,679-755)', () => {
     it('enforces standard 5/5/5/5 arc caps and rejects 6th weapon in Nose (Stuka STU-K10)', () => {
-      const doc = parseBlk(
-        replaceBlock(STUKA_STU_K10_BLK, 'Nose Equipment', [
-          'LRM 20',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-        ]),
-      );
+      const doc = parseBlk(STUKA_NOSE_OVERFLOW_BLK);
       const result = evaluateAerospaceSourceCriticals(doc);
       expect(result.isValid).toBe(false);
       expect(result.availableSpace).toEqual({
@@ -600,16 +617,7 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
       expect(validateAerospaceSource(doc)).toContain(
         'Nose has 6 weapons but it can only fit 5 weapons!',
       );
-      const handlerResult = validateViaHandler(
-        replaceBlock(STUKA_STU_K10_BLK, 'Nose Equipment', [
-          'LRM 20',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-        ]),
-      );
+      const handlerResult = validateViaHandler(STUKA_NOSE_OVERFLOW_BLK);
       expect(handlerResult.isValid).toBe(false);
       expect(handlerResult.errors).toContain(
         'Nose has 6 weapons but it can only fit 5 weapons!',
@@ -626,16 +634,7 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
       });
 
       // Adding a 5th weapon to Left Wing overflows the 4-slot wing cap
-      const lwOverflow = parseBlk(
-        replaceBlock(HYDASPES_BLK, 'Left Wing Equipment', [
-          'CLERLargeLaser',
-          'CLLRM15',
-          'CLArtemisIV',
-          'CLMediumPulseLaser',
-          'CLMediumPulseLaser',
-          'CLERSmallLaser',
-        ]),
-      );
+      const lwOverflow = parseBlk(HYDASPES_LEFT_WING_OVERFLOW_BLK);
       const lwRes = evaluateAerospaceSourceCriticals(lwOverflow);
       expect(lwRes.isValid).toBe(false);
       expect(lwRes.errors).toContain(
@@ -699,13 +698,7 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
       const baseWith5LW = replaceBlock(
         STUKA_STU_K10_BLK,
         'Left Wing Equipment',
-        [
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-        ],
+        Array<string>(5).fill('Small Laser'),
       );
 
       const isReactive = parseBlk(
@@ -754,13 +747,11 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
       });
 
       const aftOverflow = parseBlk(
-        replaceBlock(NANOOK_PATCHWORK_BLK, 'Aft Equipment', [
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-        ]),
+        replaceBlock(
+          NANOOK_PATCHWORK_BLK,
+          'Aft Equipment',
+          Array<string>(5).fill('Small Laser'),
+        ),
       );
       const aftRes = evaluateAerospaceSourceCriticals(aftOverflow);
       expect(aftRes.isValid).toBe(false);
@@ -805,13 +796,11 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
     it('deducts 1 Aft slot on ConvFighter with large engine (SafeThrust * tonnage > 400)', () => {
       // 50t * SafeThrust 8 = 400 -> NOT large engine (Aft cap 5)
       let cf400 = replaceBlock(MECHBUSTER_LBX_BLK, 'SafeThrust', ['8']);
-      cf400 = replaceBlock(cf400, 'Aft Equipment', [
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-      ]);
+      cf400 = replaceBlock(
+        cf400,
+        'Aft Equipment',
+        Array<string>(5).fill('Small Laser'),
+      );
       const res400 = evaluateAerospaceSourceCriticals(parseBlk(cf400));
       expect(res400.availableSpace?.Aft).toBe(5);
       expect(res400.isValid).toBe(true);
@@ -832,13 +821,11 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
 
       // Control: ASF with engine rating > 400 does NOT lose an Aft slot
       let asfLarge = replaceBlock(STUKA_STU_K10_BLK, 'SafeThrust', ['7']); // (7-2)*100 = 500 > 400
-      asfLarge = replaceBlock(asfLarge, 'Aft Equipment', [
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-      ]);
+      asfLarge = replaceBlock(
+        asfLarge,
+        'Aft Equipment',
+        Array<string>(5).fill('Small Laser'),
+      );
       const asfRes = evaluateAerospaceSourceCriticals(parseBlk(asfLarge));
       expect(asfRes.availableSpace?.Aft).toBe(5);
       expect(asfRes.isValid).toBe(true);
@@ -855,22 +842,11 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
         'BeagleActiveProbe',
         'ISChaffPod',
       ]);
-      edited = replaceBlock(edited, 'Wings Equipment', [
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-      ]);
+      const sixLasers = Array<string>(6).fill('Small Laser');
+      edited = replaceBlock(edited, 'Wings Equipment', sixLasers);
       edited = replaceBlock(edited, 'Fuselage Equipment', [
         'IS Ammo LRM-20',
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
-        'Small Laser',
+        ...sixLasers,
       ]);
       const res = evaluateAerospaceSourceCriticals(parseBlk(edited));
       expect(res.isValid).toBe(true);
@@ -1112,7 +1088,6 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
     });
 
     it('rejects non-Artemis special missile ammo on Artemis-linked launcher (TestAero.java:709-716)', () => {
-      // Hydaspes LW/RW CLLRM15 have CLArtemisIV; link to Narc-capable LRM-15 -> illegal special missile
       let blk = replaceBlock(STUKA_STU_K10_BLK, 'Nose Equipment', [
         'LRM 10',
         'ISArtemisIV',
@@ -1188,16 +1163,7 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
 
   describe('optional compatibility, other verifiers, partial UI projections, and sparse missing data', () => {
     it('honors showCorrectCritical: false optional toggle without altering default enforcement', () => {
-      const overflowing = parseBlk(
-        replaceBlock(STUKA_STU_K10_BLK, 'Nose Equipment', [
-          'LRM 20',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-          'Small Laser',
-        ]),
-      );
+      const overflowing = parseBlk(STUKA_NOSE_OVERFLOW_BLK);
       expect(
         aerospaceSourceCriticalErrors(overflowing, {
           showCorrectCritical: false,
@@ -1211,16 +1177,7 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
     });
 
     it('accepts precomputed AerospacePayloadResult with identical results', () => {
-      const doc = parseBlk(
-        replaceBlock(HYDASPES_BLK, 'Left Wing Equipment', [
-          'CLERLargeLaser',
-          'CLLRM15',
-          'CLArtemisIV',
-          'CLMediumPulseLaser',
-          'CLMediumPulseLaser',
-          'CLERSmallLaser',
-        ]),
-      );
+      const doc = parseBlk(HYDASPES_LEFT_WING_OVERFLOW_BLK);
       const payload = computeAerospacePayload(doc);
       expect(payload.available).toBe(true);
       expect(evaluateAerospaceSourceCriticals(doc, { payload })).toEqual(
@@ -1288,13 +1245,11 @@ describe('TestAero.showCorrectCritical — pinned native BLK validation (MegaMek
       // Sparse ConvFighter missing SafeThrust: cannot tell if LARGE_ENGINE reduces Aft to 4
       const sparseCf: IBlkDocument = {
         ...parseBlk(
-          replaceBlock(MECHBUSTER_LBX_BLK, 'Aft Equipment', [
-            'Small Laser',
-            'Small Laser',
-            'Small Laser',
-            'Small Laser',
-            'Small Laser',
-          ]),
+          replaceBlock(
+            MECHBUSTER_LBX_BLK,
+            'Aft Equipment',
+            Array<string>(5).fill('Small Laser'),
+          ),
         ),
         safeThrust: undefined,
       };

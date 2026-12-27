@@ -140,17 +140,6 @@ jest.mock('@/types/multiplayer/Player', () => ({
   decodeTokenFromWire: jest.fn(() => mockLiveToken),
 }));
 
-// Deterministic room code so the test can assert what `coopSession.roomCode`
-// gets stamped with. `generateRoomCode` is otherwise a real call into
-// `crypto.getRandomValues` — fine in unit tests but unstable for assertion.
-jest.mock('@/lib/p2p/roomCodes', () => {
-  const actual = jest.requireActual('@/lib/p2p/roomCodes');
-  return {
-    ...actual,
-    generateRoomCode: jest.fn(() => 'ABC234'),
-  };
-});
-
 // Stub roster store — list page reads `pilots.length` for the card; we never
 // render a card in any test here (no campaign), so the stub is minimal.
 jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({

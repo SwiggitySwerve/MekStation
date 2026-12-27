@@ -1,17 +1,6 @@
 /**
- * MTFParser.mapping Tests
- *
- * Tier 1 invariant tests for the pure-function mapping helpers used by the MTF
- * parser. These functions are the single source of truth for translating raw
- * MTF text values (era years, tech-base strings, engine/structure/armor names,
- * location labels) into the canonical enum-style identifiers consumed by
- * `ISerializedUnit` downstream.
- *
- * Each test asserts a concrete invariant pulled from the BattleTech rules
- * and/or MegaMekLab MUL conventions — boundary years for era buckets, the
- * canonical engine/structure/armor type tokens, and the deterministic
- * normalization rules for equipment IDs and unit IDs. Internal call shape is
- * never asserted; only the input → output contract.
+ * Input to token tables for the MTF mapping helpers: MTF text in, the
+ * canonical `ISerializedUnit` identifier out.
  */
 
 import { normalizeLocation } from '../MTFLocations';
@@ -55,143 +44,69 @@ describe('MTFParser.mapping', () => {
   });
 
   describe('mapTechBase()', () => {
-    it('maps Inner Sphere to INNER_SPHERE', () => {
-      expect(mapTechBase('Inner Sphere')).toBe('INNER_SPHERE');
-    });
-
-    it('maps Clan to CLAN', () => {
-      expect(mapTechBase('Clan')).toBe('CLAN');
-    });
-
-    it('maps Mixed (IS Chassis) to MIXED', () => {
-      expect(mapTechBase('Mixed (IS Chassis)')).toBe('MIXED');
-    });
-
-    it('maps Mixed (Clan Chassis) to MIXED (mixed wins over clan)', () => {
-      expect(mapTechBase('Mixed (Clan Chassis)')).toBe('MIXED');
-    });
-
-    it('falls back to INNER_SPHERE for unknown tokens', () => {
-      expect(mapTechBase('Primitive')).toBe('INNER_SPHERE');
-    });
-
-    it('is case-insensitive', () => {
-      expect(mapTechBase('CLAN')).toBe('CLAN');
-      expect(mapTechBase('clan')).toBe('CLAN');
+    it.each([
+      ['Inner Sphere', 'INNER_SPHERE'],
+      ['Clan', 'CLAN'],
+      ['CLAN', 'CLAN'],
+      ['clan', 'CLAN'],
+      ['Mixed (IS Chassis)', 'MIXED'],
+      ['Mixed (Clan Chassis)', 'MIXED'],
+      ['Primitive', 'INNER_SPHERE'],
+    ])('maps "%s" to %s', (source, expected) => {
+      expect(mapTechBase(source)).toBe(expected);
     });
   });
 
-  // Order matters: XXL beats XL, and XL with Clan beats XL alone.
+  // A bare XL takes its side from the word Clan; XXL is a name of its own.
   describe('mapEngineType()', () => {
-    it('detects XXL before XL', () => {
-      expect(mapEngineType('300 XXL Fusion Engine')).toBe('XXL');
-      expect(mapEngineType('XXL Engine (Clan)')).toBe('XXL');
-    });
-
-    it('detects XL Clan as CLAN_XL, not generic XL', () => {
-      expect(mapEngineType('300 XL (Clan) Fusion Engine')).toBe('CLAN_XL');
-    });
-
-    it('detects XL (IS) as XL', () => {
-      expect(mapEngineType('300 XL Fusion Engine')).toBe('XL');
-    });
-
-    it('detects Light Fusion', () => {
-      expect(mapEngineType('Light Fusion Engine')).toBe('LIGHT');
-    });
-
-    it('detects Compact Fusion', () => {
-      expect(mapEngineType('Compact Fusion Engine')).toBe('COMPACT');
-    });
-
-    it('detects ICE engines', () => {
-      expect(mapEngineType('I.C.E. Engine')).toBe('ICE');
-    });
-
-    it('detects Fuel Cell engines (with hyphen and space variants)', () => {
-      expect(mapEngineType('Fuel Cell Engine')).toBe('FUEL_CELL');
-      expect(mapEngineType('Fuel-Cell Engine')).toBe('FUEL_CELL');
-    });
-
-    it('detects Fission engines', () => {
-      expect(mapEngineType('Fission Engine')).toBe('FISSION');
-    });
-
-    it('falls back to FUSION for plain Fusion engines', () => {
-      expect(mapEngineType('Fusion Engine')).toBe('FUSION');
-      expect(mapEngineType('Standard')).toBe('FUSION');
+    it.each([
+      ['300 XXL Fusion Engine', 'XXL'],
+      ['XXL Engine (Clan)', 'XXL'],
+      ['300 XL (Clan) Fusion Engine', 'CLAN_XL'],
+      ['300 XL Fusion Engine', 'XL'],
+      ['Light Fusion Engine', 'LIGHT'],
+      ['Compact Fusion Engine', 'COMPACT'],
+      ['I.C.E. Engine', 'ICE'],
+      ['Fuel Cell Engine', 'FUEL_CELL'],
+      ['Fuel-Cell Engine', 'FUEL_CELL'],
+      ['Fission Engine', 'FISSION'],
+      ['Fusion Engine', 'FUSION'],
+      ['Standard', 'FUSION'],
+    ])('maps "%s" to %s', (source, expected) => {
+      expect(mapEngineType(source)).toBe(expected);
     });
   });
 
   // Order matters: Endo-Composite beats Endo and Composite.
   describe('mapStructureType()', () => {
-    it('maps Endo-Composite to ENDO_COMPOSITE (must beat Endo and Composite alone)', () => {
-      expect(mapStructureType('Endo-Composite')).toBe('ENDO_COMPOSITE');
-    });
-
-    it('maps Clan Endo Steel to ENDO_STEEL_CLAN (must beat plain Endo)', () => {
-      expect(mapStructureType('Clan Endo Steel')).toBe('ENDO_STEEL_CLAN');
-    });
-
-    it('maps IS Endo Steel to ENDO_STEEL', () => {
-      expect(mapStructureType('IS Endo Steel')).toBe('ENDO_STEEL');
-    });
-
-    it('maps Reinforced to REINFORCED', () => {
-      expect(mapStructureType('Reinforced')).toBe('REINFORCED');
-    });
-
-    it('maps Composite to COMPOSITE', () => {
-      expect(mapStructureType('Composite')).toBe('COMPOSITE');
-    });
-
-    it('maps Industrial to INDUSTRIAL', () => {
-      expect(mapStructureType('Industrial')).toBe('INDUSTRIAL');
-    });
-
-    it('falls back to STANDARD for plain or unknown structures', () => {
-      expect(mapStructureType('IS Standard')).toBe('STANDARD');
-      expect(mapStructureType('')).toBe('STANDARD');
+    it.each([
+      ['Endo-Composite', 'ENDO_COMPOSITE'],
+      ['Clan Endo Steel', 'ENDO_STEEL_CLAN'],
+      ['IS Endo Steel', 'ENDO_STEEL'],
+      ['Reinforced', 'REINFORCED'],
+      ['Composite', 'COMPOSITE'],
+      ['Industrial', 'INDUSTRIAL'],
+      ['IS Standard', 'STANDARD'],
+      ['', 'STANDARD'],
+    ])('maps "%s" to %s', (source, expected) => {
+      expect(mapStructureType(source)).toBe(expected);
     });
   });
 
-  // Order matters: stealth, reactive, reflective and hardened beat the ferro variants.
   describe('mapArmorType()', () => {
-    it('maps Stealth (highest precedence)', () => {
-      expect(mapArmorType('Stealth')).toBe('STEALTH');
-    });
-
-    it('maps Reactive', () => {
-      expect(mapArmorType('Reactive')).toBe('REACTIVE');
-    });
-
-    it('maps Reflective', () => {
-      expect(mapArmorType('Reflective')).toBe('REFLECTIVE');
-    });
-
-    it('maps Hardened', () => {
-      expect(mapArmorType('Hardened')).toBe('HARDENED');
-    });
-
-    it('maps Heavy Ferro-Fibrous to HEAVY_FERRO_FIBROUS (beats plain ferro)', () => {
-      expect(mapArmorType('Heavy Ferro-Fibrous')).toBe('HEAVY_FERRO_FIBROUS');
-    });
-
-    it('maps Light Ferro-Fibrous to LIGHT_FERRO_FIBROUS', () => {
-      expect(mapArmorType('Light Ferro-Fibrous')).toBe('LIGHT_FERRO_FIBROUS');
-    });
-
-    it('maps Clan Ferro-Fibrous to FERRO_FIBROUS_CLAN (beats plain ferro)', () => {
-      expect(mapArmorType('Clan Ferro-Fibrous')).toBe('FERRO_FIBROUS_CLAN');
-    });
-
-    it('maps plain Ferro-Fibrous to FERRO_FIBROUS', () => {
-      expect(mapArmorType('Ferro-Fibrous')).toBe('FERRO_FIBROUS');
-    });
-
-    it('falls back to STANDARD', () => {
-      expect(mapArmorType('Standard(Inner Sphere)')).toBe('STANDARD');
-      expect(mapArmorType('')).toBe('STANDARD');
+    it.each([
+      ['Stealth', 'STEALTH'],
+      ['Reactive', 'REACTIVE'],
+      ['Reflective', 'REFLECTIVE'],
+      ['Hardened', 'HARDENED'],
+      ['Heavy Ferro-Fibrous', 'HEAVY_FERRO_FIBROUS'],
+      ['Light Ferro-Fibrous', 'LIGHT_FERRO_FIBROUS'],
+      ['Clan Ferro-Fibrous', 'FERRO_FIBROUS_CLAN'],
+      ['Ferro-Fibrous', 'FERRO_FIBROUS'],
+      ['Standard(Inner Sphere)', 'STANDARD'],
+      ['', 'STANDARD'],
+    ])('maps "%s" to %s', (source, expected) => {
+      expect(mapArmorType(source)).toBe(expected);
     });
   });
 

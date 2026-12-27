@@ -169,6 +169,47 @@ export function setProtoJumpJetEquipment(
 }
 
 /**
+ * Add one `equipmentId` mount in the Torso when enabled and absent, and remove
+ * every mount `matches` accepts when disabled. `moveToTorso` also moves a kept
+ * mount there. Returns the same array when nothing changes.
+ */
+function syncSystemMount(
+  enabled: boolean,
+  equipment: readonly IProtoMechMountedEquipment[],
+  instanceId: string,
+  matches: (mount: IProtoMechMountedEquipment) => boolean,
+  equipmentId: string,
+  moveToTorso: boolean,
+): IProtoMechMountedEquipment[] {
+  const unchanged = equipment as IProtoMechMountedEquipment[];
+  const hasExisting = equipment.some(matches);
+  if (!enabled) {
+    return hasExisting
+      ? equipment.filter((mount) => !matches(mount))
+      : unchanged;
+  }
+  if (!hasExisting) {
+    const usedIds = new Set(equipment.map((mount) => mount.id));
+    return [
+      ...equipment,
+      {
+        id: allocateUniqueMountId(instanceId, usedIds),
+        sourceRow: null,
+        equipmentId,
+        name: equipmentId,
+        location: ProtoMechLocation.TORSO,
+      },
+    ];
+  }
+  const isMisplaced = (mount: IProtoMechMountedEquipment) =>
+    matches(mount) && mount.location !== ProtoMechLocation.TORSO;
+  if (!moveToTorso || !equipment.some(isMisplaced)) return unchanged;
+  return equipment.map((mount) =>
+    matches(mount) ? { ...mount, location: ProtoMechLocation.TORSO } : mount,
+  );
+}
+
+/**
  * Synchronize the ProtoMech Myomer Booster mount with `enabled`.
  *
  * Mirrors MML `PMStructureTab.setEnhancement` (`PMStructureTab.java:754-784`):
@@ -180,27 +221,14 @@ export function setProtoMyomerBoosterEquipment(
   equipment: readonly IProtoMechMountedEquipment[],
   instanceId: string,
 ): IProtoMechMountedEquipment[] {
-  const hasExisting = equipment.some(matchesMyomerBooster);
-  if (enabled) {
-    if (hasExisting) {
-      return equipment as IProtoMechMountedEquipment[];
-    }
-    const usedIds = new Set(equipment.map((mount) => mount.id));
-    return [
-      ...equipment,
-      {
-        id: allocateUniqueMountId(instanceId, usedIds),
-        sourceRow: null,
-        equipmentId: PROTO_MYOMER_BOOSTER_ID,
-        name: PROTO_MYOMER_BOOSTER_ID,
-        location: ProtoMechLocation.TORSO,
-      },
-    ];
-  }
-  if (!hasExisting) {
-    return equipment as IProtoMechMountedEquipment[];
-  }
-  return equipment.filter((mount) => !matchesMyomerBooster(mount));
+  return syncSystemMount(
+    enabled,
+    equipment,
+    instanceId,
+    matchesMyomerBooster,
+    PROTO_MYOMER_BOOSTER_ID,
+    false,
+  );
 }
 
 /**
@@ -216,38 +244,12 @@ export function setProtoMagneticClampEquipment(
   equipment: readonly IProtoMechMountedEquipment[],
   instanceId: string,
 ): IProtoMechMountedEquipment[] {
-  const hasExisting = equipment.some(isProtoMagneticClampEquipment);
-  if (enabled) {
-    if (hasExisting) {
-      if (
-        equipment.every(
-          (mount) =>
-            !isProtoMagneticClampEquipment(mount) ||
-            mount.location === ProtoMechLocation.TORSO,
-        )
-      ) {
-        return equipment as IProtoMechMountedEquipment[];
-      }
-      return equipment.map((mount) =>
-        isProtoMagneticClampEquipment(mount)
-          ? { ...mount, location: ProtoMechLocation.TORSO }
-          : mount,
-      );
-    }
-    const usedIds = new Set(equipment.map((mount) => mount.id));
-    return [
-      ...equipment,
-      {
-        id: allocateUniqueMountId(instanceId, usedIds),
-        sourceRow: null,
-        equipmentId: PROTO_MAGNETIC_CLAMP_ID,
-        name: PROTO_MAGNETIC_CLAMP_ID,
-        location: ProtoMechLocation.TORSO,
-      },
-    ];
-  }
-  if (!hasExisting) {
-    return equipment as IProtoMechMountedEquipment[];
-  }
-  return equipment.filter((mount) => !isProtoMagneticClampEquipment(mount));
+  return syncSystemMount(
+    enabled,
+    equipment,
+    instanceId,
+    isProtoMagneticClampEquipment,
+    PROTO_MAGNETIC_CLAMP_ID,
+    true,
+  );
 }

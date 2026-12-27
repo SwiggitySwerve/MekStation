@@ -149,6 +149,26 @@ const raisedByGyroHit = (event: IGameEvent): boolean =>
   event.type === GameEventType.PSRTriggered &&
   (event.payload as { reasonCode?: string }).reasonCode === PSRTrigger.GyroHit;
 
+/**
+ * Every unit as it stood when a `wanted` phase of three seeded battles ended,
+ * with the events of that phase.
+ */
+function* afterEachPhase(force: IForce, wanted: GamePhase) {
+  for (const seed of [1, 2, 3]) {
+    const { id, events } = play(seed, 1, force);
+    let start = 0;
+    for (const [index, event] of Array.from(events.entries())) {
+      if (event.type !== GameEventType.PhaseChanged) continue;
+      const during = events.slice(start, index);
+      start = index;
+      const { fromPhase } = event.payload as IPhaseChangedPayload;
+      if (fromPhase !== wanted) continue;
+      const { units } = deriveState(id, events.slice(0, index));
+      for (const unit of Object.values(units)) yield [unit, during] as const;
+    }
+  }
+}
+
 describe('GameEngine.runToCompletion PSR drain', () => {
   it('resolves queued checks before the last alternating round ends', () => {
     const opponent = adapted('opponent', GameSide.Opponent);
@@ -255,32 +275,20 @@ describe('GameEngine.runToCompletion PSR drain', () => {
     'asks for the roll after 20 %s damage in one phase',
     (_cause, phase, force) => {
       let owed = 0;
-      for (const seed of [1, 2, 3]) {
-        const { id, events } = play(seed, 1, force);
-        let start = 0;
-        events.forEach((event, index) => {
-          if (event.type !== GameEventType.PhaseChanged) return;
-          const during = events.slice(start, index);
-          start = index;
-          const { fromPhase } = event.payload as IPhaseChangedPayload;
-          if (fromPhase !== phase) return;
-          const { units } = deriveState(id, events.slice(0, index));
-          for (const unit of Object.values(units)) {
-            // Only a standing 'Mech can fall.
-            if (unit.destroyed || unit.prone) continue;
-            if ((unit.damageThisPhase ?? 0) < 20) continue;
-            owed++;
-            expect(
-              during.filter(
-                ({ type, payload }) =>
-                  type === GameEventType.PSRResolved &&
-                  (payload as IPSRResolvedPayload).unitId === unit.id &&
-                  (payload as IPSRResolvedPayload).reasonCode ===
-                    PSRTrigger.PhaseDamage20Plus,
-              ),
-            ).toHaveLength(1);
-          }
-        });
+      for (const [unit, during] of afterEachPhase(force, phase)) {
+        // Only a standing 'Mech can fall.
+        if (unit.destroyed || unit.prone) continue;
+        if ((unit.damageThisPhase ?? 0) < 20) continue;
+        owed++;
+        expect(
+          during.filter(
+            ({ type, payload }) =>
+              type === GameEventType.PSRResolved &&
+              (payload as IPSRResolvedPayload).unitId === unit.id &&
+              (payload as IPSRResolvedPayload).reasonCode ===
+                PSRTrigger.PhaseDamage20Plus,
+          ),
+        ).toHaveLength(1);
       }
       expect(owed).toBeGreaterThan(0);
     },
@@ -289,26 +297,17 @@ describe('GameEngine.runToCompletion PSR drain', () => {
   it('counts a melee hit once in the damage of its phase', () => {
     let hits = 0;
     const force = { tonnage: 50, location: 'center_torso' };
-    for (const seed of [1, 2, 3]) {
-      const { id, events } = play(seed, 1, force);
-      let start = 0;
-      events.forEach((event, index) => {
-        if (event.type !== GameEventType.PhaseChanged) return;
-        const phase = events.slice(start, index);
-        start = index;
-        const { fromPhase } = event.payload as IPhaseChangedPayload;
-        if (fromPhase !== GamePhase.PhysicalAttack) return;
-        const { units } = deriveState(id, events.slice(0, index));
-        for (const unit of Object.values(units)) {
-          const taken = phase
-            .filter(({ type }) => type === GameEventType.DamageApplied)
-            .map(({ payload }) => payload as IDamageAppliedPayload)
-            .filter(({ unitId }) => unitId === unit.id)
-            .reduce((sum, hit) => sum + (hit.phaseDamage ?? hit.damage), 0);
-          if (taken > 0) hits++;
-          expect(unit.damageThisPhase ?? 0).toBe(taken);
-        }
-      });
+    for (const [unit, phase] of afterEachPhase(
+      force,
+      GamePhase.PhysicalAttack,
+    )) {
+      const taken = phase
+        .filter(({ type }) => type === GameEventType.DamageApplied)
+        .map(({ payload }) => payload as IDamageAppliedPayload)
+        .filter(({ unitId }) => unitId === unit.id)
+        .reduce((sum, hit) => sum + (hit.phaseDamage ?? hit.damage), 0);
+      if (taken > 0) hits++;
+      expect(unit.damageThisPhase ?? 0).toBe(taken);
     }
     expect(hits).toBeGreaterThan(0);
   });

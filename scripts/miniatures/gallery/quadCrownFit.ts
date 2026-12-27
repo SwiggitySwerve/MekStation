@@ -1,7 +1,6 @@
 /**
  * A crown sits behind the visor of an articulated quad. Resolve its
  * stacked sockets and keep the tilted launcher backing out of the head.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

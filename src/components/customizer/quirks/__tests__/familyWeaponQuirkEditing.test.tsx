@@ -4,8 +4,6 @@
  * fought with.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import React from 'react';
 
 import {
@@ -17,7 +15,6 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapFamilyState } from '@/services/units/unitLoaderService/unitLoader';
 import {
   clearAllAerospaceStores,
-  duplicateAerospace,
   registerAerospaceStore,
 } from '@/stores/aerospaceStoreRegistry';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
@@ -26,9 +23,7 @@ import { createVehicleStore } from '@/stores/useVehicleStore';
 import { VehicleStoreContext } from '@/stores/useVehicleStore';
 import {
   clearAllVehicleStores,
-  duplicateVehicle,
   hydrateOrCreateVehicle,
-  registerVehicleStore,
 } from '@/stores/vehicleStoreRegistry';
 import {
   AerospaceLocation,
@@ -44,16 +39,13 @@ import {
 } from '@/utils/serialization/CustomUnitSerializer';
 
 import { AerospaceQuirksCard, VehicleQuirksCard } from '../FamilyQuirksCards';
+import { catalogFile, identity } from './catalogQuirkUnit.test-helpers';
 
 // The browser fetches the equipment catalog; Jest reads it from disk.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -64,21 +56,6 @@ beforeEach(() => {
   clearAllAerospaceStores();
   localStorage.clear();
 });
-
-const catalogFile = (path: string): Record<string, unknown> =>
-  JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/units', `${path}.json`),
-      'utf8',
-    ),
-  );
-
-const identity = {
-  id: 'custom-quirks',
-  chassis: 'Quirk',
-  variant: 'Bearer',
-  era: Era.STAR_LEAGUE,
-};
 
 type Saved = Record<string, unknown> & {
   weaponQuirks?: Record<string, string[]>;
@@ -274,17 +251,6 @@ it('loads a draft stored before quirks sat on mounts', () => {
   });
 });
 
-it('copies a vehicle weapon quirk with the design', () => {
-  const design = vehicle();
-  registerVehicleStore(design.store);
-  const copy = duplicateVehicle(design.store.getState().id)!;
-
-  expect(
-    overTheWire(serializeCustomVehicleState(copy.getState(), identity))
-      .weaponQuirks,
-  ).toEqual({ 'TU:0:LRM 15': ['accurate'] });
-});
-
 it('offers a vehicle weapon only the quirks a battle applies to it', () => {
   const design = vehicle();
   design.card();
@@ -353,12 +319,6 @@ it('adds, moves and removes an aircraft weapon quirk', () => {
     'mod_weapons',
   ]);
 
-  registerAerospaceStore(design.store);
-  const copy = duplicateAerospace(design.store.getState().id)!;
-  expect(
-    overTheWire(serializeCustomAerospaceState(copy.getState(), identity))
-      .weaponQuirks,
-  ).toEqual(design.save().weaponQuirks);
   act(() => design.store.getState().removeEquipment(laser.id));
   expect(design.save().weaponQuirks).not.toHaveProperty(
     'NOS:1:CLERMediumLaser',

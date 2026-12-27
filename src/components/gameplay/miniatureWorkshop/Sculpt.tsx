@@ -1,7 +1,3 @@
-/** @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
- */
 import React, { memo, useEffect, useMemo, useState } from 'react';
 
 import { GameSide } from '@/types/gameplay';
@@ -125,7 +121,6 @@ export const Sculpt = memo(function Sculpt({
   const palette = miniaturePalette({
     side,
     isDestroyed: posture === MechPosture.Wrecked,
-    hasTintOverride: false,
   });
   const paints = useMemo(
     () => sculptPalette(side, posture === MechPosture.Wrecked),
@@ -270,13 +265,11 @@ export const Sculpt = memo(function Sculpt({
           stroke={palette.keyline}
           strokeWidth={image && !mapScale ? 0.42 : 1.6}
         />
-        {image ? (
+        {image && (
           <>
             <g display="none">{outer}</g>
             <MiniatureImage image={image} />
           </>
-        ) : (
-          outer
         )}
       </g>
       {inner.length > 0 && <g strokeLinejoin="round">{inner}</g>}

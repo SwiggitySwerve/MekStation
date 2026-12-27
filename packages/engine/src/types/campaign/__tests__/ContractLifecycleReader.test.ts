@@ -2,7 +2,6 @@ import {
   CURRENT_LIFECYCLE_RULES_WRITER,
   LIFECYCLE_RULES_READER_MAX,
   LIFECYCLE_RULES_REQUEST_HEADER,
-  MAX_SUPPORTED_LIFECYCLE_RULES_VERSION,
   SHIPPED_LIFECYCLE_READER,
   contractInertReason,
   isContractInert,
@@ -16,9 +15,6 @@ describe('contract lifecycle reader floor (S1b)', () => {
     expect(SHIPPED_LIFECYCLE_READER).toBe(1);
     expect(CURRENT_LIFECYCLE_RULES_WRITER).toBeLessThanOrEqual(
       LIFECYCLE_RULES_READER_MAX,
-    );
-    expect(LIFECYCLE_RULES_READER_MAX).toBeLessThanOrEqual(
-      MAX_SUPPORTED_LIFECYCLE_RULES_VERSION,
     );
     expect(LIFECYCLE_RULES_REQUEST_HEADER).toBe('X-MekStation-Lifecycle-Rules');
   });

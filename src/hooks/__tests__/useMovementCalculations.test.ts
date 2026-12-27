@@ -84,7 +84,6 @@ describe('useMovementCalculations', () => {
         useMovementCalculations({
           tonnage: 50,
           engineRating: MAX_ENGINE_RATING,
-          jumpMP: 0,
           jumpJetType: JumpJetType.STANDARD,
           enhancement: null,
         }),
@@ -98,7 +97,6 @@ describe('useMovementCalculations', () => {
         useMovementCalculations({
           tonnage: 50,
           engineRating: 200, // Walk 4, Run 6
-          jumpMP: 0,
           jumpJetType: JumpJetType.IMPROVED,
           enhancement: null,
         }),
@@ -112,7 +110,6 @@ describe('useMovementCalculations', () => {
         useMovementCalculations({
           tonnage: 50,
           engineRating: 200,
-          jumpMP: 0,
           jumpJetType: JumpJetType.STANDARD,
           enhancement: null,
         }),
@@ -126,7 +123,6 @@ describe('useMovementCalculations', () => {
         useMovementCalculations({
           tonnage: 50,
           engineRating: 200, // Walk 4
-          jumpMP: 0,
           jumpJetType: JumpJetType.STANDARD,
           enhancement: MovementEnhancementType.MASC,
         }),
@@ -142,7 +138,6 @@ describe('useMovementCalculations', () => {
           useMovementCalculations({
             tonnage: 100,
             engineRating: 300,
-            jumpMP: 0,
             jumpJetType: JumpJetType.STANDARD,
             enhancement: null,
           }),
@@ -159,7 +154,6 @@ describe('useMovementCalculations', () => {
           useMovementCalculations({
             tonnage: 50,
             engineRating: 200, // Walk 4
-            jumpMP: 0,
             jumpJetType: JumpJetType.STANDARD,
             enhancement: null,
           }),
@@ -176,7 +170,6 @@ describe('useMovementCalculations', () => {
           useMovementCalculations({
             tonnage: 50,
             engineRating: 200,
-            jumpMP: 0,
             jumpJetType: JumpJetType.STANDARD,
             enhancement: null,
           }),
@@ -197,7 +190,6 @@ describe('useMovementCalculations', () => {
               tonnage: 50,
               engineRating: 240,
               cockpitType,
-              jumpMP: 0,
               jumpJetType: JumpJetType.STANDARD,
               enhancement: null,
             }),
@@ -211,7 +203,6 @@ describe('useMovementCalculations', () => {
               tonnage: 50,
               engineRating: rating,
               cockpitType,
-              jumpMP: 0,
               jumpJetType: JumpJetType.STANDARD,
               enhancement: null,
             }),
@@ -226,7 +217,6 @@ describe('useMovementCalculations', () => {
             tonnage: 100,
             engineRating: 360,
             cockpitType: 'Primitive',
-            jumpMP: 0,
             jumpJetType: JumpJetType.STANDARD,
             enhancement: null,
           }),

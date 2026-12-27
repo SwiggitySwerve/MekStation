@@ -24,10 +24,6 @@ describe('InfantryUnitHandler', () => {
     handler = createInfantryHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('calculations', () => {
     describe('calculateWeight', () => {
       it('should calculate carrying weight via TestInfantry.getWeight (Foot 0.085, Ceil.HALF_TON)', () => {
@@ -190,8 +186,4 @@ describe('InfantryUnitHandler', () => {
       });
     });
   });
-
-  // ==========================================================================
-  // Serialization
-  // ==========================================================================
 });

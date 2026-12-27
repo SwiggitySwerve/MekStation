@@ -33,7 +33,7 @@ export function HomeFactionSelect({
     return (
       <Notice tone="warning">
         <p>The list of factions could not be loaded.</p>
-        <Button size="sm" variant="secondary" onClick={retry}>
+        <Button variant="secondary" onClick={retry}>
           Try Again
         </Button>
       </Notice>

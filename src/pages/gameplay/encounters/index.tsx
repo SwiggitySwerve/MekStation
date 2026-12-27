@@ -54,9 +54,6 @@ export default function EncountersListPage(): React.ReactElement {
   const getEncounterRawForceIds = useEncounterSelector(
     (state) => state.getEncounterRawForceIds,
   );
-  const selectEncounter = useEncounterSelector(
-    (state) => state.selectEncounter,
-  );
 
   const filteredEncounters = getFilteredEncounters();
   const battles = useRunningBattles(filteredEncounters);
@@ -81,9 +78,6 @@ export default function EncountersListPage(): React.ReactElement {
     router.push('/gameplay/encounters/create');
   }, [router]);
 
-  // Seed 4 sample encounters via the new POST /api/encounters/seed-samples
-  // route. The store action takes care of the refresh, so the click handler
-  // only manages the local "in flight" flag for the button disabled state.
   const handleSeedSamples = useCallback(async () => {
     setIsSeeding(true);
     try {
@@ -96,10 +90,7 @@ export default function EncountersListPage(): React.ReactElement {
   const isReady = isInitialized && !isLoading;
   // Nothing is known about the encounters then, so do not say "none yet".
   const loadFailed = isReady && !!error && encounterCount === 0;
-  // Truly-empty (no filter, no search) is the only state where seeding
-  // makes sense. A filtered empty state still has encounters in the DB
-  // and the user is just narrowing — adding 4 starter encounters there
-  // would be confusing.
+  // Samples are offered only when there is nothing, not when a filter hides all.
   const isFiltered = Boolean(searchQuery) || statusFilter !== 'all';
 
   return (
@@ -229,7 +220,6 @@ export default function EncountersListPage(): React.ReactElement {
                   key={encounter.id}
                   encounter={encounter}
                   href={buildEncounterDetailHref(encounter.id, {})}
-                  onOpen={() => selectEncounter(encounter.id)}
                   battleHref={battles.get(encounter.id)?.href}
                   rawForceIds={getEncounterRawForceIds(encounter.id)}
                 />

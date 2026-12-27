@@ -2,7 +2,6 @@
  * at roughly one height whatever their weight, so on the board the tonnage
  * carries the size step. The scale is uniform about the base centre, so
  * proportions, tilt, mounts and the upper/lower split are kept.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 import type { IMechPart } from '../tabletop/mechKitParts';
 

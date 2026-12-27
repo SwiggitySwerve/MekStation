@@ -1,22 +1,6 @@
-/**
- * Tests for useTacticalSettingsStore
- *
- * Covers §2.2 settings store behaviour.
- *
- * Strategy:
- *   - Reset store to defaults between tests via `resetToDefaults()`.
- *   - localStorage is provided by jsdom; no manual mocking needed.
- *   - Media-query defaults (reducedMotion, highContrast) are tested via
- *     Object.defineProperty on window.matchMedia, which jsdom provides as a stub.
- */
-
 import { act, renderHook } from '@testing-library/react';
 
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
-
-// =============================================================================
-// Setup
-// =============================================================================
 
 beforeEach(() => {
   // Reset store and localStorage between tests so state never leaks.
@@ -27,44 +11,14 @@ beforeEach(() => {
 });
 
 // =============================================================================
-// Default state
-// =============================================================================
-
-describe('useTacticalSettingsStore — defaults', () => {
-  it('quickMovement defaults to false when reducedMotion media query is not set', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    // jsdom window.matchMedia returns false by default — quickMovement matches.
-    expect(result.current.quickMovement).toBe(false);
-  });
-
-  it('quickCombat defaults to false when reducedMotion media query is not set', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    expect(result.current.quickCombat).toBe(false);
-  });
-});
-
-// =============================================================================
 // Setters
 // =============================================================================
 
 describe('useTacticalSettingsStore — setters', () => {
-  it('setTooltipDelay updates tooltipDelay', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    act(() => result.current.setTooltipDelay(1000));
-    expect(result.current.tooltipDelay).toBe(1000);
-  });
-
   it('setCenterOnActiveUnit updates centerOnActiveUnit', () => {
     const { result } = renderHook(() => useTacticalSettingsStore());
     act(() => result.current.setCenterOnActiveUnit(true));
     expect(result.current.centerOnActiveUnit).toBe(true);
-  });
-
-  it('setQuickMovement updates quickMovement independently', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    act(() => result.current.setQuickMovement(true));
-    expect(result.current.quickMovement).toBe(true);
-    expect(result.current.reducedMotion).toBe(false);
   });
 
   it('setHighContrast updates highContrast', () => {
@@ -75,28 +29,16 @@ describe('useTacticalSettingsStore — setters', () => {
 });
 
 // =============================================================================
-// setReducedMotion co-sets quickMovement + quickCombat
+// setReducedMotion
 // =============================================================================
 
-describe('useTacticalSettingsStore — reducedMotion cascade', () => {
-  it('enabling reducedMotion also enables quickMovement and quickCombat', () => {
+describe('useTacticalSettingsStore — reducedMotion', () => {
+  it('turns reducedMotion on and off', () => {
     const { result } = renderHook(() => useTacticalSettingsStore());
     act(() => result.current.setReducedMotion(true));
     expect(result.current.reducedMotion).toBe(true);
-    expect(result.current.quickMovement).toBe(true);
-    expect(result.current.quickCombat).toBe(true);
-  });
-
-  it('disabling reducedMotion does NOT force-disable quickMovement or quickCombat', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    // Enable first.
-    act(() => result.current.setReducedMotion(true));
-    // Then disable — the spec only co-sets on enable, not on disable.
     act(() => result.current.setReducedMotion(false));
     expect(result.current.reducedMotion).toBe(false);
-    // quickMovement and quickCombat retain their last state (true from the enable).
-    expect(result.current.quickMovement).toBe(true);
-    expect(result.current.quickCombat).toBe(true);
   });
 });
 
@@ -108,39 +50,10 @@ describe('useTacticalSettingsStore — resetToDefaults', () => {
   it('resets all settings to defaults', () => {
     const { result } = renderHook(() => useTacticalSettingsStore());
     act(() => {
-      result.current.setMinimapSize('small');
-      result.current.setTooltipDelay(0);
-      result.current.setPanelDensity('comfortable');
       result.current.setCenterOnActiveUnit(true);
     });
     act(() => result.current.resetToDefaults());
-    expect(result.current.minimapSize).toBe('medium');
-    expect(result.current.tooltipDelay).toBe(400);
-    expect(result.current.panelDensity).toBe('standard');
     expect(result.current.centerOnActiveUnit).toBe(false);
-  });
-});
-
-// =============================================================================
-// localStorage persistence
-// =============================================================================
-
-describe('useTacticalSettingsStore — localStorage persistence', () => {
-  it('persists panelDensity to localStorage under tactical-settings:v1', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    act(() => result.current.setPanelDensity('comfortable'));
-    const raw = localStorage.getItem('tactical-settings:v1');
-    expect(raw).not.toBeNull();
-    const parsed = JSON.parse(raw!);
-    expect(parsed.state.panelDensity).toBe('comfortable');
-  });
-
-  it('persists minimapSize to localStorage', () => {
-    const { result } = renderHook(() => useTacticalSettingsStore());
-    act(() => result.current.setMinimapSize('small'));
-    const raw = localStorage.getItem('tactical-settings:v1');
-    const parsed = JSON.parse(raw!);
-    expect(parsed.state.minimapSize).toBe('small');
   });
 });
 
@@ -160,12 +73,13 @@ describe('useTacticalSettingsStore — battleView3d persistence', () => {
   };
 
   it('loads a payload written before the field existed with 3D off', async () => {
-    writePayload({ minimapSize: 'large', panelDensity: 'compact' });
+    // Settings the store no longer has do not stop the rest from loading.
+    writePayload({ minimapSize: 'large', centerOnActiveUnit: true });
     await rehydrate();
     const state = useTacticalSettingsStore.getState();
     expect(state.battleView3d).toBe(false);
-    expect(state.minimapSize).toBe('large');
-    expect(state.panelDensity).toBe('compact');
+    expect(state.centerOnActiveUnit).toBe(true);
+    expect(state).not.toHaveProperty('minimapSize');
   });
 
   it('round-trips battleView3d true through localStorage', async () => {
@@ -181,12 +95,12 @@ describe('useTacticalSettingsStore — battleView3d persistence', () => {
   });
 
   it('does not throw on a bad value and keeps 3D off', async () => {
-    writePayload({ battleView3d: 'yes', minimapSize: 'large' });
+    writePayload({ battleView3d: 'yes', centerOnActiveUnit: true });
     await expect(rehydrate()).resolves.toBeUndefined();
     const state = useTacticalSettingsStore.getState();
     expect(state.battleView3d).toBe(false);
     // The Zod persist merge discards the whole payload on any invalid field
     // (zodPersistMerge), so the other settings fall back to defaults too.
-    expect(state.minimapSize).toBe('medium');
+    expect(state.centerOnActiveUnit).toBe(false);
   });
 });

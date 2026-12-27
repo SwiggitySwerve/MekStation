@@ -91,6 +91,9 @@ function write(root: string, files: Record<string, string>): void {
     fs.writeFileSync(abs, text);
   }
 }
+const git = (root: string, ...args: string[]) =>
+  execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+
 function keyOf(
   root: string,
   file: string,
@@ -382,8 +385,6 @@ describe('test result cache key', () => {
 // Each case below was a way for a stale pass to be reused (code review of the
 // first version); every one must now change the key or make the file unkeyable.
 describe('test result cache key: false-hit regressions', () => {
-  const git = (root: string, ...args: string[]) =>
-    execFileSync('git', args, { cwd: root, stdio: 'ignore' });
   const gitRepo = (tracked: Record<string, string>, ignore: string): string => {
     const root = makeRepo({ ...tracked, '.gitignore': ignore });
     git(root, 'init', '-q');
@@ -1124,11 +1125,8 @@ describe('saved analyses', () => {
 
   it('keeps the entries of tracked files, whose digest is a git blob id', () => {
     const root = makeRepo({ ...repo, '.gitignore': '.cache/\n' });
-    for (const args of [
-      ['init', '-q'],
-      ['add', '-A'],
-    ])
-      execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+    git(root, 'init', '-q');
+    git(root, 'add', '-A');
     const { file } = keyWithStore(root);
     plantWrongEntry(file);
     expect(keyWithStore(root).keyed.closure).toContain('src/other.ts');
@@ -1151,11 +1149,8 @@ describe('saved analyses', () => {
       '.gitignore': '.cache/\n',
     });
     fs.symlinkSync('target.txt', path.join(root, 'src/dep.ts'));
-    for (const args of [
-      ['init', '-q'],
-      ['add', '-A'],
-    ])
-      execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+    git(root, 'init', '-q');
+    git(root, 'add', '-A');
     const { file } = keyWithStore(root);
     const saved = JSON.parse(fs.readFileSync(file, 'utf8')).files;
     expect(Object.keys(saved)).toEqual(
@@ -1532,8 +1527,6 @@ describe('result stores inside the repo never feed the keys', () => {
     "import * as fs from 'node:fs';",
     "test('reads', () => { fs.readFileSync(process.argv[2], 'utf8'); });",
   ].join('\n');
-  const git = (root: string, ...args: string[]) =>
-    execFileSync('git', args, { cwd: root, stdio: 'ignore' });
 
   it.each([
     ['an untracked store', 'git', ''],
@@ -1617,13 +1610,11 @@ describe('test result cache key: generated outputs are not inputs', () => {
       "test('x', () => fs.readFileSync(process.cwd() + '/data/app.db'));\n" +
       "test('y', () => fs.readFileSync('scripts/real.json'));\n",
   };
-  const gitIn = (root: string, ...args: string[]) =>
-    execFileSync('git', args, { cwd: root, stdio: 'ignore' });
   // tracking is known only with git, so the filter applies only to a git checkout
   const repo = () => {
     const root = makeRepo(files);
-    gitIn(root, 'init', '-q');
-    gitIn(root, 'add', '-A');
+    git(root, 'init', '-q');
+    git(root, 'add', '-A');
     return root;
   };
 
@@ -1666,7 +1657,7 @@ describe('test result cache key: generated outputs are not inputs', () => {
     // an edited tracked file has a content hash, not git:<blob>
     const root = repo();
     write(root, { 'data/tracked.db': 'v0' });
-    gitIn(root, 'add', '-A');
+    git(root, 'add', '-A');
     const staged = keyOf(root, 'src/reader.test.ts');
     write(root, { 'data/tracked.db': 'v1' });
     const edit1 = keyOf(root, 'src/reader.test.ts');
@@ -1845,14 +1836,14 @@ describe('test result cache key: the jest-dom skip list', () => {
   });
 });
 
-describe('renderer IElectronAPI.readFile hermetic exemptions', () => {
+describe('renderer settings tests key without a filesystem exemption', () => {
   const realRoot = path.resolve(__dirname, '../..');
   const rendererFiles = [
     'src/components/settings/useElectron.ts',
     'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
   ];
 
-  it('never import node fs in exempted renderer files', () => {
+  it('never import node fs in the renderer settings files', () => {
     for (const rel of rendererFiles) {
       const source = fs.readFileSync(path.join(realRoot, rel), 'utf8');
       expect(source).not.toMatch(
@@ -1861,20 +1852,14 @@ describe('renderer IElectronAPI.readFile hermetic exemptions', () => {
     }
   });
 
-  it('does not key renderer settings tests repo-wide for IElectronAPI.readFile', () => {
-    const root = makeRepo({
-      'src/components/settings/useElectron.ts':
-        'export interface IElectronAPI { readFile(p: string): Promise<void>; }\nexport function useElectron() { return null; }\n',
-      'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx':
-        "import { useElectron } from '../useElectron';\nconst api = { readFile: jest.fn() };\ntest('x', () => expect(useElectron() ?? api).toBeTruthy());\n",
-      'src/components/settings/__tests__/DesktopSettingsDialog.test.tsx':
-        "import { useElectron } from '../useElectron';\ntest('x', () => expect(useElectron()).toBeNull());\n",
-    });
-    for (const testRel of [
+  it('keys the real renderer settings tests narrowly', () => {
+    const index = lib.buildFileIndex(realRoot);
+    const keyer = lib.createKeyer({ root: realRoot, index, env: {} });
+    for (const rel of [
       'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
       'src/components/settings/__tests__/DesktopSettingsDialog.test.tsx',
     ]) {
-      const result = keyOf(root, testRel);
+      const result = keyer.keyFor(rel);
       expect(result.unkeyable).toBeUndefined();
       expect(result.repoWide).toBe(false);
     }

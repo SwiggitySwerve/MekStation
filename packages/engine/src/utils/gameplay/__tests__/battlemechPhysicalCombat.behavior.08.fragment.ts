@@ -6,8 +6,41 @@ import {
   withUnitState,
   withPhysicalPositions,
   declarePhysicalAttack,
-  type IPhysicalAttackResolvedPayload,
+  type IUnitGameState,
+  expectDeclarationRefused,
 } from './battlemechPhysicalCombat.behavior.test-helpers';
+
+/** A push with a valid destination, refused before anything is scheduled. */
+function expectPushRefused(
+  attacker: Partial<IUnitGameState>,
+  target: Partial<IUnitGameState>,
+  location: string,
+): void {
+  const session = declarePhysicalAttack(
+    withPhysicalPositions(physicalPhaseSession(), attacker, target),
+    'attacker',
+    'target',
+    'push',
+    physicalContext({ pushDestinationValid: true }),
+  );
+
+  expect(
+    session.events.filter(
+      (event) => event.type === GameEventType.PhysicalAttackDeclared,
+    ),
+  ).toHaveLength(0);
+  expect(
+    session.events.find(
+      (event) => event.type === GameEventType.PhysicalAttackResolved,
+    )?.payload,
+  ).toMatchObject({
+    attackType: 'push',
+    roll: 0,
+    toHitNumber: Infinity,
+    hit: false,
+    location,
+  });
+}
 
 describe('BattleMech physical combat behavior validation lane', () => {
   it('rejects jump jet attacks after hydrated selected-leg weapon fire', () => {
@@ -27,24 +60,11 @@ describe('BattleMech physical combat behavior validation lane', () => {
       }),
     );
 
-    const declarations = session.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
+    expectDeclarationRefused(
+      session,
+      'jump-jet-attack',
+      'LegWeaponFiredThisTurn',
     );
-    const rejection = session.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'jump-jet-attack',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'LegWeaponFiredThisTurn',
-    });
   });
 
   it('rejects push declarations when either attacker arm is missing', () => {
@@ -60,24 +80,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext({ pushDestinationValid: true }),
     );
 
-    const declarations = session.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const rejection = session.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'LimbMissing',
-    });
+    expectDeclarationRefused(session, 'push', 'LimbMissing');
   });
 
   it('rejects punch and kick declarations when source-required limbs are missing', () => {
@@ -92,24 +95,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       'punch',
       physicalContext({ limb: 'rightArm' }),
     );
-    const missingArmPayload = missingArm.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      missingArm.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(missingArmPayload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'punch',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'LimbMissing',
-    });
+    expectDeclarationRefused(missingArm, 'punch', 'LimbMissing');
 
     const missingLeg = declarePhysicalAttack(
       withPhysicalPositions(
@@ -122,160 +108,24 @@ describe('BattleMech physical combat behavior validation lane', () => {
       'kick',
       physicalContext({ limb: 'rightLeg' }),
     );
-    const missingLegPayload = missingLeg.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      missingLeg.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(missingLegPayload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'LimbMissing',
-    });
+    expectDeclarationRefused(missingLeg, 'kick', 'LimbMissing');
   });
 
   it('rejects push declarations when attacker or target is explicitly non-Mek', () => {
-    const nonMekAttacker = declarePhysicalAttack(
-      withPhysicalPositions(
-        physicalPhaseSession(),
-        { unitType: UnitType.VEHICLE },
-        {},
-      ),
-      'attacker',
-      'target',
-      'push',
-      physicalContext({ pushDestinationValid: true }),
-    );
-    const nonMekAttackerPayload = nonMekAttacker.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      nonMekAttacker.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(nonMekAttackerPayload).toMatchObject({
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'AttackerNotMek',
-    });
-
-    const nonMekTarget = declarePhysicalAttack(
-      withPhysicalPositions(
-        physicalPhaseSession(),
-        {},
-        { unitType: UnitType.PROTOMECH },
-      ),
-      'attacker',
-      'target',
-      'push',
-      physicalContext({ pushDestinationValid: true }),
-    );
-    const nonMekTargetPayload = nonMekTarget.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      nonMekTarget.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(nonMekTargetPayload).toMatchObject({
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetNotMek',
-    });
+    expectPushRefused({ unitType: UnitType.VEHICLE }, {}, 'AttackerNotMek');
+    expectPushRefused({}, { unitType: UnitType.PROTOMECH }, 'TargetNotMek');
   });
 
   it('rejects quad BattleMech push declarations before scheduling resolution', () => {
-    const session = declarePhysicalAttack(
-      withPhysicalPositions(physicalPhaseSession(), { isQuad: true }, {}),
-      'attacker',
-      'target',
-      'push',
-      physicalContext({ pushDestinationValid: true }),
-    );
-    const payload = session.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      session.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'AttackerQuad',
-    });
+    expectPushRefused({ isQuad: true }, {}, 'AttackerQuad');
   });
 
   it('rejects airborne push attackers before scheduling resolution', () => {
-    const session = declarePhysicalAttack(
-      withPhysicalPositions(physicalPhaseSession(), { isAirborne: true }, {}),
-      'attacker',
-      'target',
-      'push',
-      physicalContext({ pushDestinationValid: true }),
-    );
-    const payload = session.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      session.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'AttackerAirborne',
-    });
+    expectPushRefused({ isAirborne: true }, {}, 'AttackerAirborne');
   });
 
   it('rejects rear-flipped-arm push declarations before scheduling resolution', () => {
-    const session = declarePhysicalAttack(
-      withPhysicalPositions(physicalPhaseSession(), { armsFlipped: true }, {}),
-      'attacker',
-      'target',
-      'push',
-      physicalContext({ pushDestinationValid: true }),
-    );
-    const payload = session.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(
-      session.events.filter(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'ArmsFlipped',
-    });
+    expectPushRefused({ armsFlipped: true }, {}, 'ArmsFlipped');
   });
 
   it('rejects non-adjacent physical declarations before scheduling resolution', () => {
@@ -293,22 +143,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext(),
     );
 
-    const declarations = rejected.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const payload = rejected.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    )?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetNotAdjacent',
-    });
+    expectDeclarationRefused(rejected, 'kick', 'TargetNotAdjacent');
   });
 });

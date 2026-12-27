@@ -1,26 +1,14 @@
 /**
- * Shared Template Record Sheet Renderer
- *
- * The unit-type-agnostic core of the canonical-template rendering
- * pipeline. Owns asset loading, DOM parsing, text injection, off-screen
- * mounting, and SVG serialization — but knows nothing about any
- * particular unit family.
- *
- * The mech renderer (`SVGRecordSheetRenderer`) and the Wave-1 non-mech
- * families (vehicle / aerospace / protomech) both consume this core, so
- * the proven mech rendering substrate is shared rather than forked.
- *
- * It reuses `parseSVGTemplate` from `template.ts` (the proven mech
- * parse + validation) and `renderToCanvasHighDPI` from `canvas.ts`
- * verbatim, and resolves templates through `MmDataAssetService.loadParsedSVG`
- * so the three-source fallback chain applies — no fork of the proven
- * mech logic.
+ * The record-sheet template renderer shared by every unit family: asset
+ * loading (the three-source fallback chain of `MmDataAssetService`), text
+ * injection, off-screen mounting and serialization.
  */
 
 import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { PaperSize } from '@/types/printing';
 
 import { renderToCanvasHighDPI } from './canvas';
+import { awaitDocumentFonts } from './documentFonts';
 import { readSvgRootSize } from './svgGeometry';
 import {
   addDocumentMargins,
@@ -47,8 +35,6 @@ export interface PipFill {
   readonly count: number;
   /** Optional CSS class applied to each rendered pip. */
   readonly className?: string;
-  /** Whether the pip group uses the alternate clustered layout. */
-  readonly grouped?: boolean;
 }
 
 /** A function that lays out one `PipFill` against a resolved group element. */
@@ -79,15 +65,9 @@ export class TemplateRecordSheetRenderer {
   private mountContainer: HTMLElement | null = null;
 
   /**
-   * Load and parse a canonical template SVG.
-   *
-   * Resolves the template through `MmDataAssetService.loadParsedSVG`, so
-   * the three-source fallback chain (local bundled → jsDelivr CDN →
-   * GitHub raw) and the asset cache both apply — a missing local asset
-   * degrades to CDN / raw rather than failing. `parseSVGTemplate` (the
-   * same parse + validation the mech `loadSVGTemplate` path uses) runs
-   * before the body is cached, so a 200 HTML page or malformed SVG is
-   * never cached and Retry refetches.
+   * Load and parse a canonical template through `loadParsedSVG`; a browser or
+   * desktop window only tries same-origin sources. `parseSVGTemplate` runs
+   * before caching, so a bad body is never cached and Retry refetches.
    */
   loadTemplate = async (
     templatePath: string,
@@ -209,38 +189,18 @@ export class TemplateRecordSheetRenderer {
    * consuming family inherits the fix. Resolves immediately in
    * environments without the Font Loading API.
    */
-  awaitFontsReady = async (): Promise<void> => {
-    if (
-      typeof document !== 'undefined' &&
-      'fonts' in document &&
-      document.fonts &&
-      typeof document.fonts.ready?.then === 'function'
-    ) {
-      await document.fonts.ready;
-    }
-  };
+  awaitFontsReady = awaitDocumentFonts;
 
   /**
-   * Resolve an element by ID within the template SVG.
-   *
-   * Searches the SVG ROOT subtree rather than the parsed document:
-   * `mount()` detaches the root from the parsed document and re-parents
-   * it under the off-screen container, after which
-   * `document.getElementById` would return `null`. Searching the root
-   * subtree works whether or not the renderer is currently mounted.
-   *
-   * `CSS.escape` guards IDs containing characters that are not bare
-   * CSS-selector-safe (defensive — canonical template IDs are simple).
+   * Resolve an element by ID within the SVG root subtree, not the parsed
+   * document: `mount()` moves the root out of the document, after which
+   * `document.getElementById` would return `null`.
    */
   private elementById(id: string): Element | null {
     if (this.svgRoot && this.svgRoot.getAttribute('id') === id) {
       return this.svgRoot;
     }
-    const escaped =
-      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-        ? CSS.escape(id)
-        : id.replace(/(["\\#.;:>~+*[\]()])/g, '\\$1');
-    return this.root.querySelector(`#${escaped}`);
+    return this.root.querySelector(`[id="${id}"]`);
   }
 
   /**

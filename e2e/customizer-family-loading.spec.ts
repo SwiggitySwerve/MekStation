@@ -16,6 +16,29 @@ import { createDefaultProtoMechState } from '../packages/engine/src/unit-editor/
 import { createDefaultUnitState } from '../packages/engine/src/unit-editor/unitState';
 import { createDefaultVehicleState } from '../packages/engine/src/unit-editor/vehicleState';
 
+/** Runs in the page before its scripts: opens the given tabs and drafts. */
+function seedDrafts({
+  tabs,
+  entries,
+}: {
+  readonly tabs: readonly { readonly id: string }[];
+  readonly entries: readonly (readonly string[])[];
+}) {
+  Reflect.deleteProperty(Navigator.prototype, 'serviceWorker');
+  localStorage.setItem(
+    'megamek-tab-manager',
+    JSON.stringify({
+      state: { tabs, activeTabId: tabs[0].id },
+      version: 0,
+    }),
+  );
+  for (const [key, state] of entries)
+    localStorage.setItem(
+      key,
+      JSON.stringify({ state: JSON.parse(state), version: 0 }),
+    );
+}
+
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(120_000);
 const id = '194fa6de-4dd7-44d8-8ff0-46a429ee3f1f';
@@ -102,35 +125,18 @@ for (const width of [390, 1440]) {
       ...unit,
       id: `194fa6de-4dd7-44d8-8ff0-46a429ee${String(index).padStart(4, '0')}`,
     }));
-    await page.addInitScript(
-      ({ tabs, entries }) => {
-        Reflect.deleteProperty(Navigator.prototype, 'serviceWorker');
-        localStorage.setItem(
-          'megamek-tab-manager',
-          JSON.stringify({
-            state: { tabs, activeTabId: tabs[0].id },
-            version: 0,
-          }),
-        );
-        for (const [key, state] of entries)
-          localStorage.setItem(
-            key,
-            JSON.stringify({ state: JSON.parse(state), version: 0 }),
-          );
-      },
-      {
-        tabs: drafts.map((unit) => ({
-          ...options,
-          id: unit.id,
-          name: unit.name,
-          unitType: unit.type,
-        })),
-        entries: drafts.map((unit) => [
-          `megamek-${unit.key}-${unit.id}`,
-          JSON.stringify({ ...unit.state, id: unit.id }),
-        ]),
-      },
-    );
+    await page.addInitScript(seedDrafts, {
+      tabs: drafts.map((unit) => ({
+        ...options,
+        id: unit.id,
+        name: unit.name,
+        unitType: unit.type,
+      })),
+      entries: drafts.map((unit) => [
+        `megamek-${unit.key}-${unit.id}`,
+        JSON.stringify({ ...unit.state, id: unit.id }),
+      ]),
+    });
     for (const unit of drafts)
       await test.step(unit.name, async () => {
         await page.goto(`/customizer/${unit.id}/armor`);
@@ -235,36 +241,16 @@ test.describe('same-family tab switch', () => {
   ];
   for (const pair of pairs) {
     test(`${pair.name} opens on Structure @customizer`, async ({ page }) => {
-      await page.addInitScript(
-        ({ tabs, entries }) => {
-          Reflect.deleteProperty(Navigator.prototype, 'serviceWorker');
-          localStorage.setItem(
-            'megamek-tab-manager',
-            JSON.stringify({
-              state: { tabs, activeTabId: tabs[0].id },
-              version: 0,
-            }),
-          );
-          for (const [key, state] of entries)
-            localStorage.setItem(
-              key,
-              JSON.stringify({ state: JSON.parse(state), version: 0 }),
-            );
-        },
-        {
-          tabs: [
-            { ...options, unitType: pair.first.type },
-            { ...second, unitType: pair.next.type },
-          ],
-          entries: [
-            [`megamek-${pair.key}-${id}`, JSON.stringify(pair.first.state)],
-            [
-              `megamek-${pair.key}-${secondId}`,
-              JSON.stringify(pair.next.state),
-            ],
-          ],
-        },
-      );
+      await page.addInitScript(seedDrafts, {
+        tabs: [
+          { ...options, unitType: pair.first.type },
+          { ...second, unitType: pair.next.type },
+        ],
+        entries: [
+          [`megamek-${pair.key}-${id}`, JSON.stringify(pair.first.state)],
+          [`megamek-${pair.key}-${secondId}`, JSON.stringify(pair.next.state)],
+        ],
+      });
       await page.goto(`/customizer/${id}/structure`);
       const shell = page.getByTestId(pair.shell);
       await expect(shell).toBeVisible();

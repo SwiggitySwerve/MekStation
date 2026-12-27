@@ -44,6 +44,8 @@ import {
   openContractMarketAction,
   openLaunchBriefingAction,
   openMissionListAction,
+  saveCampaignToServer,
+  settleAutosave,
 } from './helpers/campaignFlow';
 import { seedHiringHall } from './helpers/campaignSeeders';
 import {
@@ -142,16 +144,14 @@ type FlowStageRunner = (env: FlowRunEnv) => Promise<void>;
 const CAMPAIGN_DESCRIPTION =
   'Flow-audit campaign created by the flow-audit routines.';
 
-// Count-guarded visibility check: Playwright's `.isVisible()` on a locator
-// with zero matches throws in strict mode, so tolerant checkpoints need this
-// to observe "the surface never rendered" as `false` instead of crashing.
+// False when nothing matches, so a tolerant checkpoint can record that the
+// surface never rendered.
 async function isVisible(locator: Locator): Promise<boolean> {
-  if ((await locator.count()) === 0) return false;
   return locator.first().isVisible();
 }
 
-// Same zero-match guard as isVisible, for optional copy a tolerant checkpoint
-// wants to read without aborting the flow when the surface didn't render it.
+// Guarded because textContent waits for a match: optional copy that did not
+// render must read as null without aborting a tolerant checkpoint.
 async function locatorText(locator: Locator): Promise<string | null> {
   if ((await locator.count()) === 0) return null;
   const text = await locator.first().textContent();
@@ -167,57 +167,6 @@ function pilotIdFromUrl(page: Page): string {
     throw new Error(`Could not read pilot id from ${page.url()}`);
   }
   return decodeURIComponent(match[1]);
-}
-
-/**
- * Save the current campaign to the server through the dashboard save card.
- * Waits for the actual save PUT to
- * resolve rather than a loose text match — the card's "Last saved: Never
- * saved" fallback and its "Unsaved changes" badge both satisfy a bare
- * /saved|server|sync|clean/i regex even when nothing has persisted, which
- * would let a holdSafe checkpoint record `ok` with zero evidence of server
- * persistence (design D3's holdSafe honesty contract). Leaves the save
- * status synced so a subsequent holdSafe checkpoint reflects server-persisted
- * state, matching the `saveCampaignThroughDashboard` pattern already used in
- * campaign-flow.spec.ts / gm-campaign-ledger-control-plane.spec.ts.
- */
-async function saveCampaignToServer(
-  page: Page,
-  campaignId: string,
-): Promise<void> {
-  await expect(page.getByTestId('campaign-save-status-card')).toBeVisible({
-    timeout: 20_000,
-  });
-  const saveNow = page.getByTestId('campaign-save-now-btn');
-  if (await isVisible(saveNow)) {
-    await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.request().method() === 'PUT' &&
-          response.url().includes(`/api/campaigns/${campaignId}`) &&
-          response.status() === 200,
-        { timeout: 30_000 },
-      ),
-      saveNow.click(),
-    ]);
-  }
-  await expect(page.getByTestId('campaign-last-saved')).not.toContainText(
-    'Never saved',
-    { timeout: 5_000 },
-  );
-}
-
-/**
- * Give the campaign autosave debounce a beat to flush. Campaign command
- * mutations mark the persistence store dirty and re-arm the debounce
- * (campaignPersistenceWiring), so a short settle keeps holdSafe checkpoints
- * honest without racing config collection.
- */
-async function settleAutosave(page: Page): Promise<void> {
-  await page
-    .waitForLoadState('networkidle', { timeout: 5_000 })
-    .catch(() => undefined);
-  await page.waitForTimeout(2_000);
 }
 
 /** Register the current screen URL when the checkpoint is hold-safe. */

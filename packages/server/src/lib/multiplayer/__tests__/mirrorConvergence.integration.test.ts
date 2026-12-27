@@ -23,10 +23,7 @@ import {
   type IMatchSocket,
 } from '@/lib/multiplayer/server/ServerMatchHost';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  GameEventType,
-  type IGameUnit,
-} from '@/types/gameplay/GameSessionInterfaces';
+import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 
 // =============================================================================
@@ -93,7 +90,7 @@ async function makeHost(): Promise<ServerMatchHost> {
     grid: createMinimalGrid(4),
     playerUnits: [],
     opponentUnits: [],
-    gameUnits: [] as readonly IGameUnit[],
+    gameUnits: [],
   });
   // Let persistInitialEvents drain.
   await Promise.resolve();
@@ -134,10 +131,6 @@ describe('mirror convergence — two clients (task 8.1)', () => {
       await host.handleIntent(advancePhaseIntent('p1'));
     }
 
-    // Player frames no longer carry `event.sequence`, so
-    // `buildMirrorSession` cannot hydrate them (`isGameEvent` requires
-    // it). Convergence is the two player streams: same ids, in the
-    // same order, with no authority sequence on the wire.
     expect(clientA.events.length).toBeGreaterThan(0);
     expect(clientA.events.map((event) => event.id)).toEqual(
       clientB.events.map((event) => event.id),

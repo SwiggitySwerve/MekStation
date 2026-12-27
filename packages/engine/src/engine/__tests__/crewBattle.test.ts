@@ -7,7 +7,6 @@ import {
   type IAttackDeclaredPayload,
   type IGameCreatedPayload,
   type IGameEvent,
-  type IPilotHitPayload,
   type IPilotWakeUpRolledPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
@@ -37,6 +36,7 @@ import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
 import { visibleOpponents } from '../aiMovementPlanning';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { headHit } from './catalogSupport.test-helpers';
 
 const MECHS = 'battlemechs/';
 const TRIPOD = `${MECHS}6-dark-age/standard/'Battle Tripod' R-H3L-2X`;
@@ -54,14 +54,25 @@ const FAILS = [1, 1, 1, 1];
 const unit = ({ session }: ICatalogBattle, id = 'target'): IUnitGameState =>
   session.getSession().currentState.units[id];
 
-/** The Atlas' laser hits the head; the crew's rolls follow. */
-function headHit(battle: ICatalogBattle, crewDice: readonly number[]) {
-  const laser = battle.attacker.weapons.find(({ name }) =>
-    /medium laser/i.test(name),
-  )!;
-  const { events } = battle.fire([laser.id], [6, 6, 6, 6, ...crewDice]);
-  return events.find(({ type }) => type === GameEventType.PilotHit)
-    ?.payload as IPilotHitPayload;
+/** Each call fires the attacker's first weapon and gives its declaration. */
+const firstShot = (battle: ICatalogBattle) => () => {
+  const { events } = battle.fire([battle.attacker.weapons[0].id], [1, 1, 3, 3]);
+  return events.find(({ type }) => type === GameEventType.AttackDeclared)
+    ?.payload as IAttackDeclaredPayload;
+};
+
+/** The target's laser finds the head; only the gunner fails, and stays out. */
+function knockOutGunner(battle: ICatalogBattle): void {
+  battle.session.applyAttack('target', 'attacker', [
+    battle.target.weapons.find(({ name }) => /medium laser/i.test(name))!.id,
+  ]);
+  battle.load([6, 6, 6, 6, ...PASSES, ...FAILS]);
+  battle.session.advancePhase();
+  expect(crewLosses(unit(battle, 'attacker'))).toEqual(['Gunner Unconscious']);
+  // Its roll to come to fails at the end of the turn.
+  battle.load(Array<number>(12).fill(1));
+  battle.nextWeaponPhase();
+  expect(crewLosses(unit(battle, 'attacker'))).toEqual(['Gunner Unconscious']);
 }
 
 it('has each of the crew roll to stay awake, and wake alone', () => {
@@ -135,27 +146,10 @@ it('rolls piloting with the seat of its pilot counted', () => {
 
 it('adds 2 to the shots of a tripod whose gunner is out', () => {
   const battle = catalogBattle(TRIPOD, 3);
-  const shot = () => {
-    const { events } = battle.fire(
-      [battle.attacker.weapons[0].id],
-      [1, 1, 3, 3],
-    );
-    return events.find(({ type }) => type === GameEventType.AttackDeclared)
-      ?.payload as IAttackDeclaredPayload;
-  };
+  const shot = firstShot(battle);
   const whole = shot().toHitNumber;
   battle.nextWeaponPhase();
-  // The target's laser finds the head; only the gunner fails.
-  battle.session.applyAttack('target', 'attacker', [
-    battle.target.weapons.find(({ name }) => /medium laser/i.test(name))!.id,
-  ]);
-  battle.load([6, 6, 6, 6, ...PASSES, ...FAILS]);
-  battle.session.advancePhase();
-  expect(crewLosses(unit(battle, 'attacker'))).toEqual(['Gunner Unconscious']);
-  // Its roll to come to fails at the end of the turn.
-  battle.load(Array<number>(12).fill(1));
-  battle.nextWeaponPhase();
-  expect(crewLosses(unit(battle, 'attacker'))).toEqual(['Gunner Unconscious']);
+  knockOutGunner(battle);
   expect(shot().toHitNumber).toBe(whole + 2);
 });
 
@@ -233,20 +227,10 @@ it('shoots, drives and is judged by the skills of who took over', () => {
   const battle = catalogBattle(TRIPOD, 3, ATLAS, [], {
     attackerPilot: { crewSkills: SEATS.slice(0, 2) },
   });
-  const declared = () =>
-    battle
-      .fire([battle.attacker.weapons[0].id], [1, 1, 3, 3])
-      .events.find(({ type }) => type === GameEventType.AttackDeclared)
-      ?.payload as IAttackDeclaredPayload;
+  const declared = firstShot(battle);
   const whole = declared();
   battle.nextWeaponPhase();
-  battle.session.applyAttack('target', 'attacker', [
-    battle.target.weapons.find(({ name }) => /medium laser/i.test(name))!.id,
-  ]);
-  battle.load([6, 6, 6, 6, ...PASSES, ...FAILS]);
-  battle.session.advancePhase();
-  battle.load(Array<number>(12).fill(1));
-  battle.nextWeaponPhase();
+  knockOutGunner(battle);
   // The pilot's 6 for the gunner's 1, and 2 for doing both.
   expect(declared().toHitNumber).toBe(whole.toHitNumber + 5 + 2);
 

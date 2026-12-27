@@ -1,10 +1,4 @@
-/**
- * Record Sheet Service
- *
- * Orchestrates record sheet generation, preview rendering, and PDF export.
- * Dispatches on `unit.type` / `data.unitType` to per-type extractors and
- * renderers for all six supported unit classes.
- */
+/** Builds record sheets for preview, print and PDF export. */
 
 import type { IPilotAbilityRef } from '@/types/pilot';
 
@@ -151,14 +145,11 @@ function ensurePrintSvgViewBox(svgString: string): string {
 }
 
 function buildPrintDocumentHtml(
-  svgString: string | readonly string[],
+  pages: readonly string[],
   paperSize: PaperSize,
 ): string {
   const { width, height } = PAPER_DIMENSIONS[paperSize];
-  const printSvg =
-    typeof svgString === 'string'
-      ? ensurePrintSvgViewBox(svgString)
-      : svgString.map(ensurePrintSvgViewBox).join('');
+  const printSvg = pages.map(ensurePrintSvgViewBox).join('');
   return `<!DOCTYPE html>
 <html>
   <head>
@@ -347,12 +338,7 @@ export class RecordSheetService {
     );
   };
 
-  /**
-   * Return the SVG string for any unit type.
-   *
-   * Mechs go through the MegaMek template pipeline; others use the per-type
-   * string renderers.
-   */
+  /** The sheet as SVG pages; only capital ships have more than one. */
   getSVGPages = async (
     data: RecordSheetPrintableData,
     paperSize: PaperSize = PaperSize.LETTER,
@@ -383,10 +369,7 @@ export class RecordSheetService {
    */
   exportPDF = async (
     data: RecordSheetPrintableData,
-    options: IPDFExportOptions = {
-      paperSize: PaperSize.LETTER,
-      includePilotData: false,
-    },
+    options: IPDFExportOptions = { paperSize: PaperSize.LETTER },
   ): Promise<void> => {
     const { paperSize, filename } = options;
     const canvas = document.createElement('canvas');

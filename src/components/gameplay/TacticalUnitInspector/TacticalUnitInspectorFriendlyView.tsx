@@ -6,9 +6,10 @@ import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import type { FriendlyProjection } from './TacticalUnitInspectorViewPrimitives';
 
 import {
+  ExactStatRows,
   InfoRow,
   StatusFlags,
-  heatStatusColor,
+  conditionBadges,
 } from './TacticalUnitInspectorViewPrimitives';
 
 function pilotStatusColor(projection: FriendlyProjection): string {
@@ -109,21 +110,7 @@ function FriendlyStatusFlags({
   return (
     <StatusFlags
       badges={[
-        {
-          show: projection.destroyed,
-          label: 'Destroyed',
-          variant: 'red',
-        },
-        {
-          show: projection.shutdown,
-          label: 'Shutdown',
-          variant: 'slate',
-        },
-        {
-          show: projection.prone,
-          label: 'Prone',
-          variant: 'yellow',
-        },
+        ...conditionBadges(projection),
         {
           show: projection.isWithdrawing,
           label: 'Withdrawing',
@@ -218,23 +205,7 @@ export function FriendlyView({
     <div className="flex flex-col gap-2 p-3" data-testid="inspector-friendly">
       <FriendlyHeader projection={projection} />
       <PilotRows projection={projection} />
-      {smallUnit || (
-        <>
-          <InfoRow
-            label="Heat"
-            testId="inspector-heat"
-            valueClassName={heatStatusColor(projection.heat)}
-          >
-            {projection.heat}
-          </InfoRow>
-          <InfoRow label="Armor" testId="inspector-armor">
-            {projection.totalArmorRemaining}
-          </InfoRow>
-          <InfoRow label="Structure" testId="inspector-structure">
-            {projection.totalStructureRemaining}
-          </InfoRow>
-        </>
-      )}
+      {smallUnit || <ExactStatRows projection={projection} />}
       <FriendlyStatusFlags projection={projection} />
       <CriticalEffects effects={projection.criticalEffects} />
       <MovementRow projection={projection} />

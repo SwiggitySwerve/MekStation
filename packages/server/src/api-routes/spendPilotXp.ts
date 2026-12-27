@@ -18,21 +18,54 @@ import {
 } from './legacySoloWorkspaceGuard';
 import { initializeApiDatabase, rejectUnexpectedMethod } from './routeHelpers';
 
-/** The campaign facts that change a price. */
-export const priceTermsSchema = z
-  .object({
-    xpCostMultiplier: z.number().nonnegative().finite().optional(),
-    useTradeSkills: z.boolean().optional(),
-    traits: z
-      .object({
-        slowLearner: z.boolean().optional(),
-        fastLearner: z.boolean().optional(),
-      })
-      .optional(),
-  })
+/** The campaign facts that change a price in experience. */
+export const xpTermsSchema = z.object({
+  xpCostMultiplier: z.number().nonnegative().finite().optional(),
+  traits: z
+    .object({
+      slowLearner: z.boolean().optional(),
+      fastLearner: z.boolean().optional(),
+    })
+    .optional(),
+});
+
+export const priceTermsSchema = xpTermsSchema
+  .extend({ useTradeSkills: z.boolean().optional() })
   .default({});
 
 const purchaseSchema = z.object({ purchaseId: purchaseIdSchema });
+
+/**
+ * What every purchase from a pilot's record checks before reading its body.
+ * Returns nothing when the request has already been answered.
+ */
+export function openPilotPurchase(
+  req: NextApiRequest,
+  res: NextApiResponse,
+): void | {
+  readonly id: string;
+  readonly refuse: (status: number, error: string) => void;
+} {
+  // A block body: `return refuse(...)` below must give the caller nothing,
+  // not the response object that `json` hands back.
+  const refuse = (status: number, error: string): void => {
+    res.status(status).json({ success: false, error });
+  };
+  const failure = (error?: string) => ({ success: false, error });
+  if (
+    rejectUnexpectedMethod(req, res, ['POST'], (method) =>
+      failure(`Method ${method} Not Allowed`),
+    ) ||
+    !initializeApiDatabase(res, failure)
+  )
+    return;
+
+  const { id } = req.query;
+  if (typeof id !== 'string') return refuse(400, 'Invalid pilot ID');
+  if (pilotHeldBySoloWorkspace(getSQLiteService().getDatabase(), id))
+    return refuse(403, SOLO_WORKSPACE_REFUSAL);
+  return { id, refuse };
+}
 
 export function spendPilotXp<T extends object>(
   req: NextApiRequest,
@@ -47,21 +80,9 @@ export function spendPilotXp<T extends object>(
     readonly failed: string;
   },
 ): void {
-  const refuse = (status: number, error: string): void =>
-    res.status(status).json({ success: false, error });
-  const failure = (error?: string) => ({ success: false, error });
-  if (
-    rejectUnexpectedMethod(req, res, ['POST'], (method) =>
-      failure(`Method ${method} Not Allowed`),
-    ) ||
-    !initializeApiDatabase(res, failure)
-  )
-    return;
-
-  const { id } = req.query;
-  if (typeof id !== 'string') return refuse(400, 'Invalid pilot ID');
-  if (pilotHeldBySoloWorkspace(getSQLiteService().getDatabase(), id))
-    return refuse(403, SOLO_WORKSPACE_REFUSAL);
+  const opened = openPilotPurchase(req, res);
+  if (!opened) return;
+  const { id, refuse } = opened;
   const body = sale.schema.safeParse(req.body);
   const purchase = purchaseSchema.safeParse(req.body);
   if (!body.success || !purchase.success) return refuse(400, sale.invalid);

@@ -21,8 +21,9 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
+import { EMPTY_DAMAGE } from '@/components/gameplay/PhysicalAttackPanel.helpers';
 import { PhysicalAttackPreview } from '@/components/gameplay/PhysicalAttackPanel.preview';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   GameEventType,
@@ -31,7 +32,6 @@ import {
   MovementType,
   type IComponentDamageState,
   type IGameSession,
-  type IINarcPodState,
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 import {
@@ -43,18 +43,6 @@ import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 // ---------------------------------------------------------------------------
 // Shared fixtures
 // ---------------------------------------------------------------------------
-
-const EMPTY_DAMAGE: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-};
 
 function withActuator(
   actuator: ActuatorType,
@@ -79,9 +67,7 @@ function buildAttackInput(
 
 function buildSession(
   overrides: {
-    readonly attackerAbilities?: readonly string[];
     readonly attackerMovementThisTurn?: MovementType;
-    readonly defenderINarcPods?: readonly IINarcPodState[];
   } = {},
 ): IGameSession {
   return {
@@ -121,9 +107,6 @@ function buildSession(
           pilotConscious: true,
           destroyed: false,
           lockState: 'unlocked',
-          ...(overrides.attackerAbilities !== undefined
-            ? { abilities: overrides.attackerAbilities }
-            : {}),
         },
         defender: {
           id: 'defender',
@@ -143,9 +126,6 @@ function buildSession(
           pilotConscious: true,
           destroyed: false,
           lockState: 'unlocked',
-          ...(overrides.defenderINarcPods !== undefined
-            ? { iNarcPods: overrides.defenderINarcPods }
-            : {}),
         },
       },
       turnEvents: [],
@@ -159,15 +139,6 @@ function buildFakeInteractiveSession(
   let session = sessionOverride ?? buildSession();
   return {
     getSession: () => session,
-    getState: () => session.currentState,
-    isGameOver: () => false,
-    getResult: () => null,
-    advancePhase: () => undefined,
-    runAITurn: () => undefined,
-    getAvailableActions: () => ({ validTargets: [] }),
-    concede: () => undefined,
-    applyMovement: () => undefined,
-    applyAttack: () => undefined,
     applyPhysicalAttack: (
       attackerId: string,
       targetId: string,
@@ -212,8 +183,4 @@ export {
   withActuator,
 };
 
-export type {
-  IPhysicalAttackDeclaredPayload,
-  IPhysicalAttackInput,
-  PhysicalAttackType,
-};
+export type { IPhysicalAttackDeclaredPayload, IPhysicalAttackInput };

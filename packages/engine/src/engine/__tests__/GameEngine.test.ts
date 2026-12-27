@@ -1,11 +1,9 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  IGameState,
-  IGameUnit,
-} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { expectNoMekStacking } from '@/__tests__/helpers/mekMovementAssertions';
+import { gameUnit as createGameUnit } from '@/__tests__/helpers/roster';
 import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
 import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import {
@@ -162,16 +160,17 @@ function createTestUnit(
   };
 }
 
-function createGameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
+/** A fresh seeded 1v1 on a radius-5 map, the two units facing each other. */
+function seededDuel() {
+  const engine = new GameEngine({ seed: 42, turnLimit: 20, mapRadius: 5 });
+  const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -3 });
+  const o1 = createTestUnit('opponent-1', GameSide.Opponent, { q: 0, r: 3 });
+  const gameUnits = [
+    createGameUnit('player-1', GameSide.Player),
+    createGameUnit('opponent-1', GameSide.Opponent),
+  ];
+  const interactive = engine.createInteractiveSession([p1], [o1], gameUnits);
+  return { engine, interactive };
 }
 
 function runShortRangeGame(
@@ -1039,17 +1038,7 @@ describe('GameEngine', () => {
     let interactive: InteractiveSession;
 
     beforeEach(() => {
-      const engine = new GameEngine({ seed: 42, turnLimit: 20, mapRadius: 5 });
-      const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -3 });
-      const o1 = createTestUnit('opponent-1', GameSide.Opponent, {
-        q: 0,
-        r: 3,
-      });
-      const gameUnits = [
-        createGameUnit('player-1', GameSide.Player),
-        createGameUnit('opponent-1', GameSide.Opponent),
-      ];
-      interactive = engine.createInteractiveSession([p1], [o1], gameUnits);
+      interactive = seededDuel().interactive;
     });
 
     it('should start in Initiative phase', () => {
@@ -1243,21 +1232,7 @@ describe('GameEngine', () => {
 
   describe('phase cycling', () => {
     it('should advance through phases: initiative → movement → attack → heat → end', () => {
-      const engine = new GameEngine({ seed: 42, turnLimit: 20, mapRadius: 5 });
-      const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -3 });
-      const o1 = createTestUnit('opponent-1', GameSide.Opponent, {
-        q: 0,
-        r: 3,
-      });
-      const gameUnits = [
-        createGameUnit('player-1', GameSide.Player),
-        createGameUnit('opponent-1', GameSide.Opponent),
-      ];
-      const interactive = engine.createInteractiveSession(
-        [p1],
-        [o1],
-        gameUnits,
-      );
+      const { interactive } = seededDuel();
 
       expect(interactive.getState().phase).toBe(GamePhase.Initiative);
 
@@ -1285,21 +1260,7 @@ describe('GameEngine', () => {
 
   describe('isGameOver', () => {
     it('quick-sim winner checks treat ejected units as out of force', () => {
-      const engine = new GameEngine({ seed: 42, turnLimit: 20, mapRadius: 5 });
-      const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -3 });
-      const o1 = createTestUnit('opponent-1', GameSide.Opponent, {
-        q: 0,
-        r: 3,
-      });
-      const gameUnits = [
-        createGameUnit('player-1', GameSide.Player),
-        createGameUnit('opponent-1', GameSide.Opponent),
-      ];
-      const interactive = engine.createInteractiveSession(
-        [p1],
-        [o1],
-        gameUnits,
-      );
+      const { engine, interactive } = seededDuel();
       interactive.ejectUnit('player-1');
 
       const winner = (
@@ -1314,21 +1275,7 @@ describe('GameEngine', () => {
 
   describe('getAvailableActions', () => {
     it('should return valid targets for an active unit', () => {
-      const engine = new GameEngine({ seed: 42, turnLimit: 20, mapRadius: 5 });
-      const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -3 });
-      const o1 = createTestUnit('opponent-1', GameSide.Opponent, {
-        q: 0,
-        r: 3,
-      });
-      const gameUnits = [
-        createGameUnit('player-1', GameSide.Player),
-        createGameUnit('opponent-1', GameSide.Opponent),
-      ];
-      const interactive = engine.createInteractiveSession(
-        [p1],
-        [o1],
-        gameUnits,
-      );
+      const { interactive } = seededDuel();
 
       const actions = interactive.getAvailableActions('player-1');
       expect(actions.validTargets.length).toBeGreaterThan(0);
@@ -1336,21 +1283,7 @@ describe('GameEngine', () => {
     });
 
     it('should return empty for nonexistent unit', () => {
-      const engine = new GameEngine({ seed: 42, turnLimit: 20, mapRadius: 5 });
-      const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -3 });
-      const o1 = createTestUnit('opponent-1', GameSide.Opponent, {
-        q: 0,
-        r: 3,
-      });
-      const gameUnits = [
-        createGameUnit('player-1', GameSide.Player),
-        createGameUnit('opponent-1', GameSide.Opponent),
-      ];
-      const interactive = engine.createInteractiveSession(
-        [p1],
-        [o1],
-        gameUnits,
-      );
+      const { interactive } = seededDuel();
 
       const actions = interactive.getAvailableActions('no-such-unit');
       expect(actions.validTargets).toHaveLength(0);

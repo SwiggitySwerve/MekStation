@@ -1,6 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { BoxGeometry } from 'three';
-
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -28,39 +25,20 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { IRemoval, IGalleryGeometry } from '../gallery/types';
 
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
-import { readGalleryJobs } from '../gallery/inputs';
 import { fitPodFaces } from '../gallery/pods';
 import { registerRoofLaunchers } from '../gallery/roofLaunchers';
-import { readGalleryRoster } from '../gallery/rosters';
 import { fitGallerySeats, seatContact } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import {
   closedCascade,
   createSectionGeometryCheck,
 } from '../gallery/verifySections';
+import { box } from './armorBox.test-support';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-function box(
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  d: number,
-  h: number,
-  material = M.Armor,
-): IMiniatureSurface {
-  const g = new BoxGeometry(w, d, h).translate(x, y, z);
-  return {
-    group: G.Upper,
-    material,
-    positions: Float32Array.from(g.getAttribute('position').array),
-    normals: Float32Array.from(g.getAttribute('normal').array),
-    indices: Uint32Array.from(g.getIndex()!.array),
-  };
-}
 const geometry: IGalleryGeometry = {
   configuration: C.BIPED,
   waist: 55,
@@ -128,15 +106,7 @@ describe('broad shoulder racks extending over center armor', () => {
   itWithModels(
     'fits the full Shugenja roof and closes the left flank before and after arm loss on both meshes',
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs(['shugenja-sja-7d']);
-      const rosters = new Map();
-      for (const id of job.body.variantIds)
-        rosters.set(id, await readGalleryRoster(id, C.BIPED));
-      const selected = selectGalleryPrint(job, recipes, rosters, directory);
+      const { print: selected } = await readStockPrint('shugenja-sja-7d');
       expect(selected.asset.id).toBe('shugenja-sja-8h');
       for (const { strip, paired } of [selected.studio, selected.board]) {
         const body = strip.surfaces;

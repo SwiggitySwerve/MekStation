@@ -4,7 +4,6 @@
  */
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import {
   GamePhase,
   GameSide,
@@ -28,12 +27,6 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-/** Whoever wins the initiative chooses who moves first. */
-const toMovement = (enemy: string) =>
-  battle
-    .untilPhase(GamePhase.Movement)
-    .catch(() => battle.untilPhase(GamePhase.Movement, enemy));
-
 /** Ends the Movement phase; every order of another player is refused. */
 async function moveAll(owners: Readonly<Record<string, string>>) {
   const players = new Set(Object.values(owners));
@@ -51,7 +44,7 @@ async function moveAll(owners: Readonly<Record<string, string>>) {
 
 it('plays one against two', async () => {
   battle = await openSeated('1v2', ['host', 'guest', 'ally']);
-  await toMovement('guest');
+  await battle.untilPhase(GamePhase.Movement);
   await moveAll({ 'unit-1': 'host', 'unit-2': 'guest', 'unit-3': 'ally' });
 });
 
@@ -69,7 +62,7 @@ describe('teammates with two units and one', () => {
   });
 
   it('gives each of them their own, also after a restart', async () => {
-    await toMovement('rival');
+    await battle.untilPhase(GamePhase.Movement);
     await battle.restart();
     for (const player of ['host', 'guest', 'rival']) await battle.join(player);
     await moveAll(OWNERS);
@@ -114,7 +107,7 @@ it('counts a player with two seats once when somebody is away', async () => {
   const order = async (by: string, intent: IIntent['intent']) =>
     refusals(await battle.order(by, intent));
 
-  await toMovement('guest');
+  await battle.untilPhase(GamePhase.Movement);
   while (!['unit-3', 'unit-4'].includes(battle.activeUnitId!))
     await battle.pass('host', battle.activeUnitId!);
   // Asked about either seat, one player is asked, and marked once.

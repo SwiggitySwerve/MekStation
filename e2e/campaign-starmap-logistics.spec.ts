@@ -1,19 +1,17 @@
+import { expect, test, type Page } from '@playwright/test';
+
 import {
-  expect,
-  request as playwrightRequest,
-  test,
-  type Page,
-} from '@playwright/test';
-
-import { persistCampaignThroughDashboard } from './fixtures/campaign';
+  persistCampaignThroughDashboard,
+  waitForCampaignSave,
+} from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
+import {
+  registerCampaignCleanup,
+  seedTravelCampaign,
+  waitForCampaignStoresReady,
+  type SeededTravelCampaign,
+} from './helpers/campaignFlow';
 import { assertNoMekStationLoading } from './helpers/wait';
-
-interface SeededCampaign {
-  readonly campaignId: string;
-  readonly initialDate: string;
-  readonly startingFunds: number;
-}
 
 test.setTimeout(120_000);
 
@@ -23,74 +21,6 @@ test.setTimeout(120_000);
 test.use({ timezoneId: 'UTC' });
 
 const persistedCampaignIds = new Set<string>();
-
-async function waitForCampaignStoresReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: { campaign?: unknown; campaignRoster?: unknown };
-        }
-      ).__ZUSTAND_STORES__;
-      return Boolean(stores?.campaign && stores.campaignRoster);
-    },
-    undefined,
-    { timeout: 15_000 },
-  );
-}
-
-async function seedTravelCampaign(page: Page): Promise<SeededCampaign> {
-  await page.goto('/gameplay/campaigns');
-  await waitForCampaignStoresReady(page);
-
-  return page.evaluate(() => {
-    type StoreApi = {
-      getState: () => Record<string, any>;
-      setState?: (state: Record<string, any>) => void;
-    };
-    type ExposedStore = StoreApi | (() => StoreApi);
-    const resolveStore = (store: ExposedStore): StoreApi =>
-      typeof (store as StoreApi).getState === 'function'
-        ? (store as StoreApi)
-        : (store as () => StoreApi)();
-
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: ExposedStore;
-        };
-      }
-    ).__ZUSTAND_STORES__;
-
-    if (!stores?.campaign) {
-      throw new Error('Campaign store is not exposed');
-    }
-
-    const campaignStore = resolveStore(stores.campaign);
-    const campaignState = campaignStore.getState();
-    const startingFunds = 2_000_000;
-    const campaignId = campaignState.createCampaign(
-      'E2E Starmap Logistics Company',
-      'Davion',
-      {
-        startingFunds,
-        payForMaintenance: false,
-        payForSalaries: false,
-        unitMarketMethod: 'none',
-        personnelMarketStyle: 'disabled',
-        contractMarketMethod: 'none',
-      },
-    );
-    const initialDate = '3025-01-01T00:00:00.000Z';
-    campaignState.updateCampaign({
-      currentDate: new Date(initialDate),
-      currentSystemId: 'terra',
-      updatedAt: initialDate,
-    });
-
-    return { campaignId, initialDate, startingFunds };
-  });
-}
 
 interface IPayDayCampaign {
   readonly currentDate: Date;
@@ -127,7 +57,7 @@ interface IPayDayStores {
 }
 
 /** Pay the crew, and put a paid, wounded pilot on the roster. */
-async function seedPayDayCompany(page: Page): Promise<SeededCampaign> {
+async function seedPayDayCompany(page: Page): Promise<SeededTravelCampaign> {
   const seeded = await seedTravelCampaign(page);
   // 25 January: the 20 days to Outreach cross one pay day, 1 February.
   const initialDate = '3025-01-25T00:00:00.000Z';
@@ -251,28 +181,7 @@ async function readTravelState(page: Page): Promise<{
 }
 
 test.describe('campaign starmap logistics', () => {
-  // Runs once after the whole describe block (== whole file, single
-  // describe), not after each test: intra-file tests may chain on state a
-  // prior test persisted. Cleaning up per-test would delete that state
-  // mid-file; afterAll still clears the shared DB before the next spec file.
-  test.afterAll(async ({}, testInfo) => {
-    if (persistedCampaignIds.size === 0) {
-      return;
-    }
-    // page/context fixtures are per-test and unavailable in afterAll
-    // (Playwright 1.57 hard-rejects them); use a standalone request context.
-    const baseURL = testInfo.project.use.baseURL ?? 'http://localhost:3600';
-    const ctx = await playwrightRequest.newContext({ baseURL });
-    for (const campaignId of Array.from(persistedCampaignIds)) {
-      try {
-        await ctx.delete(`/api/campaigns/${encodeURIComponent(campaignId)}`);
-      } catch {
-        // Cleanup is best-effort; the campaign may already be deleted.
-      }
-    }
-    persistedCampaignIds.clear();
-    await ctx.dispose();
-  });
+  registerCampaignCleanup(persistedCampaignIds);
 
   test(
     'previews, approves, and reloads campaign travel consequences',
@@ -329,13 +238,7 @@ test.describe('campaign starmap logistics', () => {
         // write. Settle the ordinary PUT first, as the acquisitions journey
         // already does, so the post-reload assertions read the server's
         // record rather than a client cache.
-        const travelSaved = page.waitForResponse(
-          (response) =>
-            response.request().method() === 'PUT' &&
-            response.url().includes(`/api/campaigns/${seeded.campaignId}`) &&
-            response.ok(),
-          { timeout: 30_000 },
-        );
+        const travelSaved = waitForCampaignSave(page, seeded.campaignId);
         await page.getByTestId('starmap-travel-btn').click();
         await expect(page.getByTestId('starmap-current-system')).toContainText(
           'Luthien',
@@ -423,13 +326,7 @@ test.describe('campaign starmap logistics', () => {
           patient: { status: 'wounded', recoveryTime: 5 },
         });
 
-        const travelSaved = page.waitForResponse(
-          (response) =>
-            response.request().method() === 'PUT' &&
-            response.url().includes(`/api/campaigns/${seeded.campaignId}`) &&
-            response.ok(),
-          { timeout: 30_000 },
-        );
+        const travelSaved = waitForCampaignSave(page, seeded.campaignId);
         await page.getByTestId('starmap-travel-btn').click();
         await expect(page.getByTestId('starmap-current-system')).toContainText(
           'Outreach',

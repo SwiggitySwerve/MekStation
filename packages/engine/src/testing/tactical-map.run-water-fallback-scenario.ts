@@ -10,8 +10,8 @@ import type { MapMovementPointLegendState } from '@/types/gameplay/MapMovementLe
 import type { ICommittedMovementValidationInput } from '@/utils/gameplay/movement/commitValidation';
 
 import {
-  buildMovementPlan,
   mergeRunMovementRangeHexes,
+  movementPathFromRangeHex,
 } from '@/lib/battle-session/planning/movementPlan';
 import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
 import { deriveMovementRangeHexForDestination } from '@/utils/gameplay/movement/reachable';
@@ -132,34 +132,23 @@ export const tacticalMapRunWaterFallbackMpLegend: MapMovementPointLegendState =
 
 export function tacticalMapRunWaterFallbackCommitInput(): ICommittedMovementValidationInput {
   const projected = tacticalMapRunWaterFallbackMovementRange[0];
-  const plan = projected
-    ? buildMovementPlan({
-        hex: tacticalMapRunWaterFallbackDestination,
-        selectedUnitState: tacticalMapRunWaterFallbackUnit,
-        movementRangeLookup: new Map([
-          [
-            `${tacticalMapRunWaterFallbackDestination.q},${tacticalMapRunWaterFallbackDestination.r}`,
-            projected,
-          ],
-        ]),
-        movementType: MovementType.Run,
-      })
-    : null;
-
-  if (!plan) {
-    throw new Error('Expected run-water fallback movement plan');
+  if (!projected?.reachable) {
+    throw new Error('Expected run-water fallback movement projection');
   }
 
   return {
     grid: tacticalMapRunWaterFallbackGrid(),
     unit: tacticalMapRunWaterFallbackUnit,
-    to: plan.destination,
+    to: projected.hex,
     facing: facingForTacticalMapProjection(
       projected,
       tacticalMapRunWaterFallbackUnit.facing,
     ),
-    movementType: plan.movementType,
+    movementType: projected.movementType ?? MovementType.Run,
     capability: tacticalMapRunWaterFallbackCapability,
-    path: plan.path,
+    path: movementPathFromRangeHex(
+      projected,
+      tacticalMapRunWaterFallbackUnit.position,
+    ),
   };
 }

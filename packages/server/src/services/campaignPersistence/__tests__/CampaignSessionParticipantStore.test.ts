@@ -1,11 +1,4 @@
-/**
- * Durable campaign-session membership (umbrella task 6.1).
- *
- * The program admits one non-playing GM and exactly two tactical player
- * seats. These rows pin the two rules that make that real rather than
- * aspirational, and the revocation semantics the audit timeline needs.
- */
-
+import { TACTICAL_SEAT_LIMIT } from '@/lib/events/storeCapabilityPorts';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -16,7 +9,6 @@ import {
   bindCampaignSessionParticipant,
   listActiveCampaignSessionParticipants,
   revokeCampaignSessionParticipant,
-  TACTICAL_SEAT_LIMIT,
 } from '../CampaignSessionParticipantStore';
 
 const CAMPAIGN = 'campaign-seats';
@@ -30,6 +22,15 @@ function bind(participantId: string, seat: 'gm' | 'player' = 'player') {
     participantId,
     seat,
     boundAt: NOW,
+  });
+}
+
+function revoke(participantId: string) {
+  return revokeCampaignSessionParticipant({
+    campaignId: CAMPAIGN,
+    sessionId: SESSION,
+    participantId,
+    revokedAt: NOW,
   });
 }
 
@@ -58,9 +59,6 @@ describe('campaign session seats', () => {
   it('refuses a second active gm', () => {
     bind('pid_gm', 'gm');
 
-    // A second GM is an authority split. The partial unique index makes
-    // it impossible rather than discouraged; the store turns that raw
-    // constraint into a refusal a caller can act on.
     expect(bind('pid_usurper', 'gm')).toEqual({ kind: 'gm-seat-taken' });
     expect(
       listActiveCampaignSessionParticipants(CAMPAIGN, SESSION),
@@ -81,8 +79,6 @@ describe('campaign session seats', () => {
     const first = bind('pid_p1');
     expect(first.kind).toBe('bound');
 
-    // A reconnect must not consume a second seat, nor look like a
-    // failure to the socket layer that is simply re-attaching.
     const again = bind('pid_p1');
     expect(again.kind).toBe('already-bound');
     expect(
@@ -93,20 +89,9 @@ describe('campaign session seats', () => {
   it('frees the gm seat on revocation without losing the history', () => {
     bind('pid_gm', 'gm');
 
-    expect(
-      revokeCampaignSessionParticipant({
-        campaignId: CAMPAIGN,
-        sessionId: SESSION,
-        participantId: 'pid_gm',
-        revokedAt: NOW,
-      }),
-    ).toBe(true);
+    expect(revoke('pid_gm')).toBe(true);
 
-    // The replacement can take the seat, which is why the index is
-    // partial rather than absolute.
     expect(bind('pid_gm2', 'gm').kind).toBe('bound');
-    // And the revoked row survives - the audit timeline has to be able
-    // to say "was a member, then was not".
     const rows = getSQLiteService()
       .getDatabase()
       .prepare(
@@ -123,15 +108,19 @@ describe('campaign session seats', () => {
     ]);
   });
 
-  it('does not readmit a revoked participant on reconnect', () => {
+  it('reports a revoked participant as absent and does not readmit them', () => {
     bind('pid_p1');
-    revokeCampaignSessionParticipant({
-      campaignId: CAMPAIGN,
-      sessionId: SESSION,
-      participantId: 'pid_p1',
-      revokedAt: NOW,
-    });
+    expect(
+      activeCampaignSessionMembership(CAMPAIGN, SESSION, 'pid_p1'),
+    ).not.toBeNull();
 
+    revoke('pid_p1');
+
+    // A caller asking "may this socket attach?" must not be able to read
+    // a revoked row as a live membership.
+    expect(
+      activeCampaignSessionMembership(CAMPAIGN, SESSION, 'pid_p1'),
+    ).toBeNull();
     // Silently reinstating them would make revocation last exactly until
     // they tried again.
     expect(bind('pid_p1')).toEqual({ kind: 'revoked' });
@@ -140,47 +129,17 @@ describe('campaign session seats', () => {
     ).toBeNull();
   });
 
-  it('reports a revoked membership as absent, never as present', () => {
-    bind('pid_p1');
-    expect(
-      activeCampaignSessionMembership(CAMPAIGN, SESSION, 'pid_p1'),
-    ).not.toBeNull();
-
-    revokeCampaignSessionParticipant({
-      campaignId: CAMPAIGN,
-      sessionId: SESSION,
-      participantId: 'pid_p1',
-      revokedAt: NOW,
-    });
-
-    // A caller asking "may this socket attach?" must not be able to read
-    // a revoked row as a live membership.
-    expect(
-      activeCampaignSessionMembership(CAMPAIGN, SESSION, 'pid_p1'),
-    ).toBeNull();
-  });
-
   it('reports a second revocation as a no-op rather than a success', () => {
     bind('pid_p1');
-    const args = {
-      campaignId: CAMPAIGN,
-      sessionId: SESSION,
-      participantId: 'pid_p1',
-      revokedAt: NOW,
-    };
 
-    expect(revokeCampaignSessionParticipant(args)).toBe(true);
-    // So a caller can tell "I revoked them" from "they were already
-    // out" without reading the row back and racing another revoker.
-    expect(revokeCampaignSessionParticipant(args)).toBe(false);
+    expect(revoke('pid_p1')).toBe(true);
+    expect(revoke('pid_p1')).toBe(false);
   });
 
   it('keeps seats separate per session', () => {
     bind('pid_p1');
     bind('pid_p2');
 
-    // A full session must not exhaust another session's seats - they are
-    // different tables of play.
     expect(
       bindCampaignSessionParticipant({
         campaignId: CAMPAIGN,

@@ -2,7 +2,7 @@
  * Per-change smoke test for add-quick-sim-result-display (Phase 2,
  * sub-branch B).
  *
- * Asserts the four major surfaces compose correctly with a minimal
+ * Asserts the three major surfaces compose correctly with a minimal
  * `IBatchResult` fixture:
  *   - QuickSimResultPanel renders the headline, the win-probability
  *     stacked bar with the spec-mandated aria label, the casualty
@@ -12,8 +12,6 @@
  *     state when no batch has been run.
  *   - TurnCountHistogram renders one bar per 2-turn bucket plus the
  *     mean / median / p90 overlays from the percentile stats.
- *   - sim.tsx route mounts and renders without crashing for an
- *     encounter with both forces configured.
  */
 
 import '@testing-library/jest-dom';
@@ -256,15 +254,7 @@ describe('TurnCountHistogram', () => {
   it('renders one bar per 2-turn bucket plus mean/median/p90 markers', () => {
     render(
       <TurnCountHistogram
-        stats={{
-          mean: 8.4,
-          median: 8,
-          p25: 6,
-          p75: 11,
-          p90: 13,
-          min: 4,
-          max: 16,
-        }}
+        stats={buildResult().turnCount}
         successfulRuns={100}
       />,
     );

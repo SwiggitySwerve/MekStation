@@ -83,6 +83,34 @@ describe('EquipmentLoaderService', () => {
     consoleWarnSpy.mockRestore();
   });
 
+  const buildEquipmentFile = <T>(items: T[]) => ({
+    $schema: 'test',
+    version: '1.0',
+    generatedAt: '2024-01-01',
+    count: items.length,
+    items,
+  });
+
+  // Helper: mock index.json to route to specific files
+  const mockIndexWith = (overrides: {
+    weapons?: Record<string, string>;
+    ammunition?: Record<string, string>;
+    electronics?: Record<string, string>;
+    miscellaneous?: Record<string, string>;
+  }) => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        files: {
+          weapons: overrides.weapons ?? {},
+          ammunition: overrides.ammunition ?? {},
+          electronics: overrides.electronics ?? {},
+          miscellaneous: overrides.miscellaneous ?? {},
+        },
+      }),
+    });
+  };
+
   describe('Singleton pattern', () => {
     it('should return same instance', () => {
       const instance1 = getEquipmentLoader();
@@ -140,14 +168,6 @@ describe('EquipmentLoaderService', () => {
   });
 
   describe('loadOfficialEquipment()', () => {
-    const buildEquipmentFile = <T>(items: T[]) => ({
-      $schema: 'test',
-      version: '1.0',
-      generatedAt: '2024-01-01',
-      count: items.length,
-      items,
-    });
-
     it('should handle successful load', async () => {
       const mockWeaponData = {
         items: [
@@ -342,8 +362,7 @@ describe('EquipmentLoaderService', () => {
 
       const result = await service.loadOfficialEquipment();
 
-      // When all fetches fail, itemsLoaded is 0 but success might still be true
-      // if the service treats missing files as optional
+      // The index itself is unreadable, so nothing loads
       expect(result.itemsLoaded).toBe(0);
       // Errors or warnings should be populated
       expect(result.errors.length + result.warnings.length).toBeGreaterThan(0);
@@ -530,34 +549,6 @@ describe('EquipmentLoaderService', () => {
   });
 
   describe('loadOfficialEquipment() - comprehensive category parsing', () => {
-    const buildEquipmentFile = <T>(items: T[]) => ({
-      $schema: 'test',
-      version: '1.0',
-      generatedAt: '2024-01-01',
-      count: items.length,
-      items,
-    });
-
-    // Helper: mock index.json to route to specific files by category
-    const mockIndexWith = (overrides: {
-      weapons?: Record<string, string>;
-      ammunition?: Record<string, string>;
-      electronics?: Record<string, string>;
-      miscellaneous?: Record<string, string>;
-    }) => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          files: {
-            weapons: overrides.weapons ?? {},
-            ammunition: overrides.ammunition ?? {},
-            electronics: overrides.electronics ?? {},
-            miscellaneous: overrides.miscellaneous ?? {},
-          },
-        }),
-      });
-    };
-
     it('should parse Artillery weapon category', async () => {
       const weaponFile = buildEquipmentFile([
         {
@@ -1266,10 +1257,15 @@ describe('EquipmentLoaderService', () => {
     });
 
     it('should parse various unit type shorthands', async () => {
-      const weaponFile = buildEquipmentFile([
-        {
-          id: 'w1',
-          name: 'Weapon 1',
+      const weaponFile = buildEquipmentFile(
+        [
+          ['Mech', 'Tank', 'Fighter'],
+          ['BA', 'Proto', 'INF'],
+          ['SC', 'DS', 'JS', 'WS', 'SS'],
+          ['Support', 'ASF', 'VTOL'],
+        ].map((allowedUnitTypes, index) => ({
+          id: `w${index + 1}`,
+          name: `Weapon ${index + 1}`,
           category: 'Energy',
           subType: 'Laser',
           techBase: 'IS',
@@ -1282,60 +1278,9 @@ describe('EquipmentLoaderService', () => {
           costCBills: 40000,
           battleValue: 46,
           introductionYear: 2470,
-          allowedUnitTypes: ['Mech', 'Tank', 'Fighter'],
-        },
-        {
-          id: 'w2',
-          name: 'Weapon 2',
-          category: 'Energy',
-          subType: 'Laser',
-          techBase: 'IS',
-          rulesLevel: 'STANDARD',
-          damage: 5,
-          heat: 3,
-          ranges: { minimum: 0, short: 3, medium: 6, long: 9 },
-          weight: 1,
-          criticalSlots: 1,
-          costCBills: 40000,
-          battleValue: 46,
-          introductionYear: 2470,
-          allowedUnitTypes: ['BA', 'Proto', 'INF'],
-        },
-        {
-          id: 'w3',
-          name: 'Weapon 3',
-          category: 'Energy',
-          subType: 'Laser',
-          techBase: 'IS',
-          rulesLevel: 'STANDARD',
-          damage: 5,
-          heat: 3,
-          ranges: { minimum: 0, short: 3, medium: 6, long: 9 },
-          weight: 1,
-          criticalSlots: 1,
-          costCBills: 40000,
-          battleValue: 46,
-          introductionYear: 2470,
-          allowedUnitTypes: ['SC', 'DS', 'JS', 'WS', 'SS'],
-        },
-        {
-          id: 'w4',
-          name: 'Weapon 4',
-          category: 'Energy',
-          subType: 'Laser',
-          techBase: 'IS',
-          rulesLevel: 'STANDARD',
-          damage: 5,
-          heat: 3,
-          ranges: { minimum: 0, short: 3, medium: 6, long: 9 },
-          weight: 1,
-          criticalSlots: 1,
-          costCBills: 40000,
-          battleValue: 46,
-          introductionYear: 2470,
-          allowedUnitTypes: ['Support', 'ASF', 'VTOL'],
-        },
-      ]);
+          allowedUnitTypes,
+        })),
+      );
 
       mockIndexWith({ weapons: { all: 'weapons/all.json' } });
       (global.fetch as jest.Mock).mockResolvedValueOnce({
@@ -1442,26 +1387,6 @@ describe('EquipmentLoaderService', () => {
   });
 
   describe('edge cases', () => {
-    // Helper: mock index.json to route to specific files
-    const mockIndexWith = (overrides: {
-      weapons?: Record<string, string>;
-      ammunition?: Record<string, string>;
-      electronics?: Record<string, string>;
-      miscellaneous?: Record<string, string>;
-    }) => {
-      (global.fetch as jest.Mock).mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          files: {
-            weapons: overrides.weapons ?? {},
-            ammunition: overrides.ammunition ?? {},
-            electronics: overrides.electronics ?? {},
-            miscellaneous: overrides.miscellaneous ?? {},
-          },
-        }),
-      });
-    };
-
     it('should handle empty flags array', async () => {
       const weaponFile = {
         $schema: 'schemas/weapon.json',

@@ -7,9 +7,7 @@
  * post-state digest committed on the terminal event; expected-revision race
  * losing cleanly with nothing applied; retry identity via duplicate-command
  * conflict; digest divergence detectability; and real-SQLite restart
- * recovery of the whole envelope. The cutover flag is on: the production
- * factory returns the journal store to a caller that passes a journal
- * factory and the in-memory store to one that passes none.
+ * recovery of the whole envelope.
  */
 
 import Database from 'better-sqlite3';
@@ -240,11 +238,19 @@ describe('JournalCampaignEventStore (in-memory journal)', () => {
       actualNextSequence: 2,
     });
     expect(await store.highestSequence('campaign-journal')).toBe(1);
+    const rows = await journal.readStream({
+      streamType: 'campaign',
+      streamId: 'campaign-journal',
+      branchId: 'root',
+      afterRevision: 0,
+      limit: 10,
+    });
     expect(
-      (await store.getEvents('campaign-journal')).every(
-        (event) => event.authorPlayerId === 'pid-host',
-      ),
-    ).toBe(true);
+      rows.map((row) => [row.commandId, row.payload.expectedPostStateDigest]),
+    ).toEqual([
+      ['command-a', null],
+      ['command-a', 'a'.repeat(64)],
+    ]);
   });
 
   it('rejects divergent reuse of a command id without re-applying', async () => {
@@ -334,9 +340,6 @@ describe.each(commandBatchStores)(
     it('replays the accepted receipt and rejects divergent identity reuse', async () => {
       const store = createStore();
       const appendCommandBatch = store.appendCommandBatch;
-      if (!appendCommandBatch) {
-        throw new Error('campaign command-batch capability is required');
-      }
       const input = {
         commandId: 'campaign-intent:campaign-journal:intent-once',
         intentFingerprint: 'intent-once-fingerprint',
@@ -366,6 +369,24 @@ describe.each(commandBatchStores)(
   },
 );
 
+/** A WAL file journal on its own handle, migrated unless told otherwise. */
+function openJournalFile(
+  file: string,
+  migrate = true,
+): {
+  readonly db: Database.Database;
+  readonly journal: SQLiteEventJournal<ICampaignJournalEnvelope>;
+} {
+  const db = new Database(file);
+  db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON');
+  if (migrate) db.exec(EVENT_JOURNAL_MIGRATION.up);
+  return {
+    db,
+    journal: new SQLiteEventJournal<ICampaignJournalEnvelope>(db, () => NOW),
+  };
+}
+
 describe('JournalCampaignEventStore (real SQLite restart)', () => {
   let directory: string;
 
@@ -380,14 +401,7 @@ describe('JournalCampaignEventStore (real SQLite restart)', () => {
     const file = path.join(directory, 'journal.sqlite');
     const digest = 'c'.repeat(64);
 
-    const db = new Database(file);
-    db.pragma('journal_mode = WAL');
-    db.pragma('foreign_keys = ON');
-    db.exec(EVENT_JOURNAL_MIGRATION.up);
-    const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
-      db,
-      () => NOW,
-    );
+    const { db, journal } = openJournalFile(file);
     const committed = await appendCampaignCommandBatch(journal, {
       campaignId: 'campaign-journal',
       commandId: 'command-hire-1',
@@ -455,16 +469,20 @@ describe('source-only private envelope (real SQLite reopen)', () => {
     return { db, journal: new SQLiteEventJournal(db, () => NOW) };
   }
 
+  /** The campaign's root rows as this journal reads them. */
+  function readRoot(journal: SQLiteEventJournal<ICampaignJournalEnvelope>) {
+    return journal.readStream({
+      streamType: 'campaign',
+      streamId: 'campaign-journal',
+      branchId: 'root',
+      afterRevision: 0,
+      limit: 10,
+    });
+  }
+
   it('recovers the full contract and market from the private field while envelopeOf stays compact', async () => {
     const file = path.join(directory, 'private.sqlite');
-    const first = new Database(file);
-    first.pragma('journal_mode = WAL');
-    first.pragma('foreign_keys = ON');
-    first.exec(EVENT_JOURNAL_MIGRATION.up);
-    const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
-      first,
-      () => NOW,
-    );
+    const { db: first, journal } = openJournalFile(file);
 
     const sourceRecordBody = JSON.stringify({
       id: 'campaign-journal',
@@ -505,13 +523,7 @@ describe('source-only private envelope (real SQLite reopen)', () => {
 
     // Cold reopen: nothing in-process survives.
     const reopened = openJournal(file);
-    const rows = await reopened.journal.readStream({
-      streamType: 'campaign',
-      streamId: 'campaign-journal',
-      branchId: 'root',
-      afterRevision: 0,
-      limit: 10,
-    });
+    const rows = await readRoot(reopened.journal);
     expect(rows).toHaveLength(1);
     const stored = rows[0];
 
@@ -553,14 +565,7 @@ describe('source-only private envelope (real SQLite reopen)', () => {
 
   it('leaves a legacy envelope byte-identical and its digests unchanged', async () => {
     const file = path.join(directory, 'legacy.sqlite');
-    const db = new Database(file);
-    db.pragma('journal_mode = WAL');
-    db.pragma('foreign_keys = ON');
-    db.exec(EVENT_JOURNAL_MIGRATION.up);
-    const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
-      db,
-      () => NOW,
-    );
+    const { db, journal } = openJournalFile(file);
     const committed = await appendCampaignCommandBatch(journal, {
       campaignId: 'campaign-journal',
       commandId: 'command-legacy',
@@ -571,13 +576,7 @@ describe('source-only private envelope (real SQLite reopen)', () => {
     db.close();
 
     const reopened = openJournal(file);
-    const rows = await reopened.journal.readStream({
-      streamType: 'campaign',
-      streamId: 'campaign-journal',
-      branchId: 'root',
-      afterRevision: 0,
-      limit: 10,
-    });
+    const rows = await readRoot(reopened.journal);
     const stored = rows[0];
 
     // Conditional absence: not `{}`, not an enumerable `undefined`.
@@ -615,14 +614,7 @@ describe('source-only private envelope (real SQLite reopen)', () => {
     sourcePrivate: ICampaignJournalEnvelope['sourcePrivate'],
   ): Promise<IStoredEvent<ICampaignJournalEnvelope>> {
     const file = path.join(directory, name);
-    const db = new Database(file);
-    db.pragma('journal_mode = WAL');
-    db.pragma('foreign_keys = ON');
-    db.exec(EVENT_JOURNAL_MIGRATION.up);
-    const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
-      db,
-      () => NOW,
-    );
+    const { db, journal } = openJournalFile(file);
     const committed = await appendCampaignCommandBatch(journal, {
       campaignId: 'campaign-journal',
       commandId: `command-${name}`,
@@ -634,13 +626,7 @@ describe('source-only private envelope (real SQLite reopen)', () => {
     db.close();
 
     const reopened = openJournal(file);
-    const rows = await reopened.journal.readStream({
-      streamType: 'campaign',
-      streamId: 'campaign-journal',
-      branchId: 'root',
-      afterRevision: 0,
-      limit: 10,
-    });
+    const rows = await readRoot(reopened.journal);
     reopened.db.close();
     return rows[0];
   }
@@ -686,14 +672,7 @@ describe('source-only private envelope (real SQLite reopen)', () => {
 
   it('refuses to replay a stream that carries no private payload', async () => {
     const file = path.join(directory, 'nopriv.sqlite');
-    const db = new Database(file);
-    db.pragma('journal_mode = WAL');
-    db.pragma('foreign_keys = ON');
-    db.exec(EVENT_JOURNAL_MIGRATION.up);
-    const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
-      db,
-      () => NOW,
-    );
+    const { db, journal } = openJournalFile(file);
     const committed = await appendCampaignCommandBatch(journal, {
       campaignId: 'campaign-journal',
       commandId: 'command-nopriv',
@@ -704,13 +683,7 @@ describe('source-only private envelope (real SQLite reopen)', () => {
     db.close();
 
     const reopened = openJournal(file);
-    const rows = await reopened.journal.readStream({
-      streamType: 'campaign',
-      streamId: 'campaign-journal',
-      branchId: 'root',
-      afterRevision: 0,
-      limit: 10,
-    });
+    const rows = await readRoot(reopened.journal);
     expect(rows).toHaveLength(2);
 
     // The compact wire projection is NOT an acceptable substitute here: it
@@ -740,24 +713,9 @@ describe('P2CG1B borrowed append, prewrite guard and actual-commit signal (real 
     rmSync(directory, { recursive: true, force: true });
   });
 
-  function openFile(
-    name: string,
-    migrate = true,
-  ): {
-    readonly file: string;
-    readonly db: Database.Database;
-    readonly journal: SQLiteEventJournal<ICampaignJournalEnvelope>;
-  } {
+  function openFile(name: string, migrate = true) {
     const file = path.join(directory, name);
-    const db = new Database(file);
-    db.pragma('journal_mode = WAL');
-    db.pragma('foreign_keys = ON');
-    if (migrate) db.exec(EVENT_JOURNAL_MIGRATION.up);
-    return {
-      file,
-      db,
-      journal: new SQLiteEventJournal<ICampaignJournalEnvelope>(db, () => NOW),
-    };
+    return { file, ...openJournalFile(file, migrate) };
   }
 
   /** Every durable table an append touches, read on the given handle. */
@@ -920,33 +878,21 @@ describe('P2CG1B borrowed append, prewrite guard and actual-commit signal (real 
   it('the owning wrapper never notifies a savepoint: inside a caller transaction it refuses a commit notification before writing', async () => {
     const { db, journal } = openFile('savepoint-notify.sqlite');
     const notified: unknown[] = [];
-    let settled: unknown = 'pending';
+    let refused: Promise<unknown> | undefined;
 
     db.transaction(() => {
       // Inside an open transaction better-sqlite3 turns the wrapper's own
       // IMMEDIATE transaction into a SAVEPOINT, whose release is not a
       // durable commit. A notification there would be a false commit.
-      journal
-        .appendWithExtension(
-          batchFor('command-savepoint-notify'),
-          (_handle, append) => append(),
-          (result: unknown) => notified.push(result),
-        )
-        .then(
-          () => {
-            settled = 'resolved';
-          },
-          (error: unknown) => {
-            settled = error;
-          },
-        );
+      refused = journal.appendWithExtension(
+        batchFor('command-savepoint-notify'),
+        (_handle, append) => append(),
+        (result: unknown) => notified.push(result),
+      );
     })();
-    await new Promise((resolve) => setTimeout(resolve, 0));
 
+    await expect(refused).rejects.toThrow(/outer transaction/);
     expect(notified).toEqual([]);
-    expect(settled).toMatchObject({
-      message: expect.stringMatching(/outer transaction/),
-    });
     expect(durableCounts(db).batches).toBe(0);
     db.close();
   });

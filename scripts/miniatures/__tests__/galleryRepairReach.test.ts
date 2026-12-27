@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -7,7 +6,6 @@ import {
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -26,12 +24,9 @@ import { registerTorsoCollars } from '../gallery/collarBounds';
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
 import { registerTorsoAttachments } from '../gallery/cutsAttachments';
 import { clearArmShards } from '../gallery/cutsShard';
-import { readGalleryJobs } from '../gallery/inputs';
 import { registerPodShoulders } from '../gallery/podBounds';
 import { repairFragments } from '../gallery/repairFragments';
 import { registerRoofLaunchers } from '../gallery/roofLaunchers';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
 import {
   attached,
@@ -39,6 +34,8 @@ import {
   supportedFragments,
 } from '../gallery/verifyFragments';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { vertices } from './catapult.test-support';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -103,23 +100,10 @@ function gunLoss(
   const cuts = clearArmShards(body, before, C.BIPED);
   const mesh = stripMesh(body, G.Upper);
   const low = surfaceDigest(body.filter(lower));
-  const vertices = (m: IStripMesh, rightOnly: boolean) => {
-    const points = new Set<string>();
-    for (const s of m.shells) {
-      if (rightOnly && s.lo[0] <= 0) continue;
-      for (const t of s.triangles)
-        for (const v of m.indices.subarray(3 * t, 3 * t + 3))
-          points.add(
-            pointKey(
-              m.positions[3 * v],
-              m.positions[3 * v + 1],
-              m.positions[3 * v + 2],
-            ),
-          );
-    }
-    return points;
-  };
-  const right = vertices(mesh, true);
+  const right = vertices(
+    mesh,
+    mesh.shells.filter((s) => s.lo[0] > 0).flatMap((s) => s.triangles),
+  );
   const outer = groupBounds(body, G.Upper).lo[0];
   const wings = mesh.shells.filter((s) => s.hi[1] < 0 && s.lo[0] === outer);
   if (winged) expect(wings).toHaveLength(1);
@@ -138,7 +122,7 @@ function gunLoss(
     const after = stripMesh(result, G.Upper);
     // The horizontal collar clip can subdivide retained opposite-side
     // triangles. Every original corner must still be present.
-    const kept = vertices(after, false);
+    const kept = vertices(after);
     expect([...right].filter((v) => !kept.has(v))).toEqual([]);
     if (i < counts.length) {
       const own = cuts.find((c) => c.section === section)!;
@@ -184,15 +168,7 @@ for (const [id, model, owner, counts, gunCounts] of [
   itWithModels(
     'keeps the reaching arm together through damage on both meshes of ' + model,
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs([id]);
-      const rosters = new Map();
-      for (const variant of job.body.variantIds)
-        rosters.set(variant, await readGalleryRoster(variant, C.BIPED));
-      const print = selectGalleryPrint(job, recipes, rosters, directory);
+      const { print } = await readStockPrint(id);
       expect(print.asset.id).toBe(model);
       for (const { strip, paired } of [print.studio, print.board]) {
         if (model === 'shrike-2') {
@@ -243,6 +219,10 @@ for (const [id, model, owner, counts, gunCounts] of [
           S.RIGHT_UPPER_ARM,
           S.RIGHT_TORSO,
         ];
+        const tree = fragmentTree(
+          legs,
+          shells.map((s) => legs.shells[s]),
+        );
         for (const [i, section] of parent.entries()) {
           const omitted = sectionSubtree(section, C.BIPED);
           const active = revised.filter((cut) => omitted.includes(cut.section));
@@ -254,14 +234,7 @@ for (const [id, model, owner, counts, gunCounts] of [
           expect(groupBounds(result.surfaces, G.Upper).lo[0]).toBe(
             groupBounds(surfaces, G.Upper).lo[0],
           );
-          const held = attached(
-            fragmentTree(
-              legs,
-              shells.map((s) => legs.shells[s]),
-            ),
-            G.Upper,
-            result.surfaces,
-          );
+          const held = attached(tree, G.Upper, result.surfaces);
           expect(held).toBe(
             section === S.RIGHT_HAND && owner === S.RIGHT_FOREARM,
           );

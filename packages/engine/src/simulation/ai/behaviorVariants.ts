@@ -12,6 +12,8 @@
 
 import type { IBotBehavior } from './types';
 
+import { DEFAULT_BEHAVIOR } from './types';
+
 /** Union of valid variant names accepted by the CLI swarm runner. */
 export type AIVariantName =
   | 'default'
@@ -31,26 +33,14 @@ export type AIVariantName =
  * difficulty `tier` so existing callers that select a variant inherit a
  * matching depth without any further wiring:
  *
- * - `default` → `Regular`:    legacy straight-line move scorer, byte-for-byte
- *                             identical to the pre-change bot (golden traces
- *                             run on this tier).
- * - `aggressive` → `Veteran`: enables the terrain-cost pathfinder and the
- *                             cover / LOS-denial / terrain-cost scoring terms.
- * - `defensive` → `Veteran`:  a defensive bot benefits most from cover and
- *                             LOS-denial, so it also runs the pathfinder tier.
- * - `skirmisher` → `Veteran`: skirmishers exploit terrain to reposition, so
- *                             they too run the pathfinder tier.
- *
- * Only `default` keeps the legacy `Regular` tier so the determinism golden
- * traces — which use the `default` preset — stay stable.
+ * - `default` → `Regular`: it is `DEFAULT_BEHAVIOR` itself.
+ * - `aggressive` → `Veteran`: routes around costly terrain while closing.
+ * - `defensive` → `Veteran`: benefits from cover and line-of-sight denial.
+ * - `skirmisher` → `Veteran`: uses terrain to reposition.
  */
 export const BEHAVIOR_VARIANTS: Readonly<Record<AIVariantName, IBotBehavior>> =
   {
-    default: {
-      retreatEdge: 'nearest',
-      safeHeatThreshold: 13,
-      tier: 'Regular',
-    },
+    default: DEFAULT_BEHAVIOR,
     aggressive: {
       retreatEdge: 'nearest',
       safeHeatThreshold: 18,

@@ -326,8 +326,8 @@ failing keeps the CLI exit nonzero. It is measurement only: a disagreement or a
 missing local term is a finding, never fixed by the comparator. Verifier
 quantities and settings are the separate comparison below.
 
-The Java keys define the required terms. Compare each finished term, group
-and total in integer hundredths of a ton. Sum a group's raw members first.
+The Java keys define the required terms. Compare each finished term and total
+in integer hundredths of a ton.
 Decimal ties round away from zero. Both original numbers remain on the row for
 audit, while `delta` and `relPct` compare the values at decision precision.
 Equal hundredths count as `exact`. A difference strictly below 1% of the
@@ -373,9 +373,8 @@ the row (`unavailable`):
   TestAdvancedAerospace.java:982-1006 and FixedWingSupport.java:157-200 at
   MegaMek 48fcb2f64.
 
-For a declared group, the comparator sums the reference members and reports
-one group verdict. A subtotal is a separate check on individually measured
-members and never contributes twice.
+A subtotal is a separate check on individually measured members and never
+contributes twice.
 The slot-capacity comparison and the additional raw BattleMech structure
 ceiling probe have audit-only provenance.
 
@@ -390,7 +389,7 @@ recorded as `extraInputSha256` beside `referenceSha256`.
 
 The report carries `byFamily` (row verdict counts plus term counts) and
 `byComponent` (family, then Java key with the trooper index collapsed to `*`,
-plus `weightTotal` and group names; each with exact/within1Pct/different/missing
+plus `weightTotal`; each with exact/within1Pct/different/missing
 counts and the maximum absolute and relative difference), and each row lists
 every term with Java and local values, delta and relative percent.
 

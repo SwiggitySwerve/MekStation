@@ -43,7 +43,7 @@ Every emitted stage belongs to **exactly one** mutually exclusive category:
   `mass.local.charge`, `mass.local.design`, and `mass.local.rounding` on every
   known verifier class. The rounding check reapplies a rule to a local sum.
 - **`independent-production`** (known verifier classes only): remaining
-  `mass.term.*`, `mass.group.*`, `mass.total`, `quantity.weightExact`,
+  `mass.term.*`, `mass.total`, `quantity.weightExact`,
   `quantity.weightDesign`, `quantity.armorPoints`, and `quantity.weightRounded`
   on all nine verifier classes. The BattleMech Overview and the audit read the
   same six mounted terms and verifier total from `useUnitCalculations` through
@@ -87,4 +87,4 @@ Every emitted stage belongs to **exactly one** mutually exclusive category:
 - `construction.termCoverage` adds `comparedProduction`, `comparedAuditOnly`,
   `comparedUnclassified`, and `fullyProductionComparedRows`, asserting
   `comparedProduction + comparedAuditOnly + comparedUnclassified === compared`
-  and `compared + grouped + unavailable === reference`.
+  and `compared + unavailable === reference`.

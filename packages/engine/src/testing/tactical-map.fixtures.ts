@@ -17,7 +17,7 @@ import {
 } from '@/types/gameplay';
 
 import {
-  createTacticalMapGameStateForTokens,
+  tacticalMapCombatStateForTokens,
   createTacticalMapMechToken,
 } from './tactical-map.fixture-helpers';
 
@@ -192,14 +192,7 @@ export const tacticalMapUnitWeapons: Record<string, readonly IWeaponStatus[]> =
   };
 
 export const tacticalMapCombatState: IGameState =
-  createTacticalMapGameStateForTokens(tacticalMapTokens, {
-    unitOverrides: () => ({
-      prone: false,
-      shutdown: false,
-      hasRetreated: false,
-      gunnery: 4,
-    }),
-  });
+  tacticalMapCombatStateForTokens(tacticalMapTokens);
 
 export const tacticalMapSelectedWeaponIds = [
   'medium-laser',

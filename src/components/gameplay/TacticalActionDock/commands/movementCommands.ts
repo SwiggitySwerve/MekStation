@@ -1,6 +1,5 @@
 /**
- * Movement command family - walk, run, sprint, evade, jump, stand-up,
- * posture transitions, MASC/Supercharger activation, cancel.
+ * Movement command family.
  *
  * Command adapters bind to `activeUnitId` (whose turn it is)
  * from the tactical shell. Availability predicates are PURE - same input,
@@ -72,35 +71,38 @@ export function buildBoosterCommands(
 // `activate-supercharger` action ids that `useGameplayStore` forwards to
 // `InteractiveSession.activateMovementEnhancement`. The engine refuses
 // activation for units without the equipment.
-const MovementActivateMASCCommand: ITacticalCommand = {
-  ...movementSupportCommandBase(true),
-  id: 'movement.activate-masc',
-  label: 'Activate MASC',
-  availability(ctx) {
-    const unavailable = runtimeStateUnavailableReason(ctx);
-    return unavailable
-      ? { available: false, reason: unavailable }
-      : { available: true };
-  },
-  commit() {
-    return { actionId: 'activate-masc', payload: {} };
-  },
-};
+function boosterCommand(
+  id: string,
+  label: string,
+  actionId: string,
+): ITacticalCommand {
+  return {
+    ...movementSupportCommandBase(true),
+    id,
+    label,
+    availability(ctx) {
+      const unavailable = runtimeStateUnavailableReason(ctx);
+      return unavailable
+        ? { available: false, reason: unavailable }
+        : { available: true };
+    },
+    commit() {
+      return { actionId, payload: {} };
+    },
+  };
+}
 
-const MovementActivateSuperchargerCommand: ITacticalCommand = {
-  ...movementSupportCommandBase(true),
-  id: 'movement.activate-supercharger',
-  label: 'Activate Supercharger',
-  availability(ctx) {
-    const unavailable = runtimeStateUnavailableReason(ctx);
-    return unavailable
-      ? { available: false, reason: unavailable }
-      : { available: true };
-  },
-  commit() {
-    return { actionId: 'activate-supercharger', payload: {} };
-  },
-};
+const MovementActivateMASCCommand = boosterCommand(
+  'movement.activate-masc',
+  'Activate MASC',
+  'activate-masc',
+);
+
+const MovementActivateSuperchargerCommand = boosterCommand(
+  'movement.activate-supercharger',
+  'Activate Supercharger',
+  'activate-supercharger',
+);
 
 export const MOVEMENT_CANCEL_COMMAND = 'movement.cancel';
 
@@ -109,8 +111,6 @@ const MovementCancelCommand: ITacticalCommand = {
   id: MOVEMENT_CANCEL_COMMAND,
   label: 'Cancel',
   availability(ctx) {
-    // Cancel is ALWAYS available during Movement - its job is to
-    // clear a partial preview. No disabled-reason branch.
     const unavailable =
       movementAvailability.movementActiveUnitLockUnavailableReason(
         ctx,

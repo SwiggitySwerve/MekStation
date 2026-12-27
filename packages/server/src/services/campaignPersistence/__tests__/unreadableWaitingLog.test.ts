@@ -4,10 +4,6 @@
  * A browser whose copy of a waiting battle's log is damaged saves the
  * campaign: the whole log this server has must outlive that save.
  */
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
@@ -58,16 +54,11 @@ function save(outcome: ICombatOutcome, baseVersion: number, name = 'Company') {
   return stored.record.body;
 }
 
-let folder: string;
-beforeEach(async () => {
-  folder = await mkdtemp(path.join(tmpdir(), 'unreadable-log-'));
+beforeEach(() => {
   resetSQLiteService();
-  getSQLiteService({ path: path.join(folder, 'test.db') }).initialize();
+  getSQLiteService({ path: ':memory:' }).initialize();
 });
-afterEach(async () => {
-  resetSQLiteService();
-  await rm(folder, { recursive: true, force: true });
-});
+afterEach(resetSQLiteService);
 
 it.each([
   ['a result without its log', waiting([], { unreadableLog: DAMAGED })],

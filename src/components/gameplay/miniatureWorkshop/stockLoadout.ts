@@ -2,7 +2,6 @@
  * Loads one stock design's equipment on demand. Only the selected unit file
  * is fetched; the gallery index carries no equipment. Placement comes from the
  * unit loader the editor uses, which is imported only when a design loads.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import { useCallback, useEffect, useState } from 'react';
 

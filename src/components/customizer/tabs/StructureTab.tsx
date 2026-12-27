@@ -186,7 +186,6 @@ export function StructureTab({
     engineRating,
     cockpitType,
     armorType,
-    jumpMP,
     jumpJetType,
     enhancement,
   });
@@ -205,17 +204,12 @@ export function StructureTab({
         BATTLEMECH_TONNAGE.min,
         Math.min(BATTLEMECH_TONNAGE.max, newTonnage),
       );
-      let rounded =
+      const rounded =
         Math.round(clamped / BATTLEMECH_TONNAGE.step) * BATTLEMECH_TONNAGE.step;
-
-      // Skip the invalid 101-104 gap when stepping
-      if (rounded > 100 && rounded < 105) {
-        rounded = newTonnage > tonnage ? 105 : 100;
-      }
 
       setTonnage(rounded);
     },
-    [setTonnage, tonnage],
+    [setTonnage],
   );
 
   const handleConfigurationChange = useCallback(
@@ -314,71 +308,33 @@ export function StructureTab({
     [setBaseChassisHeatSinks, heatSinkCount],
   );
 
+  // Jump jets and the additional systems are listed only when they weigh anything.
+  const optionalRows: ReturnType<typeof getAdditionalSystemWeights> = [
+    ['jumpJets', 'Jump Jets', calculations.jumpJetWeight],
+    ...getAdditionalSystemWeights(calculations),
+  ];
+  const weightRows: ReturnType<typeof getAdditionalSystemWeights> = [
+    ['engine', 'Engine', calculations.engineWeight],
+    ['gyro', 'Gyro', calculations.gyroWeight],
+    ['structure', 'Structure', calculations.structureWeight],
+    ['cockpit', 'Cockpit', calculations.cockpitWeight],
+    ['heatSinks', 'Heat Sinks', calculations.heatSinkWeight],
+    ...optionalRows.filter(([, , tons]) => tons > 0),
+    ['armor', 'Armor', calculations.armorWeight],
+  ];
+
   return (
     <div className={`${cs.layout.tabContent} ${className}`}>
       <div className={cs.panel.summary}>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
           <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:flex sm:flex-wrap sm:items-center">
-            <div className={WEIGHT_ITEM}>
-              <WeightDot id="engine" />
-              <span className={cs.text.label}>Engine:</span>
-              <span className={WEIGHT_VALUE}>
-                {formatTons(calculations.engineWeight)}
-              </span>
-            </div>
-            <div className={WEIGHT_ITEM}>
-              <WeightDot id="gyro" />
-              <span className={cs.text.label}>Gyro:</span>
-              <span className={WEIGHT_VALUE}>
-                {formatTons(calculations.gyroWeight)}
-              </span>
-            </div>
-            <div className={WEIGHT_ITEM}>
-              <WeightDot id="structure" />
-              <span className={cs.text.label}>Structure:</span>
-              <span className={WEIGHT_VALUE}>
-                {formatTons(calculations.structureWeight)}
-              </span>
-            </div>
-            <div className={WEIGHT_ITEM}>
-              <WeightDot id="cockpit" />
-              <span className={cs.text.label}>Cockpit:</span>
-              <span className={WEIGHT_VALUE}>
-                {formatTons(calculations.cockpitWeight)}
-              </span>
-            </div>
-            <div className={WEIGHT_ITEM}>
-              <WeightDot id="heatSinks" />
-              <span className={cs.text.label}>Heat Sinks:</span>
-              <span className={WEIGHT_VALUE}>
-                {formatTons(calculations.heatSinkWeight)}
-              </span>
-            </div>
-            {calculations.jumpJetWeight > 0 && (
-              <div className={WEIGHT_ITEM}>
-                <WeightDot id="jumpJets" />
-                <span className={cs.text.label}>Jump Jets:</span>
-                <span className={WEIGHT_VALUE}>
-                  {formatTons(calculations.jumpJetWeight)}
-                </span>
+            {weightRows.map(([id, label, tons]) => (
+              <div key={id} className={WEIGHT_ITEM}>
+                <WeightDot id={id} />
+                <span className={cs.text.label}>{label}:</span>
+                <span className={WEIGHT_VALUE}>{formatTons(tons)}</span>
               </div>
-            )}
-            {getAdditionalSystemWeights(calculations).map(([id, label, tons]) =>
-              tons > 0 ? (
-                <div key={id} className={WEIGHT_ITEM}>
-                  <WeightDot id={id} />
-                  <span className={cs.text.label}>{label}:</span>
-                  <span className={WEIGHT_VALUE}>{formatTons(tons)}</span>
-                </div>
-              ) : null,
-            )}
-            <div className={WEIGHT_ITEM}>
-              <WeightDot id="armor" />
-              <span className={cs.text.label}>Armor:</span>
-              <span className={WEIGHT_VALUE}>
-                {formatTons(calculations.armorWeight)}
-              </span>
-            </div>
+            ))}
           </div>
           <div
             className={`${cs.layout.statRow} border-border-theme-subtle border-t pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4`}

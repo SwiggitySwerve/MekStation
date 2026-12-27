@@ -22,9 +22,6 @@ import { createVehicleHandler } from './VehicleUnitHandler';
 import { createVTOLHandler } from './VTOLUnitHandler';
 import { createWarShipHandler } from './WarShipUnitHandler';
 
-/**
- * Track initialization state
- */
 let isInitialized = false;
 
 /**

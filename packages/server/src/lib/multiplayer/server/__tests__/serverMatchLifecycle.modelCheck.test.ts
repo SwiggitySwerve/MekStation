@@ -17,26 +17,26 @@ interface ISocketEntryModel {
   readonly s2: 'none' | 'p1' | 'p2';
 }
 
-type SocketAction =
-  | 'attach(s1,p1)'
-  | 'attach(s1,p2)'
-  | 'attach(s2,p1)'
-  | 'attach(s2,p2)'
-  | 'detach(s1)'
-  | 'detach(s2)'
-  | 'inbound(s1)'
-  | 'inbound(s2)';
+type Sockets = Readonly<Record<'s1' | 's2', IMatchSocket>>;
 
-const SOCKET_ACTIONS: readonly SocketAction[] = [
-  'attach(s1,p1)',
-  'attach(s1,p2)',
-  'attach(s2,p1)',
-  'attach(s2,p2)',
-  'detach(s1)',
-  'detach(s2)',
-  'inbound(s1)',
-  'inbound(s2)',
-];
+/** Every action of the model; the name is what a failure prints. */
+const ACTIONS = {
+  'attach(s1,p1)': (lifecycle, { s1 }) => lifecycle.attach(s1, 'p1'),
+  'attach(s1,p2)': (lifecycle, { s1 }) => lifecycle.attach(s1, 'p2'),
+  'attach(s2,p1)': (lifecycle, { s2 }) => lifecycle.attach(s2, 'p1'),
+  'attach(s2,p2)': (lifecycle, { s2 }) => lifecycle.attach(s2, 'p2'),
+  'detach(s1)': (lifecycle, { s1 }) => lifecycle.detach(s1),
+  'detach(s2)': (lifecycle, { s2 }) => lifecycle.detach(s2),
+  'inbound(s1)': (lifecycle, { s1 }) => lifecycle.noteInbound(s1),
+  'inbound(s2)': (lifecycle, { s2 }) => lifecycle.noteInbound(s2),
+} satisfies Record<
+  string,
+  (lifecycle: ServerMatchSocketLifecycle, sockets: Sockets) => unknown
+>;
+
+type SocketAction = keyof typeof ACTIONS;
+
+const SOCKET_ACTIONS = Object.keys(ACTIONS) as SocketAction[];
 
 function makeFakeSocket(): IMatchSocket {
   return {
@@ -71,47 +71,15 @@ function replaySocketAction(
   // Clear any drops from setup (setup never drops, defensive).
   dropped.length = 0;
 
-  switch (action) {
-    case 'attach(s1,p1)':
-      lifecycle.attach(s1, 'p1');
-      break;
-    case 'attach(s1,p2)':
-      lifecycle.attach(s1, 'p2');
-      break;
-    case 'attach(s2,p1)':
-      lifecycle.attach(s2, 'p1');
-      break;
-    case 'attach(s2,p2)':
-      lifecycle.attach(s2, 'p2');
-      break;
-    case 'detach(s1)':
-      lifecycle.detach(s1);
-      break;
-    case 'detach(s2)':
-      lifecycle.detach(s2);
-      break;
-    case 'inbound(s1)':
-      lifecycle.noteInbound(s1);
-      break;
-    case 'inbound(s2)':
-      lifecycle.noteInbound(s2);
-      break;
-  }
+  ACTIONS[action](lifecycle, { s1, s2 });
 
   const attached = lifecycle.attachedSockets();
-  const nextS1: ISocketEntryModel['s1'] =
-    (attached.find((e) => e.socket === s1)?.playerId as
-      | 'p1'
-      | 'p2'
-      | undefined) ?? 'none';
-  const nextS2: ISocketEntryModel['s2'] =
-    (attached.find((e) => e.socket === s2)?.playerId as
-      | 'p1'
-      | 'p2'
-      | undefined) ?? 'none';
+  const playerOn = (socket: IMatchSocket): ISocketEntryModel['s1'] =>
+    (attached.find((e) => e.socket === socket)?.playerId ??
+      'none') as ISocketEntryModel['s1'];
 
   const result = {
-    next: { s1: nextS1, s2: nextS2 },
+    next: { s1: playerOn(s1), s2: playerOn(s2) },
     dropped: [...dropped],
     count: lifecycle.count(),
     hasP1: lifecycle.hasPlayer('p1'),

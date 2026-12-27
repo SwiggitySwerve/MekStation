@@ -114,8 +114,7 @@ function useVersions(
       })
       .catch(() => {
         // The version picker is optional; the latest version still compares.
-        if (live)
-          setState({ status: 'error', message: 'Versions unavailable.' });
+        if (live) setState(null);
       });
     return () => {
       live = false;
@@ -174,10 +173,7 @@ function pendingStockBase(
   base: DesignCompareBase,
 ): StockBaseRef | null {
   if (design || base.kind !== 'stock') return null;
-  const family: UnitFamily | undefined = base.family;
-  return family === undefined
-    ? { kind: 'stock', id: base.id }
-    : { kind: 'stock', id: base.id, family };
+  return base;
 }
 
 /** Whether the pickers need the player, can fold away, or wait on a load. */

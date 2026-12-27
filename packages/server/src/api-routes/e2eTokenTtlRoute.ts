@@ -16,11 +16,6 @@ import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 const MIN_TOKEN_TTL_MS = 1_000;
 const MAX_TOKEN_TTL_MS = 120_000;
 
-interface IArmResponse {
-  readonly success: true;
-  readonly armed: true;
-}
-
 interface IStatusResponse {
   readonly success: true;
   readonly armed: boolean;
@@ -34,7 +29,7 @@ interface IArmBody {
   readonly ttlMs?: unknown;
 }
 
-type ResponseBody = IArmResponse | IStatusResponse | IErrorResponse;
+type ResponseBody = IStatusResponse | IErrorResponse;
 
 let nextTokenTtlMs: number | null = null;
 

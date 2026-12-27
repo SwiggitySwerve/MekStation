@@ -23,7 +23,7 @@ import {
   rejectNonGetDataRequest as rejectEquipmentNonGet,
   sendLoggedSuccessApiError,
   type ApiDataResponse,
-} from '@/api-routes/routeHelpers';
+} from '@/api-routes/routeHelpers.http';
 import { IEquipmentQueryCriteria } from '@/services/core/types';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { RulesLevel } from '@/types/enums/RulesLevel';

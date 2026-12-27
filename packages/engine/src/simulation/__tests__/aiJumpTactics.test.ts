@@ -6,56 +6,12 @@
  * rejected", and "Bot jumps to escape a charge" (the `evaluateJump` side).
  */
 
-import type { IHex, IHexGrid, IMovementCapability } from '@/types/gameplay';
+import type { IMovementCapability } from '@/types/gameplay';
 
-import { Facing, MovementType, TerrainType } from '@/types/gameplay';
-
-import type { IAIUnitState } from '../ai/types';
+import { TerrainType } from '@/types/gameplay';
 
 import { evaluateJump } from '../ai/AIJumpTactics';
-
-/**
- * Build a hexagonal grid. `terrainAt` maps a `"q,r"` key to a terrain tag;
- * `elevationAt` maps a key to an elevation level. Unlisted hexes default to
- * clear ground at elevation 0.
- */
-function buildGrid(
-  radius: number,
-  terrainAt: Record<string, string> = {},
-  elevationAt: Record<string, number> = {},
-): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: terrainAt[key] ?? 'clear',
-        elevation: elevationAt[key] ?? 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
-
-function makeUnit(
-  overrides: Partial<IAIUnitState> & { unitId: string },
-): IAIUnitState {
-  return {
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    weapons: [],
-    ammo: {},
-    destroyed: false,
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    ...overrides,
-  };
-}
+import { makeUnit, gridWith } from './botCombatFixtures.test-helpers';
 
 function capability(walk: number, jump: number): IMovementCapability {
   return { walkMP: walk, runMP: Math.ceil(walk * 1.5), jumpMP: jump };
@@ -63,7 +19,7 @@ function capability(walk: number, jump: number): IMovementCapability {
 
 describe('AIJumpTactics.evaluateJump', () => {
   it('returns a zero score when the unit has no jump capability', () => {
-    const grid = buildGrid(5);
+    const grid = gridWith(5);
     const unit = makeUnit({ unitId: 'a' });
     const evaluation = evaluateJump(unit, grid, capability(4, 0), []);
     expect(evaluation.bestJumpScore).toBe(0);
@@ -84,7 +40,7 @@ describe('AIJumpTactics.evaluateJump', () => {
         '2,-1': TerrainType.HeavyWoods,
         '2,1': TerrainType.HeavyWoods,
       };
-      const grid = buildGrid(6, wall);
+      const grid = gridWith(6, wall);
       const unit = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
 
       const evaluation = evaluateJump(unit, grid, capability(6, 4), []);
@@ -96,7 +52,7 @@ describe('AIJumpTactics.evaluateJump', () => {
     it('scores a jump over open ground near zero (no terrain to clear)', () => {
       // No terrain, no elevation, no enemies — a jump over open ground is
       // not purposeful, so its tactical score is zero.
-      const grid = buildGrid(6);
+      const grid = gridWith(6);
       const unit = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
 
       const evaluation = evaluateJump(unit, grid, capability(6, 4), []);
@@ -109,7 +65,7 @@ describe('AIJumpTactics.evaluateJump', () => {
     it('scores a jump to higher elevation above a flat-ground jump', () => {
       // A ridge at elevation 2 sits one hex out. A jump onto it gains
       // elevation; a jump onto flat ground does not.
-      const grid = buildGrid(6, {}, { '2,0': 2, '1,0': 1 });
+      const grid = gridWith(6, {}, { '2,0': 2, '1,0': 1 });
       const unit = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
 
       const evaluation = evaluateJump(unit, grid, capability(6, 4), []);
@@ -124,7 +80,7 @@ describe('AIJumpTactics.evaluateJump', () => {
       // A hot unit (heat 12) with weak dissipation. A 4-hex jump adds
       // max(4,3)=4 heat per turn, and with only 1 dissipation the heat
       // curve climbs past the shutdown ceiling (14) inside the window.
-      const grid = buildGrid(6);
+      const grid = gridWith(6);
       const unit = makeUnit({
         unitId: 'a',
         position: { q: 0, r: 0 },
@@ -143,7 +99,7 @@ describe('AIJumpTactics.evaluateJump', () => {
     });
 
     it('does not flag heatUnsafe for a cool unit with strong dissipation', () => {
-      const grid = buildGrid(6);
+      const grid = gridWith(6);
       const unit = makeUnit({ unitId: 'a', position: { q: 0, r: 0 }, heat: 0 });
 
       const evaluation = evaluateJump(unit, grid, capability(6, 4), [], {
@@ -155,7 +111,7 @@ describe('AIJumpTactics.evaluateJump', () => {
     });
 
     it('never flags heatUnsafe when the heat lookahead is disabled', () => {
-      const grid = buildGrid(6);
+      const grid = gridWith(6);
       const unit = makeUnit({
         unitId: 'a',
         position: { q: 0, r: 0 },
@@ -175,7 +131,7 @@ describe('AIJumpTactics.evaluateJump', () => {
     it('awards a charge-escape bonus for a jump that breaks adjacency', () => {
       // An enemy is adjacent to the unit. A jump that lands two-plus hexes
       // away breaks the adjacency and earns the charge-escape bonus.
-      const grid = buildGrid(6);
+      const grid = gridWith(6);
       const unit = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
       const enemy = makeUnit({ unitId: 'e', position: { q: 1, r: 0 } });
 
@@ -187,7 +143,7 @@ describe('AIJumpTactics.evaluateJump', () => {
     });
 
     it('awards no charge-escape bonus when no enemy is adjacent', () => {
-      const grid = buildGrid(6);
+      const grid = gridWith(6);
       const unit = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
       // Enemy is far away — not adjacent, no charge threat.
       const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 5 } });
@@ -201,7 +157,7 @@ describe('AIJumpTactics.evaluateJump', () => {
 
   describe('determinism', () => {
     it('returns an identical evaluation for identical inputs', () => {
-      const grid = buildGrid(
+      const grid = gridWith(
         6,
         { '1,0': TerrainType.HeavyWoods },
         {

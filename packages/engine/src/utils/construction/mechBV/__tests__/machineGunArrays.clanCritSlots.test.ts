@@ -226,35 +226,6 @@ describe('applyMechMachineGunArrays Clan display-name critical slots', () => {
     'MG Ammo',
     'Light MG Ammo',
     'Heavy MG Ammo',
-  ])(
-    'keeps ammunition slot %s as a blocker, never a linked gun',
-    (ammoSlot) => {
-      // Only 2 real guns exist, separated by the ammo slot. If ammo were
-      // misclassified as a gun, slot 2 would consume the second mount and link
-      // 2 guns (6.7) instead of breaking at 1 gun (3.35).
-      const weapons = [
-        makeGun('clan-machine-gun'),
-        makeGun('clan-machine-gun'),
-      ];
-      applyMechMachineGunArrays(
-        armUnit(
-          [{ id: 'mga', location: 'LEFT_ARM' }],
-          [
-            'Shoulder',
-            'Machine Gun (Clan)',
-            ammoSlot,
-            'Machine Gun (Clan)',
-            'Machine Gun Array',
-          ],
-        ),
-        weapons,
-      );
-      expect(weapons).toHaveLength(3);
-      expect(weapons[2].bv).toBeCloseTo(5 * 0.67, 8);
-    },
-  );
-
-  it.each([
     'Machine Gun (Medium)',
     'Machine Gun (Light)',
     'Machine Gun (Heavy)',
@@ -268,8 +239,11 @@ describe('applyMechMachineGunArrays Clan display-name critical slots', () => {
     'Prototype Machine Gun',
     'Rapid Fire Machine Gun',
   ])(
-    'keeps non-Mech / other MG variant slot %s as a blocker, never a linked gun',
-    (variantSlot) => {
+    'keeps ammunition or MG variant slot %s as a blocker, never a linked gun',
+    (blockerSlot) => {
+      // Only 2 real guns exist, separated by the blocker slot. If that slot were
+      // misclassified as a gun, slot 2 would consume the second mount and link
+      // 2 guns (6.7) instead of breaking at 1 gun (3.35).
       const weapons = [
         makeGun('clan-machine-gun'),
         makeGun('clan-machine-gun'),
@@ -280,7 +254,7 @@ describe('applyMechMachineGunArrays Clan display-name critical slots', () => {
           [
             'Shoulder',
             'Machine Gun (Clan)',
-            variantSlot,
+            blockerSlot,
             'Machine Gun (Clan)',
             'Machine Gun Array',
           ],

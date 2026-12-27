@@ -46,7 +46,7 @@ const BURST_DICE: Partial<Record<InfantryDamageClass, number>> = {
 };
 
 /** Add up `count` d6 from the roller. */
-function rollDice(count: number, d6Roller: D6Roller): number {
+export function rollDice(count: number, d6Roller: D6Roller): number {
   let total = 0;
   for (let die = 0; die < count; die++) total += d6Roller();
   return total;

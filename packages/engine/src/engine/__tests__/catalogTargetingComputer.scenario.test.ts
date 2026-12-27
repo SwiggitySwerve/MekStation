@@ -10,21 +10,9 @@ import type {
 
 import { GameEventType } from '@/types/gameplay';
 
-import {
-  catalogBattle,
-  catalogUnitFiles,
-  readCatalogUnit,
-  type ICatalogBattle,
-} from './catalogBattle';
+import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { unit } from './catalogSupport.test-helpers';
 import { composerPreview } from './composerPreview';
-
-function unit(name: string) {
-  const file = catalogUnitFiles('battlemechs').find((path) =>
-    path.endsWith(`/${name}`),
-  );
-  if (!file) throw new Error(`No unit file ${name}`);
-  return readCatalogUnit(file);
-}
 
 const TC = 'Targeting Computer';
 

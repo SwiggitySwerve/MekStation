@@ -1,20 +1,10 @@
 /**
- * P11: match recovery folds once, builds its digest chain once, and boot
- * writes its checkpoints after the server listens.
+ * Match recovery is the full fold of the stored log, whatever checkpoint rows
+ * there are: the same session, event chain digests and written row.
  *
- * Every row compares against REFERENCE: a frozen copy of the recovery
- * binding as it stood at 8c8577add (parse refolds the cached events and
- * throws the cached state away, then the tail fold refolds base + tail).
- * The rows pin that today's recovery is byte-identical to it - recovered
- * session, event chain digests, and the checkpoint row it writes - for no
- * checkpoint, a checkpoint at every revision, a stale row, a corrupt row,
- * a row whose cached state no reducer of this log produces, the journal
- * arm, and a log carrying an automatic-fail PSR (the explicit
- * automaticFailure arm, with no target number).
- *
- * The boot rows pin Root's two conditions for moving the checkpoint write
- * after listen: every recovered match still gets its row, and a process
- * that dies between listen and the write recovers identically next boot.
+ * Boot writes its checkpoints after the server listens: every recovered match
+ * still gets its row, and a process that dies between listen and the write
+ * recovers identically next boot.
  */
 
 import Database from 'better-sqlite3';
@@ -32,11 +22,7 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { referenceRecoveryPort } from '@/lib/events/checkpoints/AuthorityRecovery';
-import {
-  BranchCheckpointCache,
-  checkpointRecoveryPort,
-} from '@/lib/events/checkpoints/AuthorityRecoveryPort';
+import { BranchCheckpointCache } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { SQLiteReplayCheckpointRepository } from '@/lib/events/journal/SQLiteReplayCheckpointRepository';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
@@ -114,11 +100,10 @@ function unit(id: string, side: GameSide): IGameUnit {
 }
 
 /**
- * A short played log with the F4 shape in it: the PSR resolution an
- * automatic fall writes. Since 9ed1e4e59 that is the explicit arm
+ * A short played log with the PSR resolution an automatic fall writes:
  * `{ automaticFailure: true, passed: false }` with no target number
- * (buildPsrResolvedPayload); the old `targetNumber: Infinity` stored as
- * null, and the store now refuses it at append.
+ * (buildPsrResolvedPayload). `targetNumber: Infinity` would store as null, and
+ * the store refuses it at append.
  */
 function buildLog(matchId: string): readonly IGameEvent[] {
   let session = createGameSession(
@@ -229,48 +214,6 @@ async function recordAt(
   cache().record(pipelineFor(matchId), revision, digest, state, RECORDED_AT);
 }
 
-/**
- * REFERENCE: MatchRecovery's legacy-arm port call at 8c8577add, frozen.
- * Read-only - it records nothing - so it runs on the same database before
- * the recovery under test.
- */
-async function referenceRecover(
-  store: IMatchStore,
-  matchId: string,
-  headRevision: number,
-): Promise<IGameSession> {
-  const port = getSQLiteService().isInitialized()
-    ? checkpointRecoveryPort<IGameEvent, IGameSession>({
-        cache: cache(),
-        pipeline: pipelineFor(matchId),
-        headRevision,
-        history: matchStoreHistoryReader(store, matchId),
-        parse: (stateJson) =>
-          foldMatchSession(
-            matchId,
-            (JSON.parse(stateJson) as IGameSession).events,
-          ),
-      })
-    : referenceRecoveryPort<IGameEvent, IGameSession>();
-  const verdict = await port({
-    authorityId: matchId,
-    emptyHistory: 'corrupt',
-    read: (fromExclusive) => store.getEvents(matchId, fromExclusive),
-    revisionOf: (event) => revisionForMatchSequence(event.sequence),
-    integrityOf: (event) => ({
-      revision: event.sequence,
-      receiptId: event.id,
-      previousDigest: null,
-      digest: null,
-    }),
-    fold: (events, base) => foldMatchSession(matchId, events, base),
-  });
-  if (verdict.kind !== 'recovered') {
-    throw new Error(`reference blocked: ${verdict.reason}`);
-  }
-  return verdict.state;
-}
-
 function chainDigests(events: readonly IGameEvent[]): readonly string[] {
   const out: string[] = [];
   let previous: string | null = null;
@@ -314,7 +257,7 @@ function rowCount(db: Database.Database, matchId: string): number {
   ).n;
 }
 
-/** The row today's recovery writes at the head, from REFERENCE's state. */
+/** The row today's recovery writes at the head, from the full fold's state. */
 async function referenceRow(
   store: IMatchStore,
   matchId: string,
@@ -361,15 +304,10 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true, maxRetries: 3 });
 });
 
-/** Recover through the door and hold it to REFERENCE, all three outputs. */
+/** Recover through the door and hold it to the full fold, all three outputs. */
 async function expectReferenceEquivalent(): Promise<void> {
-  const reference = await referenceRecover(store, MATCH_ID, HEAD);
+  const reference = foldMatchSession(MATCH_ID, EVENTS);
   const expectedRow = await referenceRow(store, MATCH_ID, reference, HEAD);
-  // An oracle outside the cache code both sides share: any recovery of
-  // this log, accelerated or not, is the full fold of it.
-  expect(canonicalizeJsonV1(reference)).toBe(
-    canonicalizeJsonV1(foldMatchSession(MATCH_ID, EVENTS)),
-  );
 
   const result = await recoverActiveMatches(store);
   expect(result.failed).toStrictEqual([]);
@@ -456,7 +394,7 @@ function corruptRowAt(revision: number): void {
   );
 }
 
-describe('match recovery folds once and matches the frozen reference', () => {
+describe('match recovery folds once and matches the full fold', () => {
   it('with no checkpoint', async () => {
     await expectReferenceEquivalent();
   });
@@ -534,11 +472,9 @@ describe('match recovery folds once and matches the frozen reference', () => {
   });
 
   /**
-   * D-8 fail-closed (C4 ruling): a head slot holding a row that cannot
-   * vouch for this history fails the match, inline and at boot, exactly as 8c8577add did: the
-   * same duplicate-checkpoint error in the per-match catch, failed and
-   * not blocked, no host, no quarantine, the match still active, and no
-   * checkpoint write queued for it.
+   * A head slot holding a row that cannot vouch for this history fails the
+   * match, inline and at boot: a duplicate-checkpoint error, failed and not
+   * blocked, no host, no quarantine, still active, no checkpoint write queued.
    */
   it.each([
     ['corrupt (bytes no longer hash to the digest)', 'corrupt'],
@@ -649,8 +585,7 @@ describe('match recovery folds once and matches the frozen reference', () => {
       });
       expect(boot.failed).toBe(0);
       // Before listen: ONE build of the live chain, one link per event,
-      // serving both of the offer's digests. 8c8577add built it once per
-      // digest and again for the write, all before listen.
+      // serving both of the offer's digests.
       expect(links).toHaveBeenCalledTimes(EVENTS.length * (1 + recordChecks));
       // After listen the row chains its own captured events, once.
       links.mockClear();
@@ -769,7 +704,7 @@ describe('boot writes checkpoints after listen', () => {
     const logs = await seedBootMatches();
     const expected = new Map<string, ICheckpointRowBytes>();
     for (const [matchId, events] of Array.from(logs)) {
-      const state = await referenceRecover(store, matchId, headOf(events));
+      const state = foldMatchSession(matchId, events);
       expected.set(
         matchId,
         await referenceRow(store, matchId, state, headOf(events)),
@@ -886,10 +821,7 @@ describe('boot writes checkpoints after listen', () => {
       );
 
       // The process dies; the next one opens the same files.
-      abandoned.push(store);
-      _resetDefaultMatchStore();
-      resetSQLiteService();
-      await openStores();
+      await nextProcess();
       const live = await store.getEvents(MATCH_ID, 0);
       const next = await recoverActiveMatches(store);
       if (movesOn) {
@@ -1154,15 +1086,8 @@ describe('boot writes checkpoints after listen', () => {
         id: `${late.id}-after-listen`,
         sequence: late.sequence + 1,
       });
-      // A dead process closes nothing: its hosts are not shut down (that
-      // would mark the matches closed) and its queued writes never run.
-      // Abandon them and open the same files fresh, as the next process.
-      abandoned.push(store);
-      _resetDefaultMatchStore();
-      resetSQLiteService();
-
-      // Next process.
-      await openStores();
+      // Its queued writes never run.
+      await nextProcess();
       const db = getSQLiteService().getDatabase();
       for (const matchId of Array.from(logs.keys())) {
         expect(rowCount(db, matchId)).toBe(earlier ? 1 : 0);
@@ -1172,12 +1097,6 @@ describe('boot writes checkpoints after listen', () => {
         const live = await store.getEvents(matchId, 0);
         expected.set(
           matchId,
-          canonicalizeJsonV1(
-            await referenceRecover(store, matchId, headOf(live)),
-          ),
-        );
-        // And the normal recovery of that log: a full fold.
-        expect(expected.get(matchId)).toBe(
           canonicalizeJsonV1(foldMatchSession(matchId, live)),
         );
       }

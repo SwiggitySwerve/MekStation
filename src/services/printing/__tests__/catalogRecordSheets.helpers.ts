@@ -3,8 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
 
-import type { IRecordSheetEquipment } from '@/types/printing';
-import type { IRecordSheetData } from '@/types/printing';
+import type { IRecordSheetData, IRecordSheetEquipment } from '@/types/printing';
 
 import { readCatalogFiles } from '@/__tests__/helpers/catalogFiles.test-helpers';
 import {
@@ -31,7 +30,6 @@ import { SVG_TEMPLATES } from '@/services/printing/recordSheetTemplates';
 import { bindAerospace } from '@/services/printing/svgRecordSheetRenderer/aerospace/bindings';
 import { selectAerospaceTemplate } from '@/services/printing/svgRecordSheetRenderer/aerospace/selectTemplate';
 import { bindBattleArmor } from '@/services/printing/svgRecordSheetRenderer/battlearmor/bindings';
-import { selectBattleArmorTemplate } from '@/services/printing/svgRecordSheetRenderer/battlearmor/selectTemplate';
 import { formatSheetBattleValue } from '@/services/printing/svgRecordSheetRenderer/battleValueText';
 import { bindInfantry } from '@/services/printing/svgRecordSheetRenderer/infantry/bindings';
 import { selectInfantryTemplate } from '@/services/printing/svgRecordSheetRenderer/infantry/selectTemplate';
@@ -137,7 +135,9 @@ export async function initializeEquipment(): Promise<void> {
   expect(getEquipmentLookupService().getDataSource()).toBe('json');
 }
 
-export function catalog(family: Family): { id: string; path: string }[] {
+export function catalog(
+  family: Family | 'capital',
+): { id: string; path: string }[] {
   return JSON.parse(
     fs.readFileSync(
       path.join(process.cwd(), 'public/data/units', family, 'index.json'),
@@ -146,16 +146,49 @@ export function catalog(family: Family): { id: string; path: string }[] {
   ).units;
 }
 
-export function infantrySourceState() {
-  const entry = catalog('infantry')[0];
-  const source = UnitContract.parse(
+/** The parsed definition at `file` in one family of the committed catalog. */
+export function readCatalogUnit(family: Family | 'capital', file: string) {
+  return UnitContract.parse(
     JSON.parse(
       fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/infantry', entry.path),
+        path.join(process.cwd(), 'public/data/units', family, file),
         'utf8',
       ),
     ),
   );
+}
+
+/** The index entry and parsed definition of one catalog unit. */
+export function loadCatalogUnit(family: Family | 'capital', id: string) {
+  const entry = catalog(family).find((candidate) => candidate.id === id);
+  if (!entry) throw new Error(`Missing catalog fixture: ${id}`);
+  return { entry, source: readCatalogUnit(family, entry.path) };
+}
+
+/** The Battle Value input of a definition; throws when it lacks the facts. */
+export function contractSourceToBVUnit(source: IUnitContract) {
+  if (!source.movement || !source.armor || typeof source.tonnage !== 'number')
+    throw new Error('Incomplete vehicle');
+  const movement = z
+    .object({
+      cruiseMP: z.number().optional(),
+      flankMP: z.number().optional(),
+      jumpMP: z.number().optional(),
+      safeThrust: z.number().optional(),
+      maxThrust: z.number().optional(),
+    })
+    .parse(source.movement);
+  return contractUnitToBVUnit({
+    ...source,
+    movement,
+    tonnage: source.tonnage,
+    armor: source.armor,
+  });
+}
+
+export function infantrySourceState() {
+  const entry = catalog('infantry')[0];
+  const source = readCatalogUnit('infantry', entry.path);
   const mapped = mapInfantryDefinition(source);
   return { ...createDefaultInfantryState(mapped), ...mapped };
 }
@@ -513,8 +546,7 @@ export function verifyCatalogUnit(
           .map((i) => `suit${i}`)
           .sort(),
       );
-      row.template = selectBattleArmorTemplate(data);
-      check('template', row.template, 'battle_armor_squad');
+      row.template = 'battle_armor_squad';
     } else if (family === 'infantry') {
       const config = mapInfantryDefinition(source);
       const state = { ...createDefaultInfantryState(config), ...config };
@@ -704,23 +736,7 @@ function checkSourceBV(
   check: (field: string, actual: unknown, expected: unknown) => void,
 ) {
   if (source.movement && source.armor && typeof source.tonnage === 'number') {
-    const movement = z
-      .object({
-        cruiseMP: z.number().optional(),
-        flankMP: z.number().optional(),
-        jumpMP: z.number().optional(),
-        safeThrust: z.number().optional(),
-        maxThrust: z.number().optional(),
-      })
-      .parse(source.movement);
-    const bv = calculateBattleValueForUnit(
-      contractUnitToBVUnit({
-        ...source,
-        movement,
-        tonnage: source.tonnage,
-        armor: source.armor,
-      }),
-    );
+    const bv = calculateBattleValueForUnit(contractSourceToBVUnit(source));
     check('BV.source', data.header.battleValue, bv?.breakdown.final);
   }
 }
@@ -843,18 +859,14 @@ function checkEquipment(
 }
 
 /**
- * Registers the whole-family record-sheet parity test for one family. The six
- * per-family catalogRecordSheets.<family>.test.ts files call this so each
- * family is its own Jest file (and snapshot file).
- *
- * `part`/`parts` split one family's index into `parts` interleaved slices
- * (index % parts === part, as in realCatalog.consumer.support) so the largest
- * family (battlemechs, ~4,300 units) is several files instead of one 4-5 min
- * file. Every unit is in exactly one slice and every slice asserts the same
- * things; a slice's snapshot pins its own unit total.
+ * Registers the record-sheet parity test of one family, or of one of `parts`
+ * interleaved slices of its index (index % parts === part), so that the
+ * battlemech family is several files. Every unit is in exactly one slice, and
+ * `total` is the number of units in the slice.
  */
 export function defineCatalogFamilyParity(
   family: Family,
+  total: number,
   part = 0,
   parts = 1,
 ): void {
@@ -873,71 +885,16 @@ export function defineCatalogFamilyParity(
         entries,
       ))
         rows.push(verifyCatalogUnit(family, entry, read));
-      const counts: Record<string, number> = {};
-      for (const row of rows)
-        for (const field of new Set(
-          row.differences.map((d) => d.field.replace(/\.\d+$/, '')),
-        ))
-          counts[field] = (counts[field] ?? 0) + 1;
-      const summary = {
-        total: rows.length,
-        rejected: rows.filter((r) => r.rejection).length,
-        counts,
-      };
-      // New Java-value assertions must not become accepted snapshot rejections.
-      expect(summary.rejected).toBe(0);
       if (process.env.RECORD_SHEET_AUDIT)
         fs.writeFileSync(
           `${process.env.RECORD_SHEET_AUDIT}/${family}${parts === 1 ? '' : `-${part + 1}-of-${parts}`}.json`,
-          JSON.stringify({ summary, rows }, null, 2),
+          JSON.stringify({ rows }, null, 2),
         );
-      expect(rows.length).toBeGreaterThan(0);
-      // These repaired classes are a strict gate; remaining gaps are explicitly
-      // counted below instead of silently skipping rejected or mismatched units.
-      if (family === 'vehicles' || family === 'aerospace') {
-        expect(
-          rows
-            .flatMap((r) =>
-              r.differences
-                .filter(
-                  (d) =>
-                    d.field === 'BV' ||
-                    d.field === 'motion' ||
-                    d.field === 'weightClass' ||
-                    d.field === 'binding.inventory' ||
-                    (family === 'vehicles' &&
-                      (d.field.startsWith('armor.') ||
-                        d.field.startsWith('pips.') ||
-                        d.field === 'binding.armorType' ||
-                        d.field === 'barRating')) ||
-                    (family === 'aerospace' &&
-                      (d.field.startsWith('armor.') ||
-                        d.field.startsWith('pips.') ||
-                        d.field.startsWith('pipGroup.') ||
-                        d.field.startsWith('text.') ||
-                        d.field === 'barRating' ||
-                        d.field === 'binding.armorType' ||
-                        d.field === 'binding.heat' ||
-                        d.field === 'binding.SI' ||
-                        d.field === 'SI')) ||
-                    d.field.startsWith('weaponStats') ||
-                    d.field.startsWith('weaponAliasStats') ||
-                    (d.field === 'template' && r.subtype !== 'SmallCraft'),
-                )
-                .map((d) => ({ id: r.id, ...d })),
-            )
-            .slice(0, 10),
-        ).toEqual([]);
-      }
-      if (family === 'vehicles')
-        expect(
-          rows.filter((r) => r.stage === 'template' && r.rejection),
-        ).toEqual([]);
-      const residual = rows.filter((r) => r.rejection || r.differences.length);
-      const digest = createHash('sha256')
-        .update(JSON.stringify(residual))
-        .digest('hex');
-      expect({ ...summary, residualDigest: digest }).toMatchSnapshot();
+      // Names the units that were rejected or differ.
+      expect(
+        rows.filter((r) => r.rejection || r.differences.length).slice(0, 10),
+      ).toEqual([]);
+      expect(rows.length).toBe(total);
     });
   });
 }

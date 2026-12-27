@@ -28,10 +28,6 @@ describe('SupportVehicleUnitHandler', () => {
     handler = createSupportVehicleHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('parse - movement', () => {
     it('should calculate cruiseMP correctly', () => {
       const doc = createMockBlkDocument({ cruiseMP: 5 });
@@ -322,8 +318,4 @@ describe('SupportVehicleUnitHandler', () => {
       expect(result.data?.unit?.equipment.length).toBe(0);
     });
   });
-
-  // ==========================================================================
-  // Parsing - Cargo Capacity
-  // ==========================================================================
 });

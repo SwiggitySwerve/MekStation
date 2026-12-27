@@ -39,17 +39,14 @@ function noteReport(id) {
 // What a page navigation gets when the app's server cannot be reached.
 const OFFLINE_PAGE = '/offline.html';
 
-// Assets to cache on install
 const STATIC_ASSETS = [
   '/manifest.json',
   OFFLINE_PAGE,
   '/icons/icon.svg',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
-  // Add other static assets as needed
 ];
 
-// Install event - cache static assets
 self.addEventListener('install', (event) => {
   // A worker fetch dispatch can lose pagehide keepalive writes when Chromium
   // replaces the document. Static routes bypass that dispatch for API writes.
@@ -75,7 +72,6 @@ self.addEventListener('install', (event) => {
   // Existing tabs keep their worker until a new page or explicit update is ready.
 });
 
-// Activate event - clean up old caches
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
@@ -127,17 +123,14 @@ async function cleanOldCaches({ waitForAnswers }) {
   );
 }
 
-// Fetch event - implement caching strategies
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests
   if (request.method !== 'GET') {
     return;
   }
 
-  // Skip cross-origin requests
   if (url.origin !== location.origin) {
     return;
   }
@@ -181,7 +174,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Strategy 1: Cache First for static assets
   if (
     request.destination === 'image' ||
     request.destination === 'font' ||
@@ -192,13 +184,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Strategy 3: Stale While Revalidate for JavaScript and CSS
   if (request.destination === 'script' || request.destination === 'style') {
     event.respondWith(staleWhileRevalidate(request));
     return;
   }
 
-  // Default: Network First
   event.respondWith(networkFirst(request));
 });
 
@@ -218,10 +208,6 @@ async function navigationResponse(request) {
   }
 }
 
-/**
- * Cache First Strategy
- * Checks cache first, falls back to network
- */
 async function matchOldAsset(request) {
   const names = await caches.keys();
   for (const name of names) {
@@ -271,10 +257,6 @@ async function cacheFirst(event, request, clientId) {
   return response;
 }
 
-/**
- * Network First Strategy
- * Tries network first, falls back to cache
- */
 async function networkFirst(request) {
   const cache = await caches.open(RUNTIME_CACHE);
 
@@ -304,7 +286,6 @@ async function staleWhileRevalidate(request) {
   const cache = await caches.open(RUNTIME_CACHE);
   const cached = await cache.match(request);
 
-  // Fetch in background to update cache
   const fetchPromise = fetch(request)
     .then((response) => {
       if (response.ok) {
@@ -319,13 +300,9 @@ async function staleWhileRevalidate(request) {
       throw error;
     });
 
-  // Return cached version immediately, or wait for network if no cache
   return cached || fetchPromise;
 }
 
-/**
- * Message handler for manual cache management
- */
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     event.waitUntil(self.skipWaiting());

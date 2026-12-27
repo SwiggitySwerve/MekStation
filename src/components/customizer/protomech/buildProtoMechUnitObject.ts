@@ -23,15 +23,6 @@ import {
   type RecordSheetUnitIdentityWithTonnageInput,
 } from '../preview/recordSheetUnitIdentity';
 
-/** ProtoMech location label set used by the record-sheet extractor. */
-type ProtoLoc =
-  | 'Head'
-  | 'Torso'
-  | 'Left Arm'
-  | 'Right Arm'
-  | 'Legs'
-  | 'Main Gun';
-
 /** Store fields the protomech unit-object builder reads. */
 export interface ProtoMechUnitObjectInput extends RecordSheetUnitIdentityWithTonnageInput {
   source?: ProtoMechState;
@@ -46,27 +37,20 @@ export interface ProtoMechUnitObjectInput extends RecordSheetUnitIdentityWithTon
 /**
  * Translate the store's single keyed armor map into the per-location
  * `{ current, maximum }` map the extractor expects. The store's
- * `ProtoMechLocation` enum string values match the extractor's `ProtoLoc`
- * labels exactly.
+ * `ProtoMechLocation` enum string values are the location labels the extractor
+ * reads.
  */
 function toArmorByLocation(
   allocation: IProtoMechArmorAllocation,
-): Partial<Record<ProtoLoc, { current: number; maximum: number }>> {
-  const locs: ProtoMechLocation[] = [
-    ProtoMechLocation.HEAD,
-    ProtoMechLocation.TORSO,
-    ProtoMechLocation.LEFT_ARM,
-    ProtoMechLocation.RIGHT_ARM,
-    ProtoMechLocation.LEGS,
-    ProtoMechLocation.MAIN_GUN,
-  ];
+): Partial<Record<ProtoMechLocation, { current: number; maximum: number }>> {
+  const locs = Object.values(ProtoMechLocation);
   const result: Partial<
-    Record<ProtoLoc, { current: number; maximum: number }>
+    Record<ProtoMechLocation, { current: number; maximum: number }>
   > = {};
   for (const loc of locs) {
     const points = allocation[loc] ?? 0;
     // Maximum is unknown from the store alone — use the allocated value.
-    result[loc as ProtoLoc] = { current: points, maximum: points };
+    result[loc] = { current: points, maximum: points };
   }
   return result;
 }

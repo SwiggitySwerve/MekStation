@@ -1,3 +1,8 @@
+/**
+ * Each negative case changes one copied row; valid partial, superseded and
+ * legacy states stay clean.
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
+ */
 import Database from 'better-sqlite3';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { createHash } from 'node:crypto';
@@ -18,15 +23,6 @@ import {
   captureBrowserStores,
   type IBrowserStoreSnapshot,
 } from '@/services/persistence/cutover/browser';
-/**
- * Read-only delivery proof over offline copies: hosted publication outbox
- * and command receipts, terminal outcomes against the campaign inbox and
- * its journal batches, delivery cursors, private records and audit links,
- * and browser outcome publications against every campaign ledger. Each
- * negative case changes one copied row; valid partial, superseded and
- * legacy states stay clean.
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import { memoryStorage } from '@/services/persistence/cutover/browser/__tests__/memoryStorage';
 import * as sqliteService from '@/services/persistence/SQLiteService';
 
@@ -36,6 +32,7 @@ import {
   type ICopiedDeliveryVerification,
   inventoryAndVerifyDelivery,
 } from '..';
+import { openStoreCopies } from '../../__tests__/storeCopies';
 import { createSqliteCopyRun, restoreSqliteCopyRun } from '../../sqlite';
 import {
   AT,
@@ -45,7 +42,6 @@ import {
   EPOCH,
   type IDeliveryStorePaths,
   MARKED,
-  openDeliveryCopies,
   OUTCOME_COMMAND,
   PARTIAL,
   PRIVATE_PAYLOAD,
@@ -95,13 +91,13 @@ function caseDir(): string {
   return next;
 }
 
-type Mutation = Parameters<typeof openDeliveryCopies>[2];
+type Mutation = Parameters<typeof openStoreCopies>[2];
 
 async function verify(
   mutate: Mutation = {},
   snapshot?: IBrowserStoreSnapshot,
 ): Promise<ICopiedDeliveryVerification> {
-  const copies = openDeliveryCopies(paths, caseDir(), mutate);
+  const copies = openStoreCopies(paths, caseDir(), mutate);
   try {
     return inventoryAndVerifyDelivery({
       campaign: copies.campaign,
@@ -115,8 +111,6 @@ async function verify(
 
 const codes = (report: ICopiedDeliveryVerification) =>
   report.issues.map((issue) => `${issue.code}:${issue.id ?? ''}`).sort();
-
-// ------------------------------------------------------------- browser
 
 const BROWSER_CAMPAIGN = 'camp-browser';
 
@@ -229,8 +223,6 @@ function sqliteCampaign(campaignId: string, processed: string[]): string {
     VALUES ('${campaignId}', 1, 2, 'Server', 'mercenary', '${AT}', 0, '${AT}', 'device-1', '${payload}')`;
 }
 
-// --------------------------------------------------------------- tests
-
 describe('verifyCopiedDelivery: valid histories', () => {
   it('keeps partial, superseded, legacy and in-flight deliveries clean', async () => {
     const report = await verify();
@@ -299,7 +291,7 @@ describe('verifyCopiedDelivery: valid histories', () => {
   });
 
   it('is read-only, deterministic and leaves the copies byte-identical', async () => {
-    const copies = openDeliveryCopies(paths, caseDir());
+    const copies = openStoreCopies(paths, caseDir());
     const hash = (file: string) =>
       createHash('sha256').update(readFileSync(file)).digest('hex');
     const before = [hash(copies.files.campaign), hash(copies.files.matches)];
@@ -453,7 +445,7 @@ describe('verifyCopiedDelivery: terminal outcomes and the campaign inbox', () =>
   });
 
   it('lists a published coop outcome as unverifiable without the campaign stream', async () => {
-    const copies = openDeliveryCopies(paths, caseDir());
+    const copies = openStoreCopies(paths, caseDir());
     try {
       const report = inventoryAndVerifyDelivery({
         matches: copies.matches,

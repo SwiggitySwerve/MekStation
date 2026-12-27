@@ -1,73 +1,17 @@
-/**
- * Durable correction-lease storage.
- *
- * One additive table. A correction lease is the durable answer to "who is
- * currently allowed to rebuild this stream's history, against which head,
- * and until when" - the thing that survives a host restart, so a crashed
- * owner does not leave a stream rebuildable by nobody and writable by
- * everybody.
- *
- * `event_history_correction_leases` is APPEND-MOSTLY: every lease a stream
- * has ever held stays as a row. Only two columns move after insert - the
- * expiry (renewal extends it) and the state (active -> terminal, once).
- * Keeping the dead rows is not sentiment: the fencing epoch is minted from
- * `MAX(fencing_epoch)` over the whole stream, so deleting a reaped lease
- * would let the next acquirer reuse a dead epoch, and a fence stamped with
- * a reused epoch cannot tell an old writer from a new one.
- *
- * The constraints the spec asks for as CONSTRAINTS rather than convention:
- *
- * - **Monotonically increasing fencing epoch.** A trigger requires every
- *   INSERT to carry exactly `MAX(fencing_epoch) + 1` for its stream, with
- *   the first at 1. This is the `delivery_generation` idiom already in this
- *   schema. Strictly increasing AND gapless is stronger than the spec's
- *   "monotonically increasing" and is what makes an epoch comparison a
- *   total order rather than a guess.
- * - **At most one active lease per stream.** A PARTIAL unique index over
- *   `(stream_type, stream_id) WHERE state = 'active'`. Load-bearing: it
- *   binds any writer, including one that never comes through the store.
- * - **Identity is immutable, expiry only extends, state moves once.** Three
- *   triggers. Renewal must preserve the epoch, so the epoch is
- *   in the immutable set and only `expires_at_ms` may move - upward.
- * - **A lease binds to a branch that exists in its own stream.** A
- *   composite foreign key into `event_history_branches`. Without it a lease
- *   could pin an expected head this stream never had, and the activation
- *   comparison in PR 2's later seam would be against a fiction.
- *
- * Expiry is stored, never enforced by SQL. A row whose `expires_at_ms` has
- * passed is still `state = 'active'` until an acquirer reaps it: SQLite's
- * `now` is not the domain clock, and a CHECK against it would make the same
- * row legal or illegal depending on when it is read. Whether a lease is
- * LIVE is a domain question the store answers with an explicit clock; the
- * table only records what was promised and until when.
- *
- * ADDITIVE ONLY: no foreign key into `event_journal_*`, no column or
- * trigger change on any existing table.
- */
-
-const MAX_SAFE_INTEGER = 9007199254740991;
-
-const nonempty = (column: string): string => `length(trim(${column})) > 0`;
-
-const safeIntegerRange = (column: string, minimum: number): string =>
-  `typeof(${column}) = 'integer' AND ${column} BETWEEN ${minimum} AND ${MAX_SAFE_INTEGER}`;
-
-const safeNonnegative = (column: string): string => safeIntegerRange(column, 0);
-const safePositive = (column: string): string => safeIntegerRange(column, 1);
-
-/** Exactly 64 lowercase hex characters - the journal digest shape. */
-const digest = (column: string): string =>
-  `length(${column}) = 64 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
+import {
+  digest,
+  hex32,
+  nonempty,
+  safeNonnegative,
+  safePositive,
+} from './migrationChecks';
 
 /**
- * Lease ids are opaque 32-hex handles minted from server randomness, never
- * derived from the stream or the owner - the same shape `delivery_epoch_id`
- * uses. A derivable id would let a caller name a lease it does not hold.
+ * Correction leases. Rows stay after they end, because the next fencing epoch is
+ * the stream's highest one plus one. Expiry is stored but never checked in SQL:
+ * the domain clock decides whether a lease is live.
  */
-const opaqueLeaseId = (column: string): string =>
-  `length(${column}) = 32 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
 
-/** The columns no UPDATE may ever move; only expiry and state are free. */
 const IMMUTABLE_LEASE_COLUMNS = [
   'stream_type',
   'stream_id',
@@ -95,7 +39,7 @@ export const EVENT_HISTORY_CORRECTION_LEASES_MIGRATION = {
     CREATE TABLE IF NOT EXISTS event_history_correction_leases (
       stream_type         TEXT NOT NULL CHECK (${nonempty('stream_type')}),
       stream_id           TEXT NOT NULL CHECK (${nonempty('stream_id')}),
-      lease_id            TEXT NOT NULL CHECK (${opaqueLeaseId('lease_id')}),
+      lease_id            TEXT NOT NULL CHECK (${hex32('lease_id')}),
       -- The process/session that holds the lease. Fencing compares this.
       owner               TEXT NOT NULL CHECK (${nonempty('owner')}),
       -- The principal who authorized the correction. Audit reads this.

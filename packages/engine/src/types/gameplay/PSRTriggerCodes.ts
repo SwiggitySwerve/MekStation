@@ -1,19 +1,9 @@
 /**
  * Piloting Skill Roll trigger codes — canonical enum.
  *
- * Lives in `packages/engine/src/types/gameplay/` (the pure-types layer) so it can be
- * referenced by both `GameSessionInterfaces.ts` (event payloads carry
- * `reasonCode?: PSRTrigger`) and `packages/engine/src/utils/gameplay/pilotingSkillRolls/types.ts`
- * (factories populate `reasonCode`) without forming a cycle. Prior to PR E
- * (`structure-psr-reason-as-discriminated-code`) this enum lived in
- * `pilotingSkillRolls/types.ts`; back-compat is preserved via a re-export
- * from that module.
- *
- * The canonical snake_case codes mirror MegaMek's
- * `Server.processPilotingRolls` and `MovePathHandler.checkSkid`
- * taxonomy. See the `piloting-skill-rolls` spec
- * (`Requirement: PSR Reason Code Discriminated Field`) for the
- * code → category mapping.
+ * It sits in the types layer so event payloads and the PSR factories can both
+ * use it without an import cycle. The snake_case codes mirror MegaMek's
+ * `Server.processPilotingRolls` and `MovePathHandler.checkSkid`.
  */
 export enum PSRTrigger {
   // Damage triggers

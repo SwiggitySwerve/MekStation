@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
@@ -39,6 +38,7 @@ import { selectGalleryPrint, type IGalleryPrint } from '../gallery/selection';
 import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
+import { CLINTS } from './galleryClint.test-support';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
@@ -51,16 +51,6 @@ const TONNAGE = 40;
 
 const CLINT = 'clint-clnt-2-3t';
 const DERVISH = 'dervish-dv-6m';
-const CLINTS = [
-  'clint-clnt-1-2r',
-  'clint-clnt-2-3t',
-  'clint-clnt-2-3u',
-  'clint-clnt-2-3ul',
-  'clint-clnt-2-4t',
-  'clint-clnt-3-3t',
-  'clint-clnt-5u',
-  'clint-clnt-6s',
-];
 const roots = [S.LEFT_THIGH, S.RIGHT_THIGH] as const;
 const shins = [S.LEFT_SHIN, S.RIGHT_SHIN] as const;
 const seats = ['ll-front', 'rl-front'] as const;

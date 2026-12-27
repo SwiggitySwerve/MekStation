@@ -13,7 +13,6 @@ import type {
   SoloOperationStatus,
 } from '@/types/campaign/SoloOperations';
 
-import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
 import { describeSoloOffer } from '@/lib/campaign/battle/soloOffers';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
@@ -32,9 +31,9 @@ import { salvageReports } from '@/lib/campaign/salvage/storedSalvage';
 import { campaignRuleNotice } from '@/services/campaignPersistence/CampaignRuleMigrationStore';
 import {
   readSoloOperation,
-  settledSoloOperations,
   type SavedSoloOperation,
 } from '@/services/campaignPersistence/SoloOperationStore';
+import { settledSoloOperations } from '@/services/campaignPersistence/SoloSettlementStore';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract } from '@/types/campaign/Mission';
 import { GameStatus } from '@/types/gameplay';
@@ -100,14 +99,12 @@ function operationStatus(
       opponents: plan.staging.opponents,
       ...(edited && { edited }),
     };
-  } catch (error) {
+  } catch {
     return {
       kind: 'unavailable',
       launchId,
       reason:
-        error instanceof SoloOperationConflict
-          ? error.message
-          : 'The saved deployment could not be verified. Reload the campaign or cancel this deployment.',
+        'The saved deployment could not be verified. Reload the campaign or cancel this deployment.',
     };
   }
 }

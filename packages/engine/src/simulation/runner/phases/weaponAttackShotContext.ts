@@ -13,8 +13,8 @@ import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
 import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
-import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
 import { buildSecondaryTargetState } from '@/utils/gameplay/attackTargets';
+import { hydrateC3NetworkStateFromGameState } from '@/utils/gameplay/c3Network/stateHydration';
 import { callableShots, struckArc } from '@/utils/gameplay/calledShots';
 import { resolveTargetDamageableCoverProvider } from '@/utils/gameplay/damageableCover';
 import {
@@ -28,7 +28,10 @@ import {
   electronicWarfareFromUnits,
 } from '@/utils/gameplay/electronicWarfare';
 import { type calculateFiringArc } from '@/utils/gameplay/firingArc';
-import { narcPodTeams } from '@/utils/gameplay/missileGuidance';
+import {
+  iNarcHomingTeams,
+  narcPodTeams,
+} from '@/utils/gameplay/missileGuidance';
 import { rangeBracketForLimits } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
@@ -47,18 +50,12 @@ import {
   resolveWeaponFireMode,
 } from '@/utils/gameplay/weaponAttackBuilder';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
-import { entryAt } from '@/utils/indexed';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
 
 import { DEFAULT_GUNNERY } from '../SimulationRunnerConstants';
-import { hydrateC3StateForAttack } from './weaponAttackC3';
-import {
-  appendWeaponAttackInvalidEvent,
-  weaponAttackRangeInvalidReason,
-} from './weaponAttackContext';
-import { iNarcHomingTeams } from './weaponAttackDesignatorMarkers';
+import { appendWeaponAttackInvalidEvent } from './weaponAttackContext';
 import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
 import {
   type getSelectedFiringMode,
@@ -118,25 +115,6 @@ export function buildWeaponAttackShotContext(options: {
     options.baseWeapon.longRange,
     options.baseWeapon.extremeRange,
   );
-  const rangeInvalidReason = weaponAttackRangeInvalidReason(
-    distance,
-    rangeBracket,
-    options.attackerNow,
-    options.baseWeapon,
-  );
-  if (rangeInvalidReason) {
-    appendWeaponAttackInvalidEvent({
-      events: options.events,
-      gameId: options.gameId,
-      turn: options.currentState.turn,
-      attackerId: options.unitId,
-      targetId: options.targetId,
-      weaponId: options.weaponId,
-      reason: rangeInvalidReason,
-    });
-    return undefined;
-  }
-
   const aimedLocation = aimedLocationOf(
     options.attackerNow,
     options.targetNow,
@@ -247,7 +225,10 @@ export function buildWeaponAttackShotContext(options: {
       options.baseWeapon.name,
     ) === 'Indirect'
       ? undefined
-      : hydrateC3StateForAttack(options.currentState, options.manifestsByUnit);
+      : hydrateC3NetworkStateFromGameState(
+          options.currentState,
+          options.manifestsByUnit,
+        );
   const semiGuidedTagContext = {
     isSemiGuided: semiGuidedAmmoSelected,
     targetTagDesignated: options.targetNow.tagDesignated,
@@ -335,24 +316,6 @@ export function buildWeaponAttackShotContext(options: {
     }),
     manifestsByUnit: options.manifestsByUnit,
   });
-
-  if (
-    isLiveWeaponJammed(
-      entryAt(options.currentState.units, options.unitId),
-      options.baseWeapon.id,
-    )
-  ) {
-    appendWeaponAttackInvalidEvent({
-      events: options.events,
-      gameId: options.gameId,
-      turn: options.currentState.turn,
-      attackerId: options.unitId,
-      targetId: options.targetId,
-      weaponId: options.weaponId,
-      reason: 'WeaponJammed',
-    });
-    return undefined;
-  }
 
   return {
     distance,

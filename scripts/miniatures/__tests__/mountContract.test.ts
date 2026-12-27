@@ -1,6 +1,5 @@
 /**
  * Connection math and contract validation for weapon mounts. No prints.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { orient } from '@/components/gameplay/tabletop/mechMeshGround';
 
@@ -24,13 +23,10 @@ import {
   rotation,
   seatTilt,
   type IFrame,
-  type IMountRecipe,
   type Vec3,
 } from '../mounts/contract';
 
 const wasp = () => readBodyRecipe(BODY_DIRECTORY + '/wasp-wsp-1l.json');
-const clone = (r: IMountRecipe) =>
-  JSON.parse(JSON.stringify(r)) as IMountRecipe;
 const close = (a: readonly number[], b: readonly number[], digits = 10) =>
   a.forEach((v, i) => expect(v).toBeCloseTo(b[i], digits));
 const errorsOf = (value: unknown) => {
@@ -156,12 +152,12 @@ describe('contract validation', () => {
   });
 
   it('rejects an unknown profile or revision', () => {
-    const r = clone(wasp());
+    const r = wasp();
     (r.seats[0].profile as { revision: number }).revision = 2;
     expect(errorsOf(r).join('\n')).toMatch(
       /Seat right-elbow: unknown profile weapon-plug@2/,
     );
-    const s = clone(wasp());
+    const s = wasp();
     (s.carriers[1].plug as { id: string }).id = 'shoulder-bearing';
     expect(errorsOf(s).join('\n')).toMatch(
       /unknown profile shoulder-bearing@1/,
@@ -169,7 +165,7 @@ describe('contract validation', () => {
   });
 
   it('rejects a reflected (negative) or non-uniform child scale', () => {
-    const r = clone(wasp()) as unknown as {
+    const r = wasp() as unknown as {
       carriers: { seats?: { factor: unknown }[] }[];
     };
     r.carriers[1].seats![0].factor = -0.74;
@@ -179,21 +175,19 @@ describe('contract validation', () => {
   });
 
   it('rejects a non-finite value', () => {
-    const r = clone(wasp()) as unknown as {
-      seats: { source: { roll: number } }[];
-    };
+    const r = wasp();
     r.seats[0].source.roll = Infinity;
     expect(errorsOf(r)[0]).toMatch(/^schema: seats\.0\.source\.roll/);
   });
 
   it('rejects rest axes that do not follow the measured tilt', () => {
-    const r = clone(wasp());
+    const r = wasp();
     (r.seats[0].source as { roll: number }).roll = -15;
     expect(errorsOf(r).join('\n')).toMatch(/rest axes do not match/);
   });
 
   it('rejects a child shifted by 0.125 local units', () => {
-    const r = clone(wasp());
+    const r = wasp();
     const offset = r.carriers[1].seats![0].offset as number[];
     offset[2] += 0.125;
     expect(errorsOf(r).join('\n')).toMatch(
@@ -203,7 +197,7 @@ describe('contract validation', () => {
   });
 
   it('rejects a reused mount ID', () => {
-    const r = clone(wasp());
+    const r = wasp();
     const children = r.assemblies[2].occupants[0].children as unknown as {
       mountIds: string[];
     }[];
@@ -214,7 +208,7 @@ describe('contract validation', () => {
   });
 
   it('rejects a seat with two occupants', () => {
-    const r = clone(wasp());
+    const r = wasp();
     const occupants = r.assemblies[0].occupants as unknown[];
     occupants.push({
       seat: 'right-elbow',
@@ -227,7 +221,7 @@ describe('contract validation', () => {
   });
 
   it('rejects an undeclared empty port', () => {
-    const r = clone(wasp());
+    const r = wasp();
     (r.assemblies[2].occupants[0].children as unknown[]).pop();
     expect(errorsOf(r).join('\n')).toMatch(
       /undeclared empty port right-elbow\/upper/,
@@ -235,7 +229,7 @@ describe('contract validation', () => {
   });
 
   it('rejects a carrier cycle', () => {
-    const r = clone(wasp());
+    const r = wasp();
     (r.carriers[1].seats![1].allowed as string[]).push('twin-yoke');
     const children = r.assemblies[2].occupants[0].children as unknown[];
     children[1] = { seat: 'upper', carrier: 'twin-yoke', children: [] };
@@ -251,7 +245,7 @@ describe('contract validation', () => {
   });
 
   it('rejects an occupant the seat does not allow or a mismatched plug', () => {
-    const r = clone(wasp());
+    const r = wasp();
     (r.assemblies[0].occupants[0] as { module: string }).module = 'gauss.s2';
     expect(errorsOf(r).join('\n')).toMatch(
       /gauss\.s2 is not allowed at right-elbow/,

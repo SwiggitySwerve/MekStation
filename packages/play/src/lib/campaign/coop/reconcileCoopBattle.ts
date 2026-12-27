@@ -1,16 +1,11 @@
 /**
  * Co-op post-battle reconciliation (CO2).
  *
- * When a co-op encounter resolves its campaign-level
- * consequences — salvage, funds change, roster change, pilot XP — are
- * reconciled into the shared campaign by emitting CO1 campaign events
- * (`SalvageAllocated`, `FundsChanged`, `RosterUnitChanged`, …) through
- * the `CampaignMatchHost`.
- *
- * Because both players' campaign views are CO1 mirrors fed by the same
- * event log, the deploying player and the `command-hq` player converge
- * on the same post-battle campaign state (spec scenario
- * "Both players converge on the post-battle state").
+ * A resolved co-op encounter's salvage, funds change and roster changes
+ * reach the shared campaign as CO1 campaign events (`SalvageAllocated`,
+ * `FundsChanged`, `RosterUnitChanged`, …) through the `CampaignMatchHost`,
+ * so both players' mirrors converge (spec scenario "Both players converge
+ * on the post-battle state").
  *
  * The co-op combat event log (from `ServerMatchHost`) and the campaign
  * event log stay SEPARATE — they are linked only by id. This module
@@ -104,10 +99,8 @@ export async function reconcileCoopBattle(
 }
 
 /**
- * The funds -> salvage -> roster walk, already inside the host's write
- * lock. Extracted so the ordering has one home and the batch door has
- * one body; the order is deterministic so both players' mirrors receive
- * exactly these events, in this order, and converge.
+ * The funds -> salvage -> roster walk. Without an outcome inbox it runs
+ * inside the host's write lock.
  */
 async function walkReconciliationDoors(
   host: ICampaignHostBatchDoors,

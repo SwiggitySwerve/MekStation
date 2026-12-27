@@ -2,8 +2,6 @@
  * Compose an original miniature from an already authorized design snapshot.
  * Each instance contributes one group of solids, irrespective of the number
  * of cells or locations it occupies. Never infer a missing primary location.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-editor/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

@@ -32,14 +32,6 @@ function makeInfantryStore() {
   return createNewInfantryStore({ chassis: 'Test Platoon' });
 }
 
-type PendingInfantryRender = {
-  canvas: HTMLCanvasElement;
-  sequence: number;
-  resolve: () => void;
-};
-
-const pendingInfantryRenders: PendingInfantryRender[] = [];
-
 describe('InfantryPreviewTab — non-mech crash regression gate', () => {
   // These tests only mount; a drawing still running after the last one would
   // ask Jest for modules once the test environment is gone.
@@ -90,24 +82,20 @@ describe('InfantryPreviewTab — non-mech crash regression gate', () => {
 
 describe('InfantryRecordSheetPreview — latest render wins', () => {
   afterEach(() => {
-    pendingInfantryRenders.length = 0;
     jest.restoreAllMocks();
   });
 
   it('does not let an older async render overwrite the current unit', async () => {
     const service = getRecordSheetService();
+    const resolvers: Array<() => void> = [];
     jest.spyOn(service, 'renderPreview').mockImplementation(
       async (canvas) =>
         new Promise<void>((resolve) => {
-          const sequence = pendingInfantryRenders.length;
-          pendingInfantryRenders.push({
-            canvas,
-            sequence,
-            resolve: () => {
-              canvas.width = sequence === 0 ? 111 : 222;
-              canvas.height = 50;
-              resolve();
-            },
+          const sequence = resolvers.length;
+          resolvers.push(() => {
+            canvas.width = sequence === 0 ? 111 : 222;
+            canvas.height = 50;
+            resolve();
           });
         }),
     );
@@ -120,19 +108,19 @@ describe('InfantryRecordSheetPreview — latest render wins', () => {
       </InfantryStoreContext.Provider>,
     );
 
-    await waitFor(() => expect(pendingInfantryRenders).toHaveLength(1));
+    await waitFor(() => expect(resolvers).toHaveLength(1));
     rerender(
       <InfantryStoreContext.Provider value={secondStore}>
         <InfantryRecordSheetPreview />
       </InfantryStoreContext.Provider>,
     );
-    await waitFor(() => expect(pendingInfantryRenders).toHaveLength(2));
+    await waitFor(() => expect(resolvers).toHaveLength(2));
 
     await act(async () => {
-      pendingInfantryRenders[1]?.resolve();
+      resolvers[1]?.();
     });
     await act(async () => {
-      pendingInfantryRenders[0]?.resolve();
+      resolvers[0]?.();
     });
 
     expect(screen.getByTestId('infantry-record-sheet-canvas')).toHaveProperty(

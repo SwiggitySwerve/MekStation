@@ -2,7 +2,6 @@
  * A welded, raised cockpit sits above the three left chest guns on the
  * primitive Thunderbolt. The converted glass mask marks a grille below it.
  * Correct only the paired review copy, before fitting seats or damage cuts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Triangle, Vector3 } from 'three';
 

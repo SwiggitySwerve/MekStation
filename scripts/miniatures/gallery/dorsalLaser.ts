@@ -1,7 +1,6 @@
 /**
  * A low cockpit can put the central gun well above its ordinary search
  * region. Demand the matching weapon below and a complete clear roof seat.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartGroup as G,

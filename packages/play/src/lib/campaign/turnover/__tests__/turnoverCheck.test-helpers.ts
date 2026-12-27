@@ -1,139 +1,20 @@
 import { describe, it, expect, jest } from '@jest/globals';
 
-import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { Money } from '@/types/campaign/Money';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import type { RandomFn } from '../turnoverCheck';
 
 import { roll2d6 } from '../../utils/campaignDice';
 import { checkTurnover, runTurnoverChecks } from '../turnoverCheck';
-
-function createTestEntry(
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId: 'person-001',
-    pilotName: 'Test Person',
-    status: CampaignPilotStatus.Active,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 100,
-    campaignXpEarned: 200,
-    campaignKills: 3,
-    campaignMissions: 5,
-    hireDate: new Date('3000-01-01'),
-    injuries: [],
-    ...overrides,
-  };
-}
-
-function createTestPilot(overrides: Partial<IPilot> = {}): IPilot {
-  return {
-    id: 'person-001',
-    name: 'Test Person',
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery: 4, piloting: 5 },
-    wounds: 0,
-    abilities: [],
-    createdAt: '3000-01-01T00:00:00Z',
-    updatedAt: '3025-06-15T00:00:00Z',
-    ...overrides,
-  };
-}
-
-function createTestOptions(): ICampaignOptions {
-  return {
-    healingRateMultiplier: 1.0,
-    salaryMultiplier: 1.0,
-    healingWaitingPeriod: 1,
-    medicalSystem: MedicalSystem.STANDARD,
-    maxPatientsPerDoctor: 25,
-    doctorsUseAdministration: false,
-    xpPerMission: 1,
-    xpPerKill: 1,
-    xpCostMultiplier: 1.0,
-    trackTimeInService: true,
-    useEdge: true,
-    startingFunds: 0,
-    maintenanceCostMultiplier: 1.0,
-    repairCostMultiplier: 1.0,
-    acquisitionCostMultiplier: 1.0,
-    payForMaintenance: true,
-    payForRepairs: true,
-    payForSalaries: true,
-    payForAmmunition: true,
-    maintenanceCycleDays: 7,
-    useLoanSystem: true,
-    useTaxes: true,
-    taxRate: 10,
-    overheadPercent: 5,
-    useRoleBasedSalaries: false,
-    payForSecondaryRole: true,
-    maxLoanPercent: 50,
-    defaultLoanRate: 5,
-    taxFrequency: 'annually',
-    useFoodAndHousing: true,
-    clanPriceMultiplier: 2.0,
-    mixedTechPriceMultiplier: 1.5,
-    usedEquipmentMultiplier: 0.5,
-    damagedEquipmentMultiplier: 0.33,
-    allowPilotCapture: true,
-    autoEject: true,
-    maxUnitsPerLance: 4,
-    maxLancesPerCompany: 3,
-    enforceFormationRules: false,
-    allowMixedFormations: true,
-    requireForceCommanders: false,
-    useCombatTeams: false,
-    dateFormat: 'yyyy-MM-dd',
-    useFactionRules: false,
-    techLevel: 1,
-    limitByYear: true,
-    allowClanEquipment: false,
-    useRandomEvents: false,
-    enableDayReportNotifications: true,
-    useTurnover: true,
-    turnoverFixedTargetNumber: 3,
-    turnoverCheckFrequency: 'monthly',
-    turnoverCommanderImmune: true,
-    turnoverPayoutMultiplier: 12,
-    trackFactionStanding: true,
-    regardChangeMultiplier: 1.0,
-  };
-}
-
-function createTestCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
-  return {
-    id: 'campaign-001',
-    name: 'Test Campaign',
-    currentDate: new Date('3025-06-15'),
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'force-root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: createTestOptions(),
-    createdAt: '3020-01-01T00:00:00Z',
-    updatedAt: '3025-06-15T00:00:00Z',
-    ...overrides,
-    campaignType: CampaignType.MERCENARY,
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: overrides.unitCombatStates ?? {},
-  };
-}
+import {
+  createPermanentInjury,
+  createTestCampaign,
+  createTestEntry,
+  createTestPilot,
+} from './turnover.fixtures';
 
 // Deterministic random that returns fixed values from a sequence
 function createSeededRandom(values: number[]): RandomFn {
@@ -145,10 +26,7 @@ function createSeededRandom(values: number[]): RandomFn {
   };
 }
 
-// Returns a random that always produces a specific 2d6 result
-// roll2d6 does: Math.floor(r()*6)+1 + Math.floor(r()*6)+1
-// For die value D (1-6): need r() in [D-1/6, D/6)
-// e.g. die=6 → r()=5/6=0.833, die=1 → r()=0
+// A 2d6 result: roll2d6 gets the lower endpoint of each die's bucket.
 function randomFor2d6(die1: number, die2: number): RandomFn {
   return createSeededRandom([(die1 - 1) / 6, (die2 - 1) / 6]);
 }
@@ -181,19 +59,11 @@ describe('checkTurnover', () => {
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(true);
     expect(result.departureType).toBeNull();
-  });
-
-  it('should skip non-Active roster entries (return passed=true)', () => {
-    const entry = createTestEntry({ status: CampaignPilotStatus.MIA });
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.passed).toBe(true);
-    expect(result.departureType).toBeNull();
+    expect(result.payout.amount).toBe(0);
   });
 
   it.each([
+    CampaignPilotStatus.MIA,
     CampaignPilotStatus.Wounded,
     CampaignPilotStatus.Critical,
     CampaignPilotStatus.KIA,
@@ -204,74 +74,28 @@ describe('checkTurnover', () => {
     const random = randomFor2d6(1, 1);
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(true);
+    expect(result.departureType).toBeNull();
   });
 
   it('should skip commander when commanderImmune option is true', () => {
     const entry = createTestEntry({ isCommander: true });
     const pilot = createTestPilot();
     const campaign = createTestCampaign();
-    const options = { ...campaign.options, turnoverCommanderImmune: true };
-    const campaignWithImmunity = { ...campaign, options };
     const random = randomFor2d6(1, 1);
-    const result = checkTurnover(entry, pilot, campaignWithImmunity, random);
+    const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(true);
     expect(result.departureType).toBeNull();
   });
 
   it('should set departureType to deserted when roll < targetNumber - 4', () => {
     const entry = createTestEntry({
-      injuries: [
-        {
-          id: 'i1',
-          type: 'Broken Bone',
-          location: 'Arm',
-          severity: 3,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i2',
-          type: 'Broken Bone',
-          location: 'Leg',
-          severity: 3,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i3',
-          type: 'Broken Bone',
-          location: 'Torso',
-          severity: 3,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i4',
-          type: 'Broken Bone',
-          location: 'Head',
-          severity: 3,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-        {
-          id: 'i5',
-          type: 'Broken Bone',
-          location: 'Back',
-          severity: 3,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-      ],
+      injuries: ['Arm', 'Leg', 'Torso', 'Head', 'Back'].map((location, index) =>
+        createPermanentInjury(`i${index + 1}`, location),
+      ),
     });
     const pilot = createTestPilot();
     const campaign = createTestCampaign();
-    // 5 permanent injuries = +5, base target 3, Regular 0 = 8
-    // Roll 2 (1+1), 2 < 8-4=4 → deserted
+    // Five permanent injuries: a roll of 2 is more than 4 under the target.
     const random = randomFor2d6(1, 1);
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(false);
@@ -281,22 +105,11 @@ describe('checkTurnover', () => {
 
   it('should set departureType to retired when roll < targetNumber but >= targetNumber - 4', () => {
     const entry = createTestEntry({
-      injuries: [
-        {
-          id: 'i1',
-          type: 'Broken Bone',
-          location: 'Arm',
-          severity: 3,
-          daysToHeal: 0,
-          permanent: true,
-          acquired: new Date(),
-        },
-      ],
+      injuries: [createPermanentInjury('i1', 'Arm')],
     });
     const pilot = createTestPilot();
     const campaign = createTestCampaign();
-    // 1 permanent injury = +1, base target 3, Regular 0 = 4
-    // Roll 3 (1+2), 3 < 4 → leaves, 3 >= 4-4=0 → retired
+    // One permanent injury: a roll of 3 misses the target by 4 or less.
     const random = randomFor2d6(1, 2);
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.passed).toBe(false);
@@ -309,12 +122,9 @@ describe('checkTurnover', () => {
     const campaign = createTestCampaign();
     const random = randomFor2d6(6, 6);
     const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.modifiers).toBeDefined();
-    expect(result.modifiers.length).toBeGreaterThan(0);
-
-    const founderMod = result.modifiers.find((m) => m.modifierId === 'founder');
-    expect(founderMod).toBeDefined();
-    expect(founderMod!.value).toBe(-2);
+    expect(result.modifiers).toContainEqual(
+      expect.objectContaining({ modifierId: 'founder', value: -2 }),
+    );
   });
 
   it('pays three months and a tenth for every year served', () => {
@@ -364,16 +174,6 @@ describe('checkTurnover', () => {
     const result = checkTurnover(entry, pilot, campaign, random);
     expect(result.personId).toBe('p-42');
     expect(result.personName).toBe('Jane Doe');
-  });
-
-  it('should return zero payout when person stays', () => {
-    const entry = createTestEntry();
-    const pilot = createTestPilot();
-    const campaign = createTestCampaign();
-    const random = randomFor2d6(6, 6);
-    const result = checkTurnover(entry, pilot, campaign, random);
-    expect(result.passed).toBe(true);
-    expect(result.payout.amount).toBe(0);
   });
 });
 

@@ -1,11 +1,3 @@
-/**
- * Integration Tests for Simulation System
- *
- * Tests the pipeline: generate -> run -> collect metrics. The cases that save
- * snapshots and reports are in the server's `integration.reportAndSnapshot.test.ts`.
- * Also validates statistical properties (win rates, reproducibility) over 100 games.
- */
-
 import type { ISimulationConfig } from '../core/types';
 
 import { SeededRandom } from '../core/SeededRandom';
@@ -18,62 +10,29 @@ import {
 import { MetricsCollector } from '../metrics/MetricsCollector';
 import { BatchRunner } from '../runner/BatchRunner';
 import { SimulationRunner } from '../runner/SimulationRunner';
+import {
+  expectWithinPinnedBudget,
+  readPositiveIntEnv,
+} from './integration.fixtures.test-helpers';
 
-function readPositiveIntEnv(name: string, fallback: number): number {
-  const parsed = Number.parseInt(process.env[name] ?? '', 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
 // Without a pinned budget the profiled batch checks no time, so an ordinary run
 // plays 10 games. The lanes that assert the budget set the count or play 100.
 const PROFILE_GAME_COUNT = readPositiveIntEnv(
   'SIMULATION_PROFILE_GAME_COUNT',
   process.env.SIMULATION_PERF_ASSERTIONS === 'true' ? 100 : 10,
 );
-// Default widened 750 → 2250 (3× per the repo perf-budget convention; see
-// the dominance-ceiling widening in swarm-pilot-skills-batch.test.ts).
-// Reason: a single STANDARD_LANCE run measures a consistent ~930-950 ms
-// under Jest on a current dev box (3 consecutive runs, 2026-06-10) — the
-// 750 ms default predates the audit-wave W0-W3 restorations of full combat
-// fidelity (crit cascades, PSR chains, consciousness checks). The CI
-// perf-smoke lane pins its own budget via env (4000 ms) and is unaffected.
+// Milliseconds for one STANDARD_LANCE run, 2250 by default. The CI lanes pin
+// larger values, because shared runners are slower than a development machine.
 const PROFILE_RUNNER_BUDGET_MS = readPositiveIntEnv(
   'SIMULATION_PROFILE_RUNNER_BUDGET_MS',
   2250,
 );
-// Widened 120s → 360s (3× per the repo perf-budget convention) when
-// `gameUnitsWithAdaptedCombatSeeds` started seeding real per-location
-// armor/structure into auto-resolved sessions — games last more turns now
-// that armor absorbs damage; the contended 100-game batch measured ~148s.
-//
-// 2026-07-11: widened 360s → 1080s (3× again per convention). Nightly runs
-// 2026-07-06 through 2026-07-10 (e.g. run 29090941292) observed
-// 400308–412042ms every night on a byte-identical assertion — 11–14% over
-// the 360s budget with no correlating commit, i.e. nightly-runner
-// contention, not a regression. Council: green-the-nightly, 2026-07-11.
+// Milliseconds for the profiled batch, 1080000 by default so that a contended
+// 100-game run fits. Each CI lane pins its own value.
 const PROFILE_TIME_BUDGET_MS = readPositiveIntEnv(
   'SIMULATION_PROFILE_TIME_BUDGET_MS',
   1080000,
 );
-
-// Wall-clock budgets are asserted where a perf lane pins them: the PR "Perf
-// Smoke Tests" job (pr-checks.yml) and the nightly "Full Statistical + Perf
-// Proofs" job (nightly-validation.yml) run this file alone with --runInBand and
-// set every SIMULATION_PROFILE_*_BUDGET_MS. A default multi-worker run measures
-// CPU contention, not the engine (check 5: 3,288 ms/game in a full local run
-// against ~850 ms alone), so it runs the same games without the time check.
-// SIMULATION_PERF_ASSERTIONS=true (the simulation.test.ts perfIt opt-in, also
-// set by the nightly lane) asserts the defaults above in a local run.
-function expectWithinPinnedBudget(
-  budgetEnv: string,
-  elapsedMs: number,
-  budgetMs: number,
-): void {
-  if (
-    process.env[budgetEnv] ||
-    process.env.SIMULATION_PERF_ASSERTIONS === 'true'
-  )
-    expect(elapsedMs).toBeLessThan(budgetMs);
-}
 
 describe('Simulation System Integration', () => {
   describe('Edge Cases', () => {

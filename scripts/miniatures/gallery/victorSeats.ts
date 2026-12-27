@@ -1,7 +1,6 @@
 /**
  * Non-stock fittings on a confirmed Victor 9D carrier. Preserve the measured
  * four-well plate and use exposed armor for the auxiliary and paired guns.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

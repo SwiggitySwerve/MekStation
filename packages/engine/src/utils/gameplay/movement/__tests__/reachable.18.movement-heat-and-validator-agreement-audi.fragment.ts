@@ -102,59 +102,15 @@ describe('movement heat and validator agreement (audit B-3/B-4)', () => {
     expect(validation.heatGenerated).toBe(projection?.heatGenerated);
   });
 
-  it('projects represented low-light Nightwalker movement relief and run prohibition', () => {
+  it('refuses to commit a low-light Nightwalker run', () => {
     const grid = createHexGrid({ radius: 3 });
     const target = { q: 0, r: -1 };
     const night = createEnvironmentalConditions({ light: 'night' });
-    const unit = makeUnitAtOrigin();
-    const nightwalker = { ...unit, abilities: ['tm_nightwalker'] };
+    const nightwalker = {
+      ...makeUnitAtOrigin(),
+      abilities: ['tm_nightwalker'],
+    };
     const capability: IMovementCapability = { walkMP: 1, runMP: 2, jumpMP: 0 };
-
-    const blockedWalk = deriveMovementRangeHexForDestination(
-      unit,
-      MovementType.Walk,
-      grid,
-      capability,
-      target,
-      'normal',
-      { environmentalConditions: night },
-    );
-    const allowedNightwalkerWalk = deriveMovementRangeHexForDestination(
-      nightwalker,
-      MovementType.Walk,
-      grid,
-      capability,
-      target,
-      'normal',
-      { environmentalConditions: night },
-    );
-    const blockedNightwalkerRun = deriveMovementRangeHexForDestination(
-      nightwalker,
-      MovementType.Run,
-      grid,
-      capability,
-      target,
-      'normal',
-      { environmentalConditions: night },
-    );
-
-    expect(blockedWalk).toMatchObject({
-      reachable: false,
-      mpCost: 2,
-      movementInvalidReason: 'InsufficientMP',
-    });
-    expect(allowedNightwalkerWalk).toMatchObject({
-      reachable: true,
-      mpCost: 1,
-      movementType: MovementType.Walk,
-    });
-    expect(blockedNightwalkerRun).toMatchObject({
-      reachable: false,
-      movementInvalidReason: 'TerrainBlocked',
-      movementInvalidDetails: expect.stringContaining(
-        'Nightwalker prohibits running',
-      ),
-    });
 
     const commit = validateCommittedMovement({
       grid,
@@ -173,6 +129,7 @@ describe('movement heat and validator agreement (audit B-3/B-4)', () => {
   });
 
   it.each<{ readonly light: LightCondition; readonly blockedCost: number }>([
+    { light: 'night', blockedCost: 2 },
     { light: 'full_moon', blockedCost: 2 },
     { light: 'glare', blockedCost: 2 },
     { light: 'moonless', blockedCost: 3 },

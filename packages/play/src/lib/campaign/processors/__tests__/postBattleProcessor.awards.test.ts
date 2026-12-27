@@ -1,38 +1,24 @@
 /**
- * Row 2.3.86 (2.3.13 PR3b): an applied campaign battle grants the awards it
- * qualifies for, from `applyOutcome` after its commit point (D-5), on every
- * apply path. The grant is scoped to the categories a battle can move
- * (P3(b)); the trigger is `post_scenario` for a scenario battle and
- * `post_mission` otherwise. Inside the day pipeline nothing is saved (the
- * store saves once the day stands); outside it the grant is saved at once. A
- * co-op guest grants nothing (P4(a)).
+ * An applied campaign battle grants the awards it qualifies for, after its
+ * commit point, for the categories a battle can move: `post_scenario` for a
+ * scenario battle, else `post_mission`. A co-op guest grants nothing. The day
+ * pipeline saves nothing itself; outside it the grant is saved at once.
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type {
-  ICombatOutcome,
-  IUnitCombatDelta,
-} from '@/types/combat/CombatOutcome';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilot } from '@/types/pilot';
-import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   createGuestCoopSession,
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { Money } from '@/types/campaign/Money';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
-  PilotFinalStatus,
-  UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import {
   campaignDayStores,
@@ -47,6 +33,14 @@ import {
   createPostBattleProcessor,
   type ICampaignWithBattleState,
 } from '../postBattleProcessor';
+import {
+  battleCampaign,
+  battleDelta,
+  battleReportRow,
+  newRosterEntry,
+  newVaultPilot,
+  seedBattleStores,
+} from './postBattleFixtures.test-helpers';
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
@@ -81,64 +75,15 @@ const NPC = 'pilot-npc';
 function campaign(
   overrides: Partial<ICampaignWithBattleState> = {},
 ): ICampaignWithBattleState {
-  return {
-    id: 'camp-1',
+  return battleCampaign({
     name: 'Awards Co.',
-    currentDate: CAMPAIGN_DATE,
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    shoppingList: { items: [] },
     options: {
       ...createDefaultCampaignOptions(),
       automaticAwards: true,
       autoAwardConfig: createDefaultAutoAwardConfig(),
     },
-    campaignType: CampaignType.MERCENARY,
-    createdAt: '3024-12-01T00:00:00Z',
-    updatedAt: '3025-06-14T00:00:00Z',
-    unitCombatStates: {},
     ...overrides,
-  };
-}
-
-function delta(unitId: string, side: GameSide, pilotRef: string) {
-  return {
-    unitId,
-    pilotRef,
-    side,
-    destroyed: false,
-    finalStatus: UnitFinalStatus.Damaged,
-    armorRemaining: { CT: 20 },
-    internalsRemaining: { CT: 10 },
-    destroyedLocations: [],
-    destroyedComponents: [],
-    heatEnd: 0,
-    ammoRemaining: {},
-    pilotState: {
-      conscious: true,
-      wounds: 0,
-      killed: false,
-      finalStatus: PilotFinalStatus.Active,
-    },
-  } satisfies IUnitCombatDelta;
-}
-
-function unitReport(unitId: string, side: GameSide, kills: number) {
-  return {
-    unitId,
-    side,
-    designation: unitId,
-    damageDealt: 10,
-    damageReceived: 5,
-    kills,
-    heatProblems: 0,
-    physicalAttacks: 0,
-    xpPending: true,
-  } satisfies IUnitReport;
+  });
 }
 
 interface IFighter {
@@ -178,81 +123,28 @@ function outcome(
       reason: 'destruction',
       turnCount: 5,
       units: fighters.map((f) =>
-        unitReport(f.unitId, f.side ?? GameSide.Player, f.kills),
+        battleReportRow(f.unitId, f.side ?? GameSide.Player, f.kills, 10, 5),
       ),
       mvpUnitId: null,
       log: [],
     },
     unitDeltas: fighters.map((f) =>
-      delta(f.unitId, f.side ?? GameSide.Player, f.pilotRef),
+      battleDelta(f.unitId, f.side ?? GameSide.Player, f.pilotRef),
     ),
     capturedAt: '2026-12-11T09:30:00Z',
   });
-}
-
-function rosterEntry(
-  pilotId: string,
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId,
-    pilotName: pilotId,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    // Hired this year: no time award qualifies unless a test says so.
-    hireDate: new Date('3025-01-01'),
-    injuries: [],
-    ...overrides,
-  };
-}
-
-function vaultPilot(id: string, overrides: Partial<IPilot> = {}): IPilot {
-  return {
-    id,
-    name: id,
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery: 4, piloting: 5 },
-    wounds: 0,
-    abilities: [],
-    awards: [],
-    battleRecords: [],
-    createdAt: '3025-01-01T00:00:00Z',
-    updatedAt: '3025-01-01T00:00:00Z',
-    ...overrides,
-  };
 }
 
 let saves: jest.Mock;
 
 function seed(
   roster: readonly ICampaignRosterEntry[] = [
-    rosterEntry(VAULT),
-    rosterEntry(NPC),
+    newRosterEntry(VAULT),
+    newRosterEntry(NPC),
   ],
-  vault: readonly IPilot[] = [vaultPilot(VAULT)],
+  vault: readonly IPilot[] = [newVaultPilot(VAULT)],
 ): void {
-  useCampaignRosterStore.setState({
-    campaignId: 'camp-1',
-    units: [],
-    pilots: [...roster],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
-  saves = jest.fn(() => Promise.resolve(true));
-  usePilotStore.setState({
-    pilots: [...vault],
-    vaultLoaded: true,
-    savePilotAwards: saves,
-  });
+  saves = seedBattleStores(roster, vault);
 }
 
 const awards = (pilotId = VAULT) =>
@@ -345,9 +237,9 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
     const BENCH = 'pilot-bench';
     seed(
       [
-        rosterEntry(VAULT),
-        rosterEntry(NPC),
-        rosterEntry(BENCH, {
+        newRosterEntry(VAULT),
+        newRosterEntry(NPC),
+        newRosterEntry(BENCH, {
           injuries: [
             {
               id: 'inj-bench',
@@ -361,7 +253,7 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
           ],
         }),
       ],
-      [vaultPilot(VAULT), vaultPilot(BENCH)],
+      [newVaultPilot(VAULT), newVaultPilot(BENCH)],
     );
     const battle = applyPostBattle(
       outcome('match-1'),
@@ -390,7 +282,7 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
   it('a battle no roster pilot fought grants nothing, even to a benched pilot already qualified', () => {
     const BENCH = 'pilot-bench';
     // One kill from before, never granted (the monthly tick has not run).
-    seed([rosterEntry(BENCH, { campaignKills: 1 })], [vaultPilot(BENCH)]);
+    seed([newRosterEntry(BENCH, { campaignKills: 1 })], [newVaultPilot(BENCH)]);
     const result = applyPostBattle(
       outcome('match-empty', {
         fighters: [{ unitId: 'unit-x', pilotRef: 'not-on-roster', kills: 1 }],
@@ -410,7 +302,7 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
     // The campaign save never landed: the roster and ledger start over, the
     // vault kept the grant.
     useCampaignRosterStore.setState({
-      pilots: [rosterEntry(VAULT), rosterEntry(NPC)],
+      pilots: [newRosterEntry(VAULT), newRosterEntry(NPC)],
     });
     const again = applyPostBattle(
       outcome('match-1'),
@@ -423,17 +315,12 @@ describe('PR3b: applyOutcome grants the awards an applied battle earns', () => {
       awards()
         .map((a) => [a.awardId, a.timesEarned])
         .sort(),
-    ).toEqual([
-      ['campaign-initiate', 1],
-      ['first-blood', 1],
-      ['recruit', 1],
-      ['survivor', 1],
-    ]);
+    ).toEqual(BATTLE_GRANTS.map((id) => [id, 1]));
   });
 
   it('a throwing apply grants nothing, even to a pilot already qualified, and its retry grants', () => {
     // One kill from before, never granted (the monthly tick has not run).
-    seed([rosterEntry(VAULT, { campaignKills: 1 }), rosterEntry(NPC)]);
+    seed([newRosterEntry(VAULT, { campaignKills: 1 }), newRosterEntry(NPC)]);
     prestigeMock.mockImplementationOnce(() => {
       throw new Error('induced mid-apply failure');
     });
@@ -454,7 +341,7 @@ describe('PR3b: P3(b) scoping on the apply paths (G5)', () => {
   function seedVeteran(): void {
     seed(
       [
-        rosterEntry(VAULT, {
+        newRosterEntry(VAULT, {
           hireDate: new Date('3020-01-01'),
           rankIndex: 9,
           injuries: [
@@ -469,9 +356,9 @@ describe('PR3b: P3(b) scoping on the apply paths (G5)', () => {
             },
           ],
         }),
-        rosterEntry(NPC),
+        newRosterEntry(NPC),
       ],
-      [vaultPilot(VAULT, { skills: { gunnery: 2, piloting: 2 } })],
+      [newVaultPilot(VAULT, { skills: { gunnery: 2, piloting: 2 } })],
     );
   }
 
@@ -513,7 +400,7 @@ describe('PR3b: P3(b) scoping on the apply paths (G5)', () => {
 
 describe('PR3b: bestAwardOnly holds post-battle (G8)', () => {
   it('a battle taking the pilot from 3 to 5 kills grants only Ace among the kill awards', () => {
-    seed([rosterEntry(VAULT, { campaignKills: 3 }), rosterEntry(NPC)]);
+    seed([newRosterEntry(VAULT, { campaignKills: 3 }), newRosterEntry(NPC)]);
     const best = campaign({
       options: {
         ...createDefaultCampaignOptions(),
@@ -578,8 +465,8 @@ describe('PR3b P4 probe: does a guest-contributed pilot resolve on the host?', (
 
   it('the host grants the guest-deployed roster pilot; a guest-vault-only ref resolves to nothing', () => {
     seed(
-      [rosterEntry(VAULT), rosterEntry(GUEST_DEPLOYED)],
-      [vaultPilot(VAULT), vaultPilot(GUEST_DEPLOYED)],
+      [newRosterEntry(VAULT), newRosterEntry(GUEST_DEPLOYED)],
+      [newVaultPilot(VAULT), newVaultPilot(GUEST_DEPLOYED)],
     );
     const host = campaign({
       coopSession: createHostCoopSession('ROOM-H', 'host-match'),

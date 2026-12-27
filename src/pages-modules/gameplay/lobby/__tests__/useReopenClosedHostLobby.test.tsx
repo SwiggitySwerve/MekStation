@@ -65,9 +65,7 @@ describe('useReopenClosedHostLobby', () => {
 
   function mount(localPeerId: string, isHostRoute: boolean) {
     const channel = createLobbyChannel({ localPeerId, lobbyMap });
-    useLobbyStore
-      .getState()
-      .bindChannel(channel, { localPeerId, roomCode: 'ABC123' });
+    useLobbyStore.getState().bindChannel(channel, { localPeerId });
     return renderHook(() => {
       const lobbyState = useLobbySelector((state) => state.lobbyState);
       const initializeHost = useLobbySelector((state) => state.initializeHost);
@@ -237,42 +235,21 @@ describe('P2P release launch policy', () => {
     expect(router.push).not.toHaveBeenCalled();
     expect(setSession).not.toHaveBeenCalled();
   });
-});
 
-it('restores launched navigation when the mode becomes available', async () => {
-  const status = modeAvailability.p2p.status;
-  const metadata = jest
-    .spyOn(matchLogStorage, 'upsertMatchMetadata')
-    .mockResolvedValue(metadataRecord);
-  try {
+  it('restores launched navigation when the mode becomes available', async () => {
+    const metadata = jest
+      .spyOn(matchLogStorage, 'upsertMatchMetadata')
+      .mockResolvedValue(metadataRecord);
     jest.replaceProperty(modeAvailability.p2p, 'status', 'available');
     const push = jest.fn().mockResolvedValue(true);
-    const router: NextRouter = {
-      basePath: '',
-      pathname: '',
-      route: '',
-      asPath: '',
-      query: {},
-      push,
-      replace: jest.fn().mockResolvedValue(true),
-      reload: jest.fn(),
-      back: jest.fn(),
-      forward: jest.fn(),
-      prefetch: jest.fn().mockResolvedValue(undefined),
-      beforePopState: jest.fn(),
-      events: { on: jest.fn(), off: jest.fn(), emit: jest.fn() },
-      isFallback: false,
-      isReady: true,
-      isLocaleDomain: false,
-      isPreview: false,
-    };
+    const navigating: NextRouter = { ...router, push };
     renderHook(() =>
       useLaunchedMatchNavigation({
         lobbyState: {
           ...createInitialLobbyState('host'),
           matchId: 'p2p-abcdef',
         },
-        router,
+        router: navigating,
         setSession: jest.fn(),
       }),
     );
@@ -280,10 +257,7 @@ it('restores launched navigation when the mode becomes available', async () => {
       expect(push).toHaveBeenCalledWith('/gameplay/games/p2p-abcdef'),
     );
     expect(metadata).toHaveBeenCalled();
-  } finally {
-    jest.replaceProperty(modeAvailability.p2p, 'status', status);
-    metadata.mockRestore();
-  }
+  });
 });
 
 describe('P2P entry release policy', () => {

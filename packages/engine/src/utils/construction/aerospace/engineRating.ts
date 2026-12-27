@@ -257,14 +257,7 @@ export function aerospaceSafeThrustForRating(
       safeThrust: design.safeThrust,
     });
   }
-  if (family === 'fixedWingSupport') {
-    return computeAerospaceSafeThrustFromRating({
-      family,
-      tonnage: design.tonnage,
-      engineRating: design.engineRating,
-    });
-  }
-  if (family === 'conventionalFighter') {
+  if (family !== 'aerospaceFighter') {
     return computeAerospaceSafeThrustFromRating({
       family,
       tonnage: design.tonnage,

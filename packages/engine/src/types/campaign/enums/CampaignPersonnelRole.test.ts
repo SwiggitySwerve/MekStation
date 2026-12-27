@@ -1,8 +1,3 @@
-/**
- * CampaignPersonnelRole enum expansion tests
- * Verifies 45 role values with category helpers
- */
-
 import {
   CampaignPersonnelRole,
   getRoleCategory,
@@ -32,134 +27,26 @@ describe('CampaignPersonnelRole Enum Expansion', () => {
     });
   });
 
-  describe('getRoleCategory()', () => {
-    it('should return combat for all combat roles', () => {
-      const combatRoles = [
-        CampaignPersonnelRole.PILOT,
-        CampaignPersonnelRole.LAM_PILOT,
-        CampaignPersonnelRole.AEROSPACE_PILOT,
-        CampaignPersonnelRole.VEHICLE_DRIVER,
-        CampaignPersonnelRole.SOLDIER,
-      ];
-
-      combatRoles.forEach((role) => {
-        expect(getRoleCategory(role)).toBe('combat');
-      });
-    });
-
-    it('should return support for TECH', () => {
-      expect(getRoleCategory(CampaignPersonnelRole.TECH)).toBe('support');
-    });
-
-    it('should return support for all support roles', () => {
-      const supportRoles = [
-        CampaignPersonnelRole.TECH,
-        CampaignPersonnelRole.DOCTOR,
-        CampaignPersonnelRole.MEDIC,
-        CampaignPersonnelRole.ADMIN_COMMAND,
-      ];
-
-      supportRoles.forEach((role) => {
-        expect(getRoleCategory(role)).toBe('support');
-      });
-    });
-
-    it('should return civilian for DEPENDENT', () => {
-      expect(getRoleCategory(CampaignPersonnelRole.DEPENDENT)).toBe('civilian');
-    });
-
-    it('should return civilian for all civilian roles', () => {
-      const civilianRoles = [
-        CampaignPersonnelRole.DEPENDENT,
-        CampaignPersonnelRole.CIVILIAN_OTHER,
-        CampaignPersonnelRole.MERCHANT,
-        CampaignPersonnelRole.TEACHER,
-      ];
-
-      civilianRoles.forEach((role) => {
-        expect(getRoleCategory(role)).toBe('civilian');
-      });
-    });
-  });
-
-  describe('isCombatRole()', () => {
-    it('should return true for PILOT', () => {
-      expect(isCombatRole(CampaignPersonnelRole.PILOT)).toBe(true);
-    });
-
-    it('should return true for all combat roles', () => {
-      const combatRoles = [
-        CampaignPersonnelRole.PILOT,
-        CampaignPersonnelRole.LAM_PILOT,
-        CampaignPersonnelRole.AEROSPACE_PILOT,
-        CampaignPersonnelRole.SOLDIER,
-      ];
-
-      combatRoles.forEach((role) => {
-        expect(isCombatRole(role)).toBe(true);
-      });
-    });
-
-    it('should return false for TECH', () => {
-      expect(isCombatRole(CampaignPersonnelRole.TECH)).toBe(false);
-    });
-
-    it('should return false for DEPENDENT', () => {
-      expect(isCombatRole(CampaignPersonnelRole.DEPENDENT)).toBe(false);
-    });
-  });
-
-  describe('isSupportRole()', () => {
-    it('should return true for TECH', () => {
-      expect(isSupportRole(CampaignPersonnelRole.TECH)).toBe(true);
-    });
-
-    it('should return true for all support roles', () => {
-      const supportRoles = [
-        CampaignPersonnelRole.TECH,
-        CampaignPersonnelRole.DOCTOR,
-        CampaignPersonnelRole.MEDIC,
-        CampaignPersonnelRole.ADMIN_COMMAND,
-      ];
-
-      supportRoles.forEach((role) => {
-        expect(isSupportRole(role)).toBe(true);
-      });
-    });
-
-    it('should return false for PILOT', () => {
-      expect(isSupportRole(CampaignPersonnelRole.PILOT)).toBe(false);
-    });
-
-    it('should return false for DEPENDENT', () => {
-      expect(isSupportRole(CampaignPersonnelRole.DEPENDENT)).toBe(false);
-    });
-  });
-
-  describe('isCivilianRole()', () => {
-    it('should return true for DEPENDENT', () => {
-      expect(isCivilianRole(CampaignPersonnelRole.DEPENDENT)).toBe(true);
-    });
-
-    it('should return true for all civilian roles', () => {
-      const civilianRoles = [
-        CampaignPersonnelRole.DEPENDENT,
-        CampaignPersonnelRole.CIVILIAN_OTHER,
-        CampaignPersonnelRole.MERCHANT,
-        CampaignPersonnelRole.TEACHER,
-      ];
-
-      civilianRoles.forEach((role) => {
-        expect(isCivilianRole(role)).toBe(true);
-      });
-    });
-
-    it('should return false for PILOT', () => {
-      expect(isCivilianRole(CampaignPersonnelRole.PILOT)).toBe(false);
-    });
-
-    it('should return false for TECH', () => {
-      expect(isCivilianRole(CampaignPersonnelRole.TECH)).toBe(false);
+  describe('category helpers', () => {
+    it.each([
+      [CampaignPersonnelRole.PILOT, 'combat'],
+      [CampaignPersonnelRole.LAM_PILOT, 'combat'],
+      [CampaignPersonnelRole.AEROSPACE_PILOT, 'combat'],
+      [CampaignPersonnelRole.VEHICLE_DRIVER, 'combat'],
+      [CampaignPersonnelRole.SOLDIER, 'combat'],
+      [CampaignPersonnelRole.TECH, 'support'],
+      [CampaignPersonnelRole.DOCTOR, 'support'],
+      [CampaignPersonnelRole.MEDIC, 'support'],
+      [CampaignPersonnelRole.ADMIN_COMMAND, 'support'],
+      [CampaignPersonnelRole.DEPENDENT, 'civilian'],
+      [CampaignPersonnelRole.CIVILIAN_OTHER, 'civilian'],
+      [CampaignPersonnelRole.MERCHANT, 'civilian'],
+      [CampaignPersonnelRole.TEACHER, 'civilian'],
+    ])('should treat %s as %s', (role, category) => {
+      expect(getRoleCategory(role)).toBe(category);
+      expect(isCombatRole(role)).toBe(category === 'combat');
+      expect(isSupportRole(role)).toBe(category === 'support');
+      expect(isCivilianRole(role)).toBe(category === 'civilian');
     });
   });
 

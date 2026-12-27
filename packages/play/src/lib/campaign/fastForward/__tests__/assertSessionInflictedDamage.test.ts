@@ -114,30 +114,7 @@ function makeOutcome(overrides: Partial<ICombatOutcome> = {}): ICombatOutcome {
 
 let eventSequence = 0;
 
-function makeEvent(
-  type: GameEventType,
-  payload: IGameEvent['payload'],
-  overrides: Partial<IGameEvent> = {},
-): IGameEvent {
-  eventSequence += 1;
-  return {
-    id: `evt-${eventSequence}`,
-    gameId: 'session-damage-guard',
-    sequence: eventSequence,
-    timestamp: '3025-06-15T12:00:00.000Z',
-    type,
-    turn: 1,
-    phase: GamePhase.WeaponAttack,
-    payload,
-    ...overrides,
-  };
-}
-
-function makeDamageEvent(
-  unitId: string,
-  damage: number,
-  overrides: Partial<IDamageAppliedPayload> = {},
-): IGameEvent {
+function makeDamageEvent(unitId: string, damage: number): IGameEvent {
   const payload: IDamageAppliedPayload = {
     unitId,
     location: 'CT',
@@ -145,15 +122,23 @@ function makeDamageEvent(
     armorRemaining: 5,
     structureRemaining: 10,
     locationDestroyed: false,
-    ...overrides,
   };
-  return makeEvent(GameEventType.DamageApplied, payload);
+  eventSequence += 1;
+  return {
+    id: `evt-${eventSequence}`,
+    gameId: 'session-damage-guard',
+    sequence: eventSequence,
+    timestamp: '3025-06-15T12:00:00.000Z',
+    type: GameEventType.DamageApplied,
+    turn: 1,
+    phase: GamePhase.WeaponAttack,
+    payload,
+  };
 }
 
 function makeSession(
   units: readonly IGameUnit[],
   events: readonly IGameEvent[],
-  overrides: Partial<IGameSession> = {},
 ): IGameSession {
   return {
     id: 'session-damage-guard',
@@ -177,8 +162,21 @@ function makeSession(
       turnEvents: [],
       result: { winner: GameSide.Player, reason: 'destruction' },
     },
-    ...overrides,
   };
+}
+
+/** The invariant error the guard throws; fails if it returns or throws else. */
+function captureInvariantError(
+  session: IGameSession,
+  outcome: ICombatOutcome,
+): SessionDamageInvariantError {
+  try {
+    assertSessionInflictedDamage(session, outcome);
+  } catch (error) {
+    if (error instanceof SessionDamageInvariantError) return error;
+    throw error;
+  }
+  throw new Error('assertSessionInflictedDamage did not throw');
 }
 
 // =============================================================================
@@ -201,14 +199,7 @@ describe('assertSessionInflictedDamage', () => {
     );
     const outcome = makeOutcome({ unitDeltas: [delta] });
 
-    let thrown: unknown;
-    try {
-      assertSessionInflictedDamage(session, outcome);
-    } catch (error) {
-      thrown = error;
-    }
-    expect(thrown).toBeInstanceOf(SessionDamageInvariantError);
-    const error = thrown as SessionDamageInvariantError;
+    const error = captureInvariantError(session, outcome);
     expect(error.reason).toBe('zero-armor-start');
     expect(error.message).toContain('unit-zero-start');
     expect(error.message).toContain('#998');
@@ -223,14 +214,7 @@ describe('assertSessionInflictedDamage', () => {
     const session = makeSession([unit], []); // no events at all
     const outcome = makeOutcome({ unitDeltas: [delta] });
 
-    let thrown: unknown;
-    try {
-      assertSessionInflictedDamage(session, outcome);
-    } catch (error) {
-      thrown = error;
-    }
-    expect(thrown).toBeInstanceOf(SessionDamageInvariantError);
-    const error = thrown as SessionDamageInvariantError;
+    const error = captureInvariantError(session, outcome);
     expect(error.reason).toBe('zero-cumulative-damage');
     expect(error.message).not.toContain('PHANTOM');
     expect(error.phantomDamageUnitIds).toBeUndefined();
@@ -247,14 +231,7 @@ describe('assertSessionInflictedDamage', () => {
     );
     const outcome = makeOutcome({ unitDeltas: [delta] });
 
-    let thrown: unknown;
-    try {
-      assertSessionInflictedDamage(session, outcome);
-    } catch (error) {
-      thrown = error;
-    }
-    expect(thrown).toBeInstanceOf(SessionDamageInvariantError);
-    const error = thrown as SessionDamageInvariantError;
+    const error = captureInvariantError(session, outcome);
     expect(error.reason).toBe('zero-cumulative-damage');
     expect(error.message).toContain('PHANTOM-DAMAGE SIGNATURE');
     expect(error.message).toContain('#1019');
@@ -279,14 +256,7 @@ describe('assertSessionInflictedDamage', () => {
       endReason: CombatEndReason.Destruction,
     });
 
-    let thrown: unknown;
-    try {
-      assertSessionInflictedDamage(session, outcome);
-    } catch (error) {
-      thrown = error;
-    }
-    expect(thrown).toBeInstanceOf(SessionDamageInvariantError);
-    const error = thrown as SessionDamageInvariantError;
+    const error = captureInvariantError(session, outcome);
     expect(error.reason).toBe('unjustified-terminal-outcome');
     expect(error.message).toContain('#1019');
   });

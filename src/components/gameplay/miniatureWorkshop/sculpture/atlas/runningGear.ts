@@ -1,7 +1,6 @@
 /**
  * The stance is a shallow squat. Hip, knee, ankle and toes lie at different
  * depths. The sole stays level while the upper foot pitches into the greave.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { Sculpt, M } from '../sculpt';
 import { foot, shin, sides } from './lowerLeg';

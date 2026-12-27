@@ -89,6 +89,16 @@ describe('computeAerospaceEditorMass — live paid armor vs installed-source, pa
       allocatedWeight: 14,
       limits: { availablePoints: 277 },
     });
+    expect(afterType.document.armorType).toBe(19);
+
+    // Trimming the paid armor to the 14.0 t that the new type needs frees 1.5 t.
+    typeStore.getState().setArmorTonnage(14);
+    const trimmed = computeAerospaceEditorMass(typeStore.getState());
+    expect(trimmed.available).toBe(true);
+    if (!trimmed.available) return;
+    expect(trimmed.terms.getWeightArmor).toBe(14);
+    expect(trimmed.used).toBe(88.5);
+    expect(trimmed.remaining).toBe(1.5);
   });
 
   it('charges paid armorTonnage on uniform Small Craft across clearAllArmor, setArmorTonnage, and setStructuralIntegrity', () => {

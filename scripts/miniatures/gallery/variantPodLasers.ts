@@ -2,7 +2,6 @@
  * A DV-9D has two matching ER medium lasers on each forearm. Transfer
  * the measured outer optic onto the cover of the former two-tube bank
  * without moving either printed socket or changing custom equipment.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

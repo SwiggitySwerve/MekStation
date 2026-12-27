@@ -13,7 +13,7 @@ import {
 } from '@/lib/campaign/battle/campaignBattleCorrection';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import {
-  isMatchNotFound,
+  findMatchMeta,
   type IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -73,10 +73,7 @@ export async function correctCoopBattle(
   // One that cannot be counted now keeps waiting, and one that was not fought
   // in a hosted match is counted by the host's page.
   for (const { matchId } of result.record.body.pendingBattleOutcomes ?? []) {
-    const meta = await store.getMatchMeta(matchId).catch((error: unknown) => {
-      if (isMatchNotFound(error)) return null;
-      throw error;
-    });
+    const meta = await findMatchMeta(store, matchId);
     if (meta) await settleCoopMission(store, meta);
   }
   return result;

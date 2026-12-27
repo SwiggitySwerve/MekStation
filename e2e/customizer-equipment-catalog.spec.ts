@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import javaWeapons from '../public/data/equipment/official/weapons/java-registry.json';
+import { loadStock, storedEquipment } from './helpers/customizerStock';
+import { noDocumentOverflow } from './helpers/noDocumentOverflow';
 
 test.use({ serviceWorkers: 'block' });
 test.beforeEach(async ({ page }) => {
@@ -19,30 +21,8 @@ const CATALOG_COLUMNS = [
   'actions',
 ] as const;
 const SORT_LABEL_COLUMNS = ['name', 'weight', 'criticalSlots'] as const;
-async function draft(page: Page) {
-  return page.evaluate(() => {
-    const id = location.pathname.split('/')[2];
-    return JSON.parse(localStorage.getItem(`megamek-unit-${id}`)!).state as {
-      equipment: {
-        instanceId: string;
-        equipmentId: string;
-        location?: string;
-        slots?: number[];
-      }[];
-    };
-  });
-}
 async function loadAtlas(page: Page) {
-  await page.goto('/customizer');
-  await page.getByRole('button', { name: 'Load from Library' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add Unit', exact: true });
-  await dialog.getByRole('combobox').first().selectOption('canonical');
-  await dialog
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill('Atlas AS7-D');
-  await dialog.getByText('AS7-D', { exact: true }).click();
-  await dialog.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await expect(dialog).toBeHidden();
+  await loadStock(page);
   await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
 }
 async function hideUnmatchedAmmo(page: Page, hidden: boolean) {
@@ -120,13 +100,6 @@ async function expectClickTarget(target: Locator) {
   expect(box).not.toBeNull();
   expect(box!.height).toBeGreaterThanOrEqual(44);
   expect(box!.width).toBeGreaterThanOrEqual(44);
-}
-async function noDocumentOverflow(page: Page) {
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
 }
 async function rowName(row: Locator) {
   const label = await row
@@ -343,7 +316,7 @@ test('add and place cancels cleanly and persists with one undo on desktop and mo
   await page
     .getByRole('textbox', { name: 'Search equipment', exact: true })
     .fill('Small Laser');
-  const before = (await draft(page)).equipment;
+  const before = await storedEquipment(page);
   await details(page, 'Small Laser').click();
   const options = page.getByRole('button', {
     name: 'Add options for Small Laser',
@@ -370,7 +343,7 @@ test('add and place cancels cleanly and persists with one undo on desktop and mo
     .getByRole('combobox', { name: 'Equipment location' })
     .selectOption('Left Arm');
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-  expect((await draft(page)).equipment).toEqual(before);
+  expect(await storedEquipment(page)).toEqual(before);
   await options.click();
   await add.click();
   await dialog
@@ -380,16 +353,16 @@ test('add and place cancels cleanly and persists with one undo on desktop and mo
     .getByRole('button', { name: 'Add and Place', exact: true })
     .click();
   await expect(dialog).toBeHidden();
-  const placed = (await draft(page)).equipment;
+  const placed = await storedEquipment(page);
   expect(placed).toHaveLength(before.length + 1);
   expect(placed.find((e) => e.equipmentId === 'small-laser')).toMatchObject({
     location: 'Left Arm',
     slots: [6],
   });
   await page.getByRole('button', { name: /^Undo(?::|$)/ }).click();
-  expect((await draft(page)).equipment).toEqual(before);
+  expect(await storedEquipment(page)).toEqual(before);
   await page.getByRole('button', { name: /^Redo(?::|$)/ }).click();
-  expect((await draft(page)).equipment).toEqual(placed);
+  expect(await storedEquipment(page)).toEqual(placed);
   await page.screenshot({
     path: testInfo.outputPath('catalog-desktop.png'),
     animations: 'disabled',
@@ -400,7 +373,7 @@ test('add and place cancels cleanly and persists with one undo on desktop and mo
     .fill('Small Laser');
   await details(page, 'Small Laser').click();
   await expect(options).toBeVisible();
-  expect((await draft(page)).equipment).toEqual(placed);
+  expect(await storedEquipment(page)).toEqual(placed);
   await page.setViewportSize({ width: 390, height: 844 });
   await options.click();
   await add.click();
@@ -417,7 +390,7 @@ test('add and place cancels cleanly and persists with one undo on desktop and mo
     .click();
   await expect(dialog).toBeHidden();
   expect(
-    (await draft(page)).equipment.filter(
+    (await storedEquipment(page)).filter(
       (e) => e.equipmentId === 'small-laser',
     ),
   ).toHaveLength(2);
@@ -533,14 +506,15 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
   expect(visible).toBe(25);
   // Rows that fit grow evenly (at most 12px each, equipment-browser spec) so
   // whole rows reach the pager; density is the row height before that growth.
-  const rowFill = await page
-    .getByTestId('equipment-catalog-scroll')
-    .evaluate(
+  const scroll = page.getByTestId('equipment-catalog-scroll');
+  const readRowFill = () =>
+    scroll.evaluate(
       (viewport) =>
         parseFloat(
           getComputedStyle(viewport).getPropertyValue('--catalog-row-fill'),
         ) || 0,
     );
+  const rowFill = await readRowFill();
   expect(rowFill).toBeLessThanOrEqual(12);
   let longest = { name: '', length: 0, index: 0 };
   for (let index = 0; index < visible; index += 1) {
@@ -554,7 +528,10 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
     // Bound names so comparison columns remain grouped together.
     const nameCell = row.locator('[data-catalog-column="name"]');
     expect((await nameCell.boundingBox())!.width).toBeGreaterThanOrEqual(220);
-    expect((await nameCell.boundingBox())!.width).toBeLessThanOrEqual(420);
+    expect(
+      (await nameCell.boundingBox())!.width,
+      'name column remains bounded',
+    ).toBeLessThanOrEqual(420);
     await expect(
       nameCell.locator('[data-icon-name="chevron-right"]'),
     ).toBeVisible();
@@ -585,13 +562,6 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
     rowBounds.x + rowBounds.width - (actionBounds.x + actionBounds.width),
     'actions pinned to the right edge',
   ).toBeLessThanOrEqual(16);
-  const firstNameBounds = (await firstRow
-    .locator('[data-catalog-column="name"]')
-    .boundingBox())!;
-  expect(
-    firstNameBounds.width,
-    'name column remains bounded',
-  ).toBeLessThanOrEqual(420);
   await expect(
     catalogHeader(page).locator('[data-catalog-column="minimumRange"]'),
   ).toHaveText('Min');
@@ -741,7 +711,6 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
     path: testInfo.outputPath('density-desktop-sidebar.png'),
     animations: 'disabled',
   });
-  const scroll = page.getByTestId('equipment-catalog-scroll');
   await scroll.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
@@ -764,9 +733,9 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
   });
   const first = rows.first();
   const name = await rowName(first);
-  const before = (await draft(page)).equipment;
+  const before = await storedEquipment(page);
   await first.getByRole('button', { name: `Add ${name}`, exact: true }).click();
-  const afterAdd = (await draft(page)).equipment;
+  const afterAdd = await storedEquipment(page);
   expect(afterAdd).toHaveLength(before.length + 1);
   // The add makes the unit overweight; let the tab's error notice settle
   // above the catalog before measuring row positions.
@@ -785,13 +754,6 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
     name: `Add ${name}`,
     exact: true,
   });
-  const readRowFill = () =>
-    scroll.evaluate(
-      (viewport) =>
-        parseFloat(
-          getComputedStyle(viewport).getPropertyValue('--catalog-row-fill'),
-        ) || 0,
-    );
   const collapsedAction = (await rowAdd.boundingBox())!;
   const collapsedFill = await readRowFill();
   await detailsBtn.focus();

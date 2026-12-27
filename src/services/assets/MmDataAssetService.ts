@@ -3,22 +3,13 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import { ServiceError } from '@/services/core/errors';
+import { PaperSize } from '@/types/printing/RecordSheetTypes';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { LOCATION_TO_PIP_NAME, PIPS_BASE_PATH } from './bipedPipAssets';
 import { offlineSheetLookup } from './offlineRecordSheet';
 
-export enum MechConfiguration {
-  BIPED = 'Biped',
-  QUAD = 'Quad',
-  TRIPOD = 'Tripod',
-  LAM = 'LAM',
-  QUADVEE = 'QuadVee',
-}
-
-export enum PaperSize {
-  LETTER = 'letter',
-  A4 = 'a4',
-}
+export { MechConfiguration, PaperSize };
 
 /**
  * Error thrown when an asset fails to load from all sources.
@@ -222,8 +213,8 @@ class MmDataAssetService {
   };
 
   /**
-   * Load SVG content with fallback chain.
-   * Tries: local bundled -> jsDelivr CDN -> GitHub raw
+   * Load SVG content: the bundled asset, then the jsDelivr and GitHub raw
+   * mirrors. A browser renderer only requests same-origin URLs.
    *
    * @throws AssetLoadError if all sources fail
    */

@@ -39,9 +39,6 @@ const TABS: readonly TabItem<SettingsTab>[] = [
   { id: 'advanced', label: 'Advanced' },
 ];
 
-/**
- * Desktop Settings Dialog Component
- */
 export function DesktopSettingsDialog({
   isOpen,
   onClose,

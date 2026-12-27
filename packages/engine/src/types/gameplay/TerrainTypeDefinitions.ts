@@ -111,12 +111,6 @@ export interface ITerrainProperties {
     vtol: number;
   } & Partial<Record<MovementTravelMode, number>>;
 
-  /** To-hit modifier when intervening */
-  readonly toHitInterveningModifier: number;
-
-  /** To-hit modifier when target is in this terrain */
-  readonly toHitTargetInModifier: number;
-
   /** Heat effect per turn (negative = cooling) */
   readonly heatEffect: number;
 
@@ -128,9 +122,6 @@ export interface ITerrainProperties {
 
   /** Height for LOS calculations (0 = ground level) */
   readonly losBlockHeight: number;
-
-  /** Whether PSR is required to enter */
-  readonly requiresPSR: boolean;
 
   /** Special rules that apply */
   readonly specialRules: readonly string[];

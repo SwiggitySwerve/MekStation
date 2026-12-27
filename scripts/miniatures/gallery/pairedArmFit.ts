@@ -1,6 +1,5 @@
 /**
  * Corroborate a shifted arm collar without borrowing another weapon's pose.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 

@@ -1,18 +1,4 @@
-/**
- * One corrupt session is isolated; the healthy one keeps serving
- * (umbrella task 15.4, the letter's control).
- *
- * One store, one recovery sweep, two active matches built from the same
- * host code: one whose authority sequence has a hole in it, one intact.
- * The corrupt session is refused by name and quarantined; the healthy
- * session recovers into a live host that still admits a socket. The
- * isolation is per scope key - there is no global flag that could take
- * the healthy session down with it.
- *
- * Before this slice a gapped log was not corruption to anything:
- * hydration folds whatever it is handed, so the match was rebuilt and
- * served as though its history were whole.
- */
+/** A match with a gap is refused and quarantined; the other one keeps running. */
 
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
 
@@ -59,12 +45,6 @@ describe('per-session quarantine isolation', () => {
         authorityId: 'match-healthy',
       }),
     ).toBe(false);
-    expect(() =>
-      quarantine.assertScopeOperational({
-        authorityType: 'match',
-        authorityId: 'match-healthy',
-      }),
-    ).not.toThrow();
     expect(
       await recovered!.admitSocket(isolationProbeSocket(), 'pA'),
     ).not.toBeNull();

@@ -8,9 +8,10 @@ import { HULL_DOWN_KICK_BLOCKED_REASON } from '../hullDownRestrictions';
 import { physicalElevationRestriction } from './elevation';
 import { selectedLegFired } from './jumpJetAttackEligibility';
 import { kickLegLocation } from './kickLeg';
+import { blocked } from './restrictionAttackerState';
 import {
-  anyFrontLegDestroyed,
   anyKickLegDestroyed,
+  eitherArmDestroyed,
   selectedArmActuatorDestroyed,
   selectedArmCarryingCargo,
   selectedArmLocation,
@@ -48,12 +49,10 @@ const TANK_UNIT_TYPES: ReadonlySet<string> = new Set([
  * (PunchAttackAction.java:265-277).
  */
 function proneMayPunch(input: IPhysicalAttackInput): boolean {
-  const lost = input.attackerDestroyedLocations ?? [];
   return (
     input.targetDistance === 0 &&
     TANK_UNIT_TYPES.has(canonicalUnitType(input.targetUnitType) ?? '') &&
-    !lost.includes('left_arm') &&
-    !lost.includes('right_arm')
+    !eitherArmDestroyed(input)
   );
 }
 
@@ -84,89 +83,49 @@ export function canPunch(
 
   // PunchAttackAction.java:156
   if (explicitNonMekUnitType(input.attackerUnitType)) {
-    return {
-      allowed: false,
-      reason: 'Only Meks can punch',
-      reasonCode: 'AttackerNotMek',
-    };
+    return blocked('Only Meks can punch', 'AttackerNotMek');
   }
 
   // PunchAttackAction.java:160-163: a quad's arm locations are front legs.
   if (input.attackerIsQuad) {
-    return {
-      allowed: false,
-      reason: 'Quad Meks cannot punch',
-      reasonCode: 'AttackerQuad',
-    };
+    return blocked('Quad Meks cannot punch', 'AttackerQuad');
   }
 
   // PunchAttackAction.java:165-168
   if (input.attackerArmsFlipped) {
-    return {
-      allowed: false,
-      reason: 'Cannot punch with arms flipped to the rear',
-      reasonCode: 'ArmsFlipped',
-    };
+    return blocked('Cannot punch with arms flipped to the rear', 'ArmsFlipped');
   }
 
   if (input.attackerProne && !proneMayPunch(input)) {
-    return {
-      allowed: false,
-      reason: 'Cannot punch while prone',
-      reasonCode: 'AttackerProne',
-    };
+    return blocked('Cannot punch while prone', 'AttackerProne');
   }
 
   const unitQuirks = input.unitQuirks ?? [];
 
   if (hasNoArms(unitQuirks)) {
-    return {
-      allowed: false,
-      reason: 'No Arms quirk prevents punch attacks',
-      reasonCode: 'NoArmsQuirk',
-    };
+    return blocked('No Arms quirk prevents punch attacks', 'NoArmsQuirk');
   }
 
   if (selectedPunchArmDestroyed(input)) {
-    return {
-      allowed: false,
-      reason: 'Punching arm missing',
-      reasonCode: 'LimbMissing',
-    };
+    return blocked('Punching arm missing', 'LimbMissing');
   }
 
   // Shoulder destroyed disqualifies the arm entirely.
   if (selectedArmActuatorDestroyed(input, ActuatorType.SHOULDER)) {
-    return {
-      allowed: false,
-      reason: 'Shoulder actuator destroyed',
-      reasonCode: 'ShoulderDestroyed',
-    };
+    return blocked('Shoulder actuator destroyed', 'ShoulderDestroyed');
   }
 
   // The arm that fired a weapon this turn cannot punch.
   if (input.weaponsFiredFromArm && input.weaponsFiredFromArm.length > 0) {
-    return {
-      allowed: false,
-      reason: 'Arm fired weapons this turn',
-      reasonCode: 'WeaponFiredThisTurn',
-    };
+    return blocked('Arm fired weapons this turn', 'WeaponFiredThisTurn');
   }
 
   if (selectedArmShieldRaised(input)) {
-    return {
-      allowed: false,
-      reason: 'Shield on the punching arm is raised',
-      reasonCode: 'ShieldRaised',
-    };
+    return blocked('Shield on the punching arm is raised', 'ShieldRaised');
   }
 
   if (selectedArmCarryingCargo(input)) {
-    return {
-      allowed: false,
-      reason: 'Arm is carrying cargo',
-      reasonCode: 'AttackerCargoInteraction',
-    };
+    return blocked('Arm is carrying cargo', 'AttackerCargoInteraction');
   }
 
   const zweihanderRestriction = zweihanderDeclarationRestriction(input);
@@ -180,29 +139,20 @@ export function canPunch(
     input.lowerArmActuatorPresent === false &&
     input.handActuatorPresent === false
   ) {
-    return {
-      allowed: false,
-      reason: 'Lower-arm and hand actuators both missing',
-      reasonCode: 'MissingActuator',
-    };
+    return blocked(
+      'Lower-arm and hand actuators both missing',
+      'MissingActuator',
+    );
   }
 
   // Same limb already used this turn → reject.
   if (limbConflict(input.limb, input.limbsUsedThisTurn)) {
-    return {
-      allowed: false,
-      reason: 'Limb already used this turn',
-      reasonCode: 'SameLimbUsedThisTurn',
-    };
+    return blocked('Limb already used this turn', 'SameLimbUsedThisTurn');
   }
 
   const elevationRestriction = punchElevationRestriction(input);
   if (elevationRestriction) {
-    return {
-      allowed: false,
-      reason: elevationRestriction,
-      reasonCode: 'TargetElevationNotInRange',
-    };
+    return blocked(elevationRestriction, 'TargetElevationNotInRange');
   }
 
   // The torso's facing: each arm reaches forward and to its own side, a
@@ -218,11 +168,7 @@ export function canPunch(
     arc !== FiringArc.Front &&
     (input.attackerIsTripod || arc !== side)
   ) {
-    return {
-      allowed: false,
-      reason: 'Target is not in the arm arc',
-      reasonCode: 'TargetNotInArc',
-    };
+    return blocked('Target is not in the arm arc', 'TargetNotInArc');
   }
 
   return { allowed: true };
@@ -236,36 +182,20 @@ export function canKick(
 
   // KickAttackAction.java:161
   if (explicitNonMekUnitType(input.attackerUnitType)) {
-    return {
-      allowed: false,
-      reason: 'Only Meks can kick',
-      reasonCode: 'AttackerNotMek',
-    };
+    return blocked('Only Meks can kick', 'AttackerNotMek');
   }
 
   // KickAttackAction.java:165
   if (input.attackerStuck) {
-    return {
-      allowed: false,
-      reason: 'Cannot kick while bogged down',
-      reasonCode: 'AttackerStuck',
-    };
+    return blocked('Cannot kick while bogged down', 'AttackerStuck');
   }
 
   if (input.attackerProne) {
-    return {
-      allowed: false,
-      reason: 'Cannot kick while prone',
-      reasonCode: 'AttackerProne',
-    };
+    return blocked('Cannot kick while prone', 'AttackerProne');
   }
 
   if (input.attackerHullDown) {
-    return {
-      allowed: false,
-      reason: HULL_DOWN_KICK_BLOCKED_REASON,
-      reasonCode: 'AttackerHullDown',
-    };
+    return blocked(HULL_DOWN_KICK_BLOCKED_REASON, 'AttackerHullDown');
   }
 
   const actuators = input.componentDamage.actuators;
@@ -274,38 +204,22 @@ export function canKick(
   // rule below already asks (TWRulesPhysical.java:415-423).
   if (
     anyKickLegDestroyed(input) ||
-    (input.attackerIsQuad && anyFrontLegDestroyed(input))
+    (input.attackerIsQuad && eitherArmDestroyed(input))
   ) {
-    return {
-      allowed: false,
-      reason: 'Leg missing',
-      reasonCode: 'LimbMissing',
-    };
+    return blocked('Leg missing', 'LimbMissing');
   }
 
   // Hip crit disqualifies the leg entirely.
   if (actuators[ActuatorType.HIP]) {
-    return {
-      allowed: false,
-      reason: 'Hip actuator destroyed',
-      reasonCode: 'HipDestroyed',
-    };
+    return blocked('Hip actuator destroyed', 'HipDestroyed');
   }
 
   // Kick requires upper leg + foot actuators present.
   if (input.upperLegActuatorPresent === false) {
-    return {
-      allowed: false,
-      reason: 'Upper leg actuator missing',
-      reasonCode: 'MissingActuator',
-    };
+    return blocked('Upper leg actuator missing', 'MissingActuator');
   }
   if (input.footActuatorPresent === false) {
-    return {
-      allowed: false,
-      reason: 'Foot actuator missing',
-      reasonCode: 'MissingActuator',
-    };
+    return blocked('Foot actuator missing', 'MissingActuator');
   }
 
   // Only the leg that kicks (KickAttackAction.java:231-236).
@@ -315,20 +229,15 @@ export function canKick(
       : input.rightFrontLegWeaponFiredThisTurn === true
     : selectedLegFired(input, input.limb === 'leftLeg' ? 'left' : 'right');
   if (legFired) {
-    return {
-      allowed: false,
-      reason: 'A weapon fired from the selected leg this turn',
-      reasonCode: 'LegWeaponFiredThisTurn',
-    };
+    return blocked(
+      'A weapon fired from the selected leg this turn',
+      'LegWeaponFiredThisTurn',
+    );
   }
 
   // Same limb already used this turn → reject.
   if (limbConflict(input.limb, input.limbsUsedThisTurn)) {
-    return {
-      allowed: false,
-      reason: 'Limb already used this turn',
-      reasonCode: 'SameLimbUsedThisTurn',
-    };
+    return blocked('Limb already used this turn', 'SameLimbUsedThisTurn');
   }
 
   const elevationRestriction = physicalElevationRestriction(
@@ -336,11 +245,7 @@ export function canKick(
     input.elevationContext,
   );
   if (elevationRestriction) {
-    return {
-      allowed: false,
-      reason: elevationRestriction,
-      reasonCode: 'TargetElevationNotInRange',
-    };
+    return blocked(elevationRestriction, 'TargetElevationNotInRange');
   }
 
   // Forward only, unless a quad mule kicks behind (KickAttackAction.java:253-272).
@@ -349,11 +254,7 @@ export function canKick(
     input.targetArcFromFeet !== FiringArc.Front &&
     !input.muleKick
   ) {
-    return {
-      allowed: false,
-      reason: 'Target is not in the leg arc',
-      reasonCode: 'TargetNotInArc',
-    };
+    return blocked('Target is not in the leg arc', 'TargetNotInArc');
   }
 
   return { allowed: true };
@@ -367,20 +268,12 @@ export function canMeleeWeapon(
 
   // ClubAttackAction.java:305
   if (explicitNonMekUnitType(input.attackerUnitType)) {
-    return {
-      allowed: false,
-      reason: 'Only Meks can swing a physical weapon',
-      reasonCode: 'AttackerNotMek',
-    };
+    return blocked('Only Meks can swing a physical weapon', 'AttackerNotMek');
   }
 
   // ClubAttackAction.java:516
   if (input.attackerProne) {
-    return {
-      allowed: false,
-      reason: 'Attacker is prone',
-      reasonCode: 'AttackerProne',
-    };
+    return blocked('Attacker is prone', 'AttackerProne');
   }
 
   const armMounted = meleeWeaponIsArmMounted(input);
@@ -401,8 +294,3 @@ export function canMeleeWeapon(
 
   return { allowed: true };
 }
-
-/**
- * DFA requires the
- * attacker to have jumped this turn.
- */

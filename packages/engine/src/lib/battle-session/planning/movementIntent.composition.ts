@@ -259,12 +259,9 @@ export function moveWithOrder(
 
 /**
  * Translate a composed movement intent + the player's locked-in mode into the
- * single `applyMovement`-shaped declaration. The locomotion legs' routed paths
- * (built by the same pathfinder the legacy hover-preview uses) are
- * concatenated, de-duplicating the shared anchor hex between consecutive legs,
- * and prefixed with the unit's start hex — exactly the `path` array the legacy
- * `IPlannedMovement` carries. Posture-only intents (no locomotion) declare a
- * zero-hex move at the start hex, mirroring `standActiveUnit`.
+ * single `applyMovement`-shaped declaration: the unit's start hex, then the
+ * locomotion legs' routed paths, none of which includes its own origin.
+ * Posture-only intents declare a zero-hex move there, like `standActiveUnit`.
  *
  * An empty composition declares a zero-hex Stationary move whatever budget
  * was highlighted, so a 0 MP unit (heat 20) can finish its activation (L0-04).
@@ -304,8 +301,6 @@ export function plannedMovementDeclaration(
   }
 
   if (!locomotion) {
-    // Posture-only (or empty) composition: declare a zero-hex move in place.
-    // With nothing composed at all the unit stood still -> Stationary.
     return {
       destination: startHex,
       facing: startFacing,

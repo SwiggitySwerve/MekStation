@@ -2,7 +2,6 @@
  * Resolve two shoulder columns above each of two independent cannons.
  * A detached, off-centre column can be mistaken for a centre-torso rack.
  * Only a complete stock match on both prints can change that attribution.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

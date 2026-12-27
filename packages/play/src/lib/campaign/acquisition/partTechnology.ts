@@ -36,18 +36,12 @@ interface ISideYears {
 }
 
 function sideYears(row: PartTechnology, clan: boolean): ISideYears {
-  const [prototype, production, common] = (
-    clan ? row.slice(6, 9) : row.slice(3, 6)
-  ) as number[];
-  const [extinct, reintroduced] = (
-    clan ? row.slice(11, 13) : row.slice(9, 11)
-  ) as number[];
   return {
-    prototype: prototype!,
-    production: production!,
-    common: common!,
-    extinct: extinct!,
-    reintroduced: reintroduced!,
+    prototype: row[clan ? 6 : 3],
+    production: row[clan ? 7 : 4],
+    common: row[clan ? 8 : 5],
+    extinct: row[clan ? 11 : 9],
+    reintroduced: row[clan ? 12 : 10],
   };
 }
 

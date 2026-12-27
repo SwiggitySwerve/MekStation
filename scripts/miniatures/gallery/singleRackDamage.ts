@@ -1,7 +1,6 @@
 /**
  * An isolated missile bank may overhang the neck and pick up a narrow
  * stripe of helmet paint. Assign it only on exact physical evidence.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

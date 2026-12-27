@@ -168,8 +168,6 @@ const CHANGES: readonly [string, (ids: Ids) => Promise<unknown>][] = [
   ],
   ['improveGunnery', (ids) => store().improveGunnery(ids.Zulu)],
   ['improvePiloting', (ids) => store().improvePiloting(ids.Zulu)],
-  ['applyWound', (ids) => store().applyWound(ids.Zulu)],
-  ['healWounds', (ids) => store().healWounds(ids.Mike)],
   ['purchaseSPA', (ids) => store().purchaseSPA(ids.Zulu, FLAW)],
   [
     'payFromPilot, Leadership',
@@ -406,7 +404,7 @@ it('passes a refused price on without the store’s error', async () => {
 
 describe('two changes to one pilot at the same time', () => {
   const both = async (ids: Ids) => [
-    store().applyWound(ids.Zulu),
+    store().updatePilot(ids.Zulu, { wounds: 1 }),
     store().improveGunnery(ids.Zulu),
   ];
 

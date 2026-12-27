@@ -104,31 +104,14 @@ export type CoopCompositionResult =
   | { readonly ok: false; readonly reason: CoopCompositionRejection };
 
 /**
- * Compose a co-op encounter from a base encounter and both players'
- * force contributions.
- *
- * The base encounter (from `buildEncounterFromScenario`) supplies map,
- * victory conditions, OpFor, and campaign linkage. This function:
- *
- *   1. validates that at least one player chose `deploy` — a launch with
- *      both players in HQ is BLOCKED here;
- *   2. collects every `deploy` player's force units into the shared-side
- *      `coopSeats` roster, each tagged with its owner so `ServerMatchHost`
- *      can reject a cross-player intent.
- *
- * `command-hq` players' forces are deliberately NOT added to `coopSeats`
- * — they sit the mission out. The command-HQ
- * player still receives the co-op campaign events the battle produces
- * through their mirror (post-battle reconciliation).
- *
- * @param baseEncounter - the single-force encounter from the bridge
- * @param contributions - one entry per player
+ * Compose a co-op encounter from the bridge's base encounter and the
+ * players' force contributions. A `command-hq` player still receives the
+ * campaign events the battle produces through their mirror.
  */
 export function composeCoopEncounter(
   baseEncounter: IEncounter,
   contributions: readonly ICoopForceContribution[],
 ): CoopCompositionResult {
-  // A composition needs at least one contribution.
   if (contributions.length === 0) {
     return { ok: false, reason: 'no-contributions' };
   }

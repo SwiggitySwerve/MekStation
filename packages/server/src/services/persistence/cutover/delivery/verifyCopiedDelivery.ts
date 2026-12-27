@@ -22,7 +22,10 @@ import {
   compareText,
   sha256Hex,
 } from '../sqlite/sqliteCanonical';
-import { checkBrowserPublications } from './browserPublications';
+import {
+  checkBrowserPublications,
+  NO_PUBLICATIONS,
+} from './browserPublications';
 import { checkDeliveryCursors } from './deliveryCursors';
 import {
   COPIED_DELIVERY_FORMAT,
@@ -78,14 +81,7 @@ export function inventoryAndVerifyDelivery(input: ICopiedDeliveryInput): {
   const privacy = checkPrivateAuditLinks(ctx);
   const browser = input.snapshot
     ? checkBrowserPublications(ctx, input.snapshot)
-    : {
-        proof: null,
-        counts: {
-          publicationsPending: 0,
-          publicationsAcknowledged: 0,
-          pendingAlreadyApplied: 0,
-        },
-      };
+    : { proof: null, counts: { ...NO_PUBLICATIONS } };
 
   const issues = [...ctx.issues].sort(
     (a, b) =>

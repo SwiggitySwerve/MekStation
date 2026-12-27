@@ -1,12 +1,12 @@
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
+import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCalculatorService';
 import { formulaEvaluator } from '@/services/equipment/FormulaEvaluator';
 import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipmentFormulas';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory as C } from '@/types/equipment/EquipmentCategory';
 import { ceilDivide } from '@/types/equipment/VariableEquipment';
 import {
-  calculateTargetingComputerCost,
   calculateTargetingComputerSlots,
   calculateTargetingComputerWeight,
 } from '@/utils/equipment/targetingComputerUtils';
@@ -103,42 +103,32 @@ describe('targeting computer mass', () => {
     let isSum = 0;
     for (let i = 0; i < 20; i++) isSum += 0.2; // 4.000000000000001
 
-    expect(
-      formulaEvaluator.evaluate(
-        VARIABLE_EQUIPMENT_FORMULAS['targeting-computer-clan'].weight,
-        { directFireWeaponTonnage: clanSum },
-      ),
-    ).toBe(1);
-    expect(
-      formulaEvaluator.evaluate(
-        VARIABLE_EQUIPMENT_FORMULAS['targeting-computer-is'].weight,
-        { directFireWeaponTonnage: isSum },
-      ),
-    ).toBe(1);
-
-    expect(calculateTargetingComputerWeight(clanSum, TechBase.CLAN)).toBe(1);
-    expect(calculateTargetingComputerSlots(clanSum, TechBase.CLAN)).toBe(1);
-    expect(calculateTargetingComputerCost(clanSum, TechBase.CLAN)).toBe(10000);
-
-    expect(calculateTargetingComputerWeight(isSum, TechBase.INNER_SPHERE)).toBe(
-      1,
-    );
-    expect(calculateTargetingComputerSlots(isSum, TechBase.INNER_SPHERE)).toBe(
-      1,
-    );
-    expect(calculateTargetingComputerCost(isSum, TechBase.INNER_SPHERE)).toBe(
-      10000,
-    );
-
-    // Real positive excess (>= 1 gram in quotient) and genuine steps still step up
-    expect(calculateTargetingComputerWeight(5.000005, TechBase.CLAN)).toBe(2);
-    expect(calculateTargetingComputerWeight(5.005, TechBase.CLAN)).toBe(2);
-    expect(
-      calculateTargetingComputerWeight(4.000004, TechBase.INNER_SPHERE),
-    ).toBe(2);
-    expect(calculateTargetingComputerWeight(4.005, TechBase.INNER_SPHERE)).toBe(
-      2,
-    );
+    for (const [base, key, sum, excesses] of [
+      [TechBase.CLAN, 'targeting-computer-clan', clanSum, [5.000005, 5.005]],
+      [
+        TechBase.INNER_SPHERE,
+        'targeting-computer-is',
+        isSum,
+        [4.000004, 4.005],
+      ],
+    ] as const) {
+      expect(
+        formulaEvaluator.evaluate(VARIABLE_EQUIPMENT_FORMULAS[key].weight, {
+          directFireWeaponTonnage: sum,
+        }),
+      ).toBe(1);
+      expect(calculateTargetingComputerWeight(sum, base)).toBe(1);
+      expect(calculateTargetingComputerSlots(sum, base)).toBe(1);
+      expect(
+        getEquipmentCalculatorService().calculateProperties(key, {
+          directFireWeaponTonnage: sum,
+        }).costCBills,
+      ).toBe(10000);
+      // Real positive excess (>= 1 gram in quotient) and genuine steps still step up
+      for (const excess of excesses) {
+        expect(calculateTargetingComputerWeight(excess, base)).toBe(2);
+      }
+    }
 
     // Non-mass generic CEIL_DIVIDE without opt-in keeps exact raw Math.ceil behavior
     expect(

@@ -49,7 +49,6 @@ function energyWeapon(overrides: Partial<IWeapon> = {}): IWeapon {
 describe('AIAmmoRunway.computeAmmoRunway', () => {
   describe('energy weapons are unaffected', () => {
     it('an energy weapon with a stray ammo count is still neutral', () => {
-      // ammoPerTon <= 0 short-circuits regardless of the count passed.
       const runway = computeAmmoRunway(energyWeapon(), 1);
       expect(runway.turnsRemaining).toBe(Infinity);
       expect(runway.conservationWeight).toBe(1);

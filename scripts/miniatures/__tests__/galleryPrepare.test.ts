@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import {
   existsSync,
   mkdtempSync,
@@ -20,8 +17,9 @@ import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 
 import { inspectPrint } from '../gallery/inputs';
-import { placementClear, prepareBody } from '../gallery/prepare';
+import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
+import { placementClear } from '../gallery/rosters';
 import { HEEL_INSET } from '../gallery/seats';
 import { parseGalleryArgs, runGallery } from '../prepareGallery';
 import { exactGalleryPrint } from './galleryPrint.test-support';
@@ -34,6 +32,10 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 const selection = 'antlion-lk-3d';
 const tmp = mkdtempSync(join(tmpdir(), 'mek-prepare-gallery-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+/** A candidate file as the CLI wrote it. */
+const readCandidate = (out: string, id: string) =>
+  JSON.parse(readFileSync(join(out, 'candidates', id + '.json'), 'utf8'));
 
 describe('offline candidate preparation', () => {
   it('accepts an explicit bounded worker count and keeps a serial default', () => {
@@ -96,9 +98,7 @@ describe('offline candidate preparation', () => {
       const report = await runGallery(
         parseGalleryArgs(['--out', out, '--bodies', id]),
       );
-      const result = JSON.parse(
-        readFileSync(join(out, 'candidates', id + '.json'), 'utf8'),
-      );
+      const result = readCandidate(out, id);
       await expectListedGaps(result);
       expect(report).toMatchObject({
         bodies: 1,
@@ -156,9 +156,7 @@ describe('offline candidate preparation', () => {
       );
       expect(report).toMatchObject({ bodies: 4, failed: 0, approved: 0 });
       for (const [i, id] of ids.entries()) {
-        const result = JSON.parse(
-          readFileSync(join(out, 'candidates', id + '.json'), 'utf8'),
-        );
+        const result = readCandidate(out, id);
         for (const level of ['studio', 'board']) {
           const { table, sectionIssues, warnings, removals } =
             result.levels[level];
@@ -204,9 +202,7 @@ describe('offline candidate preparation', () => {
       );
       const beowulf = await prepareBody(job, recipes, directory, false);
       verifyGalleryResult(job, beowulf, false);
-      const kozo = JSON.parse(
-        readFileSync(join(out, 'candidates', ids[1] + '.json'), 'utf8'),
-      );
+      const kozo = readCandidate(out, ids[1]);
       await expectListedGaps(kozo);
       // The hanging print has one gun point on the left arm and no torso
       // point for the BEO-14 small laser. It is not the gallery's print, so
@@ -276,16 +272,12 @@ describe('offline candidate preparation', () => {
         parseGalleryArgs(['--out', out, '--bodies', id]),
       );
       expect(report).toMatchObject({ bodies: 1, failed: 0, approved: 0 });
-      const result = JSON.parse(
-        readFileSync(join(out, 'candidates', id + '.json'), 'utf8'),
-      );
+      const result = readCandidate(out, id);
       expect(result.modelId).toBe(print);
       expect(result.checks.registration).toBe(true);
       await expectListedGaps(result);
       for (const level of ['studio', 'board']) {
-        const { table, customIssues, probeIssues, sectionIssues } =
-          result.levels[level];
-        expect(sectionIssues).toEqual([]);
+        const { table, customIssues, probeIssues } = result.levels[level];
         const seats: ISeatHardpoint[] = table.hardpoints;
         let blocked: string[] = [];
         // A custom Large Laser on the board mesh is wider than the port.
@@ -338,9 +330,7 @@ describe('offline candidate preparation', () => {
       const report = await runGallery(
         parseGalleryArgs(['--out', out, '--bodies', id]),
       );
-      const result = JSON.parse(
-        readFileSync(join(out, 'candidates', id + '.json'), 'utf8'),
-      );
+      const result = readCandidate(out, id);
       await expectListedGaps(result);
       expect(report).toMatchObject({
         bodies: 1,
@@ -383,9 +373,7 @@ describe('offline candidate preparation', () => {
         failed: 0,
         approved: 0,
       });
-      const result = JSON.parse(
-        readFileSync(join(out, 'candidates', id + '.json'), 'utf8'),
-      );
+      const result = readCandidate(out, id);
       for (const level of ['studio', 'board']) {
         const { table, sectionIssues, removals } = result.levels[level];
         expect(sectionIssues).toEqual([]);
@@ -434,9 +422,7 @@ describe('offline candidate preparation', () => {
         parseGalleryArgs(['--out', out, '--bodies', id]),
       );
       expect(report.failed).toBe(0);
-      const result = JSON.parse(
-        readFileSync(join(out, 'candidates', id + '.json'), 'utf8'),
-      );
+      const result = readCandidate(out, id);
       for (const level of ['studio', 'board']) {
         const { table, registrationIssues, sectionIssues } =
           result.levels[level];
@@ -485,9 +471,7 @@ describe('offline candidate preparation', () => {
         const expected = i
           ? { pitch: -4.693, reach: 10.841 }
           : { pitch: 5.016, reach: 16.599 };
-        const candidate = JSON.parse(
-          readFileSync(join(out, 'candidates', id + '.json'), 'utf8'),
-        );
+        const candidate = readCandidate(out, id);
         for (const level of ['studio', 'board']) {
           const result = candidate.levels[level];
           const { anchor, barrelFit } = result.table.hardpoints.find(
@@ -670,9 +654,7 @@ describe('offline candidate preparation', () => {
       const report = await runGallery(
         parseGalleryArgs(['--out', out, '--bodies', reference]),
       );
-      const result = JSON.parse(
-        readFileSync(join(out, 'candidates', reference + '.json'), 'utf8'),
-      );
+      const result = readCandidate(out, reference);
       await expectListedGaps(result);
       const gaps = listedVariants(result).length;
       expect(report).toMatchObject({
@@ -733,9 +715,7 @@ describe('offline candidate preparation', () => {
         parseGalleryArgs(['--out', out, '--bodies', reference]),
       );
       expect(report).toMatchObject({ bodies: 1, failed: 0, approved: 0 });
-      const candidate = JSON.parse(
-        readFileSync(join(out, 'candidates', reference + '.json'), 'utf8'),
-      );
+      const candidate = readCandidate(out, reference);
       for (const level of ['studio', 'board']) {
         const { table, registrationIssues, customLoadout, customIssues } =
           candidate.levels[level];
@@ -791,17 +771,13 @@ describe('offline candidate preparation', () => {
         approved: 0,
       });
       for (const id of ids) {
-        const candidate = JSON.parse(
-          readFileSync(join(out, 'candidates', id + '.json'), 'utf8'),
-        );
+        const candidate = readCandidate(out, id);
         for (const level of ['studio', 'board']) {
-          const { table, sectionIssues, customIssues, probeIssues } =
-            candidate.levels[level];
+          const { table, customIssues, probeIssues } = candidate.levels[level];
           const plates = table.hardpoints.filter(
             (h: { podFace?: unknown }) => h.podFace,
           );
           expect(plates).toHaveLength(2);
-          expect(sectionIssues).toEqual([]);
           expect(customIssues).toEqual([]);
           expect(probeIssues).toEqual([]);
           for (const { anchor, podFace, section, location } of plates) {
@@ -859,9 +835,7 @@ describe('offline candidate preparation', () => {
         geometry: 1,
         approved: 0,
       });
-      const result = JSON.parse(
-        readFileSync(join(out, 'candidates', reference + '.json'), 'utf8'),
-      );
+      const result = readCandidate(out, reference);
       for (const level of ['studio', 'board']) {
         const { table, removals, registrationIssues } = result.levels[level];
         expect(registrationIssues).toEqual([]);
@@ -925,9 +899,7 @@ describe('offline candidate preparation', () => {
         sections: 1,
         approved: 0,
       });
-      const candidate = JSON.parse(
-        readFileSync(join(out, 'candidates', reference + '.json'), 'utf8'),
-      );
+      const candidate = readCandidate(out, reference);
       for (const level of ['studio', 'board']) {
         const { repairs, sectionIssues } = candidate.levels[level];
         expect(sectionIssues).toEqual([]);
@@ -954,9 +926,7 @@ describe('offline candidate preparation', () => {
         failed: 0,
         approved: 0,
       });
-      const candidate = JSON.parse(
-        readFileSync(join(out, 'candidates', reference + '.json'), 'utf8'),
-      );
+      const candidate = readCandidate(out, reference);
       for (const level of ['studio', 'board']) {
         const { table, removals, registrationIssues, repairs, sectionIssues } =
           candidate.levels[level];

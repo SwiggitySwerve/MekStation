@@ -3,14 +3,12 @@
  * the committed JSON, missing seat sections or approved-body `bodyCuts.json`
  * entries fail naming body and seat, and unknown seats/sections are refused.
  * The up-to-date comparison covers the muzzles recorded in `bodyCuts.json`.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { SeatRole } from '@/components/gameplay/miniatureHierarchy/hardpointTypes';
 import { SectionId } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
@@ -23,7 +21,6 @@ import {
   PREPARED_HARDPOINTS_FILE,
   readBodyCuts,
   readSeatSections,
-  type IBodyCutConfig,
 } from '../mounts/hardpoints';
 
 describe('prepared hardpoint generator', () => {
@@ -158,10 +155,11 @@ describe('prepared hardpoint generator', () => {
 
   it('fails when seatSections.json names an unknown seat or invalid section', () => {
     const recipes = readBodyRecipes();
-    const unknownSeat = JSON.parse(
-      JSON.stringify(readSeatSections()),
-    ) as Record<string, Record<string, string>>;
-    unknownSeat['wasp-wsp-1l']['phantom-seat'] = 'left-torso';
+    const read = readSeatSections();
+    const unknownSeat = {
+      ...read,
+      'wasp-wsp-1l': { ...read['wasp-wsp-1l'], 'phantom-seat': 'left-torso' },
+    };
     expect(() => buildPreparedHardpointTables(recipes, unknownSeat)).toThrow(
       /phantom-seat.*wasp-wsp-1l|wasp-wsp-1l.*phantom-seat/,
     );
@@ -179,10 +177,7 @@ describe('prepared hardpoint generator', () => {
   it('fails when an approved body lacks calibrated sectionCuts in bodyCuts.json', () => {
     const recipes = readBodyRecipes();
     const sections = readSeatSections();
-    const cuts = JSON.parse(JSON.stringify(readBodyCuts())) as Record<
-      string,
-      IBodyCutConfig
-    >;
+    const cuts = { ...readBodyCuts() };
     delete cuts['panther-alley-cat-1'];
     expect(() => buildPreparedHardpointTables(recipes, sections, cuts)).toThrow(
       /sectionCuts.*panther-alley-cat-1|panther-alley-cat-1.*sectionCuts/i,
@@ -192,33 +187,31 @@ describe('prepared hardpoint generator', () => {
   it('fails when bodyCuts.json names a non-physical section or unknown seat role', () => {
     const recipes = readBodyRecipes();
     const sections = readSeatSections();
-    const badCut = JSON.parse(JSON.stringify(readBodyCuts())) as Record<
-      string,
-      { sectionCuts: { section: string }[] }
-    >;
-    badCut['catapult-cplt-c1'].sectionCuts.push({
-      ...badCut['catapult-cplt-c1'].sectionCuts[0],
-      section: 'left-hand',
-    });
+    const cuts = readBodyCuts();
+    const catapult = cuts['catapult-cplt-c1'];
+    const badCut = {
+      ...cuts,
+      'catapult-cplt-c1': {
+        ...catapult,
+        sectionCuts: [
+          ...catapult.sectionCuts!,
+          { ...catapult.sectionCuts![0], section: SectionId.LEFT_HAND },
+        ],
+      },
+    };
     expect(() =>
-      buildPreparedHardpointTables(
-        recipes,
-        sections,
-        badCut as unknown as Record<string, IBodyCutConfig>,
-      ),
+      buildPreparedHardpointTables(recipes, sections, badCut),
     ).toThrow(/left-hand.*catapult-cplt-c1/);
 
-    const badRole = JSON.parse(JSON.stringify(readBodyCuts())) as Record<
-      string,
-      { seatRoles?: Record<string, string> }
-    >;
-    badRole['wasp-wsp-1l'].seatRoles = { 'nonexistent-seat': 'alternate' };
+    const badRole = {
+      ...cuts,
+      'wasp-wsp-1l': {
+        ...cuts['wasp-wsp-1l'],
+        seatRoles: { 'nonexistent-seat': SeatRole.ALTERNATE },
+      },
+    };
     expect(() =>
-      buildPreparedHardpointTables(
-        recipes,
-        sections,
-        badRole as unknown as Record<string, IBodyCutConfig>,
-      ),
+      buildPreparedHardpointTables(recipes, sections, badRole),
     ).toThrow(/nonexistent-seat.*wasp-wsp-1l/);
   });
 });

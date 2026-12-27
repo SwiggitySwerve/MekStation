@@ -84,7 +84,6 @@ import { withBackwardWalks } from './MoveAI.movement';
 import { movementDeclared } from './movementDeclared';
 import { heatBudgetBeforeSinks, resolveEdge } from './RetreatAI';
 import { DEFAULT_BEHAVIOR } from './types';
-import { createVoluntaryGoProneEvent } from './voluntaryGoProne';
 
 export type { IAttackEvent } from './AIPlayerEvents';
 
@@ -95,7 +94,6 @@ export type { IAttackEvent } from './AIPlayerEvents';
 export type { IAILanceContext } from './AILancePlanner';
 export type { IAIAdvancedContext } from './BotPlayerMovementDecision';
 
-/** Vital component types whose destruction triggers a retreat per spec § 2. */
 /** Default attacker tonnage when caller doesn't supply per-unit data. */
 const DEFAULT_ATTACKER_TONNAGE = 65;
 /** Default piloting skill for physical-attack to-hit when not supplied. */
@@ -109,27 +107,13 @@ export class BotPlayer implements IAIPlayer {
   private readonly random: SeededRandom;
   private readonly behavior: IBotBehavior;
   /**
-   * Per `add-ai-resource-planning` (A2): the resource-planning block resolved
-   * from the bot's difficulty tier. `Green`/`Regular` (and an absent tier)
-   * carry the fully-inert block so pre-A2 behavior is byte-identical;
-   * `Veteran`/`Elite` carry the active block.
+   * Resource-planning block of the bot's tier: `Green` plans nothing,
+   * `Regular` only picks fire modes, `Veteran` and `Elite` use the whole block.
    */
   private readonly resource: IAITierResourceParameters;
-  /**
-   * Per `add-ai-coordination-tactics` (A3a): the coordination block resolved
-   * from the bot's difficulty tier. `Green`/`Regular`/`Veteran` (and an
-   * absent tier) carry the fully-inert block (`lanceCoordination: false`) so
-   * the lance plan is never consulted and pre-A3a behavior is byte-identical;
-   * `Elite` carries the active block.
-   */
+  /** Coordination block of the bot's tier; only `Elite` uses the lance plan. */
   private readonly coordination: IAITierCoordinationParameters;
-  /**
-   * Per `add-ai-advanced-systems` (A4): the advanced-systems block resolved
-   * from the bot's difficulty tier. `Green`/`Regular`/`Veteran` (and an
-   * absent tier) carry the fully-inert block (`advancedSystems: false`) so
-   * `selectMovementType` keeps the flat-probability jump roll and pre-A4
-   * behavior is byte-identical; `Elite` carries the active block.
-   */
+  /** Advanced-systems block of the bot's tier: jumps, ECM and vision (`Elite`). */
   private readonly advanced: IAITierAdvancedParameters;
 
   constructor(random: SeededRandom, behavior: IBotBehavior = DEFAULT_BEHAVIOR) {
@@ -177,33 +161,11 @@ export class BotPlayer implements IAIPlayer {
   }
 
   /**
-   * Per `improve-bot-basic-combat-competence` task 7.2: pass the
-   * full unit list into `playMovementPhase` so movement scoring can
-   * see the enemy set (for LoS + closing-distance penalties + the
-   * forward-arc bonus on the highest-threat target).
-   *
-   * `allUnits` is optional for backward compatibility — callers that
-   * haven't migrated yet still get the pre-change behavior (uniform
-   * random pick, or retreat scoring when retreating).
-   *
-   * Per `add-ai-coordination-tactics` (A3a) design D4: an optional
-   * `lanceContext` threads the per-lance turn plan into the unit's movement
-   * decision. When supplied AND the bot's tier enables lance coordination,
-   * `scoreMove`'s cohesion term pulls the unit toward the lance centroid and
-   * penalizes a lone advance into enemy LOS. When omitted — or when the tier
-   * leaves `lanceCoordination` false — the decision is identical to the
-   * pre-A3a per-unit behavior.
-   *
-   * Per `add-ai-advanced-systems` (A4) design D2 / D3: an optional
-   * `advancedContext` threads the live electronic-warfare snapshot and the
-   * moving unit's team id into the decision. When supplied AND the bot's
-   * tier enables advanced systems, `scoreMove`'s ECM term avoids hostile ECM
-   * bubbles and rewards covering carriers, and the vision term values
-   * scouting / breaking enemy spotting (the vision context is derived from
-   * `grid` + `allUnits`). When omitted — or when the tier leaves
-   * `advancedSystems` false — the decision is identical to the pre-A4
-   * behavior. The advisors only *read* the EW / fog state; they never modify
-   * it and never touch combat resolution.
+   * Chooses the unit's movement. With `allUnits` the moves are scored against
+   * the enemies; without it, or while retreating, no scoring context is built.
+   * `lanceContext` adds the lance plan (cohesion and objectives) on the tiers
+   * that use it. `advancedContext` adds the electronic-warfare term of a tier
+   * with advanced systems; its jump and vision terms need only `allUnits`.
    */
   playMovementPhase(
     unit: IAIUnitState,
@@ -346,15 +308,7 @@ export class BotPlayer implements IAIPlayer {
 
     const turn = unit.isRetreating ? undefined : turnToWayOut(unit, ownMoves);
     if (nonStationaryMoves.length === 0) {
-      if (turn) return movementDeclared(unit, turn);
-      if (
-        this.behavior.voluntaryGoProneWhenStationary === true &&
-        unit.prone !== true &&
-        !unit.mpSpent
-      ) {
-        return createVoluntaryGoProneEvent(unit);
-      }
-      return null;
+      return turn ? movementDeclared(unit, turn) : null;
     }
 
     // Task 7.2: build the movement scoring context when we have the
@@ -376,29 +330,6 @@ export class BotPlayer implements IAIPlayer {
         ? { optionalRules: movementContext.optionalRules }
         : {}),
     });
-    // Per `add-ai-terrain-aware-movement` design D6: thread the real
-    // movement capability so `MoveAI.selectMove` can run the
-    // terrain-cost pathfinder with the unit's true MP budget rather
-    // than a best-effort estimate from the move set.
-    // Per `add-ai-coordination-tactics` design D3: thread the lance
-    // centroid and the unit's lancemates (excluding the unit itself)
-    // so `scoreMove`'s cohesion term can run. `MoveAI.enrichScoreContext`
-    // attaches the tier coordination block; the term stays inert when
-    // the tier disables `lanceCoordination`. Omitted entirely when no
-    // lance context is supplied — the per-unit path is unchanged.
-    // Per `add-ai-objective-awareness` (A3b) design D3: thread the
-    // unit's objective role and target hex from the lance plan's
-    // objective layer. `MoveAI.enrichScoreContext` attaches the tier
-    // objective block; `scoreMove`'s objective term stays inert for a
-    // `screen`-role unit or when the tier disables objective
-    // awareness. Omitted entirely when the plan carries no objective
-    // layer (a `Destroy` scenario or a non-objective-aware tier).
-    // Per `add-ai-advanced-systems` (A4) design D1–D4: thread the
-    // jump-evaluation score, the electronic-warfare context, and the
-    // vision context. `MoveAI.enrichScoreContext` attaches the tier
-    // advanced block; `scoreMove`'s three advanced terms stay inert
-    // when the tier disables `advancedSystems`. Omitted entirely for a
-    // non-advanced tier so the per-unit path is byte-identical.
 
     const selectedMove = this.moveAI.selectMove(
       nonStationaryMoves,
@@ -714,198 +645,7 @@ export class BotPlayer implements IAIPlayer {
       },
     };
   }
-
-  /**
-   * Per `add-ai-coordination-tactics` (A3a) design D2: resolve the unit's
-   * focus-fire assignment from the lance plan, returning the assigned target
-   * ONLY when the assignment can actually be honored — the tier enables
-   * coordination, an assignment exists for this unit, the assigned target is
-   * in the unit's valid-target set, and the unit has at least one weapon in
-   * arc and range of it.
-   *
-   * Returns `null` in every other case so `playAttackPhase` falls back to
-   * the unit's own threat-scored pick — the spec's "unreachable assignment
-   * falls back cleanly" contract. Consumes no `SeededRandom`: the
-   * coordinated pick is fully deterministic, and when this returns `null`
-   * the fallback `selectTarget` draws exactly as the per-unit path does.
-   */
-  // The assignment is a bias, not a mandate (design D2): honor it only
-  // when the unit can actually shoot the assigned target. `selectWeapons`
-  // applies the arc + range + minRange filters — an empty result means
-  // the target is out of arc/range, so we fall back to the self-scored
-  // pick rather than declaring an attack with no weapons.
-
-  /**
-   * Per `add-ai-objective-awareness` (A3b) design D3: resolve the objective
-   * movement fields for a unit from the lance plan's objective layer.
-   *
-   * Returns `{ objectiveRole, objectiveHex }` when the lance plan carries an
-   * objective layer that assigns this unit a `capture` or `hold` role — the
-   * fields `MoveAI.scoreMove`'s objective term consumes. Returns `{}` (no
-   * fields) when there is no objective plan (a `Destroy` scenario or a
-   * non-objective-aware tier), or when the unit is a `screen`-role unit with
-   * no objective hex — so `scoreMove`'s objective term stays inert and the
-   * unit plays pure A3a movement.
-   */
-
-  /**
-   * Per `add-ai-objective-awareness` (A3b) design D3: `true` when `unit`
-   * holds a `capture` or `hold` objective role AND is already standing on
-   * its objective hex. Such a unit must stay planted — any move forfeits the
-   * marker. `playMovementPhase` returns `null` (no movement) in that case so
-   * the unit keeps control of the objective.
-   *
-   * Returns `false` for a `screen`-role unit, a unit off its objective hex
-   * (it still needs to move toward it), a `Destroy` scenario, or a
-   * non-objective-aware tier (no `objectivePlan`) — every such unit moves
-   * exactly as the A3a bot does.
-   */
-
-  /**
-   * Per `add-ai-objective-awareness` (A3b) design D4: objective-aware target
-   * discipline. When `attacker` holds a `capture` or `hold` objective role,
-   * restrict its valid-target set to enemies it can engage from its
-   * objective hex — enemies within the unit's longest live-weapon range of
-   * the marker. The unit fires from the objective rather than pursuing an
-   * enemy off it.
-   *
-   * The discipline is a bounded bias, not a hard mandate (design D4 risk
-   * note): when NO enemy is engageable from the objective hex the full
-   * `validTargets` set is returned unchanged, so the unit still fires its
-   * best available shot rather than going silent. A `screen`-role unit, a
-   * `Destroy` scenario, or a non-objective-aware tier (no `objectivePlan`)
-   * also returns `validTargets` unchanged — target selection is identical to
-   * the A3a coordinated-combat behavior.
-   *
-   * Pure with respect to RNG — consumes no `SeededRandom`.
-   */
-  // Longest live-weapon range — the reach the unit has standing on the
-  // objective hex. A unit with no live weapons cannot discipline-filter.
-  // Bounded bias: only narrow when at least one enemy is engageable from
-  // the objective; otherwise keep the full set so the unit still fires.
-
-  /**
-   * Per `wire-bot-ai-helpers-and-capstone`: when the unit is retreating
-   * we override the random walk/run/jump pick to call
-   * `retreatMovementType`, which prefers Run, falls back to Walk, and
-   * NEVER selects Jump. Otherwise the legacy behavior is preserved
-   * (20% jump when available, then 60/40 run/walk).
-   *
-   * Per `add-ai-advanced-systems` (A4) design D1 / D6: when the bot's tier
-   * enables advanced systems, the flat 20% jump roll is replaced by a
-   * deterministic jump-tactics gate — `AIJumpTactics.evaluateJump` scores
-   * the unit's best jump destination, and Jump is chosen only when that
-   * score clears `JUMP_TACTICS_THRESHOLD`. This is a *deterministic*
-   * decision: it consumes no `SeededRandom`. The legacy random roll is kept
-   * for every non-advanced tier (`Green` / `Regular` / `Veteran`), so the
-   * SimulationRunner golden traces — pinned to those tiers — see byte-
-   * identical RNG consumption (design D6).
-   *
-   * `grid` and `enemies` are consulted only on the advanced-tier jump-gate
-   * path; the non-advanced path ignores them entirely.
-   */
-  // Per A4 design D1: advanced-tier jump-tactics gate. Deterministic — no
-  // `SeededRandom` draw. Jump is chosen only when a jump destination's
-  // tactical score (terrain-clearing / elevation / charge-escape, net of
-  // heat safety) clears the threshold. A heat-unsafe jump drives the score
-  // deep negative, so it never clears the gate on heat grounds alone
-  // (spec scenario "Heat-unsafe jump is rejected").
-  // The jump did not clear the gate — fall through to the walk/run pick.
-  // The advanced tier still draws ONE `next()` for the run/walk split so
-  // the 60/40 instinct is preserved; only the jump *decision* is
-  // deterministic, not the run-vs-walk one.
-
-  /**
-   * Per `add-ai-advanced-systems` (A4) design D1–D4: assemble the advanced
-   * move-scoring fields for a unit — the jump-evaluation score, the
-   * electronic-warfare context, and the vision context.
-   *
-   * Returns `{}` (no fields) when the bot's tier disables advanced systems,
-   * so `scoreMove`'s three advanced terms stay inert and the unit plays pure
-   * A1/A2/A3a/A3b movement — byte-identical to the pre-A4 bot.
-   *
-   * When advanced systems are enabled:
-   *   - `jumpEvaluationScore` is computed once via `AIJumpTactics.evaluateJump`
-   *     and applied (in `scoreMove`) to jump moves only.
-   *   - `electronicWarfare` is threaded only when the caller supplied an
-   *     `advancedContext` carrying the live EW snapshot — the advisor reads
-   *     it, never writes it.
-   *   - `vision` is derived from the grid and the enemy set — the advisor
-   *     models spotting with the same LOS + sensor-range primitives the
-   *     fog-of-war module uses.
-   *
-   * Pure with respect to RNG — consumes no `SeededRandom`.
-   */
-  // Jump-tactics score — the net tactical value of the unit's best jump
-  // destination, precomputed once. `scoreMove` weights it on jump moves.
-  // Vision context — derived from the grid and the enemy set. The advisor
-  // values scouting unspotted enemies and breaking enemy spotting lines.
-  // Electronic-warfare context — threaded only when the caller supplied a
-  // live EW snapshot. Without it the ECM term has no state to read and is
-  // simply omitted (it stays inert).
 }
 
-/**
- * Per `add-ai-advanced-systems` (A4) design D2: the advanced-systems context
- * a caller threads into `playMovementPhase` so the ECM advisor has live
- * electronic-warfare state to read.
- *
- * The vision advisor needs no extra context — it is derived from the grid
- * and enemy set already passed to `playMovementPhase`. The EW advisor, by
- * contrast, needs the live `IElectronicWarfareState` snapshot and the moving
- * unit's team id, neither of which is on `IAIUnitState` — hence this carrier.
- *
- * Omitting `advancedContext` (or running a non-advanced tier) leaves the ECM
- * term inert; the bot plays pure A1/A2/A3a/A3b movement.
- */
-/** The team id of the moving unit — keys friendly vs. hostile EW sources. */
-/** The live electronic-warfare snapshot. Read-only — never mutated. */
-
-/**
- * Per `add-ai-advanced-systems` (A4) design D1 / open question: the jump-
- * tactics threshold. On an advanced tier the bot chooses Jump only when its
- * best jump destination's net tactical score clears this value. Sized at
- * elevation-gain scale (`ELEVATION_GAIN_PER_LEVEL = 150`) so a single level
- * of elevation gain, a charge escape, or ~2 MP of skipped terrain is enough
- * to commit to a jump — but an aimless jump over open ground (score `0`)
- * never clears it. Revisit after swarm-harness tuning.
- */
-
-/**
- * Per `add-bot-retreat-behavior` § 2 (Trigger A) + `wire-bot-ai-helpers-and-capstone`:
- * structural-loss + vital-crit signals derived from session state.
- *
- * Structural ratio is the SPEC-MANDATED points-of-internal-structure ratio
- * `sum(starting - current) / sum(starting)` — NOT the legacy
- * count-of-destroyed-locations ratio. The previous implementation used
- * the location-count flavor, which fired only after entire locations
- * were torn off (much later than the spec intended). This implementation
- * matches MegaMek's `Mek.isCrippled` semantics: once accumulated
- * internal-structure damage crosses the threshold, the unit retreats.
- *
- * When `startingStructure` is empty (legacy callers / pre-bootstrap
- * units), ratio falls back to 0 — only the crit trigger can fire.
- *
- * Exported (file-scope helper) so unit tests can pin the math without
- * standing up a full BotPlayer instance.
- */
-// Sum starting + current internal structure points across all known
-// starting-structure locations. Locations missing from startingStructure
-// are skipped (they were never seeded — pre-damage units in non-CompendiumAdapter
-// wiring paths). Locations present in startingStructure but missing
-// from currentStructure default to 0 (location obliterated).
-
-/**
- * Per `add-ai-objective-awareness` (A3b): cube-coordinate hex distance
- * between two axial coordinates. Mirrors the inline distance math in
- * `playPhysicalAttackPhase` — kept local so `BotPlayer` stays free of a
- * `hexMath` import dependency. Pure function.
- */
-
-/**
- * Per `wire-bot-ai-helpers-and-capstone`: heat budget projection needs
- * the movement heat the unit has already committed to this turn. We
- * mirror `calculateMovementHeat` from `utils/gameplay/movement` rather
- * than importing it to keep the BotPlayer module free of grid /
- * hex utility deps. Behavior must stay in sync with that helper.
- */
+// JUMP_TACTICS_THRESHOLD (BotPlayerMovementDecision.ts) is one level of
+// elevation gain, so a jump over open ground that scores 0 is never chosen.

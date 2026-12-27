@@ -401,7 +401,6 @@ describe('combat journal-authority path', () => {
       control,
     );
     const receipt = await store.getCommandReceipt!(host.matchId, 'lock-1');
-    expect(receipt?.expectedPostStateDigest).toEqual(expect.any(String));
     expect(receipt?.expectedPostStateDigest).toMatch(/^[0-9a-f]{64}$/);
     expect(await store.getCommandReceipt!(host.matchId, 'lock-3')).toEqual(
       expect.objectContaining({

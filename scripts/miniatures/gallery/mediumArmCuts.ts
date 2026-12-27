@@ -1,7 +1,6 @@
 /**
  * Keep the Whitworth's inboard elbow with the arm and the Assassin's fins
  * with the back when the firing arm is lost.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

@@ -69,8 +69,7 @@ function corruptPersistedAuthority(corruption: Corruption): void {
      VALUES (?, ?, 'candidate-1', 'root', 1, 1, 'event-1', ?, 'building',
              'host-player', 'legacy fixture', '2026-09-13T00:00:00.000Z')`,
   ).run(stream.streamType, stream.streamId, CANDIDATE_DIGEST);
-  // A pre-integrity database has no such guard; dropping it is harmless when
-  // this test runs against that historical schema.
+  // Dropping the current guard lets the corrupt head be planted.
   db.exec(
     'DROP TRIGGER IF EXISTS event_history_effective_heads_branch_must_be_effective_on_update',
   );
@@ -96,7 +95,7 @@ async function fullyAcknowledgedSession(): Promise<{
   await session.open();
   const one = await session.joinMember(() => {}, 'player-one');
   const two = await session.joinMember(() => {}, 'player-two');
-  await host.handleIntent({
+  await host.applyHostIntent({
     kind: 'AdvanceDay',
     campaignId: CAMPAIGN_ID,
     intentId: 'advance-1',

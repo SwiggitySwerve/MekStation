@@ -31,10 +31,7 @@ const duel: readonly IGameUnit[] = [playerUnit, opponentUnit];
 
 /** Build the catalog design that fights under a demo unit's id. */
 async function loadDuelUnit(unit: IGameUnit) {
-  const design = await adaptUnit(unit.unitRef, {
-    ...PILOT,
-    side: unit.side,
-  });
+  const design = await adaptUnit(unit.unitRef, { side: unit.side });
   if (!design) throw new Error(`Cannot load the demo unit ${unit.name}.`);
   return { ...design, id: unit.id };
 }

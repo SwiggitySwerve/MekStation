@@ -45,9 +45,13 @@ export const ALLY = 'pid_ally';
 const MATCH = 'mp-hosted-battle';
 
 /** Keeps what the server sends one player, and passes on what they send. */
-class WireSocket extends EventEmitter implements IMatchSocket {
+export class WireSocket extends EventEmitter implements IMatchSocket {
   readonly sent: IServerMessage[] = [];
   readyState = 1;
+
+  constructor(private readonly matchId: string) {
+    super();
+  }
 
   send(data: string): void {
     this.sent.push(JSON.parse(data) as IServerMessage);
@@ -70,7 +74,7 @@ class WireSocket extends EventEmitter implements IMatchSocket {
       'message',
       JSON.stringify({
         kind: 'DeliveryAck',
-        matchId: MATCH,
+        matchId: this.matchId,
         ts: new Date().toISOString(),
         streamGeneration: headOf(this.sent).streamGeneration,
         deliverySequence: Math.max(0, ...read),
@@ -166,7 +170,7 @@ export async function openHostedBattle({
   await flush();
   const sockets = new Map<string, WireSocket>();
   for (const playerId of players) {
-    const socket = new WireSocket();
+    const socket = new WireSocket(MATCH);
     sockets.set(playerId, socket);
     await bindMultiplayerSocketConnection({
       socket,

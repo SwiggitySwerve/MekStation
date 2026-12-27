@@ -10,7 +10,6 @@ import type {
 } from '@/types/quickgame';
 
 import { getModifierConditions } from '@/constants/scenario/modifiers';
-/** Light, weather, wind and gravity chosen before a battle. */
 import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { quickGameScenarioRequest } from '@/lib/quick-game/quickGameOpponent';

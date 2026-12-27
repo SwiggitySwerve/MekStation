@@ -1,29 +1,15 @@
-import { act, renderHook } from '@testing-library/react';
-import React from 'react';
+import { act } from '@testing-library/react';
 
-import { useCriticalSlotsTabLogic } from '@/components/customizer/tabs/CriticalSlotsTab.logic';
+import { smallLaser as laser } from '@/components/customizer/__tests__/smallLaser.test-fixture';
 import { useCustomizerStore } from '@/stores/useCustomizerStore';
-import { createNewUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
+import { createNewUnitStore } from '@/stores/useUnitStore';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
-import { RulesLevel, TechBase } from '@/types/enums';
-import { EquipmentCategory } from '@/types/equipment';
+import { TechBase } from '@/types/enums';
 import { getAvailableSlotIndices } from '@/utils/construction/slotOperations';
-import { singleLocationOptions } from '@/utils/construction/slotOperations/placementOptions';
 
-const laser = {
-  id: 'small-laser',
-  name: 'Small Laser',
-  category: EquipmentCategory.ENERGY_WEAPON,
-  techBase: TechBase.INNER_SPHERE,
-  rulesLevel: RulesLevel.STANDARD,
-  weight: 0.5,
-  criticalSlots: 1,
-  costCBills: 11250,
-  battleValue: 9,
-  introductionYear: 2300,
-};
+import { moveOptions, openGrid } from './criticalSlots.test-helpers';
 
 const createStore = () =>
   createNewUnitStore({
@@ -31,17 +17,6 @@ const createStore = () =>
     tonnage: 50,
     techBase: TechBase.INNER_SPHERE,
   });
-function openGrid(
-  store: ReturnType<typeof createStore>,
-  selectedEquipmentId?: string,
-) {
-  const wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(UnitStoreContext.Provider, { value: store }, children);
-  return renderHook(
-    () => useCriticalSlotsTabLogic({ readOnly: false, selectedEquipmentId }),
-    { wrapper },
-  );
-}
 
 beforeEach(() => useCustomizerStore.getState().resetSettings());
 afterEach(() => {
@@ -60,18 +35,8 @@ it('updates grid, placement offers and warnings when the cockpit changes', () =>
     store.getState().equipment.find(({ instanceId }) => instanceId === item)
       ?.location;
   // The Loadout's offer to put the console-sensitive item back in the head.
-  const headCanTakeItem = () => {
-    const state = store.getState();
-    return singleLocationOptions(
-      state.equipment.find(({ instanceId }) => instanceId === id)!,
-      {
-        ...state,
-        equipment: state.equipment.filter(
-          ({ instanceId }) => instanceId !== id,
-        ),
-      },
-    ).find((option) => option.location === L.HEAD)?.canFit;
-  };
+  const headCanTakeItem = () =>
+    moveOptions(store, id).find((option) => option.location === L.HEAD)?.canFit;
   const { result } = openGrid(store, id);
   expect(result.current.getLocationData(L.HEAD).slots[3]).toMatchObject({
     type: 'system',

@@ -19,14 +19,6 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-/**
- * Read-only semantic reconciliation of prepared file copies: replay logs
- * and simulation snapshots through the replay admission and opening owners,
- * vault exports through the bundle owner, over synthetic trees in a fresh
- * temp directory.
- *
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import { hashState } from '@/utils/events/hashUtils';
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import {
@@ -149,10 +141,6 @@ const EMPTY_PATH = `${SR}/swarm/empty.jsonl`;
 const SNAPSHOT_PATH = 'snapshots/55_2026-12-14T00-00-00-000Z.json';
 const BUNDLE_PATH = 'exports/lance.mekbundle';
 
-function index(entries: readonly Record<string, unknown>[]) {
-  return JSON.stringify(entries);
-}
-
 const INDEX_ENTRIES = [
   { id: 'sim-1', replaySource: 'swarm', path: 'swarm/sim-1.jsonl', seed: 55 },
   { id: 'quick-9', replaySource: 'quick', path: 'quick/quick-9.jsonl' },
@@ -160,7 +148,7 @@ const INDEX_ENTRIES = [
 
 function baseTree(): Record<string, string> {
   return {
-    [INDEX_PATH]: index(INDEX_ENTRIES),
+    [INDEX_PATH]: JSON.stringify(INDEX_ENTRIES),
     [SIM_PATH]: ndjson(recordedLog('sim-1', 55)),
     [QUICK_PATH]: `${ndjson(legacyLog('quick-9', true))}\n`,
     [LEGACY_PATH]: ndjson(legacyLog('sim-77', false)),
@@ -356,7 +344,7 @@ describe('analyzeFileHistory', () => {
 
   it('rejects index cross links: wrong partition and seed', async () => {
     const tree = baseTree();
-    tree[INDEX_PATH] = index([
+    tree[INDEX_PATH] = JSON.stringify([
       { ...INDEX_ENTRIES[0], seed: 99 },
       { id: 'quick-9', replaySource: 'swarm', path: 'quick/quick-9.jsonl' },
     ]);

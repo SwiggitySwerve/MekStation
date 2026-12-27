@@ -10,10 +10,6 @@ import { useEffect, useId, useState } from 'react';
 import { Button, Dialog, Input } from '@/components/ui';
 import { IPilot } from '@/types/pilot';
 
-// =============================================================================
-// EditIdentityModal
-// =============================================================================
-
 export interface EditIdentityModalProps {
   pilot: IPilot;
   isOpen: boolean;

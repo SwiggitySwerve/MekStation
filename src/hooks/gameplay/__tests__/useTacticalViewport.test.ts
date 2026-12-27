@@ -37,46 +37,33 @@ function setViewport(width: number, height: number): void {
 // =============================================================================
 
 describe('useTacticalViewport — breakpoint resolution', () => {
-  it('returns phone breakpoint for width < 768 px', () => {
-    setViewport(375, 812);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.breakpoint).toBe('phone');
-  });
-
-  it('returns tablet breakpoint for width 768–1023 px', () => {
-    setViewport(768, 1024);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.breakpoint).toBe('tablet');
-  });
-
-  it('returns laptop breakpoint for width 1024–1279 px', () => {
-    setViewport(1024, 768);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.breakpoint).toBe('laptop');
-  });
-
-  it('returns desktop breakpoint for width 1280–1535 px', () => {
-    setViewport(1280, 900);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.breakpoint).toBe('desktop');
-  });
-
-  it('returns ultrawide breakpoint for width >= 1536 px', () => {
-    setViewport(1536, 900);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.breakpoint).toBe('ultrawide');
-  });
-
-  it('constrained-height overrides width breakpoint when height < 600 px', () => {
+  it.each([
+    ['returns phone breakpoint for width < 768 px', 375, 812, 'phone'],
+    ['returns tablet breakpoint for width 768–1023 px', 768, 1024, 'tablet'],
+    ['returns laptop breakpoint for width 1024–1279 px', 1024, 768, 'laptop'],
+    ['returns desktop breakpoint for width 1280–1535 px', 1280, 900, 'desktop'],
+    [
+      'returns ultrawide breakpoint for width >= 1536 px',
+      1536,
+      900,
+      'ultrawide',
+    ],
     // Width would be desktop (1280 px) but height is below threshold.
-    setViewport(1280, 599);
+    [
+      'constrained-height overrides width breakpoint when height < 600 px',
+      1280,
+      599,
+      'constrained-height',
+    ],
+    [
+      'does NOT trigger constrained-height at exactly 600 px height',
+      1280,
+      600,
+      'desktop',
+    ],
+  ])('%s', (_case, width, height, breakpoint) => {
+    setViewport(width, height);
     const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.breakpoint).toBe('constrained-height');
-  });
-
-  it('does NOT trigger constrained-height at exactly 600 px height', () => {
-    setViewport(1280, 600);
-    const { result } = renderHook(() => useTacticalViewport());
-    expect(result.current.breakpoint).toBe('desktop');
+    expect(result.current.breakpoint).toBe(breakpoint);
   });
 });

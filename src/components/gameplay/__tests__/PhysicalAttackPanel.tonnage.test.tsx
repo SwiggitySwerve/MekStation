@@ -14,21 +14,15 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
-import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 import type {
   IPhysicalAttackInput,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
-import {
-  Facing,
-  GamePhase,
-  GameSide,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
+import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 import {
   calculateChargeDamageToAttacker,
@@ -39,6 +33,7 @@ import {
 
 import { PhysicalAttackPanel } from '../PhysicalAttackPanel';
 import { EMPTY_DAMAGE } from '../PhysicalAttackPanel.helpers';
+import { unitState } from './PhysicalAttackPanel.test-helpers';
 
 const ATTACKER = 'light-attacker';
 const TARGET = 'assault-target';
@@ -94,33 +89,6 @@ const CASES = [
   { attackType: 'charge' as const, movement: MovementType.Run },
   { attackType: 'dfa' as const, movement: MovementType.Jump },
 ];
-
-function unitState(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-  extra: Partial<IUnitGameState> = {},
-): IUnitGameState {
-  return {
-    id,
-    side,
-    position,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    ...extra,
-  } as IUnitGameState;
-}
 
 function rosterUnit(id: string, name: string, side: GameSide) {
   return {
@@ -190,7 +158,7 @@ function interactiveSessionFor(session: IGameSession): InteractiveSession {
 function seed(
   movement: MovementType,
   attackType: PhysicalAttackType | null = null,
-): IGameSession {
+): void {
   const session = buildSession(movement);
   useGameplayStore.setState({
     session,
@@ -205,7 +173,6 @@ function seed(
       limb: null,
     },
   });
-  return session;
 }
 
 describe('PhysicalAttackPanel weights from the engine tonnage source', () => {

@@ -3,7 +3,6 @@
  * is rolled once at the end of the running phase, one already rolled is not
  * rolled again.
  */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { IPSRResolvedPayload } from '@/types/gameplay';
 
 import { GameEventType, GamePhase, PSRTrigger } from '@/types/gameplay';

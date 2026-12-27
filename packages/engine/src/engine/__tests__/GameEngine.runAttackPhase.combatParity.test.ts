@@ -42,8 +42,6 @@ import type {
   IAttackResolvedPayload,
   IGameSession,
   IGameUnit,
-  IHex,
-  IHexCoordinate,
   IHexGrid,
 } from '@/types/gameplay';
 
@@ -58,8 +56,8 @@ import { toAIUnitState as toRunnerAIUnitState } from '@/simulation/runner/Simula
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   Facing,
-  FiringArc,
   GameEventType,
+  GamePhase,
   GameSide,
   MovementType,
   RangeBracket,
@@ -73,19 +71,7 @@ import {
   createC3Unit,
   createEmptyC3State,
 } from '@/utils/gameplay/c3Network';
-import { createPilotHitEvent } from '@/utils/gameplay/gameEvents';
-import {
-  advancePhase,
-  appendEvent,
-  createGameSession,
-  declareMovement,
-  lockMovement,
-  resolveAllAttacks,
-  rollInitiative,
-  startGame,
-} from '@/utils/gameplay/gameSession';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { appendEvent, resolveAllAttacks } from '@/utils/gameplay/gameSession';
 
 import { runAttackPhase } from '../GameEngine.phases';
 import {
@@ -96,31 +82,20 @@ import {
   runInteractiveSessionAITurn,
   type IInteractiveSessionAIContext,
 } from '../InteractiveSession.ai';
+import { makeGrid } from './attackSessionFixtures';
+import {
+  buildPositionedSession,
+  type IUnitPlacement,
+  makeAmsWeapon,
+  makeLrm15,
+  makeMediumLaser,
+} from './combatParityFixtures.test-helpers';
 
 type EnrichedWeaponAttack = NonNullable<
   IAttackDeclaredPayload['weaponAttacks']
 >[number] & {
   readonly rangeBracket?: RangeBracket;
 };
-
-function makeMediumLaser(
-  id: string,
-  overrides: Partial<IWeapon> = {},
-): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-    ...overrides,
-  };
-}
 
 function makeLargeLaser(id: string): IWeapon {
   return {
@@ -152,135 +127,13 @@ function makePpc(id: string): IWeapon {
   };
 }
 
-function makeLrm15(id: string): IWeapon {
-  return {
-    id,
-    name: 'LRM-15',
-    shortRange: 7,
-    mediumRange: 14,
-    longRange: 21,
-    damage: 9,
-    heat: 5,
-    minRange: 6,
-    ammoPerTon: 8,
-    destroyed: false,
-  };
-}
-
-function makeAmsWeapon(id: string): IWeapon {
-  return {
-    id,
-    name: 'Anti-Missile System',
-    shortRange: 1,
-    mediumRange: 1,
-    longRange: 1,
-    damage: 0,
-    heat: 1,
-    minRange: 0,
-    ammoPerTon: 12,
-    destroyed: false,
-    location: 'center_torso',
-    mountingArc: FiringArc.Front,
-  };
-}
-
-function makeGrid(
-  radius: number,
-  edits: ReadonlyArray<{
-    readonly coord: IHexCoordinate;
-    readonly terrain?: string;
-    readonly elevation?: number;
-  }> = [],
-): IHexGrid {
-  const base = createHexGrid({ radius });
-  const hexes = new Map<string, IHex>(base.hexes);
-  for (const edit of edits) {
-    const key = coordToKey(edit.coord);
-    const existing = hexes.get(key);
-    if (!existing) throw new Error(`Missing hex ${key}`);
-    hexes.set(key, {
-      ...existing,
-      ...(edit.terrain !== undefined ? { terrain: edit.terrain } : {}),
-      ...(edit.elevation !== undefined ? { elevation: edit.elevation } : {}),
-    });
-  }
-  return { config: base.config, hexes };
-}
-
-interface IUnitPlacement {
-  readonly id: string;
-  readonly position: IHexCoordinate;
-  readonly facing?: Facing;
-  readonly hullDown?: boolean;
-  readonly pilotWounds?: number;
-}
-
-function buildWeaponAttackSession(options: {
-  readonly units: readonly IGameUnit[];
-  readonly placements: readonly IUnitPlacement[];
-  readonly mapRadius?: number;
-  readonly c3Network?: ReturnType<typeof addC3Network>;
-}): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: options.mapRadius ?? 10,
-      turnLimit: 30,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    },
-    options.units,
-    options.c3Network ? { c3Network: options.c3Network } : undefined,
-  );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session, GameSide.Player, () => 6);
-  session = advancePhase(session); // T1 Movement
-
-  for (const placement of options.placements) {
-    const current = session.currentState.units[placement.id];
-    const facing = placement.facing ?? Facing.North;
-    session = declareMovement(
-      session,
-      placement.id,
-      current.position,
-      placement.position,
-      facing,
-      MovementType.Stationary,
-      0,
-      0,
-      [placement.position],
-      {
-        hexesMoved: 0,
-        ...(placement.hullDown ? { hullDownEntryAttempt: true } : {}),
-      },
-    );
-    session = lockMovement(session, placement.id);
-    if (placement.pilotWounds && placement.pilotWounds > 0) {
-      session = appendEvent(
-        session,
-        createPilotHitEvent({
-          gameId: session.id,
-          sequence: session.events.length,
-          turn: session.currentState.turn,
-          phase: session.currentState.phase,
-          unitId: placement.id,
-          wounds: placement.pilotWounds,
-          totalWounds: placement.pilotWounds,
-          source: 'head_hit',
-          consciousnessCheckRequired: false,
-        }),
-      );
-    }
-  }
-
-  session = advancePhase(session); // T1 WeaponAttack
-  session = advancePhase(session); // T1 PhysicalAttack
-  session = advancePhase(session); // T1 Heat
-  session = advancePhase(session); // T1 End
-  session = advancePhase(session); // T2 Initiative
-  session = rollInitiative(session, GameSide.Player, () => 6);
-  session = advancePhase(session); // T2 Movement
-  session = advancePhase(session); // T2 WeaponAttack
-  return session;
+function buildWeaponAttackSession(
+  options: Omit<Parameters<typeof buildPositionedSession>[0], 'targetPhase'>,
+): IGameSession {
+  return buildPositionedSession({
+    ...options,
+    targetPhase: GamePhase.WeaponAttack,
+  });
 }
 
 class ScriptedAttackBot extends BotPlayer {

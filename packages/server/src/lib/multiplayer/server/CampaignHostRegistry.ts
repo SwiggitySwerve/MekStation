@@ -28,10 +28,7 @@ function sqliteReady(): boolean {
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
-import {
-  CampaignGmArbiter,
-  PRODUCTION_PROPOSAL_TIMEOUT_MS,
-} from '@/lib/multiplayer/server/CampaignGmArbiter';
+import { CampaignGmArbiter } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import {
   participationIsFresh,
@@ -242,7 +239,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.reconciledBattleIds.has(matchId);
 
   recordReconciledBattle = (matchId: string): void => {
-    if (this.reconciledBattleIds.has(matchId)) return;
     this.reconciledBattleIds.add(matchId);
     while (this.reconciledBattleIds.size > MAX_RECONCILED_BATTLE_IDS) {
       const oldest = this.reconciledBattleIds.values().next().value;
@@ -390,7 +386,6 @@ export class CampaignHostRegistry {
     const arbiter = new CampaignGmArbiter(
       host,
       snapshot.arbitrationMode ?? 'host-review',
-      { proposalTimeoutMs: PRODUCTION_PROPOSAL_TIMEOUT_MS },
     );
     const entry: CampaignHostRegistryEntry = new CampaignHostRegistryEntry({
       matchId,
@@ -472,7 +467,7 @@ export class CampaignHostRegistry {
     }
 
     // A MISSING room code is not a missing campaign. Launching the
-    // match clears the code from the store (`clearRoomCode`), so
+    // match clears the code from the store, so
     // refusing to rehydrate without one meant an active campaign became
     // unreachable the moment its invite expired - the members inside it
     // could not cold-recover after a restart. `null` rehydrates with

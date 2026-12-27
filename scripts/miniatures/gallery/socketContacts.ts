@@ -1,6 +1,5 @@
 /**
  * Recover corroborated gun envelopes obscured by neighboring armor plugs.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {

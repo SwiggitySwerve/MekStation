@@ -1,12 +1,8 @@
 /**
- * A replayed intent never runs twice, also across a restart (umbrella task
- * 1.3 `Stable Intent Identity Survives Retries`; harden-multiplayer-transport
- * design D7). A journaled host acknowledges an exact resend; the older host,
- * without a journal, refuses it as a duplicate.
- *
- * `ServerMatchHost.recover` must rebuild the replay window from the durable
- * log, or it reopens on every restart while the window's own unit tests keep
- * passing.
+ * A replayed intent never runs twice, also across a restart, so
+ * `ServerMatchHost.recover` must rebuild the replay window from the stored
+ * log. A journaled host acknowledges an exact resend; the older host, without
+ * a journal, refuses it as a duplicate.
  */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
@@ -19,7 +15,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
@@ -27,6 +22,7 @@ import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { rebuildSessionFromEvents } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { digestLockRoster } from './commandDigestLock.test-helpers';
 import { quotingHead } from './viewerHead.test-helpers';
 
 const MATCH_ID = 'match-intent-replay';
@@ -50,46 +46,19 @@ async function makeStore(journaled: boolean): Promise<IMatchStore> {
   return store;
 }
 
-/**
- * A unit on each side, so the match stays ACTIVE across the sequence.
- *
- * With an empty roster the engine ends the game on the first advance,
- * and every later command is now refused as `match-already-completed` -
- * which would make the restart control below assert nothing.
- */
-function twoSidedRoster(): IGameUnit[] {
-  return [
-    {
-      id: 'replay-player',
-      name: 'replay-player',
-      side: GameSide.Player,
-      unitRef: 'replay-player',
-      pilotRef: 'replay-player-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'replay-opponent',
-      name: 'replay-opponent',
-      side: GameSide.Opponent,
-      unitRef: 'replay-opponent',
-      pilotRef: 'replay-opponent-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ] as IGameUnit[];
-}
-
-function makeHost(store: IMatchStore): ServerMatchHost {
-  return ServerMatchHost.create(MATCH_ID, store, {
+async function makeHost(store: IMatchStore): Promise<ServerMatchHost> {
+  const host = ServerMatchHost.create(MATCH_ID, store, {
     mapRadius: 4,
     turnLimit: 5,
     random: new SeededRandom(42),
     grid: createMinimalGrid(4),
     playerUnits: [],
     opponentUnits: [],
-    gameUnits: twoSidedRoster(),
+    // A unit on each side: with none the first advance ends the game.
+    gameUnits: digestLockRoster(),
   });
+  await host.whenOpeningSaved();
+  return host;
 }
 
 function intent(intentId: string): IIntent {
@@ -181,9 +150,7 @@ describe.each([
 
   it('refuses a replayed intent id and appends no event', async () => {
     const store = await makeStore(journaled);
-    const host = makeHost(store);
-    await Promise.resolve();
-    await Promise.resolve();
+    const host = await makeHost(store);
 
     await host.handleIntent(intent('intent-1'));
     const afterFirst = (await store.getEvents(MATCH_ID, 0)).length;
@@ -195,13 +162,8 @@ describe.each([
   });
 
   it('keeps refusing it after a restart', async () => {
-    // The property D7 actually needs. A window that lives only in
-    // memory reopens every time the process does, and an attacker who
-    // can wait out a restart is not meaningfully blocked at all.
     const store = await makeStore(journaled);
-    const first = makeHost(store);
-    await Promise.resolve();
-    await Promise.resolve();
+    const first = await makeHost(store);
     await first.handleIntent(intent('intent-1'));
     const beforeRestart = (await store.getEvents(MATCH_ID, 0)).length;
 
@@ -213,13 +175,9 @@ describe.each([
   });
 
   it('still accepts a fresh intent id after a restart', async () => {
-    // The control. Without it the row above would pass equally against
-    // a recovered host that had stopped accepting anything — which is
-    // a different bug wearing the same green tick.
+    // The control for the case above.
     const store = await makeStore(journaled);
-    const first = makeHost(store);
-    await Promise.resolve();
-    await Promise.resolve();
+    const first = await makeHost(store);
     await first.handleIntent(intent('intent-1'));
     const beforeRestart = (await store.getEvents(MATCH_ID, 0)).length;
 

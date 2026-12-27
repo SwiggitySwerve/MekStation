@@ -8,8 +8,7 @@ import { buildMovementPlanningHookFixture } from '../useGameMovementPlanning.tes
 
 function setup(phase: GamePhase = GamePhase.Movement) {
   const fixture = buildMovementPlanningHookFixture({
-    jumpMP: 0,
-    capability: { walkMP: 1, runMP: 2 },
+    capability: { walkMP: 1, runMP: 2, jumpMP: 0 },
   });
   const legacy = jest.fn();
   const { result } = renderHook(() =>

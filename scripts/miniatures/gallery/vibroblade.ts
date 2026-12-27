@@ -1,7 +1,6 @@
 /**
  * A Rokurokubi RK-4X holds a short powered blade across its chest. Only
  * the four fittings and the blade travel to the RK-4T's paired right fist.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

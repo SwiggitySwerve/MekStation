@@ -151,9 +151,7 @@ export function applyFacingChanged(
     ...(payload.frontTurretFacing !== undefined
       ? { frontTurretOffset: (payload.frontTurretFacing - facing + 6) % 6 }
       : {}),
-    ...(payload.torsoTwist !== undefined
-      ? { torsoTwist: payload.torsoTwist }
-      : { torsoTwist: undefined }),
+    torsoTwist: payload.torsoTwist,
   };
 
   return {

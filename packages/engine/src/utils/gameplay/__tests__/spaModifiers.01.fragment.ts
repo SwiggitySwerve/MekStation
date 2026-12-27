@@ -16,106 +16,97 @@ import {
 
 describe('spaModifiers', () => {
   describe('Weapon Specialist', () => {
-    it('returns -2 when firing designated weapon type', () => {
-      const result = calculateWeaponSpecialistModifier(
+    it.each<[string, string[], string | undefined, object | null]>([
+      [
+        'returns -2 when firing designated weapon type',
         ['weapon-specialist'],
         'Medium Laser',
-        'Medium Laser',
-      );
-      expect(result).not.toBeNull();
-      expect(result!.value).toBe(-2);
-      expect(result!.source).toBe('spa');
-    });
-
-    it('returns null for non-designated weapon type', () => {
-      const result = calculateWeaponSpecialistModifier(
+        { value: -2, source: 'spa' },
+      ],
+      [
+        'returns null for non-designated weapon type',
         ['weapon-specialist'],
         'AC/10',
-        'Medium Laser',
-      );
-      expect(result).toBeNull();
-    });
-
-    it('returns null when pilot lacks the ability', () => {
-      const result = calculateWeaponSpecialistModifier(
+        null,
+      ],
+      [
+        'returns null when pilot lacks the ability',
         ['sniper'],
         'Medium Laser',
-        'Medium Laser',
-      );
-      expect(result).toBeNull();
-    });
-
-    it('matches weapon types case-insensitively', () => {
-      const result = calculateWeaponSpecialistModifier(
+        null,
+      ],
+      [
+        'matches weapon types case-insensitively',
         ['weapon-specialist'],
         'medium laser',
-        'Medium Laser',
-      );
-      expect(result).not.toBeNull();
-      expect(result!.value).toBe(-2);
-    });
-
-    it('returns null when weapon type is missing', () => {
-      const result = calculateWeaponSpecialistModifier(
+        { value: -2 },
+      ],
+      [
+        'returns null when weapon type is missing',
         ['weapon-specialist'],
         undefined,
+        null,
+      ],
+    ])('%s', (_label, abilities, weapon, expected) => {
+      const result = calculateWeaponSpecialistModifier(
+        abilities,
+        weapon,
         'Medium Laser',
       );
-      expect(result).toBeNull();
+      if (expected === null) expect(result).toBeNull();
+      else expect(result).toMatchObject(expected);
     });
   });
 
   describe('Gunnery Specialist', () => {
-    it('returns -1 for designated weapon category', () => {
-      const result = calculateGunnerySpecialistModifier(
+    it.each<[string, string[], 'energy' | 'ballistic', object | null]>([
+      [
+        'returns -1 for designated weapon category',
         ['gunnery-specialist'],
         'energy',
-        'energy',
-      );
-      expect(result).not.toBeNull();
-      expect(result!.value).toBe(-1);
-    });
-
-    it('returns +1 for non-designated weapon category', () => {
-      const result = calculateGunnerySpecialistModifier(
+        { value: -1 },
+      ],
+      [
+        'returns +1 for non-designated weapon category',
         ['gunnery-specialist'],
         'ballistic',
+        { value: 1 },
+      ],
+      ['returns null without the ability', [], 'energy', null],
+    ])('%s', (_label, abilities, category, expected) => {
+      const result = calculateGunnerySpecialistModifier(
+        abilities,
+        category,
         'energy',
       );
-      expect(result).not.toBeNull();
-      expect(result!.value).toBe(1);
-    });
-
-    it('returns null without the ability', () => {
-      const result = calculateGunnerySpecialistModifier([], 'energy', 'energy');
-      expect(result).toBeNull();
+      if (expected === null) expect(result).toBeNull();
+      else expect(result).toMatchObject(expected);
     });
   });
 
   describe('Blood Stalker', () => {
-    it('returns -1 against designated target', () => {
-      const result = calculateBloodStalkerModifier(
+    it.each<[string, string[], string, object | null]>([
+      [
+        'returns -1 against designated target',
         ['blood-stalker'],
         'target-1',
-        'target-1',
-      );
-      expect(result).not.toBeNull();
-      expect(result!.value).toBe(-1);
-    });
-
-    it('returns +2 against non-designated target', () => {
-      const result = calculateBloodStalkerModifier(
+        { value: -1 },
+      ],
+      [
+        'returns +2 against non-designated target',
         ['blood-stalker'],
         'target-2',
+        { value: 2 },
+      ],
+      ['returns null without the ability', [], 'target-1', null],
+    ])('%s', (_label, abilities, target, expected) => {
+      const result = calculateBloodStalkerModifier(
+        abilities,
+        target,
         'target-1',
       );
-      expect(result).not.toBeNull();
-      expect(result!.value).toBe(2);
-    });
-
-    it('returns null without the ability', () => {
-      const result = calculateBloodStalkerModifier([], 'target-1', 'target-1');
-      expect(result).toBeNull();
+      if (expected === null) expect(result).toBeNull();
+      else expect(result).toMatchObject(expected);
     });
   });
 
@@ -191,36 +182,30 @@ describe('spaModifiers', () => {
   });
 
   describe('Jumping Jack', () => {
-    it('returns -2 modifier when jumping', () => {
-      const result = calculateJumpingJackModifier(
+    it.each<[string, string[], MovementType, object | null]>([
+      [
+        'returns -2 modifier when jumping',
         ['jumping-jack'],
         MovementType.Jump,
-      );
-      expect(result).not.toBeNull();
-      expect(result!.value).toBe(-2);
-    });
-
-    it('returns null when not jumping', () => {
-      const result = calculateJumpingJackModifier(
+        { value: -2 },
+      ],
+      [
+        'returns null when not jumping',
         ['jumping-jack'],
         MovementType.Walk,
-      );
-      expect(result).toBeNull();
-    });
-
-    it('returns null without the ability', () => {
-      const result = calculateJumpingJackModifier([], MovementType.Jump);
-      expect(result).toBeNull();
-    });
-
-    it('returns -1 for Hopping Jack when jumping', () => {
-      const result = calculateJumpingJackModifier(
+        null,
+      ],
+      ['returns null without the ability', [], MovementType.Jump, null],
+      [
+        'returns -1 for Hopping Jack when jumping',
         ['hopping-jack'],
         MovementType.Jump,
-      );
-      expect(result).not.toBeNull();
-      expect(result!.name).toBe('Hopping Jack');
-      expect(result!.value).toBe(-1);
+        { name: 'Hopping Jack', value: -1 },
+      ],
+    ])('%s', (_label, abilities, movement, expected) => {
+      const result = calculateJumpingJackModifier(abilities, movement);
+      if (expected === null) expect(result).toBeNull();
+      else expect(result).toMatchObject(expected);
     });
   });
 
@@ -238,60 +223,57 @@ describe('spaModifiers', () => {
   });
 
   describe('Terrain Master defensive to-hit variants', () => {
-    it('returns +1 Forest Ranger only when the target walked in woods', () => {
-      const result = calculateTerrainMasterDefensiveToHitModifier(
-        ['terrain-master-forest-ranger'],
+    it.each<[string, string, MovementType, TerrainType, object | null]>([
+      [
+        '+1 Forest Ranger',
+        'terrain-master-forest-ranger',
         MovementType.Walk,
-        [{ type: TerrainType.LightWoods, level: 1 }],
-      );
-
-      expect(result).not.toBeNull();
-      expect(result!.name).toBe('Forest Ranger');
-      expect(result!.value).toBe(1);
-      expect(result!.source).toBe('spa');
-
-      expect(
-        calculateTerrainMasterDefensiveToHitModifier(
-          ['tm_forest_ranger'],
-          MovementType.Run,
-          [{ type: TerrainType.LightWoods, level: 1 }],
-        ),
-      ).toBeNull();
-      expect(
-        calculateTerrainMasterDefensiveToHitModifier(
-          ['tm_forest_ranger'],
-          MovementType.Walk,
-          [{ type: TerrainType.Mud, level: 1 }],
-        ),
-      ).toBeNull();
-    });
-
-    it('returns +1 Swamp Beast only when the target ran in mud or swamp', () => {
-      const result = calculateTerrainMasterDefensiveToHitModifier(
-        ['terrain-master-swamp-beast'],
+        TerrainType.LightWoods,
+        { name: 'Forest Ranger', value: 1, source: 'spa' },
+      ],
+      [
+        'no Forest Ranger after the wrong movement',
+        'tm_forest_ranger',
         MovementType.Run,
-        [{ type: TerrainType.Swamp, level: 1 }],
+        TerrainType.LightWoods,
+        null,
+      ],
+      [
+        'no Forest Ranger in the wrong terrain',
+        'tm_forest_ranger',
+        MovementType.Walk,
+        TerrainType.Mud,
+        null,
+      ],
+      [
+        '+1 Swamp Beast',
+        'terrain-master-swamp-beast',
+        MovementType.Run,
+        TerrainType.Swamp,
+        { name: 'Swamp Beast', value: 1, source: 'spa' },
+      ],
+      [
+        'no Swamp Beast after the wrong movement',
+        'tm_swamp_beast',
+        MovementType.Walk,
+        TerrainType.Swamp,
+        null,
+      ],
+      [
+        'no Swamp Beast in the wrong terrain',
+        'tm_swamp_beast',
+        MovementType.Run,
+        TerrainType.LightWoods,
+        null,
+      ],
+    ])('%s', (_label, ability, movement, type, expected) => {
+      const result = calculateTerrainMasterDefensiveToHitModifier(
+        [ability],
+        movement,
+        [{ type, level: 1 }],
       );
-
-      expect(result).not.toBeNull();
-      expect(result!.name).toBe('Swamp Beast');
-      expect(result!.value).toBe(1);
-      expect(result!.source).toBe('spa');
-
-      expect(
-        calculateTerrainMasterDefensiveToHitModifier(
-          ['tm_swamp_beast'],
-          MovementType.Walk,
-          [{ type: TerrainType.Swamp, level: 1 }],
-        ),
-      ).toBeNull();
-      expect(
-        calculateTerrainMasterDefensiveToHitModifier(
-          ['tm_swamp_beast'],
-          MovementType.Run,
-          [{ type: TerrainType.LightWoods, level: 1 }],
-        ),
-      ).toBeNull();
+      if (expected === null) expect(result).toBeNull();
+      else expect(result).toMatchObject(expected);
     });
   });
 

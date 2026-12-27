@@ -14,7 +14,6 @@ import {
   ProtoMechLocation,
 } from '@/types/construction/UnitLocation';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import {
   BattleArmorChassisType,
   ManipulatorType,
@@ -36,7 +35,10 @@ import {
 } from '@/unit-editor/protoMechState';
 import { mapBattleArmorContractArmor } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import { isBAPersonnelMountItem } from '@/utils/construction/battlearmor/battleArmorCapabilities';
-import { placeBattleArmorContractMount } from '@/utils/construction/battlearmor/libraryMapping';
+import {
+  armorFlagsForTypedArmor,
+  placeBattleArmorContractMount,
+} from '@/utils/construction/battlearmor/libraryMapping';
 import { parseBattleArmorManipulator } from '@/utils/construction/battlearmor/manipulators';
 import { isMechanicalJumpBoosterMount } from '@/utils/construction/battlearmor/propulsionSync';
 import {
@@ -146,23 +148,24 @@ export function mapProtoMechDefinitionToState(
     tonnage: source.tonnage,
     chassisType,
   });
-  const equipment = [...(definition.equipment ?? [])].map((item, index) => ({
-    id: `${state.id}-${index}`,
-    sourceRow: index,
-    equipmentId: item.name ?? item.id,
-    name: item.name ?? item.id,
-    location:
+  const equipment = (definition.equipment ?? []).map((item, index) => {
+    const name = item.name ?? item.id;
+    const location =
       item.location === 'BODY'
         ? ProtoMechLocation.TORSO
-        : enumValue(ProtoMechLocation, item.location),
-    blkSource: {
-      ...readBlkProtoEquipmentEntry(item.name ?? item.id),
-      blockKey:
-        item.location === 'BODY'
-          ? 'Body'
-          : enumValue(ProtoMechLocation, item.location),
-    },
-  }));
+        : enumValue(ProtoMechLocation, item.location);
+    return {
+      id: `${state.id}-${index}`,
+      sourceRow: index,
+      equipmentId: name,
+      name,
+      location,
+      blkSource: {
+        ...readBlkProtoEquipmentEntry(name),
+        blockKey: item.location === 'BODY' ? 'Body' : location,
+      },
+    };
+  });
   const hasMyomerBooster = readBlkProtoBooster(
     getBlkProtoEquipmentByLocation(equipment),
     source.hasMainGun,
@@ -374,10 +377,7 @@ export function mapBattleArmorDefinitionToState(
     ...(definition.clanExoWithoutHarJel !== undefined
       ? { clanExoWithoutHarJel: definition.clanExoWithoutHarJel }
       : {}),
-    hasStealthSystem: baArmorType.startsWith('Stealth'),
-    stealthType: baArmorType.startsWith('Stealth') ? baArmorType : undefined,
-    hasMimeticArmor: baArmorType === BAArmorType.MIMETIC,
-    hasFireResistantArmor: baArmorType === BAArmorType.FIRE_RESISTANT,
+    ...armorFlagsForTypedArmor(baArmorType),
     equipment,
     librarySource: definition,
     ...mapUnitTechBaseIdentity('battlearmor', definition),

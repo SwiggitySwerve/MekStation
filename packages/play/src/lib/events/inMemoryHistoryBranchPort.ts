@@ -113,17 +113,12 @@ export class InMemoryHistoryBranchPort implements IEventHistoryBranchPort {
   }
 
   private assertNoEffectiveBranch(stream: IEventHistoryStreamRef): void {
-    for (const row of Array.from(this.branches.values())) {
-      if (
-        row.streamType === stream.streamType &&
-        row.streamId === stream.streamId &&
-        row.status === 'effective'
-      ) {
-        throw new EventHistoryBranchError(
-          'duplicate-effective-branch',
-          `Stream ${stream.streamType}/${stream.streamId} is already effective on branch '${row.branchId}'; there may be only one`,
-        );
-      }
+    const head = this.readEffectiveHead(stream);
+    if (head) {
+      throw new EventHistoryBranchError(
+        'duplicate-effective-branch',
+        `Stream ${stream.streamType}/${stream.streamId} is already effective on branch '${head.branchId}'; there may be only one`,
+      );
     }
   }
 

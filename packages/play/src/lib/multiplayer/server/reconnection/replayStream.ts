@@ -4,12 +4,6 @@
  * stream missed events to a (re)connecting client.
  *
  * Paginated so that long matches don't push a single megabyte payload.
- *
- * Why pure: the host previously inlined this logic in `sendReplay`,
- * which made it hard to test the chunking math without a live socket.
- * Extracting the framing as a function lets unit tests assert envelope
- * sequence + chunk boundaries independently of the host's broadcast
- * machinery.
  */
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
@@ -19,8 +13,6 @@ import {
   type IServerMessage,
   nowIso,
 } from '@/types/multiplayer/Protocol';
-
-// Output shape
 
 /**
  * Bundle of envelopes ready for the host to push down the socket. The
@@ -32,8 +24,6 @@ export interface IReplayStreamFrames {
   readonly chunks: readonly IServerMessage[];
   readonly end: IServerMessage;
 }
-
-// streamReplay
 
 /**
  * Build the envelope triple that streams `events` (already filtered to
@@ -65,7 +55,6 @@ export function streamReplay(
   fromSeq: number,
   chunkSize: number = REPLAY_CHUNK_SIZE,
 ): IReplayStreamFrames {
-  const safeChunkSize = Math.max(1, Math.floor(chunkSize));
   const start: IServerMessage = {
     kind: 'ReplayStart',
     matchId,
@@ -83,8 +72,8 @@ export function streamReplay(
       events: [],
     });
   } else {
-    for (let i = 0; i < events.length; i += safeChunkSize) {
-      const slice = events.slice(i, i + safeChunkSize);
+    for (let i = 0; i < events.length; i += chunkSize) {
+      const slice = events.slice(i, i + chunkSize);
       chunks.push({
         kind: 'ReplayChunk',
         matchId,

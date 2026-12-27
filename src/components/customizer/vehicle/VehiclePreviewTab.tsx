@@ -28,7 +28,6 @@ interface VehiclePreviewTabProps {
  * vehicle. Mounted only inside a `VehicleStoreContext`.
  */
 export function VehiclePreviewTab({
-  _readOnly = false,
   className = '',
 }: VehiclePreviewTabProps): React.ReactElement {
   const [paperSize, setPaperSize] = useState<PaperSize>(PaperSize.LETTER);

@@ -1,3 +1,5 @@
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 /**
  * Focused vehicle-year validation tests for `validateVehicleSourceRules(unit, validationYear?)`
  * and `vehicleIntroYearErrors` across combat vehicles, VTOLs, and ground support vehicles.
@@ -62,29 +64,26 @@ function replaceTag(content: string, tag: string, value: string): string {
   return content.replace(pattern, `<${tag}>\n${value}\n</${tag}>`);
 }
 
-function parseTank(content: string) {
+function parseWith<Unit>(
+  handler: {
+    parse(
+      document: IBlkDocument,
+    ):
+      | { success: true; data: { unit: Unit } }
+      | { success: false; error: unknown };
+  },
+  content: string,
+): Unit {
   const parsed = blkParser.parse(content);
   if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
-  const res = tankHandler.parse(parsed.data.document);
+  const res = handler.parse(parsed.data.document);
   if (!res.success) throw new Error(JSON.stringify(res.error));
   return res.data.unit;
 }
 
-function parseVTOL(content: string) {
-  const parsed = blkParser.parse(content);
-  if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
-  const res = vtolHandler.parse(parsed.data.document);
-  if (!res.success) throw new Error(JSON.stringify(res.error));
-  return res.data.unit;
-}
-
-function parseSupport(content: string) {
-  const parsed = blkParser.parse(content);
-  if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
-  const res = supportHandler.parse(parsed.data.document);
-  if (!res.success) throw new Error(JSON.stringify(res.error));
-  return res.data.unit;
-}
+const parseTank = (content: string) => parseWith(tankHandler, content);
+const parseVTOL = (content: string) => parseWith(vtolHandler, content);
+const parseSupport = (content: string) => parseWith(supportHandler, content);
 
 function sparseCombatUnit(
   overrides: Partial<

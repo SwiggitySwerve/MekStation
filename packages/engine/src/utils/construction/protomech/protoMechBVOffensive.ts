@@ -39,7 +39,7 @@ interface OffensivePieces {
 }
 
 function calculateProtoOffensive(unit: IProtoMechUnit): OffensivePieces {
-  let rawWeaponBV = 0;
+  let weaponBV = 0;
   let offensiveEquipmentBV = 0;
 
   const weaponsForAmmo: Array<{ id: string; bv: number }> = [];
@@ -77,17 +77,15 @@ function calculateProtoOffensive(unit: IProtoMechUnit): OffensivePieces {
       // (Note: arm / torso weapons also at full BV for protos — proto scale
       //  is baked into the damage value in the catalog, not a BV discount.)
       const resolved = resolveEquipmentBV(mount.equipmentId);
-      if (resolved.resolved) {
-        rawWeaponBV += resolved.battleValue;
-        weaponsForAmmo.push({
-          id: mount.equipmentId,
-          bv: resolved.battleValue,
-        });
-        // Retain the value already admitted above, without resolving it again.
-        weaponMountBV.push(
-          protoMechBVMountValue(equipmentIndex, mount, resolved.battleValue),
-        );
-      }
+      weaponBV += resolved.battleValue;
+      weaponsForAmmo.push({
+        id: mount.equipmentId,
+        bv: resolved.battleValue,
+      });
+      // Retain the value already admitted above, without resolving it again.
+      weaponMountBV.push(
+        protoMechBVMountValue(equipmentIndex, mount, resolved.battleValue),
+      );
       continue;
     }
 
@@ -172,16 +170,10 @@ function calculateProtoOffensive(unit: IProtoMechUnit): OffensivePieces {
     ),
   );
 
-  // Pinned ProtoMekBVCalculator inherits the empty processWeight method.
-  // Keep the public breakdown field without inventing weight-only offense.
-  const physicalWeaponBV = 0;
-
   // This contract has no UMU input.
   const speedFactor = calculateOffensiveSpeedFactor(unit.runMP, unit.jumpMP);
 
-  const weaponBV = rawWeaponBV;
-  const offensiveBV =
-    (weaponBV + ammoBV + physicalWeaponBV + offensiveEquipmentBV) * speedFactor;
+  const offensiveBV = (weaponBV + ammoBV + offensiveEquipmentBV) * speedFactor;
 
   return {
     weaponBV,
@@ -189,7 +181,9 @@ function calculateProtoOffensive(unit: IProtoMechUnit): OffensivePieces {
     ammoBV,
     ...(ammoAvailableMountBV.length > 0 ? { ammoAvailableMountBV } : {}),
     ...(Object.keys(ammoCapBVByGroup).length > 0 ? { ammoCapBVByGroup } : {}),
-    physicalWeaponBV,
+    // Pinned ProtoMekBVCalculator inherits the empty processWeight method.
+    // Keep the public breakdown field without inventing weight-only offense.
+    physicalWeaponBV: 0,
     offensiveEquipmentBV,
     ...(offensiveEquipmentMountBV.length > 0
       ? { offensiveEquipmentMountBV }

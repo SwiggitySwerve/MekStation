@@ -94,14 +94,6 @@ describe('ViewerDeliveryCursors resume translation', () => {
   });
 });
 
-/**
- * A sealed reveal is delivered OUT of authority order: the reveal holds
- * authority 8 back until the declarations it seals are out, so the
- * viewer's stream is d0..7->a0..7, d8->a9, d9->a10, d10->a11, d11->a8,
- * d12+->a12+. The replay start must be a SAFE LOWER BOUND - no greater
- * than any authority behind a delivery the viewer lacks - or the replay
- * from it silently drops the reveal.
- */
 describe('ViewerDeliveryCursors number lookup', () => {
   it('names the first slot of an event and follows every change of the record', () => {
     const cursors = new ViewerDeliveryCursors();
@@ -131,6 +123,11 @@ describe('ViewerDeliveryCursors number lookup', () => {
   });
 });
 
+/**
+ * A sealed reveal is delivered out of authority order, so the replay start
+ * must be a safe lower bound: no greater than any authority behind a delivery
+ * the viewer lacks, or the reveal is silently dropped.
+ */
 describe('ViewerDeliveryCursors resume after an out-of-order sealed reveal', () => {
   const REVEAL_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 8, 12, 13, 14];
 

@@ -94,16 +94,15 @@ describe('torsoTwist', () => {
   });
 
   it('rejects no-twist, prone, bracing, and already-twisted states', () => {
-    const cases: Array<
-      readonly [string, Partial<IGameSession['currentState']['units'][string]>]
-    > = [
-      ['no-twist quirk', { unitQuirks: ['no_twist'] }],
-      ['prone unit', { prone: true }],
-      ['bracing unit', { isBracing: true }],
-      ['already twisted unit', { secondaryFacing: Facing.Northeast }],
-    ];
+    const cases: Array<Partial<IGameSession['currentState']['units'][string]>> =
+      [
+        { unitQuirks: ['no_twist'] },
+        { prone: true },
+        { isBracing: true },
+        { secondaryFacing: Facing.Northeast },
+      ];
 
-    for (const [, overrides] of cases) {
+    for (const overrides of cases) {
       const session = makeWeaponAttackSession(overrides);
       expect(torsoTwist(session, 'player-1', Facing.Northeast)).toBe(session);
     }

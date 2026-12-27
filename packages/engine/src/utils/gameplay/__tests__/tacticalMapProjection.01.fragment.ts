@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { IHexTerrain } from '@/types/gameplay';
+
 import {
   COMBAT_RULE_REFERENCES,
   MOVEMENT_RULE_REFERENCES,
@@ -83,14 +85,13 @@ describe('tacticalMapProjection', () => {
     ).toBe(
       'terrain-elevation:mekstation:Rendered map terrain/elevation grid:rough level 1 elevation 2|movement:megamek:MegaMek movement rules projection:walk projection: walk reachable 2 MP terrain +1 elevation delta +1 cost +1|combat:megamek:MegaMek combat target projection:target short 1 hexes LOS clear',
     );
-    expect(
-      formatTacticalProjectionRuleReferences(projection.sourceReferences),
-    ).toContain(
+    const rules = formatTacticalProjectionRuleReferences(
+      projection.sourceReferences,
+    );
+    expect(rules).toContain(
       'movement:megamek:MegaMek common/moves/MoveStep.java:2727-2841 movement MP costs',
     );
-    expect(
-      formatTacticalProjectionRuleReferences(projection.sourceReferences),
-    ).toContain(
+    expect(rules).toContain(
       'combat:megamek:MegaMek RangeType.java:95-151 range bracket classification',
     );
     expect(projection.explanation).toContain(
@@ -98,10 +99,37 @@ describe('tacticalMapProjection', () => {
     );
   });
 
-  it('includes represented building identity in terrain source detail', () => {
+  /** A hex with terrain alone has that as its one source. */
+  function terrainOnly(terrain: IHexTerrain, detail: string) {
     const projection = buildTacticalMapHexProjection({
       hex: { q: 1, r: 0 },
-      terrain: {
+      terrain,
+      movement: undefined,
+      combat: undefined,
+      pathIndex: undefined,
+      inLegacyAttackRange: false,
+    });
+
+    expect(projection.sourceReferences).toEqual([
+      {
+        channel: 'terrain-elevation',
+        kind: 'mekstation',
+        label: 'Rendered map terrain/elevation grid',
+        detail,
+        ruleReferences: TERRAIN_RULE_REFERENCES,
+      },
+    ]);
+    expect(
+      formatTacticalProjectionSourceReferences(projection.sourceReferences),
+    ).toBe(
+      `terrain-elevation:mekstation:Rendered map terrain/elevation grid:${detail}`,
+    );
+    return projection;
+  }
+
+  it('includes represented building identity in terrain source detail', () => {
+    terrainOnly(
+      {
         coordinate: { q: 1, r: 0 },
         elevation: 1,
         features: [
@@ -114,33 +142,13 @@ describe('tacticalMapProjection', () => {
           },
         ],
       },
-      movement: undefined,
-      combat: undefined,
-      pathIndex: undefined,
-      inLegacyAttackRange: false,
-    });
-
-    expect(projection.sourceReferences).toEqual([
-      {
-        channel: 'terrain-elevation',
-        kind: 'mekstation',
-        label: 'Rendered map terrain/elevation grid',
-        detail:
-          'light_woods level 1,building level 2 id warehouse-a CF 30 elevation 1',
-        ruleReferences: TERRAIN_RULE_REFERENCES,
-      },
-    ]);
-    expect(
-      formatTacticalProjectionSourceReferences(projection.sourceReferences),
-    ).toBe(
-      'terrain-elevation:mekstation:Rendered map terrain/elevation grid:light_woods level 1,building level 2 id warehouse-a CF 30 elevation 1',
+      'light_woods level 1,building level 2 id warehouse-a CF 30 elevation 1',
     );
   });
 
   it('preserves layered terrain levels in source metadata and explanations', () => {
-    const projection = buildTacticalMapHexProjection({
-      hex: { q: 1, r: 0 },
-      terrain: {
+    const projection = terrainOnly(
+      {
         coordinate: { q: 1, r: 0 },
         elevation: 2,
         features: [
@@ -149,28 +157,11 @@ describe('tacticalMapProjection', () => {
           { type: TerrainType.Building, level: 3 },
         ],
       },
-      movement: undefined,
-      combat: undefined,
-      pathIndex: undefined,
-      inLegacyAttackRange: false,
-    });
+      'water depth 2,smoke intensity 2,building level 3 elevation 2',
+    );
 
-    expect(projection.sourceReferences).toEqual([
-      {
-        channel: 'terrain-elevation',
-        kind: 'mekstation',
-        label: 'Rendered map terrain/elevation grid',
-        detail: 'water depth 2,smoke intensity 2,building level 3 elevation 2',
-        ruleReferences: TERRAIN_RULE_REFERENCES,
-      },
-    ]);
     expect(projection.explanation).toContain(
       'terrain water depth 2,smoke intensity 2,building level 3',
-    );
-    expect(
-      formatTacticalProjectionSourceReferences(projection.sourceReferences),
-    ).toBe(
-      'terrain-elevation:mekstation:Rendered map terrain/elevation grid:water depth 2,smoke intensity 2,building level 3 elevation 2',
     );
   });
 
@@ -184,9 +175,7 @@ describe('tacticalMapProjection', () => {
         movementInvalidReason: 'NoLegalPath',
         movementInvalidDetails: 'Rubble cliff blocks path',
       }),
-      combat: combat({
-        attackable: true,
-      }),
+      combat: combat(),
       pathIndex: undefined,
       inLegacyAttackRange: false,
     });

@@ -28,6 +28,7 @@ import {
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { closedSystemReason } from '@/lib/starmap/systemAccess';
+import { readCampaignPayloadRow } from '@/services/campaignPersistence/CampaignReads';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 
 import {
@@ -42,9 +43,7 @@ function readSavedCampaign(
   db: Database.Database,
   campaignId: string,
 ): ICampaign | null {
-  const row = db
-    .prepare('SELECT payload FROM campaigns WHERE id = ?')
-    .get(campaignId) as { readonly payload: string } | undefined;
+  const row = readCampaignPayloadRow(db, campaignId);
   if (row === undefined) return null;
   try {
     return deserializeCampaignBody(

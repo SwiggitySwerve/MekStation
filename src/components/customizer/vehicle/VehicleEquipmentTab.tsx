@@ -27,18 +27,7 @@ const VEHICLE_LOCATION_OPTIONS: { value: VehicleLocation; label: string }[] = [
   { value: VehicleLocation.BODY, label: 'Body' },
 ];
 
-const VTOL_LOCATION_OPTIONS: {
-  value: VehicleLocation | VTOLLocation;
-  label: string;
-}[] = [
-  { value: VehicleLocation.FRONT, label: 'Front' },
-  { value: VehicleLocation.LEFT, label: 'Left' },
-  { value: VehicleLocation.RIGHT, label: 'Right' },
-  { value: VehicleLocation.REAR, label: 'Rear' },
-  { value: VehicleLocation.TURRET, label: 'Chin Turret' },
-  { value: VehicleLocation.BODY, label: 'Body' },
-  { value: VTOLLocation.ROTOR, label: 'Rotor' },
-];
+type SelectOption = { value: VehicleLocation | VTOLLocation; label: string };
 
 interface VehicleEquipmentTabProps {
   /** Read-only mode */
@@ -78,13 +67,16 @@ export function VehicleEquipmentTab({
 
   // Build location options based on vehicle type
   const locationOptions = useMemo(() => {
-    const baseOptions = isVTOL
-      ? VTOL_LOCATION_OPTIONS
-      : VEHICLE_LOCATION_OPTIONS;
     // Filter out turret if no turret configured
-    return baseOptions.filter(
+    const options: SelectOption[] = VEHICLE_LOCATION_OPTIONS.filter(
       (opt) => opt.value !== VehicleLocation.TURRET || hasTurret,
+    ).map((opt) =>
+      isVTOL && opt.value === VehicleLocation.TURRET
+        ? { ...opt, label: 'Chin Turret' }
+        : opt,
     );
+    if (isVTOL) options.push({ value: VTOLLocation.ROTOR, label: 'Rotor' });
+    return options;
   }, [isVTOL, hasTurret]);
 
   // Handlers

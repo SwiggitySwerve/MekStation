@@ -3,10 +3,7 @@
  * material flow tests.
  */
 
-import { importBLKDefinition } from '@/services/units/importBLKDefinition';
-import { type AerospaceDefinition } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-
+import { importAerospaceDefinition } from './editorMass.liveFidelity.test-helpers';
 import { blkText } from './fixedWingSupport.test-helpers';
 
 export function buildFwsBlk(
@@ -36,17 +33,6 @@ export function buildFwsBlk(
   });
 }
 
-export async function importFwsOrThrow(
-  blkText: string,
-): Promise<AerospaceDefinition> {
-  const result = await importBLKDefinition(blkText);
-  if (!result.success) {
-    throw new Error(
-      `Expected FWS BLK import success: ${result.error.message} (${result.error.validationErrors?.join('; ') ?? ''})`,
-    );
-  }
-  if (!isDefinitionForFamily('aerospace', result.data.definition)) {
-    throw new Error('Expected aerospace definition');
-  }
-  return result.data.definition;
+export function importFwsOrThrow(text: string) {
+  return importAerospaceDefinition(text, 'FWS BLK');
 }

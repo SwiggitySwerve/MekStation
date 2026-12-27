@@ -1,10 +1,6 @@
 /**
- * ProtoMechPreviewTab — regression gate (Task 4.1) + builder wiring (Task 4.2).
- *
- * Asserts mounting the Preview tab inside the PROTOMECH store context does NOT
- * throw the shipped "useUnitStore must be used within a UnitStoreProvider"
- * crash, and that the protomech unit-object dispatches to the 'protomech'
- * record-sheet kind.
+ * The source-less protomech builder: dispatch and extraction smoke test.
+ * recordSheetFigures holds the provider regression that mounts the Preview tab.
  */
 
 import React from 'react';

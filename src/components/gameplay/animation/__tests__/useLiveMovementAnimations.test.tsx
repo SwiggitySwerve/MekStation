@@ -362,12 +362,8 @@ describe('a move that stopped on the way', () => {
     },
   } as unknown as IGameEvent;
 
-  const routes = () => {
-    const queue = useAnimationQueue.getState();
-    return [...queue.active, ...queue.queue].map((entry) =>
-      entry.kind === 'movement' ? entry.path : [],
-    );
-  };
+  const routes = () =>
+    queued().map((entry) => (entry.kind === 'movement' ? entry.path : []));
 
   beforeEach(() => {
     mockReducedMotion.mockReturnValue(false);

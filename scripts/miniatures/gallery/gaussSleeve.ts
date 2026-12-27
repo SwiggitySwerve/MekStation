@@ -2,7 +2,6 @@
  * The Gauss barrel has a recessed back plate and a shorter lower rail
  * between the housing and the muzzle. Recognize the three connected
  * pieces together. Preserve the artist's exact assembly for stock.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

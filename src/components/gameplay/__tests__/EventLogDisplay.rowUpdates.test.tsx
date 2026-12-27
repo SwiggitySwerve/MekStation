@@ -3,7 +3,7 @@
  * when nothing they draw changed (EventRow memo), so these pin the other
  * half: every way a shown row's content can change without the row's event
  * object being reused must still reach the screen. Also pins that a log
- * re-render with no filter (a collapse toggle) does not re-format events.
+ * re-render with unchanged parent props does not re-format events.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
@@ -12,12 +12,9 @@ import type { IGameEvent } from '@/types/gameplay';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  MovementType,
-} from '@/types/gameplay';
+import { Facing, GameEventType, MovementType } from '@/types/gameplay';
+
+import { makeEvent } from './EventLogDisplay.windowing.test-helpers';
 
 jest.mock('@/components/gameplay/EventLogDisplay.formatters', () => {
   const actual = jest.requireActual(
@@ -27,25 +24,6 @@ jest.mock('@/components/gameplay/EventLogDisplay.formatters', () => {
 });
 
 const formatEventSpy = formatEvent as jest.MockedFunction<typeof formatEvent>;
-
-function makeEvent(
-  sequence: number,
-  type: GameEventType,
-  payload: IGameEvent['payload'],
-  turn = 1,
-): IGameEvent {
-  return {
-    id: `event-${sequence}`,
-    gameId: 'map-1',
-    sequence,
-    timestamp: `2026-04-29T00:00:0${sequence}.000Z`,
-    type,
-    turn,
-    phase: GamePhase.Movement,
-    actorId: 'unit-a',
-    payload,
-  };
-}
 
 function moved(sequence: number, mp: number, turn = 1): IGameEvent {
   return makeEvent(

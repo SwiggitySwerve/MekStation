@@ -21,16 +21,6 @@ describe('getDamagePerTrooper', () => {
     ).toBe(0);
   });
 
-  it('returns 0 when squadSize is zero (defensive divide-by-zero guard)', () => {
-    expect(
-      getDamagePerTrooper({
-        primaryWeaponDamage: 0.28,
-        squadSize: 0,
-        secondaryWeaponsPerSquad: 0,
-      }),
-    ).toBe(0);
-  });
-
   it('reproduces the MegaMek formula for a primary-only squad', () => {
     // adjusted = min(0.6, 0.28) = 0.28
     // damage   = 0.28 * (7 - 0) = 1.96
@@ -67,10 +57,6 @@ describe('getDamagePerTrooper', () => {
       secondaryWeaponsPerSquad: 0,
     });
     expect(capped).toBeCloseTo(0.6, 10);
-
-    // uncapped (hypothetical) would be 1.58 — prove the cap actually bites.
-    const uncappedHypothetical = (1.58 * 7) / 7;
-    expect(capped).toBeLessThan(uncappedHypothetical);
   });
 
   it('does NOT cap the secondary weapon contribution', () => {

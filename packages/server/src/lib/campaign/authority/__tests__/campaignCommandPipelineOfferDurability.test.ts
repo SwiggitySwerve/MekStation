@@ -32,14 +32,14 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { Money } from '@/types/campaign/Money';
-import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
-import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
 import { importCampaignBaseline } from '../campaignAuthorityMigration';
 import { executeCampaignCommand } from '../campaignCommandPipeline';
+import {
+  acceptContractIntent,
+  garrisonOffer,
+} from './campaignContractFixtures.test-helpers';
 
 const NOW = '3025-01-03T00:00:00.000Z';
 const CAMPAIGN_ID = 'campaign-offer-durability';
@@ -48,52 +48,10 @@ const STORED_ID = 'contract-stored';
 const JOURNAL_AUTHORITY: CampaignAuthorityMode = { kind: 'journal' };
 
 /** The persisted offer, with the employer the compact fact must carry. */
-function offer(id: string, employerId = 'house-davion'): IContract {
-  return {
-    id,
-    name: `Garrison duty (${id})`,
-    status: MissionStatus.ACTIVE,
-    type: 'contract',
-    systemId: 'galatea',
-    scenarioIds: [],
-    createdAt: NOW,
-    updatedAt: NOW,
-    employerId,
-    targetId: 'house-liao',
-    paymentTerms: createPaymentTerms({
-      basePayment: new Money(1_250_000),
-      successPayment: new Money(500_000),
-      partialPayment: new Money(250_000),
-      failurePayment: new Money(0),
-      salvagePercent: 35,
-      transportPayment: new Money(100_000),
-      supportPayment: new Money(75_000),
-    }),
-    salvageRights: 'Integrated',
-    commandRights: 'Independent',
-    moraleLevel: AtBMoraleLevel.OVERWHELMING,
-    atbContractType: AtBContractType.GARRISON_DUTY,
-  } as IContract;
-}
-
-/**
- * The caller's claim, deliberately carrying a DIFFERENT name and employer
- * than the stored offer, so a compact fact derived from it is visible.
- */
-function acceptContract(contractId: string): ICampaignIntent {
-  return {
-    campaignId: CAMPAIGN_ID,
-    intentId: `intent-${contractId}`,
-    kind: 'AcceptContract',
-    payload: {
-      contract: {
-        contractId,
-        name: 'CALLER SUPPLIED NAME',
-        employerFactionId: 'caller-supplied-employer',
-      },
-    },
-  };
-}
+const offer = (id: string, employerId?: string): IContract =>
+  garrisonOffer(id, MissionStatus.ACTIVE, NOW, employerId);
+const acceptContract = (contractId: string) =>
+  acceptContractIntent(CAMPAIGN_ID, contractId);
 
 describe('campaign command pipeline contract-offer durability', () => {
   let directory: string;

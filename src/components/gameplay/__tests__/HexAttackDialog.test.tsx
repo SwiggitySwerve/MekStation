@@ -244,8 +244,12 @@ it('states the chance to hit in percent', () => {
   expect(screen.getByText(/To hit 4\+ \(92%\)/)).toBeInTheDocument();
 });
 
-it('fires homing rounds when the player picks them', () => {
-  const { live, grid } = battle(0, 'Arrow IV', 'arrowivhomingammo');
+/** The first hex one of the attacker's weapons can put these rounds on. */
+function firstShotHex(
+  live: ReturnType<typeof battle>['live'],
+  grid: ReturnType<typeof battle>['grid'],
+  rounds: Pick<Parameters<typeof previewHexAttack>[0], 'homing' | 'round'>,
+) {
   const weapons = useGameplayStore.getState().hexAttackWeapons('attacker');
   const hex = [...grid.hexes.values()]
     .map(({ coord }) => coord)
@@ -256,10 +260,17 @@ it('fires homing rounds when the player picks them', () => {
         attackerId: 'attacker',
         hex: coord,
         targetKind: 'artillery',
-        homing: true,
+        ...rounds,
         unitWeapons: weapons,
       }).weapons.some(({ shot }) => shot),
-    )!;
+    );
+  if (!hex) throw new Error('No hex can be fired on');
+  return hex;
+}
+
+it('fires homing rounds when the player picks them', () => {
+  const { live, grid } = battle(0, 'Arrow IV', 'arrowivhomingammo');
+  const hex = firstShotHex(live, grid, { homing: true });
   render(<Screen live={live} grid={grid} hex={hex} />);
   fireEvent.click(screen.getByText('click hex'));
 
@@ -295,20 +306,7 @@ it.each([
   'fires %s rounds without showing a blast',
   (round, name, hint, damage) => {
     const { live, grid } = battle(0, 'Sniper', `${round}-sniper-ammo`);
-    const weapons = useGameplayStore.getState().hexAttackWeapons('attacker');
-    const hex = [...grid.hexes.values()]
-      .map(({ coord }) => coord)
-      .find((coord) =>
-        previewHexAttack({
-          session: live.getSession(),
-          grid,
-          attackerId: 'attacker',
-          hex: coord,
-          targetKind: 'artillery',
-          round,
-          unitWeapons: weapons,
-        }).weapons.some(({ shot }) => shot),
-      )!;
+    const hex = firstShotHex(live, grid, { round });
     render(<Screen live={live} grid={grid} hex={hex} />);
     fireEvent.click(screen.getByText('click hex'));
     expect(screen.getByText('Out of ammunition')).toBeInTheDocument();

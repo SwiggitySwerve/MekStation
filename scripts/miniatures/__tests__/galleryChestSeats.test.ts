@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
@@ -7,10 +6,7 @@ import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/ha
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
@@ -27,6 +23,7 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { physicalSectionsForBody } from '../mounts/hardpoints';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -37,13 +34,7 @@ it('requires a real clear panel, a separate arm bearing and no measured torso we
     new BoxGeometry(12, 6, 4),
     new BoxGeometry(6, 2, 4).translate(8, 0, 0),
     new BoxGeometry(6, 2, 4).translate(-8, 0, 0),
-  ].map((g) => ({
-    group: G.Upper,
-    material: M.Armor,
-    positions: Float32Array.from(g.getAttribute('position').array),
-    normals: Float32Array.from(g.getAttribute('normal').array),
-    indices: Uint32Array.from(g.getIndex()!.array),
-  }));
+  ].map((g) => geometrySurface(g));
   const gun = (location: L, center: FrameVec3): IRemoval => ({
     location,
     center,

@@ -1,3 +1,5 @@
+import type { IUnitContractIssue } from './unitContractIssues';
+
 /**
  * Thrown when a unit payload fails validation at a loader boundary.
  *
@@ -9,16 +11,10 @@
  */
 export class UnitContractParseError extends Error {
   /** The issues, preserved verbatim for debugging. */
-  readonly issues: ReadonlyArray<{
-    readonly path: string;
-    readonly message: string;
-  }>;
+  readonly issues: readonly IUnitContractIssue[];
 
   constructor(
-    issues: ReadonlyArray<{
-      readonly path: string;
-      readonly message: string;
-    }>,
+    issues: readonly IUnitContractIssue[],
     sourceLabel: string,
     /** Which check rejected the payload; names the guard in log lines. */
     origin = 'parseUnit: UnitContract.safeParse',

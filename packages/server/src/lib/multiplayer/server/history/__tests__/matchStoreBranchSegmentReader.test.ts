@@ -1,31 +1,6 @@
 /**
- * Reading a match's events as a branch segment
- * (add-authoritative-history-branches; umbrella 13.5).
- *
- * FINDING #48: combat is journal-authority-CAPABLE - baseline, branches,
- * leases and the 3a command admission all key on `('match', matchId)` -
- * while its EVENTS live in `mp_match_events`. Nothing writes match events
- * to `event_journal_events`, so the journal side is nominal until a
- * combat cutover. This reader is what lets the branch machinery answer
- * about a real match in the meantime.
- *
- * THE PINNING CONTRACT, and it is not an identity:
- *
- * - `mp_match_events` sequences start at **0** (the store reads
- *   `SELECT MAX(sequence)` over the LIVE rows and derives the next
- *   sequence through `nextMatchSequenceAfter`).
- * - Branch revision **0 means "nothing has happened yet"** - it is the
- *   root's `baseRevision` and what a stream with no head row reads as.
- * - Therefore **`revision = sequence + 1`**, the same off-by-one the
- *   campaign side already documents ("`ICampaignEvent.sequence` N lives
- *   at journal `streamRevision` N + 1").
- * - Segments are **`(fromRevision, throughRevision]`** - low exclusive,
- *   high inclusive.
- *
- * A reader that used `revision = sequence` would silently drop every
- * match's first event and shift every truncation target by one against
- * the lease guard and the checkpoint read. That is why it gets a row of
- * its own rather than a comment.
+ * Match events read as journal revisions: revision = sequence + 1, and a
+ * segment is (fromRevision, throughRevision].
  */
 
 import type Database from 'better-sqlite3';
@@ -56,7 +31,6 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
-  journalHeadRevisionForNextMatchSequence,
   matchStoreBranchSegmentReader,
   nextMatchSequenceAfter,
   revisionForMatchSequence,
@@ -108,13 +82,7 @@ function segment(
   };
 }
 
-/**
- * The offset used to be three different statements in three files (an
- * exported function here, a comment in the mirror, bare SQL in the
- * store). S5 (task 1.5) gave the other two a name; this row is where
- * the three names are pinned together, so moving one of them without
- * the others fails here rather than in production.
- */
+/** The offset's named derivations, pinned together. */
 describe('the named sequence-versus-revision derivations', () => {
   it('places sequences 0, 1 and N at revision N + 1', () => {
     expect([0, 1, 7].map(revisionForMatchSequence)).toEqual([1, 2, 8]);
@@ -126,15 +94,27 @@ describe('the named sequence-versus-revision derivations', () => {
       [0, 1, 7].map(revisionForMatchSequence),
     );
   });
-
-  it('equates the next sequence with the journal head revision', () => {
-    // Identity by arithmetic, invariant by the live-path guard: the
-    // mirror refuses a rewound stream rather than trusting this.
-    for (const next of [0, 1, 8]) {
-      expect(journalHeadRevisionForNextMatchSequence(next)).toBe(next);
-    }
-  });
 });
+
+/** A genesis branch record, under whichever of its two names. */
+function genesisBranches(branchId: string) {
+  return {
+    requireBranch: () => ({
+      streamType: 'match',
+      streamId: MATCH_ID,
+      branchId,
+      parentBranchId: null,
+      ancestorDepth: 0,
+      baseRevision: 0,
+      baseEventId: null,
+      baseDigest: 'g'.repeat(64),
+      status: 'effective' as const,
+      createdBy: 'host-1',
+      reason: 'genesis',
+      createdAt: '2026-09-02T00:00:00.000Z',
+    }),
+  };
+}
 
 describe('matchStoreBranchSegmentReader', () => {
   it('maps match sequence 0 onto branch revision 1', async () => {
@@ -196,24 +176,10 @@ describe('matchStoreBranchSegmentReader', () => {
     // End to end through `materializeBranchPath`, which runs
     // `verifySegment` - count, ordering, identity, version and digest
     // chain. If the revision mapping were wrong this refuses.
-    const branches = {
-      requireBranch: () => ({
-        streamType: 'match',
-        streamId: MATCH_ID,
-        branchId: 'root',
-        parentBranchId: null,
-        ancestorDepth: 0,
-        baseRevision: 0,
-        baseEventId: null,
-        baseDigest: 'g'.repeat(64),
-        status: 'effective' as const,
-        createdBy: 'host-1',
-        reason: 'genesis',
-        createdAt: '2026-09-02T00:00:00.000Z',
-      }),
-    };
     const path = resolveBranchPath(
-      branches as unknown as Parameters<typeof resolveBranchPath>[0],
+      genesisBranches('root') as unknown as Parameters<
+        typeof resolveBranchPath
+      >[0],
       STREAM,
       'root',
       2,
@@ -229,45 +195,10 @@ describe('matchStoreBranchSegmentReader', () => {
 });
 
 /**
- * One line of history, two names.
- *
- * `LIVE_PATH_BRANCH_IDS` (matchAuthorityBaseline) already declares that an
- * un-rewound match answers on BOTH `root` - the journal's genesis id - and
- * `MATCH_BASELINE_BRANCH_ID`, the id `MatchStreamJournalMirror` writes onto
- * when no effective head exists yet. The reader used to serve only the
- * first of those two names, so a head that legitimately sat on the baseline
- * id was refused as an unknown branch rather than read. These rows pin the
- * repair, and they pin it as an EQUALITY against the root read: serving the
- * second name must not become a second line of history.
- *
- * The branch id each returned event carries is NOT a free choice.
- * `verifySegment` refuses an event whose `branchId` is not the segment's
- * own (EventHistoryBranchResolver: "Event ... belongs to branch 'x', not
- * 'y'"), so a reader that served the baseline segment while stamping root
- * would only trade `unknown-branch` for `branch-integrity`. The reader
- * therefore echoes the id the segment named.
+ * Both names of the live branch give the same events, each stamped with the
+ * id the segment named.
  */
 describe('matchStoreBranchSegmentReader on the baseline branch id', () => {
-  /** A genesis branch record, under whichever of its two names. */
-  function genesisBranches(branchId: string) {
-    return {
-      requireBranch: () => ({
-        streamType: 'match',
-        streamId: MATCH_ID,
-        branchId,
-        parentBranchId: null,
-        ancestorDepth: 0,
-        baseRevision: 0,
-        baseEventId: null,
-        baseDigest: 'g'.repeat(64),
-        status: 'effective' as const,
-        createdBy: 'host-1',
-        reason: 'genesis',
-        createdAt: '2026-09-02T00:00:00.000Z',
-      }),
-    };
-  }
-
   it('answers the baseline id with the same events, revisions and digests as root', async () => {
     const onRoot = await matchStoreBranchSegmentReader(source()).read(
       STREAM,
@@ -278,23 +209,9 @@ describe('matchStoreBranchSegmentReader on the baseline branch id', () => {
       segment(0, 4, MATCH_BASELINE_BRANCH_ID),
     );
 
-    // Same events, same order, same revisions, same chain. Anything less
-    // and the two names would describe two histories, which is the lie
-    // the single-name refusal existed to prevent.
-    expect(onBaseline.map((event) => event.eventId)).toEqual(
-      onRoot.map((event) => event.eventId),
+    expect(onBaseline).toEqual(
+      onRoot.map((event) => ({ ...event, branchId: MATCH_BASELINE_BRANCH_ID })),
     );
-    expect(onBaseline.map((event) => event.streamRevision)).toEqual(
-      onRoot.map((event) => event.streamRevision),
-    );
-    expect(onBaseline.map((event) => event.eventDigest)).toEqual(
-      onRoot.map((event) => event.eventDigest),
-    );
-    expect(onBaseline.map((event) => event.previousStreamEventDigest)).toEqual(
-      onRoot.map((event) => event.previousStreamEventDigest),
-    );
-    // ... and non-empty, so the equality above cannot be satisfied by two
-    // empty reads.
     expect(onBaseline).toHaveLength(4);
   });
 
@@ -338,27 +255,18 @@ describe('matchStoreBranchSegmentReader on the baseline branch id', () => {
       segment(1, 3, MATCH_BASELINE_BRANCH_ID),
     );
 
-    // A truncated baseline read is a PREFIX of the full root read, digest
-    // for digest - the same law the root rows pin, under the other name.
+    // Under the baseline name too, a window is a slice of the one chain.
     expect(prefix.map((event) => event.eventDigest)).toEqual(
       full.slice(0, 2).map((event) => event.eventDigest),
     );
-    // And a window that does not start at the stream start still chains
-    // from what precedes it. A reader that rechained from the window
-    // start would answer `null` here and digest every event differently
-    // depending on how much of the history was asked for.
     expect(middle.map((event) => event.eventDigest)).toEqual(
       full.slice(1, 3).map((event) => event.eventDigest),
     );
     expect(middle[0].previousStreamEventDigest).toBe(full[0].eventDigest);
-    expect(middle[0].previousStreamEventDigest).not.toBe(null);
   });
 
   it('still refuses a branch id that is not on the live path', async () => {
-    // The guard the widening must not dissolve. Serving two names is not
-    // serving every name: a candidate branch has no events in a match
-    // store, and saying otherwise would answer a rewind question with the
-    // history the rewind was meant to supersede.
+    // A match store holds no events for a candidate branch.
     await expect(
       matchStoreBranchSegmentReader(source()).read(
         STREAM,

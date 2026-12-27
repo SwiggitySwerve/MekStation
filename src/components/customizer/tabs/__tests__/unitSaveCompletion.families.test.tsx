@@ -46,7 +46,7 @@ afterEach(() => {
 describe.each(saveFamilies)(
   '$family save completion',
   ({ setup, unitType }) => {
-    function start(closeAfterSave = true) {
+    function start() {
       const session = setup();
       session.store.setState({ isModified: true });
       const close = jest.fn();
@@ -63,11 +63,9 @@ describe.each(saveFamilies)(
         useDialogHandlers(close, rename, () => (open ? tab : undefined)),
       );
       act(() => {
-        if (closeAfterSave)
-          result.current.openCloseDialog(SAVE_TEST_ID, 'Before');
-        else result.current.openSaveDialog(SAVE_TEST_ID);
+        result.current.openCloseDialog(SAVE_TEST_ID, 'Before');
       });
-      if (closeAfterSave) act(() => result.current.handleCloseDialogSave());
+      act(() => result.current.handleCloseDialogSave());
       let finish!: (
         value: Awaited<ReturnType<typeof customUnitApiService.create>>,
       ) => void;
@@ -84,15 +82,12 @@ describe.each(saveFamilies)(
         ...session,
         close,
         rename,
-        result,
         removeTab: () => {
           open = false;
         },
-        finish: async (
-          value = { success: true, id: 'library-unit', version: 3 },
-        ) => {
+        finish: async () => {
           await act(async () => {
-            finish(value);
+            finish({ success: true, id: 'library-unit', version: 3 });
             await pending;
           });
         },

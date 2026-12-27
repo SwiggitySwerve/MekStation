@@ -1,7 +1,6 @@
 /**
  * Independent upper and lower sockets can have the same pitch and different
  * depths. Confirm the original mount, arm and scale on all four copies.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

@@ -1,28 +1,10 @@
 /**
- * S3-b of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.3, second
- * sub-prefix): recovery selects its rollback reader from S1's mirrored
- * journal head instead of the `mp_journal_authority_started` marker.
+ * Restart recovery follows the mirrored journal head and nothing else; an
+ * unreadable head reads as no head
+ * (matchMarkerRetirementRecovery.sqlite.test.ts).
  *
- * THE TRANSITION RULE THESE ROWS PINNED, AND WHAT BECAME OF IT. The
- * head WINS wherever it exists, even against a marker that disagrees —
- * that half still holds and rows 4 and 5 still pin it. The other half,
- * "where no head exists the marker is still honoured", was the
- * transition arm to retire "once S1 is the writer", and S7-b
- * (task 1.3, sub-prefix 3) retired it: the marker is no longer a source
- * of "started" at all. Rows 1 and 6 were the two arms that honoured it
- * and are rewritten here to assert the opposite winner, which is what
- * their own S3-b comments said the cutover would do.
- *
- * WHERE THE POST-RETIREMENT RULES LIVE.
- * `matchMarkerRetirementRecovery.sqlite.test.ts` owns them, including
- * the one concession S7-b could not close (an unreadable head still
- * reads as no head, because nothing capability-db-independent records
- * that a stream was ever mirrored — S7-d's durable per-match migration
- * state is what makes that decidable).
- *
- * Real boundary only: two temp-file SQLite databases opened the way
- * production opens them (match db + campaign capability db), because
- * the capability-db-closed state this pins does not exist in a fake.
+ * Real temp-file SQLite databases, because a closed capability database does
+ * not exist in a fake.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -31,7 +13,6 @@ import path from 'node:path';
 
 import type { IMatchJournalAuthorityStarted } from '@/lib/multiplayer/server/matchJournalAuthority';
 
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import {
@@ -47,13 +28,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
-import {
-  GameEventType,
-  GamePhase,
-  type IGameEvent,
-} from '@/types/gameplay/GameSessionInterfaces';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
@@ -62,6 +36,7 @@ import {
   ServerMatchHost,
 } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
+import { openingEvents, sessionFrom } from './recoveryOpening.test-helpers';
 
 const MATCH_ID = 'match-recovery-started-head';
 const AT = '2026-09-15T00:00:00.000Z';
@@ -80,40 +55,6 @@ function meta(): IMatchMeta {
     updatedAt: AT,
     config: { mapRadius: 4, turnLimit: 5 },
   };
-}
-
-function twoSidedRoster(): IGameUnit[] {
-  return [
-    {
-      id: 'started-player',
-      name: 'started-player',
-      side: GameSide.Player,
-      unitRef: 'started-player',
-      pilotRef: 'started-player-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'started-opponent',
-      name: 'started-opponent',
-      side: GameSide.Opponent,
-      unitRef: 'started-opponent',
-      pilotRef: 'started-opponent-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ] as IGameUnit[];
-}
-
-function event(sequence: number): IGameEvent {
-  return {
-    id: `evt-${sequence}`,
-    sequence,
-    type: GameEventType.PhaseChanged,
-    timestamp: AT,
-    phase: GamePhase.Movement,
-    payload: { sequence },
-  } as unknown as IGameEvent;
 }
 
 /** The one-time fact the OLD (still-off) task-2.3/2.4 path writes. */
@@ -153,37 +94,20 @@ function openStore(): DurableMatchStore {
   });
 }
 
-function sessionFrom(events: readonly IGameEvent[]): InteractiveSession {
-  return InteractiveSession.fromHydratedSession(
-    hydrateGameSessionFromEvents(MATCH_ID, [...events]),
-    { random: new SeededRandom(42) },
-  );
-}
-
 /** Rebuild the recovery session exactly as `MatchRecovery` does. */
 async function recoverySession(): Promise<InteractiveSession> {
-  return sessionFrom(await store.getEvents(MATCH_ID));
+  return sessionFrom(MATCH_ID, await store.getEvents(MATCH_ID));
 }
 
 /**
- * Commit the stream's FIRST batch through the real store path.
- *
- * It has to be the first: `ServerMatchHost.create` persists a match's
- * opening events through `appendEvent`, which never mirrors, and the
- * mirror does not catch up (`MatchStreamJournalMirror` says so at its
- * head). A batch landing on top of an unmirrored log would be a
- * revision conflict on the journal side and would install no head, so
- * the opening events ride IN the batch here.
- *
- * The post-state digest is the digest of the session those events
- * hydrate into, which is what makes the refold at recovery time agree
- * with the receipt.
+ * Commits the first batch, which alone installs a head, so the opening events
+ * ride in it. Its post-state digest is what the refold must agree with.
  */
 async function commitFirstBatch(
   started?: IMatchJournalAuthorityStarted,
 ): Promise<void> {
-  const events = await openingEvents();
-  const projected = sessionFrom(events);
+  const events = await openingEvents(meta());
+  const projected = sessionFrom(MATCH_ID, events);
   const result = await store.appendCommandBatch!(MATCH_ID, {
     commandId: 'cmd-1',
     actorId: 'p1',
@@ -193,41 +117,6 @@ async function commitFirstBatch(
     ...(started ? { journalAuthorityStarted: started } : {}),
   });
   expect(result.kind).toBe('committed');
-}
-
-/**
- * A real opening log (GameCreated + first phase), minted on a throwaway
- * in-memory store so the events are the host's own rather than a
- * hand-rolled shape hydration would reject.
- */
-async function openingEvents(): Promise<IGameEvent[]> {
-  const scratch = new InMemoryMatchStore({ quiet: true });
-  await scratch.createMatch(meta());
-  ServerMatchHost.create(MATCH_ID, scratch, {
-    mapRadius: 4,
-    turnLimit: 5,
-    random: new SeededRandom(42),
-    randomSeed: 42,
-    grid: createMinimalGrid(4),
-    playerUnits: [],
-    opponentUnits: [],
-    gameUnits: twoSidedRoster(),
-    diceSeed: 42,
-  });
-  const deadline = Date.now() + 2000;
-  while ((await scratch.getEvents(MATCH_ID)).length < 2) {
-    if (Date.now() > deadline) {
-      throw new Error('initial events did not persist');
-    }
-    await Promise.resolve();
-  }
-  // JSON round-trip drops `undefined` members. The journal canonicalizer
-  // (JCS) refuses to represent them, so the host's own opening events
-  // cannot be mirrored verbatim — in the real flow they never are, since
-  // `create` persists them outside the batch path.
-  return JSON.parse(
-    JSON.stringify(await scratch.getEvents(MATCH_ID)),
-  ) as IGameEvent[];
 }
 
 beforeEach(async () => {

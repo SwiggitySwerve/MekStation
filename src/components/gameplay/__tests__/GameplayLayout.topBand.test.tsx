@@ -32,8 +32,7 @@ function session(withMorale: boolean): IGameSession {
 }
 
 function renderBand(
-  withMorale: boolean,
-  shown: IGameSession = session(withMorale),
+  shown: IGameSession,
   playerSide = GameSide.Player,
   shellMode: 'combat' | 'spectator' = 'combat',
 ): void {
@@ -63,7 +62,7 @@ function renderBand(
 
 describe('GameplayTopBand morale', () => {
   it('shows morale inside the turn rail', () => {
-    renderBand(true);
+    renderBand(session(true));
     const rail = screen.getByTestId('tactical-turn-rail');
     expect(within(rail).getByTestId('morale-level-player')).toHaveTextContent(
       'Confident',
@@ -71,7 +70,7 @@ describe('GameplayTopBand morale', () => {
   });
 
   it('shows no morale without battle morale', () => {
-    renderBand(false);
+    renderBand(session(false));
     expect(screen.queryByTestId('morale-indicator')).toBeNull();
   });
 });
@@ -102,7 +101,7 @@ describe('GameplayTopBand mission', () => {
   ] as const)(
     'shows the goal and standing to a %s reader in %s',
     (side, mode, goal, standing) => {
-      renderBand(false, base(), side, mode);
+      renderBand(base(), side, mode);
       expect(screen.getByTestId('battle-goal')).toHaveTextContent(goal);
       expect(screen.getByTestId('battle-standing')).toHaveTextContent(standing);
     },
@@ -117,7 +116,7 @@ describe('GameplayTopBand mission', () => {
         reinforcements: { late: { turn: 4, unit: { side: 'opponent' } } },
       },
     } as unknown as IGameSession;
-    renderBand(false, waiting, GameSide.Player, 'combat');
+    renderBand(waiting, GameSide.Player, 'combat');
     expect(screen.getByTestId('battle-standing')).toHaveTextContent(
       'Turn 4: Enemy Reinforcements',
     );

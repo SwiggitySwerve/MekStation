@@ -24,26 +24,15 @@ import {
   compareHandlerWeight,
   type ILocalWeights,
 } from '../unit-construction-weights';
+import { fixture } from './unit-construction-weights.test-helpers';
 
 // Equipment catalog reads public/data/equipment/official from disk under jsdom.
-jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      jest
-        .requireActual('node:fs')
-        .readFileSync(
-          jest
-            .requireActual('node:path')
-            .join(process.cwd(), 'public/data/equipment/official', file),
-          'utf8',
-        ),
-    ),
-}));
-
-const fixture = <T extends { path: string }>(
-  rows: readonly T[],
-  name: string,
-) => rows.find((row) => row.path.endsWith(name)) as T;
+jest.mock(
+  '@/services/equipment/EquipmentFileReader',
+  () =>
+    jest.requireActual('./unit-construction-weights.test-helpers')
+      .diskEquipmentReader,
+);
 
 const sha = 'a'.repeat(64);
 const vehicleRef = (

@@ -49,6 +49,14 @@ function sha256(file) {
   return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
+function runtimeFileProblem(file) {
+  const entry = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!entry) return `missing ${file}`;
+  if (!entry.isFile()) return `not a regular file ${file}`;
+  if (entry.size === 0) return `empty ${file}`;
+  return null;
+}
+
 /** Every problem with the server runtime of each image; empty when all pass. */
 export function checkServerRuntime(images, expectDir = null) {
   const problems = [];
@@ -56,19 +64,16 @@ export function checkServerRuntime(images, expectDir = null) {
     for (const output of runtimeFiles) {
       const relative = path.join(SERVER_RUNTIME_BUNDLE_DIR, output);
       const file = path.join(image, relative);
-      const size = fs.statSync(file, { throwIfNoEntry: false })?.size;
-      if (size === undefined) {
-        problems.push(`missing ${file}`);
-        continue;
-      }
-      if (size === 0) {
-        problems.push(`empty ${file}`);
+      const problem = runtimeFileProblem(file);
+      if (problem) {
+        problems.push(problem);
         continue;
       }
       if (!expectDir) continue;
       const expected = path.join(expectDir, relative);
-      if (!fs.existsSync(expected)) {
-        problems.push(`hydrated copy missing ${expected}`);
+      const referenceProblem = runtimeFileProblem(expected);
+      if (referenceProblem) {
+        problems.push(`hydrated copy ${referenceProblem}`);
         continue;
       }
       if (sha256(file) !== sha256(expected))

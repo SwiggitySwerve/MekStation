@@ -1,7 +1,6 @@
 /**
  * On the Storm Raider the shoulder and bicep share a casting. The cuff,
  * palm, finger joints and complete mace each separate at shell boundaries.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

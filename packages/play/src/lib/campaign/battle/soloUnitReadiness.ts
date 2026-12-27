@@ -35,10 +35,9 @@ function blocker(
 }
 
 /**
- * Campaign readiness plus the deployment limits of the solo path: the roster
- * pilot must name this unit and design, and the saved condition must exist,
- * belong to this unit and hold no destroyed location or component. A squad with
- * dead troopers deploys with the others.
+ * Campaign readiness plus the solo deployment limits: the roster pilot names
+ * this unit (and design, if any), a saved condition (a Ready unit may have none)
+ * is this unit's and holds no destroyed part; a squad with dead troopers deploys.
  */
 export function selectSoloUnitReadiness({
   unit,

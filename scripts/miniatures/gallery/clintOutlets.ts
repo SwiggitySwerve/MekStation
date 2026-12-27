@@ -2,7 +2,6 @@
  * A cannon projects past a broad, slightly pitched sleeve on the same
  * casting as two recessed chest ports. The second port can be on the
  * opposite flank from the stock laser. Never relabel that armature.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Plane, Vector3 } from 'three';
 

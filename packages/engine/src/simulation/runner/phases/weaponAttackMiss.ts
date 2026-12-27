@@ -1,12 +1,11 @@
 import type { FiringArc, IGameEvent, IGameState } from '@/types/gameplay';
 
+import { missSpendsAmmoAndHeat } from '@/utils/gameplay/clusterWeapons';
+
 import type { IWeapon } from '../../ai/types';
 
 import { appendAttackResolvedEvent } from './utils';
-import {
-  markWeaponFiredForHeat,
-  shouldSpendAmmoAndHeatOnMiss,
-} from './weaponAttackFiringModes';
+import { markWeaponFiredForHeat } from './weaponAttackFiringModes';
 import { consumeWeaponRounds } from './weaponAttackHitResolution.helpers';
 
 export function resolveWeaponAttackMiss(options: {
@@ -45,8 +44,9 @@ export function resolveWeaponAttackMiss(options: {
   } = options;
   let { currentState } = options;
 
-  const spendOnMiss = shouldSpendAmmoAndHeatOnMiss(
-    weapon,
+  const spendOnMiss = missSpendsAmmoAndHeat(
+    weapon.id,
+    weapon.name,
     indirect ? 'Indirect' : undefined,
   );
   if (spendOnMiss) {

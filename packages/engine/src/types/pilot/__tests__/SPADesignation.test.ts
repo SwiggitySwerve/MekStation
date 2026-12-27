@@ -1,8 +1,3 @@
-/**
- * ISPADesignation — Wave 2b unit tests for the typed discriminated union,
- * zod schema, type guards, and the legacy stub migrator.
- */
-
 import {
   isRangeBracketDesignation,
   isTargetDesignation,

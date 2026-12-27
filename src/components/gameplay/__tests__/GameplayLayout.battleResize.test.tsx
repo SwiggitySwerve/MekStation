@@ -21,6 +21,7 @@ import {
   createInteractiveSessionStub,
   GameplayLayout,
 } from './addInteractiveCombatCoreUI.smoke.test-helpers';
+import { resizeTo } from './viewport.test-helpers';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
@@ -47,24 +48,6 @@ const original = {
   width: window.innerWidth,
   height: window.innerHeight,
 };
-
-/** Resize the window and wait out the viewport hook's debounce. */
-async function resizeTo(width: number, height: number): Promise<void> {
-  await act(async () => {
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      writable: true,
-      value: width,
-    });
-    Object.defineProperty(window, 'innerHeight', {
-      configurable: true,
-      writable: true,
-      value: height,
-    });
-    window.dispatchEvent(new Event('resize'));
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  });
-}
 
 function play() {
   const base = createDemoSession();

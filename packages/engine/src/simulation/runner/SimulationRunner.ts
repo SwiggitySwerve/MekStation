@@ -162,10 +162,6 @@ export class SimulationRunner {
     this.seed = seed;
     this.invariantRunner = invariantRunner ?? new InvariantRunner();
     this.detectorConfig = detectorConfig ?? {};
-    // Factory defaults to BotPlayer so every existing callsite
-    // continues to produce identical behavior. When aiPlayerFactoryBySide is
-    // provided it takes precedence: wrap side A + B factories via SideKeyedAIPlayer
-    // so each unit receives the correct variant without changing runner internals.
     if (aiPlayerFactoryBySide) {
       const { A: factoryA, B: factoryB } = aiPlayerFactoryBySide;
       this.aiPlayerFactory = (random, behavior) =>
@@ -184,9 +180,6 @@ export class SimulationRunner {
     const manifestSeedMap = new Map<string, CriticalSlotManifest>();
     const movementCapabilityMap = new Map<string, IMovementCapability>();
     if (hydration) {
-      // forEach avoids relying on Map iterator protocol — tsconfig target
-      // is ES5 and downlevelIteration is off, so `for..of` over a Map
-      // would force a transpile flag flip across the whole project.
       hydration.forEach((data, unitId) => {
         const { movement, state, weapons } = runnerConstruction(data);
         weaponsMap.set(unitId, weapons);
@@ -228,14 +221,7 @@ export class SimulationRunner {
     const { grid, seededHexTerrain } = createRunnerBoard(config);
     const manifestsByUnit = this.createCriticalSlotManifestRunMap();
 
-    // Per `emit-game-created-from-runner` (`simulation-system` delta —
-    // "Runner Emits GameCreated as Seed Event"): emit `GameCreated` as
-    // event 0 so consumers of the persisted NDJSON event log (notably
-    // the replay-viewer reducer) can seed their unit roster from
-    // `payload.units`. Before this change, the runner produced event
-    // logs that started with `movement_declared`, leaving downstream
-    // consumers without the unit list; the replay viewer's hex map
-    // could not render any tokens.
+    // `GameCreated` is event 0 and carries the unit roster in `payload.units`.
     const { opening, state } = createRunnerOpening({
       config,
       units,
@@ -655,21 +641,7 @@ export class SimulationRunner {
 
     violations.push(...convertAnomaliesToViolations(anomalies));
 
-    // "Event Envelope Replay Source Discriminator": every IGameEvent emitted by
-    // the swarm runner SHALL carry `replaySource: Swarm` on the envelope.
-    // Threading the discriminator through every one of the 30+
-    // `createGameEvent` callsites in `SimulationRunner.run()` and
-    // `phases/{movement,physicalAttack,postCombat}.ts` would be a large
-    // mechanical churn; the post-stamp pattern below applies the discriminator
-    // at the runner boundary right before the events leave `run()` so consumers
-    // (NDJSON writers, manifest builders, scenario tests) see the field
-    // populated everywhere it matters.
-    //
-    // Existing `replaySource` values are preserved — a future emitter
-    // that explicitly sets a non-Swarm source (e.g. a hypothetical
-    // future code path that calls into the runner from a non-swarm
-    // context) keeps its value. Only events with an undefined field are
-    // back-filled.
+    // Events without a `replaySource` come from the swarm.
     const stampedEvents: readonly IGameEvent[] = events.map((event) =>
       event.replaySource !== undefined
         ? event

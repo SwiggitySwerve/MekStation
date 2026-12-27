@@ -1,6 +1,5 @@
 /**
  * Two horizontal launchers can share one tall measured shoulder insert.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISeatHardpoint } from '../../miniatureHierarchy/hardpoints';
 import type { IPodProfile } from '../../miniatureHierarchy/podProfile';

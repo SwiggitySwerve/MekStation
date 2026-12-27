@@ -1,5 +1,3 @@
-// Jest discovery wrapper. The suite bodies live in imported test helpers
-// so maintenance scans can flag the wrapper without treating every case
-// collection as one oversized file.
-import './scenarioGenerator.chunk-1.test-helpers';
+// Jest discovery wrapper. The suite bodies live in imported test helpers.
+import './scenarioGenerator.core.test-helpers';
 import './scenarioGenerator.chunk-2.test-helpers';

@@ -12,14 +12,8 @@
  * declarations in flight rather than a stale view of the board. Whether a
  * player may queue a second command while one is unacked is a real
  * product decision about tactical play; this gate is about refusing
- * commands the client knows the server will not honour. Conflating the
- * two would change how queuing works as a side effect, so the gated set
- * below is exactly four conditions - rebuild, stale branch, blocked
- * recovery, and required convergence - and nothing else.
- *
- * `commandsEnabled` therefore stays unread by this gate. It is still the
- * right field for a surface that wants "is my view authoritative at all",
- * and the divergence is deliberate rather than an oversight.
+ * commands the client knows the server will not honour. So every posture
+ * in `GATE_REASONS` refuses commands, and pending and sealed do not.
  */
 
 import type { ITacticalLifecyclePosture } from '@/lib/multiplayer/tacticalLifecycleState';
@@ -45,25 +39,21 @@ const GATE_REASONS = {
   behind: 'Catching up on match updates. Your board is behind the server.',
 } as const;
 
-/** The postures 19.2 gates. Everything else is playable. */
+/** The gated postures. Everything else is playable. */
 export type GatedTacticalState = keyof typeof GATE_REASONS;
 
 /**
  * Whether commands may be issued in this posture.
  *
  * Returns `available: true` for an absent posture: a surface with no
- * lifecycle behind it - the single-player dock - keeps its pre-19.2
- * behaviour rather than silently refusing commands that were always safe.
+ * lifecycle behind it - the single-player dock - is not silently refused
+ * commands that were always safe.
  */
 export function tacticalCommandAvailability(
   posture: ITacticalLifecyclePosture | undefined,
 ): CommandAvailability {
   if (posture === undefined) return { available: true };
   const reason = GATE_REASONS[posture.state as GatedTacticalState];
-  // Every gated posture has a reason by construction - the gated set IS
-  // the key set of the reason map, so a posture cannot be refused without
-  // one. That is what makes the dead-button case unrepresentable rather
-  // than merely untested.
   return reason === undefined
     ? { available: true }
     : { available: false, reason };

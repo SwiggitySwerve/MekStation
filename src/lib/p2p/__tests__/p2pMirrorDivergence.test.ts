@@ -3,12 +3,8 @@
  * findings #62 and #79).
  *
  * When a guest's stored match log disagrees with the peer's authoritative
- * stream, `reconcileMatchLogMirror` DELETES the durable log and
- * `applyReplayStream` appends the peer's events on top of whatever the
- * in-memory session already had - then calls `setLive()`. The client
- * detects that its history was wrong and tells itself everything is fine
- * (#79). `onMirrorPrefixDivergence` has been the intended way to say so
- * since the P2P work landed, and nothing ever passed one (#62).
+ * stream, the board needs a rebuild, and only a completed rebuild clears
+ * the flag (#79).
  *
  * These rows pin the gate's answer. The divergence is deliberately NOT
  * an arm of `localMatchStatus`: the peer-presence detector rewrites that
@@ -109,14 +105,10 @@ describe('useP2PMirrorStore', () => {
     expect(useP2PMirrorStore.getState().divergenceFor('p2p-ROOM02')).toBeNull();
   });
 
-  it('offers no way to clear a divergence for the match it happened in', () => {
-    // E4c-B1 ships the refusal, not the recovery. The board really is
-    // wrong until it is rebuilt from the peer's log, and a clear() the
-    // UI could call would be a button that lies. `reset` exists for a
-    // fresh session, and clearing by recording a `match` verdict must
-    // NOT work - after a divergence the log was deleted, so the very
-    // next reconcile returns `match` trivially, and treating that as
-    // recovery is the false-clear this row forbids.
+  it('does not clear a divergence when a later verdict is `match`', () => {
+    // After a divergence the log was deleted, so the very next reconcile
+    // returns `match` trivially; treating that as recovery would be a
+    // false clear.
     const store = useP2PMirrorStore.getState();
     store.recordDivergence('p2p-ROOM01', { kind: 'truncated', position: 2 });
     store.recordDivergence('p2p-ROOM01', { kind: 'match' });

@@ -4,19 +4,10 @@ import type {
   IHexCoordinate,
   IHexTerrain,
   IMovementRangeHex,
-  IUnitToken,
-  IWeaponStatus,
   MapProjectionMode,
 } from '@/types/gameplay';
 
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import {
-  Facing,
-  GameSide,
-  MovementType,
-  TerrainType,
-  TokenUnitType,
-} from '@/types/gameplay';
+import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
 
 import {
   formatElevationLabel,
@@ -31,6 +22,7 @@ import {
   ZOOM_MAX,
   ZOOM_MIN,
 } from '../useMapInteraction.constants';
+import { makeToken, makeWeapon } from './mapFixtures.test-helpers';
 
 const TERRAIN_COORDS: readonly IHexCoordinate[] = [
   { q: 0, r: -2 },
@@ -90,36 +82,6 @@ function buildTerrainMatrix(): readonly IHexTerrain[] {
     elevation: (index % 7) - 3,
     features: [{ type, level: terrainFeatureLevel(type) }],
   }));
-}
-
-function makeToken(overrides: Partial<IUnitToken>): IUnitToken {
-  return {
-    unitId: 'unit',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'UNT',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
-
-function makeWeapon(overrides: Partial<IWeaponStatus> = {}): IWeaponStatus {
-  return {
-    id: 'medium-laser',
-    name: 'Medium Laser',
-    location: 'right_arm',
-    destroyed: false,
-    firedThisTurn: false,
-    heat: 3,
-    damage: 5,
-    ranges: { short: 2, medium: 4, long: 6 },
-    ...overrides,
-  };
 }
 
 function assertTerrainElevationProjectionMetadata(
@@ -294,7 +256,6 @@ export {
   makeWeapon,
   render,
   screen,
-  useAnimationQueue,
 };
 
 export type {

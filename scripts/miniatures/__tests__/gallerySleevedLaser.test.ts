@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -25,14 +24,13 @@ import type { IRemoval } from '../gallery/types';
 import { pairedBarrel } from '../gallery/barrels';
 import { registerTorsoCollars } from '../gallery/collarBounds';
 import { galleryCutPlan } from '../gallery/cuts';
-import { readGalleryJobs } from '../gallery/inputs';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { sleeveWall } from '../gallery/sleeveWall';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace, removalShortfall } from '../gallery/stripCandidates';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { galleryPrintFixture } from './galleryPrint.test-support';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -44,14 +42,11 @@ function box(
   material = M.Armor,
   group = G.Upper,
 ): IMiniatureSurface {
-  const g = new BoxGeometry(...size).translate(...at);
-  return {
-    group,
+  return geometrySurface(
+    new BoxGeometry(...size).translate(...at),
     material,
-    positions: Float32Array.from(g.getAttribute('position').array),
-    normals: Float32Array.from(g.getAttribute('normal').array),
-    indices: Uint32Array.from(g.getIndex()!.array),
-  };
+    group,
+  );
 }
 
 it('moves matching flanks only with a measured socket and a clear connection across the waist', () => {
@@ -95,19 +90,7 @@ it('moves matching flanks only with a measured socket and a clear connection acr
 });
 
 const id = 'kheper-khp-7r';
-async function loadPrint() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([id]);
-  const rosters = new Map<string, IGalleryRoster>();
-  for (const variant of job.body.variantIds)
-    rosters.set(variant, await readGalleryRoster(variant, C.BIPED));
-  return selectGalleryPrint(job, recipes, rosters, directory);
-}
-let cached: ReturnType<typeof loadPrint> | undefined;
-const print = () => (cached ??= loadPrint());
+const print = galleryPrintFixture(id);
 
 itWithModels(
   'removes only the recessed left laser inside the lower chest sleeve on both Kheper meshes',

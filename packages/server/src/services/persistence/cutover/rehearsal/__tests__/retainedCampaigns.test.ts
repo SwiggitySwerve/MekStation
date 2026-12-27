@@ -1,7 +1,3 @@
-/**
- * References in auxiliary stores can outlive the campaign and every
- * journal stream. Rehearsal must still identify the missing owner.
- */
 import Database from 'better-sqlite3';
 import { readFileSync } from 'node:fs';
 

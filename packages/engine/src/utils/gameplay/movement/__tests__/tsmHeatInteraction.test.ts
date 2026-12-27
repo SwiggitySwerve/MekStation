@@ -2,8 +2,7 @@
  * Tests for `getEffectiveWalkMP` — the combined integration of TSM bonus and
  * heat-induced movement penalty against base walk MP.
  *
- * Closes the verifier PARTIAL on archived `wire-heat-generation-and-effects`
- * task 7.2 by exercising the three canonical combined-state cases.
+ * Heat 9 activates the myomer and its own heat penalty still applies.
  */
 
 import { describe, expect, it } from '@jest/globals';

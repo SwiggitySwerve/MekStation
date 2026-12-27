@@ -6,10 +6,7 @@ import {
 } from '@/stores/useCustomizerSettingsStore';
 import { MechLocation } from '@/types/construction';
 
-import type {
-  LocationArmorValues,
-  LocationContentProps,
-} from './LocationTypes';
+import type { LocationContentProps } from './LocationTypes';
 
 import { ArmorLocationInteractionGroup } from './ArmorLocationInteractionGroup';
 import {
@@ -20,7 +17,6 @@ import {
   TacticalLocationContent,
   PremiumLocationContent,
 } from './LocationValidation';
-import { LocationPosition } from './MechSilhouette';
 
 export type { LocationArmorValues } from './LocationTypes';
 
@@ -34,14 +30,8 @@ const LOCATION_CONTENT: Record<
   'premium-material': PremiumLocationContent,
 };
 
-export interface VariantLocationProps {
+export interface VariantLocationProps extends LocationContentProps {
   location: MechLocation;
-  label: string;
-  pos: LocationPosition;
-  data: LocationArmorValues;
-  showRear: boolean;
-  isSelected: boolean;
-  isHovered: boolean;
   variant: ArmorDiagramVariant;
   onClick: () => void;
   onHover: (hovered: boolean) => void;

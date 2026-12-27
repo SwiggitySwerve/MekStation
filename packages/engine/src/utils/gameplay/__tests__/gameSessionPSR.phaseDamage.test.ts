@@ -114,7 +114,6 @@ function laserHit(session: IGameSession): IGameSession {
           shortRange: 3,
           mediumRange: 6,
           longRange: 9,
-          isCluster: false,
         },
       ],
       2,

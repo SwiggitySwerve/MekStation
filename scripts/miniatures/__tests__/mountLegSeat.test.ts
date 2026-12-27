@@ -3,11 +3,9 @@
  * prepared contact is judged against that group alone, and a seat fixed to
  * the legs must stay clear of everything that turns above it at every torso
  * twist the game's pose code draws. Upper seats keep their exact bytes.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { createHash } from 'node:crypto';
 
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { V3 } from '@/components/gameplay/tabletop/mechMeshGround';
 
 import {
@@ -33,38 +31,7 @@ import {
 } from '../mounts/contract';
 import { MountLevel, surfaceDigest } from '../mounts/geometry';
 import { enumerateShells, type ILoadedSource } from '../mounts/source';
-
-type Box = readonly [V3, V3];
-
-/** A closed box surface, twelve triangles, unit normals from its centre. */
-function box(group: G, material: M, [lo, hi]: Box): IMiniatureSurface {
-  const positions: number[] = [],
-    normals: number[] = [];
-  for (let k = 0; k < 8; k++) {
-    const p = [0, 1, 2].map((a) => ((k >> a) & 1 ? hi[a] : lo[a]));
-    const d = p.map((v, a) => v - (lo[a] + hi[a]) / 2);
-    const n = Math.hypot(...d);
-    positions.push(...p);
-    normals.push(...d.map((v) => v / n));
-  }
-  // Two triangles per face, corners indexed by their x, y, z bits.
-  const faces = [
-    [0, 2, 6, 4],
-    [1, 5, 7, 3],
-    [0, 4, 5, 1],
-    [2, 3, 7, 6],
-    [0, 1, 3, 2],
-    [4, 6, 7, 5],
-  ];
-  const indices = faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]);
-  return {
-    group,
-    material,
-    positions: Float32Array.from(positions),
-    normals: Float32Array.from(normals),
-    indices: Uint32Array.from(indices),
-  };
-}
+import { box, syntheticSeat, type Box } from './mountSynthetic.test-support';
 
 // A twenty-unit figure in body units: a leg under a torso, and an arm
 // hanging beside the torso at 60 degrees around the twist axis, low enough
@@ -167,22 +134,8 @@ const CARRIERS = [
   },
 ];
 
-function seat(id: string, parent: G, point: V3, support: number): ISeat {
-  return {
-    id,
-    parent,
-    location: parent === G.Lower ? 'Left Leg' : 'Left Torso',
-    side: 'left',
-    facing: 'front',
-    source: { point, pitch: 0, roll: 0, scale: 1 },
-    rest: { origin: point, forward: [0, 1, 0], up: [0, 0, 1], scale: 1 },
-    profile: plug,
-    support,
-    fixtures: [],
-    allowed: ['test-pod', 'test-bracket'],
-    empty: { treatment: 'original' },
-  } as unknown as ISeat;
-}
+const seat = (id: string, parent: G, point: V3, support: number) =>
+  syntheticSeat(id, parent, point, support, ['test-pod', 'test-bracket']);
 
 function place(
   seats: readonly ISeat[],
@@ -372,10 +325,7 @@ describe('a leg seat stays clear of the turning upper body', () => {
 });
 
 describe('a recipe seat names the group its location moves with', () => {
-  const wasp = () =>
-    JSON.parse(
-      JSON.stringify(readBodyRecipe(BODY_DIRECTORY + '/wasp-wsp-1l.json')),
-    ) as IMountRecipe;
+  const wasp = () => readBodyRecipe(BODY_DIRECTORY + '/wasp-wsp-1l.json');
   const withSeat = (location: string, parent: G) => {
     const r = wasp();
     r.seats.push({

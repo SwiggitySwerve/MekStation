@@ -1,39 +1,52 @@
 /**
- * Share Link Service Tests
- *
- * Tests for share link creation, redemption, and URL handling.
+ * @jest-environment node
  */
+
+import Database from 'better-sqlite3';
 
 import type { IShareLink } from '@/types/vault';
 
+import { ShareLinkRepository } from '@/services/vault/ShareLinkRepository';
 import {
   ShareLinkService,
   type ICreateShareLinkOptions,
 } from '@/services/vault/ShareLinkService';
 
-import { MockShareLinkRepository } from './shareLinkService.test-helpers';
+let database: Database.Database;
 
-// =============================================================================
-// Mock Repository
-// =============================================================================
+jest.mock('@/services/persistence', () => ({
+  getSQLiteService: () => ({
+    initialize: jest.fn(),
+    getDatabase: () => database,
+  }),
+}));
 
-// =============================================================================
-// Tests
-// =============================================================================
+const link = (maxUses: number | null, useCount: number): IShareLink => ({
+  id: 'test',
+  token: 'test',
+  scopeType: 'item',
+  scopeId: 'test',
+  scopeCategory: null,
+  level: 'read',
+  expiresAt: null,
+  maxUses,
+  useCount,
+  createdAt: new Date().toISOString(),
+  isActive: true,
+});
 
 describe('ShareLinkService', () => {
-  let mockRepo: MockShareLinkRepository;
   let service: ShareLinkService;
 
   beforeEach(() => {
-    mockRepo = new MockShareLinkRepository();
-    // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-    service = new ShareLinkService(mockRepo as any, 'mekstation://share');
+    database = new Database(':memory:');
+    service = new ShareLinkService(
+      new ShareLinkRepository(),
+      'mekstation://share',
+    );
   });
 
-  // ===========================================================================
-  // Creating Share Links
-  // ===========================================================================
+  afterEach(() => database.close());
 
   describe('create', () => {
     it('should create item share link', async () => {
@@ -362,6 +375,44 @@ describe('ShareLinkService', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('not found');
+    });
+  });
+
+  describe('isLinkValid', () => {
+    it('should return true for valid active link', async () => {
+      const createResult = await service.create({
+        scopeType: 'item',
+        scopeId: 'unit-123',
+        level: 'read',
+      });
+
+      expect(service.isLinkValid(createResult.link!)).toBe(true);
+    });
+
+    it('should return false for inactive link', async () => {
+      const createResult = await service.create({
+        scopeType: 'item',
+        scopeId: 'unit-123',
+        level: 'read',
+      });
+      await service.deactivate(createResult.link!.id);
+      const link = await service.getById(createResult.link!.id);
+
+      expect(service.isLinkValid(link!)).toBe(false);
+    });
+
+    it('should return false for max uses reached', () => {
+      expect(service.isLinkValid(link(5, 5))).toBe(false);
+    });
+  });
+
+  describe('getRemainingUses', () => {
+    it.each([
+      ['null for unlimited', null, 100, null],
+      ['remaining count', 10, 3, 7],
+      ['0 when exceeded', 5, 10, 0],
+    ])('should return %s', (_case, maxUses, useCount, remaining) => {
+      expect(service.getRemainingUses(link(maxUses, useCount))).toBe(remaining);
     });
   });
 });

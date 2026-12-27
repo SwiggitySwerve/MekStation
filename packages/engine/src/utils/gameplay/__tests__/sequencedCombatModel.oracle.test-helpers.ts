@@ -6,9 +6,8 @@
  * compared with the prediction while the window is open, and with the
  * consumed slots once resolution has started.
  *
- * Model bounds the oracles rely on, each asserted rather than assumed:
- * no shutdown, ejection, retreat or withdrawal; no early physical window;
- * no displacement (punches only), so positions after movement are fixed.
+ * Checks exclude shutdown, ejection, retreat, withdrawal and early melee.
+ * Punches alone are assumed to leave post-move positions fixed.
  */
 import { isDeepStrictEqual } from 'node:util';
 
@@ -18,6 +17,7 @@ import {
   type IGameEvent,
   type IGameSession,
   type IPhaseChangedPayload,
+  type IPilotHitPayload,
 } from '@/types/gameplay';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import {
@@ -51,13 +51,6 @@ const RESOLUTION_EVENTS: ReadonlySet<Event> = new Set([
   Event.UnitDestroyed,
 ]);
 
-interface IPilotHitFacts {
-  readonly unitId: string;
-  readonly totalWounds: number;
-  readonly consciousnessCheckRequired: boolean;
-  readonly consciousnessCheckPassed?: boolean;
-}
-
 /**
  * Read the recorded results, including a later passed check. This checks
  * MekStation's replay contract under "A skipped pilot recovers during
@@ -69,7 +62,7 @@ function noteCasualty(out: Map<string, Casualty>, e: IGameEvent): void {
     return;
   }
   if (e.type !== Event.PilotHit) return;
-  const hit = e.payload as IPilotHitFacts;
+  const hit = e.payload as IPilotHitPayload;
   if (out.get(hit.unitId) === 'destroyed') return;
   if (hit.totalWounds >= PILOT_DEATH_WOUND_THRESHOLD)
     out.set(hit.unitId, 'destroyed');
@@ -99,14 +92,10 @@ export interface IWindow {
 
 /** Splits the log at each phase entry. Events before the first are dropped. */
 export function windowsOf(events: readonly IGameEvent[]): IWindow[] {
-  const windows: {
-    phase: Phase;
-    from: Phase;
-    turn: number;
-    openIndex: number;
+  const windows: (Omit<IWindow, 'closed' | 'events'> & {
     events: IGameEvent[];
     closed: boolean;
-  }[] = [];
+  })[] = [];
   events.forEach((e, i) => {
     if (e.type === Event.PhaseChanged) {
       const last = windows.at(-1);

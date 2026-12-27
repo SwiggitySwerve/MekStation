@@ -2,7 +2,6 @@
  * Retain the pelvic bridge on the reviewed biped prints. A fused thigh
  * needs a closed section below the bridge. Separate braces travel with
  * the leg they touch, even if their centers are above its original cut.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

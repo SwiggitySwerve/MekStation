@@ -11,7 +11,6 @@
  * pixels wide also stays open in steep views from behind, at headings of about
  * 340 to 350 and 10 to 20. On the board, under one pixel of the right face's
  * lower front corner shows through the collar.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

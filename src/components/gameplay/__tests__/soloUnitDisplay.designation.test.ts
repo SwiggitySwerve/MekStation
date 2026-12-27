@@ -8,14 +8,7 @@
 import type { IGameSession, IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 import { WeightClass } from '@/types/enums/WeightClass';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 
 import {
   buildSoloTokens,

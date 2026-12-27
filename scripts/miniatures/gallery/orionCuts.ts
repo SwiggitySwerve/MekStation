@@ -1,7 +1,6 @@
 /**
  * Orion damage cuts. Losing a leg must also take the hip block that the
  * studio mesh carries in the upper group (see orionHipBlocks).
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

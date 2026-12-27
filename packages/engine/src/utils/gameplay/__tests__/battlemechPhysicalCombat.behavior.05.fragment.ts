@@ -13,6 +13,7 @@ import {
   getEligiblePhysicalAttacks,
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
+  expectDeclarationRefused,
 } from './battlemechPhysicalCombat.behavior.test-helpers';
 import { handWeapons } from './handWeapons.test-helpers';
 
@@ -235,24 +236,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext({ pushDestinationValid: false }),
     );
 
-    const declarations = session.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackDeclared,
-    );
-    const rejection = session.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    const payload = rejection?.payload as IPhysicalAttackResolvedPayload;
-
-    expect(declarations).toHaveLength(0);
-    expect(payload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'DestinationBlocked',
-    });
+    expectDeclarationRefused(session, 'push', 'DestinationBlocked');
   });
 
   it('caps non-Melee Master units at one accepted physical attack declaration per turn', () => {

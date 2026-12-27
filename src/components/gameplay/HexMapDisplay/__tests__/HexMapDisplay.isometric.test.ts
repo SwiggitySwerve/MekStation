@@ -1,6 +1,6 @@
-import type { IHexTerrain, IUnitToken } from '@/types/gameplay';
+import type { IHexTerrain } from '@/types/gameplay';
 
-import { Facing, GameSide, TerrainType, TokenUnitType } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay';
 
 import {
   buildIsometricSceneItems,
@@ -18,6 +18,7 @@ import {
   rotateAxialCamera,
 } from '../projection';
 import { hexToPixel } from '../renderHelpers';
+import { makeMapToken as makeToken } from './mapTokens.test-helpers';
 
 function makeTerrain(
   q: number,
@@ -41,22 +42,6 @@ function makeTerrainLookup(
       hexTerrain,
     ]),
   );
-}
-
-function makeToken(overrides: Partial<IUnitToken> = {}): IUnitToken {
-  return {
-    unitId: 'unit',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'UNT',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
 }
 
 function isHexItem(

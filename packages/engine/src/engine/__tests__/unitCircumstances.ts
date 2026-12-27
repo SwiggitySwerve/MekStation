@@ -5,6 +5,7 @@ import { Facing, type MovementType } from '@/types/gameplay';
 import {
   createMovementDeclaredEvent,
   createShutdownCheckEvent,
+  createUnitEjectedEvent,
   createUnitFellEvent,
 } from '@/utils/gameplay/gameEvents';
 
@@ -67,5 +68,18 @@ export function hasFallen(
       newFacing,
       pilotDamage: 0,
     }),
+  );
+}
+
+export function hasEjected(session: InteractiveSession, unitId: string): void {
+  recordEvent(session, ({ id, currentState: { turn, phase } }, sequence) =>
+    createUnitEjectedEvent(
+      id,
+      sequence,
+      turn,
+      phase,
+      unitId,
+      'player_declared',
+    ),
   );
 }

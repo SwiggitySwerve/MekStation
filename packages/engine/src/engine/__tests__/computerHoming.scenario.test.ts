@@ -19,6 +19,7 @@ import {
 import { createMinimalGrid, toAIUnitState } from '../GameEngine.helpers';
 import { runAttackPhase as runSessionAttacks } from '../GameEngine.phases';
 import { adapted, catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 /** One Arrow IV launcher with standard and homing rounds. */
 const ATLAS_C3 = 'battlemechs/3-succession-wars/experimental/Atlas C 3';
@@ -36,11 +37,6 @@ const weaponsOf = (battle: ICatalogBattle) =>
     ['target', battle.target.weapons],
     ['friend', adapted(TAGGER, GameSide.Player, 'friend').weapons],
   ]);
-
-const of = <Payload>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map((event) => event.payload as Payload);
 
 const tagIds = (battle: ICatalogBattle) =>
   weaponsOf(battle)

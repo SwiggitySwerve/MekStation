@@ -136,7 +136,7 @@ function dropshipBaseFuelPointsPerTon(tonnage: number): number {
 }
 
 /** Jumpship.java:622-630 (MegaMek 48fcb2f64). */
-function capitalBaseFuelPointsPerTon(tonnage: number): number {
+export function capitalBaseFuelPointsPerTon(tonnage: number): number {
   if (tonnage < 110000) return 10;
   if (tonnage < 250000) return 5;
   return 2.5;

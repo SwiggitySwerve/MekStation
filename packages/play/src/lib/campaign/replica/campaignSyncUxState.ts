@@ -1,19 +1,10 @@
 /**
  * Synchronization state a guest can actually act on.
  *
- * The guest surface has, until now, offered its command controls
- * whenever it rendered. That is wrong in a way a player experiences
- * directly: a guest whose replica is mid-backfill, retrying a dropped
- * socket, or sitting on a stream the source refused is looking at a view
- * that does not match the campaign, and every control on it proposes
- * against state that has already moved. The proposal is not corrupt - the
- * GM arbitrates it - but it is made blind, and the guest is given no
- * reason to think so.
- *
- * So the states are PERSISTENT rather than a toast. A transient
- * notification answers "what just happened"; a player mid-session needs
- * "can I act right now", and that has to be readable at any moment
- * without having caught a message that already faded.
+ * A guest whose replica is catching up, retrying or refused is looking at a
+ * view that may not match the campaign, so these states are persistent
+ * rather than a toast: "can I act right now" has to be readable at any
+ * moment.
  *
  * Strict precedence, because more than one can be true and only the most
  * severe is worth acting on:
@@ -135,8 +126,6 @@ function deriveState(input: ICampaignSyncUxInput): CampaignSyncUxState {
  * mapper cannot produce `behind` - that state needs both a delivered and
  * an applied position, which the D6 replica dialler tracks but the guest
  * mirror does not carry today. Rather than synthesise it from a single
- * number, the mapper stays within what the client actually knows; a
- * surface fed by the dialler gets the full six.
  *
  * `missing-token` is `blocked` rather than a retry posture on purpose:
  * no amount of waiting produces a credential, and telling a player

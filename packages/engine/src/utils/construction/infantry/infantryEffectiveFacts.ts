@@ -36,6 +36,7 @@ import {
 } from './infantrySourceMounts';
 import { buildProtectionAndOffenseTags } from './infantrySourceTags';
 import {
+  copyNonEmpty,
   isLegacyInfantryEditorState,
   type LegacyInfantryUpgradeInput,
   upgradeLegacyInfantryState,
@@ -45,11 +46,9 @@ import {
   mapSourceArmorKit,
   parseAugmentationTokens,
   sourceBeastMount,
+  trooperArmorKitName,
 } from './libraryMappingHelpers';
-import {
-  getInfantryKitDivisor,
-  resolveInfantryArmorFlags,
-} from './nativeArmorKits';
+import { resolveInfantryArmorFlags } from './nativeArmorKits';
 import { resolveInfantryOffenseSource } from './platoonComposition';
 
 export interface EffectiveInfantryFacts {
@@ -79,7 +78,6 @@ export interface EffectiveInfantryFacts {
   readonly srmMunition: string | undefined;
   readonly protection: ReturnType<typeof resolveInfantryProtection>;
   readonly movement: ReturnType<typeof resolveInfantryOffenseSource>;
-  readonly armorKitChanged: boolean;
   readonly damageDivisorOverridden: boolean;
 }
 
@@ -96,13 +94,6 @@ export function buildEquipmentSource(
     return { equipment: state.librarySource.equipment };
   }
   return undefined;
-}
-
-function nonEmptyRecord<T>(
-  record: Readonly<Record<string, T>> | undefined,
-): Readonly<Record<string, T>> | undefined {
-  if (!record || Object.keys(record).length === 0) return undefined;
-  return { ...record };
 }
 
 export interface ResolveEffectiveInfantryFactsOptions {
@@ -162,12 +153,12 @@ export function resolveEffectiveInfantryFacts(
     ? parseAugmentationTokens(state.augmentationType)
     : [];
   const baseProsthetics = state.isAugmented
-    ? nonEmptyRecord<string>(
+    ? copyNonEmpty<string>(
         state.prostheticEnhancements ?? legacySource?.prostheticEnhancements,
       )
     : undefined;
   const baseProstheticCounts = baseProsthetics
-    ? nonEmptyRecord<number>(
+    ? copyNonEmpty<number>(
         state.prostheticEnhancementCounts ??
           legacySource?.prostheticEnhancementCounts,
       )
@@ -177,10 +168,7 @@ export function resolveEffectiveInfantryFacts(
     buildEquipmentSource(state),
     state.fieldGuns,
   );
-  const trooperKitInRows = baseEquipment
-    .filter((e) => e.location === 'TROOPERS')
-    .map((e) => e.name ?? e.id)
-    .find((name) => getInfantryKitDivisor(name) !== undefined);
+  const trooperKitInRows = trooperArmorKitName(baseEquipment);
 
   const hasExplicitArmorFields =
     state.mountedInstallations !== undefined ||
@@ -333,11 +321,6 @@ export function resolveEffectiveInfantryFacts(
   let cachedMovement:
     | ReturnType<typeof resolveInfantryOffenseSource>
     | undefined;
-  const getMovement = () =>
-    (cachedMovement ??= resolveInfantryOffenseSource(
-      tags,
-      protection.isArmorEncumbering,
-    ));
   const fieldGunRows = equipment.filter((m) => m.location === 'FIELD_GUNS');
 
   return {
@@ -385,9 +368,11 @@ export function resolveEffectiveInfantryFacts(
       (hasExplicitArmorFields ? undefined : legacySource?.srmMunition),
     protection,
     get movement() {
-      return getMovement();
+      return (cachedMovement ??= resolveInfantryOffenseSource(
+        tags,
+        protection.isArmorEncumbering,
+      ));
     },
-    armorKitChanged,
     damageDivisorOverridden,
   };
 }

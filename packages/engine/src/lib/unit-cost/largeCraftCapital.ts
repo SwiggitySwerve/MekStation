@@ -3,6 +3,8 @@
  * 48fcb2f64 common/cost/JumpShipCostCalculator.java (WarShip and SpaceStation
  * calculators have the same lines).
  */
+import { capitalBaseFuelPointsPerTon } from '@/utils/construction/aerospace/fuelCalculations';
+
 import type { EquipmentPriceLookup } from './priceLookup';
 
 import { largeArmorCost } from './largeCraftArmor';
@@ -29,8 +31,7 @@ export function capitalCommonCost(
 ): number {
   if (unit.hasHPG === undefined) unpriced.add('hasHPG');
   // Jumpship.java:1051-1059.
-  const fuelPerTon =
-    unit.tonnage >= 250_000 ? 2.5 : unit.tonnage >= 110_000 ? 5 : 10;
+  const fuelPerTon = capitalBaseFuelPointsPerTon(unit.tonnage);
   return (
     200_000 +
     10 * unit.tonnage +

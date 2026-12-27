@@ -1,57 +1,21 @@
 /**
- * Per-change smoke tests for `add-attack-phase-ui`.
- *
- * Covers:
- *
- *  - 11.1 Unit test: selecting a weapon adds it to `attackPlan`
- *  - 11.2 Unit test: out-of-range weapons cannot be fired
- *  - 11.4 Integration test: pick target → select weapons → preview →
- *        confirm → event log has AttackDeclared entry
- *  - 11.5 Integration test: zero-ammo ammo-weapon cannot be fired
- *
- * Why a dedicated file: the combat-phase MVP smoke file already covers
- * baseline WeaponSelector + forecast modal shape. This closeout adds
- * three new behaviors — collapsible weapons header, zero-ammo fire
- * block, and the full commit wire-through that hits the engine's
- * `applyAttack` entry point which itself emits `AttackDeclared`.
+ * Per-change smoke tests for `add-attack-phase-ui`: the weapon selector's
+ * selection callback, disabled states and range penalties.
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import '@testing-library/jest-dom';
 import type { IWeapon } from '@/simulation/ai/types';
 
 import { WeaponSelector } from '@/components/gameplay/WeaponSelector';
-import { useGameplayStore } from '@/stores/useGameplayStore';
+
+import { ac20, mediumLaser } from './addCombatPhaseUIFlows.smoke.test-helpers';
 
 // ---------------------------------------------------------------------------
 // Common weapon fixtures
 // ---------------------------------------------------------------------------
 
-const mediumLaser: IWeapon = {
-  id: 'med-laser-1',
-  name: 'Medium Laser',
-  shortRange: 3,
-  mediumRange: 6,
-  longRange: 9,
-  damage: 5,
-  heat: 3,
-  minRange: 0,
-  ammoPerTon: -1,
-  destroyed: false,
-};
-const ac20: IWeapon = {
-  id: 'ac20-1',
-  name: 'AC/20',
-  shortRange: 3,
-  mediumRange: 6,
-  longRange: 9,
-  damage: 20,
-  heat: 7,
-  minRange: 0,
-  ammoPerTon: 5,
-  destroyed: false,
-};
 const lrm15: IWeapon = {
   id: 'lrm15-1',
   name: 'LRM-15',
@@ -70,10 +34,6 @@ const lrm15: IWeapon = {
 // ---------------------------------------------------------------------------
 
 describe('add-attack-phase-ui § 11.1 — weapon selection updates attackPlan', () => {
-  beforeEach(() => {
-    useGameplayStore.getState().reset();
-  });
-
   it('clicking a WeaponSelector checkbox fires onToggle with the weapon id', () => {
     const onToggle = jest.fn();
     render(
@@ -133,132 +93,6 @@ describe('add-attack-phase-ui § 11.2 — out-of-range weapons cannot be fired',
       screen.queryByTestId('weapon-out-of-range-lrm15-1'),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('weapon-checkbox-lrm15-1')).not.toBeDisabled();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// 11.4 — Integration: commitAttack writes through to the engine
-// ---------------------------------------------------------------------------
-//
-// Drives the real `useGameplayStore.commitAttack` with a fake
-// `InteractiveSession` whose `applyAttack` spy records the call.
-// InteractiveSession.applyAttack is the engine entry point that itself
-// appends `AttackDeclared` to `session.events` — that emission is
-// covered end-to-end by the unit tests in
-// `packages/engine/src/utils/gameplay/__tests__/gameEvents.test.ts` and
-// `packages/engine/src/utils/gameplay/__tests__/attackResolution.test.ts`. What we
-// prove here is the UI → store → engine wire.
-
-interface FakeSessionCalls {
-  attacks: Array<{
-    attackerId: string;
-    targetId: string;
-    weaponIds: readonly string[];
-    weaponModesByWeaponId?: Readonly<Record<string, 'Direct' | 'Indirect'>>;
-  }>;
-}
-
-function buildFakeSession(): {
-  session: unknown;
-  calls: FakeSessionCalls;
-} {
-  const calls: FakeSessionCalls = { attacks: [] };
-  const snapshot = {
-    id: 'fake',
-    createdAt: '',
-    updatedAt: '',
-    config: {
-      mapRadius: 5,
-      turnLimit: 0,
-      victoryConditions: [],
-      optionalRules: [],
-    },
-    units: [],
-    events: [],
-    currentState: {
-      gameId: 'fake',
-      status: 'active',
-      turn: 1,
-      phase: 'weapon_attack',
-      activationIndex: 0,
-      units: {},
-      turnEvents: [],
-    },
-  };
-  const fake = {
-    applyMovement: () => undefined,
-    applyAttack: (
-      attackerId: string,
-      targetId: string,
-      weaponIds: readonly string[],
-      weaponModesByWeaponId?: Readonly<Record<string, 'Direct' | 'Indirect'>>,
-    ) => {
-      calls.attacks.push({
-        attackerId,
-        targetId,
-        weaponIds,
-        ...(weaponModesByWeaponId ? { weaponModesByWeaponId } : {}),
-      });
-    },
-    getSession: () => snapshot,
-    getState: () => snapshot.currentState,
-    isGameOver: () => false,
-    getResult: () => null,
-    advancePhase: () => undefined,
-    runAITurn: () => undefined,
-    getAvailableActions: () => ({ validTargets: [] }),
-    concede: () => undefined,
-  };
-  return { session: fake, calls };
-}
-
-describe('add-attack-phase-ui § 11.4 — commit flow wires to engine applyAttack', () => {
-  beforeEach(() => {
-    useGameplayStore.getState().reset();
-  });
-
-  it('commitAttack forwards attacker / target / weapon ids to the session', () => {
-    const { session, calls } = buildFakeSession();
-    // Establish the unit context before composing its attack.
-    useGameplayStore.getState().selectUnit('attacker');
-    useGameplayStore.setState({
-      interactiveSession: session as never,
-      attackPlan: {
-        targetUnitId: 'enemy-1',
-        selectedWeapons: ['med-laser-1', 'ac20-1'],
-        weaponModeError: null,
-      },
-      weaponModesByUnitId: {
-        attacker: { 'med-laser-1': 'Direct', 'ac20-1': 'Indirect' },
-      },
-      ui: {
-        ...useGameplayStore.getState().ui,
-        selectedUnitId: 'attacker',
-        targetUnitId: 'enemy-1',
-      },
-    });
-
-    act(() => {
-      useGameplayStore.getState().commitAttack();
-    });
-
-    expect(calls.attacks).toHaveLength(1);
-    expect(calls.attacks[0]).toEqual({
-      attackerId: 'attacker',
-      targetId: 'enemy-1',
-      weaponIds: ['med-laser-1', 'ac20-1'],
-      weaponModesByWeaponId: {
-        'med-laser-1': 'Direct',
-        'ac20-1': 'Indirect',
-      },
-    });
-    // Post-commit, the plan is cleared so the forecast modal cannot be
-    // re-confirmed (task 9.3).
-    expect(useGameplayStore.getState().attackPlan).toEqual({
-      targetUnitId: null,
-      selectedWeapons: [],
-      weaponModeError: null,
-    });
   });
 });
 

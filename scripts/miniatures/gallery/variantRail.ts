@@ -2,7 +2,6 @@
  * A removable bracket is local to the requesting variant. Check the
  * stripped carrier again with the bracket installed before attributing
  * any stock fit to the blade. Never change the displayed carrier's cuts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

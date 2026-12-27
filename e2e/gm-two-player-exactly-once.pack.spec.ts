@@ -467,15 +467,9 @@ function deliveredEventTarget(frame: WireFrame): ITargetFrame | null {
 }
 
 function phaseChangeTarget(frame: WireFrame): ITargetFrame | null {
-  if (frameKind(frame) !== 'Event') return null;
   const event = objectField(frame, 'event');
-  const sequence = numberField(frame, 'deliverySequence');
-  const eventId = event === null ? null : stringField(event, 'id');
-  return event !== null &&
-    stringField(event, 'type') === 'phase_changed' &&
-    sequence !== null &&
-    eventId !== null
-    ? { deliverySequence: sequence, eventId }
+  return event !== null && stringField(event, 'type') === 'phase_changed'
+    ? deliveredEventTarget(frame)
     : null;
 }
 

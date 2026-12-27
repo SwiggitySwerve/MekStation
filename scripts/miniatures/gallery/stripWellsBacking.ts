@@ -2,7 +2,6 @@
  * A detachable launcher can repeat a set of blind holes already molded
  * into the arm. Keep the original raised rim and the seat at the measured
  * floors. Leaving the web at the lip would hide a different tube pattern.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Ray, Vector3 } from 'three';
 

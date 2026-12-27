@@ -7,8 +7,6 @@ import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
 import { correctedOutcome } from '@/lib/campaign/battle/battleCorrection';
-import { settledRoster } from '@/lib/campaign/battle/settledRoster';
-import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { rememberSeats } from '@/lib/campaign/personnel/knownSeats';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -28,6 +26,7 @@ import {
   unitDelta,
   unitReport,
   vaultPilot,
+  settledAfter,
 } from './planBattleOutcome.scenarios';
 
 const people = ['pilot', 'gunner', 'tech'];
@@ -209,22 +208,7 @@ it('gives a dead pilot the end of a dead pilot, and their seat to the next one',
   expect(ends[0]).toEqual([KIA, 6]);
   expect(ends[1]).toEqual([CampaignPilotStatus.Active, 0]);
   expect(plan.battleRecords.get('pilot')?.survived).toBe(false);
-  const after = settledRoster(
-    {
-      campaignId: 'camp-1',
-      units,
-      pilots: roster.map(serializeRosterEntry),
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-    },
-    roster.map((entry) => ({
-      ...entry,
-      ...plan.pilotPatches.get(entry.pilotId),
-    })),
-    ['ares'],
-    { unitCombatStates: {}, unitMaxStates: {} },
-  );
+  const after = settledAfter(units, roster, plan, 'ares');
   expect(after.units[0]).toMatchObject({
     pilotId: 'gunner',
     crewIds: ['tech'],

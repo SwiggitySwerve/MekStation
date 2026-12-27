@@ -5,7 +5,6 @@
  */
 import type { IGameEvent, UnitOrder } from '@/types/gameplay';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { livingTroopers } from '@/utils/gameplay/infantry/smallUnitLocations';
@@ -73,18 +72,16 @@ it.each([
     const by = battle.commander(actor);
     const other =
       battle.state.units[actor].side === 'player' ? 'guest' : 'host';
-    const order = async () =>
-      expect(
-        refusals(
-          await battle.order(by, {
-            kind: 'UnitOrder',
-            unitId: actor,
-            order: 'detonate',
-            ...(troopers && { troopers }),
-          }),
-        ),
-      ).toEqual([]);
-    await order();
+    expect(
+      refusals(
+        await battle.order(by, {
+          kind: 'UnitOrder',
+          unitId: actor,
+          order: 'detonate',
+          ...(troopers && { troopers }),
+        }),
+      ),
+    ).toEqual([]);
     expect(ordersOn(by)).toEqual(['detonate']);
     const alive = () => livingTroopers(battle.state.units[actor].structure);
     const before = alive();

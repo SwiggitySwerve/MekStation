@@ -11,6 +11,7 @@ import type {
   IPhaseChangedPayload,
 } from '@/types/gameplay';
 
+import { gameUnit } from '@/__tests__/helpers/roster';
 import {
   GAME_PHASE_ORDER,
   GameEventType,
@@ -82,18 +83,6 @@ function unit(
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
-  };
-}
-
-function gameUnit(id: string, side: GameSide) {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
   };
 }
 

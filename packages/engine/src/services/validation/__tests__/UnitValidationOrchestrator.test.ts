@@ -294,9 +294,7 @@ describe('UnitValidationOrchestrator', () => {
     });
 
     it('should respect canValidate returning false', () => {
-      registry.registerUniversalRule({
-        ...createPassingRule('ALWAYS-RUN'),
-      });
+      registry.registerUniversalRule(createPassingRule('ALWAYS-RUN'));
       registry.registerUniversalRule({
         ...createPassingRule('NEVER-RUN'),
         canValidate: () => false,

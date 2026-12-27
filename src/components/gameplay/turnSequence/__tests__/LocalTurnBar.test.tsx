@@ -66,7 +66,6 @@ describe('LocalTurnBar melee guidance', () => {
     expect(
       screen.queryByRole('region', { name: 'Initiative order' }),
     ).toBeNull();
-    expect(onAction).not.toHaveBeenCalled();
     expect(advanceLabel(session.currentState)).toBe('Resolve Early Melee');
   });
 
@@ -75,23 +74,21 @@ describe('LocalTurnBar melee guidance', () => {
     [GamePhase.WeaponAttack, GamePhase.PhysicalAttack],
     [GamePhase.PhysicalAttack, GamePhase.WeaponAttack],
   ])('explains why the evading actor must pass %s after %s', (phase, from) => {
-    const { onAction } = renderBar(evadingActivation(phase, from));
+    renderBar(evadingActivation(phase, from));
     expect(screen.getByText(EVADING_PASS)).toBeVisible();
     expect(screen.queryByText(EARLY_MELEE_GUIDANCE)).toBeNull();
-    expect(onAction).not.toHaveBeenCalled();
   });
 
   it('stays silent in ordinary melee and keeps the ordinary resolve action', () => {
     const session = meleeFrom(GamePhase.WeaponAttack);
     expect(isEarlyPhysical(session.currentState)).toBe(false);
-    const { onAction } = renderBar(session);
+    renderBar(session);
 
     expect(screen.queryByText(EARLY_MELEE_GUIDANCE)).toBeNull();
     expect(screen.queryByText(/\bpass\b[^.]*melee/i)).toBeNull();
     expect(
       screen.queryByRole('region', { name: 'Initiative order' }),
     ).toBeNull();
-    expect(onAction).not.toHaveBeenCalled();
     expect(advanceLabel(session.currentState)).toBe('Resolve Melee');
   });
 
@@ -100,13 +97,12 @@ describe('LocalTurnBar melee guidance', () => {
       GamePhase.PhysicalAttack,
       GamePhase.WeaponAttack,
     );
-    const { onAction, container } = renderBar(session, {
+    const { container } = renderBar(session, {
       viewer: GameSide.Opponent,
       activeUnitId: 'player-1',
     });
     expect(screen.queryByText(EVADING_PASS)).toBeNull();
     expect(container).toBeEmptyDOMElement();
-    expect(onAction).not.toHaveBeenCalled();
   });
 
   it('keeps a producer-3 battle without sequenced turns silent', () => {

@@ -95,17 +95,8 @@ jest.mock('@/services/equipment/EquipmentLoaderService', () => ({
   })),
 }));
 
-/**
- * Reset singleton instance for clean tests.
- */
-function resetSingleton(): void {
-  resetEquipmentRegistry();
-}
-
 describe('EquipmentRegistry', () => {
-  beforeEach(() => {
-    resetSingleton();
-  });
+  beforeEach(resetEquipmentRegistry);
 
   it('should return singleton instance', () => {
     const instance1 = getEquipmentRegistry();

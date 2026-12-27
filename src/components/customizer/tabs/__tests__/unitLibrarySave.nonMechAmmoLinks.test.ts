@@ -3,21 +3,14 @@ import type { IEquipmentItem } from '@/types/equipment';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import {
-  getCanonicalUnitService,
-  resetCanonicalUnitService,
-} from '@/services/units/CanonicalUnitService';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
-import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
-import { resetUnitRepository } from '@/services/units/UnitRepository';
-import { resetVersionRepository } from '@/services/units/VersionRepository';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { getVehicleStore } from '@/stores/vehicleStoreRegistry';
 import { UnitContract } from '@/types/contracts';
 
-import { clearSaveFamilies } from './saveStateFamilies.test-support';
-import { open, save } from './unitLibraryIdentity.test-support';
+import { coldReopen, open, save } from './unitLibraryIdentity.test-support';
 
 /** The mount and action surface the vehicle and aerospace editors share. */
 type Mount = {
@@ -66,21 +59,6 @@ const CASES: ReadonlyArray<{
     editor: (tabId) => getAerospaceStore(tabId) as unknown as LinkEditor,
   },
 ];
-
-/** Drop every editor store, tab, draft and repository cache; keep the database. */
-async function coldReopen(customId: string): Promise<TabInfo> {
-  clearSaveFamilies();
-  useTabManagerStore.setState({ tabs: [], activeTabId: null });
-  localStorage.clear();
-  resetUnitRepository();
-  resetVersionRepository();
-  resetCanonicalUnitService();
-  const listed = (await customUnitApiService.list()).find(
-    (row) => row.id === customId,
-  );
-  if (!listed) throw new Error(`${customId} missing from the library`);
-  return open(mapCustomUnitIndexEntry(listed), 'custom');
-}
 
 async function saved(tabId: string): Promise<void> {
   const outcome = await save(tabId, 'LNK-1');

@@ -206,9 +206,7 @@ it('makes custom ammo available to the existing normalizer and replaces alias ca
   expect(resolveAmmoBV(customAmmo.id).resolved).toBe(false);
 });
 
-it('keeps the critical-slot validator fallback contextual', () => {
-  const mappings = { 'Probe Ammo': customAmmo.id };
-  initializeCatalog([customWeapon], mappings, [customAmmo]);
+function scanProbeAmmo() {
   const scan = createEmptyCritScan();
   processCritAmmoSlot({
     r: scan,
@@ -217,17 +215,17 @@ it('keeps the critical-slot validator fallback contextual', () => {
     loc: 'RT',
     ml: null,
   });
+  return scan;
+}
+
+it('keeps the critical-slot validator fallback contextual', () => {
+  const mappings = { 'Probe Ammo': customAmmo.id };
+  initializeCatalog([customWeapon], mappings, [customAmmo]);
+  const scan = scanProbeAmmo();
   expect(scan.ammo).toEqual([
     { id: 'Probe Ammo', bv: 13, weaponType: customAmmo.id, location: 'RT' },
   ]);
   initializeCatalog([customWeapon], mappings);
-  const withoutAmmo = createEmptyCritScan();
-  processCritAmmoSlot({
-    r: withoutAmmo,
-    clean: 'Probe Ammo',
-    lo: 'probe ammo',
-    loc: 'RT',
-    ml: null,
-  });
+  const withoutAmmo = scanProbeAmmo();
   expect(withoutAmmo.ammo).toEqual([]);
 });

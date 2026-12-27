@@ -1,6 +1,5 @@
 import {
   GameEventType,
-  type GamePhase,
   type IConsciousnessRolledPayload,
   type IGameEvent,
   type IPilotHitPayload,
@@ -8,9 +7,13 @@ import {
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
-import type { IGameplayEventContext } from './eventContext';
+import type {
+  GameplayEventContextArgs,
+  IGameplayEventContext,
+} from './eventContext';
 
 import { createEventBase } from './base';
+import { createStatusCheckEvent } from './statusChecksCommon';
 
 type PilotHitEdgeOptions = Pick<
   IPilotHitPayload,
@@ -22,33 +25,30 @@ type PilotHitEdgeOptions = Pick<
   | 'edgePointsRemaining'
 >;
 
-export interface ICreatePilotHitEventInput extends IGameplayEventContext {
-  readonly wounds: number;
-  readonly totalWounds: number;
-  readonly source: IPilotHitPayload['source'];
-  readonly consciousnessCheckRequired: boolean;
-  readonly consciousnessCheckPassed?: boolean;
+export interface ICreatePilotHitEventInput
+  extends
+    IGameplayEventContext,
+    Omit<IPilotHitPayload, keyof PilotHitEdgeOptions | 'rolls'> {
   readonly edge?: PilotHitEdgeOptions;
 }
 
-export function createPilotHitEvent(
-  input: ICreatePilotHitEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        wounds: number,
-        totalWounds: number,
-        source: IPilotHitPayload['source'],
-        consciousnessCheckRequired: boolean,
-        consciousnessCheckPassed?: boolean,
-        edge?: PilotHitEdgeOptions,
-      ]
-): IGameEvent {
+type PilotHitEventArgs = [
+  ...GameplayEventContextArgs,
+  wounds: number,
+  totalWounds: number,
+  source: IPilotHitPayload['source'],
+  consciousnessCheckRequired: boolean,
+  consciousnessCheckPassed?: boolean,
+  edge?: PilotHitEdgeOptions,
+];
+
+function normalizePilotHitEventInput(
+  args: [ICreatePilotHitEventInput] | PilotHitEventArgs,
+): ICreatePilotHitEventInput {
+  if (args.length === 1) return args[0];
+
   const [
+    gameId,
     sequence,
     turn,
     phase,
@@ -59,34 +59,26 @@ export function createPilotHitEvent(
     consciousnessCheckRequired,
     consciousnessCheckPassed,
     edge,
-  ] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    number,
-    number,
-    IPilotHitPayload['source'],
-    boolean,
-    boolean | undefined,
-    PilotHitEdgeOptions | undefined,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : {
-          gameId: input,
-          sequence,
-          turn,
-          phase,
-          unitId,
-          wounds,
-          totalWounds,
-          source,
-          consciousnessCheckRequired,
-          consciousnessCheckPassed,
-          edge,
-        };
+  ] = args;
+  return {
+    gameId,
+    sequence,
+    turn,
+    phase,
+    unitId,
+    wounds,
+    totalWounds,
+    source,
+    consciousnessCheckRequired,
+    consciousnessCheckPassed,
+    edge,
+  };
+}
+
+export function createPilotHitEvent(
+  ...args: [ICreatePilotHitEventInput] | PilotHitEventArgs
+): IGameEvent {
+  const eventInput = normalizePilotHitEventInput(args);
   const payload: IPilotHitPayload = {
     unitId: eventInput.unitId,
     wounds: eventInput.wounds,
@@ -114,17 +106,7 @@ export function createPilotHitEvent(
       : {}),
   };
 
-  return {
-    ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
-      GameEventType.PilotHit,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
-    ),
-    payload,
-  };
+  return createStatusCheckEvent(GameEventType.PilotHit, eventInput, payload);
 }
 
 export interface ICreateUnitDestroyedEventInput extends IGameplayEventContext {
@@ -132,31 +114,25 @@ export interface ICreateUnitDestroyedEventInput extends IGameplayEventContext {
   readonly options?: { readonly killerUnitId?: string };
 }
 
+type UnitDestroyedEventArgs = [
+  ...GameplayEventContextArgs,
+  cause: IUnitDestroyedPayload['cause'],
+  options?: ICreateUnitDestroyedEventInput['options'],
+];
+
+function normalizeUnitDestroyedEventInput(
+  args: [ICreateUnitDestroyedEventInput] | UnitDestroyedEventArgs,
+): ICreateUnitDestroyedEventInput {
+  if (args.length === 1) return args[0];
+
+  const [gameId, sequence, turn, phase, unitId, cause, options] = args;
+  return { gameId, sequence, turn, phase, unitId, cause, options };
+}
+
 export function createUnitDestroyedEvent(
-  input: ICreateUnitDestroyedEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        cause: IUnitDestroyedPayload['cause'],
-        options?: { readonly killerUnitId?: string },
-      ]
+  ...args: [ICreateUnitDestroyedEventInput] | UnitDestroyedEventArgs
 ): IGameEvent {
-  const [sequence, turn, phase, unitId, cause, options] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    IUnitDestroyedPayload['cause'],
-    { readonly killerUnitId?: string } | undefined,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : { gameId: input, sequence, turn, phase, unitId, cause, options };
+  const eventInput = normalizeUnitDestroyedEventInput(args);
   const payload: IUnitDestroyedPayload = {
     unitId: eventInput.unitId,
     cause: eventInput.cause,
@@ -165,41 +141,28 @@ export function createUnitDestroyedEvent(
       : {}),
   };
 
-  return {
-    ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
-      GameEventType.UnitDestroyed,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
-    ),
+  return createStatusCheckEvent(
+    GameEventType.UnitDestroyed,
+    eventInput,
     payload,
-  };
+  );
 }
 
 export function createPilotWakeUpRolledEvent(
   input: IGameplayEventContext & IPilotWakeUpRolledPayload,
 ): IGameEvent {
-  const { gameId, sequence, turn, phase, unitId } = input;
   const payload: IPilotWakeUpRolledPayload = {
-    unitId,
+    unitId: input.unitId,
     targetNumber: input.targetNumber,
     roll: input.roll,
     awake: input.awake,
     ...(input.crewRole && { crewRole: input.crewRole }),
   };
-  return {
-    ...createEventBase(
-      gameId,
-      sequence,
-      GameEventType.PilotWakeUpRolled,
-      turn,
-      phase,
-      unitId,
-    ),
+  return createStatusCheckEvent(
+    GameEventType.PilotWakeUpRolled,
+    input,
     payload,
-  };
+  );
 }
 
 export function createConsciousnessRolledEvent({

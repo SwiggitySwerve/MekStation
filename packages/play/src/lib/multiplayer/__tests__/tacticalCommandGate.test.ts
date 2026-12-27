@@ -1,16 +1,6 @@
 /**
  * Posture to command gate (umbrella 19.2, finding #37).
  *
- * `deriveTacticalLifecyclePosture` has computed `commandsEnabled` since
- * 19.1 and nothing has ever read it - a grep across
- * `src/components/multiplayer` and `src/components/gameplay` returns zero
- * hits. The only tactical gate was `NetworkedGameSurface`'s
- * `interactionPaused`, firing on `status === 'paused'` or the single
- * posture `blocked`. So commands were dispatchable while the client was
- * mid-gap-recovery, reconnecting, behind the stream, or replaying a
- * rewound projection - every one a state where the client already knows
- * its board is not the server's.
- *
  * THE CARVE-OUT IS THE INTERESTING PART. This gate deliberately does not
  * reuse `commandsEnabled`, which is also false for `pending` and `sealed`.
  * Those are the player's OWN declarations in flight, not a stale view;

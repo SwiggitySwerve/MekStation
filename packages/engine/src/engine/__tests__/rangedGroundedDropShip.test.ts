@@ -9,8 +9,6 @@ import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
-import { roll2d6 } from '@/utils/gameplay/diceTypes';
-import { resolveAttack } from '@/utils/gameplay/gameSession';
 import {
   SAMPLE_AERO_INIT,
   SAMPLE_GROUNDED_DROPSHIP,
@@ -37,7 +35,6 @@ import {
   inputFor,
   resolveBoth,
   payloads,
-  queue,
   expectRebuild,
 } from './rangedAttackAgreementFixtures';
 
@@ -156,31 +153,15 @@ describe('direct fire at a grounded DropShip', () => {
         config: { ...base.config, optionalRules: [CALLED_SHOTS] },
       };
       const calledShots = { [laser.id]: 'left' } as const;
-      const declared = applyInteractiveSessionAttack({
-        ...inputFor(session),
-        calledShots,
-      });
-      const event = newEvents(session, declared).find(
-        (e) => e.type === GameEventType.AttackDeclared,
-      )!;
       const dice = [4, 5, 3, 4, ...extra, ...NO_CRITICAL];
-      const die = queue(dice);
-      const live = resolveAttack(
-        declared,
-        event,
-        () => roll2d6(die),
-        die,
-        inputFor(session).weaponsByUnit,
-        makeGrid(8),
-      );
-      const proposal = plan(laser);
-      const runner = simulate(
+      const { events, runner } = resolveBoth(
         session,
-        laser,
-        { ...proposal, payload: { ...proposal.payload, calledShots } },
-        queue(dice),
+        dice,
+        [laser],
+        makeGrid(8),
+        { calledShots },
       );
-      for (const log of [newEvents(declared, live), runner.events]) {
+      for (const log of [events, runner.events]) {
         expect(payloads(log, GameEventType.DamageApplied)).toEqual([
           expect.objectContaining({ unitId: 'e1', location }),
         ]);

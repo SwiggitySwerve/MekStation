@@ -37,9 +37,11 @@ import {
   unregisterStore,
 } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
-import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
+import { GyroType } from '@/types/construction/GyroType';
+import { HeatSinkType } from '@/types/construction/HeatSinkType';
+import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import {
   LAMMode,
   QuadVeeMode,
@@ -74,13 +76,9 @@ import {
 } from '@/utils/validation/mechValidationProjection';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 const atlasJson = parseUnit(
@@ -233,14 +231,6 @@ describe('duplicateUnit BattleMech fidelity and isolation', () => {
     expect(dupState.armorType).toBe(sourceState.armorType);
     expect(dupState.armorTonnage).toBe(sourceState.armorTonnage);
     expect(dupState.armorAllocation).toEqual(sourceState.armorAllocation);
-    expect(
-      getTotalAllocatedArmor(dupState.armorAllocation, dupState.configuration),
-    ).toBe(
-      getTotalAllocatedArmor(
-        sourceState.armorAllocation,
-        sourceState.configuration,
-      ),
-    );
     expect(projectMechArmor(dupState)).toEqual(projectMechArmor(sourceState));
 
     // Equipment fidelity with remapped unique instanceIds & preserved linkedAmmoId
@@ -306,6 +296,15 @@ describe('duplicateUnit BattleMech fidelity and isolation', () => {
     );
     const source = createUnitFromFullState(loadedAres);
     source.setState({
+      engineType: EngineType.XL_CLAN,
+      gyroType: GyroType.XL,
+      heatSinkType: HeatSinkType.DOUBLE_CLAN,
+      internalStructureType: InternalStructureType.ENDO_STEEL_CLAN,
+      techBaseMode: TechBaseMode.MIXED,
+      componentTechBases: {
+        ...source.getState().componentTechBases,
+        armor: TechBase.CLAN,
+      },
       lamMode: LAMMode.AIRMECH,
       lamType: 'BIMODAL',
       quadVeeMode: QuadVeeMode.VEHICLE,
@@ -393,6 +392,18 @@ describe('duplicateUnit BattleMech fidelity and isolation', () => {
 
     // Special Mech fields and loader diagnostics preserved
     expect(dupState.configuration).toBe(MechConfiguration.TRIPOD);
+    for (const field of [
+      'tonnage',
+      'techBase',
+      'engineType',
+      'gyroType',
+      'heatSinkType',
+      'internalStructureType',
+      'techBaseMode',
+    ] as const) {
+      expect(dupState[field]).toBe(sourceState[field]);
+    }
+    expect(dupState.componentTechBases).toEqual(sourceState.componentTechBases);
     expect(dupState.lamMode).toBe(LAMMode.AIRMECH);
     expect(dupState.lamType).toBe('BIMODAL');
     expect(dupState.quadVeeMode).toBe(QuadVeeMode.VEHICLE);

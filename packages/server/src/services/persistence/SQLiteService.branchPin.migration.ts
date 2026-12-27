@@ -8,59 +8,14 @@ import {
 } from './sqliteSchema';
 
 /**
- * Lift the journal's root-branch pin.
+ * Lift the journal's root-branch pin: the schema admits any non-empty branch id,
+ * and the effective-head guard decides which id a stream accepts.
  *
- * Three journal tables pinned `branch_id` to the literal `'root'`:
- * `event_journal_batches`, `event_journal_events` and
- * `event_journal_stream_heads`. Everything ABOVE the journal - immutable
- * branch records, the prior-head resolver, candidate build and
- * verification, the impact manifest, atomic activation - shipped with the
- * branches leaf and cannot be used for a replacement branch, because the
- * stream it would operate on holds exactly one branch BY SCHEMA.
- *
- * This migration replaces that pin with a RULE. After it, the schema
- * admits any non-empty branch id; what refuses an arbitrary one is the
- * effective-head guard above (`EventHistoryExpectedHead`), so only the
- * branches-leaf activation path can move which id a stream accepts. The
- * schema stops being the gate; it stops being a wall that also blocks the
- * legitimate path.
- *
- * WHY THIS IS NOT THE CANONICAL 12-STEP, so nobody rediscovers it:
- * `SQLiteService.runMigration` wraps every migration in
- * `db.transaction(...)`, and SQLite's `PRAGMA foreign_keys = OFF` IS A
- * NO-OP INSIDE A TRANSACTION. Step 1 of the documented table-rebuild
- * procedure therefore does nothing here. Three mechanisms were probed
- * against real better-sqlite3 before this was written:
- *
- *   1. `PRAGMA foreign_keys = OFF` inside the transaction - no-op; the
- *      pragma reads back `1` immediately afterwards.
- *   2. `defer_foreign_keys = ON` + `legacy_alter_table = ON` with a
- *      parent-only rebuild - every statement succeeds and the deferred
- *      check FAILS AT COMMIT: renaming a replacement table into place
- *      does not re-satisfy a child row whose parent was dropped.
- *   3. `PRAGMA writable_schema` surgery - refused outright
- *      ("table sqlite_master may not be modified") inside the
- *      transaction.
- *
- * What does work, and what this migration does: `defer_foreign_keys = ON`
- * (which DOES take effect inside a transaction) plus PARKING the
- * referencing rows - move them to temp tables, delete them, rebuild, then
- * reinstate them - all inside the runner's single transaction. The
- * parking is invisible outside it: either the whole migration commits or
- * none of it does, which is why keeping the runner's transaction was
- * worth more than SQLite's preferred sequence.
- *
- * Two fidelity properties, both by construction rather than by retyping:
- *
- * - **The widened DDL is derived from the stored DDL.** The new table
- *   text is `sqlite_master`'s own `sql` with exactly the CHECK clause
- *   swapped, so every column, foreign key, unique constraint and other
- *   CHECK survives byte-identically. A hand-retyped table body is how a
- *   constraint quietly disappears in a rebuild.
- * - **Triggers and indexes are recreated from their stored text.** They
- *   are captured from `sqlite_master` before the rebuild drops them and
- *   re-executed verbatim, so their BODIES are identical and not merely
- *   their names.
+ * `PRAGMA foreign_keys = OFF` does nothing inside the runner's transaction, so
+ * rows that point at a rebuilt table are set aside and put back. Rebuilding only
+ * the parents under `defer_foreign_keys` fails at commit, and `writable_schema`
+ * is refused. The new table text is derived from the stored DDL, and triggers
+ * and indexes come back from their stored text.
  */
 
 const OLD_CHECK = "CHECK (branch_id = 'root')";

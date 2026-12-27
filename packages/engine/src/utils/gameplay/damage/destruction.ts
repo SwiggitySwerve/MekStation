@@ -26,23 +26,17 @@ export function checkUnitDestruction(
     };
   }
 
-  if (state.pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD) {
+  const cause =
+    state.pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD
+      ? 'pilot_death'
+      : getFatalLocationCause(state);
+  if (cause !== undefined) {
     const newState: IUnitDamageState = {
       ...state,
       destroyed: true,
-      destructionCause: 'pilot_death',
+      destructionCause: cause,
     };
-    return { state: newState, destroyed: true, cause: 'pilot_death' };
-  }
-
-  const fatalLocationCause = getFatalLocationCause(state);
-  if (fatalLocationCause !== undefined) {
-    const newState: IUnitDamageState = {
-      ...state,
-      destroyed: true,
-      destructionCause: fatalLocationCause,
-    };
-    return { state: newState, destroyed: true, cause: fatalLocationCause };
+    return { state: newState, destroyed: true, cause };
   }
 
   return { state, destroyed: false };

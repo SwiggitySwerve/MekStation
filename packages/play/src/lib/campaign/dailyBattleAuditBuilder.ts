@@ -47,9 +47,8 @@ import type { ICampaignWithBattleState } from './processors/postBattleProcessor'
  * @param params.events - The events the pipeline emitted on this day.
  * @param params.date - The campaign date that was processed.
  *
- * @returns A {@link IDailyBattleAuditEntry} or `null` when no battle
- *   effects ran (no matches drained, no salvage emitted, no repair
- *   tickets created). The dashboard skips empty days entirely.
+ * @returns The entry, or `null` when no outcome was applied; the dashboard
+ *   skips such days.
  */
 export function buildDailyBattleAuditEntry(params: {
   readonly before: ICampaignWithBattleState;
@@ -82,12 +81,6 @@ export function buildDailyBattleAuditEntry(params: {
     buildMatchRef(outcome, pilotCounts.get(outcome.matchId) ?? 0),
   );
 
-  // ---------------------------------------------------------------------
-  // Pilot tallies — read from outcome deltas (the source of truth) so we
-  // don't double-count when the same pilot appears in multiple outcomes.
-  // We use a per-pilot last-status convention: the last outcome that
-  // touches a pilot wins for status counters (KIA / MIA / Wounded).
-  // ---------------------------------------------------------------------
   const pilotStatus = collapsePilotStatuses(appliedOutcomes);
   let pilotsWounded = 0;
   let pilotsKia = 0;
@@ -113,15 +106,16 @@ export function buildDailyBattleAuditEntry(params: {
   // ---------------------------------------------------------------------
   const totalXpAwarded = computeXpDelta(beforeRoster, afterRoster);
 
-  // ---------------------------------------------------------------------
-  // Salvage value — sum across `salvage_allocated` events emitted today.
-  // Falls back to 0 when no salvage events fired (skirmish without
-  // contract).
-  // ---------------------------------------------------------------------
-  const salvageValueSecured = sumSalvageValue(events);
-
-  // Repair tickets — sum across `repair-tickets-created` events.
-  const repairTicketsCreated = sumRepairTickets(events);
+  const salvageValueSecured = sumEventField(
+    events,
+    'salvage_allocated',
+    'mercenaryValue',
+  );
+  const repairTicketsCreated = sumEventField(
+    events,
+    'repair-tickets-created',
+    'ticketCount',
+  );
 
   // ---------------------------------------------------------------------
   // Contracts closed — diff missions before/after. Surfaced separately
@@ -230,34 +224,21 @@ function computeXpDelta(
 }
 
 /**
- * Sum the `mercenaryValue` carried by every `salvage_allocated` event.
- * This is the C-Bills value secured for the player side; the employer
- * value is intentionally excluded.
+ * Sum the positive finite `field` carried by every event of `type`. Salvage
+ * counts `mercenaryValue` only: the player's C-Bills, the employer's share
+ * excluded.
  */
-function sumSalvageValue(events: readonly IDayEvent[]): number {
+function sumEventField(
+  events: readonly IDayEvent[],
+  type: string,
+  field: string,
+): number {
   let total = 0;
   for (const e of events) {
-    if (e.type !== 'salvage_allocated') continue;
-    const data = e.data ?? {};
-    const value = data.mercenaryValue;
+    if (e.type !== type) continue;
+    const value = e.data?.[field];
     if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
       total += value;
-    }
-  }
-  return total;
-}
-
-/**
- * Sum `ticketCount` across every `repair-tickets-created` event.
- */
-function sumRepairTickets(events: readonly IDayEvent[]): number {
-  let total = 0;
-  for (const e of events) {
-    if (e.type !== 'repair-tickets-created') continue;
-    const data = e.data ?? {};
-    const count = data.ticketCount;
-    if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
-      total += count;
     }
   }
   return total;

@@ -1,6 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import type { IClientWebSocket } from '@/lib/multiplayer/client';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
@@ -33,6 +32,12 @@ import {
 } from '@/utils/gameplay/gameSessionEvents';
 import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
+import {
+  auth,
+  MockSocket,
+  mountSession,
+} from './multiplayerSession.test-helpers';
+
 jest.mock('@/utils/gameplay/gameSessionEvents', () => {
   const actual = jest.requireActual<
     typeof import('@/utils/gameplay/gameSessionEvents')
@@ -40,28 +45,6 @@ jest.mock('@/utils/gameplay/gameSessionEvents', () => {
   return { ...actual, appendEvent: jest.fn(actual.appendEvent) };
 });
 
-class MockSocket implements IClientWebSocket {
-  sent: string[] = [];
-  readyState = 1;
-  onopen: ((ev: unknown) => void) | null = null;
-  onmessage: ((ev: { data: unknown }) => void) | null = null;
-  onerror: ((ev: unknown) => void) | null = null;
-  onclose: ((ev: unknown) => void) | null = null;
-
-  send(data: string): void {
-    this.sent.push(data);
-  }
-
-  close(): void {
-    this.readyState = 3;
-  }
-
-  emit(message: IServerMessage): void {
-    this.onmessage?.({ data: JSON.stringify(message) });
-  }
-}
-
-const auth = { playerId: 'pid_host', token: 'token' };
 const ts = '2026-04-30T00:00:00.000Z';
 
 const pauseMessage: IServerMessage = {
@@ -340,16 +323,7 @@ describe('useMultiplayerSession reconnect lifecycle', () => {
 
   it('maps MatchPaused countdowns into local reconnect status', async () => {
     const sockets: MockSocket[] = [];
-    const { result, unmount } = renderHook(() =>
-      useMultiplayerSession('ws://example.test/socket', 'match-1', auth, {
-        reconnect: false,
-        socketFactory: () => {
-          const socket = new MockSocket();
-          sockets.push(socket);
-          return socket;
-        },
-      }),
-    );
+    const { result, unmount } = mountSession(sockets);
 
     await waitFor(() => expect(sockets).toHaveLength(1));
     act(() => {
@@ -942,7 +916,8 @@ describe('useMultiplayerSession last order', () => {
     again.unmount();
   });
 
-  it('lets the player read both answers after two orders lost their line', () => {
+  /** Sends two orders, loses the line before any answer, and reopens. */
+  function twoLostOrders() {
     const page = openPage();
     act(() => {
       page.result.current.sendIntent({ kind: 'AdvancePhase' });
@@ -950,7 +925,11 @@ describe('useMultiplayerSession last order', () => {
     });
     const sent = page.orders();
     page.unmount();
-    const back = openPage();
+    return { sent, back: openPage() };
+  }
+
+  it('lets the player read both answers after two orders lost their line', () => {
+    const { sent, back } = twoLostOrders();
     act(() => {
       for (const order of sent)
         back.sockets[0].emit({
@@ -970,14 +949,7 @@ describe('useMultiplayerSession last order', () => {
   });
 
   it('corrects an unconfirmed notice in place without moving or duplicating it', () => {
-    const page = openPage();
-    act(() => {
-      page.result.current.sendIntent({ kind: 'AdvancePhase' });
-      page.result.current.sendIntent({ kind: 'Pass', unitId: 'unit' });
-    });
-    const sent = page.orders();
-    page.unmount();
-    const back = openPage();
+    const { sent, back } = twoLostOrders();
     const reply = (index: number, result: 'unconfirmed' | 'accepted') =>
       back.sockets[0].emit({
         kind: 'OrderStatus',
@@ -1122,16 +1094,7 @@ describe('useMultiplayerSession game surface', () => {
   it('builds a mirror session from the broadcast Event stream', async () => {
     const authoritative = buildEventLog();
     const sockets: MockSocket[] = [];
-    const { result, unmount } = renderHook(() =>
-      useMultiplayerSession('ws://example.test/socket', 'match-1', auth, {
-        reconnect: false,
-        socketFactory: () => {
-          const socket = new MockSocket();
-          sockets.push(socket);
-          return socket;
-        },
-      }),
-    );
+    const { result, unmount } = mountSession(sockets);
 
     await waitFor(() => expect(sockets).toHaveLength(1));
     act(() => {
@@ -1227,16 +1190,7 @@ describe('useMultiplayerSession game surface', () => {
     const prefixPhase = buildMirrorSession(prefix)?.currentState.phase;
     expect(prefixPhase).not.toBe(authoritative.currentState.phase);
     const sockets: MockSocket[] = [];
-    const { result, unmount } = renderHook(() =>
-      useMultiplayerSession('ws://example.test/socket', 'match-1', auth, {
-        reconnect: false,
-        socketFactory: () => {
-          const socket = new MockSocket();
-          sockets.push(socket);
-          return socket;
-        },
-      }),
-    );
+    const { result, unmount } = mountSession(sockets);
 
     await waitFor(() => expect(sockets).toHaveLength(1));
     act(() => {
@@ -1293,16 +1247,7 @@ describe('useMultiplayerSession game surface', () => {
 
   it('sendGameIntent forwards a mapped Intent envelope over the socket', async () => {
     const sockets: MockSocket[] = [];
-    const { result, unmount } = renderHook(() =>
-      useMultiplayerSession('ws://example.test/socket', 'match-1', auth, {
-        reconnect: false,
-        socketFactory: () => {
-          const socket = new MockSocket();
-          sockets.push(socket);
-          return socket;
-        },
-      }),
-    );
+    const { result, unmount } = mountSession(sockets);
 
     await waitFor(() => expect(sockets).toHaveLength(1));
     act(() => {
@@ -1318,7 +1263,6 @@ describe('useMultiplayerSession game surface', () => {
       });
     });
     expect(sent).toBe(true);
-    // The SessionJoin is the first frame; the Intent is the second.
     const intentFrame = sockets[0].sent
       .map((raw) => JSON.parse(raw) as { kind: string; intent?: unknown })
       .find((frame) => frame.kind === 'Intent');
@@ -1328,16 +1272,7 @@ describe('useMultiplayerSession game surface', () => {
 
   it('surfaces a server Error envelope as a non-fatal intentError', async () => {
     const sockets: MockSocket[] = [];
-    const { result, unmount } = renderHook(() =>
-      useMultiplayerSession('ws://example.test/socket', 'match-1', auth, {
-        reconnect: false,
-        socketFactory: () => {
-          const socket = new MockSocket();
-          sockets.push(socket);
-          return socket;
-        },
-      }),
-    );
+    const { result, unmount } = mountSession(sockets);
 
     await waitFor(() => expect(sockets).toHaveLength(1));
     act(() => {
@@ -1367,16 +1302,7 @@ describe('useMultiplayerSession game surface', () => {
 
   it('captures the Close payload as closedInfo', async () => {
     const sockets: MockSocket[] = [];
-    const { result, unmount } = renderHook(() =>
-      useMultiplayerSession('ws://example.test/socket', 'match-1', auth, {
-        reconnect: false,
-        socketFactory: () => {
-          const socket = new MockSocket();
-          sockets.push(socket);
-          return socket;
-        },
-      }),
-    );
+    const { result, unmount } = mountSession(sockets);
 
     await waitFor(() => expect(sockets).toHaveLength(1));
     act(() => {

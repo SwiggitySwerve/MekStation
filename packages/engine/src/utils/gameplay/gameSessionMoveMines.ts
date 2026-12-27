@@ -16,8 +16,7 @@ import type { IMidMove, IMidMoveCheckResult } from './gameSessionMidMoveChecks';
 import type { TerrainBearingMovementStep } from './movement/terrainPsrTriggers';
 import type { IPlannedMovementCheck } from './movement/vehicleControlChecks';
 
-import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
-import { appendEvent } from './gameSessionEvents';
+import { appendMovementInterrupted } from './gameSessionMoveRoll';
 import { stopWhereMet, walkedTo } from './gameSessionMoveStop';
 import { resolvePSRNow } from './gameSessionPSRResolution';
 import { leavesMpToUse } from './gameState/movementInterrupted';
@@ -169,24 +168,16 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
       facing: declared.facing,
       mpSpent: declared.mpUsed,
     };
-    const told = appendEvent(
-      session,
-      createMovementInterruptedEvent({
-        gameId: session.id,
-        sequence: session.events.length,
-        turn: session.currentState.turn,
-        payload: {
-          unitId,
-          cause,
-          at: stopped.at,
-          facing: stopped.facing,
-          hexesMoved: stopped.hexesMoved,
-          mpSpent: stopped.mpSpent,
-          ...(roadBonusLost && { roadBonusLost }),
-          path: stopped.path,
-        },
-      }),
-    );
+    const told = appendMovementInterrupted(session, {
+      unitId,
+      cause,
+      at: stopped.at,
+      facing: stopped.facing,
+      hexesMoved: stopped.hexesMoved,
+      mpSpent: stopped.mpSpent,
+      ...(roadBonusLost && { roadBonusLost }),
+      path: stopped.path,
+    });
     return mayMoveOnAfterFall(
       told.currentState.units[unitId],
       pricing.capability,

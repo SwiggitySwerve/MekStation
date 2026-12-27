@@ -7,14 +7,11 @@ import {
   UnitLoaderService,
   type IRawSerializedUnit,
 } from '@/services/units/unitLoaderService';
-import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
-import { Era } from '@/types/temporal/Era';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { JumpJetType } from '../movementCalculations';
 import { getRetainedCombatWeightBreakdown } from '../retainedCombatWeight';
@@ -22,15 +19,13 @@ import {
   getRetainedEquipmentWeightBreakdown,
   type RetainedEquipmentWeightInput,
 } from '../retainedEquipmentWeight';
+import { makeMount } from './mechEquipmentWeightTerms.test-helpers';
+import { reopenSaved } from './retainedWeight.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -67,21 +62,13 @@ const weigh = (tonnage: number, ...cells: string[]) =>
   combatWeight(input(tonnage, ...cells));
 
 function liveMount() {
-  return {
+  return makeMount({
     instanceId: 'cap',
     equipmentId: 'ppc-capacitor',
     name: 'PPC Capacitor',
-    category: EquipmentCategory.MISC_EQUIPMENT,
     weight: 1,
-    criticalSlots: 1,
-    heat: 0,
-    techBase: TechBase.INNER_SPHERE,
     location: MechLocation.RIGHT_TORSO,
-    slots: [0],
-    isRearMounted: false,
-    isRemovable: true,
-    isOmniPodMounted: false,
-  };
+  });
 }
 
 it('counts only the unoccupied copy after one of two retained cells becomes editable', () => {
@@ -208,16 +195,7 @@ it.each([
   );
   const loader = new UnitLoaderService();
   const initial = loader.mapToUnitState(source, true);
-  const saved = serializeCustomUnitState(initial, {
-    id: 'retained-systems',
-    chassis: initial.chassis,
-    variant: initial.model,
-    era: Era.DARK_AGE,
-  });
-  const reopened = loader.mapToUnitState(
-    parseUnit(JSON.parse(JSON.stringify(saved))),
-    false,
-  );
+  const reopened = reopenSaved(loader, initial, 'retained-systems');
   for (const state of [initial, reopened]) {
     expect(
       combatWeight({

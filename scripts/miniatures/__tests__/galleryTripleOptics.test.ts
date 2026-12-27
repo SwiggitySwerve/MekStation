@@ -1,23 +1,20 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { HEEL_INSET } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { pairedHeadLaser } from '../gallery/headLaser';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { pairedRecessedArms } from '../gallery/recessedArms';
 import { retainedHeadOptic } from '../gallery/retainedHeadOptic';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { pairedTwinPlates } from '../gallery/twinPlates';
+import { galleryPrintFixture } from './galleryPrint.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -90,7 +87,6 @@ itWithModels(
       expect(
         level.removals.filter((r) => r.face?.wells?.length === 10),
       ).toHaveLength(2);
-      expect(level.sectionIssues).toEqual([]);
       expect(level.registrationIssues).toEqual([]);
       expect(level.probeIssues).toEqual([]);
       expect(level.customIssues).toEqual([]);
@@ -123,15 +119,7 @@ itWithModels(
 itWithModels(
   'rejects an altered board floor with identical arm lips and a filled helmet lens',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs([ref]);
-    const rows = new Map<string, IGalleryRoster>();
-    for (const id of job.body.variantIds)
-      rows.set(id, await readGalleryRoster(id, C.BIPED));
-    const choice = selectGalleryPrint(job, recipes, rows, directory);
+    const choice = await galleryPrintFixture(ref)();
     const { geometry } = choice;
     const { roster, status } = choice.stock.find(
       (s) => s.id === choice.stockId,
@@ -182,6 +170,13 @@ itWithModels(
     const complete = pairedHeadLaser(paired, roster.loadout)!;
     expect(complete).toBeDefined();
     for (const strip of [paired.high, paired.low]) {
+      const laserWith = (changed: typeof strip) =>
+        pairedHeadLaser(
+          strip === paired.high
+            ? { ...paired, high: changed }
+            : { ...paired, low: changed },
+          roster.loadout,
+        );
       const next = strip === paired.high ? complete.high : complete.low;
       const glass = (s: typeof strip) =>
         surfaceDigest(
@@ -237,14 +232,7 @@ itWithModels(
       expect(repainted).toBe(1);
       const armor = { ...strip, surfaces: altered };
       expect(retainedHeadOptic(armor)).toBeDefined();
-      expect(
-        pairedHeadLaser(
-          strip === paired.high
-            ? { ...paired, high: armor }
-            : { ...paired, low: armor },
-          roster.loadout,
-        ),
-      ).toBeUndefined();
+      expect(laserWith(armor)).toBeUndefined();
       const optic = retainedHeadOptic(strip);
       expect(optic?.recessed).toBe(true);
       expect(optic!.reach).toBeCloseTo(0.24, 2);
@@ -277,18 +265,9 @@ itWithModels(
         return { ...s, positions: p };
       });
       expect(changed).toBeGreaterThan(0);
-      expect(
-        retainedHeadOptic({ ...strip, surfaces: covered }),
-      ).toBeUndefined();
       const changedStrip = { ...strip, surfaces: covered };
-      expect(
-        pairedHeadLaser(
-          strip === paired.high
-            ? { ...paired, high: changedStrip }
-            : { ...paired, low: changedStrip },
-          roster.loadout,
-        ),
-      ).toBeUndefined();
+      expect(retainedHeadOptic(changedStrip)).toBeUndefined();
+      expect(laserWith(changedStrip)).toBeUndefined();
     }
   },
   90000,

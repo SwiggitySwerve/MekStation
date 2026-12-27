@@ -23,11 +23,9 @@ import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import {
   buildMovementModeSeedPlan,
-  buildMovementPlan,
   type getPlannedMovementForSelectedUnit,
   mergeJumpMovementRangeHexes,
   mergeRunMovementRangeHexes,
-  movementPathFromRangeHex,
   movementTypeFromLegendSelection,
   type IEffectiveMovementMps,
 } from './movementPlan';
@@ -104,31 +102,6 @@ export function buildMovementGrid(
     : baseGrid;
 }
 
-function deriveMovementRangeForType(
-  params: Omit<BaseMovementRangeParams, 'movementType'> & {
-    readonly movementType: MovementType;
-  },
-): readonly IMovementRangeHex[] {
-  const {
-    selectedUnitState,
-    movementType,
-    movementGrid,
-    capability,
-    environmentalConditions,
-    optionalRules,
-    hasJustStood,
-  } = params;
-  if (!selectedUnitState || !movementGrid || !capability) return [];
-  return deriveReachableHexes(
-    selectedUnitState,
-    movementType,
-    movementGrid,
-    capability,
-    'normal',
-    { environmentalConditions, optionalRules, hasJustStood },
-  );
-}
-
 export function deriveBaseMovementRangeHexes({
   interactiveSession,
   selectedUnitState,
@@ -151,41 +124,28 @@ export function deriveBaseMovementRangeHexes({
     return [];
   }
 
-  const rangeParams = {
-    interactiveSession,
-    selectedUnitState,
-    capability,
-    movementGrid,
-    canProjectMovement,
-    environmentalConditions,
-    optionalRules,
-    hasJustStood,
-  };
-  const primary = deriveMovementRangeForType({ ...rangeParams, movementType });
+  const deriveFor = (mode: MovementType): readonly IMovementRangeHex[] =>
+    deriveReachableHexes(
+      selectedUnitState,
+      mode,
+      movementGrid,
+      capability,
+      'normal',
+      { environmentalConditions, optionalRules, hasJustStood },
+    );
+  const primary = deriveFor(movementType);
 
   if (movementType === MovementType.Jump) {
     return mergeJumpMovementRangeHexes(
       primary,
-      deriveMovementRangeForType({
-        ...rangeParams,
-        movementType: MovementType.Run,
-      }),
-      deriveMovementRangeForType({
-        ...rangeParams,
-        movementType: MovementType.Walk,
-      }),
+      deriveFor(MovementType.Run),
+      deriveFor(MovementType.Walk),
     );
   }
 
   if (movementType !== MovementType.Run) return primary;
 
-  return mergeRunMovementRangeHexes(
-    primary,
-    deriveMovementRangeForType({
-      ...rangeParams,
-      movementType: MovementType.Walk,
-    }),
-  );
+  return mergeRunMovementRangeHexes(primary, deriveFor(MovementType.Walk));
 }
 
 export function buildMovementRangeLookup(
@@ -196,16 +156,6 @@ export function buildMovementRangeLookup(
     lookup.set(coordToKey(entry.hex), entry);
   }
   return lookup;
-}
-
-export function buildReachableKeySet(
-  movementRangeHexes: readonly IMovementRangeHex[],
-): Set<string> {
-  const keys = new Set<string>();
-  for (const rangeHex of movementRangeHexes) {
-    if (rangeHex.reachable) keys.add(coordToKey(rangeHex.hex));
-  }
-  return keys;
 }
 
 export function deriveHoveredMovementProjection(params: {
@@ -266,76 +216,6 @@ export function getHoveredMovementRangeHex(
 ): IMovementRangeHex | undefined {
   if (!hoveredHex) return undefined;
   return movementRangeLookup.get(coordToKey(hoveredHex));
-}
-
-export function getHoveredPath(
-  hoveredMovementRangeHex: IMovementRangeHex | undefined,
-  selectedUnitState: IGameSession['currentState']['units'][string] | null,
-  phase: GamePhase | undefined,
-): readonly IHexCoordinate[] {
-  if (
-    !hoveredMovementRangeHex?.reachable ||
-    !selectedUnitState ||
-    phase !== GamePhase.Movement
-  ) {
-    return [];
-  }
-  return movementPathFromRangeHex(
-    hoveredMovementRangeHex,
-    selectedUnitState.position,
-  );
-}
-
-export function getHoverMpCost(
-  hoveredMovementRangeHex: IMovementRangeHex | undefined,
-): number | undefined {
-  if (!hoveredMovementRangeHex?.reachable) return undefined;
-  return hoveredMovementRangeHex.mpCost;
-}
-
-export function getHoverUnreachable(params: {
-  readonly canProjectMovement: boolean;
-  readonly hoveredHex: IHexCoordinate | null;
-  readonly movementRangeHexes: readonly IMovementRangeHex[];
-  readonly reachableKeySet: Set<string>;
-}): boolean {
-  const {
-    canProjectMovement,
-    hoveredHex,
-    movementRangeHexes,
-    reachableKeySet,
-  } = params;
-  return (
-    canProjectMovement &&
-    hoveredHex !== null &&
-    movementRangeHexes.length > 0 &&
-    !reachableKeySet.has(coordToKey(hoveredHex))
-  );
-}
-
-export function selectMovementPlan(params: {
-  readonly hex: IHexCoordinate;
-  readonly canProjectMovement: boolean;
-  readonly selectedUnitState:
-    | IGameSession['currentState']['units'][string]
-    | null;
-  readonly movementRangeLookup: Map<string, IMovementRangeHex>;
-  readonly movementType: MovementType;
-}): ReturnType<typeof buildMovementPlan> | null {
-  const {
-    hex,
-    canProjectMovement,
-    selectedUnitState,
-    movementRangeLookup,
-    movementType,
-  } = params;
-  if (!canProjectMovement || !selectedUnitState) return null;
-  return buildMovementPlan({
-    hex,
-    selectedUnitState,
-    movementRangeLookup,
-    movementType,
-  });
 }
 
 export function buildSelectedMovementModePlan(params: {

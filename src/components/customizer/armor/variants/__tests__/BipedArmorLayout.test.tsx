@@ -8,6 +8,7 @@ import {
   BIPED_ARMOR_PLATES,
   BIPED_PLATE_STACK,
 } from '../CleanTechBipedDiagram.geometry';
+import { atlasArmorData } from './atlasArmor.test-fixture';
 
 /**
  * The shared biped diagram behind the Glow, HUD and Chromatic styles (the
@@ -22,37 +23,8 @@ const MIN_TAP_UNITS = 54;
 /** Clear space the head's value line keeps above the plate's bottom edge. */
 const MIN_HEAD_CLEARANCE_UNITS = 10;
 
-const armorData = [
-  { location: MechLocation.HEAD, current: 9, maximum: 9 },
-  {
-    location: MechLocation.CENTER_TORSO,
-    current: 47,
-    maximum: 62,
-    rear: 14,
-    rearMaximum: 15,
-  },
-  {
-    location: MechLocation.LEFT_TORSO,
-    current: 32,
-    maximum: 42,
-    rear: 10,
-    rearMaximum: 10,
-  },
-  {
-    location: MechLocation.RIGHT_TORSO,
-    current: 32,
-    maximum: 42,
-    rear: 10,
-    rearMaximum: 10,
-  },
-  { location: MechLocation.LEFT_ARM, current: 34, maximum: 34 },
-  { location: MechLocation.RIGHT_ARM, current: 34, maximum: 34 },
-  { location: MechLocation.LEFT_LEG, current: 41, maximum: 42 },
-  { location: MechLocation.RIGHT_LEG, current: 41, maximum: 42 },
-];
-
 const props = {
-  armorData,
+  armorData: atlasArmorData,
   selectedLocation: null,
   unallocatedPoints: 0,
   onLocationClick: jest.fn(),
@@ -64,22 +36,9 @@ function pathBounds(d: string): {
   height: number;
   maxY: number;
 } {
-  const xs: number[] = [];
-  const ys: number[] = [];
-  let x = 0;
-  let y = 0;
-  for (const [, command, args] of d.matchAll(/([MLHVZ])([^MLHVZ]*)/g)) {
-    const n = args
-      .trim()
-      .split(/[\s,]+/)
-      .filter(Boolean)
-      .map(Number);
-    if (command === 'H') x = n[0];
-    else if (command === 'V') y = n[0];
-    else if (command !== 'Z') [x, y] = n;
-    xs.push(x);
-    ys.push(y);
-  }
+  const points = pathPoints(d);
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
   return {
     width: Math.max(...xs) - Math.min(...xs),
     height: Math.max(...ys) - Math.min(...ys),

@@ -7,13 +7,10 @@
  * does (src/pages/api/campaigns/[id].ts).
  */
 
-import { EventEmitter } from 'node:events';
-
-import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { RowSocket as MockWireSocket } from '@/__tests__/api/campaigns/campaignRowSocketFixture';
 import { liveDayAdvanceRefusal } from '@/api-routes/liveDayAdvance';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import {
@@ -41,25 +38,6 @@ const MATCH_ID = 'match-t6-real-host';
 const HOST_PLAYER_ID = 'host-player';
 const GUEST_PLAYER_ID = 'guest-player';
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-class MockWireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(): void {
-    if (this.readyState === 3) return;
-    this.readyState = 3;
-    this.emit('close');
-  }
-
-  inbound(message: Record<string, unknown>): void {
-    this.emit('message', JSON.stringify(message));
-  }
-}
 
 async function flushAsyncHandlers(): Promise<void> {
   for (let index = 0; index < 8; index += 1) {

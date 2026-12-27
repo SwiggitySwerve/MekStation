@@ -2,7 +2,6 @@
  * A mirrored assembly can keep the same small source holes in both copies.
  * Do not infer orientation from the volume of an open shell alone. Require
  * a closed witness and compare every part of the two skins in both directions.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

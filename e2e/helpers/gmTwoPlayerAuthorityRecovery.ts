@@ -87,21 +87,6 @@ export async function openRecoverableCampaign(input: {
   }
 }
 
-/** Click Ready when the DOM has that door; otherwise leave checkpoint claims. */
-export async function markPlayersReadyIfVisible(
-  drive: IRecoveryDrive,
-): Promise<void> {
-  for (const client of [drive.playerOne, drive.playerTwo]) {
-    const ready = client.page.getByRole('button', {
-      name: 'Ready',
-      exact: true,
-    });
-    if ((await ready.count()) === 0) continue;
-    if (!(await ready.first().isVisible())) continue;
-    await ready.first().click();
-  }
-}
-
 /**
  * The co-op creator is posted with hostSeatKind human so they occupy
  * alpha-1 as a playing host, not spectator-1. Player 1 occupies
@@ -186,7 +171,7 @@ async function clientOf(
   };
 }
 
-async function readIdentity(
+export async function readIdentity(
   page: Page,
   sessionId: string,
 ): Promise<IRecoveryIdentity> {
@@ -194,7 +179,9 @@ async function readIdentity(
     const raw = sessionStorage.getItem(`mekstation.coopCampaign.token.${id}`);
     return raw === null ? null : JSON.parse(raw);
   }, sessionId);
-  if (!isRecord(value)) throw new Error('Fixture wire identity missing');
+  if (!isRecord(value)) {
+    throw new Error(`Fixture wire token missing for session=${sessionId}`);
+  }
   const playerId = stringField(value, 'playerId');
   const wireToken = stringField(value, 'wireToken');
   const displayName = stringField(value, 'displayName');
@@ -204,7 +191,10 @@ async function readIdentity(
   return { playerId, wireToken, displayName };
 }
 
-async function createSavedCampaign(page: Page): Promise<string> {
+export async function createSavedCampaign(
+  page: Page,
+  campaignName: string = RECOVERY_CAMPAIGN_NAME,
+): Promise<string> {
   await page.waitForFunction(
     () =>
       window.__ZUSTAND_STORES__?.campaign !== undefined &&
@@ -222,7 +212,7 @@ async function createSavedCampaign(page: Page): Promise<string> {
       .createCampaign(name, 'mercenary', { startingFunds: 1_000_000 });
     const saved = await stores.campaignPersistence.getState().saveCampaign();
     return { campaignId, status: saved.status };
-  }, RECOVERY_CAMPAIGN_NAME);
+  }, campaignName);
   expect(result.status).toBe('saved');
   return result.campaignId;
 }

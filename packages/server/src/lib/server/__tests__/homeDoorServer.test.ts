@@ -8,7 +8,6 @@
 import type { Server } from 'node:http';
 
 import { once } from 'node:events';
-import { request } from 'node:http';
 import { WebSocket } from 'ws';
 
 import * as sameHostGuard from '@/lib/api/sameHostGuard';
@@ -17,6 +16,7 @@ import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol'
 import type { IHomeDoorOptions } from '../homeDoor';
 
 import { createHomeDoor, type IHomeDoor } from '../homeDoor';
+import { cookiesOf, send } from './homeDoor.test-helpers';
 
 const { startMultiplayerHttpServer } = jest.requireActual(
   '../multiplayerHttpServer.js',
@@ -76,35 +76,6 @@ afterAll(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-function send(
-  to: number,
-  method: string,
-  path: string,
-  headers: Record<string, string> = {},
-  body?: string,
-): Promise<{ status: number; cookie: string; body: string }> {
-  return new Promise((resolve, reject) => {
-    const req = request(
-      { host: '127.0.0.1', port: to, method, path, headers, agent: false },
-      (res) => {
-        let text = '';
-        res.on('data', (chunk) => (text += chunk));
-        res.on('end', () =>
-          resolve({
-            status: res.statusCode ?? 0,
-            cookie: (res.headers['set-cookie'] ?? [])
-              .map((value) => value.split(';')[0])
-              .join('; '),
-            body: text,
-          }),
-        );
-      },
-    );
-    req.on('error', reject);
-    req.end(body);
-  });
-}
-
 it('leaves the loopback listener as strict while the door is open', async () => {
   expect(door.status().open).toBe(false);
   await door.open({
@@ -132,7 +103,7 @@ it('joins the guest’s socket to the match as the guest, and no other', async (
   const identity = JSON.parse(
     (
       await send(status.port, 'POST', '/api/door/identity', {
-        Cookie: joined.cookie,
+        Cookie: cookiesOf(joined),
       })
     ).body,
   ) as { token: string; playerId: string };
@@ -142,7 +113,7 @@ it('joins the guest’s socket to the match as the guest, and no other', async (
     'GET',
     '/api/multiplayer/invites/ABC234',
     {
-      Cookie: joined.cookie,
+      Cookie: cookiesOf(joined),
     },
   );
   expect(invite.status).toBe(404);
@@ -152,7 +123,7 @@ it('joins the guest’s socket to the match as the guest, and no other', async (
     const ws = new WebSocket(
       `ws://127.0.0.1:${status.port}/api/multiplayer/socket?matchId=match-1`,
       [...credentialProtocols(identity.token)],
-      { headers: { Cookie: joined.cookie } },
+      { headers: { Cookie: cookiesOf(joined) } },
     );
     ws.on('message', (data) => {
       resolve(String(data));
@@ -180,11 +151,11 @@ it('joins the guest’s socket to the match as the guest, and no other', async (
     '/door',
     {
       'Content-Type': 'application/x-www-form-urlencoded',
-      Cookie: joined.cookie,
+      Cookie: cookiesOf(joined),
     },
     `code=${status.code}&name=Robin`,
   );
   expect(replaced.status).toBe(303);
-  expect(replaced.cookie).not.toBe(joined.cookie);
+  expect(cookiesOf(replaced)).not.toBe(cookiesOf(joined));
   expect(sessionCurrent()).toBe(false);
 });

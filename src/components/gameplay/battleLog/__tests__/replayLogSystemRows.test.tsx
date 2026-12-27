@@ -1,27 +1,12 @@
 import { render } from '@testing-library/react';
 
-import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-  type IGameEvent,
-} from '@/types/gameplay';
+import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { BattleLogRow } from '../BattleLogRow';
 import { replayLog } from '../replayLogRows';
+import { event, seen } from './battleLog.test-helpers';
 
 const T = GameEventType;
-const event = (sequence: number, type: GameEventType, payload: unknown) =>
-  ({
-    id: `e${sequence}`,
-    gameId: 'g',
-    sequence,
-    timestamp: '',
-    turn: 1,
-    phase: GamePhase.WeaponAttack,
-    type,
-    payload,
-  }) as IGameEvent;
 const opening = event(0, T.GameCreated, {
   units: [
     { id: 'p1', name: 'Atlas AS7-D', side: GameSide.Player },
@@ -30,19 +15,12 @@ const opening = event(0, T.GameCreated, {
 });
 
 /** The last row of a log with these events, as a reader sees it: icons by name. */
-function seen(...told: readonly [GameEventType, unknown][]): string {
+function lastRow(...told: readonly [GameEventType, unknown][]): string {
   const events = told.map(([type, payload], i) => event(i + 1, type, payload));
   const row = replayLog([opening, ...events])
     .at(-1)!
     .rows.at(-1)!;
-  const { container } = render(<BattleLogRow row={row} showRoll />);
-  container.querySelectorAll('.sr-only').forEach((node) => node.remove());
-  container
-    .querySelectorAll('[data-icon-name]')
-    .forEach((node) =>
-      node.replaceWith(`<${node.getAttribute('data-icon-name')}>`),
-    );
-  return container.textContent!.replace(/\s+/g, ' ').trim();
+  return seen(render(<BattleLogRow row={row} showRoll />).container);
 }
 
 const hex = { q: 4, r: -1 };
@@ -363,7 +341,7 @@ it.each<[GameEventType, unknown, string]>([
 ])(
   'shows icons in place of the standard words: %s %#',
   (type, payload, expected) => {
-    expect(seen([type, payload])).toBe(expected);
+    expect(lastRow([type, payload])).toBe(expected);
   },
 );
 
@@ -384,10 +362,10 @@ it('names the unit a homing round follows, or that none was marked', () => {
   const round = { ...hexShot, targetKind: 'artillery', damage: 20 };
   const homing = (targetId?: string) => ({ homing: { targetId } });
   expect(
-    seen([T.HexAttackResolved, { ...round, hit: true, ...homing('o1') }]),
+    lastRow([T.HexAttackResolved, { ...round, hit: true, ...homing('o1') }]),
   ).toMatch(/→ Locust/);
   expect(
-    seen([T.HexAttackResolved, { ...round, hit: false, ...homing() }]),
+    lastRow([T.HexAttackResolved, { ...round, hit: false, ...homing() }]),
   ).toMatch(/No TAG/);
 });
 
@@ -398,13 +376,13 @@ it.each([
 ])('says what a %s round laid', (round, laid) => {
   const shot = { ...hexShot, targetKind: 'artillery', round };
   expect(
-    seen([T.HexAttackResolved, { ...shot, hit: true, damage: 0 }]),
+    lastRow([T.HexAttackResolved, { ...shot, hit: true, damage: 0 }]),
   ).toMatch(laid);
 });
 
 it('tells when an artillery shell in the air lands', () => {
   expect(
-    seen([
+    lastRow([
       T.ArtilleryFired,
       { attackerId: 'atlas', weaponName: 'Arrow IV', landsTurn: 5 },
     ]),
@@ -422,20 +400,20 @@ it('keeps the plain label for an event a viewer may not read in full', () => {
     T.UnitShocked,
     T.CoolingFlawChecked,
   ])
-    expect(seen([type, {}])).toMatch(/^<\w+> [A-Z][\w -]+$/);
+    expect(lastRow([type, {}])).toMatch(/^<\w+> [A-Z][\w -]+$/);
   // This one still words a sentence from an empty record.
-  expect(seen([T.StealthArmorSwitched, {}])).toBe(
+  expect(lastRow([T.StealthArmorSwitched, {}])).toBe(
     '<info> Stealth armor <unavailable> from <skip-forward>',
   );
 });
 
 it('tells a withdrawal in one row, with an icon', () => {
   const edge = { ...unit, edge: 'north' };
-  expect(seen([T.RetreatTriggered, { ...edge, reason: 'crippled' }])).toBe(
+  expect(lastRow([T.RetreatTriggered, { ...edge, reason: 'crippled' }])).toBe(
     '<sign-out> Atlas north',
   );
   // An enemy's, whose edge stays hidden.
-  expect(seen([T.RetreatTriggered, { unitId: 'o1' }])).toBe(
+  expect(lastRow([T.RetreatTriggered, { unitId: 'o1' }])).toBe(
     '<sign-out> Locust',
   );
   const forced = [

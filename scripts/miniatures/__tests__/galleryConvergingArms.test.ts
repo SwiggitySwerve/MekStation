@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';

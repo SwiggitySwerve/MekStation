@@ -1,6 +1,4 @@
 /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 
@@ -12,17 +10,12 @@ import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '../serializeCampaign';
-import { buildPopulatedCampaign } from './campaignFixture';
+import { buildPopulatedCampaign, readPreMachineSave } from './campaignFixture';
 
 const body = serializeCampaign(buildPopulatedCampaign());
 
 it('accepts a real older save with no forces assigned, corrections or loans', () => {
-  const old = JSON.parse(
-    readFileSync(
-      join(__dirname, 'fixtures', 'missionStatusesPreMachine.json'),
-      'utf8',
-    ),
-  ) as SerializedCampaignBody;
+  const old = readPreMachineSave();
   expect(old.forces).toEqual([]);
   expect(canLoadCampaignBody(old)).toBe(true);
   expect(

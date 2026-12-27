@@ -5,7 +5,6 @@ import {
   buildEditableMechProjectionInput,
   projectEditableMech,
 } from '@/services/construction/editableMechProjection';
-import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
@@ -17,17 +16,7 @@ import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { getMechConstructionSelections } from '@/utils/validation/mechValidationProjection';
 
 import { clearSaveFamilies } from './saveStateFamilies.test-support';
-import { open, save } from './unitLibraryIdentity.test-support';
-
-async function openCanonical(id: string) {
-  const index = await getCanonicalUnitService().getIndex({
-    family: 'battlemechs',
-    strict: true,
-  });
-  const entry = index.find((unit) => unit.id === id);
-  if (!entry) throw new Error(`Missing canonical BattleMech ${id}`);
-  return open(entry, 'canonical');
-}
+import { open, openCanonical, save } from './unitLibraryIdentity.test-support';
 
 function observe(tabId: string) {
   const state = getUnitStore(tabId)!.getState();
@@ -63,7 +52,10 @@ it.each([
 ] as const)(
   'preserves read-only armor mass through a library save of %s',
   async (id, sourceType, weight) => {
-    const loaded = await openCanonical(id);
+    const loaded = await openCanonical(
+      id,
+      `Missing canonical BattleMech ${id}`,
+    );
     const before = observe(loaded.id);
     expect(await save(loaded.id, 'armor')).toMatchObject({ kind: 'saved' });
     clearSaveFamilies();
@@ -81,7 +73,10 @@ it.each([
 // MegaMek 48fcb2f64 TestEntity.java:584-586,1017-1021. The lab charges
 // the uniform budget while the sheet shows only the points actually placed.
 it('uses the unsaved armor budget in the editor and its projection', async () => {
-  const tab = await openCanonical('atlas-as7-d');
+  const tab = await openCanonical(
+    'atlas-as7-d',
+    'Missing canonical BattleMech atlas-as7-d',
+  );
   const store = getUnitStore(tab.id)!;
   const current = () =>
     projectEditableMech(buildEditableMechProjectionInput(store.getState()), 3);

@@ -1,6 +1,5 @@
 /**
  * Recessed side-torso lenses in sloping armor banks or individual sleeves.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 

@@ -83,7 +83,6 @@ function makeOutcome(overrides: Partial<ICombatOutcome> = {}): ICombatOutcome {
     units: [],
     mvpUnitId: null,
     log: [],
-    ...overrides.report,
   };
   return {
     version: COMBAT_OUTCOME_VERSION,
@@ -149,34 +148,43 @@ describe('assertXpApplicationUnchangedByDuplicate', () => {
   });
 });
 
+/** A match report holding one player unit's damage and kills. */
+function pilotReport(
+  unitId: string,
+  damageDealt: number,
+  kills: number,
+): IPostBattleReport {
+  return {
+    version: 1,
+    matchId: 'match-xp',
+    winner: GameSide.Player,
+    reason: 'destruction',
+    turnCount: 3,
+    units: [
+      {
+        unitId,
+        side: GameSide.Player,
+        designation: 'pilot',
+        damageDealt,
+        damageReceived: 0,
+        kills,
+        heatProblems: 0,
+        physicalAttacks: 0,
+        xpPending: true,
+      },
+    ],
+    mvpUnitId: null,
+    log: [],
+  };
+}
+
 describe('assertAwardsMatchParticipation', () => {
   it('passes when campaignMissions increments by exactly one and campaignKills matches kill attribution — resolved via pilotRef, never a unitId===pilotId rig', () => {
     const sessionUnitId = 'player-1-atlas-as7-d';
     const vaultPilotId = 'vault-pilot-9001';
     const outcome = makeOutcome({
       unitDeltas: [makeDelta(sessionUnitId, { pilotRef: vaultPilotId })],
-      report: {
-        version: 1,
-        matchId: 'match-xp',
-        winner: GameSide.Player,
-        reason: 'destruction',
-        turnCount: 3,
-        units: [
-          {
-            unitId: sessionUnitId,
-            side: GameSide.Player,
-            designation: 'pilot',
-            damageDealt: 20,
-            damageReceived: 0,
-            kills: 2,
-            heatProblems: 0,
-            physicalAttacks: 0,
-            xpPending: true,
-          },
-        ],
-        mvpUnitId: null,
-        log: [],
-      },
+      report: pilotReport(sessionUnitId, 20, 2),
     });
     const before = [
       makeEntry(vaultPilotId, { campaignMissions: 3, campaignKills: 1 }),
@@ -220,28 +228,7 @@ describe('assertAwardsMatchParticipation', () => {
     const vaultPilotId = 'vault-pilot-9003';
     const outcome = makeOutcome({
       unitDeltas: [makeDelta(sessionUnitId, { pilotRef: vaultPilotId })],
-      report: {
-        version: 1,
-        matchId: 'match-xp',
-        winner: GameSide.Player,
-        reason: 'destruction',
-        turnCount: 3,
-        units: [
-          {
-            unitId: sessionUnitId,
-            side: GameSide.Player,
-            designation: 'pilot',
-            damageDealt: 0,
-            damageReceived: 0,
-            kills: 1,
-            heatProblems: 0,
-            physicalAttacks: 0,
-            xpPending: true,
-          },
-        ],
-        mvpUnitId: null,
-        log: [],
-      },
+      report: pilotReport(sessionUnitId, 0, 1),
     });
     const before = [
       makeEntry(vaultPilotId, { campaignMissions: 0, campaignKills: 0 }),

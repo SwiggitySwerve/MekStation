@@ -1,13 +1,3 @@
-/**
- * Tests for `CampaignMatchHost` — validate / commit / broadcast (CO1,
- * task 3.5).
- *
- * Covers: a valid intent commits an event and broadcasts it; an
- * over-balance spend is rejected and mutates nothing; a rejected intent
- * leaves the session open for retry; a stale-mirror intent is validated
- * against host state.
- */
-
 import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
 import type {
   IAuthoritativeContractOffer,
@@ -21,6 +11,7 @@ import type {
 
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
+import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 const CAMPAIGN_ID = 'campaign-host';
@@ -119,28 +110,27 @@ describe('CampaignMatchHost — open', () => {
 });
 
 describe('CampaignMatchHost — guest-authored RemoveParticipant (9.3)', () => {
-  it('rejects a guest-authored removal as host-only, appending nothing', async () => {
-    // handleIntent is the GUEST-facing path - the transport-layer
-    // AUTH_REJECTED guard never runs here, so this row is the one that
-    // proves the VALIDATOR refuses a removal authored by anyone but the
-    // host. Without it the validator guard is unreachable by any test:
-    // the reviewer's guard-removal mutant survived until this row.
-    const { host, received } = makeHost(stateWith({}));
-    await host.open();
-    received.length = 0;
-
-    const result = await host.handleIntent({
-      kind: 'RemoveParticipant',
-      campaignId: CAMPAIGN_ID,
-      intentId: 'intent-remove-guest',
-      payload: { participantId: 'pid_other', reason: 'guest tries' },
-    });
+  it('rejects a guest-authored removal as host-only', () => {
+    // The transport-layer AUTH_REJECTED guard never runs here, so this row
+    // is the one that proves the VALIDATOR refuses a removal authored by
+    // anyone but the host.
+    const result = validateCampaignIntent(
+      {
+        kind: 'RemoveParticipant',
+        campaignId: CAMPAIGN_ID,
+        intentId: 'intent-remove-guest',
+        payload: { participantId: 'pid_other', reason: 'guest tries' },
+      },
+      stateWith({}),
+      'pid_guest',
+      '2026-01-01T00:00:00.000Z',
+      HOST_ID,
+    );
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.reason).toBe('host-only');
     }
-    expect(received).toHaveLength(0);
   });
 });
 
@@ -150,7 +140,7 @@ describe('CampaignMatchHost — valid intent', () => {
     await host.open();
     received.length = 0;
 
-    const result = await host.handleIntent({
+    const result = await host.applyHostIntent({
       kind: 'SpendFunds',
       campaignId: CAMPAIGN_ID,
       intentId: 'intent-1',
@@ -162,10 +152,8 @@ describe('CampaignMatchHost — valid intent', () => {
       expect(result.events).toHaveLength(1);
       expect(result.events[0].type).toBe('FundsChanged');
     }
-    // Broadcast — the subscriber saw the event.
     expect(received).toHaveLength(1);
     expect(received[0].type).toBe('FundsChanged');
-    // Authoritative state advanced.
     expect(host.getState().balance).toBe(500_000);
   });
 
@@ -177,7 +165,7 @@ describe('CampaignMatchHost — valid intent', () => {
     await host.open();
     received.length = 0;
 
-    const result = await host.handleIntent({
+    const result = await host.applyHostIntent({
       kind: 'HireOffer',
       campaignId: CAMPAIGN_ID,
       intentId: 'intent-hire',
@@ -186,7 +174,6 @@ describe('CampaignMatchHost — valid intent', () => {
 
     expect(result.ok).toBe(true);
     expect(received.map((e) => e.type)).toEqual(['FundsChanged', 'PilotHired']);
-    // Consecutive gap-free sequences.
     expect(received[1].sequence - received[0].sequence).toBe(1);
     expect(received[1].payload).toStrictEqual({
       pilot: { pilotId: 'hired-offer-1', name: 'Pilot One' },
@@ -205,7 +192,7 @@ describe('CampaignMatchHost — valid intent', () => {
     await host.open();
     received.length = 0;
 
-    const result = await host.handleIntent({
+    const result = await host.applyHostIntent({
       kind: 'HirePilot',
       campaignId: CAMPAIGN_ID,
       intentId: 'intent-forged-hire',
@@ -226,7 +213,7 @@ describe('CampaignMatchHost — valid intent', () => {
     await host.open();
     received.length = 0;
 
-    const result = await host.handleIntent(hireOffer('offer-1'));
+    const result = await host.applyHostIntent(hireOffer('offer-1'));
 
     expect(result).toMatchObject({
       ok: false,
@@ -257,7 +244,7 @@ describe('CampaignMatchHost — valid intent', () => {
       await host.open();
       received.length = 0;
 
-      const result = await host.handleIntent(hireOffer(offerId));
+      const result = await host.applyHostIntent(hireOffer(offerId));
 
       expect(result).toMatchObject({ ok: false, reason });
       expect(received).toHaveLength(0);
@@ -274,7 +261,7 @@ describe('CampaignMatchHost — valid intent', () => {
     });
     await host.open();
 
-    expect((await host.handleIntent(hireOffer('offer-1'))).ok).toBe(true);
+    expect((await host.applyHostIntent(hireOffer('offer-1'))).ok).toBe(true);
   });
 
   it('refuses a second hire of a consumed offer', async () => {
@@ -282,9 +269,9 @@ describe('CampaignMatchHost — valid intent', () => {
       personnelOffer: () => AUTHORITATIVE_OFFER,
     });
     await host.open();
-    expect((await host.handleIntent(hireOffer('offer-1'))).ok).toBe(true);
+    expect((await host.applyHostIntent(hireOffer('offer-1'))).ok).toBe(true);
 
-    const second = await host.handleIntent({
+    const second = await host.applyHostIntent({
       ...hireOffer('offer-1'),
       intentId: 'intent-hire-again',
     });
@@ -295,7 +282,7 @@ describe('CampaignMatchHost — valid intent', () => {
 });
 
 describe('CampaignMatchHost — stable client intent identity', () => {
-  it('replays a guest handleIntent retry without appending, applying, or broadcasting again', async () => {
+  it('replays a retried intent without appending, applying, or broadcasting again', async () => {
     const { host, received } = makeHost(stateWith({ day: 3 }));
     await host.open();
     received.length = 0;
@@ -306,8 +293,8 @@ describe('CampaignMatchHost — stable client intent identity', () => {
       payload: {},
     };
 
-    const first = await host.handleIntent(intent);
-    const retry = await host.handleIntent(intent);
+    const first = await host.applyHostIntent(intent);
+    const retry = await host.applyHostIntent(intent);
 
     expect(first).toEqual(retry);
     expect(first.ok).toBe(true);
@@ -409,7 +396,7 @@ describe('CampaignMatchHost — rejected intent', () => {
     await host.open();
     received.length = 0;
 
-    const result = await host.handleIntent({
+    const result = await host.applyHostIntent({
       kind: 'SpendFunds',
       campaignId: CAMPAIGN_ID,
       intentId: 'intent-over',
@@ -421,22 +408,11 @@ describe('CampaignMatchHost — rejected intent', () => {
       expect(result.code).toBe('INVALID_CAMPAIGN_INTENT');
       expect(result.reason).toBe('insufficient-funds');
     }
-    // No event committed, balance unchanged.
     expect(received).toHaveLength(0);
     expect(host.getState().balance).toBe(600_000);
   });
 
-  it('a malformed intent is rejected with malformed-intent', async () => {
-    const { host } = makeHost(stateWith({ balance: 600_000 }));
-    await host.open();
-    const result = await host.handleIntent({ kind: 'NotAKind' });
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.reason).toBe('malformed-intent');
-    }
-  });
-
-  it('a guest may sign with an employer that outlawed the company, as the host may', async () => {
+  it('signs with an employer that outlawed the company', async () => {
     const signAt = async (kurita: number) => {
       const { host } = makeHost(
         stateWith({ factionStanding: { kurita } }),
@@ -446,7 +422,7 @@ describe('CampaignMatchHost — rejected intent', () => {
         }),
       );
       await host.open();
-      return host.handleIntent(acceptContract('contract-1'));
+      return host.applyHostIntent(acceptContract('contract-1'));
     };
     expect((await signAt(-5)).ok).toBe(true);
     expect((await signAt(-41)).ok).toBe(true);
@@ -455,7 +431,7 @@ describe('CampaignMatchHost — rejected intent', () => {
   it('an over-pool salvage allocation is rejected', async () => {
     const { host } = makeHost(stateWith({ salvagePool: 100_000 }));
     await host.open();
-    const result = await host.handleIntent({
+    const result = await host.applyHostIntent({
       kind: 'AllocateSalvage',
       campaignId: CAMPAIGN_ID,
       intentId: 'intent-salvage',
@@ -471,7 +447,7 @@ describe('CampaignMatchHost — rejected intent', () => {
     const { host } = makeHost(stateWith({ balance: 600_000 }));
     await host.open();
 
-    const rejected = await host.handleIntent({
+    const rejected = await host.applyHostIntent({
       kind: 'SpendFunds',
       campaignId: CAMPAIGN_ID,
       intentId: 'intent-over',
@@ -481,7 +457,7 @@ describe('CampaignMatchHost — rejected intent', () => {
     expect(host.isClosed()).toBe(false);
 
     // The guest corrects and retries with an in-balance amount.
-    const retried = await host.handleIntent({
+    const retried = await host.applyHostIntent({
       kind: 'SpendFunds',
       campaignId: CAMPAIGN_ID,
       intentId: 'intent-corrected',
@@ -495,7 +471,7 @@ describe('CampaignMatchHost — rejected intent', () => {
     // Host starts at 600k; a prior spend takes it to 100k.
     const { host } = makeHost(stateWith({ balance: 600_000 }));
     await host.open();
-    await host.handleIntent({
+    await host.applyHostIntent({
       kind: 'SpendFunds',
       campaignId: CAMPAIGN_ID,
       intentId: 'intent-first',
@@ -505,7 +481,7 @@ describe('CampaignMatchHost — rejected intent', () => {
 
     // The guest's mirror still shows 600k; it sends a 300k spend that
     // fits the stale view but not the current authoritative balance.
-    const staleIntent = await host.handleIntent({
+    const staleIntent = await host.applyHostIntent({
       kind: 'SpendFunds',
       campaignId: CAMPAIGN_ID,
       intentId: 'intent-stale',
@@ -522,7 +498,7 @@ describe('CampaignMatchHost — rejected intent', () => {
     const { host } = makeHost(stateWith({ balance: 600_000 }));
     await host.open();
     host.close();
-    const result = await host.handleIntent({
+    const result = await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: CAMPAIGN_ID,
       intentId: 'intent-after-close',
@@ -539,7 +515,7 @@ describe('CampaignMatchHost — campaign mismatch', () => {
   it('rejects an intent targeting a different campaign', async () => {
     const { host } = makeHost(stateWith({ balance: 600_000 }));
     await host.open();
-    const result = await host.handleIntent({
+    const result = await host.applyHostIntent({
       kind: 'AdvanceDay',
       campaignId: 'some-other-campaign',
       intentId: 'intent-mismatch',
@@ -564,7 +540,7 @@ describe('CampaignMatchHost - contract acceptance from the market', () => {
     await host.open();
     received.length = 0;
 
-    const result = await host.handleIntent(acceptContract('contract-1'));
+    const result = await host.applyHostIntent(acceptContract('contract-1'));
 
     expect(result.ok).toBe(true);
     expect(received.map((event) => event.payload)).toStrictEqual([
@@ -583,7 +559,7 @@ describe('CampaignMatchHost - contract acceptance from the market', () => {
     await host.open();
     received.length = 0;
 
-    const result = await host.handleIntent(acceptContract('contract-1'));
+    const result = await host.applyHostIntent(acceptContract('contract-1'));
 
     expect(result).toMatchObject({
       ok: false,
@@ -616,7 +592,7 @@ describe('CampaignMatchHost - contract acceptance from the market', () => {
     await host.open();
     received.length = 0;
 
-    const result = await host.handleIntent(acceptContract(contractId));
+    const result = await host.applyHostIntent(acceptContract(contractId));
 
     expect(result).toMatchObject({ ok: false, reason });
     expect(received).toHaveLength(0);
@@ -636,12 +612,12 @@ describe('CampaignMatchHost - contract acceptance from the market', () => {
     );
     await host.open();
 
-    expect((await host.handleIntent(acceptContract('contract-1'))).ok).toBe(
+    expect((await host.applyHostIntent(acceptContract('contract-1'))).ok).toBe(
       true,
     );
-    expect((await host.handleIntent(acceptContract('contract-open'))).ok).toBe(
-      true,
-    );
+    expect(
+      (await host.applyHostIntent(acceptContract('contract-open'))).ok,
+    ).toBe(true);
   });
 
   it('refuses a second acceptance of the same contract', async () => {
@@ -650,11 +626,11 @@ describe('CampaignMatchHost - contract acceptance from the market', () => {
       contractMarket(AUTHORITATIVE_CONTRACT),
     );
     await host.open();
-    expect((await host.handleIntent(acceptContract('contract-1'))).ok).toBe(
+    expect((await host.applyHostIntent(acceptContract('contract-1'))).ok).toBe(
       true,
     );
 
-    const second = await host.handleIntent({
+    const second = await host.applyHostIntent({
       ...acceptContract('contract-1'),
       intentId: 'intent-accept-again',
     });

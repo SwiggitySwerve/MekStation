@@ -5,7 +5,6 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameEvent, WeaponFireMode } from '@/types/gameplay';
 
-import { legalDeclaredTargetIdsForPrimarySelection } from '@/simulation/runner/phases/weaponAttackMountLegality';
 import { GameEventType, RangeBracket } from '@/types/gameplay';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { indirectTrajectoryBlockedReason } from '@/utils/gameplay/attackLegality';
@@ -22,6 +21,7 @@ import {
   inputFor,
   payloads,
   plan,
+  primaryIdsFor,
   simulate,
 } from './rangedAttackAgreementFixtures';
 import { battle, laser, missile } from './rangedProtoMechFixtures';
@@ -35,9 +35,10 @@ function scenario(
   mode?: WeaponFireMode,
   grid = clear,
   weapons: readonly IWeapon[] = [missile],
+  modeId = missile.id,
 ) {
   const session = battle(5, { hits: 0, spotter: 1, grid });
-  const modes = mode ? { [missile.id]: mode } : {};
+  const modes = mode ? { [modeId]: mode } : {};
   const input = {
     ...inputFor(session, weapons, grid),
     weaponModesByWeaponId: modes,
@@ -163,17 +164,7 @@ describe('a selected indirect LRM trajectory on a clear line', () => {
   ])('cannot become a primary, spend a round or roll via %j', (modes) => {
     const { session, input } = scenario('Indirect');
     const attackEvent = plan(missile, modes);
-    expect(
-      legalDeclaredTargetIdsForPrimarySelection({
-        currentState: session.currentState,
-        events: session.events,
-        unitId: 'p1',
-        attackEvent,
-        hydratedWeapons: [missile],
-        weaponLookup: new Map([[missile.id, missile]]),
-        grid: clear,
-      }),
-    ).toEqual([]);
+    expect(primaryIdsFor(session, attackEvent, missile, clear)).toEqual([]);
     const runner = simulate(session, missile, attackEvent, 1, clear);
     expectRefusal(runner.events);
     expect(runner.d6Roller).not.toHaveBeenCalled();
@@ -266,24 +257,15 @@ describe('a blocked line with a valid spotter', () => {
         [missile, sibling],
         [sibling, missile],
       ]) {
-        const session = battle(5, { hits: 0, spotter: 1, grid: blocked });
-        const modes = mode ? { [sibling.id]: mode } : {};
-        const input = {
-          ...inputFor(session, mounts, blocked),
-          weaponModesByWeaponId: modes,
-        };
-        const weaponAttacks = buildWeaponAttacks(
-          input.weaponIds,
+        const { session, input, projection } = scenario(
+          mode,
+          blocked,
           mounts,
-          'p1',
-          modes,
+          sibling.id,
         );
-        const projection = projectCommittedAttack({
-          input,
-          weaponAttacks,
-          targetHex: session.currentState.units.e1.position,
+        const proposal = plan(missile, {
+          weaponModes: input.weaponModesByWeaponId,
         });
-        const proposal = plan(missile, { weaponModes: modes });
         const attackEvent = {
           ...proposal,
           payload: { ...proposal.payload, weapons: input.weaponIds },

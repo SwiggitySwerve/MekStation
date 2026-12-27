@@ -660,7 +660,6 @@ for (const [ending, hostOutcome, guestOutcome] of [
           [host, guest].map((page) => finishWithVolley(page, units)),
         );
       const { identityIds, match } = await launchOneVersusOne({
-        browser,
         request,
         hostPage: host,
         guestPage: guest,
@@ -762,7 +761,6 @@ for (const device of ['phone', 'desktop'])
     let ids: readonly string[] = [];
     try {
       const { identityIds } = await launchOneVersusOne({
-        browser,
         request,
         hostPage: host,
         guestPage: guest,

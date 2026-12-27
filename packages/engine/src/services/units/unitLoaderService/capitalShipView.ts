@@ -5,7 +5,6 @@
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { TechBase } from '@/types/enums/TechBase';
-import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import {
@@ -14,7 +13,10 @@ import {
 } from '@/utils/construction/contractBVUnitAdapter';
 import { itemAt } from '@/utils/indexed';
 
-import type { IUnitDefinitionReference } from './definitionTypes';
+import type {
+  IUnitDefinitionReference,
+  UNIT_DEFINITION_FAMILIES,
+} from './definitionTypes';
 
 import {
   num,
@@ -24,10 +26,7 @@ import { mapTechBase } from './componentMappers';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
 
 export type CapitalShipUnitType =
-  | UnitType.DROPSHIP
-  | UnitType.JUMPSHIP
-  | UnitType.WARSHIP
-  | UnitType.SPACE_STATION;
+  (typeof UNIT_DEFINITION_FAMILIES.capital.unitTypes)[number];
 
 /** A partial (defensive) value is never reported as the total. */
 export type CapitalShipBV =

@@ -1,7 +1,6 @@
 /**
  * The WSP-1L left-shin SRM 2 clearance has one owner, `bodyCuts.json`: the
  * committed table carries it and custom assembly seats the rack there.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';

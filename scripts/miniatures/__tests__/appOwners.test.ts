@@ -1,8 +1,6 @@
 /**
  * The miniature tools use the app's own geometry, not a copy of it: each tool
  * export here is the very object the app exports (AGENTS.md invariant 1).
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { encodeMiniature } from '@/components/gameplay/miniatureAssets/encode';
 import { firstHit } from '@/components/gameplay/miniatureAssets/firstHit';

@@ -7,21 +7,11 @@ const {
   fireEvent,
   render,
   screen,
-  useAnimationQueue,
+  resetAnimationQueueAroundEach,
 } = H;
 
 describe('HexMapDisplay tactical visual layers', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('marks same-hex movement options mixed when one mode is engine-blocked', () => {
     const blockedReason = 'Jump elevation rise of 3 exceeds jump MP 2';

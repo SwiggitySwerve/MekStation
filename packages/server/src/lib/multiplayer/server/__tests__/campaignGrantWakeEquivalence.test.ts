@@ -102,13 +102,8 @@ describe('U98 grant wake: the live session equals a fresh full projection', () =
         frame.kind === 'CampaignGrantDelivery' ? frame.items : [],
       );
 
-    const channel = createCampaignGrantChannelDepsFromSqlite({
-      clock: nowIso,
-      nowMs: () => Date.parse(nowIso()),
-      nowIso,
-    });
+    const channel = createCampaignGrantChannelDepsFromSqlite({ clock: nowIso });
 
-    const steps: Record<string, unknown>[] = [];
     const compare = async (step: string): Promise<void> => {
       await quiet(() => delivered().length);
       const full = await projectCampaignStreamForGrant(channel.projectDeps, {
@@ -117,7 +112,6 @@ describe('U98 grant wake: the live session equals a fresh full projection', () =
         cursor: null,
       });
       if (full.kind !== 'page') throw new Error(full.kind);
-      steps.push({ step, delivered: delivered().length });
       expect({ step, items: JSON.stringify(delivered()) }).toEqual({
         step,
         items: JSON.stringify(full.items),
@@ -158,14 +152,6 @@ describe('U98 grant wake: the live session equals a fresh full projection', () =
     expect((await hostPut(id)).putStatus).toBe(200);
     await compare('second checkpoint adoption');
 
-    // Recorded for the receipt when the rows directory is set.
-    if (process.env.U98_EQUIVALENCE_OUT) {
-      const { writeFile } = await import('node:fs/promises');
-      await writeFile(
-        process.env.U98_EQUIVALENCE_OUT,
-        JSON.stringify({ steps }, null, 2),
-      );
-    }
     expect(delivered().length).toBeGreaterThan(600);
   }, 120_000);
 });

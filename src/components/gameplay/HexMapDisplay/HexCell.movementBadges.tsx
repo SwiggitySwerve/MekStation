@@ -15,10 +15,11 @@ import {
 const formatElevationDeltaLabel = (elevationDelta: number): string =>
   elevationDelta > 0 ? `UP${elevationDelta}` : `DN${Math.abs(elevationDelta)}`;
 
-function formatMovementStepCostLabel(
+/** The step's charged facts, each as its badge text and its title text. */
+function movementStepCostTerms(
   movementInfo: IMovementRangeHex,
-): string | null {
-  const labels: string[] = [];
+): readonly (readonly [label: string, title: string])[] {
+  const terms: [string, string][] = [];
   const {
     elevationCost,
     elevationDelta = 0,
@@ -26,35 +27,22 @@ function formatMovementStepCostLabel(
     turningCost,
   } = movementInfo;
   const hasElevationDelta = elevationDelta !== 0;
-  if (terrainCost && terrainCost > 0) labels.push(`T+${terrainCost}`);
-  if (turningCost && turningCost > 0) labels.push(`TURN+${turningCost}`);
-  if (elevationCost !== undefined && (elevationCost > 0 || hasElevationDelta)) {
-    labels.push(`E+${elevationCost}`);
+  if (terrainCost && terrainCost > 0) {
+    terms.push([`T+${terrainCost}`, `terrain +${terrainCost}`]);
   }
-  if (hasElevationDelta) labels.push(formatElevationDeltaLabel(elevationDelta));
-  return labels.length > 0 ? labels.join(' ') : null;
-}
-
-function formatMovementStepCostTitle(movementInfo: IMovementRangeHex): string {
-  const labels: string[] = [];
-  const {
-    elevationCost,
-    elevationDelta = 0,
-    terrainCost,
-    turningCost,
-  } = movementInfo;
-  const hasElevationDelta = elevationDelta !== 0;
-  if (terrainCost && terrainCost > 0) labels.push(`terrain +${terrainCost}`);
-  if (turningCost && turningCost > 0) labels.push(`turning +${turningCost}`);
+  if (turningCost && turningCost > 0) {
+    terms.push([`TURN+${turningCost}`, `turning +${turningCost}`]);
+  }
   if (elevationCost !== undefined && (elevationCost > 0 || hasElevationDelta)) {
-    labels.push(`elevation cost +${elevationCost}`);
+    terms.push([`E+${elevationCost}`, `elevation cost +${elevationCost}`]);
   }
   if (hasElevationDelta) {
-    labels.push(
+    terms.push([
+      formatElevationDeltaLabel(elevationDelta),
       `elevation delta ${elevationDelta > 0 ? '+' : ''}${elevationDelta}`,
-    );
+    ]);
   }
-  return `Movement step cost: ${labels.join('; ')}`;
+  return terms;
 }
 
 function formatStandUpBadgeLabel(movementInfo: IMovementRangeHex): string {
@@ -194,10 +182,11 @@ export function MovementStepCostBadge({
   sourceReferences,
 }: MovementProjectionBadgeProps): React.ReactElement | null {
   if (!movementInfo?.reachable) return null;
-  const label = formatMovementStepCostLabel(movementInfo);
-  if (!label) return null;
+  const terms = movementStepCostTerms(movementInfo);
+  if (terms.length === 0) return null;
 
-  const title = formatMovementStepCostTitle(movementInfo);
+  const label = terms.map(([short]) => short).join(' ');
+  const title = `Movement step cost: ${terms.map(([, long]) => long).join('; ')}`;
   const width = Math.max(28, label.length * 5.4 + 8);
   const source = movementProjectionSourceMetadata(sourceReferences);
   return (

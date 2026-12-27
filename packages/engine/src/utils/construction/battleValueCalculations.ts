@@ -105,10 +105,8 @@ export interface IUnitBVOptions extends IProtoMechBVOptions {
  * Unified per-unit BV dispatcher result.
  *
  * `kind` identifies which calculator produced the breakdown so callers can
- * narrow on the payload. Currently implemented for ProtoMech, Infantry,
- * Vehicle (combat / VTOL / support), and Aerospace (ASF / Conventional
- * Fighter / Small Craft), plus defensive-only large aerospace; BattleMech units go through the
- * existing `CalculationService` path.
+ * narrow on the payload; large aerospace is complete only when its facts
+ * resolve. BattleMech units go through the existing `CalculationService` path.
  */
 export type UnitBVResult =
   | {
@@ -154,63 +152,40 @@ type AerospaceDispatchUnit =
   | ISmallCraft
   | IAerospaceUnit;
 
+/** Unit shapes with a BV route. */
+type SupportedBVUnit =
+  | IProtoMechUnit
+  | IInfantry
+  | IVehicleUnit
+  | ICapitalShipBVUnit
+  | IDropShipBVUnit
+  | AerospaceDispatchUnit;
+
+/** Any value the dispatcher accepts, supported or not. */
+type BVDispatchInput =
+  | { readonly unitType?: UnitType | string }
+  | SupportedBVUnit;
+
 /**
- * Route a unit to its per-type BV calculator. Currently implemented for
- * ProtoMech, Infantry, Vehicle, and Aerospace (ASF / Conventional Fighter /
- * Small Craft), plus defensive-only large aerospace; other types return `undefined` so the caller
- * can keep using its existing mech path unchanged.
+ * Route a unit to its per-type BV calculator (see `UnitBVResult`); other types
+ * return `undefined` so the caller can keep using its existing mech path.
  *
- * @param unit  A discriminated unit value (`IProtoMechUnit`, `IInfantry`,
- *              `IVehicleUnit`, or an aerospace shape).
+ * @param unit  A supported unit projection or an editor state source.
  * @param options Optional per-type overrides (skill, etc.).
  */
 export function calculateBattleValueForUnit(
   unit: IEditorUnitBVSource,
 ): UnitBVResult;
 export function calculateBattleValueForUnit(
-  unit: ICapitalShipBVUnit,
+  unit: SupportedBVUnit,
   options?: IUnitBVOptions,
 ): UnitBVResult;
 export function calculateBattleValueForUnit(
-  unit: IDropShipBVUnit,
-  options?: IUnitBVOptions,
-): UnitBVResult;
-export function calculateBattleValueForUnit(
-  unit: IProtoMechUnit,
-  options?: IUnitBVOptions,
-): UnitBVResult;
-export function calculateBattleValueForUnit(
-  unit: IInfantry,
-  options?: IUnitBVOptions,
-): UnitBVResult;
-export function calculateBattleValueForUnit(
-  unit: IVehicleUnit,
-  options?: IUnitBVOptions,
-): UnitBVResult;
-export function calculateBattleValueForUnit(
-  unit: AerospaceDispatchUnit,
-  options?: IUnitBVOptions,
-): UnitBVResult;
-export function calculateBattleValueForUnit(
-  unit:
-    | { readonly unitType?: UnitType | string }
-    | IProtoMechUnit
-    | IInfantry
-    | IVehicleUnit
-    | ICapitalShipBVUnit
-    | IDropShipBVUnit
-    | AerospaceDispatchUnit,
+  unit: BVDispatchInput,
   options?: IUnitBVOptions,
 ): UnitBVResult | undefined;
 export function calculateBattleValueForUnit(
-  unit:
-    | { readonly unitType?: UnitType | string }
-    | IProtoMechUnit
-    | IInfantry
-    | IVehicleUnit
-    | ICapitalShipBVUnit
-    | IDropShipBVUnit
-    | AerospaceDispatchUnit,
+  unit: BVDispatchInput,
   options?: IUnitBVOptions,
 ): UnitBVResult | undefined {
   const editor = isEditorBVSource(unit) ? unit.editorState : undefined;
@@ -273,10 +248,10 @@ export function calculateBattleValueForUnit(
     typeof (unit as { unitType?: UnitType }).unitType !== 'undefined' &&
     isVehicleUnitShape(unit as { unitType: UnitType })
   ) {
-    const breakdown = _calculateVehicleBVFromUnit(unit as IVehicleUnit, {
-      gunnery: options?.gunnery,
-      piloting: options?.piloting,
-    });
+    const breakdown = _calculateVehicleBVFromUnit(
+      unit as IVehicleUnit,
+      options,
+    );
     return { kind: 'vehicle', breakdown };
   }
   // Aerospace dispatch: routes ASF / Conventional Fighter / Small Craft into
@@ -285,10 +260,7 @@ export function calculateBattleValueForUnit(
   if (_isAerospaceUnitType(unit)) {
     const breakdown = _calculateAerospaceBVFromUnit(
       unit as AerospaceDispatchUnit,
-      {
-        gunnery: options?.gunnery,
-        piloting: options?.piloting,
-      },
+      options,
     );
     return { kind: 'aerospace', breakdown };
   }

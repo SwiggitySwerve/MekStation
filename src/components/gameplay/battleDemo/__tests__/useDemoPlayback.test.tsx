@@ -12,6 +12,8 @@ import { useDemoPlayback, useDemoProgress } from '../useDemoPlayback';
 import {
   type IFrameDriver,
   installFrameDriver,
+  mount,
+  progressOf,
   setDocumentHidden,
   THREE_STEPS,
 } from './useDemoPlayback.harness';
@@ -20,9 +22,7 @@ jest.mock('@/hooks/useReducedMotion', () => ({
   usePrefersReducedMotion: jest.fn(),
 }));
 
-const mockReducedMotion = usePrefersReducedMotion as jest.MockedFunction<
-  typeof usePrefersReducedMotion
->;
+const mockReducedMotion = jest.mocked(usePrefersReducedMotion);
 
 let driver: IFrameDriver;
 
@@ -35,14 +35,6 @@ afterEach(() => {
   driver.restore();
   setDocumentHidden(false);
 });
-
-function mount() {
-  return renderHook(() => useDemoPlayback(THREE_STEPS));
-}
-
-function progressOf(playback: IDemoPlayback): number {
-  return playback.clock.getSnapshot();
-}
 
 describe('useDemoPlayback', () => {
   it('autoplays at 1x and advances only the isolated clock inside a step', () => {

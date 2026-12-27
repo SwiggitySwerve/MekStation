@@ -1,7 +1,8 @@
 import React from 'react';
 
+import { BREAKPOINTS } from '@/constants/layout';
 import { PaperSize, PAPER_DIMENSIONS } from '@/types/printing';
-import { BREAKPOINTS, useMediaQuery } from '@/utils/responsive';
+import { useMediaQuery } from '@/utils/responsive';
 
 import { DismissUnitLoadConfirmation } from '../shared/useUnitLoadFeedback';
 import { PreviewToolbar } from './PreviewToolbar';
@@ -49,7 +50,7 @@ export function PreviewTabFrame({
   React.useEffect(() => {
     dismissLoadConfirmation?.();
   }, [dismissLoadConfirmation]);
-  const phone = useMediaQuery(`(max-width: ${BREAKPOINTS.sm - 1}px)`);
+  const phone = useMediaQuery(`(max-width: ${BREAKPOINTS.SM - 1}px)`);
   const [phoneView, setPhoneView] = React.useState<'quick' | 'paper'>('quick');
   const [exportBlocked, setExportBlocked] = React.useState(false);
   const showPaper = !phone || phoneView === 'paper';

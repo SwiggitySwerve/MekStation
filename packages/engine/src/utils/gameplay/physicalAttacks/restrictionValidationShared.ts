@@ -21,21 +21,10 @@ const INVALID_PHYSICAL_TARGET_OBJECT_TYPES = new Set([
   'hexIgnite',
 ]);
 
-const CHARGE_DFA_NON_ENTITY_TARGET_OBJECT_TYPES = new Set([
-  'building',
-  'fuelTank',
-]);
-
-export const PUSH_BLOCKED_TARGET_OBJECT_TYPES = new Set([
-  'building',
-  'fuelTank',
-]);
+export const BUILDING_TARGETS = new Set(['building', 'fuelTank']);
 const THRASH_NON_ENTITY_TARGET_OBJECT_TYPES = new Set([
-  'building',
-  'fuelTank',
-  'buildingIgnite',
-  'hexClear',
-  'hexIgnite',
+  ...BUILDING_TARGETS,
+  ...INVALID_PHYSICAL_TARGET_OBJECT_TYPES,
 ]);
 const CHARGE_CAPABLE_UNIT_TYPES = new Set([
   'battlemech',
@@ -57,14 +46,11 @@ export function physicalTargetObjectInvalidReason(
   }
   if (
     (attackType === 'charge' || attackType === 'dfa') &&
-    CHARGE_DFA_NON_ENTITY_TARGET_OBJECT_TYPES.has(targetObjectType)
+    BUILDING_TARGETS.has(targetObjectType)
   ) {
     return 'InvalidPhysicalTarget';
   }
-  if (
-    attackType === 'push' &&
-    PUSH_BLOCKED_TARGET_OBJECT_TYPES.has(targetObjectType)
-  ) {
+  if (attackType === 'push' && BUILDING_TARGETS.has(targetObjectType)) {
     return 'TargetBuilding';
   }
   if (
@@ -354,10 +340,7 @@ export function chargeDfaDisplacementStateRestriction(
 export function chargeDfaTargetObjectRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {
-  if (
-    input.targetObjectType &&
-    CHARGE_DFA_NON_ENTITY_TARGET_OBJECT_TYPES.has(input.targetObjectType)
-  ) {
+  if (input.targetObjectType && BUILDING_TARGETS.has(input.targetObjectType)) {
     return blocked(
       'Charge and DFA require entity targets',
       'InvalidPhysicalTarget',

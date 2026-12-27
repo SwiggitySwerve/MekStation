@@ -21,7 +21,6 @@ import {
   PSRTrigger,
   type IGameSession,
   type IGameUnit,
-  type IHex,
   type IHexGrid,
   type IMovementCapability,
   type IUnitGameState,
@@ -34,6 +33,7 @@ import {
   createGameSession,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
 import { forecastAcceptedMove } from '@/utils/gameplay/movement/acceptedMoveForecast';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
@@ -48,19 +48,12 @@ const QUAD_CAPABILITY: IMovementCapability = {
 const WATER_1 = JSON.stringify([{ type: TerrainType.Water, level: 1 }]);
 
 function makeGrid(terrain: Readonly<Record<string, string>> = {}): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -8; q <= 8; q++) {
-    for (let r = -8; r <= 8; r++) {
-      const key = `${q},${r}`;
-      hexes.set(key, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: terrain[key] ?? TerrainType.Clear,
-        elevation: 0,
-      });
-    }
+  const grid = createHexGrid({ radius: 8 });
+  const hexes = new Map(grid.hexes);
+  for (const [key, tag] of Object.entries(terrain)) {
+    hexes.set(key, { ...hexes.get(key)!, terrain: tag });
   }
-  return { config: { radius: 8 }, hexes };
+  return { ...grid, hexes };
 }
 
 function makeUnit(id: string, side: GameSide): IGameUnit {

@@ -2,7 +2,6 @@
  * Estimate a shared plug on the closed end of a hanging weapon arm.
  * The opposite sleeve bank identifies the asymmetric pose. Its measured
  * sockets do not establish any removals or bores on this blank forearm.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

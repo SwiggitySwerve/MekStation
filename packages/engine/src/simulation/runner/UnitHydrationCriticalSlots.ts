@@ -176,7 +176,6 @@ function isSuperHeavyMechFullUnit(fullUnit: IFullUnit): boolean | undefined {
  * Canonical layouts list every fixed slot and stay authoritative. Saved custom
  * units persist only player-placed equipment, so a layout naming no engine
  * slot is laid over the engine-aware base, not the XL-shaped legacy default
- * (L0-06: Standard Fusion custom mechs took side-torso engine crits).
  */
 export function hydrateCriticalSlotManifestFromFullUnit(
   fullUnit: IFullUnit,

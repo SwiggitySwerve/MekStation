@@ -73,7 +73,6 @@ export interface IPhysicalAttackContext extends Pick<
   | 'tacOpsGrapplingEnabled'
   | 'grappleSide'
   | 'attackerGrappledTargetId'
-  | 'targetGrappledTargetId'
   | 'attackerIsGrappleAttacker'
   | 'targetIsGrappleAttacker'
   | 'attackerChainWhipGrappled'
@@ -182,13 +181,7 @@ export function firedWeaponIdsFromMountedLeg(
   return firedWeaponIdsFrom(unit, LEG_LOCATIONS, leg);
 }
 
-/**
- * Project a
- * restriction result's reason code to the canonical trigger source
- * consumed by the PSR queue. Used only for `AttackerProne` and
- * `LimbMissing` today; unknown codes fall through to a generic
- * descriptor.
- */
+/** The reason recorded for a refused attack. */
 export function buildRestrictionEventReason(
   restriction: IPhysicalAttackRestriction,
 ): string {

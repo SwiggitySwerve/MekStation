@@ -1,13 +1,6 @@
 /**
- * End-to-end persisted-store hydration boundary tests.
- *
- * These exercise the real settings stores' `persist` config against a
- * `localStorage` payload that has been deliberately corrupted, proving the
- * `validation-patterns` boundary behaviour: a malformed payload is discarded
- * and the store rehydrates to its default state without throwing.
- *
- * Each store is re-imported with `jest.isolateModules` after `localStorage`
- * is seeded, because `persist` reads `localStorage` at store-creation time.
+ * Corrupted persisted settings fall back to defaults. Each store is imported
+ * afresh because `persist` reads `localStorage` at store creation.
  */
 
 describe('Persisted store hydration boundary', () => {

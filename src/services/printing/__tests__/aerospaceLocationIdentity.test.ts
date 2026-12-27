@@ -301,16 +301,7 @@ describe('Aerospace catalog location identity acceptance', () => {
   });
 
   it('rejects swapped small-craft LS/RS pip groups', () => {
-    mutateBindings((bindings) => ({
-      ...bindings,
-      pips: bindings.pips.map((p) =>
-        p.groupId === 'armorPipsLS'
-          ? { ...p, groupId: 'armorPipsRS' }
-          : p.groupId === 'armorPipsRS'
-            ? { ...p, groupId: 'armorPipsLS' }
-            : p,
-      ),
-    }));
+    renameGroups({ armorPipsLS: 'armorPipsRS', armorPipsRS: 'armorPipsLS' });
     expect(fields('astrolux-staryacht-lc-100')).toEqual([
       'pipGroup.LWG',
       'pipGroup.RWG',

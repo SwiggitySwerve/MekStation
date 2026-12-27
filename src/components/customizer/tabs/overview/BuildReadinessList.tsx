@@ -7,12 +7,12 @@ import {
   BuildStateIcon,
 } from '@/components/customizer/shared/BuildStatusLabel';
 import {
-  BUILD_STATUS_GROUPS,
   BUILD_STATUS_SEPARATOR,
   type BuildStatusSummary,
+  ITEM_LABEL,
 } from '@/components/customizer/shared/buildStatusSummary';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { getTabLabel } from '@/utils/validation/validationNavigation';
+import { TAB_LABELS } from '@/utils/validation/validationNavigation';
 
 import type { ReadinessRow, ReadinessSeverity } from './buildReadiness';
 
@@ -21,9 +21,7 @@ import { customizerStyles as cs } from '../../styles';
 /** Word read before each row, the same item words the status panel uses. */
 const SEVERITY_WORD: Record<ReadinessSeverity, string> = {
   ok: 'OK',
-  ...(Object.fromEntries(
-    BUILD_STATUS_GROUPS.map((group) => [group.kind, group.itemLabel]),
-  ) as Record<Exclude<ReadinessSeverity, 'ok'>, string>),
+  ...ITEM_LABEL,
 };
 
 interface BuildReadinessListProps {
@@ -94,7 +92,7 @@ export function BuildReadinessList({
         className={`divide-border-theme-subtle divide-y ${compact ? 'mt-3' : 'mt-1'}`}
       >
         {rows.map((row) => {
-          const tabLabel = getTabLabel(row.tabId);
+          const tabLabel = TAB_LABELS[row.tabId];
           const needsAction = row.severity !== 'ok';
           return (
             <li

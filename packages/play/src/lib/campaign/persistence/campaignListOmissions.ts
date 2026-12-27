@@ -13,8 +13,10 @@ import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 export const CAMPAIGN_LIST_OMISSIONS_HEADER =
   'X-MekStation-Campaign-List-Omissions';
 
+const OMISSION_REASONS = ['corrupt', 'invalid_authority'] as const;
+
 /** Why a stored row was withheld from the list body. */
-export type CampaignListOmissionReason = 'corrupt' | 'invalid_authority';
+export type CampaignListOmissionReason = (typeof OMISSION_REASONS)[number];
 
 /** One skipped campaign: identity and cause, no payload. */
 export interface ICampaignListOmission {
@@ -29,11 +31,6 @@ export interface ICampaignListResult {
   readonly summaries: readonly ICampaignSummary[];
   readonly omitted: readonly ICampaignListOmission[];
 }
-
-const OMISSION_REASONS: readonly CampaignListOmissionReason[] = [
-  'corrupt',
-  'invalid_authority',
-];
 
 /**
  * True when `value` is a known list-omission reason. Used so JSON
@@ -75,9 +72,9 @@ function decodedName(value: unknown): string | undefined {
 }
 
 /**
- * Parse the list-omissions header. Missing, malformed, or hostile
- * values become an empty list so a bad header cannot break listing
- * healthy campaigns or inject unknown fields (including payload).
+ * Parse the list-omissions header. A missing or malformed list is empty; a
+ * bad entry is skipped and the rest kept. Only `id`, `name` and `reason`
+ * come through, so a header cannot inject a payload.
  */
 export function decodeCampaignListOmissions(
   headerValue: string | string[] | number | undefined,

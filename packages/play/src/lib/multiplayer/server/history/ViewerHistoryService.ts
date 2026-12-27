@@ -1,13 +1,11 @@
 /**
  * Viewer timeline and export application service.
  *
- * Server application functions later HTTP routes will call. This module
+ * Server application functions the HTTP routes call. This module
  * does not register routes. Every public entrypoint:
- *   1. Calls authorizeHumanAction (fresh resolve, kinds timeline /
- *      export).
- *   2. Brand-checks the returned viewer (property reads are not
- *      authorization).
- *   3. Delegates to existing seams (projection.project,
+ *   1. Calls authorizeHumanAction (fresh resolve and brand check, kinds
+ *      timeline / export).
+ *   2. Delegates to existing seams (projection.project,
  *      auditRepo.readBySession, privateRepo.exportView).
  *
  * MembershipSourceUnavailableError and AuthorizedViewerError propagate
@@ -26,18 +24,17 @@ import type {
 } from '@/lib/events/privacy/IPrivateRecordRepository';
 import type { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 
+import { viewerProjectionHash } from '@/lib/campaign/sync/campaignViewerProjection';
 import {
   PRIVATE_RECORD_ACCESS_DENIED_CODE,
   PrivateRecordError,
 } from '@/lib/events/privacy/IPrivateRecordRepository';
 import {
-  isAuthorizedViewer,
   type AuthorizedViewerResolver,
   type IAuthorizedViewer,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
   authorizeHumanAction,
-  HumanActionAuthorizationError,
   type IHumanStreamActionRequest,
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 
@@ -50,11 +47,6 @@ import type {
   IViewerTimelineReadRequest,
   ViewerHistoryPrivateRecord,
 } from './ViewerHistoryTypes';
-
-import { viewerTimelineDigest } from './viewerTimelineDigest';
-
-/** Constant id-free refusal shared with the human-action gate. */
-const SAFE_REFUSAL = 'Authorization refused';
 
 export interface IViewerHistoryServiceDeps {
   readonly resolver: AuthorizedViewerResolver;
@@ -135,31 +127,24 @@ export class ViewerHistoryService {
       // the same function readTimeline's caller uses. Deriving it from
       // the rows rather than recomputing from the repository is what
       // makes the two arms provably the same projection instead of two
-      // that happen to agree today.
-      timelineDigest: viewerTimelineDigest(timeline),
+      // that happen to agree today. The rows are hashed unchanged: a key a
+      // player row omits is part of what the digest witnesses.
+      timelineDigest: viewerProjectionHash(timeline),
     });
   }
 
-  /**
-   * Fresh human-action gate plus brand check. Lets infra and
-   * resolver-integrity errors propagate; maps a missing brand to
-   * the same no-viewer refusal as the gate.
-   */
-  private async authorize(
+  /** The human-action gate; infra and resolver-integrity errors propagate. */
+  private authorize(
     principalId: string,
     matchId: string,
     request: IHumanStreamActionRequest,
   ): Promise<IAuthorizedViewer> {
-    const viewer = await authorizeHumanAction(
+    return authorizeHumanAction(
       this.deps.resolver,
       principalId,
       matchId,
       request,
     );
-    if (!isAuthorizedViewer(viewer)) {
-      throw new HumanActionAuthorizationError('no-viewer', SAFE_REFUSAL);
-    }
-    return viewer;
   }
 }
 
@@ -175,9 +160,7 @@ function mapTimelineEntries(
   viewer: IAuthorizedViewer,
 ): IViewerTimelineEntry[] {
   const entries: IViewerTimelineEntry[] = [];
-  for (let index = 0; index < rows.length; index += 1) {
-    const row = rows[index];
-    if (row === undefined) continue;
+  for (const row of rows) {
     // A refusal belongs only to its sender, including when another viewer is a GM.
     if (
       row.lifecycleState === 'rejected' &&
@@ -249,9 +232,7 @@ async function collectPrivateExportViews(
 ): Promise<readonly ViewerHistoryPrivateRecord[]> {
   const refs = request.privateRefs ?? [];
   const views: ViewerHistoryPrivateRecord[] = [];
-  for (let index = 0; index < refs.length; index += 1) {
-    const opaqueRef = refs[index];
-    if (opaqueRef === undefined) continue;
+  for (const opaqueRef of refs) {
     const view = await exportOnePrivateRef(
       privateRepo,
       resolver,

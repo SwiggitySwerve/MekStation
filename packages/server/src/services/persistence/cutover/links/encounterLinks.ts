@@ -1,9 +1,4 @@
 /**
- * Launch records that tie a repository encounter to its battle: the
- * ordinary launch's opening receipt and the hosted co-op link. Each is
- * checked against its own stored digest, the encounter it names and, for
- * a hosted link, the durable match whose request fingerprint it binds.
- *
  * A pre-battle restart or a demotion in an older database can leave an
  * opening superseded. Current force deletion preserves stored matches.
  * Completed encounters and hosted matches may be deleted or pruned.

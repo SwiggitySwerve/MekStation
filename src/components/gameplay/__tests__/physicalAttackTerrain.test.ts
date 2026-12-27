@@ -24,7 +24,6 @@ import { computePushDisplacement } from '@/utils/gameplay/physicalAttacks/displa
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
-import { EMPTY_DAMAGE } from '../PhysicalAttackPanel.helpers';
 import {
   buildPhysicalAttackForecastInput,
   buildPhysicalAttackIntent,

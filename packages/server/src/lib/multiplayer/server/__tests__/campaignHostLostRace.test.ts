@@ -22,7 +22,6 @@
  * otherwise.
  */
 
-import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -32,10 +31,6 @@ import type {
   ICampaignEvent,
   ICampaignIntent,
 } from '@/types/campaign/CampaignSync';
-import type {
-  IClientMessage,
-  IServerMessage,
-} from '@/types/multiplayer/Protocol';
 
 import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
@@ -50,10 +45,12 @@ import {
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
-
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
+import {
+  MockWireSocket,
+  quietLogger,
+} from './campaignGrantChannel.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-lost-race';
 const HOST_ID = 'host-player-1';
@@ -106,17 +103,10 @@ describe('a host that loses a race answers, it does not throw', () => {
     });
     await host.open();
 
-    const settled = await Promise.allSettled([
-      host.applyHostIntent(spend(10, 'intent-raced')),
-    ]);
-
     // The throw is what closed the GM's socket.
-    expect(settled[0].status).toBe('fulfilled');
-    if (settled[0].status !== 'fulfilled') return;
-    const result = settled[0].value;
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
+    const result = await host.applyHostIntent(spend(10, 'intent-raced'));
     expect(result).toMatchObject({
+      ok: false,
       code: 'CAMPAIGN_STALE_HEAD',
       reason: 'lost-race',
       // The EXACT post-race head, not just "a number". The baseline sits
@@ -130,31 +120,11 @@ describe('a host that loses a race answers, it does not throw', () => {
   });
 });
 
-class MockWireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(): void {
-    this.readyState = 3;
-    this.emit('close');
-  }
-
-  inbound(message: IClientMessage | Record<string, unknown>): void {
-    this.emit('message', JSON.stringify(message));
-  }
-}
-
 async function flushAsyncHandlers(): Promise<void> {
   for (let i = 0; i < 200; i += 1) {
     await Promise.resolve();
   }
 }
-
-const quietLogger = { error: jest.fn(), log: jest.fn(), warn: jest.fn() };
 
 describe('row 4 - the frame the socket actually sends', () => {
   it('carries the head and the recovery action, and closes nothing', async () => {

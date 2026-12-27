@@ -1,6 +1,4 @@
 /** A board outside a live authorized session uses clean non-miniature tactical tokens.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 

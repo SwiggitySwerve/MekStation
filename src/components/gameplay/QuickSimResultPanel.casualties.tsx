@@ -1,21 +1,3 @@
-/**
- * QuickSimResultPanel — full result display for a Quick Resolve batch.
- *
- * Renders the four sections from the spec:
- *   1. "Most Likely Outcome" headline + win-probability stacked bar
- *   2. Turn-count histogram with mean/median/p25-p75/p90 overlays
- *   3. Casualty breakdown — two columns (Player / Opponent) with
- *      mech-destroyed and heat-shutdown frequencies, plus per-unit
- *      survival rows sorted descending by survival rate
- *   4. Collapsible "Raw Data" block with totalRuns, erroredRuns,
- *      baseSeed, and a "Copy seed" button
- *
- * Optional `partial` flag renders a "Partial results (cancelled)"
- * banner above the headline. Optional `onRerun` adds a rerun button to
- * the header. Optional `unitMeta` enriches the per-unit survival rows
- * with human designations and side ownership; without it the rows fall
- * back to the unit id and merge under "Player" by default.
- */
 import React from 'react';
 
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
@@ -24,10 +6,6 @@ import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { pct } from './QuickSimResultPanel.summary';
-
-// =============================================================================
-// Casualty section
-// =============================================================================
 
 interface SurvivalRow {
   readonly unitId: string;

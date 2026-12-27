@@ -1,6 +1,7 @@
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
+import { makeGameUnits } from '@/__tests__/helpers/roster';
+
 import 'fake-indexeddb/auto';
-import type { IWeapon } from '@/simulation/ai/types';
+import { makeWeapon } from '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
   adaptUnit: jest.fn(),
@@ -29,7 +30,6 @@ import {
   GameEventType,
   LockState,
   MovementType,
-  type IGameUnit,
 } from '@/types/gameplay';
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
@@ -46,21 +46,6 @@ if (typeof globalThis.structuredClone === 'undefined') {
     configurable: true,
     writable: true,
   });
-}
-
-function makeWeapon(id: string): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-  };
 }
 
 function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
@@ -86,29 +71,6 @@ function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
     runMP: 6,
     jumpMP: 0,
   };
-}
-
-function makeGameUnits(): IGameUnit[] {
-  return [
-    {
-      id: 'unit-player',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-player',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'unit-opponent',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-opponent',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
 }
 
 function makeSession(): InteractiveSession {

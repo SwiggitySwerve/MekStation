@@ -7,6 +7,7 @@ import {
 } from '@playwright/test';
 import { existsSync } from 'node:fs';
 
+import { watchApiWrites as observeApiWrites } from './fixtures/game';
 import {
   expectContentFits,
   expectNoAxeViolations,
@@ -101,8 +102,6 @@ async function shownInList(target: Locator) {
     return {
       bandTop: top,
       bandBottom: bottom,
-      top: rect.top,
-      bottom: rect.bottom,
       height: rect.height,
       fully:
         rect.top >= top - 0.5 &&
@@ -128,20 +127,18 @@ function observeRequests(
   return seen;
 }
 
-function observeApiWrites(page: Page) {
-  return observeRequests(
-    page,
-    (pathname, method) =>
-      pathname.startsWith('/api/') &&
-      !['GET', 'HEAD', 'OPTIONS'].includes(method),
-  );
-}
-
 // A stock Atlas design and its permitted model in the miniature pack. The
 // guided battle's units are not stock designs, so the guide has no reason to
 // read or rewrite this choice.
 const MINIATURE_CHOICES_KEY = 'mekstation.miniatures.v1';
 const SAVED_MINIATURE_CHOICE = JSON.stringify({ 'atlas-as7-d': 'atlas-r3' });
+
+async function openDemo(page: Page) {
+  await page.goto('/gameplay/demo', {
+    waitUntil: 'domcontentloaded',
+    timeout: 90000,
+  });
+}
 
 test.describe('Guided battle @game', () => {
   test('shows the raised grid, seeks through hits and never posts a live game', async ({
@@ -158,10 +155,7 @@ test.describe('Guided battle @game', () => {
       )
         failures.push(message.text().slice(0, 180));
     });
-    await page.goto('/gameplay/demo', {
-      waitUntil: 'domcontentloaded',
-      timeout: 90000,
-    });
+    await openDemo(page);
     const board = page.getByTestId('demo-board');
     await page.getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(page).toHaveTitle(/Guided Battle/);
@@ -421,10 +415,7 @@ test.describe('Guided battle @game', () => {
   }) => {
     const writes = observeApiWrites(page);
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.goto('/gameplay/demo', {
-      waitUntil: 'domcontentloaded',
-      timeout: 90000,
-    });
+    await openDemo(page);
     const button = (name: string) =>
       page.getByRole('button', { name, exact: true });
     const board = page.getByTestId('demo-board');
@@ -488,10 +479,7 @@ test.describe('Guided battle @game', () => {
     );
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 320, height: 720 });
-    await page.goto('/gameplay/demo', {
-      waitUntil: 'domcontentloaded',
-      timeout: 90000,
-    });
+    await openDemo(page);
     const play = page.getByRole('button', { name: 'Play', exact: true });
     await expect(play).toBeVisible();
     await optionsButton(page).press('Enter');
@@ -778,12 +766,15 @@ test.describe('Guided battle @game', () => {
 test.describe('Guided battle on a touchscreen @game', () => {
   test.use({ hasTouch: true, viewport: { width: 1280, height: 840 } });
 
-  test('steps through the full lesson with details open and no clipped words or hidden totals', async ({
-    page,
-  }, info) => {
+  test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/gameplay/demo');
     await page.getByRole('button', { name: '4 vs 4' }).tap();
+  });
+
+  test('steps through the full lesson with details open and no clipped words or hidden totals', async ({
+    page,
+  }, info) => {
     await page.addStyleTag({ content: 'html{font-size:200% !important;}' });
     for (const [width, height] of [
       [320, 460],
@@ -837,9 +828,6 @@ test.describe('Guided battle on a touchscreen @game', () => {
   test('keeps playback and tools reachable with large text', async ({
     page,
   }, info) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/gameplay/demo');
-    await page.getByRole('button', { name: '4 vs 4' }).tap();
     await page
       .getByRole('tabpanel', { name: 'Timeline' })
       .getByRole('button', { name: /Halyard uses Death From Above/ })
@@ -921,9 +909,6 @@ test.describe('Guided battle on a touchscreen @game', () => {
   test('keeps armor and internal damage legible on a phone, including the last volley', async ({
     page,
   }, info) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/gameplay/demo');
-    await page.getByRole('button', { name: '4 vs 4' }).tap();
     await page
       .getByRole('tabpanel', { name: 'Timeline' })
       .getByRole('button', { name: /Lock Shooting/ })
@@ -992,9 +977,6 @@ test.describe('Guided battle on a touchscreen @game', () => {
   test('returns to the current action after touch, rotation and modal review', async ({
     page,
   }, info) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/gameplay/demo');
-    await page.getByRole('button', { name: '4 vs 4' }).tap();
     const timeline = page.getByRole('tabpanel', { name: 'Timeline' });
     const row = timeline
       .getByRole('button', { name: /Halyard uses Death From Above/ })

@@ -26,8 +26,6 @@ import { writeEncounterStatus } from './encounterStatusWrite';
 import { readHostedEncounterRow } from './hostedEncounterCompletion';
 import { HOSTED_ENCOUNTER_LINKS_TABLE } from './hostedEncounterLinkTable';
 
-export { completeHostedEncounter } from './hostedEncounterCompletion';
-
 /** Everything the link binds. Values come from the verified durable match. */
 export interface IHostedEncounterLinkIdentity {
   readonly encounterId: string;

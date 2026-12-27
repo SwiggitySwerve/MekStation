@@ -219,16 +219,6 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     }
   }, [coopTokenState, router, startDate, store]);
 
-  const handleOpenJoinCoop = useCallback(() => {
-    setCreateCoopError(null);
-    setCreateCoopErrorKind(null);
-    setJoinError(null);
-    setJoinErrorKind(null);
-    setJoinCode('');
-    if (joinPasswordRef.current) joinPasswordRef.current.value = '';
-    setJoinOpen(true);
-  }, []);
-
   const handleCloseJoinCoop = useCallback(() => {
     setJoinOpen(false);
     setJoinCode('');
@@ -236,6 +226,14 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     setJoinError(null);
     setJoinErrorKind(null);
   }, []);
+
+  const handleOpenJoinCoop = useCallback(() => {
+    setCreateCoopError(null);
+    setCreateCoopErrorKind(null);
+    // Opens on the same empty form that closing leaves behind.
+    handleCloseJoinCoop();
+    setJoinOpen(true);
+  }, [handleCloseJoinCoop]);
 
   // After the dialog frame has put focus on its first control.
   useEffect(() => {
@@ -288,6 +286,19 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
     }
   }, [joinCode, router, store]);
 
+  const vaultSetupLink = (
+    <>
+      {' '}
+      <Link
+        prefetch={false}
+        href="/settings#vault"
+        className="font-medium underline underline-offset-2"
+      >
+        Set up your vault identity in Settings
+      </Link>
+    </>
+  );
+
   return (
     <>
       <CampaignPanel title="Play Together">
@@ -336,18 +347,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
             className="mt-3"
           >
             {createCoopError}
-            {createCoopErrorKind === 'vault-identity' && (
-              <>
-                {' '}
-                <Link
-                  prefetch={false}
-                  href="/settings#vault"
-                  className="font-medium underline underline-offset-2"
-                >
-                  Set up your vault identity in Settings
-                </Link>
-              </>
-            )}
+            {createCoopErrorKind === 'vault-identity' && vaultSetupLink}
           </Notice>
         )}
 
@@ -451,18 +451,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         {joinError && (
           <Notice data-testid="join-coop-error">
             {joinError}
-            {joinErrorKind === 'vault-identity' && (
-              <>
-                {' '}
-                <Link
-                  prefetch={false}
-                  href="/settings#vault"
-                  className="font-medium underline underline-offset-2"
-                >
-                  Set up your vault identity in Settings
-                </Link>
-              </>
-            )}
+            {joinErrorKind === 'vault-identity' && vaultSetupLink}
           </Notice>
         )}
       </Dialog>

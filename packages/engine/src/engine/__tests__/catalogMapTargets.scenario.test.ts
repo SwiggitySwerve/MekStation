@@ -8,17 +8,10 @@ import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { SENSORS_DESTROYED } from '@/utils/gameplay/sensorDamage';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
-import { catalogBattle, catalogUnitFiles } from './catalogBattle';
+import { catalogBattle } from './catalogBattle';
+import { find } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
-
-function find(family: string, name: string): string {
-  const file = catalogUnitFiles(family).find((path) =>
-    path.endsWith(`/${name}`),
-  );
-  if (!file) throw new Error(`No unit file ${name}`);
-  return file;
-}
 
 /** The target's hex on the map of a player whose unit carries `weaponName`. */
 function targetHex(
@@ -103,7 +96,7 @@ describe('the map in battle', () => {
   ])(
     'promises the damage %s does with its %s to a unit of %s',
     (attacker, name, family, damage) => {
-      const file = find('battlemechs', attacker);
+      const file = find(attacker);
       const weapon = catalogBattle(file, 3).attacker.weapons.find((w) =>
         name.test(w.name),
       );
@@ -111,7 +104,7 @@ describe('the map in battle', () => {
         file,
         weapon!.name,
         family === 'vehicles'
-          ? find('vehicles', 'Demolisher II Heavy Tank')
+          ? find('Demolisher II Heavy Tank', 'vehicles')
           : ATLAS,
       );
 

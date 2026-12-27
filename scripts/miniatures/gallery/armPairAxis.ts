@@ -1,6 +1,5 @@
 /**
  * Measure an outer stepped laser and a simplified closed PPC cap.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

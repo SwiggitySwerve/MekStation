@@ -1,30 +1,11 @@
 /**
  * Shared campaign fixture builder for the headless fast-forward suites.
  *
- * Why: AtB scenario generation is triple-gated — Monday-only, the
- * `useAtBScenarios` option (defaults to `false`, absent from
- * `createDefaultCampaignOptions`, `combatForceOptions.ts:76-83`), and a
- * per-team d100 battle-chance roll (`checkForBattle`, `battleChance.ts:120-138`).
- * Every fast-forward suite (this group's own acceptance test, the group-2
- * driver, the group-5 capstone/determinism/parity suites) needs a campaign
- * that reliably clears all three gates without pinning a lucky seed —
- * design D8's "seed serves determinism, never battle occurrence" rule.
- *
- * The fixture opens the gates by construction:
- *  - `options.useAtBScenarios = true` (gate 2).
- *  - `currentDate` pinned to a Monday (gate 1) — validated at build time.
- *  - explicit `campaign.combatTeams` using the highest-base-chance role
- *    (`CombatRole.PATROL` = 60%, beats FRONTLINE-only force derivation,
- *    `scenarioGenerationProcessor.ts:115-124`) with a team count sized so
- *    the probability of zero battle-chance successes is negligible for
- *    ANY seed — never a cherry-picked one (gate 3, design D8).
- *
- * Roll-budget arithmetic (doc-commented per task 1.3): PATROL's base
- * battle chance is 60%, i.e. a 40% per-team miss chance. With
- * `combatTeamCount` independent team rolls in the single covered Monday,
- * `P(zero battles) = 0.4 ** combatTeamCount`. The default of 8 teams
- * gives `0.4 ** 8 ≈ 0.0655%` — the exact arithmetic design D8 documents —
- * low enough that any default seed passes by construction, not by luck.
+ * Why: the fast-forward suites need battles without a picked seed. The
+ * fixture sets `useAtBScenarios`, starts on a Monday and fields PATROL
+ * combat teams (base battle chance 60%). With 8 independent rolls the
+ * estimated chance of no battle is `0.4 ** 8 ≈ 0.0655%`; the fixed seed is
+ * for determinism only.
  *
  * Bounded contract window (design D8): the fixture expires on Thursday.
  * Monday's battles apply on Tuesday immediately or Wednesday with the
@@ -42,14 +23,6 @@
  * (design D9 / spec: "no fast-forward fixture or test SHALL rig roster
  * pilot ids to session-unit-id-shaped strings").
  *
- * Combat-team force linkage (group 3, task 3.3): each `campaign.forces`
- * entry's `unitIds` references a distinct REAL roster-projection `unitId`
- * (canonical unit refs repeat when more than four teams are requested) —
- * NOT synthetic placeholder ids. This lets the combat runner resolve "the
- * roster units assigned to a bridged scenario's team" by intersecting
- * `campaign.forces.get(teamForceId).unitIds` against
- * `useCampaignRosterStore().units`, mirroring how a live campaign force
- * actually references its roster.
  *
  * @module lib/campaign/fastForward/fastForwardFixture
  */
@@ -87,10 +60,6 @@ const DEFAULT_MONDAY_START_DATE = new Date('3025-06-13T00:00:00Z');
 const DEFAULT_CAMPAIGN_ID = 'fast-forward-fixture-campaign';
 const DEFAULT_CONTRACT_ID = 'fast-forward-fixture-contract';
 
-/**
- * 8 PATROL teams × 1 covered Monday ⇒ `0.4 ** 8 ≈ 0.0655%` chance of zero
- * battles for any seed — the exact arithmetic design D8 documents.
- */
 const DEFAULT_COMBAT_TEAM_COUNT = 8;
 
 /** Arbitrary but fixed — determinism only, never selected for a passing roll. */
@@ -196,10 +165,7 @@ function buildFastForwardRoster(teamCount: number): {
 
 function seedFastForwardRoster(
   campaignId: string,
-  roster: {
-    readonly pilots: readonly ICampaignRosterEntry[];
-    readonly units: readonly IRosterUnitProjection[];
-  },
+  roster: ReturnType<typeof buildFastForwardRoster>,
 ): void {
   useCampaignRosterStore.setState({
     campaignId,

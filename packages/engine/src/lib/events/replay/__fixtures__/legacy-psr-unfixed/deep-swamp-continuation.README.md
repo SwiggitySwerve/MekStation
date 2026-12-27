@@ -36,9 +36,8 @@ rules, event payloads or cached state were patched.
 - `.provenance.json`: source/branch start SHAs, capture UTC from `date -u`,
   setup, writer and capture-recipe hashes, artifact SHA-256, actual combat
   counts and terminal sequence.
-- `.provenance.raw-json`: the original metadata bytes before repository
-  JSON formatting. The `.json` manifest has identical values and formatted
-  presentation; all source recordings, dice and state artifacts are unchanged.
+- The metadata bytes from before repository JSON formatting are not in this
+  directory, so the `.json` manifest cannot be checked against them here.
 - `.capture.recipe.txt`: the exact source executed during capture, matching
   `captureHelperSha256`.
 

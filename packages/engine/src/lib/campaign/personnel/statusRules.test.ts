@@ -1,8 +1,3 @@
-/**
- * Status behavioral rules tests
- * Verifies helper functions for determining personnel status properties
- */
-
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 import {
@@ -10,8 +5,6 @@ import {
   isRosterPilotSalaryEligible,
   isRosterPilotDeployable,
 } from './statusRules';
-
-describe('Status Behavioral Rules', () => {});
 
 describe('campaign roster status rules', () => {
   it.each([

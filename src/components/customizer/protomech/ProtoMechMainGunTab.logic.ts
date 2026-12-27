@@ -68,14 +68,7 @@ export function useProtoMechMainGunTabControls(
     );
     return [
       ...(topology ? [topology] : []),
-      ...getProtoPlacementErrors(
-        tonnage,
-        quad,
-        equipment.map((m) => ({
-          equipmentId: m.equipmentId,
-          location: m.location,
-        })),
-      ),
+      ...getProtoPlacementErrors(tonnage, quad, equipment),
     ];
   }, [hasMainGun, tonnage, quad, equipment, mainGunArmor]);
 

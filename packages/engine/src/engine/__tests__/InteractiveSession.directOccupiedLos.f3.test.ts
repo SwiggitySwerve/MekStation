@@ -90,6 +90,7 @@ import {
   attackPreResolutionForInteractiveAttack,
   indirectInterveningTerrainEffects,
 } from '../InteractiveSession.actions.attackProjection';
+import { makeLrm10, makeMediumLaser, newEvents } from './attackSessionFixtures';
 
 jest.mock('@/utils/gameplay/combatProjection.rangeHex', () => {
   const actual = jest.requireActual(
@@ -108,33 +109,14 @@ const coreProjectionSpy = deriveCombatRangeHexes as jest.MockedFunction<
 const PLAYER_ID = 'pid_player';
 const OPPONENT_ID = 'pid_opponent';
 
-const MEDIUM_LASER: IWeapon = {
-  id: 'ml-1',
-  name: 'Medium Laser',
-  shortRange: 3,
-  mediumRange: 6,
-  longRange: 9,
-  damage: 5,
-  heat: 3,
-  minRange: 0,
-  ammoPerTon: -1,
-  destroyed: false,
+const MEDIUM_LASER: IWeapon = makeMediumLaser('ml-1', {
   location: 'RIGHT_TORSO',
-};
+});
 
-const LRM_10: IWeapon = {
-  id: 'lrm-10-1',
-  name: 'LRM 10',
-  shortRange: 7,
-  mediumRange: 14,
-  longRange: 21,
-  damage: 10,
-  heat: 4,
-  minRange: 0,
-  ammoPerTon: 12,
-  destroyed: false,
+const LRM_10: IWeapon = makeLrm10('lrm-10-1', {
   location: 'LEFT_TORSO',
-};
+  minRange: 0,
+});
 
 function makeHex(
   q: number,
@@ -333,10 +315,6 @@ function buildTokens(
       },
     );
   });
-}
-
-function newEvents(before: IGameSession, after: IGameSession) {
-  return after.events.slice(before.events.length);
 }
 
 describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hexes', () => {
@@ -946,10 +924,8 @@ describe('F3 item 6: direct & spotter LOS through grounded DropShip occupied hex
       session: IGameSession,
       grid: IHexGrid,
       targetId = 't1',
-      targetHex?: IHexCoordinate,
     ) => {
-      const resolvedTargetHex =
-        targetHex ?? session.currentState.units[targetId]!.position;
+      const resolvedTargetHex = session.currentState.units[targetId]!.position;
       const input: IApplyAttackInput = {
         session,
         weaponsByUnit,

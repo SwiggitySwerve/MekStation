@@ -1,14 +1,3 @@
-/**
- * spaSection — pure helper tests
- *
- * Covers:
- *   - Empty input → empty block (no content)
- *   - Unknown ids dropped silently
- *   - Headline composes displayName + designation label
- *   - Long descriptions truncated with an ellipsis
- *   - Sort order is category, then displayName
- */
-
 import type { IPilotAbilityRef } from '@/types/pilot';
 
 import { buildSPASection } from '../spaSection';
@@ -16,13 +5,11 @@ import { buildSPASection } from '../spaSection';
 function makeRef(
   abilityId: string,
   designation?: IPilotAbilityRef['designation'],
-  xpSpent?: number,
 ): IPilotAbilityRef {
   return {
     abilityId,
     acquiredDate: '2025-01-01',
     designation,
-    xpSpent,
   };
 }
 

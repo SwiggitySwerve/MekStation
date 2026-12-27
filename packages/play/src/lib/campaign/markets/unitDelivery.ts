@@ -5,6 +5,7 @@
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { IForce } from '@/types/campaign/Force';
 import type {
   IUnitDelivery,
   IUnitMarketOffer,
@@ -87,16 +88,15 @@ export function dueUnitDeliveries(
 }
 
 /**
- * The campaign with a delivered unit: in the root force, new to maintenance
- * in the quality it was bought in, and off the list of deliveries. Undefined
- * when the campaign has no root force.
+ * The campaign with a bought unit in `rootForce`, once, and new to maintenance in
+ * the quality it was bought in.
  */
-export function campaignWithDeliveredUnit(
+export function campaignWithEnrolledUnit(
   campaign: ICampaignWithCommand,
-  { unitId, quality }: IUnitDelivery,
-): ICampaignWithCommand | undefined {
-  const rootForce = campaign.forces.get(campaign.rootForceId);
-  if (!rootForce) return undefined;
+  rootForce: IForce,
+  unitId: string,
+  quality: IUnitDelivery['quality'],
+): ICampaignWithCommand {
   const forces = new Map(campaign.forces);
   if (!rootForce.unitIds.includes(unitId))
     forces.set(rootForce.id, {
@@ -114,6 +114,21 @@ export function campaignWithDeliveredUnit(
         quality: quality as PartQuality,
       },
     },
+  };
+}
+
+/**
+ * The campaign with a delivered unit enrolled and off the list of deliveries.
+ * Undefined when the campaign has no root force.
+ */
+export function campaignWithDeliveredUnit(
+  campaign: ICampaignWithCommand,
+  { unitId, quality }: IUnitDelivery,
+): ICampaignWithCommand | undefined {
+  const rootForce = campaign.forces.get(campaign.rootForceId);
+  if (!rootForce) return undefined;
+  return {
+    ...campaignWithEnrolledUnit(campaign, rootForce, unitId, quality),
     unitDeliveries: campaign.unitDeliveries?.filter(
       (one) => one.unitId !== unitId,
     ),

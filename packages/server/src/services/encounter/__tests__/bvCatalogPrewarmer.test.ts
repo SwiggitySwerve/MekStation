@@ -74,16 +74,9 @@ function fixtureEntry(
 
 function unusedCatalogService(): ICanonicalUnitService {
   return {
-    getIndex: async (): Promise<readonly IUnitIndexEntry[]> => [],
-    getById: jest.fn(
-      async (
-        _id: string,
-        _options?: UnitLookupOptions,
-      ): Promise<IFullUnit | null> => null,
-    ),
-    query: async (
-      _criteria: IUnitQueryCriteria,
-    ): Promise<readonly IUnitIndexEntry[]> => [],
+    getIndex: async () => [],
+    getById: jest.fn(async () => null),
+    query: async () => [],
   };
 }
 

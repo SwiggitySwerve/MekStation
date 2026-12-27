@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   groupBounds,
@@ -243,14 +242,12 @@ itWithModels(
       // The pilot projects beyond the bell. Check both sides of the open
       // crown against the actual stripped wrist, independently of tip rays.
       const local = invertFrame(wrist.anchor.rest);
-      const gun = stripMesh(transformByFrame(flamer.mesh, local), G.Upper);
+      const placed = transformByFrame(flamer.mesh, local);
+      const gun = stripMesh(placed, G.Upper);
       const hand = stripMesh(transformByFrame(surfaces, local), G.Upper);
       const fit = wrist.barrelFit!;
       // Table width and height, the artist's muzzle plane.
-      const { lo, hi } = groupBounds(
-        transformByFrame(flamer.mesh, local),
-        G.Upper,
-      );
+      const { lo, hi } = groupBounds(placed, G.Upper);
       const table = gunExtents('flamer.s1', level, sizing);
       const { scale } = wrist.anchor.rest;
       expect(hi[0] - lo[0]).toBeCloseTo(table.width / scale, 4);

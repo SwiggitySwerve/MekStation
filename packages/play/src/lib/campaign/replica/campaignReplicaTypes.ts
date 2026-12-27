@@ -4,8 +4,7 @@
  * STRUCTURAL LAW: this folder records scoped delivery into local
  * `campaign-replica` journal streams only. It must never append to a
  * source `campaign` stream, never import a source-side campaign event
- * store, and never mutate a grant store. UI wiring is task 3.6;
- * transport is 3.3.
+ * store, and never mutate a grant store.
  */
 
 import type { ApplyCampaignGrantDeliveryResult } from '@/lib/campaign/delivery/applyCampaignGrantDelivery';

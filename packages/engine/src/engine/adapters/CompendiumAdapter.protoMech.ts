@@ -4,7 +4,7 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameUnit } from '@/types/gameplay';
 
-import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
+import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
@@ -23,9 +23,7 @@ type ProtoMechInit = NonNullable<IGameUnit['protoMechInit']>;
 
 /** Whether the unit is a ProtoMech. */
 export function isProtoMechDefinition(unit: IFullUnit): boolean {
-  const types: readonly string[] =
-    UNIT_DEFINITION_FAMILIES.protomechs.unitTypes;
-  return types.includes(unit.unitType);
+  return getFamilyForUnitType(unit.unitType) === 'protomechs';
 }
 
 /**

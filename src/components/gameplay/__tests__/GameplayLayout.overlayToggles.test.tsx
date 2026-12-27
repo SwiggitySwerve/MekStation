@@ -58,50 +58,36 @@ function renderLayout() {
 }
 
 describe('overlay hotkey toggles survive layout re-renders', () => {
-  it('keeps the firing-arc overlay OFF after the A hotkey toggles it', () => {
+  // Arcs start shown and Shift+A hides them; LOS starts hidden and L shows it.
+  // The layout once reset both to their defaults on the resulting re-render.
+  it.each([
+    {
+      name: 'firing-arc overlay OFF after the A hotkey toggles it',
+      key: { key: 'A', shiftKey: true },
+      testId: 'overlay-toggle-arcs',
+      before: 'true',
+      after: 'false',
+    },
+    {
+      name: 'LOS overlay ON after the L hotkey toggles it',
+      key: { key: 'L' },
+      testId: 'overlay-toggle-los',
+      before: 'false',
+      after: 'true',
+    },
+  ])('keeps the $name', ({ key, testId, before, after }) => {
     const { rerenderLayout } = renderLayout();
+    const pressed = (value: string): void => {
+      expect(screen.getByTestId(testId)).toHaveAttribute('aria-pressed', value);
+    };
 
-    // Firing arcs are visible by default.
-    expect(screen.getByTestId('overlay-toggle-arcs')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-
-    // Shift+A toggles the firing-arc overlay off. The regression reset
-    // the layer to its default (visible) on the resulting re-render.
-    fireEvent.keyDown(window, { key: 'A', shiftKey: true });
-    expect(screen.getByTestId('overlay-toggle-arcs')).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    pressed(before);
+    fireEvent.keyDown(window, key);
+    pressed(after);
 
     // The toggle must also survive an unrelated parent re-render with
     // fresh prop identities.
     rerenderLayout();
-    expect(screen.getByTestId('overlay-toggle-arcs')).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-  });
-
-  it('keeps the LOS overlay ON after the L hotkey toggles it', () => {
-    const { rerenderLayout } = renderLayout();
-
-    expect(screen.getByTestId('overlay-toggle-los')).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-
-    fireEvent.keyDown(window, { key: 'L' });
-    expect(screen.getByTestId('overlay-toggle-los')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-
-    rerenderLayout();
-    expect(screen.getByTestId('overlay-toggle-los')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    pressed(after);
   });
 });

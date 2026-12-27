@@ -8,10 +8,6 @@
  * snapshot for an object-backed source), hashes it, and retains the source
  * identity, so later mutation of the caller's buffer or record can neither
  * change nor detach the captured evidence.
- *
- * Not wired to production replay: per the change law, no partial schema pack
- * or adapter reaches production replay/recovery/authority until the task-11
- * exhaustive-composition proof.
  */
 
 import { sha256 } from 'js-sha256';

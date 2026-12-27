@@ -1,6 +1,5 @@
 /**
  * Recover a detachable five-well sleeve around a split Arrow IV's arm.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

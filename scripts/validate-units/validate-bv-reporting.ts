@@ -8,19 +8,6 @@ export interface ExcludedValidationUnit {
   reason: string;
 }
 
-interface ParetoCategory {
-  name: string;
-  count: number;
-  units: string[];
-  avgAbsPercentDiff: number;
-}
-
-interface ParetoAnalysis {
-  generatedAt: string;
-  totalFailures: number;
-  categories: ParetoCategory[];
-}
-
 interface ValidationReport {
   generatedAt: string;
   summary: {
@@ -62,7 +49,7 @@ export interface WriteValidationReportOptions {
   coverageFloor: number;
 }
 
-function buildPareto(results: ValidationResult[]): ParetoAnalysis {
+function buildPareto(results: ValidationResult[]) {
   const fails = results.filter(
     (r) =>
       r.status !== 'exact' &&
@@ -70,37 +57,18 @@ function buildPareto(results: ValidationResult[]): ParetoAnalysis {
       r.status !== 'within2' &&
       r.status !== 'error',
   );
-  const cats: Record<string, { units: string[]; diffs: number[] }> = {};
-  for (const r of fails) {
-    const c = r.rootCause || 'unknown';
-    if (!cats[c]) cats[c] = { units: [], diffs: [] };
-    cats[c].units.push(`${r.chassis} ${r.model}`);
-    cats[c].diffs.push(Math.abs(r.percentDiff || 0));
-  }
-  return {
-    generatedAt: new Date().toISOString(),
-    totalFailures: fails.length,
-    categories: Object.entries(cats)
-      .map(([n, d]) => ({
-        name: n,
-        count: d.units.length,
-        units: d.units.slice(0, 10),
-        avgAbsPercentDiff: d.diffs.reduce((a, b) => a + b, 0) / d.diffs.length,
-      }))
-      .sort((a, b) => b.count - a.count),
-  };
-}
-
-function writeJson(
-  outputPath: string,
-  fileName: string,
-  value: unknown,
-  pretty = false,
-): void {
-  fs.writeFileSync(
-    path.join(outputPath, fileName),
-    JSON.stringify(value, null, pretty ? 2 : undefined),
-  );
+  const diffsByCause: Record<string, number[]> = {};
+  for (const r of fails)
+    (diffsByCause[r.rootCause || 'unknown'] ||= []).push(
+      Math.abs(r.percentDiff || 0),
+    );
+  return Object.entries(diffsByCause)
+    .map(([name, diffs]) => ({
+      name,
+      count: diffs.length,
+      avgAbsPercentDiff: diffs.reduce((a, b) => a + b, 0) / diffs.length,
+    }))
+    .sort((a, b) => b.count - a.count);
 }
 
 export function writeValidationReportArtifacts({
@@ -126,9 +94,11 @@ export function writeValidationReportArtifacts({
   const w1p = calc > 0 ? (w1 / calc) * 100 : 0;
   const w2p = calc > 0 ? (w2 / calc) * 100 : 0;
   const w3p = calc > 0 ? (w3 / calc) * 100 : 0;
-  const g1 = w1p >= 95.0;
-  const g2 = w2p >= 99.0;
-  const g3 = w3p >= 99.5;
+  const gates = [
+    { limit: 1, pct: w1p, target: 95.0 },
+    { limit: 2, pct: w2p, target: 99.0 },
+    { limit: 3, pct: w3p, target: 99.5 },
+  ].map((gate) => ({ ...gate, passed: gate.pct >= gate.target }));
   const coverageFloorPassed = calc >= coverageFloor;
 
   console.log(
@@ -137,9 +107,11 @@ export function writeValidationReportArtifacts({
   console.log(
     `\nExact: ${exact} (${((exact / calc) * 100).toFixed(1)}%)\nWithin 1%: ${w1} (${w1p.toFixed(1)}%)\nWithin 2%: ${w2} (${w2p.toFixed(1)}%)\nWithin 3%: ${w3} (${w3p.toFixed(1)}%)\nOver 3%: ${o3} (${((o3 / calc) * 100).toFixed(1)}%)`,
   );
-  console.log(
-    `\n=== ACCURACY GATES ===\nWithin 1%:  ${w1p.toFixed(1)}% (target: 95.0%) ${g1 ? '✅ PASS' : '❌ FAIL'}\nWithin 2%:  ${w2p.toFixed(1)}% (target: 99.0%) ${g2 ? '✅ PASS' : '❌ FAIL'}\nWithin 3%:  ${w3p.toFixed(1)}% (target: 99.5%) ${g3 ? '✅ PASS' : '❌ FAIL'}`,
-  );
+  console.log('\n=== ACCURACY GATES ===');
+  for (const { limit, pct, target, passed } of gates)
+    console.log(
+      `Within ${limit}%:  ${pct.toFixed(1)}% (target: ${target.toFixed(1)}%) ${passed ? '✅ PASS' : '❌ FAIL'}`,
+    );
   console.log(
     `\nCoverage floor: ${calc}/${coverageFloor} ${coverageFloorPassed ? '✅ PASS' : '❌ FAIL'}`,
   );
@@ -165,9 +137,8 @@ export function writeValidationReportArtifacts({
       `${`${d.chassis} ${d.model}`.padEnd(40).slice(0, 40)}${String(d.indexBV).padStart(8)}${String(d.calculatedBV).padStart(9)}${((d.difference! >= 0 ? '+' : '') + d.difference!).padStart(8)}${((d.percentDiff! >= 0 ? '+' : '') + d.percentDiff!.toFixed(1) + '%').padStart(8)}  ${d.rootCause || 'unknown'}`,
     );
 
-  const pareto = buildPareto(results);
   console.log('\n=== PARETO ANALYSIS ===');
-  for (const c of pareto.categories)
+  for (const c of buildPareto(results))
     console.log(
       `  ${c.name}: ${c.count} units (avg ${c.avgAbsPercentDiff.toFixed(1)}% off)`,
     );
@@ -190,61 +161,25 @@ export function writeValidationReportArtifacts({
       within2PercentPct: Math.round(w2p * 10) / 10,
       within3PercentPct: Math.round(w3p * 10) / 10,
     },
-    accuracyGates: {
-      within1Percent: {
-        target: 95.0,
-        actual: Math.round(w1p * 10) / 10,
-        passed: g1,
-      },
-      within2Percent: {
-        target: 99.0,
-        actual: Math.round(w2p * 10) / 10,
-        passed: g2,
-      },
-      within3Percent: {
-        target: 99.5,
-        actual: Math.round(w3p * 10) / 10,
-        passed: g3,
-      },
-    },
+    accuracyGates: Object.fromEntries(
+      gates.map(({ limit, pct, target, passed }) => [
+        `within${limit}Percent`,
+        { target, actual: Math.round(pct * 10) / 10, passed },
+      ]),
+    ) as ValidationReport['accuracyGates'],
     topDiscrepancies: top,
     allResults: results,
   };
-  writeJson(outputPath, 'bv-validation-report.json', report, true);
-
-  // Compact results omit full breakdowns so follow-up analysis stays lightweight.
-  const compactResults = results.map((r) => ({
-    id: r.unitId,
-    name: `${r.chassis} ${r.model}`,
-    ton: r.tonnage,
-    ref: r.indexBV,
-    calc: r.calculatedBV,
-    diff: r.difference,
-    pct: r.percentDiff != null ? Math.round(r.percentDiff * 10) / 10 : null,
-    status: r.status,
-    cause: r.rootCause || null,
-    defBV: r.breakdown?.defensiveBV,
-    offBV: r.breakdown?.offensiveBV,
-    weapBV: r.breakdown?.weaponBV,
-    ammoBV: r.breakdown?.ammoBV,
-    sf: r.breakdown?.speedFactor,
-    explPen: r.breakdown?.explosivePenalty,
-    defEqBV: r.breakdown?.defensiveEquipBV,
-    physBV: r.breakdown?.physicalWeaponBV,
-    weight: r.breakdown?.weightBonus,
-    armorBV: r.breakdown?.armorBV,
-    isBV: r.breakdown?.structureBV,
-    gyroBV: r.breakdown?.gyroBV,
-    defFactor: r.breakdown?.defensiveFactor,
-  }));
-  writeJson(outputPath, 'bv-all-results.json', compactResults);
-  writeJson(outputPath, 'bv-pareto-analysis.json', pareto, true);
+  fs.writeFileSync(
+    path.join(outputPath, 'bv-validation-report.json'),
+    JSON.stringify(report, null, 2),
+  );
 
   console.log(`\nReports: ${outputPath}/`);
   return {
     calculated: calc,
     coverageFloor,
     coverageFloorPassed,
-    accuracyGatesPassed: g1 && g2 && g3,
+    accuracyGatesPassed: gates.every((gate) => gate.passed),
   };
 }

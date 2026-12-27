@@ -14,6 +14,8 @@ import {
   VictoryConditionType,
   type IEncounter,
 } from '@/types/encounter';
+import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
+import { MINEFIELD_CHOICES } from '@/utils/gameplay/minefields/minefieldSetting';
 
 /** What the reloaded page holds: every setting differs from the match's. */
 const PAGE: IEncounter = {
@@ -26,10 +28,8 @@ const PAGE: IEncounter = {
     mapNumber: 3,
     playerDeploymentZone: 'south',
     opponentDeploymentZone: 'north',
-    conditions: { gravity: 0.5 } as IEncounter['mapConfig']['conditions'],
-    minefields: {
-      density: 9,
-    } as unknown as IEncounter['mapConfig']['minefields'],
+    conditions: createEnvironmentalConditions({ gravity: 0.5 }),
+    minefields: MINEFIELD_CHOICES[0].setting,
   },
   victoryConditions: [
     { type: VictoryConditionType.Cripple, threshold: 10 },
@@ -104,18 +104,14 @@ it.each<[string, ICoopMissionMatchConfig]>([
     'environmental conditions',
     {
       ...PLAIN,
-      environmentalConditions: {
-        gravity: 0.8,
-      } as ICoopMissionMatchConfig['environmentalConditions'],
+      environmentalConditions: createEnvironmentalConditions({ gravity: 0.8 }),
     },
   ],
   [
     'minefields',
     {
       ...PLAIN,
-      minefields: {
-        density: 2,
-      } as unknown as ICoopMissionMatchConfig['minefields'],
+      minefields: MINEFIELD_CHOICES[1].setting,
     },
   ],
   [

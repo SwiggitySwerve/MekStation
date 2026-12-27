@@ -1,10 +1,7 @@
-import {
-  createQuickGameInstance,
-  createQuickGameUnit,
-  QuickGameStep,
-} from '@/types/quickgame';
+import { createQuickGameInstance, QuickGameStep } from '@/types/quickgame';
 
 import { useQuickGameStore } from '../useQuickGameStore';
+import { atlasQuickGameUnit } from './quickGameUnit.test-helpers';
 
 let mockOffline = true;
 const mockPrepare = jest.fn(async () => {
@@ -16,18 +13,7 @@ jest.mock('../useQuickGameStore.battle', () => {
   return { prepareQuickGameBattle: mockPrepare };
 });
 
-const unit = createQuickGameUnit({
-  sourceUnitId: 'atlas-as7-d',
-  name: 'Atlas AS7-D',
-  chassis: 'Atlas',
-  variant: 'AS7-D',
-  bv: 1897,
-  tonnage: 100,
-  gunnery: 4,
-  piloting: 5,
-  maxArmor: { head: 9 },
-  maxStructure: { head: 3 },
-});
+const unit = atlasQuickGameUnit();
 
 it.each([
   'startBattle',

@@ -100,13 +100,11 @@ function attackableSharedCombat(hex: IHexCoordinate): ICombatRangeHex {
 }
 
 function sharedFrame({
-  radius = 1,
   includeAllHexes = true,
 }: {
-  readonly radius?: number;
   readonly includeAllHexes?: boolean;
 } = {}): ITacticalMapProjectionFrame {
-  const hexes = generateHexesInRadius(radius);
+  const hexes = generateHexesInRadius(1);
   const targetHex = { q: 1, r: 0 };
   const projectedHexes = includeAllHexes ? hexes : [targetHex];
 

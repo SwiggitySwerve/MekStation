@@ -20,9 +20,6 @@
  * - `megamek/src/megamek/common/units/Tank.java:2617-2642` (Clan XXL 2 slots vs IS XXL 4 slots)
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import {
@@ -32,6 +29,7 @@ import {
 import { adaptVehicleConstruction } from '@/engine/adapters/CompendiumAdapter.vehicle';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { readCanonicalVehicle } from '@/services/units/unitLoaderService/__tests__/vehicleCatalog.test-helpers';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { createVehicleStore } from '@/stores/useVehicleStore';
 import { EngineType } from '@/types/construction/EngineType';
@@ -51,13 +49,9 @@ import {
 } from '@/utils/serialization/CustomUnitSerializer';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 type RawDoc = Record<string, unknown> & {
@@ -66,33 +60,20 @@ type RawDoc = Record<string, unknown> & {
   vehicleEditor?: Record<string, unknown>;
 };
 
-function loadCatalogVehicle(fileName: string): RawDoc {
-  return JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/vehicles', fileName),
-      'utf8',
-    ),
-  ) as RawDoc;
-}
+const loadCatalogVehicle = (fileName: string) =>
+  readCanonicalVehicle(fileName) as RawDoc;
 
 function saveVehicle(
   state: VehicleState,
-  overrides?: Partial<{
-    id: string;
-    chassis: string;
-    variant: string;
-    era: Era;
-  }>,
+  overrides: { id: string; chassis?: string; variant?: string; era?: Era },
 ): RawDoc {
   return JSON.parse(
     JSON.stringify(
       serializeCustomVehicleState(state, {
-        id:
-          overrides?.id ??
-          `custom-${state.chassis.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-        chassis: overrides?.chassis ?? state.chassis,
-        variant: overrides?.variant ?? state.model,
-        era: overrides?.era ?? getEditorSaveEra(state),
+        id: overrides.id,
+        chassis: overrides.chassis ?? state.chassis,
+        variant: overrides.variant ?? state.model,
+        era: overrides.era ?? getEditorSaveEra(state),
       }),
     ),
   ) as RawDoc;
@@ -116,59 +97,39 @@ function assertPortableParity(raw: RawDoc, expectedExact?: number) {
   }
 
   const saved = saveVehicle(original, { id: `custom-${raw.id}` });
-  const savedContract = UnitContract.parse(saved);
   const stripped = stripVehicleEditor(saved);
-  const strippedContract = UnitContract.parse(stripped);
 
-  const withEditor = mapToVehicleState(saved);
-  const withoutEditor = mapToVehicleState(stripped);
+  // Each saved shape, with and without vehicleEditor, must reopen to the
+  // original's mass, validation, BV, equipment IDs and second-save fingerprint.
+  const reopenMatching = (doc: RawDoc) => {
+    const contract = UnitContract.parse(doc);
+    const reopened = mapToVehicleState(doc);
+    const weights = calculateWeightBreakdown(reopened, true);
+    const validation = validateStatusBarState(reopened, weights);
 
-  const wWith = calculateWeightBreakdown(withEditor, true);
-  const wWithout = calculateWeightBreakdown(withoutEditor, true);
-  const vWith = validateStatusBarState(withEditor, wWith);
-  const vWithout = validateStatusBarState(withoutEditor, wWithout);
+    expect(weights.exact).toBeCloseTo(wOrig.exact!, 9);
+    expect(weights.equipment).toBeCloseTo(wOrig.equipment!, 9);
+    expect(weights.turret).toBeCloseTo(wOrig.turret!, 9);
+    expect(weights.isComplete).toBe(wOrig.isComplete);
+    expect(validation.isValid).toBe(vOrig.isValid);
+    expect(validation.errors).toEqual(vOrig.errors);
 
-  // Mass parity on both normal and stripped reopen.
-  expect(wWith.exact).toBeCloseTo(wOrig.exact!, 9);
-  expect(wWithout.exact).toBeCloseTo(wOrig.exact!, 9);
-  expect(wWith.equipment).toBeCloseTo(wOrig.equipment!, 9);
-  expect(wWithout.equipment).toBeCloseTo(wOrig.equipment!, 9);
-  expect(wWith.turret).toBeCloseTo(wOrig.turret!, 9);
-  expect(wWithout.turret).toBeCloseTo(wOrig.turret!, 9);
-  expect(wWith.isComplete).toBe(wOrig.isComplete);
-  expect(wWithout.isComplete).toBe(wOrig.isComplete);
+    // BV parity across live state, contract BV, and combat adapter.
+    expect(computeVehicleBVFromState(reopened).final).toBe(bvOrigState);
+    expect(calculateUnitBV(doc)).toBe(bvOrigContract);
+    expect(adaptVehicleConstruction(contract, {}).bv).toBe(bvOrigContract);
 
-  // Validation parity on both normal and stripped reopen.
-  expect(vWith.isValid).toBe(vOrig.isValid);
-  expect(vWithout.isValid).toBe(vOrig.isValid);
-  expect(vWith.errors).toEqual(vOrig.errors);
-  expect(vWithout.errors).toEqual(vOrig.errors);
+    expect(reopened.equipment.map((m) => m.equipmentId)).toEqual(
+      original.equipment.map((m) => m.equipmentId),
+    );
+    expect(
+      getEditorLibraryFingerprint({ store: 'vehicle', state: reopened }),
+    ).toBe(getEditorLibraryFingerprint({ store: 'vehicle', state: original }));
+    return reopened;
+  };
 
-  // BV parity across live state, contract BV, and combat adapter for both normal and stripped.
-  expect(computeVehicleBVFromState(withEditor).final).toBe(bvOrigState);
-  expect(computeVehicleBVFromState(withoutEditor).final).toBe(bvOrigState);
-  expect(calculateUnitBV(saved)).toBe(bvOrigContract);
-  expect(calculateUnitBV(stripped)).toBe(bvOrigContract);
-  expect(adaptVehicleConstruction(savedContract, {}).bv).toBe(bvOrigContract);
-  expect(adaptVehicleConstruction(strippedContract, {}).bv).toBe(
-    bvOrigContract,
-  );
-
-  // Canonical equipment IDs remain unchanged on normal reopen and agree on stripped reopen.
-  expect(withEditor.equipment.map((m) => m.equipmentId)).toEqual(
-    original.equipment.map((m) => m.equipmentId),
-  );
-  expect(withoutEditor.equipment.map((m) => m.equipmentId)).toEqual(
-    original.equipment.map((m) => m.equipmentId),
-  );
-
-  // Second save is fingerprint-identical across normal and stripped reopen.
-  expect(
-    getEditorLibraryFingerprint({ store: 'vehicle', state: withEditor }),
-  ).toBe(getEditorLibraryFingerprint({ store: 'vehicle', state: original }));
-  expect(
-    getEditorLibraryFingerprint({ store: 'vehicle', state: withoutEditor }),
-  ).toBe(getEditorLibraryFingerprint({ store: 'vehicle', state: original }));
+  const withEditor = reopenMatching(saved);
+  const withoutEditor = reopenMatching(stripped);
 
   return { original, saved, stripped, withEditor, withoutEditor };
 }

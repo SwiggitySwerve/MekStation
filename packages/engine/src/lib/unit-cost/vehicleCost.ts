@@ -7,13 +7,9 @@ import {
   mapEngineType,
   mapTechBase,
 } from '@/services/units/unitLoaderService/componentMappers';
-import {
-  EngineType,
-  NON_FUSION_ENGINE_TYPES,
-  VehicleOnlyEngineType,
-  type VehicleEngineType,
-} from '@/types/construction/EngineType';
+import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
 import { computeVehicleControlsLiftWeights } from '@/utils/construction/vehicle/controlsLift';
 import {
   computePowerAmplifierWeight,
@@ -35,6 +31,7 @@ import {
   mountsOf,
   tonsOf,
   wholeCents,
+  type IMountingUnit,
   type IUnitMount,
 } from './mounts';
 import { vehicleBayCost } from './vehicleBays';
@@ -47,10 +44,8 @@ import {
 } from './vehicleItems';
 
 /** The parts of a canonical vehicle file that its price is made from. */
-export interface IVehicleCostUnit extends Pick<
-  IMechCostUnit,
-  'tonnage' | 'techBase' | 'engine' | 'isOmni'
-> {
+export interface IVehicleCostUnit
+  extends Pick<IMechCostUnit, 'tonnage' | 'engine' | 'isOmni'>, IMountingUnit {
   readonly unitType: string;
   readonly motionType: string;
   readonly componentTechBases?: {
@@ -65,10 +60,6 @@ export interface IVehicleCostUnit extends Pick<
   readonly transporters?: readonly string[];
   readonly baseChassisSponsonPintleWeight?: number;
   readonly extraCrewSeats?: number;
-  readonly equipment?: readonly {
-    readonly name: string;
-    readonly location: string;
-  }[];
 }
 
 /**
@@ -88,13 +79,6 @@ const TONS_PER_DOUBLING: readonly (readonly [
   [200, [GroundMotionType.NAVAL, GroundMotionType.WHEELED]],
   [250, [GroundMotionType.RAIL, GroundMotionType.MAGLEV]],
 ];
-
-/** common/equipment/Engine.java:480-495, for a combat vehicle's engine. */
-function freeHeatSinks(type: VehicleEngineType): number {
-  if (type === EngineType.FUEL_CELL) return 1;
-  if (type === EngineType.FISSION) return 5;
-  return NON_FUSION_ENGINE_TYPES.has(type) ? 0 : 10;
-}
 
 /** Turrets: what a tenth of the turreted weapons weighs, at 5000 a ton (CVC:185-199). */
 function turretCost(
@@ -239,7 +223,8 @@ export function calculateVehicleCost(
     (motion === GroundMotionType.VTOL ? 40_000 : 20_000) * lift +
     weaponSupportCost(
       {
-        free: freeHeatSinks(engine),
+        // common/equipment/Engine.java:480-495
+        free: getWeightFreeEngineHeatSinks(engine),
         amplifiers: requiresPowerAmplifiers(engine),
       },
       armorType,

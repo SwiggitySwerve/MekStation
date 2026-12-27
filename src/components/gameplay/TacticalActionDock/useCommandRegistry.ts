@@ -2,9 +2,6 @@
  * useCommandRegistry — merged phase-filtered command list for the
  * tactical action dock.
  *
- * This hook is the single entry point; downstream surfaces filter the
- * returned list (by category, by target-shape) but never construct
- * commands directly.
  *
  * Wave 7.0 gate 4 — command dispatch binds to `activeUnitId`, NOT
  * `selectedUnitId`. The MegaMek PR #5540 / #5573 firing-arc regression
@@ -106,11 +103,6 @@ export function buildCommandRegistry(
   );
 }
 
-/**
- * React hook wrapper for `buildCommandRegistry`. Memoised on the
- * full context shape + shell mode so the dock re-renders only when one
- * of those signals changes.
- */
 export function useCommandRegistry(
   ctx: ICommandRegistryContext,
   shellMode: ShellMode,

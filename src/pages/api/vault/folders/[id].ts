@@ -21,10 +21,6 @@ import {
   IFolderWithPermissions,
 } from '@/services/vault/VaultService';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 interface UpdateFolderRequest {
   name?: string;
   description?: string | null;

@@ -18,7 +18,6 @@ import {
   ARMOR_TEXT_IDS,
   LOCATION_TO_PIP_NAME,
   REAR_LOCATIONS,
-  PREMADE_PIP_TYPES,
   ELEMENT_IDS,
   BIPED_PIP_GROUP_IDS,
   QUAD_PIP_GROUP_IDS,
@@ -58,7 +57,8 @@ export async function fillArmorPips(
   // Check if this mech type uses pre-made pip files
   const pipType = mechType || 'biped';
 
-  if (PREMADE_PIP_TYPES.includes(pipType)) {
+  // Biped pips are pre-drawn SVG files from mm-data.
+  if (pipType === 'biped') {
     const superheavy = tonnage !== undefined && isSuperHeavy(tonnage);
     let armorPipsGroup = svgDoc.getElementById(ELEMENT_IDS.CANON_ARMOR_PIPS);
 

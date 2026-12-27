@@ -1,6 +1,4 @@
 import {
-  RandomEventCategory,
-  RandomEventSeverity,
   PrisonerEventType,
   LifeEventType,
   ALL_PRISONER_EVENT_TYPES,
@@ -8,25 +6,8 @@ import {
 
 describe('randomEventTypes', () => {
   // ===========================================================================
-  // Enum Value Counts
+  // Prisoner and life events
   // ===========================================================================
-
-  describe('RandomEventCategory', () => {
-    it('contains expected categories', () => {
-      expect(RandomEventCategory.PRISONER).toBe('prisoner');
-      expect(RandomEventCategory.LIFE).toBe('life');
-      expect(RandomEventCategory.CONTRACT).toBe('contract');
-      expect(RandomEventCategory.HISTORICAL).toBe('historical');
-    });
-  });
-
-  describe('RandomEventSeverity', () => {
-    it('contains expected severities', () => {
-      expect(RandomEventSeverity.MINOR).toBe('minor');
-      expect(RandomEventSeverity.MAJOR).toBe('major');
-      expect(RandomEventSeverity.CRITICAL).toBe('critical');
-    });
-  });
 
   describe('PrisonerEventType', () => {
     it('has exactly 30 values', () => {

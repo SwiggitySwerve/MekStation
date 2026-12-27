@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { parseDoorAddress } from '../doorAddress';
+import { parseDoorAddress } from '@/lib/multiplayer/doorAddress';
 
 describe('parseDoorAddress', () => {
   it.each([

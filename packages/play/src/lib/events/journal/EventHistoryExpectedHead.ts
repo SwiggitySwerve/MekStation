@@ -48,11 +48,7 @@ export interface IExpectedBranchHead {
 }
 
 /** The head the authority actually holds. */
-export interface IActiveBranchHead {
-  readonly branchId: string;
-  readonly revision: number;
-  readonly effectiveGeneration: number;
-}
+export type IActiveBranchHead = IExpectedBranchHead;
 
 export type ExpectedHeadVerdict =
   | { readonly kind: 'current'; readonly activeHead: IActiveBranchHead }

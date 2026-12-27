@@ -3,7 +3,6 @@
  * fitting answers only for what it changes: it is refused for an issue which
  * the plain build of the variant does not have, and for any against a gun,
  * tool or seat of its own.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 

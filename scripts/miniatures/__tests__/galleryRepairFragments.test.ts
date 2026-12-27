@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -25,6 +24,7 @@ import { MechConfiguration as Config } from '@/types/unit/BattleMechInterfaces';
 
 import { moveShells } from '../gallery/moveShells';
 import { repairFragments } from '../gallery/repairFragments';
+import { geometrySurface } from './geometrySurface.test-support';
 
 function box(
   group: G,
@@ -32,14 +32,11 @@ function box(
   size: FrameVec3,
   material = M.Armor,
 ): IMiniatureSurface {
-  const mesh = new BoxGeometry(...size).translate(...center);
-  return {
-    group,
+  return geometrySurface(
+    new BoxGeometry(...size).translate(...center),
     material,
-    indices: new Uint32Array(mesh.getIndex()!.array),
-    positions: new Float32Array(mesh.getAttribute('position').array),
-    normals: new Float32Array(mesh.getAttribute('normal').array),
-  };
+    group,
+  );
 }
 
 const base = box(G.Lower, [0, 0, 2], [6, 4, 4]);
@@ -392,9 +389,7 @@ describe('fingers folded back inside the shoulder line', () => {
       hand,
       shoulder,
       link,
-      palm,
       knuckle,
-      finger,
       cap,
     };
   }

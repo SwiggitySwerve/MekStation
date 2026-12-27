@@ -78,7 +78,7 @@ interface IVehicleCriticalDispatchInput {
 }
 
 /** For criticals that no location roll of a blow led to. */
-const NO_HIT_LOCATION: IVehicleHitLocationResult = {
+export const NO_HIT_LOCATION: IVehicleHitLocationResult = {
   dice: [0, 0],
   roll: 0,
   direction: 'front',

@@ -19,26 +19,18 @@ describe('calculateIndirectFireModifier', () => {
 
   it('should return +1 for indirect fire with stationary spotter', () => {
     const info: IIndirectFire = { isIndirect: true, spotterWalked: false };
-    const mod = calculateIndirectFireModifier(info);
-    expect(mod?.value).toBe(1);
+    expect(calculateIndirectFireModifier(info)).toMatchObject({
+      value: 1,
+      source: 'other',
+    });
   });
 
   it('should return +2 for indirect fire with walking spotter', () => {
     const info: IIndirectFire = { isIndirect: true, spotterWalked: true };
-    const mod = calculateIndirectFireModifier(info);
-    expect(mod?.value).toBe(2);
-  });
-
-  it('should set source to other', () => {
-    const info: IIndirectFire = { isIndirect: true, spotterWalked: false };
-    expect(calculateIndirectFireModifier(info)?.source).toBe('other');
-  });
-
-  it('should include spotter info in description when walked', () => {
-    const info: IIndirectFire = { isIndirect: true, spotterWalked: true };
-    expect(calculateIndirectFireModifier(info)?.description).toContain(
-      'spotter',
-    );
+    expect(calculateIndirectFireModifier(info)).toMatchObject({
+      value: 2,
+      description: expect.stringContaining('spotter'),
+    });
   });
 });
 
@@ -48,14 +40,10 @@ describe('calculateCalledShotModifier', () => {
   });
 
   it('should return +3 for called shot', () => {
-    const mod = calculateCalledShotModifier({ calledShot: true });
-    expect(mod?.value).toBe(3);
-  });
-
-  it('should set source to other', () => {
-    expect(calculateCalledShotModifier({ calledShot: true })?.source).toBe(
-      'other',
-    );
+    expect(calculateCalledShotModifier({ calledShot: true })).toMatchObject({
+      value: 3,
+      source: 'other',
+    });
   });
 
   it('should return +0 when teammate designated called shot', () => {
@@ -96,10 +84,6 @@ describe('calculateCalledShotModifier', () => {
   });
 });
 
-// =============================================================================
-// Teammate Called Shot Integration Tests
-// =============================================================================
-
 describe('calculateToHit with teammate called shot', () => {
   it('should apply +0 called shot penalty when teammate designates', () => {
     const attacker = createTestAttackerState({
@@ -111,7 +95,6 @@ describe('calculateToHit with teammate called shot', () => {
     const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
     expect(result.finalToHit).toBe(4);
     const calledMod = result.modifiers.find((m) => m.name === 'Called Shot');
-    expect(calledMod).toBeDefined();
     expect(calledMod?.value).toBe(0);
   });
 

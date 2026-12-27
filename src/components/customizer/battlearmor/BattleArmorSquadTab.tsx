@@ -156,20 +156,20 @@ export function BattleArmorSquadTab({
         footer={<BattleArmorWeaponLimits />}
       >
         {equipment.map((item) => {
+          const parsedId = parseBattleArmorEquipmentLine(
+            item.equipmentId,
+            0,
+          ).equipName;
           const name = smallUnitEquipmentName(
             parseBattleArmorEquipmentLine(item.name, 0).equipName,
-            parseBattleArmorEquipmentLine(item.equipmentId, 0).equipName,
+            parsedId,
           );
           const bin = battleArmorBinShots(item);
           return (
             <MountedEquipmentRow
               key={item.id}
               name={name}
-              catalog={{
-                unitType,
-                equipmentId: parseBattleArmorEquipmentLine(item.equipmentId, 0)
-                  .equipName,
-              }}
+              catalog={{ unitType, equipmentId: parsedId }}
               location={item.location}
               locations={LOCATION_OPTIONS}
               onLocationChange={(location) =>

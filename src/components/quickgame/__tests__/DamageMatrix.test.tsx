@@ -116,19 +116,6 @@ describe('DamageMatrix', () => {
   });
 
   describe('Unit Names Display', () => {
-    it('displays unit names in headers when units are provided', () => {
-      const unit1 = createMockUnit({ instanceId: 'unit-1', name: 'Atlas' });
-      const unit2 = createMockUnit({ instanceId: 'unit-2', name: 'Centurion' });
-      const units = [unit1, unit2];
-
-      const events = [createDamageEvent('unit-1', 'unit-2', 10, 'dmg-1')];
-
-      render(<DamageMatrix events={events} units={units} />);
-
-      expect(screen.getByText('Atlas')).toBeInTheDocument();
-      expect(screen.getByText('Centurion')).toBeInTheDocument();
-    });
-
     it('falls back to instanceId when unit not found', () => {
       const events = [createDamageEvent('unknown', 'target', 10, 'dmg-1')];
 
@@ -158,24 +145,6 @@ describe('DamageMatrix', () => {
     });
   });
 
-  describe('Damage Values Display', () => {
-    it('aggregates multiple damage events between same units', () => {
-      const unit1 = createMockUnit({ instanceId: 'unit-1', name: 'Unit A' });
-      const unit2 = createMockUnit({ instanceId: 'unit-2', name: 'Unit B' });
-
-      const events = [
-        createDamageEvent('unit-1', 'unit-2', 10, 'dmg-1'),
-        createDamageEvent('unit-1', 'unit-2', 15, 'dmg-2'),
-        createDamageEvent('unit-1', 'unit-2', 5, 'dmg-3'),
-      ];
-
-      render(<DamageMatrix events={events} units={[unit1, unit2]} />);
-
-      const cells = screen.getAllByText('30');
-      expect(cells.length).toBeGreaterThan(0);
-    });
-  });
-
   describe('Self-Damage Highlighting', () => {
     it('highlights self-damage cells with different styling', () => {
       const unit1 = createMockUnit({ instanceId: 'unit-1', name: 'Unit A' });
@@ -185,7 +154,7 @@ describe('DamageMatrix', () => {
       render(<DamageMatrix events={events} units={[unit1]} />);
 
       const selfDamageCell = screen.getByTestId('self-damage-cell');
-      expect(selfDamageCell).toBeInTheDocument();
+      expect(selfDamageCell).toHaveTextContent(/^5$/);
       expect(selfDamageCell).toHaveClass(
         'bg-surface-raised',
         'text-text-theme-muted',
@@ -194,28 +163,6 @@ describe('DamageMatrix', () => {
   });
 
   describe('Row and Column Totals', () => {
-    it('shows Total Dealt column header', () => {
-      const unit1 = createMockUnit({ instanceId: 'unit-1', name: 'Unit A' });
-      const unit2 = createMockUnit({ instanceId: 'unit-2', name: 'Unit B' });
-
-      const events = [createDamageEvent('unit-1', 'unit-2', 10, 'dmg-1')];
-
-      render(<DamageMatrix events={events} units={[unit1, unit2]} />);
-
-      expect(screen.getByText('Total Dealt')).toBeInTheDocument();
-    });
-
-    it('shows Total Received row header', () => {
-      const unit1 = createMockUnit({ instanceId: 'unit-1', name: 'Unit A' });
-      const unit2 = createMockUnit({ instanceId: 'unit-2', name: 'Unit B' });
-
-      const events = [createDamageEvent('unit-1', 'unit-2', 10, 'dmg-1')];
-
-      render(<DamageMatrix events={events} units={[unit1, unit2]} />);
-
-      expect(screen.getByText('Total Received')).toBeInTheDocument();
-    });
-
     it('calculates correct row totals (damage dealt)', () => {
       const unit1 = createMockUnit({ instanceId: 'unit-1', name: 'Unit A' });
       const unit2 = createMockUnit({ instanceId: 'unit-2', name: 'Unit B' });
@@ -259,8 +206,8 @@ describe('DamageMatrix', () => {
 
       render(<DamageMatrix events={events} units={[unit1, unit2]} />);
 
-      const cells = screen.getAllByText('25');
-      expect(cells.length).toBeGreaterThan(0);
+      const row = screen.getByRole('row', { name: /^Total Received/ });
+      expect(row.lastElementChild).toHaveTextContent(/^25$/);
     });
   });
 

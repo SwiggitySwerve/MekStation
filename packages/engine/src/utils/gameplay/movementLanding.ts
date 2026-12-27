@@ -25,7 +25,7 @@ import { appendEvent } from './gameSessionEvents';
 import { breakWallsOfShoves } from './gameSessionForcedWall';
 import { appendShovedUnitFalls } from './gameSessionPhysicalFalls';
 import { appendDisplacedUnitChecks } from './gameSessionPhysicalPsrEvents';
-import { coordToKey, hexNeighbor } from './hexMath';
+import { coordToKey } from './hexMath';
 import { appendDisplacementMines } from './minefields/sessionMines';
 import { fallDropBetween, fallWaterDepth } from './movement/fallDrop';
 import {
@@ -36,7 +36,10 @@ import {
 import { isMovementOccupant } from './movement/stacking';
 import { DFA_MISS_FALL_ROLL } from './physicalAttacks/constants';
 import { computeValidDisplacement } from './physicalAttacks/displacementOutcomeValidation';
-import { computeDisplacementWithDominoChain } from './physicalAttacks/displacementValidationCore';
+import {
+  computeDisplacementWithDominoChain,
+  directionFromAdjacent,
+} from './physicalAttacks/displacementValidationCore';
 import { unitMass } from './unitFall';
 
 export interface ILandingPlan {
@@ -63,8 +66,6 @@ export interface ILandingInput {
   readonly d6Roller: D6Roller;
 }
 
-const FACINGS: readonly Facing[] = [0, 1, 2, 3, 4, 5];
-
 /** Plan the landing. Rolls the collision dice and a direction when it needs one. */
 export function planLanding(
   session: IGameSession,
@@ -86,10 +87,7 @@ export function planLanding(
   if (standingOn(at).length === 0) return { at, displaced, destroyed };
 
   const direction =
-    FACINGS.find(
-      (facing) =>
-        coordToKey(hexNeighbor(from, facing)) === coordToKey(input.at),
-    ) ?? ((rollD6(d6Roller) - 1) as Facing);
+    directionFromAdjacent(from, input.at) ?? ((rollD6(d6Roller) - 1) as Facing);
   const landed = (hex: IHexCoordinate) => ({
     ...Object.fromEntries(others.map((unit) => [unit.id, unit])),
     [unitId]: { ...faller, position: hex, prone: true },

@@ -125,50 +125,23 @@ describe('A3 mount-aware torso twist projection & composer integration', () => {
       rightLeg,
     ];
 
-    // At (2,-1) (90°): torso/arms see Front (in arc), legs see Right (out of arc), torsoRear sees Front (out of arc).
-    const rightOfLegs = deriveRangeArcState({
-      attacker: attackerToken,
-      distance: 2,
-      hex: { q: 2, r: -1 },
-      operationalWeapons: weapons,
-    });
-    expect(rightOfLegs.weaponIdsInArc).toEqual(['ct-ml', 'ra-ml', 'la-ml']);
-
-    // At (-2,0) (300°): legs see Front (in arc), torso sees Left (leftArm in arc, torsoFront/rightArm out of arc).
-    const nwHex = deriveRangeArcState({
-      attacker: attackerToken,
-      distance: 2,
-      hex: { q: -2, r: 0 },
-      operationalWeapons: weapons,
-    });
-    expect(nwHex.weaponIdsInArc).toEqual(['la-ml', 'll-ml', 'rl-ml']);
-
-    // At (-2,2) (240°): torso sees Rear -> torsoRear fires!
-    const swHex = deriveRangeArcState({
-      attacker: attackerToken,
-      distance: 2,
-      hex: { q: -2, r: 2 },
-      operationalWeapons: weapons,
-    });
-    expect(swHex.weaponIdsInArc).toEqual(['ct-rear-ml']);
-
-    // At (0,2) (180°): legs see Rear, torso sees Right -> rightArm fires, torsoRear does NOT!
-    const southHex = deriveRangeArcState({
-      attacker: attackerToken,
-      distance: 2,
-      hex: { q: 0, r: 2 },
-      operationalWeapons: weapons,
-    });
-    expect(southHex.weaponIdsInArc).toEqual(['ra-ml']);
-
-    // At (1,1) (150°): Right of Northeast (not Front) -> confirms twist is NOT applied twice!
-    const sseHex = deriveRangeArcState({
-      attacker: attackerToken,
-      distance: 2,
-      hex: { q: 1, r: 1 },
-      operationalWeapons: [torsoFront, leftLeg],
-    });
-    expect(sseHex.weaponIdsInArc).toEqual([]);
+    // The geometry of each hex is set out beside the weapons in the helpers.
+    // The last row leaves only the two mounts a double twist would confuse.
+    for (const [hex, operationalWeapons, inArc] of [
+      [{ q: 2, r: -1 }, weapons, ['ct-ml', 'ra-ml', 'la-ml']],
+      [{ q: -2, r: 0 }, weapons, ['la-ml', 'll-ml', 'rl-ml']],
+      [{ q: -2, r: 2 }, weapons, ['ct-rear-ml']],
+      [{ q: 0, r: 2 }, weapons, ['ra-ml']],
+      [{ q: 1, r: 1 }, [torsoFront, leftLeg], []],
+    ] as const) {
+      const state = deriveRangeArcState({
+        attacker: attackerToken,
+        distance: 2,
+        hex,
+        operationalWeapons,
+      });
+      expect(state.weaponIdsInArc).toEqual(inArc);
+    }
 
     // Full hex projection exposes attackable target at (2,-1) for torso weapon only, excluding leg weapon.
     const enemyState = makeUnitState('e1', {

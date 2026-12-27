@@ -32,7 +32,6 @@ import { bindAerospace } from './aerospace/bindings';
 import { selectAerospaceTemplate } from './aerospace/selectTemplate';
 import { renderAerospaceSVG } from './aerospaceRenderer';
 import { bindBattleArmor } from './battlearmor/bindings';
-import { selectBattleArmorTemplate } from './battlearmor/selectTemplate';
 import { renderBattleArmorSVG } from './battleArmorRenderer';
 import { renderEquipmentTable } from './equipment';
 import { bindInfantry } from './infantry/bindings';
@@ -104,7 +103,6 @@ function templatePath(templateKey: string, paperSize: PaperSize): string {
 function applyPipFill(doc: Document, group: Element, fill: PipFill): void {
   layoutPipsInGroup(doc, group, fill.count, {
     className: fill.className,
-    clustered: fill.grouped,
   });
 }
 
@@ -157,16 +155,7 @@ async function renderViaTemplate(
   }
 }
 
-/**
- * The canonical-template marker attribute.
- *
- * The small-unit render path stamps this attribute on the output SVG
- * root. It is present ONLY on output produced by the canonical template
- * path — the skeleton renderers (`infantryRenderer` / `battleArmorRenderer`)
- * never emit it. The silent-fallback guard test asserts the
- * marker's presence to prove the template path — not the skeleton
- * fallback — produced a given SVG.
- */
+/** Stamped on the SVG root by the small-unit and capital template paths only. */
 export const CANONICAL_TEMPLATE_MARKER = 'data-template-source';
 
 /** The marker value the canonical small-unit template path stamps. */
@@ -360,10 +349,9 @@ export async function renderBattleArmorTemplated(
   paperSize: PaperSize = PaperSize.LETTER,
 ): Promise<string> {
   try {
-    const key = selectBattleArmorTemplate(data);
     const bindings = bindBattleArmor(data);
     return await renderViaSmallUnitTemplate(
-      key,
+      'battle_armor_squad',
       paperSize,
       bindings.texts,
       (doc) => {

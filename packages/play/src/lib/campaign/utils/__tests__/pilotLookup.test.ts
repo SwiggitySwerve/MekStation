@@ -1,12 +1,3 @@
-/**
- * pilotLookup helper — unit tests.
- *
- * Asserts the pre-join template helper used by every two-arg
- * `(entry, pilot | null)` processor in the roster-employment migration
- * (Council #2, Cluster E). Builds Map<pilotId, IPilot> in linear time so
- * helpers can resolve vault pilots by `entry.pilotId` without N² find().
- */
-
 import {
   PilotStatus,
   PilotType,
@@ -29,17 +20,6 @@ function makeVaultPilot(overrides?: Partial<IPilot>): IPilot {
     skills: { gunnery: 3, piloting: 4 },
     wounds: 0,
     abilities: [],
-    awards: [],
-    career: {
-      missionsCompleted: 0,
-      victories: 0,
-      defeats: 0,
-      draws: 0,
-      totalKills: 0,
-      xp: 0,
-      totalXpEarned: 0,
-      rank: 'MechWarrior',
-    },
     createdAt: now,
     updatedAt: now,
     ...overrides,

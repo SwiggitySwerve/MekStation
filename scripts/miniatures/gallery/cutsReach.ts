@@ -1,6 +1,5 @@
 /**
  * Follow a multi-piece artist arm that reaches inward across its shoulder.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type {

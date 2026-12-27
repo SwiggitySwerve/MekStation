@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { expectJavaCatalogAddition } from '@/__tests__/helpers/equipmentJavaAdditions.test-helpers';
 import { EquipmentNameResolver } from '@/services/conversion/EquipmentNameResolver';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
@@ -24,13 +21,9 @@ import {
 } from '@/utils/construction/equipmentBVCatalogData';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 // Pinned MegaMek 48fcb2f6: lookup ownership from EquipmentType registry.
 const cases = [

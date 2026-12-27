@@ -1,30 +1,17 @@
 import {
   Facing,
   GameEventType,
-  GamePhase,
-  GameSide,
-  IDamageAppliedPayload,
-  IGameCreatedPayload,
   IGameEvent,
-  IHexTerrain,
-  ILocationDestroyedPayload,
   IMovementDeclaredPayload,
-  ITerrainChangedPayload,
-  IUnitDestroyedPayload,
+  IUnitFellPayload,
   IUnitToken,
   MovementType,
-  TerrainType,
-  TokenUnitType,
 } from '@/types/gameplay';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { logger } from '@/utils/logger';
 
 import { deriveHexMapStateFromEvents } from '../useHexMapStateFromEvents';
 import {
   makeEvent,
   makeStandardGameCreatedEvent,
-  requireHumanoidArmorPipState,
-  requireMechToken,
 } from './useHexMapStateFromEvents.test-helpers';
 
 describe('deriveHexMapStateFromEvents posture scenarios', () => {
@@ -32,7 +19,7 @@ describe('deriveHexMapStateFromEvents posture scenarios', () => {
   // Audit 2026-06-09 G (W5.1b) — posture-as-movement events must reach the
   // replay token projection. Live play commits voluntary posture changes as
   // `MovementDeclared` payload flags / steps (see `goProneActiveUnitLogic` /
-  // `standActiveUnitLogic` in `useGameplayStore.combatFlows.ts`), and the
+  // `standActiveUnitLogic` in `useGameplayStore.movementPlan.ts`), and the
   // authoritative state reducer derives prone in `applyMovementDeclared`
   // (`packages/engine/src/utils/gameplay/gameState/actionLocking.ts`). The replay reducer
   // mirrors that derivation and projects it onto `IUnitToken.isProne`.
@@ -59,6 +46,19 @@ describe('deriveHexMapStateFromEvents posture scenarios', () => {
         type: GameEventType.MovementDeclared,
         payload: fullPayload,
         actorId: payload.unitId,
+      });
+    }
+
+    function playerFell(sequence: number): IGameEvent {
+      return makeEvent({
+        sequence,
+        type: GameEventType.UnitFell,
+        payload: {
+          unitId: 'player-1',
+          fallDamage: 5,
+          newFacing: Facing.South,
+          pilotDamage: 0,
+        } satisfies IUnitFellPayload,
       });
     }
 
@@ -144,16 +144,7 @@ describe('deriveHexMapStateFromEvents posture scenarios', () => {
       // never carried the result.
       const events: IGameEvent[] = [
         makeStandardGameCreatedEvent(),
-        makeEvent({
-          sequence: 1,
-          type: GameEventType.UnitFell,
-          payload: {
-            unitId: 'player-1',
-            fallDamage: 5,
-            newFacing: Facing.South,
-            pilotDamage: 0,
-          } as never,
-        }),
+        playerFell(1),
         makeEvent({
           sequence: 2,
           type: GameEventType.UnitStood,
@@ -176,16 +167,7 @@ describe('deriveHexMapStateFromEvents posture scenarios', () => {
       // standing (legacy event streams predating posture flags).
       const events: IGameEvent[] = [
         makeStandardGameCreatedEvent(),
-        makeEvent({
-          sequence: 1,
-          type: GameEventType.UnitFell,
-          payload: {
-            unitId: 'player-1',
-            fallDamage: 5,
-            newFacing: Facing.South,
-            pilotDamage: 0,
-          } as never,
-        }),
+        playerFell(1),
         postureMovementEvent(2, {
           unitId: 'player-1',
           movementType: MovementType.Walk,

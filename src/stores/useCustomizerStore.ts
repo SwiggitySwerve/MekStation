@@ -1,10 +1,3 @@
-/**
- * Customizer Store
- *
- * Manages the active customizer state including:
- * - UI preferences and settings
- */
-
 import { create } from 'zustand';
 
 /**

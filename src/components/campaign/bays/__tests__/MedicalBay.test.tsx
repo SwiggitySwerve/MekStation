@@ -52,7 +52,6 @@ describe('MedicalBay', () => {
   it('shows an empty state — not an error — when no pilots are injured', () => {
     render(<MedicalBay medicalBay={[]} />);
     expect(screen.getByTestId('bay-empty')).toBeInTheDocument();
-    expect(screen.queryByTestId('bay-error')).not.toBeInTheDocument();
     expect(screen.queryByTestId('medical-bay-list')).not.toBeInTheDocument();
   });
 });

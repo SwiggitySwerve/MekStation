@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { IMechToken } from '@/types/gameplay';
@@ -16,11 +16,11 @@ import { DemoInspector, DemoInspectorTab } from '../DemoInspector';
 import {
   DEMO_IMPACT_PROGRESS,
   DemoImpact,
-  type IDemoPlayback,
   type IDemoScenario,
   type IDemoStep,
   type IDemoUnit,
 } from '../types';
+import { demoPlayback, testClock } from './demoBoard.fixture';
 
 function token(
   unitId: string,
@@ -132,45 +132,8 @@ const scenario: IDemoScenario = {
   ],
 };
 
-function fakeClock(initial = 0) {
-  let value = initial;
-  const listeners = new Set<() => void>();
-  return {
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    getSnapshot: () => value,
-    set(next: number) {
-      value = next;
-      listeners.forEach((listener) => listener());
-    },
-  };
-}
-
-function playback(
-  index: number,
-  clock = fakeClock(),
-  playStep = jest.fn(),
-): IDemoPlayback {
-  return {
-    clock,
-    index,
-    playing: false,
-    speed: 1,
-    loop: false,
-    pauseAtStepEnd: false,
-    ended: false,
-    reducedMotion: false,
-    toggle: jest.fn(),
-    setLoop: jest.fn(),
-    setPauseAtStepEnd: jest.fn(),
-    setSpeed: jest.fn(),
-    playStep,
-    seek: jest.fn(),
-    restart: jest.fn(),
-  };
-}
+const playback = (index: number, clock = testClock(), playStep = jest.fn()) =>
+  demoPlayback({ index, clock, playStep });
 
 describe('DemoInspector', () => {
   it('opens directly at the roster on first mount from a compact board selection', () => {
@@ -250,7 +213,7 @@ describe('DemoInspector', () => {
   });
 
   it('shows both teams before the result and the damaged state after it', () => {
-    const clock = fakeClock(0.1);
+    const clock = testClock(0.1);
     const onSelect = jest.fn();
     render(
       <DemoInspector
@@ -266,7 +229,7 @@ describe('DemoInspector', () => {
     const enemy = screen.getByRole('button', { name: /Bramble/ });
     expect(enemy).toHaveTextContent('100/100');
 
-    act(() => clock.set(DEMO_IMPACT_PROGRESS));
+    clock.set(DEMO_IMPACT_PROGRESS);
     expect(enemy).toHaveTextContent('90/100');
 
     fireEvent.click(enemy);
@@ -274,7 +237,7 @@ describe('DemoInspector', () => {
   });
 
   it('re-renders on the result crossing only, not on every clock tick', () => {
-    const clock = fakeClock(0);
+    const clock = testClock(0);
     const onRender = jest.fn();
     render(
       <React.Profiler id="inspector" onRender={onRender}>
@@ -288,12 +251,12 @@ describe('DemoInspector', () => {
     );
     const mounted = onRender.mock.calls.length;
 
-    act(() => clock.set(0.1));
-    act(() => clock.set(0.3));
+    clock.set(0.1);
+    clock.set(0.3);
     expect(onRender).toHaveBeenCalledTimes(mounted);
 
-    act(() => clock.set(0.5));
-    act(() => clock.set(0.9));
+    clock.set(0.5);
+    clock.set(0.9);
     expect(onRender).toHaveBeenCalledTimes(mounted + 1);
   });
 

@@ -388,55 +388,35 @@ test.describe('Encounter Detail Page @encounter', () => {
       });
     });
 
-    await page.getByTestId('select-player-force-link').click();
-    await expect(page.getByTestId('page-title')).toContainText(
-      'Select Player Force',
-    );
-    await expect(page).toHaveURL(
-      new RegExp(
-        `/gameplay/encounters/${encounterId}/select-force\\?.*campaignId=${campaignId}.*missionId=${missionId}.*type=player`,
-      ),
-    );
+    for (const { side, label } of [
+      { side: 'player', label: 'Player' },
+      { side: 'opponent', label: 'Opponent' },
+    ]) {
+      await page.getByTestId(`select-${side}-force-link`).click();
+      await expect(page.getByTestId('page-title')).toContainText(
+        `Select ${label} Force`,
+      );
+      await expect(page).toHaveURL(
+        new RegExp(
+          `/gameplay/encounters/${encounterId}/select-force\\?.*campaignId=${campaignId}.*missionId=${missionId}.*type=${side}`,
+        ),
+      );
 
-    const playerValidation = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'GET' &&
-        response.url().endsWith(`/api/encounters/${encounterId}/validate`),
-    );
-    await page.getByTestId(`select-force-${forceId}`).click();
-    expect((await playerValidation).ok()).toBe(true);
+      const validation = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          response.url().endsWith(`/api/encounters/${encounterId}/validate`),
+      );
+      await page.getByTestId(`select-force-${forceId}`).click();
+      expect((await validation).ok()).toBe(true);
 
-    await expect(page).toHaveURL(
-      `/gameplay/encounters/${encounterId}?campaignId=${campaignId}&missionId=${missionId}`,
-    );
-    await expect(page.getByTestId('player-force-name')).toContainText(
-      'NAV-01 Recovery Lance',
-    );
-
-    await page.getByTestId('select-opponent-force-link').click();
-    await expect(page.getByTestId('page-title')).toContainText(
-      'Select Opponent Force',
-    );
-    await expect(page).toHaveURL(
-      new RegExp(
-        `/gameplay/encounters/${encounterId}/select-force\\?.*campaignId=${campaignId}.*missionId=${missionId}.*type=opponent`,
-      ),
-    );
-
-    const opponentValidation = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'GET' &&
-        response.url().endsWith(`/api/encounters/${encounterId}/validate`),
-    );
-    await page.getByTestId(`select-force-${forceId}`).click();
-    expect((await opponentValidation).ok()).toBe(true);
-
-    await expect(page).toHaveURL(
-      `/gameplay/encounters/${encounterId}?campaignId=${campaignId}&missionId=${missionId}`,
-    );
-    await expect(page.getByTestId('opponent-force-name')).toContainText(
-      'NAV-01 Recovery Lance',
-    );
+      await expect(page).toHaveURL(
+        `/gameplay/encounters/${encounterId}?campaignId=${campaignId}&missionId=${missionId}`,
+      );
+      await expect(page.getByTestId(`${side}-force-name`)).toContainText(
+        'NAV-01 Recovery Lance',
+      );
+    }
 
     const encounterResponse = await page.request.get(
       `/api/encounters/${encounterId}`,

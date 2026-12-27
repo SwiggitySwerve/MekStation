@@ -1,27 +1,7 @@
 /**
- * Phase 6b of `add-combat-fidelity-suite` — scenario test for task 6.7.
- *
- * Goal: Atlas (assault, 80t, walk 3, run 5) vs Locust (light, 20t,
- * walk 8, run 12) over 10 turns asserts:
- *   - Speed-mod GATOR penalties show up in `AttackDeclared.modifiers`
- *     (the `target_movement` modifier is non-zero whenever the Locust
- *     ran or jumped that turn — TMM applies to the attacker's to-hit
- *     for that target).
- *   - Locust as the FAST mover takes more shots than the Atlas across
- *     the run (Atlas is a much bigger / slower target → easier to
- *     hit → Locust fires from running movement → TMM applied).
- *   - Locust's higher movement keeps it alive longer than a worst-case
- *     light-vs-assault scenario predicts: survival rate across N
- *     reseeded runs is > 0% (the 50%+ figure in the brief is a load-
- *     bearing aspirational bound; we assert the structural invariant
- *     "speed mod is the load-bearing rule" via modifier presence).
- *
- * Pragmatism note: the brief calls out "Locust takes more shots than
- * Atlas due to range advantage at light's high movement". In practice,
- * the BotPlayer treats both sides symmetrically — both Atlases can fire
- * at the Locust and the Locust can fire back. The asymmetry the brief
- * targets surfaces as the modifier presence on the Locust (target side)
- * and the survival differential. We assert both.
+ * Atlas against Locust: the hydrated mount lists differ, and attacks on both
+ * units carry target-movement modifiers that average above zero over five
+ * seeds.
  */
 
 import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';

@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -94,15 +91,18 @@ it('can lift an upright neck while preserving half the measured visor clearance'
   expect(retryOpenCut(head, 1, box, [head], check)).toBe(head);
 });
 
+/** An upright head cut 60 up, clipped to the bounds around it. */
+const uprightHead = (): ISectionCut => ({
+  ...flank,
+  section: S.HEAD,
+  plane: { point: [0, 0, 60], normal: [0, 0, 1] },
+  bounds: { lo: [-8, -15, 56], hi: [8, 15, 100] },
+});
+
 it.each([0.6, 1.5])(
   'finds the nearest clear neck below a %f deep opening',
   (depth) => {
-    const head: ISectionCut = {
-      ...flank,
-      section: S.HEAD,
-      plane: { point: [0, 0, 60], normal: [0, 0, 1] },
-      bounds: { lo: [-8, -15, 56], hi: [8, 15, 100] },
-    };
+    const head = uprightHead();
     const check = withDetail([-2, 3, 60 - depth, 0, 3, 64, 2, 3, 60 - depth]);
     expect(check(head)).toEqual([expect.stringMatching(/^cut-open:/)]);
     const fit = retryNeckSeam(head, 1, check);
@@ -148,12 +148,7 @@ it('never reopens a valid cut or relaxes another head check', () => {
 });
 
 it('uses the lower neck only after the earlier gallery fits fail on a measured visor', () => {
-  const head: ISectionCut = {
-    ...flank,
-    section: S.HEAD,
-    plane: { point: [0, 0, 60], normal: [0, 0, 1] },
-    bounds: { lo: [-8, -15, 56], hi: [8, 15, 100] },
-  };
+  const head = uprightHead();
   const [hull, detail] = bodyWithDetail([-2, 3, 58.5, 0, 3, 64, 2, 3, 58.5]);
   const bare = [hull, detail, { ...hull, group: G.Lower }];
   const eye = {

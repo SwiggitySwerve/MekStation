@@ -23,16 +23,15 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 import type { ICrewFatigue } from '@/types/gameplay/CrewFatigue';
-import type { IPilot } from '@/types/pilot';
+import type { IPilot, IPilotSkills as ICrewSkills } from '@/types/pilot';
 import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import {
   hasLeftoverWounds,
-  isRosterPilotDeparted,
   isRosterPilotDeployable,
+  isRosterPilotPresent,
 } from '@/lib/campaign/personnel/statusRules';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { getMechCrewRoles, MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
@@ -63,15 +62,15 @@ import {
   type CrewTrades,
 } from './vesselCrew';
 
-const VEHICLE_TRADES: ReadonlySet<Role> = new Set([
+const VEHICLE_TRADES: ReadonlySet<unknown> = new Set([
   Role.VEHICLE_DRIVER,
   Role.VEHICLE_CREW_NAVAL,
   Role.VEHICLE_CREW_VTOL,
 ]);
 
 /** Whether the unit is a vehicle. */
-export const isVehicleTrade = (trade: Role | undefined): boolean =>
-  trade !== undefined && VEHICLE_TRADES.has(trade);
+export const isVehicleTrade = (trade: unknown): boolean =>
+  VEHICLE_TRADES.has(trade);
 
 type SeatLimits =
   | Pick<IUnitMaxState, 'crewRole' | 'crewSize' | 'mechCrew' | 'vesselCrew'>
@@ -225,11 +224,7 @@ type CrewStatus = Pick<
 
 /** The dead, the missing and the departed crew nothing. */
 export function hasLeftCrew(entry: Omit<CrewStatus, 'pilotId'>): boolean {
-  return (
-    entry.status === CampaignPilotStatus.KIA ||
-    entry.status === CampaignPilotStatus.MIA ||
-    isRosterPilotDeparted(entry)
-  );
+  return !isRosterPilotPresent(entry);
 }
 
 type CrewCondition = CrewStatus &
@@ -329,11 +324,6 @@ export function withoutSurplusCrew<
       );
     })
     .reduce(unseatPilot<U, P>, roster);
-}
-
-interface ICrewSkills {
-  readonly gunnery: number;
-  readonly piloting: number;
 }
 
 /**

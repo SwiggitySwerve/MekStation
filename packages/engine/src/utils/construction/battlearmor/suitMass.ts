@@ -19,6 +19,7 @@
 
 import type { BattleArmorBlkSource } from './sourceHeader';
 
+import { sourceMassGapReasons } from '../sourceMassGaps';
 import { getBattleArmorMaxTrooperMassKg } from './mass';
 import {
   deriveBattleArmorSourceMass,
@@ -116,17 +117,7 @@ function summarizeBattleArmorSourceMassFacts(
 ): BattleArmorSuitMassReport {
   const budgets = suitMassBudgets(weightClass, squadSize, facts);
 
-  const reasons = [
-    ...new Set(
-      [
-        facts.unavailable,
-        facts.quantityGaps.weightDesign,
-        facts.quantityGaps.weightRounded,
-        ...Object.values(facts.termGaps),
-        ...facts.unresolved,
-      ].filter((r): r is string => Boolean(r)),
-    ),
-  ];
+  const reasons = sourceMassGapReasons(facts);
 
   if (
     reasons.length > 0 ||

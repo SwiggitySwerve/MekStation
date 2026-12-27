@@ -10,7 +10,7 @@ import {
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 import { formatTons } from '@/utils/formatting';
-import { getTabLabel } from '@/utils/validation/validationNavigation';
+import { TAB_LABELS } from '@/utils/validation/validationNavigation';
 
 import {
   BUILD_STATUS_KIND_TEXT_CLASS,
@@ -19,6 +19,7 @@ import {
 } from './BuildStatusLabel';
 import {
   BUILD_STATUS_GROUPS,
+  ITEM_LABEL,
   BUILD_STATUS_SEPARATOR,
   noteText,
   type BuildStatusKind,
@@ -45,10 +46,6 @@ export interface ValidationIssue {
 function issueKind(severity: ValidationIconSeverity): BuildStatusKind {
   return severity === 'info' ? 'note' : severity;
 }
-
-const ITEM_LABEL = Object.fromEntries(
-  BUILD_STATUS_GROUPS.map((group) => [group.kind, group.itemLabel]),
-) as Record<BuildStatusKind, string>;
 
 export type { ValidationNote };
 
@@ -296,7 +293,7 @@ function FixButton({
       <span className="min-w-0">
         <span className="sr-only">Go to </span>
         {destination.label === undefined
-          ? getTabLabel(destination.tabId)
+          ? TAB_LABELS[destination.tabId]
           : destination.label}
       </span>
       <AppIcon name="chevron-right" size="inline" aria-hidden="true" />

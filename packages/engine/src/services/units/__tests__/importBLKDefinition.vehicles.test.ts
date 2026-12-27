@@ -23,7 +23,6 @@
  * - `mm-data`: `50f7efef0c9f775b0258f8283525ed4f906e1985`
  */
 
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
 import { createMockBlkDocument as createSparseSupportDoc } from '../handlers/__tests__/SupportVehicleUnitHandler.test-helpers';
@@ -34,8 +33,8 @@ import { importBLKDefinition } from '../importBLKDefinition';
 import { BlkProjectionError } from '../importBLKDefinition.helpers';
 import { projectVehicleBlkDefinition } from '../importBLKDefinition.vehicles';
 import vehicleFixtures from '../unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
+import { parseBlkOrThrow as parseBlkText } from './parseBlk.test-helpers';
 
-const blkParser = new BlkParserService();
 const vehicleHandler = createVehicleHandler();
 const vtolHandler = createVTOLHandler();
 const supportHandler = createSupportVehicleHandler();
@@ -45,14 +44,6 @@ function makeBlk(fields: Readonly<Record<string, string | undefined>>): string {
     .filter((entry): entry is [string, string] => entry[1] !== undefined)
     .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
     .join('\n\n');
-}
-
-function parseBlkText(blkText: string) {
-  const parsed = blkParser.parse(blkText);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
 }
 
 function findVehicleFixture(suffix: string): string {

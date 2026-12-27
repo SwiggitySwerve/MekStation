@@ -1,9 +1,14 @@
-import { MovementType, RangeBracket } from '@/types/gameplay';
+import { RangeBracket } from '@/types/gameplay';
 import {
   calculateTargetingQuirkModifier,
   hasQuirk,
 } from '@/utils/gameplay/quirkModifiers';
 import { calculateToHit } from '@/utils/gameplay/toHit';
+
+import {
+  createTestAttackerState,
+  createTestTargetState,
+} from './toHit.test-helpers';
 
 // MegaMek 48fcb2f64 OptionsConstants.java:72-74,135-137; Entity.java:12721-12781.
 const cases = [
@@ -19,19 +24,8 @@ describe('native targeting quirk ids', () => {
   it.each(cases)(
     '%s applies its pinned modifier through calculateToHit',
     (native, legacy, bracket, modifier) => {
-      const attacker = {
-        gunnery: 4,
-        movementType: MovementType.Stationary,
-        heat: 0,
-        damageModifiers: [],
-      };
-      const target = {
-        movementType: MovementType.Stationary,
-        hexesMoved: 0,
-        prone: false,
-        immobile: false,
-        partialCover: false,
-      };
+      const attacker = createTestAttackerState();
+      const target = createTestTargetState();
       const baseline = calculateToHit(attacker, target, bracket, 3);
       const result = calculateToHit(
         { ...attacker, unitQuirks: [native] },

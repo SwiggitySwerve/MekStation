@@ -1,10 +1,3 @@
-/**
- * Force Repository
- *
- * Data access layer for forces stored in SQLite.
- * Handles CRUD operations for forces and assignments.
- */
-
 import type {
   IForce as ForceEntity,
   ICreateForceRequest,
@@ -16,10 +9,7 @@ import {
   createSingleton as createRepositorySingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import {
-  ForceErrorCode,
-  type IForceOperationResult,
-} from '@/services/forces/ForceRepository.types';
+import { type IForceOperationResult } from '@/services/forces/ForceRepository.types';
 
 import type {
   CanonicalUnitStatsResolver,
@@ -35,27 +25,13 @@ import {
   assignmentWriteResult,
   updateAssignmentOperation,
   swapAssignmentsOperation,
+  databaseFailure,
 } from './ForceRepository.operations';
-
-export interface ForceRepositoryOptions {
-  readonly canonicalUnitStatsResolver?: CanonicalUnitStatsResolver;
-}
-
-// =============================================================================
-// Repository Implementation
-// =============================================================================
 
 export class ForceRepository {
   private initialized = false;
   private canonicalUnitStatsResolver: CanonicalUnitStatsResolver | undefined;
 
-  constructor(options: ForceRepositoryOptions = {}) {
-    this.canonicalUnitStatsResolver = options.canonicalUnitStatsResolver;
-  }
-
-  /**
-   * Initialize database tables for forces.
-   */
   initialize = (): void => {
     if (this.initialized) return;
 
@@ -119,10 +95,6 @@ export class ForceRepository {
     this.initialized = true;
   };
 
-  // ===========================================================================
-  // Force CRUD Operations
-  // ===========================================================================
-
   createForce = (
     request: ICreateForceRequest,
     slotCount?: number,
@@ -131,9 +103,6 @@ export class ForceRepository {
     return createForceOperation(request, slotCount);
   };
 
-  /**
-   * Get a force by ID.
-   */
   getForceById = (id: string): ForceEntity | null => {
     this.initialize();
 
@@ -217,23 +186,7 @@ export class ForceRepository {
     return updateForceOperation(id, request);
   };
 
-  /**
-   * Delete a force and its assignments.
-   *
-   * Cascade contract (PR 2 of repair-broken-encounter-drafts):
-   *   The whole sequence — encounter cascade + parent-id un-link + assignments
-   *   delete + force delete — runs inside ONE SQLite transaction so a thrown
-   *   UPDATE in the encounter cascade rolls every step back atomically. The
-   *   force row remains present after a rollback, so callers see the force
-   *   delete as having "not happened" rather than a half-applied state.
-   *
-   *   The encounters are cleared BEFORE the force-row DELETE so the
-   *   referential pattern is "clear references first, then drop the target" —
-   *   if we deleted the force first, the json_extract WHERE clauses in the
-   *   cascade would still match (the IDs are stored in JSON columns, not
-   *   FK-linked), but ordering matters for crash-mid-transaction recovery
-   *   semantics.
-   */
+  /** One transaction: encounters, child forces, slots, then the force. */
   deleteForce = (id: string): IForceOperationResult => {
     this.initialize();
 
@@ -244,42 +197,25 @@ export class ForceRepository {
       // repository notes as made.
       const encounters = getEncounterRepository();
       encounters.initialize();
-      const txn = db.transaction((forceId: string) => {
-        // Step 1: Clear this force from every encounter that names it; if it
-        // throws, the whole transaction rolls back.
-        encounters.clearForceReference(forceId);
+      db.transaction(() => {
+        encounters.clearForceReference(id);
 
-        // Step 2: Un-link any child forces (FK ON DELETE SET NULL would do
-        // this for us, but explicit is clearer + survives schema changes).
+        // Un-link any child forces (FK ON DELETE SET NULL would do this for
+        // us, but explicit is clearer and survives schema changes).
         db.prepare(
           'UPDATE forces SET parent_id = NULL WHERE parent_id = ?',
-        ).run(forceId);
+        ).run(id);
 
-        // Step 3: Delete assignments (cascade should handle this, but be explicit).
-        db.prepare('DELETE FROM force_assignments WHERE force_id = ?').run(
-          forceId,
-        );
+        db.prepare('DELETE FROM force_assignments WHERE force_id = ?').run(id);
 
-        // Step 4: Delete the force row itself.
-        db.prepare('DELETE FROM forces WHERE id = ?').run(forceId);
-      });
-
-      txn(id);
+        db.prepare('DELETE FROM forces WHERE id = ?').run(id);
+      })();
 
       return { success: true };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      return {
-        success: false,
-        error: message,
-        errorCode: ForceErrorCode.DatabaseError,
-      };
+      return databaseFailure(error);
     }
   };
-
-  // ===========================================================================
-  // Assignment Operations
-  // ===========================================================================
 
   /**
    * Find the lowest slot number in the same force where `pilotId` is already
@@ -325,9 +261,6 @@ export class ForceRepository {
     return swapAssignmentsOperation(assignmentId1, assignmentId2);
   };
 
-  /**
-   * Clear an assignment (remove pilot and unit).
-   */
   clearAssignment = (assignmentId: string): IForceOperationResult => {
     this.initialize();
 
@@ -342,18 +275,9 @@ export class ForceRepository {
 
       return assignmentWriteResult(assignmentId, changes);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      return {
-        success: false,
-        error: message,
-        errorCode: ForceErrorCode.DatabaseError,
-      };
+      return databaseFailure(error);
     }
   };
-
-  // ===========================================================================
-  // Helper Methods
-  // ===========================================================================
 
   setCanonicalUnitStatsResolver = (
     resolver: CanonicalUnitStatsResolver | undefined,
@@ -367,10 +291,6 @@ export class ForceRepository {
     });
   }
 }
-
-// =============================================================================
-// Singleton Instance
-// =============================================================================
 
 const forceRepositoryFactory: SingletonFactory<ForceRepository> =
   createRepositorySingleton((): ForceRepository => new ForceRepository());

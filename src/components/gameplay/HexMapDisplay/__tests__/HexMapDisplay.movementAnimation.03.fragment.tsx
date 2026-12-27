@@ -10,21 +10,11 @@ const {
   makeToken,
   render,
   screen,
-  useAnimationQueue,
+  resetAnimationQueueAroundEach,
 } = H;
 
 describe('HexMapDisplay tactical visual layers', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('renders firing arcs only for the selected friendly unit', () => {
     const enemySelected = makeToken({

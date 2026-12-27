@@ -1,27 +1,6 @@
-/**
- * Campaign.test.ts - Comprehensive tests for Campaign aggregate
- *
- * Tests cover:
- * - ICampaign interface structure
- * - ICampaignOptions interface structure
- * - IMission interface structure
- * - Helper functions (personnel, forces, units, balance, missions)
- * - Type guards (isCampaign, isCampaignOptions, isMission)
- * - Factory functions (createCampaign, createMission, createDefaultCampaignOptions)
- * - Integration tests (campaign with personnel + forces + finances)
- */
-
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 
 import { createDefaultCampaignOptions } from '../Campaign';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-// =============================================================================
-// ICampaign Interface Tests
-// =============================================================================
 
 describe('ICampaignOptions Interface', () => {
   describe('interface structure', () => {

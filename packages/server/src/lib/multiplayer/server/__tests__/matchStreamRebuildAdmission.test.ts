@@ -1,26 +1,9 @@
 /**
- * The combat command path refuses while this match's history is being
- * rebuilt (add-authoritative-history-branches task 2.2 adoption; umbrella
- * 14.3).
- *
- * Everything here is real: a real `DurableMatchStore`, a real
- * `ServerMatchHost`, a real correction lease acquired through the shipped
- * store against a real migrated SQLite. The refusal is read off the
- * frames `handleIntent` actually broadcasts, the way
- * `hardenedTransport.test-helpers` reads `RATE_LIMITED` - a hand-rolled
- * stub could be made to answer anything, and what is under test is
- * whether the LIVE gate consults the lease at all.
- *
- * Three properties the rows exist to hold:
- *
- * - **The refusal appends nothing.** A rebuild that still let one command
- *   through would be rebuilding history that is still moving.
- * - **Admissible lobby intents are unaffected.** Seat occupancy, readiness and
- *   launch are not engine-mutating and route out before every integrity
- *   gate; a rebuild that locked players out of their own seats would turn
- *   a correction into an outage.
- * - **The lease is read per STREAM.** Another match's rebuild is another
- *   match's business.
+ * A combat command is refused while its own match stream is being rebuilt (a
+ * real correction lease on a real migrated SQLite, read off the frames
+ * `handleIntent` broadcasts): nothing is appended, lobby intents still pass,
+ * another match's rebuild and a store with no database are unaffected, and a
+ * lapsed lease releases the stream.
  */
 
 import type Database from 'better-sqlite3';
@@ -29,7 +12,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
@@ -147,9 +133,10 @@ describe('combat commands during a history rebuild', () => {
   async function makeHost(
     matchId: string,
     status: IMatchMeta['status'] = 'active',
+    matches: IMatchStore = store,
   ): Promise<ServerMatchHost> {
-    await store.createMatch({ ...activeMeta(matchId), status });
-    const host = ServerMatchHost.create(matchId, store, {
+    await matches.createMatch({ ...activeMeta(matchId), status });
+    const host = ServerMatchHost.create(matchId, matches, {
       mapRadius: 4,
       turnLimit: 5,
       random: new SeededRandom(1),
@@ -158,9 +145,7 @@ describe('combat commands during a history rebuild', () => {
       opponentUnits: [],
       gameUnits: [] as readonly IGameUnit[],
     });
-    // Flush the fire-and-forget initial-event persist.
-    await Promise.resolve();
-    await Promise.resolve();
+    await host.whenOpeningSaved();
     return host;
   }
 
@@ -195,24 +180,14 @@ describe('combat commands during a history rebuild', () => {
     acquireLease(matchId);
     const frames = await host.handleIntent(advance(matchId, 'during-1'));
 
-    const refusal = frames.find(
-      (frame) =>
-        frame.kind === 'Error' && frame.code === 'PROJECTION_REBUILDING',
-    );
-    expect(refusal).toBeDefined();
-    if (refusal?.kind === 'Error') {
-      expect(refusal.intentId).toBe('during-1');
-      // Retryable by construction: the stream reopens on expiry,
-      // release, or activation, and the reason says so rather than
-      // sending the client to resync against a head that is on its way
-      // out.
-      expect(refusal.reason).toBe('retry-after-rebuild');
-      // Design D5 - the lease id, owner and epoch are authority facts,
-      // not player-facing ones. Nothing that identifies the rebuild's
-      // owner may ride out on the wire.
-      expect(refusal.reason).not.toContain('host-1');
-      expect(refusal.reason).not.toContain('gm-1');
-    }
+    // Retryable: the stream reopens on expiry, release or activation. The
+    // lease id, owner and epoch are authority facts and never reach a player.
+    expect(
+      frames.find(
+        (frame) =>
+          frame.kind === 'Error' && frame.code === 'PROJECTION_REBUILDING',
+      ),
+    ).toMatchObject({ intentId: 'during-1', reason: 'retry-after-rebuild' });
     // The refusal wrote nothing: this function reads, and never appends.
     expect((await store.getEvents(matchId)).length).toBe(before);
   });
@@ -267,18 +242,7 @@ describe('combat commands during a history rebuild', () => {
     // in-memory one, which has no database and therefore no capability.
     acquireLease(matchId);
     const memory = new InMemoryMatchStore();
-    await memory.createMatch(activeMeta(matchId));
-    const host = ServerMatchHost.create(matchId, memory, {
-      mapRadius: 4,
-      turnLimit: 5,
-      random: new SeededRandom(1),
-      grid: createMinimalGrid(4),
-      playerUnits: [],
-      opponentUnits: [],
-      gameUnits: [] as readonly IGameUnit[],
-    });
-    await Promise.resolve();
-    await Promise.resolve();
+    const host = await makeHost(matchId, 'active', memory);
     const before = (await memory.getEvents(matchId)).length;
 
     const frames = await host.handleIntent(advance(matchId, 'memory-1'));
@@ -306,15 +270,12 @@ describe('combat commands during a history rebuild', () => {
     // row is left exactly as the store wrote it (the schema refuses a
     // shortened expiry anyway); only the clock moves.
     const before = (await store.getEvents(matchId)).length;
-    const realNow = Date.now;
-    const lapsed = realNow() + TTL_MS + 1_000;
-    let frames;
-    try {
-      (Date as unknown as { now: () => number }).now = () => lapsed;
-      frames = await host.handleIntent(advance(matchId, 'after-1'));
-    } finally {
-      (Date as unknown as { now: () => number }).now = realNow;
-    }
+    const clock = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.now() + TTL_MS + 1_000);
+    const frames = await host
+      .handleIntent(advance(matchId, 'after-1'))
+      .finally(() => clock.mockRestore());
 
     expect(
       frames.some(

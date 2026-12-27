@@ -1,39 +1,12 @@
-import type { IUnitToken, IWeaponStatus } from '@/types/gameplay';
-
-import { Facing, FiringArc, GameSide, TokenUnitType } from '@/types/gameplay';
+import { Facing, FiringArc, GameSide } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import { deriveCombatRangeHexes } from '../combatProjection';
-
-function makeToken(overrides: Partial<IUnitToken>): IUnitToken {
-  return {
-    unitId: 'unit',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'UNT',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
-
-function makeWeapon(overrides: Partial<IWeaponStatus> = {}): IWeaponStatus {
-  return {
-    id: 'medium-laser',
-    name: 'Medium Laser',
-    location: 'right_arm',
-    destroyed: false,
-    firedThisTurn: false,
-    heat: 3,
-    damage: 5,
-    ranges: { short: 2, medium: 4, long: 6 },
-    ...overrides,
-  };
-}
+import {
+  makeToken,
+  makeWeapon,
+  makeOpposingPair,
+} from './combatProjection.test-helpers';
 
 describe('deriveCombatRangeHexes', () => {
   it('uses mounted firing arcs when deciding which weapons are available', () => {
@@ -218,16 +191,7 @@ describe('deriveCombatRangeHexes', () => {
         terrain: 'water:2',
       });
     }
-    const attacker = makeToken({
-      unitId: 'attacker',
-      isSelected: true,
-      position: { q: 0, r: 0 },
-    });
-    const target = makeToken({
-      unitId: 'target',
-      side: GameSide.Opponent,
-      position: { q: 2, r: 0 },
-    });
+    const { attacker, target } = makeOpposingPair();
 
     const targetHex = deriveCombatRangeHexes({
       attacker,
@@ -272,16 +236,7 @@ describe('deriveCombatRangeHexes', () => {
 
   it('rejects visible targets when every selected ammo-fed weapon is empty', () => {
     const grid = createHexGrid({ radius: 2 });
-    const attacker = makeToken({
-      unitId: 'attacker',
-      isSelected: true,
-      position: { q: 0, r: 0 },
-    });
-    const target = makeToken({
-      unitId: 'target',
-      side: GameSide.Opponent,
-      position: { q: 2, r: 0 },
-    });
+    const { attacker, target } = makeOpposingPair();
 
     const targetHex = deriveCombatRangeHexes({
       attacker,

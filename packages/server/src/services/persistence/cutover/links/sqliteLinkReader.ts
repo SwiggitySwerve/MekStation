@@ -1,7 +1,4 @@
 /**
- * Read-only table access for the link inventory. Every statement is
- * prepared through `readOnlyStatement`, which refuses anything SQLite does
- * not report as read-only, so the inventory can never write to a handle.
  * Rows are addressed and hashed with the copy owner's canonical encoding,
  * so each table digest here equals that table's `contentHash` in
  * `inventorySqliteDatabase`.
@@ -28,7 +25,6 @@ export interface ISqliteLinkRow {
 }
 
 export interface ISqliteLinkTable {
-  readonly store: SqliteLinkStore;
   readonly name: string;
   readonly present: boolean;
   readonly rows: readonly ISqliteLinkRow[];
@@ -85,17 +81,13 @@ export class SqliteLinkReader {
 
   constructor(
     readonly store: SqliteLinkStore,
-    private readonly db: Database.Database,
+    readonly handle: Database.Database,
   ) {
     const rows = readOnlyStatement(
-      db,
+      handle,
       "SELECT name FROM main.sqlite_schema WHERE type = 'table'",
     ).all() as { name: string }[];
     this.names = new Set(rows.map((row) => row.name));
-  }
-
-  get handle(): Database.Database {
-    return this.db;
   }
 
   /**
@@ -104,7 +96,7 @@ export class SqliteLinkReader {
    * owner read can never write through the inventory.
    */
   ownerReadHandle(): Database.Database {
-    const db = this.db;
+    const db = this.handle;
     return {
       prepare: (sql: string) => readOnlyStatement(db, sql),
     } as Database.Database;
@@ -120,7 +112,7 @@ export class SqliteLinkReader {
     if (cached) return cached;
     const table = this.names.has(name)
       ? this.readTable(name)
-      : { store: this.store, name, present: false, rows: [] };
+      : { name, present: false, rows: [] };
     this.tables.set(name, table);
     return table;
   }
@@ -138,7 +130,7 @@ export class SqliteLinkReader {
   private readTable(name: string): ISqliteLinkTable {
     const columns = (
       readOnlyStatement(
-        this.db,
+        this.handle,
         `PRAGMA main.table_xinfo(${quoteIdent(name)})`,
       ).all() as IColumnRow[]
     ).filter((column) => column.hidden === 0);
@@ -151,7 +143,7 @@ export class SqliteLinkReader {
     // named rowid, so the owner's first alias choice is always `rowid`.
     const keys = declared.length > 0 ? declared : ['rowid'];
     const statement = readOnlyStatement(
-      this.db,
+      this.handle,
       `SELECT ${[...keys, ...names.map(quoteIdent)].join(', ')} FROM main.${quoteIdent(name)}`,
     )
       .raw(true)
@@ -182,7 +174,7 @@ export class SqliteLinkReader {
       rowCount: rows.length,
       contentHash: hashSortedLines(JSON.stringify(names), rowHashes),
     });
-    return { store: this.store, name, present: true, rows };
+    return { name, present: true, rows };
   }
 }
 

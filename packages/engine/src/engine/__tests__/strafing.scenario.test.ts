@@ -22,6 +22,7 @@ import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import type { InteractiveSession } from '../InteractiveSession';
 
 import { planStrafe } from '../InteractiveSession.strafing';
+import { of } from './catalogSupport.test-helpers';
 import { fighter, overflown } from './strafing.test-helpers';
 
 const laserIds = (aft: boolean) =>
@@ -74,30 +75,38 @@ it('fires every chosen weapon at friend and foe in the run, and at nobody else',
   }
 });
 
+/** Play out the turn of the run: the log, and each heat of the fighter's fire. */
+function finishRun(session: InteractiveSession) {
+  for (let step = 0; step < 6 && session.getState().turn === 1; step++)
+    session.advancePhase();
+  const { events } = session.getSession();
+  const heat = of<IHeatPayload>(events, GameEventType.HeatGenerated)
+    .filter(({ unitId, source }) => unitId === 'fighter' && source === 'firing')
+    .map(({ amount }) => amount);
+  return { events, heat };
+}
+
+/** The run cost no altitude, and the log alone gives the same aircraft back. */
+function expectAircraftKept(session: InteractiveSession): void {
+  expect(aircraft(session).altitude).toBe(3);
+  const log = session.getSession();
+  const { units } = hydrateGameSessionFromEvents(
+    log.id,
+    log.events,
+  ).currentState;
+  expect(units.fighter?.combatState).toEqual(
+    log.currentState.units.fighter?.combatState,
+  );
+}
+
 it('heats the aircraft once and costs it no altitude', () => {
   const heatOfRun = (hexes: readonly IHexCoordinate[]) => {
     const session = overflown(3);
     // One gun keeps it cool enough to stay in control.
     session.strafe(order(hexes, lasers.slice(0, 1)));
-    for (let step = 0; step < 6 && session.getState().turn === 1; step++)
-      session.advancePhase();
-    expect(aircraft(session).altitude).toBe(3);
-    const log = session.getSession();
-    // The log alone gives the same aircraft back.
-    const { units } = hydrateGameSessionFromEvents(
-      log.id,
-      log.events,
-    ).currentState;
-    expect(units.fighter?.combatState).toEqual(
-      log.currentState.units.fighter?.combatState,
-    );
-    return log.events
-      .filter(({ type }) => type === GameEventType.HeatGenerated)
-      .map(({ payload }) => payload as IHeatPayload)
-      .filter(
-        ({ unitId, source }) => unitId === 'fighter' && source === 'firing',
-      )
-      .reduce((sum, { amount }) => sum + amount, 0);
+    const { heat } = finishRun(session);
+    expectAircraftKept(session);
+    return heat.reduce((sum, amount) => sum + amount, 0);
   };
   const one = heatOfRun(run(0, 0));
   expect(one).toBeGreaterThan(0);
@@ -147,38 +156,22 @@ it('fires at the woods and the building in the run', () => {
 it('harms them and heats the aircraft once', () => {
   const session = overLand(3);
   session.strafe(order(run(2, 1), lasers.slice(0, 1)));
-  for (let step = 0; step < 6 && session.getState().turn === 1; step++)
-    session.advancePhase();
-  const { events, id, currentState } = session.getSession();
-  const of = <Payload>(wanted: GameEventType) =>
-    events
-      .filter(({ type }) => type === wanted)
-      .map(({ payload }) => payload as Payload);
+  const { events, heat: fired } = finishRun(session);
   expect(
-    of<IHexAttackDeclaredPayload>(GameEventType.HexAttackDeclared),
+    of<IHexAttackDeclaredPayload>(events, GameEventType.HexAttackDeclared),
   ).toHaveLength(2);
   const hits = of<IHexAttackResolvedPayload>(
+    events,
     GameEventType.HexAttackResolved,
   ).filter(({ hit }) => hit);
   expect(hits.length).toBeGreaterThan(0);
-  expect(of<ITerrainChangedPayload>(GameEventType.TerrainChanged)).toHaveLength(
-    hits.length,
-  );
+  expect(
+    of<ITerrainChangedPayload>(events, GameEventType.TerrainChanged),
+  ).toHaveLength(hits.length);
   const [gun] = lasers;
   const heat = fighter.weapons.find((weapon) => weapon.id === gun)?.heat;
-  expect(
-    of<IHeatPayload>(GameEventType.HeatGenerated)
-      .filter(
-        ({ unitId, source }) => unitId === 'fighter' && source === 'firing',
-      )
-      .map(({ amount }) => amount),
-  ).toEqual([heat]);
-  // A run costs no altitude, and the log alone gives the aircraft back.
-  expect(aircraft(session).altitude).toBe(3);
-  expect(
-    hydrateGameSessionFromEvents(id, events).currentState.units.fighter
-      ?.combatState,
-  ).toEqual(currentState.units.fighter?.combatState);
+  expect(fired).toEqual([heat]);
+  expectAircraftKept(session);
 });
 
 it.each([

@@ -144,6 +144,7 @@ function countMarkedWeaponsByLocation(
 ): Map<string, Map<string, number>> {
   const countsByLoc = new Map<string, Map<string, number>>();
 
+  const marked = new RegExp(`\\(${marker}\\)`, 'i');
   for (const [loc, slots] of Object.entries(unit.criticalSlots || {})) {
     if (!Array.isArray(slots)) continue;
     const locKey = loc.toUpperCase();
@@ -167,16 +168,13 @@ function countMarkedWeaponsByLocation(
     };
 
     for (const slot of slots) {
-      if (!slot || typeof slot !== 'string') {
-        flushRun();
-        previousWeaponNorm = null;
-        runLength = 0;
-        continue;
-      }
-      const slotClean = slot.replace(/\s*\(omnipod\)/gi, '').trim();
+      const slotClean =
+        typeof slot === 'string'
+          ? slot.replace(/\s*\(omnipod\)/gi, '').trim()
+          : '';
       const slotLo = slotClean.toLowerCase();
       if (
-        !new RegExp(`\\(${marker}\\)`, 'i').test(slotClean) ||
+        !marked.test(slotClean) ||
         slotLo.includes('ammo') ||
         slotLo.includes('heat sink') ||
         slotLo.includes('engine') ||

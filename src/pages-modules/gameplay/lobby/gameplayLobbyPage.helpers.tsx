@@ -7,8 +7,7 @@ import type {
   ILobbyChannel,
   ILobbyChannelResult,
 } from '@/lib/p2p/lobbyChannel';
-import type { ISyncRoomActions } from '@/lib/p2p/types';
-import type { ISyncRoom } from '@/lib/p2p/types';
+import type { ISyncRoom, ISyncRoomActions } from '@/lib/p2p/types';
 import type { IUnitIndexEntry } from '@/services/core/types';
 import type {
   ILobbyState,
@@ -84,8 +83,8 @@ export function useLobbyUnitOptions({
         ]);
         if (cancelled) return;
         setUnitOptions([
-          ...canonical.map(unitIndexToLobbyUnit),
-          ...custom.map(customUnitToLobbyUnit),
+          ...canonical.map((unit) => toLobbyUnit(unit, 'canonical', unit.bv)),
+          ...custom.map((unit) => toLobbyUnit(unit, 'custom')),
         ]);
         setLoadError(null);
       } catch (error) {
@@ -142,7 +141,7 @@ export function useBindLobbyChannel({
   readonly activeRoom: ISyncRoom | null;
   readonly bindChannel: (
     channel: ILobbyChannel,
-    options: { readonly localPeerId: string; readonly roomCode?: string },
+    options: { readonly localPeerId: string },
   ) => void;
   readonly isHostRoute: boolean;
   readonly localPeerId: string | null;
@@ -154,7 +153,7 @@ export function useBindLobbyChannel({
     if (activeRoom.roomCode !== routeRoomCode) return;
 
     const channel = createLobbyChannel({ localPeerId });
-    bindChannel(channel, { localPeerId, roomCode: routeRoomCode });
+    bindChannel(channel, { localPeerId });
 
     if (isHostRoute && !channel.getState()) {
       promoteLocalPeerToHost({ localPeerId });
@@ -330,10 +329,8 @@ export function useLaunchedMatchNavigation({
   }, [lobbyState, router, setSession]);
 }
 
-// Combat-seeded lobby session with an unseeded fallback: a catalog hiccup
-// must never block launching a match both peers are already committed to
-// (the fallback reproduces the pre-seeding behavior; the session then shows
-// the legacy empty-armor state rather than failing the launch).
+// A catalog failure must not block a match both peers are committed to: it
+// then launches unseeded, with empty armor.
 async function buildSeededLobbySession(
   lobbyState: ILobbyState,
   matchId: string,
@@ -368,22 +365,16 @@ export async function launchLobbyMatch({
   }
 }
 
-function unitIndexToLobbyUnit(unit: IUnitIndexEntry): ISelectedUnit {
+function toLobbyUnit(
+  unit: IUnitIndexEntry | ICustomUnitIndexEntry,
+  source: ISelectedUnit['source'],
+  bv?: number,
+): ISelectedUnit {
   return {
     unitId: unit.id,
     designation: `${unit.chassis} ${unit.variant}`.trim(),
     tonnage: unit.tonnage,
-    bv: unit.bv ?? 0,
-    source: 'canonical',
-  };
-}
-
-function customUnitToLobbyUnit(unit: ICustomUnitIndexEntry): ISelectedUnit {
-  return {
-    unitId: unit.id,
-    designation: `${unit.chassis} ${unit.variant}`.trim(),
-    tonnage: unit.tonnage,
-    bv: 0,
-    source: 'custom',
+    bv: bv ?? 0,
+    source,
   };
 }

@@ -5,40 +5,15 @@
  * function. Order of the hand sums: engine, armor, structure, controls, power
  * amplifiers, heat sinks, turret, lift, then weapons with ammunition.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 
 import type { IVehicleCostUnit } from '../vehicleCost';
 
-import {
-  createEquipmentPriceLookup,
-  type IPricedEquipment,
-} from '../priceLookup';
 import { calculateUnitCost } from '../unitCost';
+import { priceOf } from './mechCost.test-helpers';
+import { unitFile } from './unitFile.test-support';
 
-const DATA = path.join(process.cwd(), 'public/data');
-
-function catalogItems(directory: string): IPricedEquipment[] {
-  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) return catalogItems(file);
-    return (
-      (
-        JSON.parse(fs.readFileSync(file, 'utf8')) as {
-          items?: IPricedEquipment[];
-        }
-      ).items ?? []
-    );
-  });
-}
-
-const priceOf = createEquipmentPriceLookup(
-  catalogItems(path.join(DATA, 'equipment/official')),
-);
-const vehicle = (name: string): IVehicleCostUnit =>
-  JSON.parse(
-    fs.readFileSync(path.join(DATA, 'units/vehicles', `${name}.json`), 'utf8'),
-  ) as IVehicleCostUnit;
+const vehicle = (name: string) =>
+  unitFile(`vehicles/${name}`) as IVehicleCostUnit;
 const priceNew = (unit: IVehicleCostUnit) => calculateUnitCost(unit, priceOf);
 
 it.each([

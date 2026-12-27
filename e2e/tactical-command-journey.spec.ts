@@ -375,13 +375,10 @@ async function waitForSelectedUnitWithReachableHexes(
 }
 
 /**
- * Wait for the Movement Intent Composer to hold a composed Locomotion Path whose
- * final leg lands on `destination`. Under the intent-first flow (change
- * `tactical-movement-intent-composer`) a reachable-hex click no longer stages a
- * legacy `plannedMovement` — it appends a Waypoint to `movementIntent.items`, so
- * the composed intent is the source-of-truth this step polls. The routed leg's
- * `to.hex` is the placed waypoint; a single click to the destination is the
- * degenerate one-leg case.
+ * Wait for the Movement Intent Composer (change
+ * `tactical-movement-intent-composer`) to hold a leg ending on `destination`.
+ * A placed waypoint lives in `movementIntent.items`, not the legacy
+ * `plannedMovement`, so that is polled; any leg's `to.hex` may match.
  */
 async function waitForComposedWaypoint(
   page: Page,
@@ -713,7 +710,6 @@ test.describe('tactical command journey @game @command-screen', () => {
             x,
             y,
             walk: Number(prices[1]),
-            run: Number(prices[2]),
             jump: Number(prices[3]),
             destination: { q: Number(coord[1]), r: Number(coord[2]) },
           };
@@ -1375,10 +1371,7 @@ function expectTabletopPicks(probe: ITabletopProbe, step: number): void {
   expect(lastKnown?.baseSamples.length, at).toBeGreaterThan(0);
   expect(
     lastKnown?.baseSamples.filter(
-      (s) =>
-        s.owner !== 'unit-token-last-known-contact' &&
-        s.owner !== 'hex--1-2' &&
-        !s.owner?.startsWith('unit-token-'),
+      (s) => s.owner !== 'hex--1-2' && !s.owner?.startsWith('unit-token-'),
     ),
     `${at} last-known base mis-picks`,
   ).toEqual([]);

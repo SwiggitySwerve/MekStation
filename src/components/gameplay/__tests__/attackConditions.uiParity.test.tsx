@@ -28,7 +28,6 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IWeapon } from '@/simulation/ai/types';
 import type {
   IAttackDeclaredPayload,
@@ -43,6 +42,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
+import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
@@ -68,6 +68,7 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import {
   buildUnitInfoLookup,
@@ -85,6 +86,7 @@ import {
   areLineOfSightOverlayPropsEqual,
   LineOfSightOverlay,
 } from '../overlays/LineOfSightOverlay';
+import { createInteractiveSessionStub } from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 const MEDIUM_LASER: IWeapon = {
   id: 'ml-1',
@@ -138,16 +140,9 @@ function makeHex(
 }
 
 function makeBaseGrid(overrides: readonly IHex[] = [], radius = 6): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q += 1) {
-    for (let r = -radius; r <= radius; r += 1) {
-      if (Math.abs(q + r) <= radius) {
-        hexes.set(`${q},${r}`, makeHex(q, r));
-      }
-    }
-  }
+  const hexes = new Map(createMinimalGrid(radius).hexes);
   for (const hex of overrides) {
-    hexes.set(`${hex.coord.q},${hex.coord.r}`, hex);
+    hexes.set(coordToKey(hex.coord), hex);
   }
   return { config: { radius }, hexes };
 }
@@ -315,11 +310,7 @@ function buildWeaponAttackSession(options: {
   return session;
 }
 
-function buildTokens(
-  session: IGameSession,
-  selectedId = 'a1',
-  activeTargetId: string | null = 't1',
-): readonly IUnitToken[] {
+function buildTokens(session: IGameSession): readonly IUnitToken[] {
   const unitsById = new Map(session.units.map((u) => [u.id, u]));
   return Object.entries(session.currentState.units).map(([unitId, state]) => {
     const unit = unitsById.get(unitId);
@@ -332,9 +323,9 @@ function buildTokens(
         unitType: unit?.unitType,
       },
       {
-        isSelected: unitId === selectedId,
+        isSelected: unitId === 'a1',
         isValidTarget: state.side !== GameSide.Player,
-        isActiveTarget: unitId === activeTargetId,
+        isActiveTarget: unitId === 't1',
       },
     );
   });
@@ -344,9 +335,8 @@ function commitAttackDeclared(params: {
   readonly session: IGameSession;
   readonly grid?: IHexGrid;
   readonly weapons: readonly IWeapon[];
-  readonly targetId?: string;
 }): IAttackDeclaredPayload {
-  const targetId = params.targetId ?? 't1';
+  const targetId = 't1';
   const targetPos = params.session.currentState.units[targetId]!.position;
   const next = declareInteractiveSessionAttackGroup({
     session: params.session,
@@ -366,10 +356,9 @@ function commitAttackDeclared(params: {
 
 function makeComposerIntent(
   assignments: IAttackIntentState['assignments'],
-  focusedTargetId = 't1',
 ): IAttackIntentState {
   return {
-    focusedTargetId,
+    focusedTargetId: 't1',
     composedTwist: null,
     assignments,
   };
@@ -500,40 +489,27 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       const tokens = buildTokens(twSession);
       const unitWeapons = { a1: [weaponToStatus(LRM_10)] };
 
+      const targetInputs = {
+        currentState: twSession.currentState,
+        selectedUnitId: 'a1',
+        tokens,
+        mapRadius: twSession.config.mapRadius,
+        grid: indirectGrid,
+        unitWeapons,
+      };
+
       // 1) Omitted optionalRules preserves legacy diagram LOS default -> spotter blocked -> []
-      expect(
-        deriveValidWeaponTargetIds({
-          currentState: twSession.currentState,
-          selectedUnitId: 'a1',
-          tokens,
-          mapRadius: twSession.config.mapRadius,
-          grid: indirectGrid,
-          unitWeapons,
-        }),
-      ).toEqual([]);
+      expect(deriveValidWeaponTargetIds(targetInputs)).toEqual([]);
 
       // 2) Explicit [] on SAME currentState object must NOT hit omitted cache -> spotter sees -> ['t1']
       expect(
-        deriveValidWeaponTargetIds({
-          currentState: twSession.currentState,
-          selectedUnitId: 'a1',
-          tokens,
-          mapRadius: twSession.config.mapRadius,
-          grid: indirectGrid,
-          unitWeapons,
-          optionalRules: [],
-        }),
+        deriveValidWeaponTargetIds({ ...targetInputs, optionalRules: [] }),
       ).toEqual(['t1']);
 
       // 3) TacOps LOS1 on SAME currentState object -> spotter blocked -> []
       expect(
         deriveValidWeaponTargetIds({
-          currentState: twSession.currentState,
-          selectedUnitId: 'a1',
-          tokens,
-          mapRadius: twSession.config.mapRadius,
-          grid: indirectGrid,
-          unitWeapons,
+          ...targetInputs,
           optionalRules: ['advanced_combat_tac_ops_los1'],
         }),
       ).toEqual([]);
@@ -591,45 +567,28 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       expect(tacOpsFrame.lookup.get('5,1')?.combat?.attackable).toBe(false);
 
       // 5) GameplayLayout.tokens marks t1 valid under [] and invalid under TacOps LOS1
-      const twTokens = buildGameplayTokenProjection({
-        currentState: twSession.currentState,
-        config: twSession.config,
-        session: twSession,
-        unitInfoLookup: buildUnitInfoLookup(twSession.units),
-        selectedUnitId: 'a1',
-        validTargetIds: [],
-        activeTargetId: null,
-        validPhysicalTargetIds: [],
-        activePhysicalTargetId: null,
-        playerSide: GameSide.Player,
-        localFogPlayerId: GameSide.Player.toString(),
-        visibilityState: buildGameplayVisibilityState(twSession, indirectGrid),
-        combatGrid: indirectGrid,
-        unitWeapons,
-        hasInteractiveSession: true,
-      });
+      const projectTokens = (session: IGameSession) =>
+        buildGameplayTokenProjection({
+          currentState: session.currentState,
+          config: session.config,
+          session,
+          unitInfoLookup: buildUnitInfoLookup(session.units),
+          selectedUnitId: 'a1',
+          validTargetIds: [],
+          activeTargetId: null,
+          validPhysicalTargetIds: [],
+          activePhysicalTargetId: null,
+          playerSide: GameSide.Player,
+          localFogPlayerId: GameSide.Player.toString(),
+          visibilityState: buildGameplayVisibilityState(session, indirectGrid),
+          combatGrid: indirectGrid,
+          unitWeapons,
+          hasInteractiveSession: true,
+        });
+      const twTokens = projectTokens(twSession);
       expect(twTokens.find((t) => t.unitId === 't1')?.isValidTarget).toBe(true);
 
-      const tacOpsTokens = buildGameplayTokenProjection({
-        currentState: tacOpsSession.currentState,
-        config: tacOpsSession.config,
-        session: tacOpsSession,
-        unitInfoLookup: buildUnitInfoLookup(tacOpsSession.units),
-        selectedUnitId: 'a1',
-        validTargetIds: [],
-        activeTargetId: null,
-        validPhysicalTargetIds: [],
-        activePhysicalTargetId: null,
-        playerSide: GameSide.Player,
-        localFogPlayerId: GameSide.Player.toString(),
-        visibilityState: buildGameplayVisibilityState(
-          tacOpsSession,
-          indirectGrid,
-        ),
-        combatGrid: indirectGrid,
-        unitWeapons,
-        hasInteractiveSession: true,
-      });
+      const tacOpsTokens = projectTokens(tacOpsSession);
       expect(tacOpsTokens.find((t) => t.unitId === 't1')?.isValidTarget).toBe(
         false,
       );
@@ -644,30 +603,21 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       const mlStatus = weaponToStatus(MEDIUM_LASER);
       const unitWeapons = { a1: [mlStatus] };
 
-      const twSession = buildWeaponAttackSession({
-        optionalRules: [],
-        attackerPos: { q: 0, r: 0 },
-        spotterPos: { q: 4, r: 2 },
-        targetPos: { q: 6, r: 0 },
-        attackerOverrides: {
-          c3Equipment: [{ role: 'slave', sourceEquipmentId: 'ISC3S' }],
-        },
-        spotterOverrides: {
-          c3Equipment: [{ role: 'master', sourceEquipmentId: 'ISC3M' }],
-        },
-      });
-      const pt3Session = buildWeaponAttackSession({
-        optionalRules: ['PLAYTEST_3'],
-        attackerPos: { q: 0, r: 0 },
-        spotterPos: { q: 4, r: 2 },
-        targetPos: { q: 6, r: 0 },
-        attackerOverrides: {
-          c3Equipment: [{ role: 'slave', sourceEquipmentId: 'ISC3S' }],
-        },
-        spotterOverrides: {
-          c3Equipment: [{ role: 'master', sourceEquipmentId: 'ISC3M' }],
-        },
-      });
+      const buildC3Session = (optionalRules: readonly string[]) =>
+        buildWeaponAttackSession({
+          optionalRules,
+          attackerPos: { q: 0, r: 0 },
+          spotterPos: { q: 4, r: 2 },
+          targetPos: { q: 6, r: 0 },
+          attackerOverrides: {
+            c3Equipment: [{ role: 'slave', sourceEquipmentId: 'ISC3S' }],
+          },
+          spotterOverrides: {
+            c3Equipment: [{ role: 'master', sourceEquipmentId: 'ISC3M' }],
+          },
+        });
+      const twSession = buildC3Session([]);
+      const pt3Session = buildC3Session(['PLAYTEST_3']);
 
       const twCommitted = commitAttackDeclared({
         session: twSession,
@@ -776,7 +726,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       const tokens = buildTokens(session);
 
       // 1. GameplayLayout.tacticalProjection (and cache accuracy when env changes on same state)
-      const clearFrame = buildGameplayTacticalProjectionFrame({
+      const frameInputs = () => ({
         sessionId: session.id,
         mapRadius: session.config.mapRadius,
         currentState: session.currentState,
@@ -790,21 +740,11 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         unitWeapons,
         optionalRules: [],
       });
+      const clearFrame = buildGameplayTacticalProjectionFrame(frameInputs());
       expect(clearFrame.lookup.get('2,0')?.combat?.toHitNumber).toBe(4);
 
       const envFrame = buildGameplayTacticalProjectionFrame({
-        sessionId: session.id,
-        mapRadius: session.config.mapRadius,
-        currentState: session.currentState,
-        selectedUnitId: 'a1',
-        activeTargetId: 't1',
-        playerSide: GameSide.Player,
-        tokens,
-        hexTerrain: hexTerrainFromGrid(grid),
-        movementRange: [],
-        grid,
-        unitWeapons,
-        optionalRules: [],
+        ...frameInputs(),
         environmentalConditions: MIXED_ENV,
       });
       const envFrameByWeapon = new Map(
@@ -1065,7 +1005,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       4,
     );
 
-    it('wires optionalRules and environmentalConditions in standalone HexMapDisplay and its hovered LineOfSightOverlay', () => {
+    const buildDuskSandSession = () => {
       const env = createEnvironmentalConditions({
         light: 'dusk',
         blowingSand: true,
@@ -1077,6 +1017,11 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         attackerPos: { q: 0, r: 0 },
         targetPos: { q: 4, r: 0 },
       });
+      return { env, twSession };
+    };
+
+    it('wires optionalRules and environmentalConditions in standalone HexMapDisplay and its hovered LineOfSightOverlay', () => {
+      const { env, twSession } = buildDuskSandSession();
       const tacOpsSession = buildWeaponAttackSession({
         mapRadius: 4,
         optionalRules: ['advanced_combat_tac_ops_los1'],
@@ -1176,31 +1121,17 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
     });
 
     it('wires session.config.optionalRules & environmentalConditions end-to-end through GameplayLayout', () => {
-      const env = createEnvironmentalConditions({
-        light: 'dusk',
-        blowingSand: true,
-      });
-      const twSession = buildWeaponAttackSession({
-        mapRadius: 4,
-        optionalRules: [],
-        environmentalConditions: env,
-        attackerPos: { q: 0, r: 0 },
-        targetPos: { q: 4, r: 0 },
-      });
+      const { twSession } = buildDuskSandSession();
       const committed = commitAttackDeclared({
         session: twSession,
         grid: losGrid,
         weapons: [MEDIUM_LASER],
       });
       const mlStatus = weaponToStatus(MEDIUM_LASER);
-      const interactiveSession = {
-        getGrid: () => losGrid,
-        getMovementCapability: () => ({ walkMP: 4, runMP: 6, jumpMP: 0 }),
-        declareWithdrawal: jest.fn(),
-        concede: jest.fn(),
-        isGameOver: () => false,
-        getSession: () => twSession,
-      } as unknown as InteractiveSession;
+      const interactiveSession = createInteractiveSessionStub(
+        twSession,
+        losGrid,
+      );
 
       render(
         <GameplayLayout

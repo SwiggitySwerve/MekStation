@@ -7,7 +7,7 @@
  * `*ForType` dispatchers (`OverviewTabForType`, `PreviewTabForType`). Nothing tied them
  * together, so a unit type could be wired in one ladder and missing/stale in
  * another — the exact bug class that crashed non-mech customizers with
- * `useUnitStore must be used within a UnitStoreProvider`.
+ * `useUnitStoreApi must be used within a UnitStoreProvider`.
  *
  * Now every unit type maps to one `CustomizerTypeDescriptor`. The router and the
  * dispatchers are thin lookups into this registry; adding a unit type is one
@@ -169,10 +169,9 @@ export interface CustomizerTypeDescriptor {
 // =============================================================================
 
 /**
- * Build the customizer shell shared by every non-mech unit type: hydrate the
- * per-type store, then mount it in its store context with the customizer. This
- * is the consolidation of the five byte-identical blocks that lived in
- * `UnitTypeRouter`.
+ * Build the customizer shell of the five editable non-mech families: reuse or
+ * hydrate the per-type store, then mount it in its store context with the
+ * customizer.
  */
 function createNonMechShell<S, T extends CustomizerRouteTabId>(config: {
   label: string;

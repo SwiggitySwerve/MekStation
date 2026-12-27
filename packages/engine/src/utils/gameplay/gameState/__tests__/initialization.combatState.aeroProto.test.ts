@@ -19,9 +19,6 @@ describe('createInitialUnitState aerospace seeding', () => {
   }
 
   it("seeds combatState with kind='aero' for aerospace unit types", () => {
-    const state = createInitialUnitState(buildAeroUnit(), POSITION);
-    expect(state.combatState?.kind).toBe('aero');
-
     for (const unitType of [
       UnitType.AEROSPACE,
       UnitType.CONVENTIONAL_FIGHTER,

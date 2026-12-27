@@ -1,20 +1,14 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
 
 import { UnitLoaderService } from '../unitLoader';
+import { mechJson } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -36,15 +30,7 @@ it.each([
   ['6-dark-age/standard/Templar III TLR2-OD', ['clan-lb-10-x-ac']],
   ['6-dark-age/experimental/Templar TLR1-OR', ['clan-lb-10-x-ac']],
 ])('%s mounts its Clan LB-X on its crit slots', (path, ids) => {
-  const state = new UnitLoaderService().mapToUnitState(
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/units/battlemechs', `${path}.json`),
-        'utf8',
-      ),
-    ),
-    true,
-  );
+  const state = new UnitLoaderService().mapToUnitState(mechJson(path), true);
   for (const id of ids) {
     const mounts = state.equipment.filter((item) => item.equipmentId === id);
     expect(mounts.length).toBeGreaterThan(0);

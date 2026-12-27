@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md */
 import type { IEquippedPart } from '@/components/gameplay/miniatureWorkshop/loadout/equippedModel';
 
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';

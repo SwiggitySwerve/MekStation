@@ -1,17 +1,12 @@
 /**
  * NonMechOverviewTabs — per-type Overview wrappers for non-mech customizers
  *
- * Each non-mech unit type gets a thin wrapper here: it reads the unit-identity
- * fields from that type's contextual store and renders the shared, store-free
- * `NonMechIdentityPanel`. This replaces `NonMechOverviewPlaceholder` ("Overview
- * editor not yet available") with a real, working Overview editor.
- *
  * The wrappers differ only in the store hook they read and the label; one
  * shared component does the rest. Vehicle / Aerospace / ProtoMech carry a
  * `tonnage`, BattleArmor / Infantry a `setTechBase` instead.
  *
- * Every wrapper keeps the store's `name` field in sync with `chassis` + `model`
- * so the persisted unit name tracks identity edits.
+ * The stores' `setChassis` and `setModel` keep `name` in sync with `chassis` +
+ * `model`, so the persisted unit name tracks identity edits.
  */
 
 import React from 'react';
@@ -30,7 +25,6 @@ import {
   offeredRulesLevels,
   shownRulesLevel,
 } from '@/utils/serialization/unofficialRulesLevel';
-import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import { NonMechIdentityPanel } from './NonMechIdentityPanel';
 
@@ -70,7 +64,6 @@ interface IdentityStore extends IRulesLevelSource {
   readonly setMulId: (mulId: string) => void;
   readonly setYear: (year: number) => void;
   readonly pickRulesLevel: (rulesLevel: SourceRulesLevel) => void;
-  readonly setName: (name: string) => void;
   readonly setTechBase?: (techBase: TechBase) => void;
 }
 
@@ -91,7 +84,6 @@ function IdentityOverview({
   const model = useStore((s) => s.model);
   const setChassis = useStore((s) => s.setChassis);
   const setModel = useStore((s) => s.setModel);
-  const setName = useStore((s) => s.setName);
 
   return (
     <NonMechIdentityPanel
@@ -104,14 +96,8 @@ function IdentityOverview({
       rulesLevels={useStore(offeredRulesLevels)}
       techBase={useStore((s) => s.techBase)}
       tonnage={useStore((s) => (hasTonnage ? s.tonnage : undefined))}
-      onChassisChange={(next) => {
-        setChassis(next);
-        setName(composeUnitName(next, model));
-      }}
-      onModelChange={(next) => {
-        setModel(next);
-        setName(composeUnitName(chassis, next));
-      }}
+      onChassisChange={setChassis}
+      onModelChange={setModel}
       onMulIdChange={useStore((s) => s.setMulId)}
       onYearChange={useStore((s) => s.setYear)}
       onRulesLevelChange={useStore((s) => s.pickRulesLevel)}

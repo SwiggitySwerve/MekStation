@@ -29,7 +29,6 @@ import type {
   IGameState,
   IGameUnit,
   IHexCoordinate,
-  IHexGrid,
   IMovementCapability,
   IMovementDeclaredPayload,
   IPSRResolvedPayload,
@@ -47,7 +46,6 @@ import {
   createMinimalGrid,
   createMinimalUnitState,
 } from '@/simulation/runner/SimulationRunnerSupport';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   Facing,
   GameEventType,
@@ -63,32 +61,34 @@ import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalMod
 import { equipmentSwitchedEvent } from '@/utils/gameplay/equipmentSwitch';
 import {
   createCriticalHitResolvedEvent,
-  createDamageAppliedEvent,
-  createFacingChangedEvent,
-  createRuntimeMovementStateChangedEvent,
-  createUnitFellEvent,
-  createUnitStoodEvent,
   createUnitStuckEvent,
 } from '@/utils/gameplay/gameEvents';
 import {
-  advancePhase,
   appendEvent,
   createGameSession,
-  declareMovement,
   lockMovement,
-  rollInitiative,
-  startGame,
 } from '@/utils/gameplay/gameSession';
 import { applyEvent, deriveFoldedState } from '@/utils/gameplay/gameState';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
+import { hexNeighbor } from '@/utils/gameplay/hexMath';
 
-import { runMovementPhase } from '../GameEngine.phases';
 import { InteractiveSession } from '../InteractiveSession';
 import {
   runInteractiveSessionAITurn,
   type IInteractiveSessionAIContext,
 } from '../InteractiveSession.ai';
+import {
+  advanceToNextMovementPhase,
+  applyPostureEvents,
+  declareHullDown,
+  makeConfig,
+  openFirstMovement,
+  openOnlyGrid,
+  opponentUnit,
+  runComplete,
+  vehiclePoints,
+  type RunRoute,
+} from './movementPosture.test-helpers';
 
 class ScriptedMoveBot extends BotPlayer {
   constructor(
@@ -158,30 +158,10 @@ function countingD6Roller(dieValue: number): {
   };
 }
 
-function makeConfig(): IGameConfig {
-  return {
-    mapRadius: 7,
-    turnLimit: 30,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-  };
-}
-
 function makeUnits(options: {
   readonly vehicle?: boolean;
 }): readonly IGameUnit[] {
-  const armor: Partial<Record<VehicleLocation, number>> = {
-    [VehicleLocation.FRONT]: 20,
-    [VehicleLocation.LEFT]: 15,
-    [VehicleLocation.RIGHT]: 15,
-    [VehicleLocation.REAR]: 15,
-  };
-  const structure: Partial<Record<VehicleLocation, number>> = {
-    [VehicleLocation.FRONT]: 10,
-    [VehicleLocation.LEFT]: 10,
-    [VehicleLocation.RIGHT]: 10,
-    [VehicleLocation.REAR]: 10,
-  };
+  const { armor, structure } = vehiclePoints();
   return [
     {
       id: 'unit-player',
@@ -204,30 +184,8 @@ function makeUnits(options: {
           }
         : {}),
     },
-    {
-      id: 'unit-opponent',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-opponent',
-      gunnery: 4,
-      piloting: 5,
-    },
+    opponentUnit(),
   ];
-}
-
-function advanceToNextMovementPhase(session: IGameSession): IGameSession {
-  let current = session;
-  for (let i = 0; i < 6; i++) {
-    if (current.currentState.phase === GamePhase.Initiative) {
-      current = rollInitiative(current, GameSide.Player, () => 6);
-    }
-    current = advancePhase(current);
-    if (current.currentState.phase === GamePhase.Movement) {
-      return current;
-    }
-  }
-  throw new Error('Failed to advance to next Movement phase');
 }
 
 function createMovementSession(
@@ -253,20 +211,7 @@ function createMovementSession(
     },
     makeUnits(options),
   );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session, GameSide.Player, () => 6);
-  session = advancePhase(session);
-  session = appendEvent(
-    session,
-    createFacingChangedEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      GamePhase.Movement,
-      'unit-player',
-      { facing: Facing.North, secondaryFacing: Facing.North },
-    ),
-  );
+  session = openFirstMovement(session);
 
   if (options.lightOff) {
     const off = equipmentSwitchedEvent(
@@ -281,86 +226,13 @@ function createMovementSession(
 
   if (options.hullDown) {
     const pos = session.currentState.units['unit-player'].position;
-    session = declareMovement(
-      session,
-      'unit-player',
-      pos,
-      pos,
-      Facing.North,
-      MovementType.Walk,
-      2,
-      0,
-      [pos],
-      { hullDownEntryAttempt: true },
-    );
+    session = declareHullDown(session, pos);
     session = lockMovement(session, 'unit-player');
     session = lockMovement(session, 'unit-opponent');
     session = advanceToNextMovementPhase(session);
   }
 
-  for (const location of options.destroyedLocations ?? []) {
-    session = appendEvent(
-      session,
-      createDamageAppliedEvent({
-        gameId: session.id,
-        sequence: session.events.length,
-        turn: session.currentState.turn,
-        unitId: 'unit-player',
-        location,
-        damage: 40,
-        armorRemaining: 0,
-        structureRemaining: 0,
-        locationDestroyed: true,
-      }),
-    );
-  }
-
-  if (options.conversionMode) {
-    session = appendEvent(
-      session,
-      createRuntimeMovementStateChangedEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        'unit-player',
-        {
-          source: 'conversion_action',
-          conversionMode: options.conversionMode,
-        },
-      ),
-    );
-  }
-
-  if (options.prone || options.stoodThisTurn) {
-    session = appendEvent(
-      session,
-      createUnitFellEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        GamePhase.Movement,
-        'unit-player',
-        0,
-        Facing.North,
-        0,
-      ),
-    );
-  }
-
-  if (options.stoodThisTurn) {
-    session = appendEvent(
-      session,
-      createUnitStoodEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        GamePhase.Movement,
-        'unit-player',
-        8,
-        5,
-      ),
-    );
-  }
+  session = applyPostureEvents(session, options);
 
   if (options.stuck) {
     session = appendEvent(
@@ -398,31 +270,6 @@ function createMovementSession(
   return session;
 }
 
-function openOnlyGrid(
-  session: IGameSession,
-  openHexes: readonly IHexCoordinate[],
-  radius = 7,
-): IHexGrid {
-  const base = createHexGrid({ radius });
-  const hexes = new Map(base.hexes);
-  for (const [key, hex] of hexes.entries()) {
-    hexes.set(key, { ...hex, terrain: '', elevation: 5 });
-  }
-  const open = (coord: IHexCoordinate): void => {
-    const key = coordToKey(coord);
-    const existing = hexes.get(key);
-    if (!existing) throw new Error(`Missing hex ${key}`);
-    hexes.set(key, { ...existing, terrain: '', elevation: 0 });
-  };
-  for (const unit of Object.values(session.currentState.units)) {
-    open(unit.position);
-  }
-  for (const coord of openHexes) {
-    open(coord);
-  }
-  return { ...base, hexes };
-}
-
 function turnEventsForUnit(
   session: IGameSession,
   turn: number,
@@ -444,31 +291,6 @@ function movementPayloadsForTurn(
     .filter((event) => event.type === GameEventType.MovementDeclared)
     .map((event) => event.payload as IMovementDeclaredPayload);
 }
-
-type RunRoute = (
-  session: IGameSession,
-  grid: IHexGrid,
-  capability: IMovementCapability,
-  bot: BotPlayer,
-  d6Roller?: D6Roller,
-) => IGameSession;
-
-const runComplete: RunRoute = (session, grid, capability, bot, d6Roller) =>
-  runMovementPhase(
-    session,
-    grid,
-    bot,
-    new Map(),
-    new Map([
-      ['unit-player', capability],
-      ['unit-opponent', capability],
-    ]),
-    new Map([
-      ['unit-player', 4],
-      ['unit-opponent', 4],
-    ]),
-    d6Roller,
-  );
 
 const runInteractive: RunRoute = (
   initialSession,
@@ -1124,25 +946,21 @@ describe('AI movement hull-down exit and prone stand-up', () => {
       const walk4: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
 
       const blockedCases: readonly {
-        readonly label: string;
         readonly session: IGameSession;
         readonly capability: IMovementCapability;
         readonly bot: BotPlayer;
       }[] = [
         {
-          label: 'stuck prone Mek',
           session: createMovementSession({ prone: true, stuck: true }),
           capability: { walkMP: 4, runMP: 6, jumpMP: 4 },
           bot: new RealMoveBot('unit-player', 13),
         },
         {
-          label: 'destroyed standard gyro',
           session: createMovementSession({ prone: true, gyroHits: 2 }),
           capability: walk4,
           bot: new RealMoveBot('unit-player', 13),
         },
         {
-          label: 'BipedMek destroyed leg + both arms',
           session: createMovementSession({
             prone: true,
             destroyedLocations: ['left_leg', 'left_arm', 'right_arm'],
@@ -1151,13 +969,11 @@ describe('AI movement hull-down exit and prone stand-up', () => {
           bot: new RealMoveBot('unit-player', 13),
         },
         {
-          label: '0 ground MP with jump jets',
           session: createMovementSession({ prone: true }),
           capability: { walkMP: 0, runMP: 0, jumpMP: 4 },
           bot: new RealMoveBot('unit-player', 13),
         },
         {
-          label: 'non-Mek vehicle',
           session: createMovementSession({ prone: true, vehicle: true }),
           capability: {
             walkMP: 4,

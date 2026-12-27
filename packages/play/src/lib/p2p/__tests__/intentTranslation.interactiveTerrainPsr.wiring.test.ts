@@ -7,7 +7,6 @@ import { describe, expect, it } from '@jest/globals';
 import {
   WATER_1,
   makeGrid,
-  makeUnit,
   psrTuples,
 } from '@/engine/__tests__/interactiveTerrainPsr.test-helpers';
 import {
@@ -17,46 +16,20 @@ import {
 import {
   GameEventType,
   GamePhase,
-  GameSide,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
 import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
+import { appendEvent, isOwnedGameSession } from '@/utils/gameplay/gameSession';
+
 import {
-  advancePhase,
-  appendEvent,
-  createGameSession,
-  isOwnedGameSession,
-  rollInitiative,
-  startGame,
-} from '@/utils/gameplay/gameSession';
+  GUEST,
+  openP2pMovement,
+} from './intentTranslation.psrWiring.test-helpers';
 
 describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
   it('T-I7 P2P host translation emits declare, PSR, lock with dense sequences, rolled once', () => {
-    const HOST = 'host-peer';
-    const GUEST = 'guest-peer';
-    let session = createGameSession(
-      {
-        mapRadius: 8,
-        turnLimit: 30,
-        victoryConditions: ['destroy_all'],
-        optionalRules: [],
-      },
-      [
-        makeUnit('host-0', GameSide.Player),
-        makeUnit('guest-0', GameSide.Opponent),
-      ],
-      {
-        id: 'match-1',
-        createdAt: '2026-04-30T00:00:00.000Z',
-        hostPeerId: HOST,
-        guestPeerId: GUEST,
-        sideOwners: { [GameSide.Player]: HOST, [GameSide.Opponent]: GUEST },
-      },
-    );
-    session = startGame(session, GameSide.Player);
-    session = rollInitiative(session, GameSide.Player, () => 6);
-    session = advancePhase(session);
+    const session = openP2pMovement();
     expect(isOwnedGameSession(session)).toBe(true);
     expect(session.currentState.phase).toBe(GamePhase.Movement);
     const guest = session.currentState.units['guest-0'];

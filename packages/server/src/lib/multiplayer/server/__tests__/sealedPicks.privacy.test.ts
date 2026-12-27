@@ -7,7 +7,7 @@
 import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
 
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inspect } from 'node:util';
@@ -70,7 +70,9 @@ import {
   bootstrapMultiplayerServer,
   getMatchHostRegistry,
 } from '../MatchHostRegistry';
+import { _dropMatchHostRegistrySlot } from '../matchHostRegistrySlot';
 import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
+import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
 import { headOf, type IViewerHead } from './viewerHead.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
@@ -137,16 +139,11 @@ const reopen = () =>
 
 /** The server stops and another one starts on the same database. */
 async function restart(): Promise<void> {
-  _resetMatchHostRegistryKeepingMatches();
+  // A stopped process closes no match, so the hosts are only forgotten.
+  _dropMatchHostRegistrySlot();
   _resetDefaultMatchStore();
   reopen();
   await bootstrapMultiplayerServer();
-}
-
-/** A stopped process closes no match, so the hosts are only forgotten. */
-function _resetMatchHostRegistryKeepingMatches(): void {
-  const slot = Symbol.for('mekstation.multiplayer.matchHostRegistry');
-  delete (globalThis as Record<symbol, unknown>)[slot];
 }
 
 beforeEach(() => {
@@ -156,18 +153,7 @@ beforeEach(() => {
   getSQLiteService({ path: path.join(directory, 'app.db') }).initialize();
   _resetRateLimitBucketsForTests();
   // The unit catalog is fetched; serve it from the repository.
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const { pathname } = new URL(String(input), 'http://localhost');
-    const text = readFileSync(
-      path.join(process.cwd(), 'public', decodeURIComponent(pathname)),
-      'utf8',
-    );
-    return {
-      ok: true,
-      status: 200,
-      json: async () => JSON.parse(text) as unknown,
-    } as Response;
-  });
+  jest.spyOn(globalThis, 'fetch').mockImplementation(publicCatalogFetch());
   reopen();
 });
 
@@ -326,6 +312,23 @@ const pick = (
 
 const ready = (device: Device, playerId: string, slotId: string) =>
   send(device, playerId, { kind: 'SetReady', slotId, ready: true });
+
+/** A new lobby with the host and the guest connected and seated. */
+async function openLobby(): Promise<{ host: Device; guest: Device }> {
+  await createLobby();
+  const host = await connect(HOST);
+  const guest = await connect(GUEST);
+  await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+  return { host, guest };
+}
+
+/** Both players choose their unit and say they are ready. */
+async function chooseAndReady(host: Device, guest: Device): Promise<void> {
+  await pick(host, HOST, 'alpha-1', WARHAMMER);
+  await pick(guest, GUEST, 'bravo-1', GRIFFIN);
+  await ready(host, HOST, 'alpha-1');
+  await ready(guest, GUEST, 'bravo-1');
+}
 
 const READ_ROUTES: Readonly<Record<string, NextApiHandler>> = {
   match: matchRoute,
@@ -509,14 +512,8 @@ describe('a slow connection at the launch', () => {
   }
 
   it('gives the guest the battle once there is room, and no choice of the host', async () => {
-    await createLobby();
-    const host = await connect(HOST);
-    const guest = await connect(GUEST);
-    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
-    await pick(host, HOST, 'alpha-1', WARHAMMER);
-    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
-    await ready(host, HOST, 'alpha-1');
-    await ready(guest, GUEST, 'bravo-1');
+    const { host, guest } = await openLobby();
+    await chooseAndReady(host, guest);
 
     guest.bufferedAmount = MAX_BUFFERED_BYTES + 1;
     expect(await send(host, HOST, { kind: 'LaunchMatch' })).toBeUndefined();
@@ -675,14 +672,8 @@ describe('a restarted server', () => {
   });
 
   it('opens a launched battle whose opening was never stored', async () => {
-    await createLobby();
-    const host = await connect(HOST);
-    const guest = await connect(GUEST);
-    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
-    await pick(host, HOST, 'alpha-1', WARHAMMER);
-    await pick(guest, GUEST, 'bravo-1', GRIFFIN);
-    await ready(host, HOST, 'alpha-1');
-    await ready(guest, GUEST, 'bravo-1');
+    const { host, guest } = await openLobby();
+    await chooseAndReady(host, guest);
     // The process stops between the launch and the first event.
     const store = getDefaultMatchStore();
     jest.spyOn(store, 'appendEvent').mockRejectedValue(new Error('stopped'));
@@ -1249,10 +1240,7 @@ describe('the log of the hosting computer', () => {
   const crosscut = 'crosscut-ed-x4-loggermech';
 
   it('keeps a successful guest pick silent through launch and recovery', async () => {
-    await createLobby();
-    const host = await connect(HOST);
-    const guest = await connect(GUEST);
-    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    const { host, guest } = await openLobby();
     await pick(host, HOST, 'alpha-1', WARHAMMER);
     const before = host.sent.length;
     const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
@@ -1310,10 +1298,7 @@ describe('the log of the hosting computer', () => {
       jest.spyOn(console, level).mockImplementation(note);
     }
     socketLog.log.mockClear();
-    await createLobby();
-    const host = await connect(HOST);
-    const guest = await connect(GUEST);
-    await send(guest, GUEST, { kind: 'OccupySeat', slotId: 'bravo-1' });
+    const { host, guest } = await openLobby();
     await pick(host, HOST, 'alpha-1', WARHAMMER);
     const before = host.sent.length;
     const logged = said.length;

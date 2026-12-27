@@ -128,13 +128,14 @@ it('does not place pod equipment into a preserved fixed mount during compaction'
   };
   store.setState({ equipment: [mounted, pod] });
   const before = store.getState();
-  const result = compactEquipmentSlots(
-    before.equipment,
-    before.engineType,
-    before.engineRating,
-    before.gyroType,
-    before.configuration,
-  );
+  const result = compactEquipmentSlots({
+    equipment: before.equipment,
+    engineType: before.engineType,
+    engineRating: before.engineRating,
+    gyroType: before.gyroType,
+    configuration: before.configuration,
+    isOmni: false,
+  });
   before.bulkUpdateEquipmentLocations(result.assignments);
   const [fixed, updatedPod] = store.getState().equipment;
   expect(fixed).toEqual(mounted);

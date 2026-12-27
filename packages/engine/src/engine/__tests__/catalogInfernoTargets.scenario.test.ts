@@ -28,8 +28,10 @@ import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEv
 import {
   catalogBattle,
   type CatalogUnitFile,
-  readCatalogUnit,
+  reloaded,
+  withInfernos,
 } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 const GUILLOTINE = 'battlemechs/1-age-of-war/advanced/Guillotine GLT-3N';
 const KOSHI = 'battlemechs/5-civil-war/standard/Koshi Z';
@@ -38,32 +40,7 @@ const FIGHTER = 'aerospace/Guardian Fighter B';
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const PLATOON = 'infantry/bandit-motorized-point-rifle';
 
-/** The unit with every bin matching `slotName` refilled. */
-function loaded(
-  file: string,
-  slotName: RegExp,
-  rounds: string,
-): CatalogUnitFile {
-  const unit = readCatalogUnit(file);
-  return {
-    ...unit,
-    criticalSlots: Object.fromEntries(
-      Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
-        location,
-        slots.map((slot) => (slotName.test(slot ?? '') ? rounds : slot)),
-      ]),
-    ),
-  };
-}
-
-const INFERNO_GUILLOTINE = loaded(
-  GUILLOTINE,
-  /^IS Ammo SRM-6$/,
-  'SRM Inferno Ammo',
-);
-
-const of = <T>(events: readonly IGameEvent[], type: GameEventType): T[] =>
-  events.filter((e) => e.type === type).map((e) => e.payload as T);
+const INFERNO_GUILLOTINE = withInfernos(GUILLOTINE);
 
 const damageDone = (events: readonly IGameEvent[]): number =>
   of<IDamageAppliedPayload>(events, GameEventType.DamageApplied).reduce(
@@ -109,7 +86,7 @@ it('rolls a location and a critical for each missile on a vehicle, without damag
 
 it('does the same on a vehicle for Improved Inferno iATM rounds', () => {
   const { events, shot } = fire(
-    loaded(KOSHI, /Ammo iATM/i, 'Improved Inferno iATM/3 Ammo'),
+    reloaded(KOSHI, /Ammo iATM/i, 'Improved Inferno iATM/3 Ammo'),
     /iatm/i,
     TANK,
     [6, 6, 6, 6],

@@ -1,19 +1,12 @@
 /**
- * `add-sp-combat-determinism` task 2.2 — persistence round-trip proof
- * for design D3 / risk R2.
- *
- * D3 persists the GameEngine's resolved seed onto `IGameConfig.seed` so
- * recovery (D4) can re-seed deterministically. That contract is only
- * honest if the seed actually survives the real persistence boundary —
- * `GameCreated` event -> `MatchLogStorage` (IndexedDB) -> event-log
- * read-back -> `hydrateGameSessionFromEvents`. R2 calls out the exact
- * failure this guards against. This suite uses MatchLogStorage backed
- * by fake-indexeddb, including earlier openings that lack a seed.
+ * The engine's seed on `IGameConfig.seed` must survive MatchLogStorage
+ * (IndexedDB, here fake-indexeddb), read-back and recovery, also for
+ * openings without one.
  */
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
-import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
+import 'fake-indexeddb/auto';
+import { makeWeapon } from '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 
 // Recovery's `fromSessionAsync` re-derives adapted units via
 // `adaptUnit` (`CompendiumAdapter`). Mocked so the test is deterministic
@@ -36,7 +29,6 @@ if (typeof globalThis.structuredClone === 'undefined') {
 }
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { IWeapon } from '@/simulation/ai/types';
 
 import { GameEngine } from '@/engine/GameEngine';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -69,21 +61,6 @@ function installFreshIndexedDB(): void {
     writable: true,
     configurable: true,
   });
-}
-
-function makeWeapon(id: string): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-  };
 }
 
 function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
@@ -175,7 +152,7 @@ function historicalSession(
   );
 }
 
-describe('InteractiveSession seed persistence round-trip (add-sp-combat-determinism R2)', () => {
+describe('InteractiveSession seed persistence round-trip', () => {
   let storage: MatchLogStorage;
 
   beforeEach(() => {

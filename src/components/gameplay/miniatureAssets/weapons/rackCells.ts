@@ -1,7 +1,5 @@
 /**
  * Round launcher cells: their proportions, outline and sculpting.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 
 import {

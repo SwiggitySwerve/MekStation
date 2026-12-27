@@ -2,7 +2,6 @@
  * Losses on released prints that the game cuts with planes without box walls.
  * Two things once left a hull open: a point whose last digits differ between
  * neighboring faces, and a small loop that touches the outline of the hull.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

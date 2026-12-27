@@ -41,7 +41,6 @@ export function fixtureRepo(
     '-c',
     'user.email=test@example.invalid',
   ];
-  /** Commits the index and returns the commit hash. */
   const commit = (): string => {
     git([...identity, 'commit', '-qm', 'fixture']);
     return git(['rev-parse', 'HEAD']);

@@ -8,8 +8,6 @@
  * re-derive the expectation.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import type { IGameEvent } from '@/types/gameplay';
 
@@ -21,6 +19,7 @@ import {
 } from '@/types/gameplay/ReplayFidelityVersion';
 
 import snapshot from './__fixtures__/v1ReplaySnapshot.f1941dee7.json';
+import { deepSwampLog } from './deepSwampLog.test-helpers';
 
 const sha256 = (value: unknown): string =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -44,19 +43,6 @@ function inSavedOrder(value: unknown, saved: unknown): unknown {
         inSavedOrder(field, (saved as Record<string, unknown>)?.[key]),
       ]),
   );
-}
-
-function deepSwampLog(): IGameEvent[] {
-  return readFileSync(
-    path.join(
-      process.cwd(),
-      'packages/engine/src/lib/events/replay/__fixtures__/legacy-psr-unfixed/deep-swamp-continuation.ndjson',
-    ),
-    'utf8',
-  )
-    .split('\n')
-    .filter((line) => line.trim().length > 0)
-    .map((line) => JSON.parse(line) as IGameEvent);
 }
 
 describe('v1 (unstamped) replay is unchanged by the reader gate (D-8)', () => {

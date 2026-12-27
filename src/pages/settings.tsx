@@ -1,8 +1,4 @@
 /**
- * Settings Page
- *
- * App configuration and preferences.
- *
  * Palette and accent changes save immediately. Other appearance settings
  * preview until saved; leaving the page discards those remaining drafts.
  */

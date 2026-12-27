@@ -244,7 +244,7 @@ describe('ending a co-op session', () => {
     render(<Page />);
 
     fireEvent.click(screen.getByRole('button', { name: 'End Session' }));
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(server.calls).toEqual([]);
 

@@ -8,21 +8,16 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { ITabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
-import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
+import type { IGameEvent, IHexCoordinate } from '@/types/gameplay';
 
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { TabletopProjectionContext } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  TokenUnitType,
-} from '@/types/gameplay';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 
 import { AttackEffectsLayer } from '../AttackEffectsLayer';
 import { PersistentEffectsLayer } from '../PersistentEffectsLayer';
+import { makeToken } from './effectsToken.test-helpers';
 
 const LIFT = { x: 5, y: -13 };
 
@@ -35,26 +30,6 @@ function liftedCenter(hex: IHexCoordinate): { x: number; y: number } {
 const projection = {
   center: liftedCenter,
 } as unknown as ITabletopProjection;
-
-function makeToken(
-  unitId: string,
-  position: IHexCoordinate,
-  overrides: Partial<IUnitToken> = {},
-): IUnitToken {
-  return {
-    unitId,
-    name: unitId,
-    side: GameSide.Player,
-    position,
-    facing: Facing.North,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: unitId.toUpperCase(),
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
 
 const attack: IGameEvent = {
   id: 'ppc',
@@ -77,7 +52,7 @@ const attack: IGameEvent = {
 
 const attackTokens = [
   makeToken('attacker', { q: 0, r: 0 }),
-  makeToken('target', { q: 1, r: 0 }, { side: GameSide.Opponent }),
+  makeToken('target', { q: 1, r: 0 }, GameSide.Opponent),
 ];
 
 function withProjection(

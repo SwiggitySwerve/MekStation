@@ -1,9 +1,4 @@
 /**
- * Rank Pay Functions - Campaign salary and officer share calculations
- *
- * Provides functions for calculating salary multipliers based on rank and
- * profit shares.
- *
  * @module campaign/ranks/rankPay
  */
 
@@ -18,20 +13,9 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 /**
- * Gets the pay multiplier for a roster entry based on their rank.
- *
- * Returns the payMultiplier from the rank at entry.rankIndex.
  * If the rank is undefined or has a payMultiplier <= 0, returns 1.0.
  *
  * The rank is on the roster entry, so support staff are paid by it too.
- *
- * @param entry - The roster entry whose pay multiplier to calculate
- * @param rankSystem - The rank system containing rank definitions
- * @returns The pay multiplier (default 1.0)
- *
- * @example
- * getRankPayMultiplier(entry, rankSystem) // 1.1 for Sergeant
- * getRankPayMultiplier(entry, rankSystem) // 2.0 for Colonel
  */
 export function getRankPayMultiplier(
   entry: ICampaignRosterEntry,

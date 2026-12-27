@@ -27,19 +27,13 @@ import {
   type IPlayerTokenScope,
 } from '@/types/multiplayer/Player';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /**
  * Maximum future-clock drift the server tolerates on `issuedAt`. Spec:
  * 10 seconds. Anything beyond this is treated as a malformed token.
  */
 const CLOCK_DRIFT_MS = 10_000;
 
-// =============================================================================
-// Crypto helpers (mirror IdentityService — keep compatible)
-// =============================================================================
+// Crypto helpers mirror IdentityService; keep them compatible.
 
 /**
  * Resolve the right Web Crypto implementation for the runtime. Browser
@@ -61,16 +55,7 @@ function fromBase64(value: string): Uint8Array<ArrayBuffer> {
   return new Uint8Array(Buffer.from(value, 'base64'));
 }
 
-// =============================================================================
-// Canonical payload — must be byte-identical between signer and verifier
-// =============================================================================
-
-/**
- * Build the canonical signing payload. Object key order is locked
- * lexicographically so JSON.stringify is deterministic across runtimes
- * (V8 preserves insertion order for non-integer keys, but we don't want
- * to lean on that — explicit ordering is the safer contract).
- */
+/** Signer and verifier must build the same bytes: `socketCredential.js`. */
 export function canonicalTokenPayload(args: {
   playerId: string;
   issuedAt: string;
@@ -86,10 +71,6 @@ export function canonicalTokenPayload(args: {
     args.homeSession,
   );
 }
-
-// =============================================================================
-// Verification
-// =============================================================================
 
 /** Reasons verification can fail. Useful for logs + 401 responses. */
 export type IVerifyFailureReason =
@@ -237,10 +218,6 @@ export async function verifyPlayerToken(
     token,
   };
 }
-
-// =============================================================================
-// Request extraction helpers
-// =============================================================================
 
 /**
  * Pull the wire-format token off an incoming Next.js API request. Looks

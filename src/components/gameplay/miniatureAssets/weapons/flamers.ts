@@ -4,7 +4,6 @@ import type { V3 } from '@/components/gameplay/tabletop/mechMeshGround';
  * Flamer variants drawn by their own generator: the heavy flamer (the
  * flamer scaled up, with twin fuel tanks) and the fluid gun (a slim spray
  * duct under a domed pressure tank, with a flat fan nozzle).
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   M,

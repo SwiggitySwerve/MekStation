@@ -3,7 +3,6 @@
  * cannon (magnetic bottle chamber, short vented barrel) and the TSEMP
  * cannon (capacitor cells and a flared emitter horn). Built on the PPC's
  * breech and muzzle.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   M,

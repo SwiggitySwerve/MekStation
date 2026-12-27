@@ -7,7 +7,7 @@
  * Lives under src/__tests__/pages so Next's route validator ignores it.
  */
 import '@testing-library/jest-dom';
-import { act, render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import React from 'react';
 
 import {
@@ -40,11 +40,9 @@ jest.mock(
   }),
 );
 
-import { ToastProvider } from '@/components/shared/Toast';
-import EncounterDetailPage from '@/pages/gameplay/encounters/[id]';
 import { useEncounterStore } from '@/stores/useEncounterStore';
-import { useForceStore } from '@/stores/useForceStore';
-import { usePilotStore } from '@/stores/usePilotStore';
+
+import { mountEncounterPage } from './encounterPage.test-helpers';
 
 const COOP_MATCH_ID = `coop-${'ab'.repeat(32)}`;
 
@@ -88,21 +86,7 @@ async function renderWith(encounter: IEncounter): Promise<void> {
     loadEncounters: jest.fn(async () => undefined) as never,
     validateEncounter: jest.fn(async () => undefined) as never,
   });
-  useForceStore.setState({
-    forces: [],
-    loadForces: jest.fn(async () => undefined) as never,
-  });
-  usePilotStore.setState({
-    pilots: [],
-    loadPilots: jest.fn(async () => undefined) as never,
-  });
-  await act(async () => {
-    render(
-      <ToastProvider>
-        <EncounterDetailPage />
-      </ToastProvider>,
-    );
-  });
+  await mountEncounterPage();
 }
 
 beforeEach(() => {

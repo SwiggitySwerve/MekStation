@@ -16,7 +16,7 @@ import {
 } from '@/types/campaign/options/priceGroups';
 import { itemAt } from '@/utils/indexed';
 
-import { removeExpiredOffers } from './personnelMarket';
+import { isOfferOpen, removeExpiredOffers } from './personnelMarket';
 import { UNIT_MARKET_DESIGNS } from './unitMarketDesigns';
 
 const COOP_MARKET_REFUSAL =
@@ -192,13 +192,8 @@ export function personnelOfferRefusal(
   if (!offer) return 'Offer not found';
   if (isPersonnelOfferConsumed(campaign, offer.id, roster))
     return 'Offer already consumed';
-  if (
-    !removeExpiredOffers(
-      [offer],
-      itemAt(campaign.currentDate.toISOString().split('T'), 0),
-    ).length
-  )
-    return 'Offer expired';
+  const today = itemAt(campaign.currentDate.toISOString().split('T'), 0);
+  if (!isOfferOpen(offer, today)) return 'Offer expired';
   return undefined;
 }
 

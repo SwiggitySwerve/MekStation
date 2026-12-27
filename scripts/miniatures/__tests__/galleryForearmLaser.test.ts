@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { Vector3 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -12,18 +11,16 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { barrelFaces, type Face } from '../gallery/barrelAxis';
 import { pairedForearmLaser } from '../gallery/forearmLaser';
 import { forearmLaserProfile } from '../gallery/forearmLaserProfile';
 import { readGalleryJobs, readGalleryLevel } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { galleryBounds, stripMesh } from '../gallery/stripMesh';
+import { readStockPrint } from './galleryPrint.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -108,15 +105,7 @@ for (const sample of cases) {
     sample.print +
       ' keeps the carrier and rejects competing, shielded or shifted evidence',
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs([sample.ref]);
-      const rows = new Map<string, IGalleryRoster>();
-      for (const id of job.body.variantIds)
-        rows.set(id, await readGalleryRoster(id, C.BIPED));
-      const choice = selectGalleryPrint(job, recipes, rows, directory);
+      const { print: choice } = await readStockPrint(sample.ref);
       const { roster, status } = choice.stock.find(
         (s) => s.id === choice.stockId,
       )!;
@@ -202,7 +191,6 @@ for (const sample of cases) {
         expect(
           result.removals.filter((r) => r.openings === sample.rack),
         ).toHaveLength(1);
-        expect(result.sectionIssues).toEqual([]);
         expect(result.registrationIssues).toEqual([]);
         // The racks a raised arm covers on the Cossack's shoulder are named
         // one by one in galleryRaisedArmClearance.test.ts.

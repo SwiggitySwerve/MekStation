@@ -99,12 +99,10 @@
  *   writing a new outbox or domain-event row. Unauthorized GM commands
  *   and WS-unauthorized are not this row.
  *
- * ROLE HONESTY (bounds every letter above): the tactical channel mints
- * NO `role: 'gm'` viewer. `MatchSeatMembershipSource.lookupMembership`
- * returns `role: 'player'` for every seat it can produce, spectator
- * seats included, so "the GM MAY see it" in E2E-20/21 has no tactical
- * counterpart to assert. The host is separately authorized as GM on
- * the rewind and private-preview HTTP routes used by E2E-19/25.
+ * ROLE HONESTY (bounds every letter above): this non-campaign 1v1 has two
+ * player projections and no GM viewer; the host is separately authorized as
+ * GM on the rewind and private-preview HTTP routes (E2E-19/25). A co-op
+ * mission's GM viewer is covered in `coopMissionGmViewer.test.ts`.
  * The live-wire assertions cover the half this channel owns: the
  * authority `sequence`, `visibility` and `privateRecordRef` fields that
  * `ViewerFrameProjector` strips before serialization, and the
@@ -131,10 +129,8 @@
  * stable per-hex click locator, so the E2E-20 move is a real `Intent`
  * envelope through the mover's own socket - the server path under test
  * (ownership, engine dispatch, audience catalog, delivery numbering) is
- * identical. The attack needs no such route: the shooter's Target
- * select and `declare-attack-button` are what a player uses, and the
- * server expands "all available shots" into concrete weapon ids that
- * the shooter's own declaration names.
+ * identical. The attack needs no such route: `declareShot` below aims one
+ * mount from the weapon wheel and fires it, as a player does.
  *
  * WHY E2E-20 OPENS A RADIUS-6 MAP: on radius 4 the deploy rows sit off
  * the grid and the engine prices every step off them as blocked
@@ -175,6 +171,7 @@ import {
   passActivations,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { unitIdOnSide } from './helpers/gmTwoPlayerRewind';
 import { viewerHeadFromFrames } from './helpers/gmTwoPlayerViewerHead';
 import {
   aimWheelAtFirstTarget,
@@ -218,7 +215,6 @@ const DEFAULT_MAP_RADIUS = 4;
 const MOVE_MAP_RADIUS = 6;
 
 type WireFrame = Record<string, unknown>;
-type Side = 'player' | 'opponent';
 /** Which seat the initiative winner puts first. */
 type Seat = 'host' | 'guest';
 type Hex = { readonly q: number; readonly r: number };
@@ -334,7 +330,6 @@ test.describe('tactical pre-serialization privacy', () => {
     );
     try {
       const reason = `Private correction ${crypto.randomUUID()}`;
-      await openBattleDetails(fixture.hostPage, 'Match Details');
       const preview = await previewCorrection(fixture);
       // Hard: the lobby now names the journal head this preview needs, so a
       // refused preview is a product blocker and there is nothing further
@@ -1523,24 +1518,6 @@ async function searchHistory(
   if (await battlePanel(page).isVisible()) await closeBattlePanel(page);
 }
 
-/** Reads the id of one rendered token on `side` from this page's board. */
-async function unitIdOnSide(page: Page, side: Side): Promise<string> {
-  const tokens = page.locator('[data-testid^="unit-token-"]');
-  await expect
-    .poll(() => tokens.count(), { timeout: 30_000 })
-    .toBeGreaterThan(0);
-  const total = await tokens.count();
-  for (let index = 0; index < total; index += 1) {
-    const token = tokens.nth(index);
-    const label = (await token.getAttribute('aria-label')) ?? '';
-    if (!label.includes(`side ${side}`)) continue;
-    const testId = (await token.getAttribute('data-testid')) ?? '';
-    if (!testId.startsWith('unit-token-')) continue;
-    return testId.slice('unit-token-'.length);
-  }
-  throw new Error(`No rendered token on side ${side}`);
-}
-
 // ---------------------------------------------------------------------------
 // Fixture (lobby and turn driving from ./helpers/gmTwoPlayerMatchFlow)
 // ---------------------------------------------------------------------------
@@ -1559,7 +1536,6 @@ async function openPrivacyFixture(
   try {
     const { match, hostToken, guestToken, identityIds } =
       await launchOneVersusOne({
-        browser,
         request,
         hostPage,
         guestPage,
@@ -1605,9 +1581,8 @@ async function openPrivacyFixture(
 }
 
 /**
- * Observer-and-injector tap: every frame in both directions is passed
- * through untouched and recorded. `send` reuses the live server-side
- * route so an injected envelope travels the page's own socket.
+ * Observer-and-injector tap: forwards both ways, storing server frames and the
+ * first outbound identity. `send` injects on the page's own socket.
  */
 async function tapWire(page: Page): Promise<IWireTap> {
   const frames: WireFrame[] = [];

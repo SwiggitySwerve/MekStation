@@ -1,9 +1,3 @@
-/**
- * MTF Export Service Tests
- *
- * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- */
-
 import {
   type MTFExportService,
   getMTFExportService,
@@ -18,8 +12,6 @@ describe('MTFExportService', () => {
   beforeEach(() => {
     service = getMTFExportService();
   });
-
-  // ============================================================================
 
   describe('Round-Trip Export', () => {
     it('should export a complete unit with all features', () => {
@@ -143,10 +135,8 @@ describe('MTFExportService', () => {
       const result = service.export(completeUnit);
 
       expect(result.success).toBe(true);
-      expect(result.content).toBeDefined();
       expect(result.errors).toHaveLength(0);
 
-      // Verify key sections exist
       expect(result.content).toContain('chassis:Atlas');
       expect(result.content).toContain('model:AS7-D');
       expect(result.content).toContain('Config:Biped');

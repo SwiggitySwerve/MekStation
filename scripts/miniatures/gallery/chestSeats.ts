@@ -1,6 +1,5 @@
 /**
  * Prefer real chest plates over a shoulder that projects inside the arm cut.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';

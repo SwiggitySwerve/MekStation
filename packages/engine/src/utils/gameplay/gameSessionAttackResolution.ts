@@ -37,7 +37,6 @@ import { loseChargedPpcOnTwo } from './equipmentSwitch';
 import { firingArcToString } from './firingArc';
 import {
   createAmmoConsumedEvent,
-  createAttackInvalidEvent,
   createAttackResolvedEvent,
   createIndirectFireSpotterLostEvent,
 } from './gameEvents';
@@ -56,6 +55,7 @@ import {
 import { buildWeaponAttackDataMap } from './gameSessionAttackResolutionHelpers';
 import {
   appendAttackInvalid,
+  appendInvalidForEach,
   invalidateSameHexAttack,
 } from './gameSessionAttackResolutionValidation';
 import { appendEvent, canAdvancePhase } from './gameSessionCore';
@@ -178,17 +178,13 @@ function resolveDeclaration(
     sessionCombatState(currentSession).units[targetId],
   );
   if (missingDamageInput) {
-    return pendingSlots.reduce(
-      (next, { weaponId }) =>
-        appendAttackInvalid(
-          next,
-          attackerId,
-          targetId,
-          'InvalidTarget',
-          missingDamageInput,
-          weaponId,
-        ),
+    return appendInvalidForEach(
       currentSession,
+      attackerId,
+      targetId,
+      pendingSlots.map(({ weaponId }) => weaponId),
+      'InvalidTarget',
+      missingDamageInput,
     );
   }
   const invalidSameHexSession = invalidateSameHexAttack(
@@ -261,20 +257,13 @@ function resolveDeclaration(
       );
       const [firstDrawn] = drawn;
       if (!firstDrawn) {
-        const invalidSequence = currentSession.events.length;
-        const { turn: invalidTurn } = currentSession.currentState;
-        currentSession = appendEvent(
+        currentSession = appendAttackInvalid(
           currentSession,
-          createAttackInvalidEvent(
-            currentSession.id,
-            invalidSequence,
-            invalidTurn,
-            attackerId,
-            targetId,
-            'OutOfAmmo',
-            weaponId,
-            `No matching non-empty ammo bin for "${weaponName}"`,
-          ),
+          attackerId,
+          targetId,
+          'OutOfAmmo',
+          `No matching non-empty ammo bin for "${weaponName}"`,
+          weaponId,
         );
         continue;
       }

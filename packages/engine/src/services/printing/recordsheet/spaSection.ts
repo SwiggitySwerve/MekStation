@@ -11,37 +11,23 @@
  */
 
 import type { IPilotAbilityRef } from '@/types/pilot';
+import type { IRecordSheetSPAEntry } from '@/types/printing';
 
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import { formatSPALine } from '@/lib/spa/formatDesignation';
 
-/**
- * One printable line for the Special Abilities block. `truncatedDescription` is
- * sized to fit a single SVG row at the section's font scale — about 60 chars
- * before ellipsis, which keeps the line under the pilot panel width on
- * Letter/A4.
- */
-export interface ISPASectionEntry {
-  readonly abilityId: string;
-  readonly displayName: string;
-  /** Catalog category — used by the renderer to pick an accent. */
-  readonly category: string;
-  /** Pre-formatted "displayName (designation)" line. */
-  readonly headline: string;
-  /** Trimmed description, max ~60 chars + ellipsis. */
-  readonly truncatedDescription: string;
-  /** XP cost / refund — present for purchasable SPAs. */
-  readonly xpSpent?: number;
-}
-
 export interface ISPASectionData {
   /** Lines to print. Empty → renderer skips the block. */
-  readonly entries: readonly ISPASectionEntry[];
+  readonly entries: readonly IRecordSheetSPAEntry[];
   /** Convenience flag mirroring `entries.length > 0`. */
   readonly hasContent: boolean;
 }
 
-/** Max printable description chars per line (single-line truncation). */
+/**
+ * Max printable description chars per line (single-line truncation). About 60
+ * fits one SVG row at the section's font scale, which keeps the line under the
+ * pilot panel width on Letter/A4.
+ */
 const MAX_DESCRIPTION_CHARS = 60;
 
 /**
@@ -74,7 +60,7 @@ export function buildSPASection(
   abilities: readonly IPilotAbilityRef[] | null | undefined,
 ): ISPASectionData {
   const refs = abilities ?? [];
-  const resolved: ISPASectionEntry[] = [];
+  const resolved: IRecordSheetSPAEntry[] = [];
 
   for (const ref of refs) {
     const spa = getOwnedSPADefinition(ref.abilityId);

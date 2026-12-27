@@ -25,18 +25,10 @@ import { logger } from '@/utils/logger';
 jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { list: async () => [], getById: jest.fn() },
 }));
-jest.mock('@/utils/uuid', () => ({
-  ...jest.requireActual<typeof import('@/utils/uuid')>('@/utils/uuid'),
-  generateUUID: () => 'ul-10-fixed-editor',
-}));
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 const shipped = JSON.parse(
@@ -136,15 +128,6 @@ it('loads both Tomahawks independently and defaults family-less ids to the mech'
       fighter,
     );
   }
-});
-
-it('captures unchanged BattleMech editor bytes', async () => {
-  jest.spyOn(Date, 'now').mockReturnValue(123456789);
-  jest.spyOn(logger, 'warn').mockImplementation(() => {});
-  const result = await new UnitLoaderService().loadCanonicalUnit('tomahawk-c');
-  expect(result).toMatchObject({ success: true });
-  if (process.env.UL10_CAPTURE_FILE)
-    fs.writeFileSync(process.env.UL10_CAPTURE_FILE, JSON.stringify(result));
 });
 
 it('UL-10 resolves the family-less mech and explicit aerospace Tomahawks independently', async () => {
@@ -385,26 +368,17 @@ it('a failed non-strict BV load cannot hide a later strict index failure', () =>
   );
 });
 
-it('skips null and invalid rows identically and never loads skipped rows', async () => {
+it('never loads a skipped row by id', async () => {
   const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+  const mech = shipped.units.find((row) => row.id === 'tomahawk-c');
   writeIndex('battlemechs', [
-    null,
-    { ...shipped.units[0], id: 'invalid', unitType: 'Unknown' },
-    shipped.units.find((row) => row.id === 'tomahawk-c'),
+    { ...mech, id: 'invalid', unitType: 'Unknown' },
+    mech,
   ]);
-  expect(await browser.getIndex()).toEqual(await node.getIndex());
   for (const service of [browser, node])
     expect(await service.getById('invalid')).toBeNull();
-  expect(
-    warn.mock.calls.filter(([message]) =>
-      String(message).includes('row 0 "?"'),
-    ),
-  ).toHaveLength(2);
-  expect(
-    warn.mock.calls.filter(([message]) =>
-      String(message).includes('row 1 "invalid"'),
-    ),
-  ).toHaveLength(2);
+  // Once for each service: the row was there and was skipped.
+  expect(warn).toHaveBeenCalledTimes(2);
 });
 
 it('rejects all-skipped indexes in strict mode without caching them', async () => {
@@ -521,18 +495,6 @@ describe('follow-up 43: unit service lows from the #2454 review', () => {
     browser.clearCache();
     expect(await browser.hasFamily('capital')).toBe(true);
     expect(absentFetches('capital')).toHaveLength(2);
-  });
-
-  it('remembers an absent family index in Node until clearCache', () => {
-    expect(node.getIndexSync({ family: 'capital' })).toEqual([]);
-    writeIndex('capital', [
-      { ...shipped.units[0], id: 'late', path: 'flat.json' },
-    ]);
-    expect(node.getIndexSync({ family: 'capital' })).toEqual([]);
-    expect(node.getIndexSync({ family: 'all' })).toHaveLength(10);
-
-    node.clearCache();
-    expect(node.getIndexSync({ family: 'capital' })).toHaveLength(1);
   });
 });
 

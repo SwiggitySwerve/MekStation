@@ -2,7 +2,6 @@
  * Measure the two differently sized launcher boxes on either side of
  * an identified torso. Their deep inserts can touch a carrier vertex,
  * so the ordinary whole-shell scan sees a single painted upper body.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   isLauncherStyle,

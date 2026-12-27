@@ -1,5 +1,4 @@
 /** Shared shape of a detail request: a host face and ranked placements.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type {
   IMechPart,
@@ -45,7 +44,6 @@ export function request(
     name,
     ...extra,
     plates: tries.map(([at, span]) => ({
-      name,
       face,
       at,
       span,

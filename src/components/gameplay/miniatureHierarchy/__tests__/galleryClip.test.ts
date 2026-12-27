@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import {
@@ -566,7 +563,6 @@ it('faces the cap of a repaired plain cut outward and keeps it closed when cut a
 
 function capArea(mesh: readonly IMiniatureSurface[]) {
   const cap = mesh.find((s) => s.material === M.Frame);
-  expect(cap).toBeDefined();
   if (!cap) throw new Error('Missing cap');
   const { positions: p, indices: idx } = cap;
   let area = 0;

@@ -61,6 +61,5 @@ export const WIZARD_REPRESENTATIVE_UNITS: readonly IWizardRepresentativeUnit[] =
 export function representativeUnitByRef(
   unitRef: string | undefined,
 ): IWizardRepresentativeUnit | undefined {
-  if (unitRef === undefined) return undefined;
   return WIZARD_REPRESENTATIVE_UNITS.find((unit) => unit.unitRef === unitRef);
 }

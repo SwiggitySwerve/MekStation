@@ -1,5 +1,3 @@
-import type { AttackEffectPayloadHints } from './weaponEffectDescriptors';
-
 export function physicalMetadata(key: string): {
   readonly ringStrokeWidth: number;
   readonly showArc: boolean;
@@ -40,14 +38,6 @@ export function firstPositiveInteger(
     if (Number.isFinite(rounded) && rounded > 0) return rounded;
   }
   return null;
-}
-
-export function payloadHasVisualSubtype(
-  payload: AttackEffectPayloadHints,
-): boolean {
-  return (
-    'visualSubtype' in payload && typeof payload.visualSubtype === 'string'
-  );
 }
 
 export function isLaserKey(key: string): boolean {

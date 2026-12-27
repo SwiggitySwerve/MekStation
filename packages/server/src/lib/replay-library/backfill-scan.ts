@@ -1,5 +1,4 @@
-import { createReadStream } from 'node:fs';
-import { promises as fs } from 'node:fs';
+import { createReadStream, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 
@@ -184,15 +183,7 @@ async function buildLegacyEntry(
     .join('/');
   const baseFields = await deriveBaseFields(filePath, summary, relativePath);
   return {
-    id: gameId,
-    replaySource: ReplaySource.Swarm,
-    path: relativePath,
-    createdAt: baseFields.createdAt,
-    turns: baseFields.turns,
-    winner: baseFields.winner,
-    bvTotal: baseFields.bvTotal,
-    configName: '',
-    seed: 0,
+    ...buildSwarmEntry(gameId, baseFields),
     batchTimestamp: parentTimestamp,
   };
 }

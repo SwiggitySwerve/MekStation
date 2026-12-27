@@ -1,6 +1,5 @@
 /**
  * Choose whole-limb removal only where the artist supplied a separate piece.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

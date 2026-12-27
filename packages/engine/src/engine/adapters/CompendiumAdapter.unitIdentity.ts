@@ -15,13 +15,17 @@ import {
   stringField,
 } from './CompendiumAdapter.fields';
 
-const UNIT_TYPE_IDENTITY_FIELDS = [
+const PRIMARY_UNIT_TYPE_FIELDS = [
   'unitType',
   'blkUnitType',
   'rawUnitType',
   'sourceUnitType',
   'megamekUnitType',
   'entityType',
+] as const;
+
+const UNIT_TYPE_IDENTITY_FIELDS = [
+  ...PRIMARY_UNIT_TYPE_FIELDS,
   'configuration',
   'mechConfiguration',
   'mekConfiguration',
@@ -61,17 +65,7 @@ export function isLargeTankUnitType(key: string): boolean {
 type MekChassisIdentity = 'biped' | 'quad' | 'quadvee' | 'tripod' | 'lam';
 
 function primaryUnitTypeKey(unitData: Record<string, unknown>): string {
-  return normalizedKey(
-    stringField(
-      unitData,
-      'unitType',
-      'blkUnitType',
-      'rawUnitType',
-      'sourceUnitType',
-      'megamekUnitType',
-      'entityType',
-    ),
-  );
+  return normalizedKey(stringField(unitData, ...PRIMARY_UNIT_TYPE_FIELDS));
 }
 
 /**
@@ -191,27 +185,21 @@ export function isAirborneRepresentedUnit(
   );
 }
 
+const AEROSPACE_SHAPE_FIELDS = [
+  'motionType',
+  'configuration',
+  'aerospaceMotionType',
+  'shape',
+  'aeroShape',
+] as const;
+
 export function aerospaceShapeFromUnitData(
   unitData: Record<string, unknown>,
 ): 'aerodyne' | 'spheroid' | undefined {
   const movement = recordField(unitData.movement);
   const shapeKeys = [
-    ...normalizedStringFields(
-      unitData,
-      'motionType',
-      'configuration',
-      'aerospaceMotionType',
-      'shape',
-      'aeroShape',
-    ),
-    ...normalizedStringFields(
-      movement,
-      'motionType',
-      'configuration',
-      'aerospaceMotionType',
-      'shape',
-      'aeroShape',
-    ),
+    ...normalizedStringFields(unitData, ...AEROSPACE_SHAPE_FIELDS),
+    ...normalizedStringFields(movement, ...AEROSPACE_SHAPE_FIELDS),
   ];
   if (shapeKeys.some((key) => key.includes('spheroid'))) {
     return 'spheroid';

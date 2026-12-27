@@ -1,10 +1,3 @@
-/**
- * Pilot Repository
- *
- * Data access layer for pilots stored in SQLite.
- * Handles CRUD operations for persistent pilots.
- */
-
 import {
   createSingleton,
   type SingletonFactory,
@@ -72,39 +65,7 @@ function databaseFailure(
 export { PilotErrorCode };
 export type { IPilotOperationResult };
 
-export interface IPilotRepository {
-  create(options: ICreatePilotOptions, id?: string): IPilotOperationResult;
-  update(id: string, updates: Partial<IPilot>): IPilotOperationResult;
-  delete(id: string): IPilotOperationResult;
-  getById(id: string): IPilotWithHistory | null;
-  /** Pilots without their kill and mission records. */
-  list(): readonly IPilot[];
-  listByStatus(status: PilotStatus): readonly IPilot[];
-  exists(id: string): boolean;
-  /** Whether the stored records still show a pilot being created. */
-  isInCreation(id: string): boolean;
-  addAbility(
-    pilotId: string,
-    abilityId: string,
-    gameId?: string,
-    designation?: IPilotAbilityDesignation,
-    xpSpent?: number,
-  ): IPilotOperationResult;
-  removeAbility(pilotId: string, abilityId: string): IPilotOperationResult;
-  /**
-   * Refund XP without inflating totalXpEarned. Used by the SPA editor
-   * removal flow during pilot creation — the pilot earned the XP once,
-   * and an undone purchase should not inflate the lifetime counter.
-   */
-  refundXp(pilotId: string, amount: number): IPilotOperationResult;
-  addXp(pilotId: string, amount: number): IPilotOperationResult;
-  spendXp(pilotId: string, amount: number): IPilotOperationResult;
-}
-
-export class PilotRepository implements IPilotRepository {
-  /**
-   * Create a new pilot, under a random id unless the caller already has one
-   */
+export class PilotRepository {
   create = (
     options: ICreatePilotOptions,
     id = newRecordId('pilot'),
@@ -166,9 +127,6 @@ export class PilotRepository implements IPilotRepository {
     }
   };
 
-  /**
-   * Update an existing pilot
-   */
   update = (id: string, updates: Partial<IPilot>): IPilotOperationResult => {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
@@ -211,9 +169,6 @@ export class PilotRepository implements IPilotRepository {
     }
   };
 
-  /**
-   * Delete a pilot
-   */
   delete = (id: string): IPilotOperationResult => {
     const db = getSQLiteService().getDatabase();
 
@@ -230,9 +185,7 @@ export class PilotRepository implements IPilotRepository {
   getById = (id: string): IPilotWithHistory | null =>
     readPilot(getSQLiteService().getDatabase(), id);
 
-  /**
-   * List all pilots
-   */
+  /** Pilots without their kill and mission records. */
   list = (): readonly IPilot[] => {
     const db = getSQLiteService().getDatabase();
 
@@ -251,9 +204,6 @@ export class PilotRepository implements IPilotRepository {
     return rowsToPilots(rows, db);
   };
 
-  /**
-   * Check if a pilot exists
-   */
   exists = (id: string): boolean => {
     const db = getSQLiteService().getDatabase();
     const result = db.prepare('SELECT 1 FROM pilots WHERE id = ?').get(id);
@@ -365,20 +315,13 @@ export class PilotRepository implements IPilotRepository {
   };
 }
 
-// Singleton instance
 const pilotRepositoryFactory: SingletonFactory<PilotRepository> =
   createSingleton((): PilotRepository => new PilotRepository());
 
-/**
- * Get or create the PilotRepository singleton
- */
 export function getPilotRepository(): PilotRepository {
   return pilotRepositoryFactory.get();
 }
 
-/**
- * Reset the singleton (for testing)
- */
 export function resetPilotRepository(): void {
   pilotRepositoryFactory.reset();
 }

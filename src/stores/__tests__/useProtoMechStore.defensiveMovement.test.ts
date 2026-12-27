@@ -38,7 +38,7 @@ it('refreshes the real store through chassis, movement, jump and booster actions
   );
 });
 
-it('preserves saved movement and cached BV until recomputation, then persists the corrected factor', () => {
+it('preserves saved movement and cached BV until recomputation, then persists the corrected factors', () => {
   const id = '11111111-2222-4333-8444-666666666666';
   const initial = {
     ...createDefaultProtoMechState({
@@ -54,6 +54,7 @@ it('preserves saved movement and cached BV until recomputation, then persists th
   const cached = {
     ...computeProtoMechBVFromState(initial),
     defensiveFactor: 1.2,
+    speedFactor: 1,
     final: 123,
   };
   const key = `megamek-protomech-${id}`;
@@ -71,6 +72,7 @@ it('preserves saved movement and cached BV until recomputation, then persists th
   expect(store.getState().bvBreakdown?.defensiveFactor).toBe(
     1.4000000000000001,
   );
+  expect(store.getState().bvBreakdown?.speedFactor).toBe(1.12);
   expect(store.getState()).toMatchObject({
     walkMP: 5,
     cruiseMP: 5,

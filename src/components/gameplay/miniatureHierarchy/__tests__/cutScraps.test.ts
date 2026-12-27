@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import {
@@ -88,6 +85,14 @@ const faces = (mesh: readonly IMiniatureSurface[]) =>
       ),
     )
     .sort();
+
+const sliver = (...positions: number[]): IMiniatureSurface => ({
+  group: G.Upper,
+  material: M.Frame,
+  positions: new Float32Array(positions),
+  normals: new Float32Array(9).fill(1),
+  indices: new Uint32Array([0, 1, 2]),
+});
 
 it('leaves a shell open that is thin behind its cut face', () => {
   // Faces of 4 x 4, so a scrap is thinner than 0.35 x 4.
@@ -195,24 +200,13 @@ it('loses nothing where only the repair parts a scrap from the hull', () => {
   const scrap = box([0.5, 10, 0], [1, 14, 4]);
   const mesh = [...hull, ...scrap];
   // Without the repair, a sliver of the cap joins the two.
-  const sliver: IMiniatureSurface = {
-    group: G.Upper,
-    material: M.Frame,
-    positions: new Float32Array([1, 4, 0, 1, 4, 4, 1, 10, 0]),
-    normals: new Float32Array(9).fill(1),
-    indices: new Uint32Array([0, 1, 2]),
-  };
-  expect(leave(mesh, [...open(mesh), sliver])).toEqual(mesh);
+  expect(
+    leave(mesh, [...open(mesh), sliver(1, 4, 0, 1, 4, 4, 1, 10, 0)]),
+  ).toEqual(mesh);
 });
 
 it('counts only the faces that look out of the cut', () => {
-  const back: IMiniatureSurface = {
-    group: G.Upper,
-    material: M.Frame,
-    positions: new Float32Array([1, 0, 0, 1, 0, 4, 1, 4, 4]),
-    normals: new Float32Array(9).fill(1),
-    indices: new Uint32Array([0, 1, 2]),
-  };
+  const back = sliver(1, 0, 0, 1, 0, 4, 1, 4, 4);
   const [thin, thick] = [1.3, 1.5].map((d) => [
     ...box([1 - d, 0, 0], [1, 4, 4]),
     back,
@@ -226,13 +220,6 @@ it('loses nothing where a row of scraps leads to the hull', () => {
   const near = box([0.5, 10, 0], [1, 14, 4]);
   const far = box([0.5, 20, 0], [1, 24, 4]);
   const mesh = [...far, ...near, ...hull];
-  const sliver = (...positions: number[]): IMiniatureSurface => ({
-    group: G.Upper,
-    material: M.Frame,
-    positions: new Float32Array(positions),
-    normals: new Float32Array(9).fill(1),
-    indices: new Uint32Array([0, 1, 2]),
-  });
   // Without the repair, the near scrap is in two pieces: one is joined to the
   // far scrap, the other to the hull.
   const plain = [
@@ -287,13 +274,7 @@ it('decides by what the cut leaves of the intact body', () => {
   const slice = box([0.5, 0, 0], [1, 4, 4]);
   expect(leave(slice, open(slice), { alone })).toEqual(slice);
   // The cap of another cut can join the scrap to the hull.
-  const joint: IMiniatureSurface = {
-    group: G.Upper,
-    material: M.Frame,
-    positions: new Float32Array([1, 4, 0, 1, 4, 4, 1, 10, 0]),
-    normals: new Float32Array(9).fill(1),
-    indices: new Uint32Array([0, 1, 2]),
-  };
+  const joint = sliver(1, 4, 0, 1, 4, 4, 1, 10, 0);
   const joined = [...alone, joint];
   expect(leave(joined, open(joined), { alone })).toEqual(joined);
   // A piece that has no point of the intact body is not known to be a scrap.

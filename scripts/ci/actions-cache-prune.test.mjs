@@ -1155,13 +1155,16 @@ test('deadline: slow 5xx responses stop the run cleanly at RUN_DEADLINE_MS, befo
   );
 });
 
-test('deadline: the deadline plus one slow request and job setup fits the job timeout', () => {
-  const workflow = parse(
+const pruneWorkflow = () =>
+  parse(
     fs.readFileSync(
       path.join(root, '.github/workflows/actions-cache-prune.yml'),
       'utf8',
     ),
   );
+
+test('deadline: the deadline plus one slow request and job setup fits the job timeout', () => {
+  const workflow = pruneWorkflow();
   const timeout = Object.values(workflow.jobs)[0]['timeout-minutes'] * 60e3;
   // GitHub ends any REST request after 10 s; allow 60 s for the one in flight
   // at the deadline and 60 s for checkout, Node startup and the summary.
@@ -1325,12 +1328,7 @@ function evaluate(expression, context) {
 }
 
 test("guard: workflow_run starts a prune only for main's finished daily PR Checks in this repository", () => {
-  const workflow = parse(
-    fs.readFileSync(
-      path.join(root, '.github/workflows/actions-cache-prune.yml'),
-      'utf8',
-    ),
-  );
+  const workflow = pruneWorkflow();
   const job = Object.values(workflow.jobs)[0];
   const run = (overrides) => ({
     head_branch: 'main',
@@ -1463,12 +1461,7 @@ const seeds = (n) =>
   );
 
 test('PRUNE_LIVE gate: nothing deletes unless it is "true", from the schedule, PR Checks or either dispatch', async () => {
-  const workflow = parse(
-    fs.readFileSync(
-      path.join(root, '.github/workflows/actions-cache-prune.yml'),
-      'utf8',
-    ),
-  );
+  const workflow = pruneWorkflow();
   const step = Object.values(workflow.jobs)[0].steps.find((s) =>
     s.run?.includes('actions-cache-prune.mjs'),
   );

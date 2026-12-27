@@ -1,6 +1,5 @@
 /**
  * Full, location-aware workshop stock lists for the artist gallery.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 

@@ -2,7 +2,6 @@
  * Close the boundary a planar trim leaves: trace directed loops on the plane
  * and fill each outline, with the holes inside it, by flat triangles that
  * face the removal side.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { ShapeUtils, Vector2 } from 'three';
 
@@ -10,6 +9,7 @@ import {
   liveEdges,
   loopArea,
   planeFrame as sharedPlaneFrame,
+  pointInLoop,
   type ILiveEdges,
   type IPlaneFrame,
   type Uv2 as Uv,
@@ -36,20 +36,6 @@ export function planeFrame(point: TrimVec, normal: TrimVec): IPlaneFrame {
       error instanceof Error ? error.message : String(error),
     );
   }
-}
-
-function inside(point: Uv, loop: readonly number[], uv: (n: number) => Uv) {
-  let hit = false;
-  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
-    const [xi, yi] = uv(loop[i]),
-      [xj, yj] = uv(loop[j]);
-    if (
-      yi > point[1] !== yj > point[1] &&
-      point[0] < ((xj - xi) * (point[1] - yi)) / (yj - yi) + xi
-    )
-      hit = !hit;
-  }
-  return hit;
 }
 
 const fmt = (p: TrimVec) => '[' + p.map((v) => v.toFixed(3)).join(', ') + ']';
@@ -132,8 +118,6 @@ export interface ICapBuild {
   readonly caps: readonly ITrimCap[];
   /** Zero-area triangles, kept because the surface needs their edges. */
   readonly thin: number;
-  /** Loops with zero area, left unfilled. */
-  readonly flat: number;
 }
 
 /**
@@ -154,7 +138,7 @@ export function capLoops(
     let parent = -1;
     for (const o of outlines)
       if (
-        inside(uv(loop[0]), loops[o], uv) &&
+        pointInLoop(uv(loop[0]), loops[o], uv) &&
         (parent < 0 || areas[o] < areas[parent])
       )
         parent = o;
@@ -233,8 +217,7 @@ export function capLoops(
       hi: hi as unknown as TrimVec,
     });
   }
-  const flat = areas.filter((a) => a === 0).length;
-  return { triangles, caps, thin, flat };
+  return { triangles, caps, thin };
 }
 
 /**

@@ -2,8 +2,7 @@
  * Campaign commit gates before the journal-authority flip (roadmap unit
  * U35a, under OD-mvp-hard-cutover).
  *
- * Four rows, each against real SQLite on a temp file with campaign/combat
- * E2E arms disarmed:
+ * Four rows, each against real SQLite on a temp file:
  *
  * - (b) F-1: a marker read or write that fails AFTER the journal took the
  *   batch is logged, and the command is still acknowledged as committed.
@@ -33,8 +32,7 @@ import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 import type { IContract } from '@/types/campaign/Mission';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
-import { useCampaignE2eEnvironment } from '@/__tests__/api/campaigns/campaignE2eEnvironment';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
+import { disjointCampaign } from '@/__tests__/api/campaigns/campaignRouteFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import {
   CampaignFundsScopeError,
@@ -50,11 +48,7 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { Money } from '@/types/campaign/Money';
-import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
-import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 import { logger } from '@/utils/logger';
 
 import {
@@ -67,12 +61,17 @@ import { durableCampaignMarkerIo } from '../campaignCutoverMarkerIo';
 import { maybeAdoptLegacyCampaign } from '../campaignLegacyAdoption';
 import { appendCampaignGenesis } from '../campaignSourceGenesis';
 import { resolveCampaignAuthorityFromStores } from '../resolveCampaignAuthorityFromStores';
+import { garrisonOffer } from './campaignContractFixtures.test-helpers';
 
 type Mocks = ReturnType<typeof createMocks<NextApiRequest, NextApiResponse>>;
 
 const NOW = '3025-07-04T00:00:00.000Z';
 const AUTHOR = 'pid-host';
 const OFFER_ID = 'contract-u35a';
+
+/** A persisted contract offer the durable AcceptContract path can accept. */
+const offer = (id: string): IContract =>
+  garrisonOffer(id, MissionStatus.ACTIVE, NOW);
 
 /** Invokes the live item route and resolves once the handler returns. */
 function callId(
@@ -89,23 +88,12 @@ function callId(
 }
 
 /**
- * Builds an envelope the genesis projection accepts: the shared fixture's
- * forces double-claim unit ids, so each force gets one unit of its own and
- * the roster projection names those units with a catalog ref.
+ * Builds an envelope the genesis projection accepts, with a roster projection
+ * naming each force's one unit with a catalog ref.
  */
 function envelopeFor(campaignId: string, version: number): SerializedCampaign {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
-  const disjoint = {
-    ...campaign,
-    id: campaignId,
-    forces: new Map(
-      forces.map((force, index) => [
-        force.id,
-        { ...force, unitIds: [`unit-${index}`] },
-      ]),
-    ),
-  };
+  const disjoint = disjointCampaign(campaignId);
+  const forces = Array.from(disjoint.forces.values());
   return buildSerializedCampaign(disjoint, 'device-u35a', version, {
     campaignId,
     units: forces.map((_, index) => ({
@@ -121,35 +109,6 @@ function envelopeFor(campaignId: string, version: number): SerializedCampaign {
     activeMissionId: null,
     missionCount: 0,
   });
-}
-
-/** A persisted contract offer the durable AcceptContract path can accept. */
-function offer(id: string): IContract {
-  return {
-    id,
-    name: `Garrison duty (${id})`,
-    status: MissionStatus.ACTIVE,
-    type: 'contract',
-    systemId: 'galatea',
-    scenarioIds: [],
-    createdAt: NOW,
-    updatedAt: NOW,
-    employerId: 'house-davion',
-    targetId: 'house-liao',
-    paymentTerms: createPaymentTerms({
-      basePayment: new Money(1_250_000),
-      successPayment: new Money(500_000),
-      partialPayment: new Money(250_000),
-      failurePayment: new Money(0),
-      salvagePercent: 35,
-      transportPayment: new Money(100_000),
-      supportPayment: new Money(75_000),
-    }),
-    salvageRights: 'Integrated',
-    commandRights: 'Independent',
-    moraleLevel: AtBMoraleLevel.OVERWHELMING,
-    atbContractType: AtBContractType.GARRISON_DUTY,
-  } as IContract;
 }
 
 /** A journal over the test database, stamping every batch with NOW. */
@@ -235,7 +194,6 @@ async function createJournalNativeCampaign(
 }
 
 describe('U35a campaign commit gates', () => {
-  useCampaignE2eEnvironment();
   let dir: string;
 
   beforeEach(async () => {
@@ -265,26 +223,21 @@ describe('U35a campaign commit gates', () => {
           throw new Error(`injected marker-io ${failing} failure`);
         });
 
-      let outcome: unknown;
-      try {
-        outcome = await executeCampaignCommand(
-          { journal: journal(), authority },
-          {
+      const outcome = await executeCampaignCommand(
+        { journal: journal(), authority },
+        {
+          campaignId: id,
+          intent: {
             campaignId: id,
-            intent: {
-              campaignId: id,
-              intentId: `intent-${failing}`,
-              kind: 'SpendFunds',
-              payload: { amount: 1_000, reason: 'repairs' },
-            } as ICampaignIntent,
-            authorPlayerId: AUTHOR,
-            commandId: `cmd-${failing}`,
-            ts: NOW,
-          },
-        );
-      } catch (error) {
-        outcome = error;
-      }
+            intentId: `intent-${failing}`,
+            kind: 'SpendFunds',
+            payload: { amount: 1_000, reason: 'repairs' },
+          } as ICampaignIntent,
+          authorPlayerId: AUTHOR,
+          commandId: `cmd-${failing}`,
+          ts: NOW,
+        },
+      );
       const failCalls = fail.mock.calls.length;
       const warnCalls = warn.mock.calls.map((call) => String(call[0]));
       fail.mockRestore();
@@ -292,8 +245,7 @@ describe('U35a campaign commit gates', () => {
       // The batch is in the journal whatever the marker io did.
       expect(eventCount(id)).toBe(eventsBefore + 1);
       // F-1: the commit is acknowledged, never turned into an error.
-      expect(outcome instanceof Error ? outcome.message : null).toBeNull();
-      expect((outcome as { kind: string }).kind).toBe('committed');
+      expect(outcome.kind).toBe('committed');
       expect(failCalls).toBe(1);
       // ...and the failure is logged, naming the campaign and the command.
       expect(warnCalls).toHaveLength(1);
@@ -317,7 +269,6 @@ describe('U35a campaign commit gates', () => {
     };
 
     const gm = attempt('gm');
-    expect(gm).not.toEqual({ returned: 'gm' });
     expect('thrown' in gm ? gm.thrown : null).toBeInstanceOf(
       CampaignFundsScopeError,
     );

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   merge,
@@ -219,6 +218,16 @@ for (const [reference, model, kind, count] of [
             }),
           ]);
         }
+        const expectRejected = (edit: object) => {
+          const bad = { ...fit, secondTool: { ...b, ...edit } };
+          const altered = {
+            ...record,
+            levels: { ...record.levels, [level]: bad },
+          };
+          expect(() =>
+            verifyGalleryResult(job, { ...prepared, record: altered }, false),
+          ).toThrow('Wrong gallery tool');
+        };
         for (const edit of [
           { instanceId: l },
           { owner: left.owner },
@@ -235,14 +244,7 @@ for (const [reference, model, kind, count] of [
             ? [{ shaft: a.shaft }, { shaft: undefined }]
             : [{ shells: b.shells!.map(() => b.shell) }]),
         ]) {
-          const bad = { ...fit, secondTool: { ...b, ...edit } };
-          const altered = {
-            ...record,
-            levels: { ...record.levels, [level]: bad },
-          };
-          expect(() =>
-            verifyGalleryResult(job, { ...prepared, record: altered }, false),
-          ).toThrow('Wrong gallery tool');
+          expectRejected(edit);
         }
         const missing = {
           ...record,
@@ -265,14 +267,7 @@ for (const [reference, model, kind, count] of [
           ] as const,
         };
         for (const edit of [{ grip }, { surfaceHash: 'b'.repeat(64) }]) {
-          const bad = { ...fit, secondTool: { ...b, ...edit } };
-          const altered = {
-            ...record,
-            levels: { ...record.levels, [level]: bad },
-          };
-          expect(() =>
-            verifyGalleryResult(job, { ...prepared, record: altered }, false),
-          ).toThrow('Wrong gallery tool');
+          expectRejected(edit);
         }
         const alignment = record.alignment.map((m) =>
           m.level === level && m.instanceId === r

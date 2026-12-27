@@ -8,17 +8,16 @@
  * @tags @campaign @routing @strict
  */
 
-import {
-  test,
-  expect,
-  type Locator,
-  type Page,
-  request as playwrightRequest,
-} from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 
 import { saveCampaignInContext } from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
+import {
+  registerCampaignCleanup,
+  waitForCampaignStoresReady,
+  waitForE2EHydration,
+} from './helpers/campaignFlow';
 
 const persistedCampaignIds = new Set<string>();
 
@@ -37,32 +36,6 @@ type RouteAssertion = {
 };
 
 test.setTimeout(120_000);
-
-async function waitForE2EHydration(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => (window as { __E2E_MODE__?: boolean }).__E2E_MODE__ === true,
-    undefined,
-    { timeout: 15_000 },
-  );
-}
-
-async function waitForCampaignStoresReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: {
-            campaign?: unknown;
-            campaignRoster?: unknown;
-          };
-        }
-      ).__ZUSTAND_STORES__;
-      return Boolean(stores?.campaign && stores.campaignRoster);
-    },
-    undefined,
-    { timeout: 15_000 },
-  );
-}
 
 async function seedRecoverableCampaign(
   page: Page,
@@ -213,23 +186,13 @@ async function saveCampaignThroughDashboard(
 async function clearCampaignClientStateAndKeys(page: Page): Promise<void> {
   await clearLiveCampaignClientState(page);
   await page.evaluate(() => {
-    const campaignStoragePrefixes = [
-      'campaign-store',
-      'campaign-roster-store',
-      'campaign-',
-      'forces-',
-      'missions-',
-    ];
+    const campaignStoragePrefixes = ['campaign-', 'forces-', 'missions-'];
     const keys = Array.from(
       { length: window.localStorage.length },
       (_, index) => window.localStorage.key(index),
     ).filter((key): key is string => typeof key === 'string');
     keys.forEach((key) => {
-      if (
-        campaignStoragePrefixes.some((prefix) =>
-          prefix.endsWith('-') ? key.startsWith(prefix) : key === prefix,
-        )
-      ) {
+      if (campaignStoragePrefixes.some((prefix) => key.startsWith(prefix))) {
         window.localStorage.removeItem(key);
       }
     });
@@ -332,28 +295,7 @@ const GENERATED_CAMPAIGN_ROUTES: readonly RouteAssertion[] = [
   },
 ];
 
-// Runs once after the whole file, not after each test: intra-file tests may
-// chain on state a prior test persisted. Cleaning up per-test would delete
-// that state mid-file; afterAll still clears the shared DB before the next
-// spec file runs.
-test.afterAll(async ({}, testInfo) => {
-  if (persistedCampaignIds.size === 0) {
-    return;
-  }
-  // page/context fixtures are per-test and unavailable in afterAll
-  // (Playwright 1.57 hard-rejects them); use a standalone request context.
-  const baseURL = testInfo.project.use.baseURL ?? 'http://localhost:3600';
-  const ctx = await playwrightRequest.newContext({ baseURL });
-  for (const campaignId of Array.from(persistedCampaignIds)) {
-    try {
-      await ctx.delete(`/api/campaigns/${encodeURIComponent(campaignId)}`);
-    } catch {
-      // Cleanup is best-effort; the campaign may already be deleted.
-    }
-  }
-  persistedCampaignIds.clear();
-  await ctx.dispose();
-});
+registerCampaignCleanup(persistedCampaignIds);
 
 test.describe('Campaign Generated Subroute Recovery', () => {
   test(

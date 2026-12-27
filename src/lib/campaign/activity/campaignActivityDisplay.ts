@@ -125,13 +125,18 @@ function plainMessage(message: string): string {
     );
 }
 
-/** Authoritative journal row → the fields the surfaces render. */
-export function toCampaignActivityDisplayRow(
-  entry: ICampaignActivityEntry,
+/** The fields the surfaces render, under the row id its source gives it. */
+function toDisplayRow(
+  id: string,
+  entry: Pick<
+    ICampaignActivityEntry | IActivityLogEntry,
+    'campaignDay' | 'category' | 'message'
+  > &
+    Parameters<typeof activityDateOf>[0],
   start?: Date,
 ): ICampaignActivityDisplayRow {
   return {
-    id: String(entry.ordinal),
+    id,
     campaignDay: entry.campaignDay,
     ...shownDate(entry, start),
     category: entry.category,
@@ -139,18 +144,12 @@ export function toCampaignActivityDisplayRow(
   };
 }
 
-/** Solo FIFO row → the same fields, dropping timestamp and payload. */
-function toLocalActivityDisplayRow(
-  entry: IActivityLogEntry,
+/** Authoritative journal row → the fields the surfaces render. */
+export function toCampaignActivityDisplayRow(
+  entry: ICampaignActivityEntry,
   start?: Date,
 ): ICampaignActivityDisplayRow {
-  return {
-    id: entry.id,
-    campaignDay: entry.campaignDay,
-    ...shownDate(entry, start),
-    category: entry.category,
-    message: plainMessage(entry.message),
-  };
+  return toDisplayRow(String(entry.ordinal), entry, start);
 }
 
 /**
@@ -168,7 +167,7 @@ function toLocalActivityDisplayRows(
   entries: readonly IActivityLogEntry[],
   start?: Date,
 ): readonly ICampaignActivityDisplayRow[] {
-  return entries.map((entry) => toLocalActivityDisplayRow(entry, start));
+  return entries.map((entry) => toDisplayRow(entry.id, entry, start));
 }
 
 const RESULT = /^Contract "(.*)" fulfilled \(([A-Za-z ]+)\)$/;

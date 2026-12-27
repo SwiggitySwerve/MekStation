@@ -59,133 +59,48 @@ describe('actuator critical effects', () => {
   const manifest = buildDefaultCriticalSlotManifest();
 
   describe('arm actuators', () => {
-    it('shoulder: records the hit', () => {
-      const shoulderSlot = manifest.left_arm[0];
+    it.each([
+      ['shoulder: records the hit', 0, ActuatorType.SHOULDER],
+      ['upper arm: records the hit', 1, ActuatorType.UPPER_ARM],
+      ['lower arm: records the hit', 2, ActuatorType.LOWER_ARM],
+      ['hand: records the hit', 3, ActuatorType.HAND],
+    ])('%s', (_name, index, actuator) => {
       const result = applyCriticalHitEffect(
-        shoulderSlot,
+        manifest.left_arm[index],
         'unit-1',
         'left_arm',
         DEFAULT_COMPONENT_DAMAGE,
       );
 
-      expect(result.effect.type).toBe(CriticalEffectType.ActuatorHit);
-      expect(
-        result.updatedComponentDamage.actuators[ActuatorType.SHOULDER],
-      ).toBe(true);
-    });
-
-    it('upper arm: records the hit', () => {
-      const upperArmSlot = manifest.left_arm[1];
-      const result = applyCriticalHitEffect(
-        upperArmSlot,
-        'unit-1',
-        'left_arm',
-        DEFAULT_COMPONENT_DAMAGE,
-      );
-
-      expect(
-        result.updatedComponentDamage.actuators[ActuatorType.UPPER_ARM],
-      ).toBe(true);
-    });
-
-    it('lower arm: records the hit', () => {
-      const lowerArmSlot = manifest.left_arm[2];
-      const result = applyCriticalHitEffect(
-        lowerArmSlot,
-        'unit-1',
-        'left_arm',
-        DEFAULT_COMPONENT_DAMAGE,
-      );
-
-      expect(
-        result.updatedComponentDamage.actuators[ActuatorType.LOWER_ARM],
-      ).toBe(true);
-    });
-
-    it('hand: records the hit', () => {
-      const handSlot = manifest.left_arm[3];
-      const result = applyCriticalHitEffect(
-        handSlot,
-        'unit-1',
-        'left_arm',
-        DEFAULT_COMPONENT_DAMAGE,
-      );
-
-      expect(result.updatedComponentDamage.actuators[ActuatorType.HAND]).toBe(
-        true,
-      );
+      if (actuator === ActuatorType.SHOULDER) {
+        expect(result.effect.type).toBe(CriticalEffectType.ActuatorHit);
+      }
+      expect(result.updatedComponentDamage.actuators[actuator]).toBe(true);
     });
   });
 
   describe('leg actuators', () => {
-    it('hip: triggers PSR', () => {
-      const hipSlot = manifest.left_leg[0];
+    it.each([
+      ['hip: triggers PSR', 0, ActuatorType.HIP],
+      ['upper leg: records the hit, triggers PSR', 1, ActuatorType.UPPER_LEG],
+      ['lower leg: records the hit, triggers PSR', 2, ActuatorType.LOWER_LEG],
+      ['foot: records the hit, triggers PSR', 3, ActuatorType.FOOT],
+    ])('%s', (_name, index, actuator) => {
       const result = applyCriticalHitEffect(
-        hipSlot,
+        manifest.left_leg[index],
         'unit-1',
         'left_leg',
         DEFAULT_COMPONENT_DAMAGE,
       );
 
-      expect(result.updatedComponentDamage.actuators[ActuatorType.HIP]).toBe(
-        true,
-      );
-
-      const psrEvent = result.events.find((e) => e.type === 'psr_triggered');
-      expect(psrEvent).toBeDefined();
-    });
-
-    it('upper leg: records the hit, triggers PSR', () => {
-      const upperLegSlot = manifest.left_leg[1];
-      const result = applyCriticalHitEffect(
-        upperLegSlot,
-        'unit-1',
-        'left_leg',
-        DEFAULT_COMPONENT_DAMAGE,
-      );
-
-      expect(
-        result.updatedComponentDamage.actuators[ActuatorType.UPPER_LEG],
-      ).toBe(true);
-      expect(
-        result.updatedComponentDamage.actuatorsByLocation?.left_leg?.[
-          ActuatorType.UPPER_LEG
-        ],
-      ).toBe(true);
-
-      const psrEvent = result.events.find((e) => e.type === 'psr_triggered');
-      expect(psrEvent).toBeDefined();
-    });
-
-    it('lower leg: records the hit, triggers PSR', () => {
-      const lowerLegSlot = manifest.left_leg[2];
-      const result = applyCriticalHitEffect(
-        lowerLegSlot,
-        'unit-1',
-        'left_leg',
-        DEFAULT_COMPONENT_DAMAGE,
-      );
-
-      expect(
-        result.updatedComponentDamage.actuators[ActuatorType.LOWER_LEG],
-      ).toBe(true);
-
-      const psrEvent = result.events.find((e) => e.type === 'psr_triggered');
-      expect(psrEvent).toBeDefined();
-    });
-
-    it('foot: records the hit, triggers PSR', () => {
-      const footSlot = manifest.left_leg[3];
-      const result = applyCriticalHitEffect(
-        footSlot,
-        'unit-1',
-        'left_leg',
-        DEFAULT_COMPONENT_DAMAGE,
-      );
-
-      expect(result.updatedComponentDamage.actuators[ActuatorType.FOOT]).toBe(
-        true,
-      );
+      expect(result.updatedComponentDamage.actuators[actuator]).toBe(true);
+      if (actuator === ActuatorType.UPPER_LEG) {
+        expect(
+          result.updatedComponentDamage.actuatorsByLocation?.left_leg?.[
+            actuator
+          ],
+        ).toBe(true);
+      }
 
       const psrEvent = result.events.find((e) => e.type === 'psr_triggered');
       expect(psrEvent).toBeDefined();

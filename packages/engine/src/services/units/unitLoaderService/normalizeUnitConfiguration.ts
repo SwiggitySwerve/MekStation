@@ -289,18 +289,16 @@ function deriveConfigurationState(
   techBase: TechBase,
   techBaseMode: UnitState['techBaseMode'],
 ): UnitConfigurationState {
+  const effective = deriveEffectiveConfiguration(
+    serialized.configuration,
+    (serialized.cockpit ?? '').toUpperCase(),
+    [],
+  );
   return {
     unitType: (serialized.unitType as UnitType) || 'BattleMech',
     configuration:
-      Object.values(MechConfiguration).find(
-        (config) =>
-          config ===
-          deriveEffectiveConfiguration(
-            serialized.configuration,
-            (serialized.cockpit ?? '').toUpperCase(),
-            [],
-          ),
-      ) ?? MechConfiguration.BIPED,
+      Object.values(MechConfiguration).find((config) => config === effective) ??
+      MechConfiguration.BIPED,
     lamMode: LAMMode.MECH,
     lamType:
       typeof serialized.lamType === 'string' ? serialized.lamType : undefined,

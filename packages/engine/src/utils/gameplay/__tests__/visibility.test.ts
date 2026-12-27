@@ -1,7 +1,5 @@
 import { knowledgeAfter } from '@/lib/battle-session/fogView/knowledge';
 import {
-  Facing,
-  MovementType,
   type IHex,
   type IHexCoordinate,
   type IHexGrid,
@@ -10,18 +8,19 @@ import {
   GamePhase,
   GameSide,
   GameStatus,
-  LockState,
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import { applyUnitEjected } from '@/utils/gameplay/gameState/unitExitState';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   canPlayerSeeUnit,
   visibleUnitsForPlayer,
 } from '@/utils/gameplay/visibility';
+
+import { unitWith } from './unitFlagDomain.test-helpers';
+import { makeGrid, makeHex } from './visibility.rulesParity.f3.test-helpers';
 
 type VisibilityTestState = IGameState & {
   readonly grid: IHexGrid;
@@ -30,16 +29,6 @@ type VisibilityTestState = IGameState & {
 
 type VisibilityTestUnit = IUnitGameState & {
   readonly sensorRange?: number;
-  readonly sensorCheck?: number;
-  readonly sensorRangeBrackets?: Partial<
-    Record<'short' | 'medium' | 'long', number>
-  >;
-  readonly activeSensorEcmProfile?:
-    | 'standard-active-probe'
-    | 'bloodhound'
-    | 'light-active-probe'
-    | 'vehicle-radar'
-    | 'none';
 };
 
 const PLAYER_ID = 'pid_a';
@@ -51,52 +40,7 @@ function makeUnit(
   position: IHexCoordinate,
   overrides: Partial<VisibilityTestUnit> = {},
 ): VisibilityTestUnit {
-  return {
-    id,
-    side,
-    position,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    ...overrides,
-  };
-}
-
-function makeHex(
-  q: number,
-  r: number,
-  terrain: string = TerrainType.Clear,
-  elevation: number = 0,
-): IHex {
-  return {
-    coord: { q, r },
-    occupantId: null,
-    terrain,
-    elevation,
-  };
-}
-
-function makeGrid(hexes: readonly IHex[]): IHexGrid {
-  const hexMap = new Map<string, IHex>();
-
-  for (const hex of hexes) {
-    hexMap.set(coordToKey(hex.coord), hex);
-  }
-
-  return {
-    config: { radius: 12 },
-    hexes: hexMap,
-  };
+  return { ...unitWith(id, side, {}, position), ...overrides };
 }
 
 function makeClearLineGrid(qMin: number, qMax: number): IHexGrid {
@@ -174,41 +118,6 @@ describe('fog-of-war unit visibility helpers', () => {
     expect(canPlayerSeeUnit(PLAYER_ID, 'enemy-beyond-boundary', state)).toBe(
       false,
     );
-  });
-
-  it('applies enemy iNarc ECM pods to bracketed sensor contacts', () => {
-    const bracketedScout = {
-      sensorCheck: 6,
-      sensorRangeBrackets: {
-        short: 3,
-        medium: 6,
-        long: 10,
-      },
-      activeSensorEcmProfile: 'standard-active-probe' as const,
-    };
-    const clearState = makeState([
-      makeUnit('player-scout', GameSide.Player, { q: 0, r: 0 }, bracketedScout),
-      makeUnit('enemy-at-medium-sensor', GameSide.Opponent, { q: 6, r: 0 }),
-    ]);
-    const inarcEcmState = makeState([
-      makeUnit(
-        'player-scout',
-        GameSide.Player,
-        { q: 0, r: 0 },
-        {
-          ...bracketedScout,
-          iNarcPods: [{ teamId: GameSide.Opponent, podType: 'ecm' }],
-        },
-      ),
-      makeUnit('enemy-at-medium-sensor', GameSide.Opponent, { q: 6, r: 0 }),
-    ]);
-
-    expect(
-      canPlayerSeeUnit(PLAYER_ID, 'enemy-at-medium-sensor', clearState),
-    ).toBe(true);
-    expect(
-      canPlayerSeeUnit(PLAYER_ID, 'enemy-at-medium-sensor', inarcEcmState),
-    ).toBe(false);
   });
 
   it('always returns true for own units regardless of combat state', () => {

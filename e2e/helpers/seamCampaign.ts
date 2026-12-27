@@ -15,7 +15,9 @@ import { expect, request, type Page } from '@playwright/test';
 
 import {
   acceptContractAndOpenLaunch,
+  campaignIdFromUrl,
   createCampaignViaWizard,
+  encounterIdFromUrl,
   submitCampaignWizard,
   type CampaignFlowRecorder,
   type CampaignResult,
@@ -206,14 +208,6 @@ export async function createUniqueSeamCampaignWithMirroredRoster(
   };
 }
 
-function campaignIdFromUrl(page: Page): string {
-  const match = page.url().match(/\/gameplay\/campaigns\/([^/?#]+)/);
-  if (!match) {
-    throw new Error(`Could not read campaign id from ${page.url()}`);
-  }
-  return decodeURIComponent(match[1]);
-}
-
 /** Accept the first contract and open the mission launch briefing. */
 export async function openSeamMissionLaunchBriefing(
   page: Page,
@@ -363,16 +357,6 @@ export async function putEnemyTroopsAboard(
     mapConfig: { aboard: { [platoon.id]: vehicle.id } },
   });
   return { forceId: force.id };
-}
-
-function encounterIdFromUrl(page: Page): string {
-  const match = page
-    .url()
-    .match(/\/gameplay\/encounters\/([^/?#]+)(?:\/pre-battle)?/);
-  if (!match) {
-    throw new Error(`Could not read encounter id from ${page.url()}`);
-  }
-  return decodeURIComponent(match[1]);
 }
 
 /**

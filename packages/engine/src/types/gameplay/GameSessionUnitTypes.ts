@@ -561,35 +561,9 @@ export interface IGameUnit {
    * compile-clean; the init-time assertion enforces presence at runtime
    * when `unitType` is one of the four supported per-type discriminants.
    */
-  readonly aerospaceInit?: {
-    readonly maxSI: number;
-    readonly armorByArc: import('@/utils/gameplay/aerospace/state').IAerospaceArcArmor;
-    readonly heatSinks: number;
-    readonly fuelPoints: number;
+  readonly aerospaceInit?: import('@/utils/gameplay/aerospace/state').IAerospaceConstruction & {
     /** A conventional fighter without a fusion engine burns half. */
     readonly fuelRate?: 0 | 0.5;
-    readonly safeThrust: number;
-    readonly maxThrust: number;
-    /** Initial altitude band; defaults to `1` (airborne) when omitted. */
-    readonly altitude?: number;
-    /** Velocity entering the first turn; defaults to 0. */
-    readonly currentVelocity?: number;
-    /** Velocity after initial thrust planning; defaults to currentVelocity. */
-    readonly nextVelocity?: number;
-    /** Initial aerospace lifecycle state; defaults from altitude. */
-    readonly airborneState?: import('@/utils/gameplay/aerospace/state').AerospaceAirborneState;
-    /** Dogfight opponent if the scenario starts mid-engagement. */
-    readonly dogfightWith?: string;
-    /** A small craft that hovers instead of flying forwards. */
-    readonly spheroid?: true;
-    /** A conventional fighter that can take off and land straight up. */
-    readonly vstol?: true;
-    /** A support aircraft that needs a short runway only. */
-    readonly stol?: true;
-    /** Bombs it can be loaded with; absent for none. */
-    readonly bombCapacity?: number;
-    /** Bombs its bomb bay holds; absent without the quirk for it. */
-    readonly bayCapacity?: number;
   };
   readonly infantryInit?: import('@/types/unit/PersonnelInterfaces').IInfantry;
   /**

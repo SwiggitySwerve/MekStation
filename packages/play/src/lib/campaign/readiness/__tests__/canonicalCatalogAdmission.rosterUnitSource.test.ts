@@ -7,7 +7,6 @@ import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 describe('RosterUnitSource and catalog admission', () => {
   it('parses legacy/valid/invalid sources and fail-closed catalogs', () => {
-    const persisted = { unitSource: 'stock' as unknown };
     expect(parseRosterUnitSource(undefined)).toEqual({
       kind: 'legacy',
       source: 'canonical',
@@ -16,8 +15,7 @@ describe('RosterUnitSource and catalog admission', () => {
       kind: 'valid',
       source: 'custom',
     });
-    expect(parseRosterUnitSource(persisted.unitSource).kind).toBe('invalid');
-    expect(persisted.unitSource).toBe('stock');
+    expect(parseRosterUnitSource('stock').kind).toBe('invalid');
     expect(
       snapshotFromUnitsApiPayload({
         success: true,

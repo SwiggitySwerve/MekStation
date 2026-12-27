@@ -304,11 +304,7 @@ export function fitCameraToHexes({
     minY = Math.min(minY, p.y);
     maxY = Math.max(maxY, p.y);
   }
-  // Screen px per world unit at zoom 1 (the svg letterboxes the viewBox).
-  const k = Math.min(
-    viewport.width / viewBox.width,
-    viewport.height / viewBox.height,
-  );
+  const k = fitScale(viewBox, viewport); // at zoom 1
   // Keep one complete neighboring hex available at phone scale. The HUD
   // rectangles have already been taken out of the usable frame.
   const padding = aiming

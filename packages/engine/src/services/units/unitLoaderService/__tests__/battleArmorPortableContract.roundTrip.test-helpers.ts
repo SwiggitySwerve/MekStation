@@ -11,9 +11,6 @@
  *   - `TestBattleArmor.java:435-525,1170-1314` (per-trooper mass & squad totals)
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { deriveBattleArmorSourceMass } from '@/utils/construction/battlearmor/sourceMassAdapter';
 import { projectBattleArmorStateToBlkSource } from '@/utils/construction/battlearmor/suitMassProjection';
@@ -21,13 +18,7 @@ import { getEditorSaveEra } from '@/utils/serialization/CustomUnitSerializer';
 
 import type { mapBattleArmorDefinitionToState } from '../smallUnitDefinitionMapper';
 
-const BA_DIR = 'public/data/units/battlearmor';
-
-export function readCatalogBA(filename: string): IUnitContract {
-  return UnitContract.parse(
-    JSON.parse(fs.readFileSync(path.join(BA_DIR, filename), 'utf8')),
-  );
-}
+export { loadCatalogBA as readCatalogBA } from './battleArmorLegacySuitMassReopen.test-helpers';
 
 export function saveIdentity(
   state: ReturnType<typeof mapBattleArmorDefinitionToState>,

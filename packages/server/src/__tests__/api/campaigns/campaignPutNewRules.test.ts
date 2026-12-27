@@ -19,7 +19,6 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
 import { readSoloJournalState } from '@/lib/campaign/authority/soloJournal';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { createRefitOrder } from '@/lib/campaign/refit/refitPipeline';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -37,7 +36,7 @@ import {
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { RefitClass } from '@/types/campaign/Refit';
 
-import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
+import { disjointCampaign } from './campaignRouteFixture';
 
 const mockJournalAuthority = jest.fn(() => true);
 
@@ -98,19 +97,8 @@ const put = (id: string, envelope: unknown, baseVersion: number) =>
 
 /** Disjoint force membership so the genesis projection accepts it. */
 function envelopeFor(campaignId: string): SerializedCampaign {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
   return buildSerializedCampaign(
-    {
-      ...campaign,
-      id: campaignId,
-      forces: new Map(
-        forces.map((force, index) => [
-          force.id,
-          { ...force, unitIds: [`unit-${index}`] },
-        ]),
-      ),
-    },
+    disjointCampaign(campaignId),
     'device-new-rules',
     1,
   );
@@ -180,7 +168,6 @@ describe.each([
   ['journal', true],
   ['snapshot', false],
 ] as const)('ordinary campaign PUT creation in %s mode', (mode, journal) => {
-  useCampaignE2eEnvironment();
   let dir: string;
   let file: string;
 
@@ -317,8 +304,7 @@ describe.each([
     };
 
     // A save from before the rule, with two open refits for one unit.
-    const [first, second, third] = ['a', 'b', 'c'].map((name) => refit(name));
-    if (!first || !second || !third) throw new Error('three orders');
+    const [first, second, third] = [refit('a'), refit('b'), refit('c')];
     expect(await statusOf(0, first, second)).toBe(200);
     const loaded = await call(idHandler, 'GET', id);
     expect(loaded.res._getStatusCode()).toBe(200);

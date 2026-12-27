@@ -88,10 +88,7 @@ export function createDemoLedger(
         spent.has(u.profile.id),
       ),
     );
-    meleeQueue = alternatingOrder(
-      eligible.filter((u) => u.profile.side === firstMover),
-      eligible.filter((u) => u.profile.side !== firstMover),
-    );
+    meleeQueue = byInitiative(eligible);
     meleeWindow = window;
     meleeTaken = 0;
     meleeFramed = false;
@@ -109,6 +106,11 @@ export function createDemoLedger(
     units.find((u) => u.profile.id === profile.id) ??
     fail(`${profile.callsign} is not in this cast`);
   const snapshot = (): readonly IDemoUnit[] => units.map(toDemoUnit);
+  const byInitiative = (pool: readonly IDemoUnitState[]) =>
+    alternatingOrder(
+      pool.filter((u) => u.profile.side === firstMover),
+      pool.filter((u) => u.profile.side !== firstMover),
+    );
   const living = (actor: IDemoUnitState): IDemoUnitState =>
     actor.destroyed ? fail(`${actor.profile.callsign} is destroyed`) : actor;
 
@@ -143,10 +145,7 @@ export function createDemoLedger(
     spent.clear();
     const winner = initiativeWinner(sum(allied), sum(opposing));
     const roll = { allied, opposing, winner, firstMover };
-    order = alternatingOrder(
-      units.filter((u) => u.profile.side === firstMover),
-      units.filter((u) => u.profile.side !== firstMover),
-    );
+    order = byInitiative(units);
     record(
       {
         phase: GamePhase.Initiative,

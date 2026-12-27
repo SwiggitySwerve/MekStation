@@ -1,10 +1,3 @@
-/**
- * Battle Armor Store Registry
- *
- * Manages all active battle armor store instances.
- * Parallels vehicleStoreRegistry.ts for Combat Vehicles.
- */
-
 import { StoreApi } from 'zustand';
 
 import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
@@ -35,7 +28,6 @@ const battleArmorRegistry = createStoreRegistry<
   createNewStore: createNewBattleArmorStore,
   createDefaultState: (options, id) =>
     createDefaultBattleArmorState({ ...options, id }),
-  getIdFromState: (state) => state.id,
 });
 
 export function getBattleArmorStore(

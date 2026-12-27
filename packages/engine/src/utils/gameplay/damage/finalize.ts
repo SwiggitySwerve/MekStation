@@ -13,6 +13,7 @@ import type {
 } from '../criticalHitResolution/types';
 import type { D6Roller } from '../diceTypes';
 import type {
+  IDestructionCheckResult,
   IPilotDamageResultWithState,
   IResolveDamageResult,
   IUnitDamageState,
@@ -50,12 +51,6 @@ interface CriticalDamageResolution {
   readonly locationDamages: readonly CriticalLocationDamage[];
   readonly manifest?: CriticalSlotManifest;
   readonly componentDamage?: IComponentDamageState;
-}
-
-interface DamageDestructionResolution {
-  readonly state: IUnitDamageState;
-  readonly destroyed: boolean;
-  readonly cause?: IUnitDamageState['destructionCause'];
 }
 
 function applyHeadHitPilotDamageIfNeeded(options: {
@@ -298,15 +293,9 @@ function mapCriticalHitResults(
 function resolveDamageDestruction(
   state: IUnitDamageState,
   { componentDamage, criticalEvents }: CriticalDamageResolution,
-): DamageDestructionResolution {
-  const {
-    state: stateAfterDestruction,
-    destroyed,
-    cause,
-  } = checkUnitDestruction(state);
-  if (destroyed) {
-    return { state: stateAfterDestruction, destroyed, cause };
-  }
+): Readonly<IDestructionCheckResult> {
+  const checked = { cause: undefined, ...checkUnitDestruction(state) };
+  if (checked.destroyed) return checked;
 
   // The third engine slot is fatal however it was lost: to a critical hit or
   // with a side torso (TWDamageManager.java:1252-1264).
@@ -316,13 +305,11 @@ function resolveDamageDestruction(
     componentDamage.engineHits >= ENGINE_DESTRUCTION_THRESHOLD
       ? 'engine_destroyed'
       : undefined);
-  if (!eventCause) {
-    return { state: stateAfterDestruction, destroyed, cause };
-  }
+  if (!eventCause) return checked;
 
   return {
     state: {
-      ...stateAfterDestruction,
+      ...checked.state,
       destroyed: true,
       destructionCause: eventCause,
     },

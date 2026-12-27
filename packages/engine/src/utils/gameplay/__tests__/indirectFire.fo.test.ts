@@ -8,67 +8,23 @@
  *   - Stationary spotter WITH FO SPA → toHitPenalty=1 (FO is a no-op for stationary)
  */
 
-import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-
 import { MovementType } from '@/types/gameplay';
 
+import { type ISpotterCandidate, resolveIndirectFire } from '../indirectFire';
 import {
-  type IIndirectFireRequest,
-  type ISpotterCandidate,
-  resolveIndirectFire,
-} from '../indirectFire';
+  makeRequest as makeBaseRequest,
+  makeSpotter,
+} from './indirectFire.test-helpers';
 
-// =============================================================================
-// Fixtures
-// =============================================================================
-
-function makeHex(q: number, r: number, terrain = 'clear', elevation = 0): IHex {
-  return { coord: { q, r }, occupantId: null, terrain, elevation };
-}
-
-function makeClearGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -5; q <= 10; q++) {
-    for (let r = -5; r <= 10; r++) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
-  return { config: { radius: 10 }, hexes };
-}
-
-function makeSpotter(
-  overrides: Partial<ISpotterCandidate> = {},
-): ISpotterCandidate {
-  return {
-    entityId: 'spotter-1',
-    teamId: 'team-A',
-    position: { q: 2, r: 0 },
-    movementType: MovementType.Stationary,
-    isOperational: true,
-    ...overrides,
-  };
-}
-
-function makeRequest(spotter: ISpotterCandidate): IIndirectFireRequest {
-  return {
-    attackerEntityId: 'attacker-1',
-    attackerTeamId: 'team-A',
-    attackerPosition: { q: 0, r: 0 },
-    targetPosition: { q: 5, r: 0 },
-    weaponId: 'lrm-15',
-    // Attacker has no LOS — indirect fire path exercises penalty arithmetic.
-    attackerHasLOS: false,
-    spotterCandidates: [spotter],
-    grid: makeClearGrid(),
-  };
-}
+// Attacker has no LOS — indirect fire path exercises penalty arithmetic.
+const makeRequest = (spotter: ISpotterCandidate) =>
+  makeBaseRequest({ spotterCandidates: [spotter] });
 
 // =============================================================================
 // Forward Observer SPA — penalty cancellation
 // =============================================================================
 
 describe('Forward Observer SPA (indirectFire helper)', () => {
-  // §2 Scenario: FO spotter walked — no penalty add
   it('walking spotter WITHOUT FO SPA incurs base+1 + walked+1 = toHitPenalty 2', () => {
     const spotter = makeSpotter({ movementType: MovementType.Walk });
     const result = resolveIndirectFire(makeRequest(spotter));

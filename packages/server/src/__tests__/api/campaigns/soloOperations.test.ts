@@ -311,16 +311,20 @@ it('keeps owned workspaces and prior records available in production without gra
   }
   expect(listCampaignSummaries()).toEqual(before);
 });
-it('returns safe, actionable refusals when an offer expires or another tab has staged an operation', async () => {
-  const credential = await create();
-  const desk = (await call(undefined, credential)).body.desk;
-  const input = {
+/** The review of the desk's first offer with its first force. */
+function reviewInput(desk: ISoloOperationDesk) {
+  return {
     ...operationSettings,
     expected: desk.head,
     commandId: 'review',
     offerId: desk.offers[0].id,
     forceId: desk.forces[0].id,
   };
+}
+it('returns safe, actionable refusals when an offer expires or another tab has staged an operation', async () => {
+  const credential = await create();
+  const desk = (await call(undefined, credential)).body.desk;
+  const input = reviewInput(desk);
   expect(
     await call(
       { kind: 'Prepare', input: { ...input, offerId: 'expired' } },
@@ -489,13 +493,7 @@ it('says why a tank cannot be sent into vacuum, and prepares nothing', async () 
 it('keeps internal deployment failures out of a saved review and lets the owner cancel', async () => {
   const credential = await create();
   const desk = (await call(undefined, credential)).body.desk;
-  const input = {
-    ...operationSettings,
-    expected: desk.head,
-    commandId: 'review',
-    offerId: desk.offers[0].id,
-    forceId: desk.forces[0].id,
-  };
+  const input = reviewInput(desk);
   expect((await call({ kind: 'Prepare', input }, credential)).status).toBe(200);
   const read = jest
     .spyOn(getPilotRepository(), 'getById')
@@ -525,13 +523,7 @@ it('reviews authoritative rules, refuses stale launches, resumes and returns onl
   const credential = await create();
   const post = (body: object) => call(body, credential);
   const desk = (await call(undefined, credential)).body.desk;
-  const input = {
-    ...operationSettings,
-    expected: desk.head,
-    commandId: 'review',
-    offerId: desk.offers[0].id,
-    forceId: desk.forces[0].id,
-  };
+  const input = reviewInput(desk);
   expect(
     (await post({ kind: 'Prepare', input: { ...input, seed: 42 } })).status,
   ).toBe(400);
@@ -713,13 +705,7 @@ it('accepts only the owner’s current quote and authenticates retries after a l
 it('can withdraw an unlaunched order and continue with the same roster', async () => {
   const credential = await create();
   const desk = (await call(undefined, credential)).body.desk;
-  const input = {
-    ...operationSettings,
-    expected: desk.head,
-    commandId: 'review',
-    offerId: desk.offers[0].id,
-    forceId: desk.forces[0].id,
-  };
+  const input = reviewInput(desk);
   const staged = await call({ kind: 'Prepare', input }, credential);
   expect(staged.body.desk.operation.kind).toBe('review');
   const result = await call(

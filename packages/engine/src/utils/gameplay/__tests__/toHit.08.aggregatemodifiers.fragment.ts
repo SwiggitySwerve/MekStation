@@ -4,10 +4,6 @@ import type { IToHitModifierDetail } from './toHit.test-helpers';
 
 import { aggregateModifiers, getProbability } from './toHit.test-helpers';
 
-// =============================================================================
-// aggregateModifiers Tests
-// =============================================================================
-
 describe('aggregateModifiers', () => {
   it('should handle negative modifiers', () => {
     const modifiers: IToHitModifierDetail[] = [
@@ -61,10 +57,6 @@ describe('aggregateModifiers', () => {
     expect(result.impossible).toBe(true);
   });
 });
-
-// =============================================================================
-// getProbability Tests
-// =============================================================================
 
 describe('getProbability', () => {
   it('should return 1.0 for target 2 or below', () => {

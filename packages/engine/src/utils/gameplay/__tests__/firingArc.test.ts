@@ -7,10 +7,6 @@ import {
   recordedTorsoTwistFacing,
 } from '../firingArc';
 
-// =============================================================================
-// calculateFiringArc — All 4 arcs × 6 facings
-// =============================================================================
-
 describe('calculateFiringArc', () => {
   describe('same hex', () => {
     it('returns Front when attacker and target are in the same hex', () => {

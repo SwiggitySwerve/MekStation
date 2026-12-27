@@ -28,16 +28,13 @@ import {
   CAMPAIGN_BASELINE_EVENT_TYPES,
   CAMPAIGN_BASELINE_SCHEMA_PACK,
 } from '../CampaignBaselineSchemaPack';
-import {
-  ReplaySchemaRegistry,
-  UnsupportedReplayHistoryError,
-} from '../ReplaySchemaRegistry';
+import { ReplaySchemaRegistry } from '../ReplaySchemaRegistry';
 import { refusal } from './CampaignBaselineSchemaPack.test-helpers';
-
-type MutablePayload = Record<string, unknown>;
-
-const clone = (value: unknown): MutablePayload =>
-  JSON.parse(JSON.stringify(value)) as MutablePayload;
+import {
+  clone,
+  upcastCode,
+  type MutablePayload,
+} from './replayPackUpcast.test-support';
 
 /**
  * Per-variant mutation matrix: one missing required field, one extra field,
@@ -125,11 +122,11 @@ const MUTATIONS: Readonly<
   ],
 };
 
-describe('campaign baseline schema pack', () => {
-  const registry = new ReplaySchemaRegistry({
-    events: CAMPAIGN_BASELINE_SCHEMA_PACK,
-  });
+const registry = new ReplaySchemaRegistry({
+  events: CAMPAIGN_BASELINE_SCHEMA_PACK,
+});
 
+describe('campaign baseline schema pack', () => {
   it('registers a frozen pack', () => {
     expect(Object.isFrozen(CAMPAIGN_BASELINE_SCHEMA_PACK)).toBe(true);
   });
@@ -142,14 +139,9 @@ describe('campaign baseline schema pack', () => {
       for (const mutate of mutations) {
         const payload = clone(VALID_CAMPAIGN_EVENT_PAYLOADS[eventType]);
         mutate(payload);
-        let code: string | null = null;
-        try {
-          registry.upcast(eventType, 1, payload);
-        } catch (error) {
-          if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-          else throw error;
-        }
-        expect(code).toBe('invalid-payload');
+        expect(upcastCode(registry, eventType, payload)).toBe(
+          'invalid-payload',
+        );
       }
     },
   );
@@ -203,9 +195,6 @@ function withSourceVersion(
 }
 
 describe('campaign baseline schema pack: roster units production writes', () => {
-  const registry = new ReplaySchemaRegistry({
-    events: CAMPAIGN_BASELINE_SCHEMA_PACK,
-  });
   it('still refuses an unknown extra field on a roster unit', () => {
     const payload = clone(VALID_CAMPAIGN_EVENT_PAYLOADS['RosterUnitChanged']);
     (payload['unit'] as MutablePayload)['tonnage'] = 100;
@@ -227,14 +216,9 @@ describe('campaign baseline schema pack: roster units production writes', () => 
     expect(issues?.map((issue) => issue.path)).toEqual([
       [...ROSTER_UNIT_PATHS[eventType], 'sourceVersion'],
     ]);
-    let code: string | null = null;
-    try {
-      registry.upcast(eventType, 1, withSourceVersion(eventType, value));
-    } catch (error) {
-      if (error instanceof UnsupportedReplayHistoryError) code = error.code;
-      else throw error;
-    }
-    expect(code).toBe('invalid-payload');
+    expect(
+      upcastCode(registry, eventType, withSourceVersion(eventType, value)),
+    ).toBe('invalid-payload');
   });
 
   it('changes the pipeline fingerprint for, and only for, histories holding a roster unit', () => {

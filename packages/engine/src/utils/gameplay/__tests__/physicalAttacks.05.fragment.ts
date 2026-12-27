@@ -4,110 +4,47 @@ import {
   makeInput,
   calculatePunchDamage,
   calculateKickDamage,
-  calculateHatchetDamage,
-  calculateSwordDamage,
-  calculateMaceDamage,
-  calculateRetractableBladeDamage,
   canPunch,
   canKick,
   applyUnderwaterModifier,
+  calculateHandWeaponDamage,
 } from './physicalAttacks.test-helpers';
 
 describe('physicalAttacks', () => {
   describe('TSM double damage', () => {
-    it('should double punch damage with TSM at heat 9+', () => {
-      const input = makeInput({
-        attackerTonnage: 50,
-        hasTSM: true,
-        heat: 9,
-      });
-      // Effective weight = 100, ceil(100/10) = 10
-      expect(calculatePunchDamage(input)).toBe(10);
+    it.each([
+      ['punch with TSM at heat 9', calculatePunchDamage, 9, true, 10],
+      ['kick with TSM at heat 9', calculateKickDamage, 9, true, 20],
+      ['punch with TSM at heat 8', calculatePunchDamage, 8, true, 5],
+      ['punch without TSM at heat 12', calculatePunchDamage, 12, false, 5],
+    ])('scales %s', (_label, calculate, heat, hasTSM, expected) => {
+      const input = makeInput({ attackerTonnage: 50, hasTSM, heat });
+      expect(calculate(input)).toBe(expected);
     });
 
-    it('should double kick damage with TSM at heat 9+', () => {
-      const input = makeInput({
-        attackerTonnage: 50,
-        hasTSM: true,
-        heat: 9,
-      });
-      // Effective weight = 100, floor(100/5) = 20
-      expect(calculateKickDamage(input)).toBe(20);
-    });
-
-    it('should NOT double damage below heat 9', () => {
-      const input = makeInput({
-        attackerTonnage: 50,
-        hasTSM: true,
-        heat: 8,
-      });
-      expect(calculatePunchDamage(input)).toBe(5); // ceil(50/10) = 5
-    });
-
-    it('should NOT double damage without TSM even at heat 9+', () => {
-      const input = makeInput({
-        attackerTonnage: 50,
-        hasTSM: false,
-        heat: 12,
-      });
-      expect(calculatePunchDamage(input)).toBe(5);
-    });
-
-    it('should double hatchet damage with TSM at heat 9+', () => {
-      // 70t with TSM at heat 9: floor(70/5) = 14, doubled.
-      expect(
-        calculateHatchetDamage(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'hatchet',
-            hasTSM: true,
-            heat: 10,
-          }),
-        ),
-      ).toBe(28);
-    });
-
-    it('should double sword damage with TSM at heat 9+', () => {
-      // ClubAttackAction.java:185-199 doubles (ceil(70/10) + 1) = 8.
-      expect(
-        calculateSwordDamage(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'sword',
-            hasTSM: true,
-            heat: 9,
-          }),
-        ),
-      ).toBe(16);
-    });
-
-    it('should double mace damage with TSM at heat 9+', () => {
-      // ClubAttackAction.java:185-199 doubles ceil(70/4) = 18.
-      expect(
-        calculateMaceDamage(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'mace',
-            hasTSM: true,
-            heat: 9,
-          }),
-        ),
-      ).toBe(36);
-    });
-
-    it('should double retractable blade damage with TSM at heat 9+', () => {
-      // ClubAttackAction.java:185-199 doubles ceil(70/10) = 7.
-      expect(
-        calculateRetractableBladeDamage(
-          makeInput({
-            attackerTonnage: 70,
-            attackType: 'retractable-blade',
-            hasTSM: true,
-            heat: 9,
-          }),
-        ),
-      ).toBe(14);
-    });
+    // ClubAttackAction.java:185-199 rounds first, then doubles: hatchet
+    // floor(70/5), sword ceil(70/10) + 1, mace ceil(70/4), blade ceil(70/10).
+    it.each([
+      ['hatchet', 10, 28],
+      ['sword', 9, 16],
+      ['mace', 9, 36],
+      ['retractable-blade', 9, 14],
+    ] as const)(
+      'should double %s damage with TSM at heat 9+',
+      (attackType, heat, expected) => {
+        expect(
+          calculateHandWeaponDamage(
+            attackType,
+            makeInput({
+              attackerTonnage: 70,
+              attackType,
+              hasTSM: true,
+              heat,
+            }),
+          ),
+        ).toBe(expected);
+      },
+    );
   });
 
   describe('underwater halving', () => {
@@ -152,31 +89,24 @@ describe('physicalAttacks', () => {
       expect(result.reason).toContain('fired');
     });
 
-    it('disallows punch with the selected arm missing', () => {
-      expect(
-        canPunch(
-          makeInput({
-            limb: 'leftArm',
-            attackerDestroyedLocations: ['left_arm'],
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'LimbMissing',
-      });
-
-      expect(
-        canPunch(
-          makeInput({
-            arm: 'right',
-            attackerDestroyedLocations: ['right_arm'],
-          }),
-        ),
-      ).toMatchObject({
-        allowed: false,
-        reasonCode: 'LimbMissing',
-      });
-    });
+    it.each([
+      [
+        'limb selector',
+        { limb: 'leftArm', attackerDestroyedLocations: ['left_arm'] },
+      ],
+      [
+        'arm selector',
+        { arm: 'right', attackerDestroyedLocations: ['right_arm'] },
+      ],
+    ] as const)(
+      'disallows punch with the selected arm missing (%s)',
+      (_label, extra) => {
+        expect(canPunch(makeInput(extra))).toMatchObject({
+          allowed: false,
+          reasonCode: 'LimbMissing',
+        });
+      },
+    );
 
     it('disallows punch when No Arms quirk is present', () => {
       const result = canPunch(makeInput({ unitQuirks: ['no_arms'] }));

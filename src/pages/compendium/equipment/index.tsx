@@ -1,11 +1,4 @@
-/**
- * Equipment Browser Page (Compendium Section)
- * Browse and search the equipment catalog with filtering and multiple view modes.
- * Inspired by COMP/CON's efficient, compact UI layout.
- *
- * Uses centralized colors from @/utils/colors/equipmentColors.ts
- */
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 
 import type { ViewMode } from '@/components/ui';
 
@@ -163,9 +156,6 @@ function EquipmentResults({
 
 export default function EquipmentListPage(): React.ReactElement {
   const [equipment, setEquipment] = useState<EquipmentEntry[]>([]);
-  const [filteredEquipment, setFilteredEquipment] = useState<EquipmentEntry[]>(
-    [],
-  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -186,7 +176,6 @@ export default function EquipmentListPage(): React.ReactElement {
         '/api/equipment/catalog',
       );
       setEquipment(data);
-      setFilteredEquipment(data);
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -198,15 +187,10 @@ export default function EquipmentListPage(): React.ReactElement {
     void fetchEquipment();
   }, [fetchEquipment]);
 
-  // Apply filters
-  const applyFilters = useCallback(() => {
-    setFilteredEquipment(filterEquipment(equipment, filters));
-    setCurrentPage(1);
-  }, [equipment, filters]);
-
-  useEffect(() => {
-    applyFilters();
-  }, [applyFilters]);
+  const filteredEquipment = useMemo(
+    () => filterEquipment(equipment, filters),
+    [equipment, filters],
+  );
 
   // Pagination
   const totalPages = Math.ceil(filteredEquipment.length / ITEMS_PER_PAGE);
@@ -221,10 +205,12 @@ export default function EquipmentListPage(): React.ReactElement {
     value: FilterState[K],
   ) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
+    setCurrentPage(1);
   };
 
   const clearFilters = () => {
     setFilters(EMPTY_FILTERS);
+    setCurrentPage(1);
   };
 
   if (loading) {

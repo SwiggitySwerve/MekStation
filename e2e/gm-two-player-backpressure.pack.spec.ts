@@ -57,12 +57,12 @@ import {
   driveUntilPlayer2Capped,
   firstAuthorityAfter,
   installAckSwallow,
-  installIntentTap,
   launchThreeViewersToMovement,
   P2_VAULT_PASSWORD,
   playerUnacked,
   readViewerBoundEvidence,
   recoverSpectatorAfterIsolation,
+  relayMatchSocket,
   VIEWER_UNACKED_CAP,
 } from './helpers/viewerUnackedBound';
 
@@ -96,26 +96,14 @@ test('E2E-74 a slowed Player 2 pauses and recovers while GM and Player 1 hold th
   const p1Page = await openContextPage(browser);
   const p2Page = await openContextPage(browser);
   const socketUrls: string[] = [];
-  const gmTap = installIntentTap(gmPage, socketUrls);
   const p2Drop = installAckSwallow(p2Page, socketUrls);
   // Routes first: every page in this pack is routed, so Playwright's
   // WebSocket mock is what the observer's accessor must end up wrapping.
   // arm() is what starts the stall, so Movement still reaches Player 2.
   await Promise.all([
-    gmTap.install(),
+    relayMatchSocket(gmPage, socketUrls),
     p2Drop.install(),
-    p1Page.routeWebSocket(
-      (url) => {
-        if (url.pathname !== '/api/multiplayer/socket') return false;
-        socketUrls.push(url.toString());
-        return true;
-      },
-      (route) => {
-        const server = route.connectToServer();
-        route.onMessage((message) => server.send(message));
-        server.onMessage((message) => route.send(message));
-      },
-    ),
+    relayMatchSocket(p1Page, socketUrls),
   ]);
   await Promise.all(
     [gmPage, p1Page, p2Page].map((page) => armTacticalObserver(page.context())),

@@ -12,14 +12,12 @@ interface ReviewStepProps {
   identity: IPilotIdentity;
   mode: CreationMode;
   currentSkills: IPilotSkills;
-  isCustomMode: boolean;
 }
 
 export function ReviewStep({
   identity,
   mode,
   currentSkills,
-  isCustomMode,
 }: ReviewStepProps): React.ReactElement {
   return (
     <div className="space-y-6">
@@ -68,7 +66,7 @@ export function ReviewStep({
       </Card>
 
       <CombatSkills skills={currentSkills}>
-        {isCustomMode && <PointCost skills={currentSkills} />}
+        {mode === 'custom' && <PointCost skills={currentSkills} />}
       </CombatSkills>
 
       {mode === 'statblock' && (

@@ -587,4 +587,74 @@ describe('ForceDetailPage — live production search + detail integration', () =
     expect(screen.getByText('100t')).toBeInTheDocument();
     expect(screen.getByText('45t')).toBeInTheDocument();
   });
+
+  describe('malformed assignment isolation', () => {
+    beforeEach(() => {
+      activeForce = {
+        id: 'force-1',
+        name: 'Corrupted Slot Force',
+        forceType: ForceType.Lance,
+        status: ForceStatus.Active,
+        childIds: [],
+        assignments: [
+          {
+            id: 'slot-1',
+            unitId: 'battlemechs:tomahawk-c',
+            pilotId: null,
+            position: ForcePosition.Commander,
+            slot: 1,
+          },
+          {
+            id: 'slot-2',
+            unitId: 'aerospace:',
+            pilotId: null,
+            position: ForcePosition.Lead,
+            slot: 2,
+          },
+          {
+            id: 'slot-3',
+            unitId: 'aerospace:tomahawk-c',
+            pilotId: null,
+            position: ForcePosition.Member,
+            slot: 3,
+          },
+          {
+            id: 'slot-4',
+            unitId: '   ',
+            pilotId: null,
+            position: ForcePosition.Scout,
+            slot: 4,
+          },
+        ],
+        stats: {
+          complete: false,
+          missingUnits: [],
+          totalBV: 0,
+          totalTonnage: 145,
+          assignedPilots: 0,
+          assignedUnits: 4,
+          emptySlots: 0,
+          averageSkill: null,
+        },
+        createdAt: '2026-12-12T00:00:00.000Z',
+        updatedAt: '2026-12-12T00:00:00.000Z',
+      };
+    });
+
+    it('skips malformed and blank assignment refs in getAssignedUnitIds without throwing', () => {
+      expect(getAssignedUnitIds(activeForce)).toEqual([
+        'tomahawk-c',
+        'aerospace:tomahawk-c',
+      ]);
+    });
+
+    it('renders ForceDetailPage and valid sibling slots even when one slot holds a malformed reference', async () => {
+      expect(() => render(<ForceDetailPage />)).not.toThrow();
+
+      await waitFor(() => {
+        expect(screen.getByText('Tomahawk C')).toBeInTheDocument();
+      });
+      expect(screen.getByText("Tomahawk 'C'")).toBeInTheDocument();
+    });
+  });
 });

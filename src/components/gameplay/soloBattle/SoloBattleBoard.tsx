@@ -25,6 +25,7 @@ import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 import { withPowerReverse } from '@/utils/gameplay/movement/backwardMove';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
@@ -46,15 +47,6 @@ import {
 } from '../FlightOrders/RunwayOrders';
 import { useFlightDraft } from '../FlightOrders/useFlightDraft';
 import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
-/**
- * SoloBattleBoard — the human side of an active solo campaign battle.
- *
- * The board is presentational: it projects the server's session onto the
- * shared tactical map and planners, collects the player's choices, and
- * proposes CampaignActions through props. It never resolves an action,
- * drives an engine, fetches or navigates. The parent owns transport,
- * feedback, rules, outcomes and resume.
- */
 import { physicalTargetHiddenPredicate } from '../PhysicalAttackPanel.visibility';
 import { ServerBattle } from '../serverBattle/ServerBattle';
 import { unitNames } from '../soloUnitDisplay';
@@ -64,7 +56,6 @@ import {
   buildSoloTokens,
   CONCEDE_ACTION,
   enemyTargets,
-  hexKey,
   passAction,
   previewMoveOrder,
   reachableDestinations,
@@ -122,6 +113,8 @@ function useArrivalScroll() {
   return board;
 }
 
+/** Presentational: it proposes CampaignActions through props and never
+ * resolves an action, drives an engine, fetches or navigates. */
 export function SoloBattleBoard(
   props: ISoloBattleBoardProps,
 ): React.ReactElement | null {
@@ -363,8 +356,8 @@ function LegacySoloBoard({
 
   const handleHexClick = (hex: IHexCoordinate) => {
     if (busy || phase !== GamePhase.Movement || !playerUnitId) return;
-    const key = hexKey(hex);
-    if (destinations.some((candidate) => hexKey(candidate.hex) === key))
+    const key = coordToKey(hex);
+    if (destinations.some((candidate) => coordToKey(candidate.hex) === key))
       updatePlan({ destination: key });
   };
   const handleTokenClick = (unitId: string) => {
@@ -383,7 +376,7 @@ function LegacySoloBoard({
     playerAdapted[0]?.id ??
     null;
   const destination = destinations.find(
-    (hex) => hexKey(hex.hex) === plan.destination,
+    (hex) => coordToKey(hex.hex) === plan.destination,
   );
   // The panel and the destination marker must agree on the price of the
   // complete order, including a final turn away from the direction of travel.

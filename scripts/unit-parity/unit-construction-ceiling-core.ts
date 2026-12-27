@@ -8,15 +8,9 @@
  * - mm-data:    `50f7efef0c9f775b0258f8283525ed4f906e1985`
  * - mekhq:      `e7adc2c6f3b17ec8ad243d30843e22207fe935e4`
  */
+import { BEHAVIOR_GOAL_PINS } from './unit-construction-behavior';
 
-export const CEILING_GOAL_PINS = {
-  megamek: '48fcb2f64a1b3f2d575707ce5653dad64927b587',
-  megameklab: '62bf19360382049e2e6a1e8f24e859e27bdc5878',
-  mmData: '50f7efef0c9f775b0258f8283525ed4f906e1985',
-  mekhq: 'e7adc2c6f3b17ec8ad243d30843e22207fe935e4',
-} as const;
-
-const MM = CEILING_GOAL_PINS.megamek;
+const MM = BEHAVIOR_GOAL_PINS.megamek;
 
 /** All 5 enum constants in pinned MegaMek `Ceil.java:37-42`. */
 export const JAVA_CEIL_INCREMENTS = [
@@ -38,18 +32,7 @@ const CEIL_MULTIPLIERS: Readonly<Record<JavaCeilIncrement, number>> = {
   KILO: 1000.0,
 };
 
-const THREE_STEP_OBSERVE_SET: ReadonlySet<JavaCeilIncrement> = new Set([
-  'TON',
-  'HALF_TON',
-  'KILO',
-]);
-
 export const CEIL_TOLERANCE = 1e-9;
-
-export type ObserveCeilingFn = (
-  raw: number,
-  ours: number,
-) => string | undefined;
 
 export interface ICeilingRulePin {
   readonly megamekCommit: string;
@@ -172,37 +155,11 @@ export function classifyJavaCeil(
   return hits.length === 1 ? hits[0] : undefined;
 }
 
-export function checkExternalObserveCeiling(
-  observe: ObserveCeilingFn | undefined,
-  raw: number,
-  ours: number,
-  expectedStep: JavaCeilIncrement,
-): string | null {
-  if (!observe) return null;
-  const external = observe(raw, ours);
-  if (THREE_STEP_OBSERVE_SET.has(expectedStep)) {
-    return external === expectedStep
-      ? null
-      : `injected observeCeiling(${raw}, ${ours}) returned ${JSON.stringify(external)}, disagreeing with ${expectedStep}`;
-  }
-  return external === undefined || external === expectedStep
-    ? null
-    : `injected observeCeiling(${raw}, ${ours}) returned ${JSON.stringify(external)}, conflicting with ${expectedStep}`;
-}
-
 export interface IDiscriminatingStimulusSpec {
   readonly label: string;
   readonly raw: number;
   readonly evaluate: () =>
     | { readonly ok: true; readonly weight: number; readonly note?: string }
-    | { readonly ok: false; readonly reason: string };
-}
-
-export interface IBoundaryStimulusSpec {
-  readonly label: string;
-  readonly raw: number;
-  readonly evaluate: () =>
-    | { readonly ok: true; readonly weight: number }
     | { readonly ok: false; readonly reason: string };
 }
 
@@ -213,9 +170,8 @@ export function runDiscriminatingCeilingProbe(config: {
   readonly verifierClass: string;
   readonly owner: string;
   readonly javaPin: ICeilingRulePin;
-  readonly observeCeiling?: ObserveCeilingFn;
   readonly discriminating: readonly IDiscriminatingStimulusSpec[];
-  readonly boundaries: readonly IBoundaryStimulusSpec[];
+  readonly boundaries: readonly IDiscriminatingStimulusSpec[];
   readonly extraControls?: () => {
     readonly stimuli: readonly ICeilingStimulusObservation[];
     readonly failureReason: string | null;
@@ -259,14 +215,6 @@ export function runDiscriminatingCeilingProbe(config: {
       fiveWaySteps.push(step);
       if (!step) {
         failureReason ??= `${item.label}: returned ${outcome.weight} t for raw ${item.raw}, matching [${matches.join(', ')}]`;
-      } else {
-        const extErr = checkExternalObserveCeiling(
-          config.observeCeiling,
-          item.raw,
-          outcome.weight,
-          step,
-        );
-        if (extErr) failureReason ??= `${item.label}: ${extErr}`;
       }
     } else if (matches.length === 0) {
       failureReason ??= `${item.label}: returned ${outcome.weight} t for raw ${item.raw}, matching no Java Ceil`;
@@ -306,7 +254,7 @@ export function runDiscriminatingCeilingProbe(config: {
   }
 
   for (const bound of config.boundaries) {
-    let outcome: ReturnType<IBoundaryStimulusSpec['evaluate']>;
+    let outcome: ReturnType<IDiscriminatingStimulusSpec['evaluate']>;
     try {
       outcome = bound.evaluate();
     } catch (error) {

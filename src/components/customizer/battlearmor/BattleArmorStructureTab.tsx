@@ -45,21 +45,12 @@ interface BattleArmorStructureTabProps {
 export function BattleArmorStructureTab({
   readOnly = false,
 }: BattleArmorStructureTabProps): React.ReactElement {
-  const motionType = useBattleArmorStore((s) => s.motionType);
-  const groundMP = useBattleArmorStore((s) => s.groundMP);
-  const jumpMP = useBattleArmorStore((s) => s.jumpMP);
-  const umuMP = useBattleArmorStore((s) => s.umuMP);
-  const leftManipulator = useBattleArmorStore((s) => s.leftManipulator);
-  const rightManipulator = useBattleArmorStore((s) => s.rightManipulator);
-  const chassisType = useBattleArmorStore((s) => s.chassisType);
-  const weightClass = useBattleArmorStore((s) => s.weightClass);
-  const weightPerTrooper = useBattleArmorStore((s) => s.weightPerTrooper);
-  const squadSize = useBattleArmorStore((s) => s.squadSize);
   const suitMassState = useBattleArmorStore((s) => s);
-
-  const setChassisType = useBattleArmorStore((s) => s.setChassisType);
-  const setWeightClass = useBattleArmorStore((s) => s.setWeightClass);
-  const setWeightPerTrooper = useBattleArmorStore((s) => s.setWeightPerTrooper);
+  const { motionType, groundMP, jumpMP, umuMP } = suitMassState;
+  const { leftManipulator, rightManipulator } = suitMassState;
+  const { chassisType, weightClass, weightPerTrooper, squadSize } =
+    suitMassState;
+  const { setChassisType, setWeightClass, setWeightPerTrooper } = suitMassState;
 
   const maxMassKg = getBattleArmorMaxTrooperMassKg(weightClass);
   const trooperMassValidation = validateTrooperMass(
@@ -80,23 +71,15 @@ export function BattleArmorStructureTab({
     (e: React.ChangeEvent<HTMLInputElement>) => {
       if (readOnly) return;
       const raw = e.target.value;
-      if (raw.trim() === '') {
-        setInvalidMassInput({
-          raw: '',
-          error:
-            validateTrooperMass(Number.NaN, weightClass).errors[0] ??
-            'Trooper mass must be a positive finite number',
-        });
-        return;
-      }
-      const parsed = Number(raw);
+      const blank = raw.trim() === '';
+      const parsed = blank ? Number.NaN : Number(raw);
       if (
         !Number.isFinite(parsed) ||
         parsed <= 0 ||
         !Number.isSafeInteger(Math.round(parsed))
       ) {
         setInvalidMassInput({
-          raw,
+          raw: blank ? '' : raw,
           error:
             validateTrooperMass(parsed, weightClass).errors[0] ??
             'Trooper mass must be a positive finite number',

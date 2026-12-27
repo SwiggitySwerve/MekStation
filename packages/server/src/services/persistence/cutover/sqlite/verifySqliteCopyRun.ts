@@ -76,10 +76,12 @@ async function checkFile(
   }
 }
 
-function inventoryStandaloneSnapshot(
+/** Opens a snapshot read-only and compares a fresh inventory and key list. */
+export function reinventorySnapshot(
   snapshotPath: string,
   entry: ISqliteCopyDatabaseEntry,
 ): { differences: string[]; keysSha256: string } {
+  checkStandaloneDatabase(snapshotPath);
   const db = new Database(snapshotPath, {
     readonly: true,
     fileMustExist: true,
@@ -114,15 +116,6 @@ function snapshotProofKey(
       inventorySha256: sha256Hex(canonicalJson(entry.inventory)),
     }),
   );
-}
-
-/** Opens a snapshot read-only and compares a fresh inventory and key list. */
-export function reinventorySnapshot(
-  snapshotPath: string,
-  entry: ISqliteCopyDatabaseEntry,
-): { differences: string[]; keysSha256: string } {
-  checkStandaloneDatabase(snapshotPath);
-  return inventoryStandaloneSnapshot(snapshotPath, entry);
 }
 
 export async function verifySqliteCopyRun(
@@ -187,7 +180,7 @@ export async function verifySqliteCopyRun(
       if (proofKey !== null && scope !== null && scope.has(proofKey)) {
         continue;
       }
-      const fresh = inventoryStandaloneSnapshot(snapshotChecked.path, entry);
+      const fresh = reinventorySnapshot(snapshotChecked.path, entry);
       for (const difference of fresh.differences) {
         problems.push(`${entry.label}: ${difference}`);
       }

@@ -3,7 +3,6 @@
  * single stock laser. Seat that laser in the upper printed lens rather than
  * on the divider between them (owner ruling, 2026-12-20), and cover the
  * trimmed socket below it with an armour plate (owner ruling, 2026-12-21).
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';

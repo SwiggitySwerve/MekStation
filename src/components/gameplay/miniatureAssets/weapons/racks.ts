@@ -1,7 +1,5 @@
 /**
  * Missile racks and launcher face plates for weapons and pod housings.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IPodWell } from '@/components/gameplay/miniatureHierarchy/podProfile';
 
@@ -186,11 +184,9 @@ export function rackShape({ rating, variant }: IModuleOptions): IRackShape {
   const n = rating!;
   const short = variant === 'srm';
   const cols = short
-    ? n === 2
+    ? n === 2 || n === 4
       ? 2
-      : n === 4
-        ? 2
-        : 3
+      : 3
     : n >= 15
       ? 5
       : n === 5
@@ -319,8 +315,3 @@ export function rackBody(f: Sculpt, { n, cols, w, h, end }: IRackShape): void {
       );
   face(f, n, cols, ...boxFace(w, h), end, false);
 }
-
-// ---------------------------------------------------------------------------
-// Launcher variants drawn on the same box rack. One opening per missile the
-// rating fires; a Thunderbolt fires one large missile.
-// ---------------------------------------------------------------------------

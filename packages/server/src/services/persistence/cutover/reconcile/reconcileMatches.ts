@@ -37,16 +37,16 @@ const STREAM_FIELDS = [
   'recordedSeed',
 ] as const;
 
-function hasSqliteHistory(ctx: IJoinContext, matchId: string): boolean {
+/** The SQLite records holding a history of the match; none when empty. */
+function sqliteHistories(ctx: IJoinContext, matchId: string) {
   const battle = sqliteBattle(ctx, matchId);
-  return Boolean(
-    battle &&
-    (battle.hostedMatch ||
-      battle.matchLog ||
-      battle.soloBattle ||
-      battle.outbox ||
-      battle.receipt),
-  );
+  return [
+    battle?.hostedMatch,
+    battle?.matchLog,
+    battle?.soloBattle?.ref,
+    battle?.outbox?.ref,
+    battle?.receipt,
+  ].filter((ref) => ref !== null && ref !== undefined);
 }
 
 function joinMatch(
@@ -56,7 +56,7 @@ function joinMatch(
 ): IMatchJoin {
   const browser = log.items.map(browserRef);
   const files = fileStreams(ctx, matchId);
-  const sqliteHistory = hasSqliteHistory(ctx, matchId);
+  const sqliteHistory = sqliteHistories(ctx, matchId).length > 0;
   const filePaths = files.map((record) => record.path);
   let gated: ReturnType<typeof analyzeBrowserMatchLog> | null = null;
   const result = (status: MatchJoinStatus): IMatchJoin => {
@@ -89,20 +89,13 @@ function joinMatch(
   }
   const { analysis } = gated;
   if (sqliteHistory) {
-    const battle = sqliteBattle(ctx, matchId);
     block(
       ctx,
       ReconcileBlockerCode.MatchLogNotComparable,
       matchId,
       {
         browser,
-        sqlite: [
-          battle?.hostedMatch,
-          battle?.matchLog,
-          battle?.soloBattle?.ref,
-          battle?.outbox?.ref,
-          battle?.receipt,
-        ].filter((ref) => ref !== null && ref !== undefined),
+        sqlite: sqliteHistories(ctx, matchId),
         files: filePaths,
       },
       'SQLite stores a history for this id but no replay surface digest to compare',

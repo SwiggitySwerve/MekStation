@@ -1,11 +1,6 @@
 /**
  * A paused match names why its controls are disabled, next to them.
  *
- * The pause overlay sits over the map; the action dock sits below it and
- * is not covered. Before this, a pause disabled every control in the
- * dock - the initiative decision included - with no description, so a
- * screen-reader user met dead buttons and no reason. The lifecycle gate
- * already had a resolvable refusal description; a pause now uses it.
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';

@@ -8,6 +8,8 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import type { D6Roller } from '../diceTypes';
 
+import { rollDice } from '../infantry/platoonDamage';
+
 /** Wheels and skirts are torn: a motive roll and nothing else. */
 export function losesMotiveToFlechettes({
   combatState,
@@ -29,10 +31,6 @@ export function flechetteDamage(
   thinArmorHere: boolean,
   d6Roller: D6Roller,
 ): number {
-  if (combatState?.kind === 'platoon')
-    return (
-      2 *
-      Array.from({ length: dice }, d6Roller).reduce((sum, die) => sum + die, 0)
-    );
+  if (combatState?.kind === 'platoon') return 2 * rollDice(dice, d6Roller);
   return thinArmorHere ? dice : 0;
 }

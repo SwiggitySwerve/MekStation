@@ -1,7 +1,6 @@
 /**
  * A removable plate may repeat the same wells molded into its backing.
  * Prove both sets on the current mesh, then cap only the blind pockets.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

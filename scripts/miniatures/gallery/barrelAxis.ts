@@ -1,7 +1,6 @@
 /**
  * Measure a single, already selected artist barrel. Neither the bounding
  * box nor the most forward vertex alone defines the direction of its bore.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 
@@ -58,14 +57,6 @@ const rimRadius = (rim: ISection, x: number, z: number) =>
 /** A fused barrel shares a shell with the arm. Keep its selected side of
  * the collar, including triangles that cross the actual trim plane. */
 export function barrelFaces(
-  mesh: IStripMesh,
-  c: ICandidate | { kind: 'shell'; shell: number },
-  sign: number,
-): Face[] {
-  return selectedFaces(mesh, c, sign);
-}
-
-function selectedFaces(
   mesh: IStripMesh,
   c: ICandidate | { kind: 'shell'; shell: number },
   sign: number,
@@ -1047,7 +1038,7 @@ function measure(
   const support = purpose === 'support';
   const faces =
     purpose === 'retained'
-      ? selectedFaces(mesh, c, sign, c.center[1])
+      ? barrelFaces(mesh, c, sign, c.center[1])
       : barrelFaces(mesh, c, sign);
   if (
     purpose === 'removal' &&

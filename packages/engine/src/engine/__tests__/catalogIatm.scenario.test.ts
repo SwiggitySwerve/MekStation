@@ -4,14 +4,11 @@
  * 48fcb2f64a1b). Standard rounds do 2 a missile, in the ATM's
  * groups of 5 (TWRulesWeapons.java:65).
  */
-import type { IGameEvent } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
 
 import { catalogBattle } from './catalogBattle';
-
-const of = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events.filter((e) => e.type === type).map((e) => e.payload as T);
+import { of } from './catalogSupport.test-helpers';
 
 describe.each([
   ['Dragonfly Z', /-iatm-3-/, [5, 1]],

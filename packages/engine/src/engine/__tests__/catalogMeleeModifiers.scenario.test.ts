@@ -2,7 +2,6 @@
  * To-hit modifiers of melee attacks (PhysicalAttackAction.java:176-305,
  * ChargeAttackAction.java:296-310, DfaAttackAction.java:336-358).
  */
-import { MovementType } from '@/types/gameplay';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   calculateChargeToHit,
@@ -11,8 +10,7 @@ import {
   calculatePushToHit,
 } from '@/utils/gameplay/physicalAttacks';
 
-import { closeQuarters, computerAttacks, playerKick } from './meleeBattle';
-import { hasMoved } from './unitCircumstances';
+import { computerAttacks, duel, playerKick } from './meleeBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const SUPERHEAVY = 'battlemechs/5-civil-war/standard/Omega SHP-4X';
@@ -22,11 +20,7 @@ const MODULAR_ARMOR = 'battlemechs/5-civil-war/standard/Banshee BNC-11X';
 
 /** The declared number of the player's kick, and of the simulator's attack. */
 function kickNumbers(attacker: string, target: string) {
-  const battle = closeQuarters(attacker, target);
-  for (const id of ['target', 'attacker']) {
-    hasMoved(battle.session, id, MovementType.Stationary, 0);
-  }
-  battle.session.completePhysicalAttack('target');
+  const battle = duel(attacker, target);
   const { simulated } = computerAttacks(battle);
   return {
     player: playerKick(battle)[0]?.toHitNumber,
@@ -65,7 +59,6 @@ it('adds the piloting difference to a charge', () => {
   expect(charge.finalToHit).toBe(7);
 });
 
-// A player's battle cannot field battle armor yet, so these ask the rule.
 it('adds 1 to a kick at battle armor', () => {
   const kick = calculateKickToHit({
     ...input,

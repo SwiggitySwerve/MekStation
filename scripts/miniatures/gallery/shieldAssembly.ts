@@ -1,7 +1,6 @@
 /**
  * Reassemble an independent, labelled CN11-OD stock print. Its six shell
  * witnesses and cuts never belong to the OE gallery carrier or a custom fit.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

@@ -4,7 +4,7 @@
  * These wire a real `CampaignMatchHost` + `CampaignSyncSession` + a real
  * guest `useCampaignMirrorStore` to the CO2 `CampaignGmArbiter` and
  * `composeCoopEncounter` / `reconcileCoopBattle` layers, and assert the
- * four spec-level co-op scenarios:
+ * three spec-level co-op scenarios:
  *
  *   9.1 a co-op mission with both players deploying composes both
  *       rosters on the shared side;
@@ -12,9 +12,7 @@
  *       player's campaign mirror current with the post-battle events;
  *   9.3 in host-review mode a guest HireOffer proposal is approved and
  *       both campaign views converge; a second proposal is vetoed and
- *       commits nothing;
- *   9.4 in auto-approve mode a valid guest proposal commits with no host
- *       step; an over-balance proposal is still rejected.
+ *       commits nothing.
  */
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
@@ -124,8 +122,6 @@ beforeEach(() => {
       GUEST_PEER,
     );
 });
-
-afterEach(() => {});
 
 describe('9.1 — co-op mission with both players deploying', () => {
   it('composes both rosters on the shared side', () => {

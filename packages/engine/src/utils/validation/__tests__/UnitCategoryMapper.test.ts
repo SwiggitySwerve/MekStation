@@ -5,13 +5,7 @@ import {
   getUnitTypesInCategory,
   isUnitTypeInCategory,
   isMechType,
-  isAerospaceType,
-  isPersonnelType,
-  isCombatMech,
-  requiresGyro,
   requiresMinimumHeatSinks,
-  getAllCategories,
-  getAllUnitTypes,
   isValidUnitType,
 } from '@/utils/validation/UnitCategoryMapper';
 
@@ -82,32 +76,9 @@ describe('UnitCategoryMapper', () => {
       expect(isMechType(UnitType.BATTLEMECH)).toBe(true);
       expect(isMechType(UnitType.VEHICLE)).toBe(false);
     });
-
-    it('isAerospaceType should return true for aerospace types', () => {
-      expect(isAerospaceType(UnitType.AEROSPACE)).toBe(true);
-      expect(isAerospaceType(UnitType.BATTLEMECH)).toBe(false);
-    });
-
-    it('isPersonnelType should return true for personnel types', () => {
-      expect(isPersonnelType(UnitType.INFANTRY)).toBe(true);
-      expect(isPersonnelType(UnitType.BATTLEMECH)).toBe(false);
-    });
   });
 
   describe('Requirement helpers', () => {
-    it('isCombatMech should return true only for BATTLEMECH and OMNIMECH', () => {
-      expect(isCombatMech(UnitType.BATTLEMECH)).toBe(true);
-      expect(isCombatMech(UnitType.OMNIMECH)).toBe(true);
-      expect(isCombatMech(UnitType.INDUSTRIALMECH)).toBe(false);
-    });
-
-    it('requiresGyro should return true for mechs except ProtoMech', () => {
-      expect(requiresGyro(UnitType.BATTLEMECH)).toBe(true);
-      expect(requiresGyro(UnitType.OMNIMECH)).toBe(true);
-      expect(requiresGyro(UnitType.INDUSTRIALMECH)).toBe(true);
-      expect(requiresGyro(UnitType.PROTOMECH)).toBe(false);
-    });
-
     it('requiresMinimumHeatSinks should return true for every Mek type', () => {
       expect(requiresMinimumHeatSinks(UnitType.BATTLEMECH)).toBe(true);
       expect(requiresMinimumHeatSinks(UnitType.OMNIMECH)).toBe(true);
@@ -116,22 +87,6 @@ describe('UnitCategoryMapper', () => {
   });
 
   describe('Metadata helpers', () => {
-    it('getAllCategories should return all categories', () => {
-      const categories = getAllCategories();
-      expect(categories).toContain(UnitCategory.MECH);
-      expect(categories).toContain(UnitCategory.VEHICLE);
-      expect(categories).toContain(UnitCategory.AEROSPACE);
-      expect(categories).toContain(UnitCategory.PERSONNEL);
-      expect(categories.length).toBe(4);
-    });
-
-    it('getAllUnitTypes should return all unit types', () => {
-      const types = getAllUnitTypes();
-      expect(types).toContain(UnitType.BATTLEMECH);
-      expect(types).toContain(UnitType.VEHICLE);
-      expect(types.length).toBeGreaterThan(10);
-    });
-
     it('isValidUnitType should return true for valid types and false for invalid', () => {
       expect(isValidUnitType(UnitType.BATTLEMECH)).toBe(true);
       expect(isValidUnitType('NOT_A_TYPE')).toBe(false);

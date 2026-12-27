@@ -20,7 +20,6 @@ import type {
   useHexGrid,
   useCombatProjectionValidTargetUnitIds,
   useIsometricOcclusionIds,
-  useIsometricOcclusionInfo,
   useIsometricOcclusionInfosByUnit,
   useMovementAnimationsByUnit,
   useOrderedTokens,
@@ -49,9 +48,6 @@ export interface HexMapDisplayState {
   >;
   readonly orderedTokens: ReturnType<typeof useOrderedTokens>;
   readonly hasActiveMovementAnimation: boolean;
-  readonly isometricTerrainOcclusionInfoByUnit: ReturnType<
-    typeof useIsometricOcclusionInfo
-  >;
   readonly isometricTerrainOcclusionInfosByUnit: ReturnType<
     typeof useIsometricOcclusionInfosByUnit
   >;
@@ -66,7 +62,6 @@ export interface HexMapDisplayState {
   readonly selectedWeaponMaxRange: number;
   readonly visibleFiringArcs: readonly UiFiringArc[] | undefined;
   readonly hoveredHex: IHexCoordinate | null;
-  readonly hoverUnreachableReason: string | undefined;
   readonly hoverMovementInfo: IMovementRangeHex | undefined;
   readonly hoverCombatInfo: ICombatRangeHex | undefined;
   readonly hoverTerrainInfo: IHexTerrain | undefined;

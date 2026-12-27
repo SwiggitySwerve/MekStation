@@ -6,7 +6,7 @@
  * game-over check and the per-turn control-detection pass.
  */
 
-import type { IGameState, IUnitGameState } from '@/types/gameplay';
+import type { IGameState } from '@/types/gameplay';
 import type {
   IObjectiveMarker,
   IObjectiveOutcome,
@@ -34,15 +34,6 @@ export function gameSideToObjectiveSide(side: GameSide): ObjectiveSide {
 }
 
 /**
- * True when a unit still occupies a hex for control purposes — it must
- * be alive and not yet withdrawn from the battlefield. A destroyed or
- * retreated unit no longer projects control onto its hex.
- */
-function unitOccupiesHexes(unit: IUnitGameState): boolean {
-  return getUnitOperability(unit).onField;
-}
-
-/**
  * Counts, per side, how many participating units sit on a given hex.
  */
 function occupantsByHex(
@@ -52,7 +43,7 @@ function occupantsByHex(
   let player = 0;
   let opponent = 0;
   for (const unit of Object.values(state.units)) {
-    if (!unitOccupiesHexes(unit)) continue;
+    if (!getUnitOperability(unit).onField) continue;
     if (coordToKey(unit.position) !== hexKey) continue;
     if (unit.side === GameSide.Player) player += 1;
     else if (unit.side === GameSide.Opponent) opponent += 1;
@@ -182,10 +173,8 @@ export function advanceObjectiveControl(
 
 /**
  * The two scenario sides expressed as objective-side strings, with the
- * attacker / defender role mapping. For generated scenarios the player
- * is always the attacker (Capture / Breakthrough) and the defender for
- * `defend` — matching `ScenarioGenerator` placement and the proposal's
- * single-objective model.
+ * attacker / defender role mapping. The player is the attacker in all three
+ * objective types.
  */
 export const ATTACKER_SIDE: ObjectiveSide = 'player';
 const DEFENDER_SIDE: ObjectiveSide = 'opponent';
@@ -216,8 +205,6 @@ function evaluateDestroy(state: IGameState): IObjectiveOutcome | null {
 function evaluateCapture(
   markers: readonly IObjectiveMarker[],
 ): IObjectiveOutcome | null {
-  if (markers.length === 0) return null;
-
   const attackerHoldsAll = markers.every(
     (m) =>
       m.controlSide === ATTACKER_SIDE && m.holdProgress >= m.holdTurnsRequired,
@@ -242,8 +229,6 @@ function evaluateDefend(
   markers: readonly IObjectiveMarker[],
   turnLimit: number,
 ): IObjectiveOutcome | null {
-  if (markers.length === 0) return null;
-
   const attackerHoldsAll = markers.every(
     (m) => m.controlSide === ATTACKER_SIDE,
   );
@@ -284,8 +269,6 @@ function evaluateBreakthrough(
   state: IGameState,
   markers: readonly IObjectiveMarker[],
 ): IObjectiveOutcome | null {
-  if (markers.length === 0) return null;
-
   const exitHexKeys = new Set(markers.map((m) => m.hexKey));
   // Every breakthrough marker carries the same required-units count;
   // a single objective hex is the common case.
@@ -294,7 +277,7 @@ function evaluateBreakthrough(
   let reached = 0;
   for (const unit of Object.values(unitsPresent(state))) {
     if (unit.side !== GameSide.Player) continue;
-    if (!unitOccupiesHexes(unit)) continue;
+    if (!getUnitOperability(unit).onField) continue;
     if (exitHexKeys.has(coordToKey(unit.position))) reached += 1;
   }
 
@@ -345,7 +328,5 @@ export function evaluateObjectiveOutcome(
       return evaluateDefend(state, sameType, turnLimit);
     case 'breakthrough':
       return evaluateBreakthrough(state, sameType);
-    default:
-      return evaluateDestroy(state);
   }
 }

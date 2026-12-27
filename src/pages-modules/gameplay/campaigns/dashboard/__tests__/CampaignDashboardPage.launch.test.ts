@@ -1,16 +1,8 @@
 /**
  * The dashboard's launch decision, and what the user is told when it fails.
  *
- * HARNESS NOTE, stated plainly: these rows exercise the extracted launch
- * module, which is where every line of the dashboard's 10.3 behaviour
- * lives - resolving the authority and classifying the failure. What they
- * do NOT cover is the component's own plumbing (the mount effect that
- * reads the head, the `useState` that holds it, the store call that
- * reports the conflict). That plumbing is three lines of wiring around
- * these functions; a full React render of `CampaignDashboardPage` would
- * need the campaign store, the roster store, the route loader and the
- * catalog fetch all stood up, and would still be asserting on these same
- * two functions through several layers of indirection.
+ * These rows cover the extracted launch module only: head hydration and
+ * conflict reporting in the page are outside this suite.
  */
 
 import type { CampaignLaunchHeadRead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
@@ -134,9 +126,7 @@ describe('resolveDashboardLaunchForces', () => {
   });
 
   it('throws rather than launching ungated when the authority is unreachable', async () => {
-    globalThis.fetch = jest.fn(async () => {
-      throw new Error('offline');
-    }) as unknown as typeof fetch;
+    globalThis.fetch = jest.fn().mockRejectedValue(new Error('offline'));
 
     await expect(
       resolveDashboardLaunchForces({

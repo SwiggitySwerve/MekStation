@@ -208,7 +208,6 @@ export function GameplayActionDockSlot({
       <div className="hidden" data-testid="legacy-action-bar-mount">
         <ActionBar
           phase={actionContext.phase}
-          canUndo={false}
           canAct={isPlayerTurn && commandGate?.available !== false}
           enterOwnedByRail={hasPhaseAdvanceControl}
           onAction={onAction}

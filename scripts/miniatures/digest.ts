@@ -1,5 +1,4 @@
 /** Digests of model files, apart from the painter that `preview` loads.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { createHash } from 'node:crypto';
 

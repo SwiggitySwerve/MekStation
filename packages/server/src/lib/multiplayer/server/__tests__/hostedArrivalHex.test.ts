@@ -5,11 +5,11 @@
  */
 import type { IGameEvent } from '@/types/gameplay';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { GameEventType } from '@/types/gameplay';
 
 import {
   CrewBattle,
+  fakeTimeouts,
   refusals,
   type CrewSocket,
 } from './coopUnitControl.test-helpers';
@@ -23,19 +23,7 @@ beforeEach(async () => {
     arrivals: { 'unit-ally': 2, 'unit-rival': 2 },
   });
   // Only the reconnect timer is simulated; the store and queue are real.
-  jest.useFakeTimers({
-    doNotFake: [
-      'Date',
-      'hrtime',
-      'nextTick',
-      'performance',
-      'queueMicrotask',
-      'setImmediate',
-      'clearImmediate',
-      'setInterval',
-      'clearInterval',
-    ],
-  });
+  fakeTimeouts();
 });
 
 afterEach(async () => {

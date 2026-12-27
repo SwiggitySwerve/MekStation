@@ -244,9 +244,7 @@ function interpolatePathPoint(
 
   const segmentMs =
     mode === MovementTypeValue.Run ? RUN_SEGMENT_MS : WALK_SEGMENT_MS;
-  const segmentCount = Math.max(0, path.length - 1);
-  if (segmentCount === 0) return projectHex(end);
-
+  const segmentCount = path.length - 1;
   const segmentIndex = Math.min(
     segmentCount - 1,
     Math.floor(elapsedMs / segmentMs),

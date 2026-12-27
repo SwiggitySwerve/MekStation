@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -24,6 +23,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { matchesWaistRims, moveShells } from '../gallery/moveShells';
 import { repairLegs } from '../gallery/repairLegs';
 import { stripMesh } from '../gallery/stripMesh';
+import { geometrySurface } from './geometrySurface.test-support';
 
 function box(
   group: G,
@@ -31,14 +31,11 @@ function box(
   size: FrameVec3,
   material = M.Armor,
 ): IMiniatureSurface {
-  const geom = new BoxGeometry(...size).translate(...center);
-  return {
-    group,
+  return geometrySurface(
+    new BoxGeometry(...size).translate(...center),
     material,
-    indices: new Uint32Array(geom.getIndex()!.array),
-    positions: new Float32Array(geom.getAttribute('position').array),
-    normals: new Float32Array(geom.getAttribute('normal').array),
-  };
+    group,
+  );
 }
 
 const upper = box(G.Upper, [0, 0, 13], [14, 5, 6], M.Eye);

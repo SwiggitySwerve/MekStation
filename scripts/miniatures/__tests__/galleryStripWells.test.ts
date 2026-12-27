@@ -1,6 +1,5 @@
 /**
  * Blind launcher wells on the same welded shell as the armor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   BoxGeometry,
@@ -30,15 +29,14 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import type { IGalleryGeometry } from '../gallery/types';
 
 import { pairedCappedRack } from '../gallery/cappedRack';
-import { readGalleryJobs } from '../gallery/inputs';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { shellTree } from '../gallery/stripShellGeometry';
 import { backingWells } from '../gallery/stripWellsBacking';
 import { crosses } from '../mounts/checks';
+import { readStockPrint } from './galleryPrint.test-support';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -67,13 +65,7 @@ function surface(
   group = G.Upper,
   material = M.Armor,
 ): IMiniatureSurface {
-  return {
-    group,
-    material,
-    positions: Float32Array.from(b.getAttribute('position').array),
-    normals: Float32Array.from(b.getAttribute('normal').array),
-    indices: Uint32Array.from(b.index!.array),
-  };
+  return geometrySurface(b, material, group);
 }
 const body = [
   surface(new BoxGeometry(9, 5, 25).translate(0, 0, 12.5), G.Lower),
@@ -392,15 +384,7 @@ describe('recessed launcher removal', () => {
   itWithModels(
     'clears the nine matching wells molded into the Tundra Wolf forearm while keeping its actual seat and surrounding rim',
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs(['tundra-wolf-2']);
-      const rosters = new Map();
-      for (const id of job.body.variantIds)
-        rosters.set(id, await readGalleryRoster(id, MechConfiguration.BIPED));
-      const pick = selectGalleryPrint(job, recipes, rosters, directory);
+      const { print: pick } = await readStockPrint('tundra-wolf-2');
       expect(pick.asset.id).toBe('tundra-wolf-4');
       for (const { strip: result, original } of [pick.studio, pick.board]) {
         const root = result.removals.find((r) => r.location === L.LEFT_ARM)!;

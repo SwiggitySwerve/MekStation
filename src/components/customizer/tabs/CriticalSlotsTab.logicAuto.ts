@@ -1,10 +1,11 @@
 import type { MutableRefObject } from 'react';
 
+import type { AutoModeSettings } from '@/stores/useCustomizerStore';
 import type { EngineType } from '@/types/construction/EngineType';
 import type { GyroType } from '@/types/construction/GyroType';
-import type { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
+import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import {
   type KeptCell,
   compactEquipmentSlots,
@@ -20,12 +21,6 @@ type AssignmentBatch = ReturnType<typeof fillUnhittableSlots>['assignments'];
 type AssignmentResult = { readonly assignments: AssignmentBatch };
 type BulkUpdateEquipmentLocations = (assignments: AssignmentBatch) => void;
 type AutoRunningRef = MutableRefObject<boolean>;
-
-interface AutoModeSettingsView {
-  readonly autoFillUnhittables: boolean;
-  readonly autoCompact: boolean;
-  readonly autoSort: boolean;
-}
 
 interface AssignmentActionArgs {
   readonly readOnly: boolean;
@@ -43,13 +38,13 @@ interface AssignmentActionArgs {
 }
 
 interface AutoFillArgs extends AssignmentActionArgs {
-  readonly autoModeSettings: AutoModeSettingsView;
+  readonly autoModeSettings: AutoModeSettings;
   readonly isAutoRunning: AutoRunningRef;
   readonly unallocatedUnhittableCount: number;
 }
 
 interface AutoOrganizeArgs extends AssignmentActionArgs {
-  readonly autoModeSettings: AutoModeSettingsView;
+  readonly autoModeSettings: AutoModeSettings;
   readonly isAutoRunning: AutoRunningRef;
 }
 
@@ -79,20 +74,26 @@ export function runFillAction(args: AssignmentActionArgs): void {
   );
 }
 
+type OrganizeArgs = Omit<
+  AssignmentActionArgs,
+  'readOnly' | 'bulkUpdateEquipmentLocations'
+>;
+
+function organize(
+  operation: typeof sortEquipmentBySize,
+  args: OrganizeArgs,
+): AssignmentResult {
+  return operation({
+    ...args,
+    configuration: args.configuration ?? MechConfiguration.BIPED,
+    isOmni: args.isOmni ?? false,
+  });
+}
+
 export function runCompactAction(args: AssignmentActionArgs): void {
   if (args.readOnly) return;
   applyAssignments(
-    compactEquipmentSlots(
-      args.equipment,
-      args.engineType,
-      args.engineRating,
-      args.gyroType,
-      args.configuration,
-      args.isOmni,
-      args.armActuators,
-      args.cockpitType,
-      args.keptCells,
-    ),
+    organize(compactEquipmentSlots, args),
     args.bulkUpdateEquipmentLocations,
   );
 }
@@ -100,17 +101,7 @@ export function runCompactAction(args: AssignmentActionArgs): void {
 export function runSortAction(args: AssignmentActionArgs): void {
   if (args.readOnly) return;
   applyAssignments(
-    sortEquipmentBySize(
-      args.equipment,
-      args.engineType,
-      args.engineRating,
-      args.gyroType,
-      args.configuration,
-      args.isOmni,
-      args.armActuators,
-      args.cockpitType,
-      args.keptCells,
-    ),
+    organize(sortEquipmentBySize, args),
     args.bulkUpdateEquipmentLocations,
   );
 }
@@ -158,47 +149,12 @@ export function scheduleAutoFillUnhittables({
   };
 }
 
-function chooseAutoOrganizeResult({
-  autoModeSettings,
-  equipment,
-  engineType,
-  engineRating,
-  gyroType,
-  armActuators,
-  cockpitType,
-  configuration,
-  isOmni,
-  keptCells,
-}: Omit<
-  AutoOrganizeArgs,
-  'readOnly' | 'bulkUpdateEquipmentLocations' | 'isAutoRunning'
->): AssignmentResult | undefined {
-  if (autoModeSettings.autoSort) {
-    return sortEquipmentBySize(
-      equipment,
-      engineType,
-      engineRating,
-      gyroType,
-      configuration,
-      isOmni,
-      armActuators,
-      cockpitType,
-      keptCells,
-    );
-  }
-  if (autoModeSettings.autoCompact) {
-    return compactEquipmentSlots(
-      equipment,
-      engineType,
-      engineRating,
-      gyroType,
-      configuration,
-      isOmni,
-      armActuators,
-      cockpitType,
-      keptCells,
-    );
-  }
+function chooseAutoOrganizeResult(
+  { autoSort, autoCompact }: AutoModeSettings,
+  args: OrganizeArgs,
+): AssignmentResult | undefined {
+  if (autoSort) return organize(sortEquipmentBySize, args);
+  if (autoCompact) return organize(compactEquipmentSlots, args);
   return undefined;
 }
 
@@ -241,8 +197,7 @@ export function scheduleAutoOrganizeEquipment({
   isAutoRunning.current = true;
   const timer = setTimeout(() => {
     applyAutoOrganizeResult(
-      chooseAutoOrganizeResult({
-        autoModeSettings,
+      chooseAutoOrganizeResult(autoModeSettings, {
         equipment,
         engineType,
         engineRating,

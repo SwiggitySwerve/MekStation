@@ -14,17 +14,24 @@ import {
   type TokenUnitType,
   type VehicleMotionType,
 } from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
+import { entryAt } from '@/utils/indexed';
 
 import {
   requireCombatProjection,
   type tacticalMapCombatGrid,
   tacticalMapCombatSession,
-} from './tactical-map.combat-scenarios';
+  weaponStatusToCommitWeapon,
+} from './tactical-map.combat-scenarios.core';
 import {
-  createTacticalMapGameStateForTokens,
   createTacticalMapMechToken,
+  tacticalMapCombatStateForTokens,
 } from './tactical-map.fixture-helpers';
+
+export { tacticalMapCombatStateForTokens } from './tactical-map.fixture-helpers';
 
 export type TacticalMapCombatGrid = ReturnType<typeof tacticalMapCombatGrid>;
 
@@ -71,19 +78,6 @@ export function tacticalMapTargetToken(params: {
   });
 }
 
-export function tacticalMapCombatStateForTokens(
-  tokens: readonly IUnitToken[],
-): IGameState {
-  return createTacticalMapGameStateForTokens(tokens, {
-    unitOverrides: () => ({
-      prone: false,
-      shutdown: false,
-      hasRetreated: false,
-      gunnery: 4,
-    }),
-  });
-}
-
 export function tacticalMapWeapon(params: {
   readonly id: string;
   readonly name: string;
@@ -120,38 +114,17 @@ export function tacticalMapUnitWeapons(
   return { attacker: weapons };
 }
 
-function weaponStatusToCommitWeapon(status: IWeaponStatus): IWeapon {
-  return {
-    id: status.id,
-    name: status.name,
-    shortRange: status.ranges.short,
-    mediumRange: status.ranges.medium,
-    longRange: status.ranges.long,
-    extremeRange: status.ranges.extreme,
-    damage: typeof status.damage === 'number' ? status.damage : 0,
-    heat: status.heat,
-    minRange: status.ranges.minimum ?? 0,
-    location: status.location,
-    ammoPerTon:
-      status.ammoRemaining === undefined
-        ? -1
-        : Math.max(1, status.ammoMax ?? status.ammoRemaining),
-    destroyed: status.destroyed,
-    mountingArc: status.mountingArc,
-    mountingArcs: status.mountingArcs,
-    vehicleMountLocation: status.vehicleMountLocation,
-    vehicleIsTurretMounted: status.vehicleIsTurretMounted,
-    isTorpedo: status.isTorpedo,
-  };
-}
-
 function tacticalMapWeaponsByUnit(
   unitWeapons: Record<string, readonly IWeaponStatus[]>,
 ): Map<string, readonly IWeapon[]> {
   return new Map(
     Object.entries(unitWeapons).map(([unitId, weapons]) => [
       unitId,
-      weapons.map(weaponStatusToCommitWeapon),
+      weapons.map((status) => ({
+        ...weaponStatusToCommitWeapon(status),
+        vehicleMountLocation: status.vehicleMountLocation,
+        vehicleIsTurretMounted: status.vehicleIsTurretMounted,
+      })),
     ]),
   );
 }
@@ -164,6 +137,7 @@ export function tacticalMapCombatProjection(params: {
   readonly tokens: readonly IUnitToken[];
   readonly weapons: readonly IWeaponStatus[];
   readonly combatState: IGameState;
+  readonly missingProjectionLabel?: string;
 }): ICombatRangeHex {
   return requireCombatProjection(
     deriveCombatRangeHexes({
@@ -179,6 +153,7 @@ export function tacticalMapCombatProjection(params: {
         projection.hex.q === params.targetHex.q &&
         projection.hex.r === params.targetHex.r,
     ),
+    params.missingProjectionLabel,
   );
 }
 
@@ -200,5 +175,36 @@ export function tacticalMapCommitInput(params: {
     targetId: params.targetId,
     weaponIds: params.weaponIds,
     grid: params.grid,
+  };
+}
+
+/** The tokens' battle with the attacker's chin turret pivoted southwest this turn. */
+export function tacticalMapPivotedChinTurretState(
+  tokens: Parameters<typeof tacticalMapCombatStateForTokens>[0],
+): IGameState {
+  const base = tacticalMapCombatStateForTokens(tokens);
+  return {
+    ...base,
+    units: {
+      ...base.units,
+      attacker: {
+        ...entryAt(base.units, 'attacker'),
+        secondaryFacing: Facing.Southwest,
+        combatState: {
+          kind: 'vehicle',
+          state: {
+            ...createVehicleCombatState({
+              unitId: 'attacker',
+              motionType: GroundMotionType.TRACKED,
+              turretType: TurretType.CHIN,
+              originalCruiseMP: 4,
+              armor: {},
+              structure: {},
+            }),
+            turretPivotedThisTurn: true,
+          },
+        },
+      },
+    },
   };
 }

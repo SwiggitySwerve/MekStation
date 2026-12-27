@@ -1,12 +1,9 @@
-import { EventEmitter } from 'node:events';
-
 /**
  * Battle conditions and the Core house rules in a hosted match: the move the
  * server takes is the move the player's screen offers from its mirror.
  */
 import type { IGameEvent, IPilotHitPayload } from '@/types/gameplay';
 import type { IGameIntent } from '@/types/gameplay/GameSessionInterfaces';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { rulesFingerprint } from '@/constants/appVersion';
 import { adapted } from '@/engine/__tests__/catalogBattle';
@@ -22,7 +19,6 @@ import {
   networkedMoverContext,
   previewNetworkedMove,
 } from '@/lib/multiplayer/hostedMovementPlan';
-import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { buildHostGameUnitFromAdapted } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -46,12 +42,11 @@ import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
-
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
-import { headOf, quotingHead, recordOnHost } from './viewerHead.test-helpers';
+import { WireSocket } from './hostedBattle.test-helpers';
+import { quotingHead, recordOnHost } from './viewerHead.test-helpers';
 
 const HOST = 'pid_host';
 const GUEST = 'pid_guest';
@@ -59,60 +54,6 @@ const MATCH = 'mp-battle-rules';
 /** A dice seed for the seatbelt case below. */
 const SEED = 6;
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
-
-class WireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(): void {
-    this.readyState = 3;
-    this.emit('close');
-  }
-
-  private read(): { sequence?: number; event: object }[] {
-    return this.sent.flatMap((frame) => {
-      if (frame.kind === 'Event') {
-        return [
-          { sequence: frame.deliverySequence, event: frame.event as object },
-        ];
-      }
-      return frame.kind === 'ReplayChunk'
-        ? frame.events.map((event, index) => ({
-            sequence: frame.deliverySequences?.[index],
-            event: event as object,
-          }))
-        : [];
-    });
-  }
-
-  ack(): void {
-    this.emit(
-      'message',
-      JSON.stringify({
-        kind: 'DeliveryAck',
-        matchId: MATCH,
-        ts: new Date().toISOString(),
-        streamGeneration: headOf(this.sent).streamGeneration,
-        deliverySequence: Math.max(
-          0,
-          ...this.read().map(({ sequence }) => sequence ?? 0),
-        ),
-      }),
-    );
-  }
-
-  mirror() {
-    const mirror = buildMirrorSession(
-      this.read().map(({ sequence, event }) => ({ sequence, ...event })),
-    );
-    if (!mirror) throw new Error('No mirror');
-    return mirror;
-  }
-}
 
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 4; i += 1) {
@@ -204,7 +145,7 @@ async function hosted(battle: IBattle) {
   /** Join on a new socket, as a player does at first and after a reload. */
   const join = async (playerId: string): Promise<void> => {
     sockets.get(playerId)?.close();
-    const socket = new WireSocket();
+    const socket = new WireSocket(MATCH);
     sockets.set(playerId, socket);
     await bindMultiplayerSocketConnection({
       socket,

@@ -74,6 +74,52 @@ function gridWith(
   return { ...base, hexes };
 }
 
+const WOODS_GRID = gridWith({
+  [coordToKey(S1)]: { terrain: 'light_woods', elevation: 0 },
+});
+const WATER_GRID = gridWith({
+  [coordToKey(S1)]: { terrain: WATER_1, elevation: -1 },
+});
+const BRIDGE_2_GRID = gridWith({
+  [coordToKey(ORIGIN)]: { terrain: WATER_1, elevation: 0 },
+  [coordToKey(S1)]: { terrain: WATER_BRIDGE_2, elevation: 0 },
+});
+const BRIDGE_1_GRID = gridWith({
+  [coordToKey(ORIGIN)]: { terrain: WATER_1, elevation: 0 },
+  [coordToKey(S1)]: { terrain: WATER_BRIDGE_1, elevation: 0 },
+});
+const INFANTRY_CAP: IMovementCapability = {
+  walkMP: 1,
+  runMP: 1,
+  jumpMP: 0,
+  movementTerrainProfile: 'infantry',
+  movementHeatProfile: 'none',
+  turnsAreFree: true,
+};
+const TALL_NAVAL_CAP: IMovementCapability = {
+  walkMP: 2,
+  runMP: 3,
+  jumpMP: 0,
+  movementMode: 'naval',
+  movementHeatProfile: 'none',
+  unitHeight: 2,
+};
+const SWIM_CAP: IMovementCapability = {
+  walkMP: 4,
+  runMP: 6,
+  sprintMP: 8,
+  jumpMP: 0,
+  movementMode: 'biped_swim',
+};
+const AMPHIB_TANK_CAP: IMovementCapability = {
+  walkMP: 4,
+  runMP: 6,
+  jumpMP: 0,
+  movementMode: 'tracked',
+  movementHeatProfile: 'none',
+  waterCapability: { fullyAmphibious: true },
+};
+
 function posAt(
   coord: IHexCoordinate = ORIGIN,
   facing: Facing = Facing.South,
@@ -106,23 +152,11 @@ function legRequest(
 
 describe('D1: MoveAI.movement.ts cost-context overlay ignores undefined and preserves meaningful overrides', () => {
   it('preserves capability movementTerrainProfile when caller passes explicit undefined', () => {
-    const grid = gridWith({
-      [coordToKey(S1)]: { terrain: 'light_woods', elevation: 0 },
-    });
-    const infantryCap: IMovementCapability = {
-      walkMP: 1,
-      runMP: 1,
-      jumpMP: 0,
-      movementTerrainProfile: 'infantry',
-      movementHeatProfile: 'none',
-      turnsAreFree: true,
-    };
-
     const moves = getValidMoveCandidates(
-      grid,
+      WOODS_GRID,
       posAt(),
       MovementType.Walk,
-      infantryCap,
+      INFANTRY_CAP,
       { movementTerrainProfile: undefined },
     );
 
@@ -137,29 +171,12 @@ describe('D1: MoveAI.movement.ts cost-context overlay ignores undefined and pres
   });
 
   it('preserves capability unitHeight on undefined override and honors explicit unitHeight=0 override', () => {
-    const bridge2Grid = gridWith({
-      [coordToKey(ORIGIN)]: { terrain: WATER_1, elevation: 0 },
-      [coordToKey(S1)]: { terrain: WATER_BRIDGE_2, elevation: 0 },
-    });
-    const bridge1Grid = gridWith({
-      [coordToKey(ORIGIN)]: { terrain: WATER_1, elevation: 0 },
-      [coordToKey(S1)]: { terrain: WATER_BRIDGE_1, elevation: 0 },
-    });
-    const tallNavalCap: IMovementCapability = {
-      walkMP: 2,
-      runMP: 3,
-      jumpMP: 0,
-      movementMode: 'naval',
-      movementHeatProfile: 'none',
-      unitHeight: 2,
-    };
-
     // Explicit undefined must NOT wipe capability.unitHeight=2 -> stays blocked under bridge level 2.
     const withUndefinedHeight = getValidMoveCandidates(
-      bridge2Grid,
+      BRIDGE_2_GRID,
       posAt(),
       MovementType.Walk,
-      tallNavalCap,
+      TALL_NAVAL_CAP,
       { unitHeight: undefined },
     );
     expect(
@@ -170,10 +187,10 @@ describe('D1: MoveAI.movement.ts cost-context overlay ignores undefined and pres
 
     // Explicit unitHeight=0 overrides capability.unitHeight=2 -> passes under bridge level 1 (0 < 1).
     const withZeroHeight = getValidMoveCandidates(
-      bridge1Grid,
+      BRIDGE_1_GRID,
       posAt(),
       MovementType.Walk,
-      tallNavalCap,
+      TALL_NAVAL_CAP,
       { unitHeight: 0 },
     );
     expect(
@@ -184,23 +201,12 @@ describe('D1: MoveAI.movement.ts cost-context overlay ignores undefined and pres
   });
 
   it('preserves declared gait on undefined override and honors explicit waterCapability false override', () => {
-    const waterGrid = gridWith({
-      [coordToKey(S1)]: { terrain: WATER_1, elevation: -1 },
-    });
-    const swimCap: IMovementCapability = {
-      walkMP: 4,
-      runMP: 6,
-      sprintMP: 8,
-      jumpMP: 0,
-      movementMode: 'biped_swim',
-    };
-
     // Explicit declaredMovementType: undefined must NOT drop Sprint gait on later-step water check.
     const swimMoves = getValidMoveCandidates(
-      waterGrid,
+      WATER_GRID,
       posAt(),
       MovementType.Sprint,
-      swimCap,
+      SWIM_CAP,
       { declaredMovementType: undefined, isFirstStep: false },
     );
     expect(
@@ -210,19 +216,11 @@ describe('D1: MoveAI.movement.ts cost-context overlay ignores undefined and pres
     ).toBe(false);
 
     // Explicit waterCapability={ fullyAmphibious: false } overrides capability.waterCapability={ fullyAmphibious: true }.
-    const amphibTankCap: IMovementCapability = {
-      walkMP: 4,
-      runMP: 6,
-      jumpMP: 0,
-      movementMode: 'tracked',
-      movementHeatProfile: 'none',
-      waterCapability: { fullyAmphibious: true },
-    };
     const disabledAmphibMoves = getValidMoveCandidates(
-      waterGrid,
+      WATER_GRID,
       posAt(),
       MovementType.Walk,
-      amphibTankCap,
+      AMPHIB_TANK_CAP,
       { waterCapability: { fullyAmphibious: false } },
     );
     expect(
@@ -261,20 +259,9 @@ describe('D1: MoveAI.movement.ts cost-context overlay ignores undefined and pres
 describe('D2: intentRouting.ts resolveLegMovementContext ignores undefined and preserves meaningful overrides', () => {
   it('preserves capability waterCapability, movementTerrainProfile, unitHeight, and declaredMovementType when movementContext has explicit undefined', () => {
     // 1. waterCapability: undefined must not disable amphibious tracked water entry.
-    const waterGrid = gridWith({
-      [coordToKey(S1)]: { terrain: WATER_1, elevation: -1 },
-    });
-    const amphibTankCap: IMovementCapability = {
-      walkMP: 4,
-      runMP: 6,
-      jumpMP: 0,
-      movementMode: 'tracked',
-      movementHeatProfile: 'none',
-      waterCapability: { fullyAmphibious: true },
-    };
     const amphibLeg = routeLeg(
-      legRequest(waterGrid, {
-        capability: amphibTankCap,
+      legRequest(WATER_GRID, {
+        capability: AMPHIB_TANK_CAP,
         movementContext: { waterCapability: undefined },
       }),
     );
@@ -282,80 +269,46 @@ describe('D2: intentRouting.ts resolveLegMovementContext ignores undefined and p
 
     // Explicit waterCapability: { fullyAmphibious: false } MUST disable water entry.
     const disabledAmphibLeg = routeLeg(
-      legRequest(waterGrid, {
-        capability: amphibTankCap,
+      legRequest(WATER_GRID, {
+        capability: AMPHIB_TANK_CAP,
         movementContext: { waterCapability: { fullyAmphibious: false } },
       }),
     );
     expect(disabledAmphibLeg).toBeNull();
 
     // 2. movementTerrainProfile: undefined must not wipe infantry light_woods discount.
-    const woodsGrid = gridWith({
-      [coordToKey(S1)]: { terrain: 'light_woods', elevation: 0 },
-    });
-    const infantryCap: IMovementCapability = {
-      walkMP: 1,
-      runMP: 1,
-      jumpMP: 0,
-      movementTerrainProfile: 'infantry',
-      movementHeatProfile: 'none',
-      turnsAreFree: true,
-    };
     const infantryLeg = routeLeg(
-      legRequest(woodsGrid, {
-        capability: infantryCap,
+      legRequest(WOODS_GRID, {
+        capability: INFANTRY_CAP,
         movementContext: { movementTerrainProfile: undefined },
       }),
     );
     expect(infantryLeg).toMatchObject({ path: [S1], mpCost: 1 });
 
     // 3. unitHeight: undefined must not wipe capability.unitHeight=2; unitHeight: 0 must override.
-    const bridge2Grid = gridWith({
-      [coordToKey(ORIGIN)]: { terrain: WATER_1, elevation: 0 },
-      [coordToKey(S1)]: { terrain: WATER_BRIDGE_2, elevation: 0 },
-    });
-    const bridge1Grid = gridWith({
-      [coordToKey(ORIGIN)]: { terrain: WATER_1, elevation: 0 },
-      [coordToKey(S1)]: { terrain: WATER_BRIDGE_1, elevation: 0 },
-    });
-    const tallNavalCap: IMovementCapability = {
-      walkMP: 2,
-      runMP: 3,
-      jumpMP: 0,
-      movementMode: 'naval',
-      movementHeatProfile: 'none',
-      unitHeight: 2,
-    };
     expect(
       routeLeg(
-        legRequest(bridge2Grid, {
-          capability: tallNavalCap,
+        legRequest(BRIDGE_2_GRID, {
+          capability: TALL_NAVAL_CAP,
           movementContext: { unitHeight: undefined },
         }),
       ),
     ).toBeNull();
     expect(
       routeLeg(
-        legRequest(bridge1Grid, {
-          capability: tallNavalCap,
+        legRequest(BRIDGE_1_GRID, {
+          capability: TALL_NAVAL_CAP,
           movementContext: { unitHeight: 0 },
         }),
       ),
     ).toMatchObject({ path: [S1], mpCost: 1 });
 
     // 4. declaredMovementType: undefined must not drop Sprint gait on later-leg water entry.
-    const swimCap: IMovementCapability = {
-      walkMP: 4,
-      runMP: 6,
-      sprintMP: 8,
-      jumpMP: 0,
-      movementMode: 'biped_swim',
-    };
     expect(
       routeLeg(
-        legRequest(waterGrid, {
+        legRequest(WATER_GRID, {
           mode: MovementType.Sprint,
-          capability: swimCap,
+          capability: SWIM_CAP,
           startsMove: false,
           movementContext: { declaredMovementType: undefined },
         }),
@@ -366,10 +319,7 @@ describe('D2: intentRouting.ts resolveLegMovementContext ignores undefined and p
 
 describe('D3: intentRouting.ts routeLegMemoKey and routeLegMemoized cover first/later-step facts and every pricing field', () => {
   it('separates routeLegMemoKey and routeLegMemoized results when movementContext.isFirstStep toggles on startsMove=true', () => {
-    const waterGrid = gridWith({
-      [coordToKey(S1)]: { terrain: WATER_1, elevation: -1 },
-    });
-    const base = legRequest(waterGrid, {
+    const base = legRequest(WATER_GRID, {
       mode: MovementType.Run,
       capability: { walkMP: 3, runMP: 5, jumpMP: 0, movementMode: 'walk' },
       startsMove: true,

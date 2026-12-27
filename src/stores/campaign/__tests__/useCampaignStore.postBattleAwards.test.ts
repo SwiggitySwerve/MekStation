@@ -38,7 +38,6 @@ import {
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 
 import {
@@ -49,7 +48,9 @@ import {
   buildDayWorld,
   loadServedNow,
   pilotPuts,
+  reloadAfterFailedCampaignSave,
   resetDayWorld,
+  nextLoadReplacesFromSqlite,
 } from './campaignDayWorld.test-helpers';
 
 const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
@@ -81,30 +82,16 @@ const BATTLE_GRANTS = {
 
 const JUNE_10 = '3025-06-10T00:00:00.000Z';
 
-/**
- * Another client stores an award SQLite has and the vault lacks; a later load
- * replaces the vault's awards from SQLite (the pilot is no longer marked).
- */
-async function expectNextLoadReplacesFromSqlite(
-  held: HeldRequest[],
-  pilotId: string,
-): Promise<void> {
-  const { getPilotRepository } = await import('@/services/pilots');
-  getPilotRepository().update(pilotId, {
-    awards: [
-      {
-        awardId: 'elsewhere',
-        earnedAt: '3025-05-01T00:00:00.000Z',
-        context: {},
-        timesEarned: 1,
-      },
-    ],
-  });
-  const load = usePilotStore.getState().loadPilots();
-  await drain(held);
-  await load;
-  expect(earned(vaultPilot(pilotId))).toEqual({ elsewhere: 1 });
-}
+const expectNextLoadReplacesFromSqlite = nextLoadReplacesFromSqlite(
+  'awards',
+  {
+    awardId: 'elsewhere',
+    earnedAt: '3025-05-01T00:00:00.000Z',
+    context: {},
+    timesEarned: 1,
+  },
+  false,
+);
 
 describe('PR3b G1/G2: a day-pipeline grant is saved only once the day stands', () => {
   beforeEach(resetDayWorld);
@@ -191,34 +178,6 @@ describe('PR3b G1/G2: a day-pipeline grant is saved only once the day stands', (
     await expectNextLoadReplacesFromSqlite(held, pilotId);
   });
 });
-
-/**
- * A reload after the campaign save failed: the client starts again from what
- * the server holds - the campaign with the battle still pending, the roster
- * as it was, and the pilot list from SQLite.
- */
-async function reloadAfterFailedCampaignSave(
-  world: Awaited<ReturnType<typeof buildWorld>>,
-): Promise<void> {
-  const { store, held, outcome, pilotId } = world;
-  const campaign = store.getState().campaign!;
-  store.setState({
-    campaign: {
-      ...campaign,
-      pendingBattleOutcomes: [outcome],
-      processedBattleIds: [],
-    },
-    pendingBattleOutcomes: [outcome],
-    processedBattleIds: [],
-    reviewedBattleIds: {},
-    outcomeApplyErrors: {},
-  });
-  useCampaignRosterStore.setState({ pilots: [battleRosterEntry(pilotId)] });
-  usePilotStore.setState({ pilots: [], vaultLoaded: false });
-  const load = usePilotStore.getState().loadPilots();
-  await drain(held);
-  await load;
-}
 
 describe('PR3b G3/G4: outside the pipeline the grant is saved at once, and a re-apply never earns it twice', () => {
   beforeEach(resetDayWorld);

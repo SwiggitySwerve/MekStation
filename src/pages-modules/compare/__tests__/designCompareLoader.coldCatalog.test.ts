@@ -4,9 +4,6 @@
  * through the registry's own `initialize()` before diffing, or each side is
  * compared as recorded and an untouched copy reports every mount changed.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { loadDesignComparison } from '@/pages-modules/compare/designCompareLoader';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import {
@@ -18,25 +15,15 @@ import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader
 import { Era } from '@/types/temporal/Era';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
+import { stock } from './stockRecord.test-support';
+
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 type Dict = Record<string, unknown>;
-
-const readStock = (file: string) =>
-  JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/units/battlemechs', file),
-      'utf8',
-    ),
-  ) as Dict;
 
 async function savedCopy(stock: Dict): Promise<Dict> {
   // Build the saved copy through the editor's own open-and-save path, which
@@ -75,17 +62,17 @@ function fetchFor(stock: Dict, saved: Dict) {
 
 describe('loadDesignComparison on a cold catalog', () => {
   it.each([
-    '2-star-league/standard/Atlas AS7-D.json',
+    '2-star-league/standard/Atlas AS7-D',
     // Its list is empty: only the slots of the stock record name heat sinks.
-    '6-dark-age/experimental/Revenant UBM-2R7.json',
+    '6-dark-age/experimental/Revenant UBM-2R7',
   ])('reports no changes for an untouched copy of %s', async (file) => {
-    const stock = readStock(file);
-    const saved = await savedCopy(stock);
+    const record = stock(`battlemechs/${file}`);
+    const saved = await savedCopy(record);
     expect(getEquipmentRegistry().isReady()).toBe(false);
     const result = await loadDesignComparison(
       { id: 'custom-copy' },
-      { kind: 'stock', id: String(stock.id) },
-      fetchFor(stock, saved),
+      { kind: 'stock', id: String(record.id) },
+      fetchFor(record, saved),
     );
     expect(result.status).toBe('ready');
     if (result.status !== 'ready') return;

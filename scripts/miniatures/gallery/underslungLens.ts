@@ -1,7 +1,6 @@
 /**
  * A short optical insert can sit below a cannon on a projecting brace.
  * The low-detail mesh can expose that brace as a false independent gun.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

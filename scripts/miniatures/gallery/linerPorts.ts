@@ -2,7 +2,6 @@
  * An armored control box below a nested chest laser can score as a weapon
  * on the simplified print. Recover the box only with a complete mirrored
  * pair of real collars and their recessed inserts on both meshes.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

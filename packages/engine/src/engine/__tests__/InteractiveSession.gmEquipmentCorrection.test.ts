@@ -11,7 +11,6 @@ import { deriveUnitCombatDeltas } from '@/lib/battle-session/outcome/combatOutco
 import { GameEventType, GameSide, PSRTrigger } from '@/types/gameplay';
 import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { correctableAmmoBins } from '@/utils/gameplay/gmCorrectionRules';
 import {
   gmEquipmentCorrection,
@@ -21,8 +20,8 @@ import {
 
 import type { InteractiveSession } from '../InteractiveSession';
 
-import { createMinimalGrid } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
+import { expectKept } from './expectKept';
 import { recordHit, recordPayload } from './recordHit';
 
 const MECHS = 'battlemechs/';
@@ -107,16 +106,6 @@ const repairs = (session: InteractiveSession) => {
     names: delta.destroyedComponents,
   };
 };
-
-/** The live state, a replay of the log and its stored form must all agree. */
-function expectKept(session: InteractiveSession): void {
-  const { id, events, currentState } = session.getSession();
-  const stored = JSON.parse(JSON.stringify(events)) as typeof events;
-  expect(deriveState(id, stored).units).toEqual(currentState.units);
-  expect(hydrateGameSessionFromEvents(id, stored).currentState.units).toEqual(
-    currentState.units,
-  );
-}
 
 const works = (session: InteractiveSession, location: string, slot: number) =>
   target(session).criticalSlotManifest![location].find(
@@ -220,12 +209,10 @@ describe('GM correction of a critical hit', () => {
     const { session } = catalogBattle(ATLAS, 3, CLAWS);
     const hit = recordHit(session, 'left_arm', 3);
     const other = recordHit(session, 'right_arm', 3);
-    const arm = { family: 'damage', unitId: 'target', location: 'left_arm' };
+    const arm = { unitId: 'target', location: 'left_arm' };
     const { armor, structure } = target(session);
-    const set = (points: object) =>
-      session.applyGmCorrection({ ...arm, ...points } as Parameters<
-        typeof session.applyGmCorrection
-      >[0]);
+    const set = (points: { armor: number; structure: number }) =>
+      session.applyGmCorrection({ family: 'damage', ...arm, ...points });
     set({ armor: 0, structure: 0 });
     expect(offered(session)).toEqual([other]);
     expect(refusal(session, hit)).toMatch(/location was destroyed as well/);

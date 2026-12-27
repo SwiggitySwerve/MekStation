@@ -4,7 +4,7 @@
  */
 import type { IGameUnit } from '@/types/gameplay';
 
-import { Facing, GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import { SAMPLE_PROTO_INIT } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
@@ -12,11 +12,7 @@ import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { effectiveSensorHits } from '@/utils/gameplay/protomech/sensorRestrictions';
 
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import {
-  buildWeaponAttackSession,
-  makeMediumLaser,
-  newEvents,
-} from './attackSessionFixtures';
+import { makeMediumLaser, newEvents } from './attackSessionFixtures';
 import {
   expectRebuild,
   inputFor,
@@ -26,6 +22,7 @@ import {
   resolveRecoveredPhase,
   simulate,
 } from './rangedAttackAgreementFixtures';
+import { twoHexBattle } from './twoHexBattle.test-helpers';
 
 const proto = {
   ...SAMPLE_PROTO_INIT,
@@ -42,25 +39,8 @@ const proto = {
     'Left Arm': 3,
   },
 };
-function battle(init: IGameUnit['protoMechInit'] = proto) {
-  return buildWeaponAttackSession({
-    units: [
-      {
-        id: 'p1',
-        side: GameSide.Player,
-        position: { q: 0, r: 0 },
-        facing: Facing.North,
-      },
-      {
-        id: 'e1',
-        side: GameSide.Opponent,
-        position: { q: 0, r: -2 },
-        facing: Facing.South,
-        details: { unitType: UnitType.PROTOMECH, protoMechInit: init },
-      },
-    ],
-  });
-}
+const battle = (init: IGameUnit['protoMechInit'] = proto) =>
+  twoHexBattle({ unitType: UnitType.PROTOMECH, protoMechInit: init });
 
 const first = makeMediumLaser('first', { damage: 1 });
 const second = makeMediumLaser('second', { damage: 1 });

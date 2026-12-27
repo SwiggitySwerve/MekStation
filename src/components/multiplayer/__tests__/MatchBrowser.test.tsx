@@ -1,12 +1,3 @@
-/**
- * MatchBrowser component tests — M3 (task 3).
- *
- * Covers the Match Browser requirement scenarios: lists joinable
- * lobbies with layout/host/occupancy, one-click join navigates to
- * `/multiplayer/lobby/[roomCode]`, reflects lobby lifecycle changes on
- * refresh, and shows an empty state (not an error) when no lobbies.
- */
-
 import '@testing-library/jest-dom';
 import {
   act,

@@ -1,7 +1,6 @@
 /**
  * A tapered plasma rifle has a raised band across the middle of its
  * shaft. The two shoulders of that band survive a simplified muzzle.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Triangle, Vector3 } from 'three';
 

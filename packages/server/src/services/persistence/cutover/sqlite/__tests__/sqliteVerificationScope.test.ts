@@ -1,9 +1,3 @@
-/**
- * Per-attempt verified immutable snapshot inventory reuse and tamper resistance
- * for `verifySqliteCopyRun`, `restoreSqliteCopyRun`, and `createSqliteStagingCopy`.
- *
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import Database from 'better-sqlite3';
 import {
   linkSync,

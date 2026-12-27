@@ -9,8 +9,7 @@
 
 import React from 'react';
 
-import type { ITacticalCommand } from '@/types/gameplay';
-
+import type { TacticalCommandDispatcher } from './TacticalActionDock.dispatch';
 import type {
   IDockCommandEntry,
   IDockCommandPlan,
@@ -47,19 +46,12 @@ const GM_PANEL_ORDERS =
 const GM_ORDERS =
   'flex flex-wrap items-center gap-1.5 max-sm:order-first max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:items-stretch max-sm:[&_button]:h-full max-sm:[&_button]:w-full max-sm:[&_button]:justify-center max-sm:[&_button]:px-1 max-sm:[&_button]:text-xs max-sm:[&_button]:wrap-anywhere max-sm:[&_button]:whitespace-normal';
 
-type Dispatch = (
-  command: ITacticalCommand,
-  trigger?: HTMLButtonElement,
-) => void;
-
 function entryGroups(entries: readonly IDockCommandEntry[]) {
   const byId = new Map(entries.map((entry) => [entry.command.id, entry]));
   const groups = groupCommandsByCategory(entries.map((e) => e.command)).map(
     (group) => ({
       category: group.category,
-      entries: group.commands
-        .map((command) => byId.get(command.id))
-        .filter((entry): entry is IDockCommandEntry => Boolean(entry)),
+      entries: group.commands.map((command) => byId.get(command.id)!),
     }),
   );
   // The advance is the row's closing action, so it renders last.
@@ -86,7 +78,7 @@ export function CommandDeck({
   readonly plan: IDockCommandPlan;
   /** Keep Request Spot at the unit with its reason, not among the locked. */
   readonly spotTargetRefused?: boolean;
-  readonly onDispatch: Dispatch;
+  readonly onDispatch: TacticalCommandDispatcher;
 }): React.ReactElement {
   const surface = useBattleSurface();
   const onBoard = surface !== null;

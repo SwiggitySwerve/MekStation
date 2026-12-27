@@ -114,11 +114,8 @@ describe('SQLiteEventHistoryBranchStore', () => {
       EVENT_HISTORY_GENESIS_DIGEST,
     );
 
-    // EVERY legal transition must also climb the storage trigger's ladder.
-    // Driven off the real table rather than a restated copy: a transition
-    // added later that descended the ladder would make the typed refusal
-    // and the SQL constraint disagree about which moves are possible, and
-    // a restated list would not notice.
+    // Every legal transition climbs the status rank. Read off the real table
+    // so a later transition that descends it is caught.
     for (const from of EVENT_HISTORY_BRANCH_STATUSES) {
       for (const to of EVENT_HISTORY_BRANCH_TRANSITIONS[from]) {
         expect(EVENT_HISTORY_BRANCH_STATUS_RANK[to]).toBeGreaterThan(

@@ -1,7 +1,6 @@
 /**
  * Distinct blind pockets only form a bank if the mouths have comparable
  * areas and spacing, with no isolated pairs of vents elsewhere on the shell.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IWell } from './stripWellsPatch';
 

@@ -1,6 +1,5 @@
 /**
  * Measure candidate damage cuts on a single converted artist model.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
@@ -21,6 +20,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IGalleryGeometry } from './types';
 
+import { BODY_SIDES } from './bodySides';
 import { keepMastOnTorso } from './cutsArmMast';
 import { retryForwardCockpit, retryHeadSeam } from './cutsHead';
 import { legBounds } from './cutsLegs';
@@ -36,23 +36,6 @@ import { wholeFoot, wholeHelmet, wholeLimb } from './cutsShell';
 import { retryStride } from './cutsStride';
 import { galleryEyes, stripMesh, type IStripMesh } from './stripMesh';
 import { createSectionGeometryCheck } from './verifySections';
-
-const sides = [
-  {
-    sign: -1,
-    torso: S.LEFT_TORSO,
-    arm: S.LEFT_UPPER_ARM,
-    forearm: S.LEFT_FOREARM,
-    hand: S.LEFT_HAND,
-  },
-  {
-    sign: 1,
-    torso: S.RIGHT_TORSO,
-    arm: S.RIGHT_UPPER_ARM,
-    forearm: S.RIGHT_FOREARM,
-    hand: S.RIGHT_HAND,
-  },
-] as const;
 
 const clip = (
   section: S,
@@ -212,7 +195,7 @@ export function fitGalleryCuts(
   const middle = (top.lo[0] + top.hi[0]) / 2;
   const radius = (top.hi[0] - top.lo[0]) / 2;
   const axis = Math.min(top.hi[0], Math.max(top.lo[0], 0));
-  for (const { sign, torso, arm, forearm, hand } of sides) {
+  for (const { sign, torso, arm, forearm, hand } of BODY_SIDES) {
     const edge = sign < 0 ? top.lo[0] : top.hi[0];
     const visor = headGroup === group ? (sign < 0 ? left : right) : axis;
     // Fit each side independently about the print's bearing. One
@@ -382,7 +365,7 @@ export function refineGalleryCuts(
       cuts[head],
     );
   }
-  for (const { torso, arm, forearm, hand } of sides) {
+  for (const { torso, arm, forearm, hand } of BODY_SIDES) {
     const [t, a, f, h] = [torso, arm, forearm, hand].map((id) =>
       refined.findIndex((c) => c.section === id),
     );

@@ -15,14 +15,7 @@ import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
 import {
@@ -33,6 +26,7 @@ import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { adaptedUnit } from './sequencedHost.test-helpers';
 
 const MATCH_ID = 'hidden-minefields';
 const HIDDEN = '3,-2';
@@ -50,28 +44,8 @@ function socket(): IMatchSocket & { readonly sent: string[] } {
 }
 
 function unit(id: string, side: GameSide, r: number): IAdaptedUnit {
-  return {
-    id,
-    side,
-    position: { q: 0, r },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  } as IAdaptedUnit;
+  const position = { q: 0, r };
+  return adaptedUnit({ id, side, position, weapons: [], armored: false });
 }
 
 /** A hosted match whose opening lays one hidden and one known field. */
@@ -127,11 +101,30 @@ async function minedHost(opponent = 'player-two') {
     },
   );
   const host = new ServerMatchHost(MATCH_ID, store, session);
-  // The host saves its opening on its own.
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
   return { host, store, session };
 }
+
+function joinAs(host: ServerMatchHost, to: IMatchSocket, id: string) {
+  host.attachSocket(to, id);
+  return host.handleSessionJoin(
+    to,
+    id,
+    undefined,
+    MATCH_ID,
+    0,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+}
+
+/** A side finding the hidden field. */
+const found = (detectingSide: GameSide): IMinefieldChangedPayload => ({
+  operation: 'detect',
+  hex: { q: 3, r: -2 },
+  minefield: { ...FIELD, hidden: true },
+  detectingSide,
+  reason: 'detection',
+});
 
 const names = (sent: readonly string[]) => sent.join('\n');
 
@@ -178,15 +171,7 @@ describe('hidden minefields on the hosted wire', () => {
   it('a join replay names the known field and not the hidden one', async () => {
     const { host, session } = await minedHost();
     const player = socket();
-    host.attachSocket(player, 'player-two');
-    await host.handleSessionJoin(
-      player,
-      'player-two',
-      undefined,
-      MATCH_ID,
-      0,
-      REPLAY_FIDELITY_READER_MAX_VERSION,
-    );
+    await joinAs(host, player, 'player-two');
     const events = received(player.sent);
     expect(events.map((event) => event.type)).toContain(
       GameEventType.GameCreated,
@@ -234,13 +219,7 @@ describe('hidden minefields on the hosted wire', () => {
               log.events.length,
               1,
               GamePhase.Movement,
-              {
-                operation: 'detect',
-                hex: { q: 3, r: -2 },
-                minefield: { ...FIELD, hidden: true },
-                detectingSide,
-                reason: 'detection',
-              },
+              found(detectingSide),
             ),
           ),
         opened,
@@ -262,18 +241,7 @@ describe('hidden minefields on the hosted wire', () => {
   it('tells of a find, and of a shell clearing it, only the side that made it', async () => {
     const { host, store, session } = await minedHost();
     const sockets = { 'player-one': socket(), 'player-two': socket() };
-    const joinAs = (to: IMatchSocket, id: string) => {
-      host.attachSocket(to, id);
-      return host.handleSessionJoin(
-        to,
-        id,
-        undefined,
-        MATCH_ID,
-        0,
-        REPLAY_FIDELITY_READER_MAX_VERSION,
-      );
-    };
-    for (const [id, to] of Object.entries(sockets)) await joinAs(to, id);
+    for (const [id, to] of Object.entries(sockets)) await joinAs(host, to, id);
     const before = sockets['player-one'].sent.length;
     const happens = async (payload: IMinefieldChangedPayload) => {
       const event = createMinefieldChangedEvent(
@@ -292,13 +260,7 @@ describe('hidden minefields on the hosted wire', () => {
         event,
       });
     };
-    await happens({
-      operation: 'detect',
-      hex: { q: 3, r: -2 },
-      minefield: { ...FIELD, hidden: true },
-      detectingSide: GameSide.Opponent,
-      reason: 'detection',
-    });
+    await happens(found(GameSide.Opponent));
 
     expect(sockets['player-one'].sent).toHaveLength(before);
     const known = (from: readonly string[]) =>
@@ -306,7 +268,7 @@ describe('hidden minefields on the hosted wire', () => {
     expect(known(sockets['player-two'].sent)).toEqual([GameSide.Opponent]);
     // A page opened again is told the same.
     const again = { 'player-one': socket(), 'player-two': socket() };
-    for (const [id, to] of Object.entries(again)) await joinAs(to, id);
+    for (const [id, to] of Object.entries(again)) await joinAs(host, to, id);
     expect(known(again['player-two'].sent)).toEqual([GameSide.Opponent]);
     expect(names(again['player-one'].sent)).not.toMatch(/detect|3,-2/);
     // Both peers of the other channel hear each answer.
@@ -324,7 +286,7 @@ describe('hidden minefields on the hosted wire', () => {
       Object.keys(fold(received(sockets['player-two'].sent)).minefields ?? {}),
     ).toEqual([KNOWN]);
     const later = socket();
-    await joinAs(later, 'player-one');
+    await joinAs(host, later, 'player-one');
     expect(names(later.sent)).not.toContain('clearing');
     expect(await reconnect(host)).not.toContain('clearing');
   });
@@ -336,26 +298,12 @@ describe('hidden minefields on the hosted wire', () => {
       session.getSession().events.length,
       1,
       GamePhase.Movement,
-      {
-        operation: 'detect',
-        hex: { q: 3, r: -2 },
-        minefield: { ...FIELD, hidden: true },
-        detectingSide: GameSide.Opponent,
-        reason: 'detection',
-      },
+      found(GameSide.Opponent),
     );
     session.appendEvent(find);
     await store.appendEvent(MATCH_ID, find);
     const player = socket();
-    host.attachSocket(player, 'player-one');
-    await host.handleSessionJoin(
-      player,
-      'player-one',
-      undefined,
-      MATCH_ID,
-      0,
-      REPLAY_FIDELITY_READER_MAX_VERSION,
-    );
+    await joinAs(host, player, 'player-one');
     expect(
       fold(received(player.sent)).minefields?.[HIDDEN]?.detectedBySides,
     ).toEqual([GameSide.Opponent]);
@@ -364,15 +312,7 @@ describe('hidden minefields on the hosted wire', () => {
   it('shows a field the client never heard of once it goes off', async () => {
     const { host, store, session } = await minedHost();
     const player = socket();
-    host.attachSocket(player, 'player-two');
-    await host.handleSessionJoin(
-      player,
-      'player-two',
-      undefined,
-      MATCH_ID,
-      0,
-      REPLAY_FIDELITY_READER_MAX_VERSION,
-    );
+    await joinAs(host, player, 'player-two');
     const next = session.getSession().events.length;
     const wentOff = createMinefieldChangedEvent(
       MATCH_ID,

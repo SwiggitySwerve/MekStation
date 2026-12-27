@@ -2,8 +2,6 @@
  * Phase 1.2.3a: the BV input drops a source-only armor or structure marker
  * once the live type of its kind changes, and keeps every other source cell.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import type { UnitState } from '@/unit-editor/unitState';
 
@@ -26,13 +24,9 @@ import {
 } from './editableMechProjection.sourceMarkers.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

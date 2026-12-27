@@ -38,6 +38,9 @@ function backThenForward(): IMovementIntentState {
   return setBackwardReducer(backing, false);
 }
 
+const backThenNext = () =>
+  appendWaypointReducer(backThenForward(), leg(BEHIND, NEXT), Facing.Northeast);
+
 const declare = (state: IMovementIntentState) =>
   intentToMovementDeclaration(state, MovementType.Walk, START, Facing.North);
 
@@ -53,11 +56,7 @@ describe('a draft that mixes backward and forward legs', () => {
   });
 
   it('names the backward entries once a forward leg follows', () => {
-    const state = appendWaypointReducer(
-      backThenForward(),
-      leg(BEHIND, NEXT),
-      Facing.Northeast,
-    );
+    const state = backThenNext();
     expect(declare(state)).toEqual({
       destination: NEXT,
       facing: Facing.Northeast,
@@ -68,15 +67,7 @@ describe('a draft that mixes backward and forward legs', () => {
   });
 
   it('keeps the picked facing when the unit switches back again', () => {
-    const forward = setFinalFacingReducer(
-      appendWaypointReducer(
-        backThenForward(),
-        leg(BEHIND, NEXT),
-        Facing.Northeast,
-      ),
-      Facing.Southeast,
-      1,
-    );
+    const forward = setFinalFacingReducer(backThenNext(), Facing.Southeast, 1);
     expect(declare(setBackwardReducer(forward, true))?.facing).toBe(
       Facing.Southeast,
     );

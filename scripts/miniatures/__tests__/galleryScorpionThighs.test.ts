@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -14,12 +13,12 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
-import { measureLevel } from '../gallery/measure';
 import { readGalleryRoster } from '../gallery/rosters';
 import { withScorpionReceiver } from '../gallery/scorpionReceiver';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { measureBothLevels } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -73,21 +72,13 @@ itWithModels(
   'severs each whole Scorpion leg at its hip without cutting the other three or shifting sockets',
   async () => {
     const { print, body } = await scorpion();
-    const { asset, geometry, stockId, stock } = print;
-    const loadouts = stock.map((s) => s.roster.loadout);
-    let reference;
+    const measured = await measureBothLevels(body, print);
     for (const level of [MountLevel.Studio, MountLevel.Board]) {
-      const { record, surfaces, stockIssues } = await measureLevel(
-        { asset, geometry, stockId, body, loadouts, views: false },
-        level,
-        print[level],
-        reference,
-      );
+      const { record, surfaces, stockIssues } = measured[level];
       expect(stockIssues).toEqual([[]]);
       expect(record.sectionIssues).toEqual([]);
       expect(record.probeIssues).toEqual([]);
       const { hardpoints, sectionCuts: cuts = [] } = record.table;
-      reference = hardpoints;
       const previous = print[level].cutPlan!.refined;
       const before = joints(surfaces);
       for (const [i, [thigh, , , seat, x]] of corners.entries()) {

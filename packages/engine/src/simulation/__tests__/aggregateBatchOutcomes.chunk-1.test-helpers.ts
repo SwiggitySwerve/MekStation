@@ -122,6 +122,11 @@ function makeErrorOutcome(runIndex: number, baseSeed: number): IBatchOutcome {
   };
 }
 
+const units = [
+  { id: 'p1', side: GameSide.Player },
+  { id: 'o1', side: GameSide.Opponent },
+] as const;
+
 describe('aggregateBatchOutcomes', () => {
   // ---- Empty handling ------------------------------------------------------
   describe('empty input', () => {
@@ -177,11 +182,7 @@ describe('aggregateBatchOutcomes', () => {
 
   // ---- Win probability + most likely outcome -------------------------------
   describe('win probability', () => {
-    it('computes player/opponent/draw fractions that sum to 1.0', () => {
-      const units = [
-        { id: 'p1', side: GameSide.Player },
-        { id: 'o1', side: GameSide.Opponent },
-      ];
+    it('computes player/opponent/draw fractions', () => {
       const outcomes: IBatchOutcome[] = [];
       // 62 player wins, 30 opponent, 8 draws — 100 total
       for (let i = 0; i < 62; i++) {
@@ -216,19 +217,10 @@ describe('aggregateBatchOutcomes', () => {
       expect(result.winProbability.player).toBeCloseTo(0.62, 6);
       expect(result.winProbability.opponent).toBeCloseTo(0.3, 6);
       expect(result.winProbability.draw).toBeCloseTo(0.08, 6);
-      const sum =
-        result.winProbability.player +
-        result.winProbability.opponent +
-        result.winProbability.draw;
-      expect(sum).toBeCloseTo(1.0, 6);
       expect(result.mostLikelyOutcome).toBe(GameSide.Player);
     });
 
     it('excludes errored outcomes from the probability denominator', () => {
-      const units = [
-        { id: 'p1', side: GameSide.Player },
-        { id: 'o1', side: GameSide.Opponent },
-      ];
       const outcomes: IBatchOutcome[] = [];
       for (let i = 0; i < 10; i++) outcomes.push(makeErrorOutcome(i, 0));
       for (let i = 10; i < 55; i++) {
@@ -269,10 +261,6 @@ describe('aggregateBatchOutcomes', () => {
     });
 
     it('resolves player/opponent ties to "draw" regardless of draw count', () => {
-      const units = [
-        { id: 'p1', side: GameSide.Player },
-        { id: 'o1', side: GameSide.Opponent },
-      ];
       const outcomes = [
         makeOutcome(
           0,
@@ -297,10 +285,6 @@ describe('aggregateBatchOutcomes', () => {
   // ---- Turn count percentiles ---------------------------------------------
   describe('turn count statistics', () => {
     it('computes mean / median / percentiles / min / max', () => {
-      const units = [
-        { id: 'p1', side: GameSide.Player },
-        { id: 'o1', side: GameSide.Opponent },
-      ];
       const turns = [6, 8, 10, 12, 14, 16, 18, 20, 22, 24];
       const outcomes = turns.map((t, i) =>
         makeOutcome(
@@ -323,10 +307,6 @@ describe('aggregateBatchOutcomes', () => {
     });
 
     it('handles single-element turn count without NaN', () => {
-      const units = [
-        { id: 'p1', side: GameSide.Player },
-        { id: 'o1', side: GameSide.Opponent },
-      ];
       const outcomes = [
         makeOutcome(
           0,

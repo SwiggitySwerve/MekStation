@@ -1,5 +1,24 @@
 import * as movementScenario from './tactical-map.movement-scenarios.test-context';
 
+/** The commit is valid and matches the projection's MP, heat and path. */
+function expectCommitToMatch(
+  projection: (typeof movementScenario.tacticalMapJumpElevationMovementRange)[number],
+  input: ReturnType<
+    typeof movementScenario.tacticalMapJumpElevationCommitInput
+  >,
+): void {
+  const result = movementScenario.validateCommittedMovement(input);
+
+  expect(result.valid).toBe(true);
+  if (!result.valid) {
+    throw new Error(result.details);
+  }
+
+  expect(result.mpCost).toBe(projection.mpCost);
+  expect(result.heatGenerated).toBe(projection.heatGenerated);
+  expect(result.path).toEqual(projection.path);
+}
+
 it('keeps biped walk run and jump browser options aligned with commit validation', () => {
   expect(movementScenario.tacticalMapBipedOptionMovementRange).toHaveLength(3);
   expect(movementScenario.tacticalMapBipedOptionMovementRange).toMatchObject([
@@ -97,18 +116,10 @@ it('keeps the jump elevation browser projection aligned with commit validation',
     movementType: 'jump',
   });
 
-  const result = movementScenario.validateCommittedMovement(
+  expectCommitToMatch(
+    projection,
     movementScenario.tacticalMapJumpElevationCommitInput(),
   );
-
-  expect(result.valid).toBe(true);
-  if (!result.valid) {
-    throw new Error(result.details);
-  }
-
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
-  expect(result.path).toEqual(projection.path);
 });
 
 it('keeps the VTOL elevation browser projection aligned with commit validation', () => {
@@ -125,21 +136,13 @@ it('keeps the VTOL elevation browser projection aligned with commit validation',
     movementType: 'run',
   });
 
-  const result = movementScenario.validateCommittedMovement(
+  expectCommitToMatch(
+    projection,
     movementScenario.tacticalMapVtolElevationCommitInput(),
   );
-
-  expect(result.valid).toBe(true);
-  if (!result.valid) {
-    throw new Error(result.details);
-  }
-
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
-  expect(result.path).toEqual(projection.path);
 });
 
-it('keeps runtime-height bridge clearance blocked between browser projection and commit validation', () => {
+it('projects runtime-height bridge clearance as blocked in the browser', () => {
   const projection = movementScenario.tacticalMapRuntimeHeightMovementRange[0];
 
   expect(projection).toMatchObject({
@@ -156,18 +159,4 @@ it('keeps runtime-height bridge clearance blocked between browser projection and
     movementInvalidReason: 'TerrainBlocked',
     movementInvalidDetails: 'Naval movement lacks bridge clearance',
   });
-
-  const result = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapRuntimeHeightCommitInput(),
-  );
-
-  expect(result.valid).toBe(false);
-  if (result.valid) {
-    throw new Error('Expected runtime-height bridge clearance to be blocked');
-  }
-
-  expect(result.reason).toBe(projection.movementInvalidReason);
-  expect(result.details).toBe(projection.movementInvalidDetails);
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
 });

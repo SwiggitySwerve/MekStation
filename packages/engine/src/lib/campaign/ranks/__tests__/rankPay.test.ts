@@ -10,12 +10,9 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { createRanks } from '@/types/campaign/ranks/rankTypes';
-import { PilotStatus } from '@/types/pilot/PilotInterfaces';
-import { PilotType } from '@/types/pilot/PilotInterfaces';
+import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
-// =============================================================================
-// Mock Rank System
-// =============================================================================
+import { makeEntry } from './rankRosterEntry.test-support';
 
 const mockSystem: IRankSystem = {
   code: 'TEST',
@@ -40,30 +37,6 @@ const mockSystem: IRankSystem = {
   }),
 };
 
-// =============================================================================
-// Test factories
-// =============================================================================
-
-function makeEntry(
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId: 'pilot-001',
-    pilotName: 'Test Person',
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    hireDate: new Date('3025-01-01'),
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    ...overrides,
-  };
-}
-
 function makePilot(overrides: Partial<IPilot> = {}): IPilot {
   return {
     id: 'pilot-001',
@@ -78,10 +51,6 @@ function makePilot(overrides: Partial<IPilot> = {}): IPilot {
     ...overrides,
   };
 }
-
-// =============================================================================
-// getRankPayMultiplier Tests
-// =============================================================================
 
 describe('getRankPayMultiplier', () => {
   it('should return 1.1 for rank 5 (Sergeant)', () => {
@@ -120,10 +89,6 @@ describe('getRankPayMultiplier', () => {
     expect(getRankPayMultiplier(entry, systemWithNegativeMultiplier)).toBe(1.0);
   });
 });
-
-// =============================================================================
-// getNumShares Tests
-// =============================================================================
 
 describe('getNumShares', () => {
   const shares = (overrides: Partial<ICampaignRosterEntry>, pilot = null) =>

@@ -1,23 +1,13 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
-import { UnitContract } from '@/types/contracts';
 import {
   getEditorSaveEra,
   serializeCustomSmallUnitState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
 import { mapBattleArmorDefinitionToState } from '../smallUnitDefinitionMapper';
+import { loadCatalogBA } from './battleArmorLegacySuitMassReopen.test-helpers';
 
 export function load(name: string) {
-  const file = path.join(
-    process.cwd(),
-    'public/data/units/battlearmor',
-    name + '.json',
-  );
-  return mapBattleArmorDefinitionToState(
-    UnitContract.parse(JSON.parse(readFileSync(file, 'utf8'))),
-  );
+  return mapBattleArmorDefinitionToState(loadCatalogBA(name + '.json'));
 }
 
 type Suit = ReturnType<typeof load>;

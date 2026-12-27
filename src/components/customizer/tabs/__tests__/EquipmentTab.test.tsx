@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
+import { smallLaser as mockLaser } from '@/components/customizer/__tests__/smallLaser.test-fixture';
 import { EquipmentBrowserProps } from '@/components/customizer/equipment/EquipmentBrowser';
 import { EquipmentTab } from '@/components/customizer/tabs/EquipmentTab';
 import { useUnitStore } from '@/stores/useUnitStore';
@@ -13,10 +14,7 @@ jest.mock('@/components/customizer/equipment/EquipmentBrowser', () => ({
     <div data-testid="equipment-browser">
       <button
         onClick={(): void => {
-          (onAddEquipment as (item: { id: string; name: string }) => void)({
-            id: 'test-equipment',
-            name: 'Test Equipment',
-          });
+          onAddEquipment({ ...mockLaser });
         }}
       >
         Add Equipment
@@ -51,10 +49,7 @@ describe('EquipmentTab', () => {
     const addButton = screen.getByText('Add Equipment');
     await user.click(addButton);
 
-    expect(mockAddEquipment).toHaveBeenCalledWith({
-      id: 'test-equipment',
-      name: 'Test Equipment',
-    });
+    expect(mockAddEquipment).toHaveBeenCalledWith(mockLaser);
   });
 
   it('should not call addEquipment when in read-only mode', async () => {

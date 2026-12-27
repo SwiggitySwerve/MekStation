@@ -1,7 +1,6 @@
 /**
  * A recessed launcher may be modeled twice, once in a separate tube bank
  * and again in the surrounding casting. Both layers must lose their wells.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Ray, Vector3 } from 'three';
 

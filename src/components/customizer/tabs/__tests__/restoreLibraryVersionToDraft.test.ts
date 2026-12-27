@@ -42,17 +42,10 @@ jest.mock('@/stores/unitStoreRegistry', () => ({
   getUnitStore: jest.fn(),
 }));
 
-const mockGetUnitStore = getUnitStore as jest.MockedFunction<
-  typeof getUnitStore
->;
-const mockGetVersion = customUnitApiService.getVersion as jest.MockedFunction<
-  typeof customUnitApiService.getVersion
->;
-const mockParseUnit = parseUnit as jest.MockedFunction<typeof parseUnit>;
-const mockMapToUnitState =
-  unitLoaderService.mapToUnitState as jest.MockedFunction<
-    typeof unitLoaderService.mapToUnitState
-  >;
+const mockGetUnitStore = jest.mocked(getUnitStore);
+const mockGetVersion = jest.mocked(customUnitApiService.getVersion);
+const mockParseUnit = jest.mocked(parseUnit);
+const mockMapToUnitState = jest.mocked(unitLoaderService.mapToUnitState);
 
 function makeStore() {
   const store = createNewUnitStore({
@@ -182,8 +175,8 @@ describe('restoreLibraryVersionToDraft', () => {
     },
   );
 
-  it('ignores a late response after the draft was edited', async () => {
-    const store = makeStore();
+  /** Restores into `store` with the version read still pending. */
+  function startRestore(store: ReturnType<typeof makeStore>) {
     mockGetUnitStore.mockReturnValue(store);
     let resolveVersion!: (
       value: Awaited<ReturnType<typeof customUnitApiService.getVersion>>,
@@ -199,6 +192,12 @@ describe('restoreLibraryVersionToDraft', () => {
       libraryId: 'library-atlas',
       version: 1,
     });
+    return { restorePromise, resolveVersion };
+  }
+
+  it('ignores a late response after the draft was edited', async () => {
+    const store = makeStore();
+    const { restorePromise, resolveVersion } = startRestore(store);
     store.setState({ name: 'Edited during fetch' });
     resolveVersion({
       version: 1,
@@ -219,21 +218,7 @@ describe('restoreLibraryVersionToDraft', () => {
   it('ignores a late response after the store was replaced', async () => {
     const store = makeStore();
     const replacement = makeStore();
-    mockGetUnitStore.mockReturnValue(store);
-    let resolveVersion!: (
-      value: Awaited<ReturnType<typeof customUnitApiService.getVersion>>,
-    ) => void;
-    mockGetVersion.mockReturnValue(
-      new Promise((resolve) => {
-        resolveVersion = resolve;
-      }),
-    );
-    const restorePromise = restoreLibraryVersionToDraft({
-      store,
-      draftId: store.getState().id,
-      libraryId: 'library-atlas',
-      version: 1,
-    });
+    const { restorePromise, resolveVersion } = startRestore(store);
     mockGetUnitStore.mockReturnValue(replacement);
     resolveVersion({
       version: 1,

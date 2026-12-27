@@ -1,11 +1,7 @@
 /**
  * Combat battle-armor baseline schema pack.
  *
- * Strict concrete v1 payload schemas for the ten battle-armor
- * discriminants the frozen schema-pack-inventory row assigns to this
- * pack: `TrooperKilled`, `SquadEliminated`, `SwarmAttached`,
- * `SwarmDamage`, `SwarmDismounted`, `LegAttack`, `LegAttackResolved`,
- * `VibroClawAttackResolved`, `MimeticBonus`, `StealthBonus` —
+ * Strict concrete v1 payload schemas for the `CombatBattleArmorEventType` events,
  * registered at baseline v1 with no transitions, keyed by the RUNTIME
  * `GameEventType` values.
  *
@@ -14,8 +10,6 @@
  * crit modifiers, and stealth/mimetic bonus values all validate from
  * stored payload — no catalog, clock, or RNG lookup (the contract test
  * pins the import surface).
- *
- * Not wired to production replay until the task-11 composition proof.
  */
 
 import { z } from 'zod';

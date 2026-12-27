@@ -54,6 +54,7 @@ import { createGridFromTerrainPreset } from '../../packages/engine/src/utils/gam
 import {
   deriveServerAdaptedUnits,
   recoverServerInteractiveSession,
+  resolveRecoveredRandomSeed,
 } from '../../packages/server/src/lib/multiplayer/server/matchUnitBootstrap';
 import { getNodeCanonicalUnitService } from '../../packages/server/src/services/units/NodeCanonicalUnitService';
 
@@ -328,11 +329,11 @@ export function obtainPriorLog(
   },
 ): IPlayedLog {
   const largest = config.checkpoints[config.checkpoints.length - 1] ?? 0;
-  const useCache =
-    options.cacheDir !== null && largest >= options.cacheMinEvents;
-  const file = useCache
-    ? path.join(options.cacheDir as string, `${cacheKey(config)}.json`)
-    : null;
+  const key = cacheKey(config);
+  const file =
+    options.cacheDir !== null && largest >= options.cacheMinEvents
+      ? path.join(options.cacheDir, `${key}.json`)
+      : null;
   if (file && !options.fresh && fs.existsSync(file)) {
     const cached = JSON.parse(fs.readFileSync(file, 'utf8')) as ICachedLog;
     return {
@@ -350,7 +351,7 @@ export function obtainPriorLog(
   if (file) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const record: ICachedLog = {
-      key: cacheKey(config),
+      key,
       label: config.label,
       builtAt: new Date().toISOString(),
       builtAtCommit: options.commit,
@@ -451,12 +452,10 @@ function localDice(session: IGameSession): D6Roller | undefined {
  */
 async function sessionFork(base: IGameSession): Promise<SessionFork> {
   const adapted = await deriveServerAdaptedUnits(base);
-  const seed = base.config.seed;
-  const seeded = typeof seed === 'number' && Number.isFinite(seed);
   return (session) =>
     InteractiveSession.fromHydratedSession(session, {
-      random: new SeededRandom(seeded ? seed : 0xc0ffee),
-      d6Roller: seeded ? new SeededD6Roller(seed).asD6Roller() : undefined,
+      random: new SeededRandom(resolveRecoveredRandomSeed(base.config.seed)),
+      d6Roller: localDice(base),
       playerUnits: adapted.filter((unit) => unit.side === GameSide.Player),
       opponentUnits: adapted.filter((unit) => unit.side === GameSide.Opponent),
     });

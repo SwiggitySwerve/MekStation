@@ -152,10 +152,6 @@ export function canThrash(
   return { allowed: true };
 }
 
-export function isThrashAttackAutomaticSuccess(): boolean {
-  return true;
-}
-
 export function getThrashAttackDamageForWeight(weightTons: number): number {
   return Math.round(weightTons / 3);
 }

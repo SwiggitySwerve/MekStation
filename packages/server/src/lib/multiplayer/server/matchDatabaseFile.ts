@@ -6,17 +6,8 @@
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 
 /**
- * True when the running process should use the durable SQLite store.
- *
- * Resolution order:
- *   1. `MULTIPLAYER_STORE` env var — explicit override
- *      (`durable` | `memory`). Lets a deploy or a stress test force a
- *      backend regardless of `NODE_ENV`.
- *   2. `NODE_ENV === 'production'` → durable; anything else → memory.
- *
- * Test runs (`NODE_ENV === 'test'`) always get the in-memory store
- * unless `MULTIPLAYER_STORE=durable` is set explicitly — the durable
- * store's own contract suite sets it per-test via direct construction.
+ * True for the durable SQLite store: `MULTIPLAYER_STORE` (`durable` |
+ * `memory`) wins; otherwise only a production process uses it.
  */
 export function shouldUseDurableStore(): boolean {
   const override = process.env.MULTIPLAYER_STORE?.toLowerCase();

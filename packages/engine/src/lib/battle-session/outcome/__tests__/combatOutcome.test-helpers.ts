@@ -1,15 +1,3 @@
-/**
- * Tests for `deriveCombatOutcome` and the `ICombatOutcome` schema.
- *
- * Spec coverage:
- * - Outcome contains required top-level fields
- * - Deterministic derivation
- * - Schema versioning + assertCombatOutcomeCurrent
- * - Pilot status reflected in delta
- * - Destroyed unit produces destroyed: true delta
- * - Empty session returns empty unitDeltas
- */
-
 import { describe, it, expect } from '@jest/globals';
 import { createHash } from 'node:crypto';
 
@@ -125,9 +113,8 @@ describe('outcome compatibility bytes', () => {
       ...current.events.slice(1),
     ]);
     const fixtures = compatibilityOutcomes(session);
-    // The current writer adds a version, the torso and melee rules, a seed and
-    // house rules to the opening. With and without the kill, nothing else in its outcome
-    // differs from the pinned one.
+    // Apart from `withoutOpeningAdditions`, nothing in its outcome differs from
+    // the pinned one, with or without the kill.
     expect(compatibilityOutcomes(current).map(withoutOpeningAdditions)).toEqual(
       fixtures,
     );
@@ -308,18 +295,7 @@ describe('deriveCombatOutcome — kill attribution (task 7.4)', () => {
   });
 });
 
-// ===========================================================================
-// Full-Match Outcome Shape (task 7.7)
-// ===========================================================================
-//
-// Asserts that a session driven through the documented `endGame` path with a
-// non-trivial roster (4 units, two per side) produces an `ICombatOutcome`
-// whose shape satisfies every required field declared in
-// the outcome contract. This complements `phase3RoundTrip.test.ts` (which uses
-// synthetic outcomes to exercise the campaign-side bus wiring) by proving
-// the engine-side derivation produces a valid outcome from an end-to-end
-// session lifecycle.
-// ===========================================================================
+// A real session lifecycle; phase3RoundTrip.test.ts uses synthetic outcomes.
 
 const fourMechUnits: IGameUnit[] = [
   {
@@ -375,8 +351,6 @@ describe('deriveCombatOutcome — full 4-mech match (task 7.7)', () => {
       capturedAt: '2025-01-01T00:00:00.000Z',
     });
 
-    // Top-level required fields per spec scenario "Outcome contains required
-    // top-level fields".
     expect(outcome.version).toBe(COMBAT_OUTCOME_VERSION);
     expect(outcome.matchId).toBe(session.id);
     expect(outcome.contractId).toBe('ctr-7');
@@ -384,7 +358,6 @@ describe('deriveCombatOutcome — full 4-mech match (task 7.7)', () => {
     expect(outcome.endReason).toBe(CombatEndReason.Destruction);
     expect(outcome.capturedAt).toBe('2025-01-01T00:00:00.000Z');
 
-    // Composed report: matchId, winner, reason, units, log.
     expect(outcome.report.matchId).toBe(session.id);
     expect(outcome.report.winner).toBe(GameSide.Player);
     expect(outcome.report.reason).toBe('destruction');
@@ -404,15 +377,7 @@ describe('deriveCombatOutcome — full 4-mech match (task 7.7)', () => {
     expect(alpha?.destroyed).toBe(false);
     expect(alpha?.finalStatus).toBe(UnitFinalStatus.Intact);
 
-    // Survivor pilot is ACTIVE. Destroyed-unit pilot final status depends
-    // on consciousness events (Wave 5 pilot-event derivation, deferred);
-    // the per-unit `destroyed` flag and `finalStatus` already prove the
-    // mech-side of the spec scenario.
     expect(alpha?.pilotState.finalStatus).toBe(PilotFinalStatus.Active);
-    // Destroyed unit's pilot is at minimum *not* still ACTIVE-with-zero-
-    // wounds when consciousness wiring lands; today the field is exposed
-    // and serializable (the load-bearing contract for Wave 1 consumers).
-    expect(charlie?.pilotState).toBeDefined();
     expect(typeof charlie?.pilotState.conscious).toBe('boolean');
 
     // Kill credit surfaces through the composed report.
@@ -425,7 +390,6 @@ describe('deriveCombatOutcome — full 4-mech match (task 7.7)', () => {
     expect(alphaReport!.kills).toBe(1);
     expect(bravoReport!.kills).toBe(1);
 
-    // Consumer guard: outcome is at the current schema version.
     expect(() => assertCombatOutcomeCurrent(outcome)).not.toThrow();
   });
 });

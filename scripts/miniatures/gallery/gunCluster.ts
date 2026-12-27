@@ -1,6 +1,5 @@
 /**
  * Whether neighboring measured barrels share one cast housing.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

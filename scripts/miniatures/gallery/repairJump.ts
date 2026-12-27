@@ -2,7 +2,6 @@
  * A rigid jump print may have a welded display base instead of two
  * independently grounded soles. Prepare a candidate only if all six
  * original leg contours are open and the whole replacement is sound.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

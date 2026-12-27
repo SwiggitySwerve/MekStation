@@ -25,9 +25,8 @@ import {
   createSequencedHost,
   errorCodes,
   SEAT_OF,
-  type IWireEvent,
 } from './sequencedHost.test-helpers';
-import { headOf } from './viewerHead.test-helpers';
+import { headOf, numberedEvents, sendReceipt } from './viewerHead.test-helpers';
 
 const MATCH_ID = 'slow-viewer-sealed';
 const VIEWER = 'pB';
@@ -109,32 +108,16 @@ function connection() {
   return socket;
 }
 
-/** Every event the connection was handed, with its delivery number. */
-function handed(frames: readonly IServerMessage[]) {
-  return frames.flatMap((frame) => {
-    if (frame.kind === 'Event')
-      return [
-        { event: frame.event as IWireEvent, number: frame.deliverySequence! },
-      ];
-    if (frame.kind !== 'ReplayChunk') return [];
-    return frame.events.map((event, index) => ({
-      event: event as IWireEvent,
-      number: frame.deliverySequences![index],
-    }));
-  });
-}
-
-/** The receipt a client sends: the last number with nothing missing before. */
-async function acknowledge(
+const acknowledge = (
   host: ServerMatchHost,
   frames: readonly IServerMessage[],
-): Promise<void> {
-  const numbers = new Set(handed(frames).map((item) => item.number));
-  let held = -1;
-  while (numbers.has(held + 1)) held += 1;
-  if (held >= 0)
-    await host.handleDeliveryAck(VIEWER, held, headOf(frames).streamGeneration);
-}
+): Promise<void> =>
+  sendReceipt(
+    host,
+    VIEWER,
+    numberedEvents(frames).map(({ number }) => number),
+    () => headOf(frames).streamGeneration,
+  );
 
 const join = (host: ServerMatchHost, socket: ReturnType<typeof connection>) =>
   host.handleSessionJoin(
@@ -170,7 +153,7 @@ async function play({ reload, room, stalled }: IStall) {
   socket.room = room;
   await join(host, socket);
   host.detachSocket(first);
-  const replayed = handed(socket.frames).map((item) => item.number);
+  const replayed = numberedEvents(socket.frames).map((item) => item.number);
   let refusedAt = -1;
   for (let done = reload; done < STEPS; done += 1) {
     await step(host);
@@ -192,7 +175,9 @@ async function play({ reload, room, stalled }: IStall) {
           ) === GameSide.Player,
       )
       .map((event) => event.id);
-    const seen = new Set(handed(socket.frames).map((item) => item.event.id));
+    const seen = new Set(
+      numberedEvents(socket.frames).map((item) => item.event.id),
+    );
     expect(sealed.filter((id) => seen.has(id))).toEqual([]);
   }
   socket.room = Infinity;
@@ -207,26 +192,23 @@ describe('a connection that falls behind around a sealed reveal', () => {
     'gets every event exactly once after a reload at step %i',
     async (reload) => {
       // Room 1 and 3 end inside the replay, the others some frames later.
-      for (const room of [1, 3, 8])
-        for (const stalled of [3]) {
-          const { host, socket } = await play({ reload, room, stalled });
-          const items = handed(socket.frames);
-          expect({
-            room,
-            stalled,
-            numbers: items.map((item) => item.number).sort(byNumber),
-          }).toEqual({
-            room,
-            stalled,
-            numbers: Array.from(
-              { length: host.viewerIssued(VIEWER) },
-              (_, number) => number,
-            ),
-          });
-          expect(new Set(items.map((item) => item.event.id)).size).toBe(
-            items.length,
-          );
-        }
+      for (const room of [1, 3, 8]) {
+        const { host, socket } = await play({ reload, room, stalled: 3 });
+        const items = numberedEvents(socket.frames);
+        expect({
+          room,
+          numbers: items.map((item) => item.number).sort(byNumber),
+        }).toEqual({
+          room,
+          numbers: Array.from(
+            { length: host.viewerIssued(VIEWER) },
+            (_, number) => number,
+          ),
+        });
+        expect(new Set(items.map((item) => item.event.id)).size).toBe(
+          items.length,
+        );
+      }
     },
   );
 

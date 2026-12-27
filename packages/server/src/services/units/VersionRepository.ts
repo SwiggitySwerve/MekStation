@@ -1,17 +1,8 @@
-/**
- * Version Repository
- *
- * Data access layer for unit version history stored in SQLite.
- * Handles version listing, retrieval, and revert operations.
- */
-
 import type Database from 'better-sqlite3';
 
+import { createSingleton } from '@/services/core/createSingleton';
 import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
-import {
+  customUnitNotFound,
   customUnitVersionConflict,
   validateCustomUnitBaseVersion,
 } from '@/services/units/customUnitCas';
@@ -33,13 +24,11 @@ import { generateUUID } from '@/utils/uuid';
 import { getSQLiteService } from '../persistence/SQLiteService';
 import { pruneUnitVersions } from './pruneUnitVersions';
 import {
+  databaseError,
   getUnitRepository,
   malformedStoredUnitDataResult,
 } from './UnitRepository';
 
-/**
- * Database row type for unit_versions table
- */
 interface VersionRow {
   id: string;
   unit_id: string;
@@ -50,13 +39,7 @@ interface VersionRow {
   revert_source: number | null;
 }
 
-/**
- * Version Repository implementation
- */
 export class VersionRepository {
-  /**
-   * Get version history for a unit (metadata only, no data)
-   */
   getVersionHistory = (unitId: string): readonly IVersionMetadata[] => {
     const db = getSQLiteService().getDatabase();
 
@@ -77,9 +60,6 @@ export class VersionRepository {
     }));
   };
 
-  /**
-   * Get a specific version of a unit
-   */
   getVersion = (unitId: string, version: number): IVersionRecord | null => {
     const db = getSQLiteService().getDatabase();
 
@@ -129,19 +109,10 @@ export class VersionRepository {
           };
         }
 
-        // Get current version number
         const repository = getUnitRepository();
         const currentUnit = repository.getById(unitId);
 
-        if (!currentUnit) {
-          return {
-            success: false,
-            error: {
-              message: `Unit "${unitId}" not found`,
-              errorCode: UnitErrorCode.NOT_FOUND,
-            },
-          };
-        }
+        if (!currentUnit) return customUnitNotFound(unitId);
 
         const newVersion = currentUnit.currentVersion + 1;
         const now = new Date().toISOString();
@@ -208,7 +179,6 @@ export class VersionRepository {
         }
         const { tonnage, techBase, era, rulesLevel, unitType } = projected.data;
 
-        // Update unit with data and synced metadata columns from target version
         const updateUnit = db.prepare(`
           UPDATE custom_units
           SET data = ?, tonnage = ?, tech_base = ?, era = ?, rules_level = ?,
@@ -228,7 +198,6 @@ export class VersionRepository {
           unitId,
         );
 
-        // Create new version entry
         const versionId = generateUUID();
         const insertVersion = db.prepare(`
           INSERT INTO unit_versions (id, unit_id, version, data, saved_at, notes, revert_source)
@@ -257,27 +226,8 @@ export class VersionRepository {
 
       return revertTransaction.immediate();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      return {
-        success: false,
-        error: {
-          message: `Failed to revert: ${message}`,
-          errorCode: UnitErrorCode.DATABASE_ERROR,
-        },
-      };
+      return databaseError('revert', error);
     }
-  };
-
-  getVersionCount = (unitId: string): number => {
-    const db = getSQLiteService().getDatabase();
-
-    const result = db
-      .prepare(`
-      SELECT COUNT(*) as count FROM unit_versions WHERE unit_id = ?
-    `)
-      .get(unitId) as { count: number };
-
-    return result.count;
   };
 }
 
@@ -328,20 +278,12 @@ export function readUnitRevisionWithHeader(
   };
 }
 
-// Singleton instance
-const versionRepositoryFactory: SingletonFactory<VersionRepository> =
-  createSingleton((): VersionRepository => new VersionRepository());
+const versionRepositoryFactory = createSingleton(() => new VersionRepository());
 
-/**
- * Get or create the version repository singleton
- */
 export function getVersionRepository(): VersionRepository {
   return versionRepositoryFactory.get();
 }
 
-/**
- * Reset the singleton (for testing)
- */
 export function resetVersionRepository(): void {
   versionRepositoryFactory.reset();
 }

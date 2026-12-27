@@ -20,9 +20,7 @@ import {
 import { createVehicleStore } from '../useVehicleStore';
 import {
   clearAllVehicleStores,
-  duplicateVehicle,
   hydrateOrCreateVehicle,
-  registerVehicleStore,
 } from '../vehicleStoreRegistry';
 
 const OPTIONS = {
@@ -44,9 +42,11 @@ afterEach(() => clearAllVehicleStores());
 it.each([
   [0, 0],
   [1, 2],
+  [2, 3],
   [3, 5],
   [4, 6],
   [5, 8],
+  [6, 9],
   [17, 26],
 ])(
   'cruise %s gives base flank %s across construction and edits',
@@ -109,30 +109,13 @@ it.each([undefined, 7, 99])(
   },
 );
 
-it('normalizes supplied state and duplicated vehicles from cruise', () => {
+it('derives flank from cruise in supplied state', () => {
   const store = createVehicleStore({
     ...createDefaultVehicleState(OPTIONS),
     cruiseMP: 17,
     flankMP: 6,
   });
   expect(store.getState().flankMP).toBe(26);
-  registerVehicleStore(store);
-  const duplicate = duplicateVehicle(OPTIONS.id);
-  expect(duplicate).not.toBeNull();
-  expect(duplicate!.getState().cruiseMP).toBe(17);
-  expect(duplicate!.getState().flankMP).toBe(26);
-});
-
-it('duplicating a support vehicle keeps its engine tech rating', () => {
-  const store = createVehicleStore({
-    ...createDefaultVehicleState({
-      ...OPTIONS,
-      unitType: UnitType.SUPPORT_VEHICLE,
-    }),
-    engineTechRating: 1,
-  });
-  registerVehicleStore(store);
-  expect(duplicateVehicle(OPTIONS.id)!.getState().engineTechRating).toBe(1);
 });
 
 // Engine.getRating(Entity) (Engine.java:601-604): a support rating is

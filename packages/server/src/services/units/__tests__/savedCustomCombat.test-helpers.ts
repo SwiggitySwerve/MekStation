@@ -1,8 +1,3 @@
-/**
- * Shared steps for the saved custom unit combat journeys: a restartable
- * production library on disk, a library save, the server's pinned-revision
- * adaptation, a duel against a catalog Locust, and one player-commanded turn.
- */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -80,7 +75,6 @@ export const catalog = (ref: string) => {
 
 export const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
-/** The aerospace editor's state for a catalog fighter. */
 export function aerospaceEditorState(ref: string) {
   const definition = UnitContract.parse(catalog(ref));
   if (!isDefinitionForFamily('aerospace', definition))
@@ -88,7 +82,6 @@ export function aerospaceEditorState(ref: string) {
   return mapAerospaceDefinitionToState(definition);
 }
 
-/** Save to the production library as revision 1 and return its combat ref. */
 export function saveToLibrary(
   data: { readonly chassis?: string; readonly variant?: string },
   family: Exclude<UnitFamily, 'capital' | 'gunemplacements'>,
@@ -112,7 +105,6 @@ export async function adaptPinned(ref: string): Promise<IAdaptedUnit> {
   return { ...adapted, id: PLAYER };
 }
 
-/** A seeded duel: the saved design for the player, a catalog Locust bot. */
 export function openSession(
   player: IAdaptedUnit,
   ref: string,
@@ -204,10 +196,6 @@ function movePlayer(session: InteractiveSession): void {
   ]);
 }
 
-/**
- * The player's turn: a move, then every weapon the engine offers against the
- * Locust. The bot plays the opponent.
- */
 export function playPlayerTurn(session: InteractiveSession) {
   advanceTo(session, GamePhase.Movement);
   const start = session.getState().units[PLAYER];
@@ -236,14 +224,12 @@ export function playPlayerTurn(session: InteractiveSession) {
   return { start, to, moved, attacked, resolved, weapons: offered!.weapons };
 }
 
-/** The player's resolved attacks among `events`. */
 export const playerAttacksResolved = (events: readonly IGameEvent[]) =>
   ofType(events, GameEventType.AttackResolved).filter(
     (event) =>
       (event.payload as { readonly attackerId?: string }).attackerId === PLAYER,
   );
 
-/** Replay from the recorded events rebuilds the same live player unit. */
 export function expectReplayRebuildsPlayer(session: InteractiveSession): void {
   const events = json(session.getSession().events);
   const replay = deriveState(events[0].gameId, events);

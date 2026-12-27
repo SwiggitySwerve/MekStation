@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import type { IReplicaSyncSocket } from '@/lib/campaign/replica/CampaignReplicaSyncClient';
 
 import {
   CAMPAIGN_REPLICA_STREAM_TYPE,
@@ -41,12 +42,16 @@ export async function openCampaignReplicaHarness(): Promise<ICampaignReplicaHarn
   const dir = await mkdtemp(path.join(tmpdir(), 'campaign-replica-'));
   const dbPath = path.join(dir, 'campaign-replica.db');
   resetSQLiteService();
+  return { dir, dbPath, store: openReplicaStore(dbPath) };
+}
+
+/** A new store over the database file at this path. */
+function openReplicaStore(dbPath: string): SQLiteCampaignReplicaStore {
   getSQLiteService({ path: dbPath }).initialize();
-  const store = new SQLiteCampaignReplicaStore(
+  return new SQLiteCampaignReplicaStore(
     getSQLiteService().getDatabase(),
     () => REPLICA_NOW,
   );
-  return { dir, dbPath, store };
 }
 
 /**
@@ -57,11 +62,7 @@ export async function restartCampaignReplicaHarness(
   harness: ICampaignReplicaHarness,
 ): Promise<void> {
   resetSQLiteService();
-  getSQLiteService({ path: harness.dbPath }).initialize();
-  harness.store = new SQLiteCampaignReplicaStore(
-    getSQLiteService().getDatabase(),
-    () => REPLICA_NOW,
-  );
+  harness.store = openReplicaStore(harness.dbPath);
 }
 
 /** Closes the process-global SQLite handle and deletes the temp dir. */
@@ -105,9 +106,7 @@ export function replicaFundsPage(
   const items: ICampaignGrantDeliveryItem[] = [];
   for (let index = 0; index < count; index += 1) {
     const sequence = startSequence + index;
-    items.push(
-      replicaFundsItem(campaignId, sequence, `FUNDS-${sequence}`, sequence),
-    );
+    items.push(replicaFundsItem(campaignId, sequence, `FUNDS-${sequence}`));
   }
   return items;
 }
@@ -141,4 +140,32 @@ export function countReplicaRows(campaignId: string, grantId: string): number {
     CAMPAIGN_REPLICA_STREAM_TYPE,
     campaignReplicaStreamId(campaignId, grantId),
   );
+}
+
+/** A socket the test drives by hand, recording what the client sent. */
+export class ControllableSocket implements IReplicaSyncSocket {
+  public closed = false;
+  public readonly sent: string[] = [];
+  private readonly listeners = new Map<string, ((data?: unknown) => void)[]>();
+
+  public send(data: string): void {
+    this.sent.push(data);
+  }
+
+  public close(): void {
+    this.closed = true;
+  }
+
+  public on(event: string, listener: (data?: unknown) => void): void {
+    const existing = this.listeners.get(event) ?? [];
+    existing.push(listener);
+    this.listeners.set(event, existing);
+  }
+
+  /** Fires a listener as the real socket would. */
+  public emit(event: string, data?: unknown): void {
+    for (const listener of this.listeners.get(event) ?? []) {
+      listener(data);
+    }
+  }
 }

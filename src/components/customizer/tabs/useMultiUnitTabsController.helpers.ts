@@ -26,7 +26,6 @@ import {
   type TabManagerState,
 } from '@/stores/useTabManagerStore';
 import { createVehicleFromFullState } from '@/stores/vehicleStoreRegistry';
-import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { type IMechTemplate as UnitTemplate } from '@/unit-editor/unitTemplates';
 import { logger } from '@/utils/logger';
@@ -36,13 +35,6 @@ import { getLibrarySaveStore } from './MultiUnitTabsUnitState';
 
 // A load error may be shown inline instead of creating a dismissible toast.
 type ShowToast = (config: Omit<ToastConfig, 'id'>) => void;
-
-interface ManagedTab {
-  readonly id: string;
-  readonly name: string;
-  readonly tonnage: number;
-  readonly techBase: TechBase;
-}
 
 interface LoadUnitParams {
   readonly unit: IUnitIndexEntry;
@@ -56,6 +48,7 @@ interface LoadUnitParams {
 }
 
 type LoadedTab = Parameters<TabManagerState['addTab']>[0];
+type ManagedTab = Readonly<Pick<LoadedTab, 'id' | 'name'>>;
 
 function openBattleMechState(state: UnitState): LoadedTab {
   createUnitFromFullState(state);

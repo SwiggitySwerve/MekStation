@@ -10,17 +10,24 @@
  * the first move to the Player side, so the Player's unit acts first in
  * movement and in shooting. Intent ids are derived from the turn, phase
  * and command, so a run split by a restart sends the same ids as one run.
+ *
+ * Also here: the server dice script, the log normalisation, the two-laser
+ * attack and the roll check those suites compare their runs with.
  */
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
+import { SeededD6Roller } from '@/simulation/core';
 import {
   GamePhase,
   GameSide,
   GameStatus,
+  type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay';
 import { nowIso } from '@/types/multiplayer/Protocol';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ServerMatchHost } from '../ServerMatchHost';
@@ -198,4 +205,122 @@ export function createHostedTurnDriver(
     finishPhase,
     playToWeaponAttack,
   };
+}
+
+/**
+ * The server-supplied dice callback: a fixed script indexed by draw.
+ * Its values are chosen independently of any seed, so a roll that
+ * matched the public seed's stream instead would show up as a diff.
+ */
+const SCRIPT = [3, 5, 2, 6, 1, 4, 6, 2, 5, 3, 4, 1, 6, 3, 2, 5, 1, 3, 2, 4];
+
+export class ScriptedServerDice {
+  draws = 0;
+  next = (): number => {
+    const index = this.draws;
+    this.draws += 1;
+    return SCRIPT[index % SCRIPT.length];
+  };
+  valuesFrom(start: number, count: number): number[] {
+    const saved = this.draws;
+    this.draws = start;
+    const out = Array.from({ length: count }, () => this.next());
+    this.draws = saved;
+    return out;
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Deep copy minus what a wall clock or a random UUID writes. */
+export function scrub<T>(value: T): unknown {
+  return JSON.parse(
+    JSON.stringify(value, (key, field: unknown) =>
+      key === 'timestamp' ||
+      (key === 'id' && typeof field === 'string' && UUID.test(field))
+        ? undefined
+        : field,
+    ),
+  ) as unknown;
+}
+
+/**
+ * The legacy live path stamps rolls and the intent id on the stored and
+ * broadcast copies only; a recovered session is folded from those copies.
+ * The in-memory comparison ignores exactly those two stamps; the stored
+ * log is compared byte-for-byte separately.
+ */
+export function unstamped(events: readonly IGameEvent[]): unknown[] {
+  return events.map((event) => {
+    const {
+      rolls: _rolls,
+      intentId: _intentId,
+      ...payload
+    } = event.payload as unknown as Record<string, unknown>;
+    return scrub({ ...event, payload });
+  });
+}
+
+/**
+ * The attacker's seat declares two laser shots, the target holds its fire,
+ * and the phase close resolves the attack.
+ */
+export async function playLaserAttack(
+  turns: IHostedTurnDriver,
+  host: ServerMatchHost,
+  attackerId: string,
+  targetId: string,
+): Promise<IGameSession> {
+  // Two energy weapons: dice-bearing, but no ammo and no kill, so the
+  // match stays live for the checks that follow.
+  const weaponIds = (
+    host as unknown as { readonly session: InteractiveSession }
+  ).session
+    .getUnitWeapons(attackerId)
+    .filter((weapon) => /laser/i.test(weapon.name))
+    .slice(0, 2)
+    .map((weapon) => weapon.id);
+  expect(weaponIds).toHaveLength(2);
+  // The attacker shoots first; its seat orders the fire.
+  expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(attackerId);
+  await turns.submit(host, {
+    intentId: 'next-attack',
+    playerId: turns.seatOf(GameSide.Player),
+    intent: { kind: 'Attack', attackerId, targetId, weaponIds },
+  });
+  // The target holds its fire, and the phase close resolves the attack.
+  expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(targetId);
+  await turns.finishPhase(host, 'next');
+  const session = host.getSessionForTests();
+  expect(session.currentState.phase).not.toBe(GamePhase.WeaponAttack);
+  expect(session.currentState.status).not.toBe(GameStatus.Completed);
+  return session;
+}
+
+/** The rolls drawn were the server script's, not the public seed stream's. */
+export function expectServerRolls(
+  dice: ScriptedServerDice,
+  outcome: {
+    readonly config: IGameSession['config'];
+    readonly nextStored: unknown[];
+    readonly drawsBefore: number;
+    readonly drawsAfter: number;
+  },
+): void {
+  const consumed = outcome.drawsAfter - outcome.drawsBefore;
+  expect(consumed).toBeGreaterThan(0);
+  const scripted = dice.valuesFrom(outcome.drawsBefore, consumed);
+  const publicStream = new SeededD6Roller(outcome.config.seed!);
+  expect(scripted).not.toEqual(
+    Array.from({ length: consumed }, () => publicStream.rollD6()),
+  );
+  const stamped = (
+    outcome.nextStored as { payload?: { rolls?: unknown } }[]
+  ).flatMap((event) =>
+    Array.isArray(event.payload?.rolls)
+      ? (event.payload!.rolls as number[])
+      : [],
+  );
+  expect(stamped.length).toBeGreaterThan(0);
+  expect(scripted.slice(0, stamped.length)).toEqual(stamped);
 }

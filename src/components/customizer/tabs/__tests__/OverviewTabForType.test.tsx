@@ -1,13 +1,8 @@
 /**
  * OverviewTabForType — Overview dispatch test.
  *
- * `OverviewTabForType` resolves the Overview component for a `UnitType` through
- * the descriptor registry. These tests assert the dispatch wiring: mech types
- * route to the mech `OverviewTab`; every non-mech type routes to that family's
- * per-type Overview editor.
- *
- * The crash-guard / render coverage — every Overview tab mounting store-safe
- * inside its own per-type store context — lives in
+ * The listed non-mech families each route to their per-type Overview editor.
+ * Mounting every Overview tab inside its own store provider is covered by
  * `nonMechCustomizerTabMount.test.tsx`, which renders each tab with the real
  * provider stack. This file stays at the dispatch layer and asserts by element
  * type so it needs no store providers.

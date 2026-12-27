@@ -83,6 +83,32 @@ import {
 /** D2: the list projection surfaces the stored authority fact. */
 const TEST_HOST_INSTANCE_ID = 'host-instance-test';
 
+/** Two source campaigns on this server, Alpha Lance and Bravo Lance. */
+function summaryPair(): ICampaignSummary[] {
+  return [
+    {
+      id: 'campaign-alpha',
+      name: 'Alpha Lance',
+      factionId: 'mercenary',
+      currentDate: '3025-01-01T00:00:00.000Z',
+      balance: 1000000,
+      updatedAt: '2026-06-21T12:00:00.000Z',
+      instanceId: TEST_HOST_INSTANCE_ID,
+      authority: { role: 'source' },
+    },
+    {
+      id: 'campaign-bravo',
+      name: 'Bravo Lance',
+      factionId: 'davion',
+      currentDate: '3025-02-01T00:00:00.000Z',
+      balance: 2500000,
+      updatedAt: '2026-06-21T13:00:00.000Z',
+      instanceId: TEST_HOST_INSTANCE_ID,
+      authority: { role: 'source' },
+    },
+  ];
+}
+
 describe('CampaignsListPage multi-campaign backend list', () => {
   beforeEach(() => {
     useCampaignDamageStore.setState({ damaged: {} });
@@ -187,28 +213,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
   });
 
   it('renders multiple campaign summaries from GET /api/campaigns and switches by id', async () => {
-    const campaigns: ICampaignSummary[] = [
-      {
-        id: 'campaign-alpha',
-        name: 'Alpha Lance',
-        factionId: 'mercenary',
-        currentDate: '3025-01-01T00:00:00.000Z',
-        balance: 1000000,
-        updatedAt: '2026-06-21T12:00:00.000Z',
-        instanceId: TEST_HOST_INSTANCE_ID,
-        authority: { role: 'source' },
-      },
-      {
-        id: 'campaign-bravo',
-        name: 'Bravo Lance',
-        factionId: 'davion',
-        currentDate: '3025-02-01T00:00:00.000Z',
-        balance: 2500000,
-        updatedAt: '2026-06-21T13:00:00.000Z',
-        instanceId: TEST_HOST_INSTANCE_ID,
-        authority: { role: 'source' },
-      },
-    ];
+    const campaigns = summaryPair();
     (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
       async (url: string) => {
         expect(url).toBe('/api/campaigns');
@@ -243,28 +248,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
   });
 
   it('merges non-empty server summaries with a store-only campaign', async () => {
-    const campaigns: ICampaignSummary[] = [
-      {
-        id: 'campaign-alpha',
-        name: 'Alpha Lance',
-        factionId: 'mercenary',
-        currentDate: '3025-01-01T00:00:00.000Z',
-        balance: 1000000,
-        updatedAt: '2026-06-21T12:00:00.000Z',
-        instanceId: TEST_HOST_INSTANCE_ID,
-        authority: { role: 'source' },
-      },
-      {
-        id: 'campaign-bravo',
-        name: 'Bravo Lance',
-        factionId: 'davion',
-        currentDate: '3025-02-01T00:00:00.000Z',
-        balance: 2500000,
-        updatedAt: '2026-06-21T13:00:00.000Z',
-        instanceId: TEST_HOST_INSTANCE_ID,
-        authority: { role: 'source' },
-      },
-    ];
+    const campaigns = summaryPair();
     mockCampaignStoreState.campaign = {
       id: 'campaign-local',
       name: 'Local Command',
@@ -428,28 +412,7 @@ describe('CampaignsListPage multi-campaign backend list', () => {
 
   /** @spec docs/OWNER-DECISIONS.md#shared-history-and-repair */
   it('leads to a damaged campaign by its name, next to healthy cards', async () => {
-    const campaigns: ICampaignSummary[] = [
-      {
-        id: 'campaign-alpha',
-        name: 'Alpha Lance',
-        factionId: 'mercenary',
-        currentDate: '3025-01-01T00:00:00.000Z',
-        balance: 1000000,
-        updatedAt: '2026-06-21T12:00:00.000Z',
-        instanceId: TEST_HOST_INSTANCE_ID,
-        authority: { role: 'source' },
-      },
-      {
-        id: 'campaign-bravo',
-        name: 'Bravo Lance',
-        factionId: 'davion',
-        currentDate: '3025-02-01T00:00:00.000Z',
-        balance: 2500000,
-        updatedAt: '2026-06-21T13:00:00.000Z',
-        instanceId: TEST_HOST_INSTANCE_ID,
-        authority: { role: 'source' },
-      },
-    ];
+    const campaigns = summaryPair();
     const omissionsHeader = encodeCampaignListOmissions([
       { id: 'ghost/camp', name: 'Grüne Geister', reason: 'corrupt' },
       { id: 'newer', name: 'Snow Owls', reason: 'corrupt' },

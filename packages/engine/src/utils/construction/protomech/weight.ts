@@ -135,11 +135,10 @@ function resolveProtoMount(
   }
   const ammo = getProtoAmmo(syntax.lookupName);
   const entry = getEquipmentEntry(syntax.lookupName);
+  const shared = { lookupName, entry, ammo };
   if (ammo) {
     return {
-      lookupName,
-      entry,
-      ammo,
+      ...shared,
       weight:
         syntax.shots === undefined
           ? undefined
@@ -149,44 +148,38 @@ function resolveProtoMount(
   }
   // A shot declaration belongs to ammunition, never a whole launcher/bin.
   if (syntax.shots !== undefined) {
-    return { lookupName, entry, ammo, weight: undefined, category: null };
+    return { ...shared, weight: undefined, category: null };
   }
   const candidateId = entry?.id ?? syntax.lookupName;
   const id = compactId(candidateId.replace(/-registry$/, ''));
   // ArmorType extends MiscType (ArmorType.java:59); TestEntity.java:659 excludes
   // F_ELECTRIC_DISCHARGE_ARMOR from getWeightMiscEquip (mass stays in core.armor).
   if (isProtoEDPArmorMount(syntax.lookupName)) {
-    return { lookupName, entry, ammo, weight: 0, category: 'armor' };
+    return { ...shared, weight: 0, category: 'armor' };
   }
   if (id === 'eiinterface') {
-    return { lookupName, entry, ammo, weight: 0, category: 'miscEquipment' };
+    return { ...shared, weight: 0, category: 'miscEquipment' };
   }
   if (isProtoQuadMeleeKey(id)) {
-    return { lookupName, entry, ammo, weight: 1, category: 'miscEquipment' };
+    return { ...shared, weight: 1, category: 'miscEquipment' };
   }
   if (isProtoMyomerBoosterMount(candidateId)) {
     return {
-      lookupName,
-      entry,
-      ammo,
+      ...shared,
       weight: roundWeightToNearestKg(tonnage * 0.025),
       category: 'miscEquipment',
     };
   }
   if (isProtoStandardJumpJet(candidateId) || isProtoUmu(id)) {
     return {
-      lookupName,
-      entry,
-      ammo,
+      ...shared,
       weight: propulsionMass(tonnage, false),
       category: 'miscEquipment',
     };
   }
   if (isProtoExtendedJumpJet(id)) {
     return {
-      lookupName,
-      entry,
-      ammo,
+      ...shared,
       weight: propulsionMass(tonnage, true),
       category: 'miscEquipment',
     };
@@ -194,18 +187,14 @@ function resolveProtoMount(
   // These are distinct ProtoMech rules, not the BattleMech wing/clamp formulas.
   if (isProtoMagneticClampMount(candidateId)) {
     return {
-      lookupName,
-      entry,
-      ammo,
+      ...shared,
       weight: tonnage < 6 ? 0.25 : tonnage < 10 ? 0.5 : 1,
       category: 'miscEquipment',
     };
   }
   if (id === 'protomechpartialwing') {
     return {
-      lookupName,
-      entry,
-      ammo,
+      ...shared,
       weight: roundWeightToNearestKg(tonnage / 5),
       category: 'miscEquipment',
     };
@@ -218,18 +207,14 @@ function resolveProtoMount(
     const multiplier = LAUNCHER_TONS_PER_TUBE[family];
     if (multiplier !== undefined) {
       return {
-        lookupName,
-        entry,
-        ammo,
+        ...shared,
         weight: Number(rack) * multiplier,
         category: classifyProtoCatalogMount(syntax.lookupName, entry),
       };
     }
   }
   return {
-    lookupName,
-    entry,
-    ammo,
+    ...shared,
     weight: getProtoMountWeight(syntax.lookupName),
     category: classifyProtoCatalogMount(syntax.lookupName, entry),
   };

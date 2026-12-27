@@ -49,3 +49,22 @@ export function load(file: string): UnitState {
   );
   return new UnitLoaderService().mapToUnitState(definition, true);
 }
+
+// 65 t, walk 4: two jets in the left torso, one in each leg.
+export const temax = () =>
+  load('5-civil-war/standard/Temax Cat Ninjabolt TMC-NB.json');
+
+export function withDonors(
+  state: UnitState,
+  donors: Record<string, number>,
+): UnitState {
+  const frankenStructure = state.frankenStructure;
+  if (!frankenStructure) throw new Error('Expected a FrankenMek');
+  return {
+    ...state,
+    frankenStructure: {
+      ...frankenStructure,
+      locationTonnage: { ...frankenStructure.locationTonnage, ...donors },
+    },
+  };
+}

@@ -1,29 +1,9 @@
 /**
- * What a GM is told about a rewind preview, and whether they may act on it
- * (umbrella 19.3).
+ * What a GM reads about a rewind preview, and whether they may act on it.
  *
- * The preview module answers in typed rows - a refusal reason, a list of
- * affected artifacts, a list of viewer ids. None of that is a sentence, and
- * none of it should be shown raw. Every player-facing string is authored
- * here so the surface has no wording of its own to drift.
- *
- * THE `detail` FIELD IS NEVER SHOWN. `GmCombatRewindPreviewResult` carries
- * free text alongside the reason, written for an operator reading a log:
- * it names branch ids, outcome ids and revisions the GM has no way to act
- * on. Handing it to a screen reader as the accessible description would be
- * the worst of both - unactionable AND the only thing announced. The
- * `reason` is the closed set, so the reason is what gets phrased.
- *
- * THE SWEEP IS DERIVED, NOT LISTED. `GM_REWIND_REFUSAL_PHRASING` is a total
- * `Record` over the union, so a new refusal member stops this file
- * compiling until someone writes its sentence, and the reason list every
- * test iterates comes off that record rather than being retyped beside it.
- *
- * THE ARMS ARE PREDICATES, NOT `disabled` ATTRIBUTES. A control that is
- * only disabled in the DOM cannot be proven to refuse anything - clicking
- * a disabled button is a no-op in the browser and in jsdom either way. The
- * enable decision lives here as a value, the dispatch consults it before
- * calling anything, and the rows call both directly.
+ * The server's `detail` text is written for an operator and is never shown:
+ * only the closed `reason` is phrased. `GM_REWIND_REFUSAL_PHRASING` is a total
+ * record over the refusals, so each one needs its own sentence.
  */
 
 import type {
@@ -117,14 +97,14 @@ export const GM_REWIND_REFUSAL_REASONS: readonly GmCombatRewindCommitRefusal[] =
   );
 
 /** Shown when the server could not be asked, or did not answer in kind. */
-const PREVIEW_UNAVAILABLE_PHRASING =
+export const PREVIEW_UNAVAILABLE_PHRASING =
   'The match server could not answer the preview request. Nothing was changed; you can ask again.';
 
 /**
  * Shown when a rewind was sent and no readable answer came back. The server
  * saves a rewind before it answers, so it may stand.
  */
-const COMMIT_UNKNOWN_PHRASING =
+export const COMMIT_UNKNOWN_PHRASING =
   'The match server did not answer the rewind, so it may or may not have happened. Close this and check the board and the battle log before rewinding again.';
 
 /** The refusal sentence for this reason. The server `detail` is dropped. */
@@ -143,21 +123,6 @@ export function describeRewindCommitted(result: CommitOk): string {
     : `The battle was taken back. ${plural(count, 'saved record')} of it ${count === 1 ? 'is' : 'are'} now out of date.`;
 }
 
-/** What a GM reads when nothing came back at all. */
-export function describePreviewUnavailable(): string {
-  return PREVIEW_UNAVAILABLE_PHRASING;
-}
-
-/** What a GM reads when a sent rewind got no answer. */
-export function describeCommitUnknown(): string {
-  return COMMIT_UNKNOWN_PHRASING;
-}
-
-export interface IRewindBlastRadius {
-  /** One sentence covering both halves of the radius. */
-  readonly summary: string;
-}
-
 /**
  * The blast radius, from BOTH halves of the preview. The affected
  * artifacts and the changed viewer projections are different costs - one
@@ -169,7 +134,7 @@ export function describeRewindBlastRadius(
   preview: PreviewOk,
   /** The turn and phase the battle goes back to, for example "Turn 2, Movement". */
   place: string,
-): IRewindBlastRadius {
+): string {
   const artifactCount = preview.entries.length;
   const viewerCount = preview.changedViewerIds.length;
 
@@ -184,11 +149,10 @@ export function describeRewindBlastRadius(
         ? '1 person will see the battle change.'
         : `${viewerCount} people will see the battle change.`;
 
-  return Object.freeze({
-    summary:
-      `The battle goes back to ${place}, and every later order is taken ` +
-      `back. ${viewerClause} ${artifactClause}`,
-  });
+  return (
+    `The battle goes back to ${place}, and every later order is taken ` +
+    `back. ${viewerClause} ${artifactClause}`
+  );
 }
 
 export interface IGmRewindArm {
@@ -210,10 +174,8 @@ export const CONFIRM_NEEDS_PREVIEW_REASON =
   'There is nothing to apply until a preview comes back.';
 
 /**
- * Whether the GM may ask for a preview. False today on every page, because
- * the route that answers (`POST /api/matches/[id]/rewind-preview`) is task
- * 3b-iii and no caller passes a producer yet - stated as a disabled control
- * with a reason rather than a control that looks live and does nothing.
+ * Whether the GM may ask for a preview: not on a page that passes no request,
+ * nor while the battle is paused.
  */
 export function rewindPreviewArm(
   hasProducer: boolean,
@@ -227,11 +189,8 @@ export function rewindPreviewArm(
 }
 
 /**
- * Whether the GM may apply the rewind they are looking at. Two independent
- * refusals: there is no producer to apply it (3b-iv), and there is nothing
- * to apply because the answer was not a preview. Both are real states, and
- * a refusal is never "confirm anyway" - the GM's next move after one is to
- * ask again, not to commit.
+ * Whether the GM may apply the rewind on screen: only a preview answer can be
+ * applied, and only where the page passes a commit request.
  */
 export function rewindConfirmArm(
   outcome: GmRewindPreviewOutcome | null,
@@ -246,18 +205,4 @@ export function rewindConfirmArm(
   return hasProducer
     ? ARMED
     : Object.freeze({ enabled: false, disabledReason: CONFIRM_UNBUILT_REASON });
-}
-
-/**
- * The dispatch guard. The arm decides, then this refuses the call itself -
- * a gate that only greys a button out is the silent path a keyboard or a
- * programmatic click walks straight through.
- */
-export function dispatchWhenArmed(
-  arm: IGmRewindArm,
-  action: (() => void) | undefined,
-): boolean {
-  if (!arm.enabled || action === undefined) return false;
-  action();
-  return true;
 }

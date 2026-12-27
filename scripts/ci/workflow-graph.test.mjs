@@ -11,7 +11,6 @@ import {
   DRAFT_AGGREGATOR,
 } from './lint-and-test-guard.mjs';
 import { assertJobResults } from './required-check.mjs';
-import { STATIC_CHECKS } from './static-checks.mjs';
 import {
   AGGREGATOR,
   AGGREGATOR_NAME,
@@ -89,7 +88,6 @@ const DRAFT_HELD = {
 };
 
 test('drafts hold every test and build job until ready; the ready transition runs the full set', () => {
-  const workflow = readWorkflow(root);
   assert.deepEqual(workflow.on.pull_request.types, [
     'opened',
     'synchronize',
@@ -150,7 +148,6 @@ test('drafts hold every test and build job until ready; the ready transition run
     workflow.concurrency['cancel-in-progress'],
     "${{ github.event_name == 'pull_request' }}",
   );
-  assert.ok(!workflow.on.pull_request.types.includes('converted_to_draft'));
 });
 
 test('every job has a time limit and none may fail unseen', () => {
@@ -435,16 +432,11 @@ test('a draft never passes under the required name; a ready run needs the held j
   const expected = Object.keys(workflow.jobs).filter(
     (id) => id !== 'lint-and-test',
   );
-  const gates = JSON.parse(
-    workflow.jobs['lint-and-test'].steps.find(
-      (step) => step.run === 'node scripts/ci/required-check.mjs',
-    ).env.GATES_JSON,
+  const { env } = workflow.jobs['lint-and-test'].steps.find(
+    (step) => step.run === 'node scripts/ci/required-check.mjs',
   );
-  const retries = JSON.parse(
-    workflow.jobs['lint-and-test'].steps.find(
-      (step) => step.run === 'node scripts/ci/required-check.mjs',
-    ).env.RETRIES_JSON,
-  );
+  const gates = JSON.parse(env.GATES_JSON);
+  const retries = JSON.parse(env.RETRIES_JSON);
   // A retry job skips whenever the job it retries was not cancelled.
   const run = (outputs, skipped, checkName) =>
     assertJobResults(

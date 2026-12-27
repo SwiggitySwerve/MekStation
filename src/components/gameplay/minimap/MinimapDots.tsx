@@ -31,7 +31,6 @@ export const MINIMAP_COLORS = {
   boardEdge: 'var(--tactical-border)',
   player: 'var(--tactical-allied)',
   opponent: 'var(--tactical-opposing)',
-  neutral: 'var(--tactical-text-muted)',
   selected: 'var(--tactical-primary)',
   viewport: 'var(--tactical-primary)',
 } as const;

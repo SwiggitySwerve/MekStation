@@ -30,7 +30,6 @@ import {
   worldToMinimapPixel,
 } from '@/components/gameplay/minimap/minimapGeometry';
 import { buildTabletopMinimapBoard } from '@/components/gameplay/minimap/minimapTabletop';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import {
   Facing,
   GameEventType,
@@ -40,6 +39,7 @@ import {
 } from '@/types/gameplay';
 
 import { BattleSurface } from '../compactBattle/BattleSurface';
+import { registerFogAnimationReset } from './battleMapFog.test-helpers';
 
 const sceneProps: { current: BattleView3DSceneProps | null } = {
   current: null,
@@ -288,19 +288,7 @@ describe('2.5D board under fog of war', () => {
     },
   } as unknown as IGameEvent;
 
-  beforeEach(() => {
-    jest.useFakeTimers();
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-    jest.useRealTimers();
-  });
+  registerFogAnimationReset();
 
   function settle() {
     act(() => {

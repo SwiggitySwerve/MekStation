@@ -22,7 +22,6 @@ import {
   gameFieldRef,
   gameRef,
   hasObjectKeys,
-  hasOwn,
   lifecyclePatch,
   objectiveHexRef,
   objectiveRef,
@@ -266,12 +265,12 @@ function buildTurnOrderEffect(
   summary: string,
 ): IGmCombatProjectedEffectResult | IGmCombatProjectedEffectFailure {
   if (
-    !hasOwn(correction, 'phase') &&
-    !hasOwn(correction, 'initiativeWinner') &&
-    !hasOwn(correction, 'firstMover') &&
-    !hasOwn(correction, 'activationIndex') &&
-    !hasOwn(correction, 'initiativeOrder') &&
-    !hasOwn(correction, 'activeUnitId')
+    !Object.hasOwn(correction, 'phase') &&
+    !Object.hasOwn(correction, 'initiativeWinner') &&
+    !Object.hasOwn(correction, 'firstMover') &&
+    !Object.hasOwn(correction, 'activationIndex') &&
+    !Object.hasOwn(correction, 'initiativeOrder') &&
+    !Object.hasOwn(correction, 'activeUnitId')
   ) {
     return {
       code: 'combat-turn-order-empty',

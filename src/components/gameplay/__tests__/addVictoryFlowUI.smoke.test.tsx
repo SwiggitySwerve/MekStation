@@ -10,8 +10,6 @@
  *      `interactiveSession.concede(playerSide)` exactly once.
  *   2. VictoryScreen renders "VICTORY" when the player won and
  *      "DEFEAT" when the opponent won, plus the MVP card.
- *   3. EventLogDisplay routes DamageApplied through the canonical
- *      `formatDamageEntry` formatter (standardized text).
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -21,7 +19,9 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { VictoryScreen } from '@/pages/gameplay/games/[id]/victory';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
+  Facing,
   GameEventType,
   GamePhase,
   GameSide,
@@ -181,42 +181,20 @@ function buildCompletedSession(opts: {
       status: GameStatus.Completed,
       firstMover: GameSide.Player,
       units: {
-        'unit-player-1': {
+        'unit-player-1': createTacticalMapUnitState({
           id: 'unit-player-1',
           side: GameSide.Player,
           position: { q: 0, r: 0 },
-          facing: 0,
-          heat: 0,
-          movementThisTurn: 'none',
-          hexesMovedThisTurn: 0,
-          armor: {},
-          structure: {},
-          destroyedLocations: [],
-          destroyedEquipment: [],
-          ammo: {},
-          pilotWounds: 0,
-          pilotConscious: true,
-          destroyed: false,
-          lockState: 'unlocked',
-        },
-        'unit-opponent-1': {
+          facing: Facing.North,
+        }),
+        'unit-opponent-1': createTacticalMapUnitState({
           id: 'unit-opponent-1',
           side: GameSide.Opponent,
           position: { q: 1, r: 0 },
-          facing: 0,
-          heat: 0,
-          movementThisTurn: 'none',
-          hexesMovedThisTurn: 0,
-          armor: {},
-          structure: {},
+          facing: Facing.North,
           destroyedLocations: ['center_torso'],
-          destroyedEquipment: [],
-          ammo: {},
-          pilotWounds: 0,
-          pilotConscious: true,
           destroyed: true,
-          lockState: 'unlocked',
-        },
+        }),
       },
     } as unknown as IGameSession['currentState'],
   } as IGameSession;
@@ -228,10 +206,6 @@ function buildCompletedSession(opts: {
 
 describe('add-victory-flow-ui — smoke test', () => {
   describe('ConcedeButton', () => {
-    afterEach(() => {
-      jest.clearAllMocks();
-    });
-
     it('shows an inline loss warning when the player chooses Concede', () => {
       const { session } = buildFakeInteractiveSession();
       render(

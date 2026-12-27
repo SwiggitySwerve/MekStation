@@ -1,18 +1,7 @@
 /**
- * Legacy adoption in the campaign persistence store (task 1.4, D8).
- *
- * The regression that matters most here is the one that needs no user
- * mistake to happen: a browser copy the server has never held used to be
- * one auto-save away from being created as a brand-new server campaign,
- * which stamps a journal-native cutover marker claiming the campaign's
- * whole history lives in a journal holding none of it. So the copy is
- * labelled instead, does NOT auto-save, and adoption is an explicit act.
- *
- * A campaign created this session is deliberately NOT treated as legacy —
- * it has no prior history to import and must keep its ordinary create.
+ * A browser copy the server never held is not saved until it is adopted.
+ * A campaign created this session is not legacy and keeps its ordinary create.
  */
-
-import type { StoreApi } from 'zustand';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
@@ -24,18 +13,16 @@ import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import {
   jsonResponse,
   registerStubCampaignStore,
-  type StubCampaignStore,
 } from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 describe('legacy campaign adoption', () => {
   let campaign: ICampaign;
-  let mockStore: StoreApi<StubCampaignStore>;
 
   /** Registers the campaign-store seam with the given rehydration mark. */
   function seedBrowserCopy(rehydratedCampaignId: string | null): void {
-    mockStore = registerStubCampaignStore(campaign, { rehydratedCampaignId });
+    registerStubCampaignStore(campaign, { rehydratedCampaignId });
   }
 
   beforeEach(() => {

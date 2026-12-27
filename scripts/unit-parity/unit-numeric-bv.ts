@@ -17,14 +17,12 @@ import {
 import { auditDetailTerms } from './unit-numeric-bv-details';
 import {
   auditFieldStages,
+  auditOrderedStages,
   isFiniteNumber,
-  maxFiniteScale,
   nearHalfCrossedReason,
   roundHalfUp,
-  specsForField,
-  stageUnit,
-  stepValue,
   sumTwo,
+  weaponAmmoScale,
 } from './unit-numeric-bv-stages';
 
 /** Families where vehicle-aero-bv-delta.ts populates auxiliary totals. */
@@ -101,18 +99,10 @@ export function auditBattleValue(row: IDeltaRow): readonly ICalculationStage[] {
     oursTerms,
     javaObserved: row.java?.aggregates.offensiveValue,
     oursObserved: row.ours?.offensive,
-    extraScale: (stageKey) => {
-      if (stageKey !== 'weaponBV' || !hasArcAmmo) return undefined;
-      const javaPool =
-        isFiniteNumber(javaTerms?.weaponBV) && isFiniteNumber(javaTerms?.ammoBV)
-          ? javaTerms.weaponBV + javaTerms.ammoBV
-          : undefined;
-      const oursPool =
-        isFiniteNumber(oursTerms?.weaponBV) && isFiniteNumber(oursTerms?.ammoBV)
-          ? oursTerms.weaponBV + oursTerms.ammoBV
-          : undefined;
-      return maxFiniteScale(javaPool, oursPool);
-    },
+    extraScale: (stageKey) =>
+      stageKey === 'weaponBV' && hasArcAmmo
+        ? weaponAmmoScale(javaTerms, oursTerms)
+        : undefined,
   });
   stages.push(...offensive.stages);
 
@@ -123,14 +113,6 @@ export function auditBattleValue(row: IDeltaRow): readonly ICalculationStage[] {
   if (baAudit) stages.push(...baAudit.stages);
 
   // 4. Summary stage -> baseBV & integer rounding barrier (BVCalculator.java:1159-1183, 1253)
-  let javaReconBase = sumTwo(
-    defensive.javaReconstructed,
-    offensive.javaReconstructed,
-  );
-  let oursReconBase = sumTwo(
-    defensive.oursReconstructed,
-    offensive.oursReconstructed,
-  );
   const javaBaseInputs: Record<string, number | null | undefined> = {
     defensiveValue: defensive.javaReconstructed,
     offensiveValue: offensive.javaReconstructed,
@@ -139,24 +121,21 @@ export function auditBattleValue(row: IDeltaRow): readonly ICalculationStage[] {
     defensiveValue: defensive.oursReconstructed,
     offensiveValue: offensive.oursReconstructed,
   };
-  for (const spec of specsForField('baseBV')) {
-    const javaVal = javaTerms?.[spec.key];
-    const oursVal = oursTerms?.[spec.key];
-    javaBaseInputs[spec.key] = javaVal;
-    oursBaseInputs[spec.key] = oursVal;
-    stages.push(
-      calculationStage({
-        id: `bv.stage.${spec.key}`,
-        unit: stageUnit(spec.operation),
-        rule: `Compare ${spec.method} (${spec.operation}) contribution (MegaMek 48fcb2f64 BVCalculator.java:1159-1183)`,
-        policy: 'binary64',
-        expected: javaVal,
-        actual: oursVal,
-      }),
-    );
-    javaReconBase = stepValue(javaReconBase, javaVal, spec.operation);
-    oursReconBase = stepValue(oursReconBase, oursVal, spec.operation);
-  }
+  const base = auditOrderedStages({
+    field: 'baseBV',
+    idPrefix: 'bv.',
+    javaTerms,
+    oursTerms,
+    javaStart: sumTwo(defensive.javaReconstructed, offensive.javaReconstructed),
+    oursStart: sumTwo(defensive.oursReconstructed, offensive.oursReconstructed),
+    javaInputs: javaBaseInputs,
+    oursInputs: oursBaseInputs,
+    javaLines: '1159-1183',
+    scaleSums: false,
+  });
+  stages.push(...base.stages);
+  const javaReconBase = base.javaReconstructed;
+  const oursReconBase = base.oursReconstructed;
 
   const javaObservedBase = row.java?.aggregates.baseBV;
   if (javaObservedBase !== undefined) {
@@ -212,44 +191,27 @@ export function auditBattleValue(row: IDeltaRow): readonly ICalculationStage[] {
   );
 
   // 5. Adjustment & final integer total (BVCalculator.java:1252-1284, 167)
-  let javaReconAdjusted = javaBaseRounded;
-  let oursReconAdjusted = oursBaseRounded;
   const javaAdjInputs: Record<string, number | null | undefined> = {
     baseBVRounded: javaBaseRounded,
   };
   const oursAdjInputs: Record<string, number | null | undefined> = {
     baseBVRounded: oursBaseRounded,
   };
-  for (const spec of specsForField('adjustedBV')) {
-    const javaVal = javaTerms?.[spec.key];
-    const oursVal = oursTerms?.[spec.key];
-    javaAdjInputs[spec.key] = javaVal;
-    oursAdjInputs[spec.key] = oursVal;
-    const javaNext = stepValue(javaReconAdjusted, javaVal, spec.operation);
-    const oursNext = stepValue(oursReconAdjusted, oursVal, spec.operation);
-    const scale =
-      spec.operation === '+' || spec.operation === '-'
-        ? maxFiniteScale(
-            javaReconAdjusted,
-            javaNext,
-            oursReconAdjusted,
-            oursNext,
-          )
-        : undefined;
-    stages.push(
-      calculationStage({
-        id: `bv.stage.${spec.key}`,
-        unit: stageUnit(spec.operation),
-        rule: `Compare ${spec.method} (${spec.operation}) contribution (MegaMek 48fcb2f64 BVCalculator.java:1252-1284)`,
-        policy: 'binary64',
-        expected: javaVal,
-        actual: oursVal,
-        ...(scale !== undefined ? { scale } : {}),
-      }),
-    );
-    javaReconAdjusted = javaNext;
-    oursReconAdjusted = oursNext;
-  }
+  const adjusted = auditOrderedStages({
+    field: 'adjustedBV',
+    idPrefix: 'bv.',
+    javaTerms,
+    oursTerms,
+    javaStart: javaBaseRounded,
+    oursStart: oursBaseRounded,
+    javaInputs: javaAdjInputs,
+    oursInputs: oursAdjInputs,
+    javaLines: '1252-1284',
+    scaleSums: true,
+  });
+  stages.push(...adjusted.stages);
+  const javaReconAdjusted = adjusted.javaReconstructed;
+  const oursReconAdjusted = adjusted.oursReconstructed;
 
   const javaObservedAdjusted = row.java?.aggregates.adjustedBV;
   if (javaObservedAdjusted !== undefined) {

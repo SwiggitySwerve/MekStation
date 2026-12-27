@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
@@ -47,12 +46,7 @@ itWithModels(
     expect(record.variants.filter((x) => x.rail)).toEqual([v]);
     expect(record.variants.filter((x) => x.heldTool)).toEqual([v]);
     verifyGalleryResult(job, JSON.parse(JSON.stringify(result)), false);
-    // The rail answers for its blade: no gap may name it, and no other kind
-    // of issue may stand beside it.
-    for (const issue of ['blocked:' + instance, 'floating:lt-front[0]']) {
-      const variants = record.variants.map((x) =>
-        x === v ? { ...x, studio: [...x.studio, issue] } : x,
-      );
+    const expectRejected = (variants: typeof record.variants) =>
       expect(() =>
         verifyGalleryResult(
           job,
@@ -60,6 +54,13 @@ itWithModels(
           false,
         ),
       ).toThrow('Wrong gallery tool');
+    // The rail answers for its blade: no gap may name it, and no other kind
+    // of issue may stand beside it.
+    for (const issue of ['blocked:' + instance, 'floating:lt-front[0]']) {
+      const variants = record.variants.map((x) =>
+        x === v ? { ...x, studio: [...x.studio, issue] } : x,
+      );
+      expectRejected(variants);
     }
     const inflated = {
       ...record.checks,
@@ -133,13 +134,7 @@ itWithModels(
         const variants = record.variants.map((x) =>
           x === v ? { ...x, rail: suspect } : x,
         );
-        expect(() =>
-          verifyGalleryResult(
-            job,
-            { ...result, record: { ...record, variants } },
-            false,
-          ),
-        ).toThrow('Wrong gallery tool');
+        expectRejected(variants);
       }
     }
     await expectListedGaps(record);

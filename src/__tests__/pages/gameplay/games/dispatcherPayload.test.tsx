@@ -73,25 +73,8 @@ jest.mock('@/pages-modules/gameplay/games/GameSessionPage.lifecycle', () => ({
 
 // Movement planning pulls capabilities off the interactive session —
 // stub the whole surface so the page renders with a bare session stub.
-jest.mock(
-  '@/components/gameplay/battleMovement/useGameMovementPlanning',
-  () => ({
-    useGameMovementPlanning: () => ({
-      isPlayerControlled: false,
-      handleHexClick: jest.fn(),
-      resolveMovementHover: () => ({
-        movementRange: [],
-        hoverMovementInfo: undefined,
-        highlightPath: [],
-        hoverMpCost: undefined,
-        hoverUnreachable: false,
-      }),
-      mpLegend: undefined,
-      handleMovementModeSelect: jest.fn(),
-      effectiveMovementMps: null,
-      capability: null,
-    }),
-  }),
+jest.mock('@/components/gameplay/battleMovement/useGameMovementPlanning', () =>
+  jest.requireActual('./movementPlanning.test-helpers').movementPlanningMock(),
 );
 
 jest.mock('next/router', () => ({

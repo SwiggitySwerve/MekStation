@@ -1,9 +1,7 @@
 // Where facts come from: the per-family deriver fingerprints and the facts-meta.json that travels with the facts.
 //   node --test scripts/runtime-parity/shared/facts-provenance.test.mjs
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import {
   coreDeriverSha,
@@ -13,8 +11,6 @@ import {
   parseFactsMeta,
 } from './facts-provenance.mjs';
 import { FACTS_SCHEMA_VERSION } from './facts.mjs';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
 
 test('provenance names the facts schema version, the core and family shas and the reference sha', () => {
   const p = factsProvenance({

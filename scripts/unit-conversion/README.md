@@ -108,7 +108,3 @@ The committed files are older than the converters for two families: aerospace
 files lack `sourceTechType`, and BattleMech files hold other data. The
 other families hold the same data, some of them formatted by hand. So `--check`
 against `public/data/units` reports differences today.
-
-Eight BattleMech ids in the index hold lower-case remains of a wrong text encoding and
-differ from the id in their file. Saved campaigns refer to them, so a correction needs
-a migration.

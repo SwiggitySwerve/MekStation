@@ -484,27 +484,33 @@ describe('CJ-2 live critical-slot legality and sibling preservation', () => {
       units: { 'atlas-1': baseUnit },
     } as unknown as Parameters<typeof applyEvent>[0];
 
+    function critCenterTorso(slotIndex: number, sequence: number) {
+      const slot = manifest!.center_torso.find(
+        (s) => s.slotIndex === slotIndex,
+      )!;
+      state = applyEvent(state, {
+        id: `evt-${sequence}`,
+        gameId: 'g1',
+        sequence,
+        turn: 1,
+        phase: GamePhase.WeaponAttack,
+        type: GameEventType.CriticalHitResolved,
+        timestamp: '1970-01-01T00:00:00.000Z',
+        payload: {
+          unitId: 'atlas-1',
+          location: 'center_torso',
+          slotIndex: slot.slotIndex,
+          componentType: slot.componentType,
+          componentName: slot.componentName,
+          effect: 'Weapon destroyed',
+          destroyed: true,
+          weaponId: slot.weaponId,
+        },
+      });
+    }
+
     // Hit CT slot 10 -> atlas-as7-d-medium-laser-3 only.
-    const slot10 = manifest!.center_torso.find((s) => s.slotIndex === 10)!;
-    state = applyEvent(state, {
-      id: 'evt-1',
-      gameId: 'g1',
-      sequence: 1,
-      turn: 1,
-      phase: GamePhase.WeaponAttack,
-      type: GameEventType.CriticalHitResolved,
-      timestamp: '1970-01-01T00:00:00.000Z',
-      payload: {
-        unitId: 'atlas-1',
-        location: 'center_torso',
-        slotIndex: slot10.slotIndex,
-        componentType: slot10.componentType,
-        componentName: slot10.componentName,
-        effect: 'Weapon destroyed',
-        destroyed: true,
-        weaponId: slot10.weaponId,
-      },
-    });
+    critCenterTorso(10, 1);
 
     const afterHit1 = applyLiveWeaponLegalityToWeapons(
       state.units['atlas-1'],
@@ -522,26 +528,7 @@ describe('CJ-2 live critical-slot legality and sibling preservation', () => {
     ]);
 
     // Hit CT slot 11 -> atlas-as7-d-medium-laser-4 now destroyed too; arm lasers stay healthy.
-    const slot11 = manifest!.center_torso.find((s) => s.slotIndex === 11)!;
-    state = applyEvent(state, {
-      id: 'evt-2',
-      gameId: 'g1',
-      sequence: 2,
-      turn: 1,
-      phase: GamePhase.WeaponAttack,
-      type: GameEventType.CriticalHitResolved,
-      timestamp: '1970-01-01T00:00:00.000Z',
-      payload: {
-        unitId: 'atlas-1',
-        location: 'center_torso',
-        slotIndex: slot11.slotIndex,
-        componentType: slot11.componentType,
-        componentName: slot11.componentName,
-        effect: 'Weapon destroyed',
-        destroyed: true,
-        weaponId: slot11.weaponId,
-      },
-    });
+    critCenterTorso(11, 2);
 
     const afterHit2 = applyLiveWeaponLegalityToWeapons(
       state.units['atlas-1'],

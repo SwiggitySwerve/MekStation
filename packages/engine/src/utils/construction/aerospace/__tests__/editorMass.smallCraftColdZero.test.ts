@@ -42,6 +42,19 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   ).readOfficialEquipmentJson,
 }));
 
+/** Weighs the state now and requires it incomplete for lack of quarters. */
+function expectMissingQuarters(state: AerospaceState): void {
+  const mass = computeAerospaceEditorMass(state);
+  expect(mass.available).toBe(false);
+  if (!mass.available) {
+    expect(mass.status).toBe('incomplete');
+    expect(mass.gaps.map((g) => g.code)).toContain(
+      'missing-small-craft-quarters',
+    );
+    expect(mass.terms?.getWeightQuarters).toBeUndefined();
+  }
+}
+
 describe('Small Craft explicit empty transporters vs absent facts across save and cold reopen', () => {
   it('preserves explicit [] on exact 25t boundary while keeping >25t (25.5t, 30t, 200t) honestly incomplete across save and cold reopen', async () => {
     const escapePod = await loadCanonicalState(
@@ -77,15 +90,7 @@ describe('Small Craft explicit empty transporters vs absent facts across save an
         bays: [],
         transporters: [],
       };
-      const live = computeAerospaceEditorMass(above);
-      expect(live.available).toBe(false);
-      if (!live.available) {
-        expect(live.status).toBe('incomplete');
-        expect(live.gaps.map((g) => g.code)).toContain(
-          'missing-small-craft-quarters',
-        );
-        expect(live.terms?.getWeightQuarters).toBeUndefined();
-      }
+      expectMissingQuarters(above);
 
       const { savedJson, reopened } = await saveAndColdReopen(
         above,
@@ -95,15 +100,7 @@ describe('Small Craft explicit empty transporters vs absent facts across save an
       expect(savedJson.transporters).toEqual([]);
       expect(reopened.transporters).toEqual([]);
 
-      const cold = computeAerospaceEditorMass(reopened);
-      expect(cold.available).toBe(false);
-      if (!cold.available) {
-        expect(cold.status).toBe('incomplete');
-        expect(cold.gaps.map((g) => g.code)).toContain(
-          'missing-small-craft-quarters',
-        );
-        expect(cold.terms?.getWeightQuarters).toBeUndefined();
-      }
+      expectMissingQuarters(reopened);
     }
 
     // Editing tonnage 25 -> 30 -> save -> reopen -> 25 retains explicit [] without data loss
@@ -204,52 +201,40 @@ describe('Small Craft explicit empty transporters vs absent facts across save an
       { type: BayType.CARGO, capacity: 1.0, doors: 0, bayNumber: 1 },
     ];
 
-    const smallMismatch: AerospaceState = {
-      ...escapePod,
-      tonnage: 5,
-      bays: cargoBay,
-      transporters: [],
-    };
-    const smallReopened = await saveAndColdReopen(
-      smallMismatch,
-      'custom-sc-5t-mismatch',
-    );
-    expect(smallReopened.reopened.transporters).toEqual([]);
-    for (const candidate of [smallMismatch, smallReopened.reopened]) {
-      const mass = computeAerospaceEditorMass(candidate);
-      expect(mass.available).toBe(false);
-      if (!mass.available) {
-        expect(mass.status).toBe('incomplete');
-        expect(mass.gaps.map((g) => g.code)).toEqual(['lossy-transport-bays']);
-        expect(mass.terms?.getWeightQuarters).toBe(0);
-        expect(mass.terms?.getWeightCarryingSpace).toBeUndefined();
-      }
-    }
-
-    const largeMismatch: AerospaceState = {
-      ...escapePod,
-      tonnage: 50,
-      bays: cargoBay,
-      transporters: [],
-    };
-    const largeReopened = await saveAndColdReopen(
-      largeMismatch,
-      'custom-sc-50t-mismatch',
-    );
-    expect(largeReopened.reopened.transporters).toEqual([]);
-    for (const candidate of [largeMismatch, largeReopened.reopened]) {
-      const mass = computeAerospaceEditorMass(candidate);
-      expect(mass.available).toBe(false);
-      if (!mass.available) {
-        expect(mass.status).toBe('incomplete');
-        expect(mass.gaps.map((g) => g.code)).toEqual(
-          expect.arrayContaining([
-            'lossy-transport-bays',
-            'missing-small-craft-quarters',
-          ]),
-        );
-        expect(mass.terms?.getWeightQuarters).toBeUndefined();
-        expect(mass.terms?.getWeightCarryingSpace).toBeUndefined();
+    for (const { tonnage, id, gapCodes, quarters } of [
+      {
+        tonnage: 5,
+        id: 'custom-sc-5t-mismatch',
+        gapCodes: ['lossy-transport-bays'],
+        quarters: 0,
+      },
+      {
+        tonnage: 50,
+        id: 'custom-sc-50t-mismatch',
+        gapCodes: expect.arrayContaining([
+          'lossy-transport-bays',
+          'missing-small-craft-quarters',
+        ]),
+        quarters: undefined,
+      },
+    ]) {
+      const mismatch: AerospaceState = {
+        ...escapePod,
+        tonnage,
+        bays: cargoBay,
+        transporters: [],
+      };
+      const { reopened } = await saveAndColdReopen(mismatch, id);
+      expect(reopened.transporters).toEqual([]);
+      for (const candidate of [mismatch, reopened]) {
+        const mass = computeAerospaceEditorMass(candidate);
+        expect(mass.available).toBe(false);
+        if (!mass.available) {
+          expect(mass.status).toBe('incomplete');
+          expect(mass.gaps.map((g) => g.code)).toEqual(gapCodes);
+          expect(mass.terms?.getWeightQuarters).toBe(quarters);
+          expect(mass.terms?.getWeightCarryingSpace).toBeUndefined();
+        }
       }
     }
   });

@@ -2,12 +2,11 @@
  * the same origin. Normalising them separately would move the joints. */
 import { trimProtrusion } from '../../mounts/trim';
 import { TrimMode, type ITrimBox } from '../../mounts/trimTypes';
-import { bounds, shells } from '../measure';
+import { middleOf as middle, shells } from '../measure';
 import {
   weldKey,
   type Triangle,
   fromIndexed,
-  lerp,
   mapVertices,
   toIndexed,
   type Mesh,
@@ -18,10 +17,7 @@ import { place } from '../solids';
 
 export const faceFront = (mesh: Mesh) =>
   mapVertices(mesh, ([x, y, z]) => [-x, -y, z]);
-export const middle = (mesh: Mesh) => {
-  const { lo, hi } = bounds(mesh);
-  return lerp(lo, hi, 0.5);
-};
+export { middle };
 
 /** Keep the two caps the trim kernel creates, one on each side. */
 export function split(

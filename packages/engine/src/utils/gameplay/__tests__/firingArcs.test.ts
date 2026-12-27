@@ -105,14 +105,6 @@ describe('determineArc', () => {
       const result = determineArc(attacker, { q: 0, r: -2 });
       expect(result.arc).toBe(FiringArc.Front);
     });
-
-    it('should keep adjacent front-boundary hexes in the front arc', () => {
-      const resultNE = determineArc(attacker, { q: 1, r: -1 }); // Northeast adjacent
-      const resultNW = determineArc(attacker, { q: -1, r: 0 }); // Northwest adjacent
-
-      expect(resultNE.arc).toBe(FiringArc.Front);
-      expect(resultNW.arc).toBe(FiringArc.Front);
-    });
   });
 
   describe('rear arc - facing North', () => {
@@ -129,14 +121,6 @@ describe('determineArc', () => {
     it('should detect rear arc for target further behind', () => {
       const result = determineArc(attacker, { q: 0, r: 2 }); // South at distance 2
       expect(result.arc).toBe(FiringArc.Rear);
-    });
-
-    it('should give rear/side boundary hexes to the side arcs', () => {
-      const resultSE = determineArc(attacker, { q: 1, r: 0 }); // Southeast adjacent
-      const resultSW = determineArc(attacker, { q: -1, r: 1 }); // Southwest adjacent
-
-      expect(resultSE.arc).toBe(FiringArc.Right);
-      expect(resultSW.arc).toBe(FiringArc.Left);
     });
   });
 

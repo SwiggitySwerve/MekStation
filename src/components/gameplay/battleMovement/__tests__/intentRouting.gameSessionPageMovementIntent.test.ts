@@ -55,7 +55,6 @@ describe('routeLeg — pop-last restores prior state exactly (task 2.2 spec scen
     expect(leg1).not.toBeNull();
     expect(leg2).not.toBeNull();
 
-    // Compose leg1, snapshot the one-leg state, then compose leg2.
     const oneLeg = appendWaypointReducer(
       INITIAL_MOVEMENT_INTENT_STATE,
       leg1!,
@@ -65,7 +64,6 @@ describe('routeLeg — pop-last restores prior state exactly (task 2.2 spec scen
     const twoLegs = appendWaypointReducer(oneLeg, leg2!, Facing.North);
     expect(selectLedgerTotalMp(twoLegs)).toBe(oneLegTotal + leg2!.mpCost);
 
-    // Popping the last leg restores the one-leg composition byte-for-byte.
     const popped = popWaypointReducer(twoLegs, Facing.North);
     expect(popped).toEqual(oneLeg);
     expect(selectLedgerTotalMp(popped)).toBe(oneLegTotal);

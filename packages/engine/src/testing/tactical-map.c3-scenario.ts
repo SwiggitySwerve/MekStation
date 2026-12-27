@@ -8,14 +8,12 @@ import {
   createC3Unit,
   createEmptyC3State,
 } from '@/utils/gameplay/c3Network';
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 
+import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
-  requireCombatProjection,
+  tacticalMapAttackCommitInput,
   tacticalMapCombatGrid,
-  tacticalMapCombatSession,
   tacticalMapSelectedWeapons,
-  tacticalMapWeaponsByUnit,
 } from './tactical-map.combat-scenarios';
 import {
   createTacticalMapMechToken,
@@ -92,34 +90,24 @@ if (!tacticalMapC3Attacker) {
 }
 
 export const tacticalMapC3RangeBenefitCombatProjection: ICombatRangeHex =
-  requireCombatProjection(
-    deriveCombatRangeHexes({
-      attacker: tacticalMapC3Attacker,
-      targetUnitId: tacticalMapC3RangeBenefitTargetId,
-      hexes: Array.from(tacticalMapC3Grid.hexes.values(), (hex) => hex.coord),
-      grid: tacticalMapC3Grid,
-      tokens: tacticalMapC3RangeBenefitTokens,
-      weapons: tacticalMapSelectedWeapons(
-        tacticalMapC3RangeBenefitSelectedWeaponIds,
-      ),
-      combatState: tacticalMapC3RangeBenefitCombatState,
-    }).find(
-      (projection) =>
-        projection.hex.q === tacticalMapC3RangeBenefitTargetHex.q &&
-        projection.hex.r === tacticalMapC3RangeBenefitTargetHex.r,
+  tacticalMapCombatProjection({
+    attacker: tacticalMapC3Attacker,
+    targetUnitId: tacticalMapC3RangeBenefitTargetId,
+    targetHex: tacticalMapC3RangeBenefitTargetHex,
+    grid: tacticalMapC3Grid,
+    tokens: tacticalMapC3RangeBenefitTokens,
+    weapons: tacticalMapSelectedWeapons(
+      tacticalMapC3RangeBenefitSelectedWeaponIds,
     ),
-  );
+    combatState: tacticalMapC3RangeBenefitCombatState,
+  });
 
 export function tacticalMapC3RangeBenefitCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapC3RangeBenefitTokens,
-      combatState: tacticalMapC3RangeBenefitCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapC3RangeBenefitTokens,
+    combatState: tacticalMapC3RangeBenefitCombatState,
     targetId: tacticalMapC3RangeBenefitTargetId,
     weaponIds: tacticalMapC3RangeBenefitSelectedWeaponIds,
     grid: tacticalMapC3Grid,
-  };
+  });
 }

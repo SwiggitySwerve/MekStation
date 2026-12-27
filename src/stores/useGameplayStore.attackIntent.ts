@@ -58,7 +58,7 @@ export function clearAttackComposerState(
 }
 
 /** Adopt a completed attack and release the tactical selection. */
-export function finishCommit(
+function finishCommit(
   interactiveSession: InteractiveSession,
   set: (
     update: (state: Pick<CombatFlowsSlice, 'ui'>) => Partial<CombatFlowsSlice>,
@@ -121,17 +121,10 @@ function applyVolleyAndSettle(
 }
 
 /**
- * Fire: commit the whole composed volley atomically.
- *
- * Compile-down (D2): the composed twist declares through the existing
- * torso-twist path first (arcs at resolution match what the composer
- * gated against), then the volley declares one group per target — primary
- * first — through the session's volley path, which locks the attacker
- * once after the final group. A single-target volley is byte-equivalent
- * to the legacy `applyAttack` flow.
- *
- * No-op when any required slice is missing or the volley is empty (an
- * empty pass is the explicit Hold Fire action, not a silent commit).
+ * Fire: commit the whole composed volley. The twist is declared first, so arcs
+ * at resolution match what the composer gated against. No-op when a required
+ * slice is missing or the volley is empty (that is the explicit Hold Fire
+ * action).
  */
 export function commitComposedVolleyLogic(get: GetFn, set: SetFn): void {
   const { interactiveSession, attackIntent, session, ui } = get();

@@ -1,7 +1,6 @@
 /**
  * Separate a turned head from the backing plates, then put each torso
  * seam between the visor and the innermost gun on that side.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

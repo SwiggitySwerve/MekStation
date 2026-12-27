@@ -4,7 +4,6 @@
  * every piece that had to leave or to stay whole. Each body lists its own
  * pieces and walls. For the Catapult C1, also measure the room its side-torso
  * cuts have beside the hips.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 
@@ -106,7 +105,6 @@ function weaponShells(
   return table.hardpoints.flatMap((h) => {
     if (!seats.has(h.id) || h.anchor.kind !== HardpointAnchorKind.SEAT)
       return [];
-    if (!h.anchor.rest) return [];
     const { origin } = h.anchor.rest;
     const away = (s: Shell) =>
       Math.hypot(

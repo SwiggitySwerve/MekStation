@@ -32,6 +32,7 @@ import {
   AerospaceStoreContext,
   createNewAerospaceStore,
 } from '@/stores/useAerospaceStore';
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
 import { COMPONENT_VALIDATORS } from '@/utils/techBaseValidation.types';
 
@@ -90,30 +91,12 @@ describe('mech valid-armor validator (techBaseValidation.filters.ts:74 filterArm
     expect(COMPONENT_VALIDATORS.armor.getDefault(TechBase.CLAN)).toBe(
       'Standard',
     );
-    expect(
-      COMPONENT_VALIDATORS.armor.isValid(
-        'Ferro-Fibrous (IS)' as never,
-        TechBase.INNER_SPHERE,
-      ),
-    ).toBe(true);
-    expect(
-      COMPONENT_VALIDATORS.armor.isValid(
-        'Ferro-Fibrous (IS)' as never,
-        TechBase.CLAN,
-      ),
-    ).toBe(false);
-    expect(
-      COMPONENT_VALIDATORS.armor.isValid(
-        'Primitive' as never,
-        TechBase.INNER_SPHERE,
-      ),
-    ).toBe(false);
-    expect(
-      COMPONENT_VALIDATORS.armor.isValid(
-        'Patchwork' as never,
-        TechBase.INNER_SPHERE,
-      ),
-    ).toBe(false);
+    const { isValid } = COMPONENT_VALIDATORS.armor;
+    const ferro = ArmorTypeEnum.FERRO_FIBROUS_IS;
+    expect(isValid(ferro, TechBase.INNER_SPHERE)).toBe(true);
+    expect(isValid(ferro, TechBase.CLAN)).toBe(false);
+    expect(isValid(ArmorTypeEnum.PRIMITIVE, TechBase.INNER_SPHERE)).toBe(false);
+    expect(isValid(ArmorTypeEnum.PATCHWORK, TechBase.INNER_SPHERE)).toBe(false);
   });
 });
 

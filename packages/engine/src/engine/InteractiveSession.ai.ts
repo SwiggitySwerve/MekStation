@@ -150,13 +150,6 @@ function runInteractiveSessionMovementAI(
   context: IInteractiveSessionAIContext,
   sortedEntries: readonly InteractiveSessionAIUnitEntry[],
 ): void {
-  let session = context.getSession();
-  const setSession = (next: IGameSession): void => {
-    context.setSession(next);
-    // The commit may have added events of its own.
-    session = context.getSession();
-  };
-
   for (const [unitId, unit, unitSide] of sortedEntries) {
     if (
       unitSide !== context.side ||
@@ -177,10 +170,10 @@ function runInteractiveSessionMovementAI(
     };
 
     emitRetreatIfNeeded(context, unitId);
-    session = context.getSession();
+    const session = context.getSession();
     const abandoned = withAbandonedUnits(session, context, [unitId]);
     if (abandoned !== session) {
-      setSession(abandoned);
+      context.setSession(abandoned);
       continue;
     }
     const refreshedUnit = entryAt(session.currentState.units, unitId);
@@ -211,7 +204,7 @@ function runInteractiveSessionMovementAI(
     });
     const moved = withAIUnload(drove, { ...context, unitId });
     applyChangedSessionTerrain(context.grid, session, moved);
-    setSession(moved);
+    context.setSession(moved);
     emitUnitRetreatedIfNeeded(context, unitId);
   }
 }

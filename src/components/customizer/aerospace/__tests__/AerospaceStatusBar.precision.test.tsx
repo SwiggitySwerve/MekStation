@@ -146,6 +146,13 @@ describe('AerospaceStatusBar precision and overweight boundaries', () => {
     expect(over5.valueEl.textContent).toBe('5,004');
     expect(over5.valueEl).toHaveClass('text-red-400');
     expect(over5.subEl.textContent).toBe('/ 4,999 kg');
+    expect(screen.queryByText('Tonnage')).not.toBeInTheDocument();
+    expect(over5.root.getAttribute('title')).toMatch(
+      /^Small Support Vehicle\. /,
+    );
+    expect(over5.root.getAttribute('title')).toContain('4,999 kg');
+    expect(over5.root.getAttribute('title')).toContain('5,004 kg');
+    expect(over5.root.getAttribute('title')).not.toContain('of 5.0 t');
     // Read the strip and the panel apart: joined, "×1.50" runs into "3 errors".
     const stats = screen.getByRole('group', { name: 'Unit statistics' });
     const panel = checksPanelText();
@@ -251,28 +258,9 @@ describe('AerospaceStatusBar precision and overweight boundaries', () => {
     const { valueEl } = weightElements();
     expect(valueEl.textContent).toBe('Unavailable');
     expect(valueEl).toHaveClass('text-warning');
-    expect(valueEl.textContent).not.toContain('— t');
   });
 
-  it('displays whole-kg Weight readouts for sub-5t Fixed-Wing Support and keeps 5 t on 0.01 t', () => {
-    const small = renderStatus({
-      tonnage: 4.999,
-      used: 5.004,
-      unitType: 'FixedWingSupport',
-      isFixedWingSupport: true,
-    });
-    expect(screen.queryByText('Tonnage')).not.toBeInTheDocument();
-
-    const { root, valueEl, subEl } = weightElements();
-    expect(valueEl.textContent).toBe('5,004');
-    expect(valueEl).toHaveClass('text-red-400');
-    expect(subEl.textContent).toBe('/ 4,999 kg');
-    expect(root.getAttribute('title')).toMatch(/^Small Support Vehicle\. /);
-    expect(root.getAttribute('title')).toContain('4,999 kg');
-    expect(root.getAttribute('title')).toContain('5,004 kg');
-    expect(root.getAttribute('title')).not.toContain('of 5.0 t');
-    small.view.unmount();
-
+  it('keeps a 5 t Fixed-Wing Support on 0.01 t readouts', () => {
     renderStatus({
       tonnage: 5,
       used: 5.004,

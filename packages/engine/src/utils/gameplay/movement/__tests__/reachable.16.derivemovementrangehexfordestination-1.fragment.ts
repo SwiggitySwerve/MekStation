@@ -101,9 +101,7 @@ describe('deriveMovementRangeHexForDestination', () => {
     });
   });
 
-  // Audit 2026-06-09 C-2: jump MP is heat-immune (MegaMek Mek.getJumpMP has
-  // no heat term) — this test previously pinned the wrong pre-fix behavior
-  // where heat 25 (penalty 5) zeroed a jump-2 capability.
+  // Jump MP has no heat term (MegaMek Mek.getJumpMP).
   it('projects a reachable jump destination because jump MP is heat-immune', () => {
     const grid = createHexGrid({ radius: 5 });
     const unit = { ...makeUnitAtOrigin(), heat: 25 };

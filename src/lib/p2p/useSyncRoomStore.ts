@@ -16,6 +16,7 @@ import {
   ConnectionState,
   IPeer,
   ISyncRoomOptions,
+  ISyncRoom,
 } from './types';
 
 // =============================================================================
@@ -31,6 +32,17 @@ function loadSyncProvider(): Promise<SyncProviderModule> {
   syncProviderPromise ??= import('./SyncProvider');
   return syncProviderPromise;
 }
+
+/** The room fields while this player is in no room. */
+const NO_ROOM: Pick<
+  ISyncRoomState,
+  'activeRoom' | 'connectionState' | 'peers' | 'localPeerId'
+> = {
+  activeRoom: null,
+  connectionState: ConnectionState.Disconnected,
+  peers: [],
+  localPeerId: null,
+};
 
 // =============================================================================
 // Store Implementation
@@ -64,12 +76,7 @@ export const useSyncRoomStore = create<SyncRoomStore>()(
               break;
 
             case 'disconnected':
-              set({
-                activeRoom: null,
-                connectionState: ConnectionState.Disconnected,
-                peers: [],
-                localPeerId: null,
-              });
+              set(NO_ROOM);
               break;
 
             case 'reconnecting':
@@ -102,39 +109,46 @@ export const useSyncRoomStore = create<SyncRoomStore>()(
         return syncProvider;
       }
 
+      /** Creates or joins a room with `open` and takes it as the active one. */
+      async function connect(
+        open: (syncProvider: SyncProviderModule) => ISyncRoom,
+        failureMessage: string,
+      ): Promise<ISyncRoom> {
+        try {
+          set({ connectionState: ConnectionState.Connecting, error: null });
+
+          const syncProvider = await ensureSyncProvider();
+          const room = open(syncProvider);
+
+          set({
+            activeRoom: room,
+            connectionState: ConnectionState.Connecting,
+            localPeerId: syncProvider.getLocalPeerId(),
+          });
+
+          return room;
+        } catch (error) {
+          set({
+            connectionState: ConnectionState.Error,
+            error: error instanceof Error ? error.message : failureMessage,
+          });
+          throw error;
+        }
+      }
+
       return {
         // State
-        activeRoom: null,
-        connectionState: ConnectionState.Disconnected,
-        peers: [],
+        ...NO_ROOM,
         error: null,
-        localPeerId: null,
         localPeerName: 'Anonymous',
 
         // Actions
         createRoom: async (options?: ISyncRoomOptions) => {
-          try {
-            set({ connectionState: ConnectionState.Connecting, error: null });
-
-            const syncProvider = await ensureSyncProvider();
-            const room = syncProvider.createSyncRoom(options);
-
-            set({
-              activeRoom: room,
-              connectionState: ConnectionState.Connecting,
-              localPeerId: syncProvider.getLocalPeerId(),
-            });
-
-            return room.roomCode;
-          } catch (error) {
-            const message =
-              error instanceof Error ? error.message : 'Failed to create room';
-            set({
-              connectionState: ConnectionState.Error,
-              error: message,
-            });
-            throw error;
-          }
+          const room = await connect(
+            (syncProvider) => syncProvider.createSyncRoom(options),
+            'Failed to create room',
+          );
+          return room.roomCode;
         },
 
         joinRoom: async (roomCode: string, password?: string) => {
@@ -144,26 +158,10 @@ export const useSyncRoomStore = create<SyncRoomStore>()(
             throw new Error('Invalid room code');
           }
 
-          try {
-            set({ connectionState: ConnectionState.Connecting, error: null });
-
-            const syncProvider = await ensureSyncProvider();
-            const room = syncProvider.joinSyncRoom(normalized, password);
-
-            set({
-              activeRoom: room,
-              connectionState: ConnectionState.Connecting,
-              localPeerId: syncProvider.getLocalPeerId(),
-            });
-          } catch (error) {
-            const message =
-              error instanceof Error ? error.message : 'Failed to join room';
-            set({
-              connectionState: ConnectionState.Error,
-              error: message,
-            });
-            throw error;
-          }
+          await connect(
+            (syncProvider) => syncProvider.joinSyncRoom(normalized, password),
+            'Failed to join room',
+          );
         },
 
         leaveRoom: () => {
@@ -183,12 +181,7 @@ export const useSyncRoomStore = create<SyncRoomStore>()(
                 });
               });
           }
-          set({
-            activeRoom: null,
-            connectionState: ConnectionState.Disconnected,
-            peers: [],
-            localPeerId: null,
-          });
+          set(NO_ROOM);
         },
 
         setLocalPeerName: (name: string) => {

@@ -1,72 +1,42 @@
-import fs from 'fs';
-import path from 'path';
-import { z } from 'zod';
-
 import { buildVehicleUnitObject } from '@/components/customizer/vehicle/buildVehicleUnitObject';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { resolveEquipmentId } from '@/services/units/unitLoaderService/equipmentResolution';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
-import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { Era } from '@/types/temporal/Era';
 import { createVehicleMountedEquipment } from '@/unit-editor/vehicleState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
-import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
 import {
   computeVehicleBVFromState,
   toVehicleBVInput,
 } from '@/utils/construction/vehicle/vehicleBVAdapter';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
-import { catalog, initializeEquipment } from './catalogRecordSheets.helpers';
+import {
+  catalog,
+  contractSourceToBVUnit,
+  initializeEquipment,
+  loadCatalogUnit,
+  readCatalogUnit,
+} from './catalogRecordSheets.helpers';
 
 beforeAll(initializeEquipment);
 const service = new RecordSheetService();
-function definition(entry: { path: string }) {
-  return UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/vehicles', entry.path),
-        'utf8',
-      ),
-    ),
-  );
-}
-function ajax() {
-  const entry = catalog('vehicles').find((e) => e.id === 'ajax-assault-tank-c');
-  if (!entry) throw new Error('Missing Ajax C');
-  return definition(entry);
-}
-function nativeUnit(raw: ReturnType<typeof definition>) {
-  if (!raw.movement || !raw.armor || typeof raw.tonnage !== 'number')
-    throw new Error('Incomplete vehicle');
-  const movement = z
-    .object({
-      cruiseMP: z.number().optional(),
-      flankMP: z.number().optional(),
-      jumpMP: z.number().optional(),
-    })
-    .parse(raw.movement);
-  return contractUnitToBVUnit({
-    ...raw,
-    movement,
-    tonnage: raw.tonnage,
-    armor: raw.armor,
-  });
-}
+const ajax = () => loadCatalogUnit('vehicles', 'ajax-assault-tank-c').source;
+
 it.each([
   'Asher Hover Scout.json',
   'Athena Combat Vehicle.json',
   'Hi-Scout Drone Carrier (Cunnington).json',
   "Hiryo Armored Infantry Transport 'Hound'.json",
 ])('%s prints the contract owner BV after resolving ammunition', (file) => {
-  const raw = definition({ path: file });
+  const raw = readCatalogUnit('vehicles', file);
   const state = mapToVehicleState(raw);
   expect(state.equipment.every((mount) => !mount.resolutionWarning)).toBe(true);
-  const owner = calculateBattleValueForUnit(nativeUnit(raw));
+  const owner = calculateBattleValueForUnit(contractSourceToBVUnit(raw));
   if (owner?.kind !== 'vehicle') throw new Error('Wrong BV family');
   expect(computeVehicleBVFromState(state)).toEqual(owner.breakdown);
   expect(
@@ -83,7 +53,7 @@ it.each([
     restored.equipment.map((e) => [e.equipmentId, e.sourceIdentity]),
   ).toEqual(state.equipment.map((e) => [e.equipmentId, e.sourceIdentity]));
   expect(computeVehicleBVFromState(restored)).toEqual(owner.breakdown);
-  const savedOwner = calculateBattleValueForUnit(nativeUnit(saved));
+  const savedOwner = calculateBattleValueForUnit(contractSourceToBVUnit(saved));
   expect(savedOwner?.breakdown).toMatchObject({
     ammoBV: owner.breakdown.ammoBV,
     weaponBV: owner.breakdown.weaponBV,
@@ -105,7 +75,7 @@ it('preserves resolved ammunition kind and owner shot counts for every colliding
   const ammunition = lookup.getAllAmmunition();
   const rows: { id: string; bins: number; differences: unknown[] }[] = [];
   for (const entry of catalog('vehicles')) {
-    const raw = definition(entry);
+    const raw = readCatalogUnit('vehicles', entry.path);
     const state = mapToVehicleState(raw);
     const data = service.extractData(buildVehicleUnitObject(state));
     if (data.unitType !== 'vehicle') throw new Error('Wrong family');
@@ -154,7 +124,7 @@ it('preserves resolved ammunition kind and owner shot counts for every colliding
 it('keeps Ajax ammo out of the weapon pool in both state and native-unit BV paths', () => {
   const raw = ajax();
   const state = mapToVehicleState(raw);
-  const expected = calculateBattleValueForUnit(nativeUnit(raw));
+  const expected = calculateBattleValueForUnit(contractSourceToBVUnit(raw));
   if (expected?.kind !== 'vehicle') throw new Error('Wrong BV family');
   const input = toVehicleBVInput(state);
   expect(input.weapons).toHaveLength(6);
@@ -174,7 +144,7 @@ it('keeps Ajax ammo out of the weapon pool in both state and native-unit BV path
   expect(toVehicleBVInput(legacy).ammo).toHaveLength(1);
   expect(computeVehicleBVFromState(state)).toEqual(expected.breakdown);
   const native = calculateBattleValueForUnit({
-    ...nativeUnit(raw),
+    ...contractSourceToBVUnit(raw),
     equipment: state.equipment,
   });
   expect(native?.breakdown).toEqual(expected.breakdown);
@@ -200,7 +170,9 @@ it('retains ammo kind through custom save/reload without changing canonical iden
   expect(computeVehicleBVFromState(restored)).toEqual(
     computeVehicleBVFromState(state),
   );
-  const savedNative = calculateBattleValueForUnit(nativeUnit(saved));
+  const savedNative = calculateBattleValueForUnit(
+    contractSourceToBVUnit(saved),
+  );
   if (savedNative?.kind !== 'vehicle') throw new Error('Wrong BV family');
   const owner = computeVehicleBVFromState(state);
   // No structureBV: the saved contract has an extra zero-valued turret
@@ -217,7 +189,7 @@ it('retains ammo kind through custom save/reload without changing canonical iden
       mounts: saved.vehicleEditor.mounts.slice(1),
     },
   };
-  expect(() => nativeUnit(invalid)).toThrow(
+  expect(() => contractSourceToBVUnit(invalid)).toThrow(
     'Saved vehicle mount count does not match equipment',
   );
 });

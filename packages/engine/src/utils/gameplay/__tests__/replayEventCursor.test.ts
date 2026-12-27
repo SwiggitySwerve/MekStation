@@ -24,24 +24,18 @@ describe('selectReplayEventsUpToSequence', () => {
 
   it('handles sequence gaps accurately without confusing sequence with array index', () => {
     const events = makeStubEvents([0, 10, 25, 42]);
-    expect(selectReplayEventsUpToSequence(events, 0).map((e) => e.id)).toEqual([
-      'evt-0',
-    ]);
-    expect(selectReplayEventsUpToSequence(events, 9).map((e) => e.id)).toEqual([
-      'evt-0',
-    ]);
-    expect(selectReplayEventsUpToSequence(events, 10).map((e) => e.id)).toEqual(
-      ['evt-0', 'evt-10'],
-    );
-    expect(selectReplayEventsUpToSequence(events, 24).map((e) => e.id)).toEqual(
-      ['evt-0', 'evt-10'],
-    );
-    expect(selectReplayEventsUpToSequence(events, 25).map((e) => e.id)).toEqual(
-      ['evt-0', 'evt-10', 'evt-25'],
-    );
-    expect(
-      selectReplayEventsUpToSequence(events, 100).map((e) => e.id),
-    ).toEqual(['evt-0', 'evt-10', 'evt-25', 'evt-42']);
+    const visibleAt: readonly (readonly [number, string[]])[] = [
+      [0, ['evt-0']],
+      [9, ['evt-0']],
+      [10, ['evt-0', 'evt-10']],
+      [24, ['evt-0', 'evt-10']],
+      [25, ['evt-0', 'evt-10', 'evt-25']],
+      [100, ['evt-0', 'evt-10', 'evt-25', 'evt-42']],
+    ];
+    for (const [cursor, ids] of visibleAt)
+      expect(
+        selectReplayEventsUpToSequence(events, cursor).map((e) => e.id),
+      ).toEqual(ids);
   });
 
   it('drops previously visible events when rewinding the cursor and does not mutate input', () => {

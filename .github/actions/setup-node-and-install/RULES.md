@@ -13,5 +13,5 @@ restore. Cold browser misses must run the full installer; warm hits still
 install system dependencies.
 
 These cache rules do not fix the SIGSEGV seen at browser teardown.
-Upgrading to Playwright 1.61+ (Ubuntu 26.04 support and a Chromium major change)
-requires a separate owner-visible dependency decision and regression proof.
+A browser or OS upgrade requires a separate owner-visible dependency decision
+and regression proof.

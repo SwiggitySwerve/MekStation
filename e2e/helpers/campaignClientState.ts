@@ -30,17 +30,10 @@ export async function clearLiveCampaignClientState(page: Page): Promise<void> {
 
   // One evaluate, so nothing can run between the clear and the checks.
   await page.evaluate(() => {
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__: {
-          campaign: {
-            getState: () => { campaign: unknown };
-            setState: (state: Record<string, unknown>) => void;
-          };
-          campaignRoster: { getState: () => { reset: () => void } };
-        };
-      }
-    ).__ZUSTAND_STORES__;
+    const stores = window.__ZUSTAND_STORES__;
+    if (!stores?.campaign || !stores.campaignRoster) {
+      throw new Error('Campaign E2E stores are not exposed');
+    }
 
     stores.campaign.setState({
       campaign: null,

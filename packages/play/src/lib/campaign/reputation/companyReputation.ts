@@ -10,7 +10,7 @@
  */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IMission } from '@/types/campaign/Mission';
+import type { IContract } from '@/types/campaign/Mission';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { hasSPA } from '@/lib/spa';
@@ -69,10 +69,8 @@ const dayOf = (date: string | Date): number =>
  * before settlements closed with its first battle and kept its planned end, so
  * someone hired between the two shares in it.
  */
-function endedAt(contract: IMission): number {
-  const settled = isContract(contract)
-    ? contract.lifecycle?.settlement?.settledOn
-    : undefined;
+function endedAt(contract: IContract): number {
+  const settled = contract.lifecycle?.settlement?.settledOn;
   return dayOf(settled ?? contract.endDate ?? '');
 }
 

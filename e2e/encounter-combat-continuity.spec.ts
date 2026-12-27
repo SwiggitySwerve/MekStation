@@ -20,7 +20,11 @@ import {
   createEncounterWithForces,
   type ScenarioTemplateType,
 } from './fixtures/encounter';
-import { assignPilotAndUnit, createTestLance } from './fixtures/force';
+import {
+  assignPilotAndUnit,
+  createTestLance,
+  assignmentIdsForForce,
+} from './fixtures/force';
 import { createRegularPilot } from './fixtures/pilot';
 import { makeAdvanceFixturePhase } from './helpers/advanceFixturePhase';
 import { battlePhase, concedeLocalBattle } from './helpers/sharedBattle';
@@ -29,10 +33,6 @@ const PLAYER_UNIT_ID = 'atlas-as7-d';
 const OPPONENT_UNIT_ID = 'marauder-mad-3r';
 const PLAYER_MULTI_UNIT_IDS = [PLAYER_UNIT_ID, 'locust-lct-1v'] as const;
 const OPPONENT_MULTI_UNIT_IDS = [OPPONENT_UNIT_ID, 'warhammer-whm-6r'] as const;
-
-interface AssignmentSlot {
-  readonly id: string;
-}
 
 interface ContinuityProof {
   readonly sessionId: string | null;
@@ -125,64 +125,22 @@ async function waitForE2EStores(page: Page): Promise<void> {
   );
 }
 
-async function assignmentIdsForForce(
-  page: Page,
-  forceId: string,
-  count: number,
-): Promise<string[]> {
-  return page.evaluate(
-    ({ id, requestedCount }) => {
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: {
-            force?: {
-              getState: () => {
-                forces: Array<{
-                  id: string;
-                  assignments: readonly AssignmentSlot[];
-                }>;
-              };
-            };
-          };
-        }
-      ).__ZUSTAND_STORES__;
-
-      const force = stores?.force
-        ?.getState()
-        .forces.find((candidate) => candidate.id === id);
-      const assignmentIds =
-        force?.assignments.slice(0, requestedCount).map((slot) => slot.id) ??
-        [];
-      if (assignmentIds.length < requestedCount) {
-        throw new Error(
-          `Force ${id} only has ${assignmentIds.length} assignment slots; ${requestedCount} required`,
-        );
-      }
-      return assignmentIds;
-    },
-    { id: forceId, requestedCount: count },
-  );
-}
-
 async function createAssignedLance({
   page,
   forceName,
   pilotName,
   campaignId,
-  unitId = PLAYER_UNIT_ID,
-  unitIds,
+  unitIds: selectedUnitIds,
 }: {
   readonly page: Page;
   readonly forceName: string;
   readonly pilotName: string;
   readonly campaignId?: string;
-  readonly unitId?: string;
-  readonly unitIds?: readonly string[];
+  readonly unitIds: readonly string[];
 }): Promise<string> {
   const forceId = await createTestLance(page, forceName, 'Mercenary');
   expect(forceId).toBeTruthy();
 
-  const selectedUnitIds = unitIds ?? [unitId];
   const assignmentIds = await assignmentIdsForForce(
     page,
     forceId!,
@@ -620,10 +578,7 @@ async function resolveInteractiveBattleByWeaponAttack(
         if (!runtimeContext) {
           throw new Error('Interactive session runtime context not available');
         }
-        const deterministicRolls = [6, 6];
-        let rollIndex = 0;
-        runtimeContext.d6Roller = () =>
-          deterministicRolls[rollIndex++ % deterministicRolls.length] ?? 6;
+        runtimeContext.d6Roller = () => 6;
 
         const chooseWeaponIds = (weaponIds: readonly string[]): string[] => {
           const directWeapons = weaponIds.filter((id) => {
@@ -724,7 +679,6 @@ async function resolveInteractiveBattleByWeaponAttack(
 
           const weaponIds = placeUnitsAndPickWeapons();
           for (const id of weaponIds) usedWeaponIds.add(id);
-          rollIndex = 0;
           getInteractiveSession().applyAttack(attackerId, targetId, weaponIds);
           syncStoreSession();
           attackCycles += 1;
@@ -767,6 +721,118 @@ async function resolveInteractiveBattleByWeaponAttack(
   } finally {
     await advance.dispose();
   }
+}
+
+interface IEncounterRoute {
+  readonly campaignId: string;
+  readonly missionId: string;
+  readonly encounterId: string;
+}
+
+async function openEncounterDetail(
+  page: Page,
+  { campaignId, missionId, encounterId }: IEncounterRoute,
+) {
+  await page.goto(
+    `/gameplay/encounters/${encounterId}?campaignId=${campaignId}&missionId=${missionId}`,
+  );
+  await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+async function launchToPreBattle(
+  page: Page,
+  encounterName: string,
+  { campaignId, missionId, encounterId }: IEncounterRoute,
+) {
+  await page.getByTestId('launch-encounter-btn').click();
+  await page.waitForURL(
+    (url) =>
+      url.pathname === `/gameplay/encounters/${encounterId}/pre-battle` &&
+      url.searchParams.get('campaignId') === campaignId &&
+      url.searchParams.get('missionId') === missionId,
+    { timeout: 20_000 },
+  );
+  await expect(
+    page.getByRole('heading', {
+      name: `Pre-Battle: ${encounterName}`,
+    }),
+  ).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+async function playManually(page: Page, campaignId: string, missionId: string) {
+  await expect(page.getByTestId('battle-rules-summary')).toContainText(
+    'Using defaults',
+  );
+  await page.getByTestId('play-manually-btn').click();
+  await page.waitForURL(
+    new RegExp(
+      `/gameplay/games/[^?]+\\?campaignId=${campaignId}&missionId=${missionId}`,
+    ),
+    { timeout: 30_000 },
+  );
+  await expect(page.getByTestId('game-session')).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+async function concedeToVictory(page: Page, sessionId: string | null) {
+  await concedeLocalBattle(page);
+  await page.waitForURL(new RegExp(`/gameplay/games/${sessionId}/victory`), {
+    timeout: 20_000,
+  });
+}
+
+async function expectOutcomeQueued(
+  page: Page,
+  session: Pick<ContinuityProof, 'sessionId'>,
+  missionId: string,
+  encounterId: string,
+) {
+  await expect
+    .poll(async () => {
+      const queued = await getContinuityProof(page);
+      return queued.pendingBattleOutcomes.some(
+        (outcome) =>
+          outcome.matchId === session.sessionId &&
+          outcome.contractId === missionId &&
+          outcome.scenarioId === encounterId,
+      );
+    })
+    .toBe(true);
+}
+
+async function openReview(
+  page: Page,
+  session: Pick<ContinuityProof, 'sessionId'>,
+) {
+  await page.goto(`/gameplay/games/${session.sessionId}/review`);
+  await expect(page.getByTestId('post-battle-review-screen')).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+async function reloadReviewAndExpectQueued(
+  page: Page,
+  session: Pick<ContinuityProof, 'sessionId'>,
+  missionId: string,
+  encounterId: string,
+) {
+  await page.reload();
+  await waitForE2EStores(page);
+  await expect(page.getByTestId('post-battle-review-screen')).toBeVisible({
+    timeout: 20_000,
+  });
+
+  const queuedAfterReload = await getContinuityProof(page);
+  expect(queuedAfterReload.pendingBattleOutcomes).toContainEqual({
+    matchId: session.sessionId!,
+    contractId: missionId,
+    scenarioId: encounterId,
+  });
 }
 
 test.describe('encounter-combat campaign continuity', () => {
@@ -872,29 +938,14 @@ test.describe('encounter-combat campaign continuity', () => {
       const { campaignId, missionId, encounterId, encounterName } =
         await createCampaignEncounter(page, 'Continuity Auto');
 
-      await page.goto(
-        `/gameplay/encounters/${encounterId}?campaignId=${campaignId}&missionId=${missionId}`,
-      );
-      await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
-        timeout: 20_000,
-      });
+      await openEncounterDetail(page, { campaignId, missionId, encounterId });
       await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
         timeout: 20_000,
       });
-      await page.getByTestId('launch-encounter-btn').click();
-      await page.waitForURL(
-        (url) =>
-          url.pathname === `/gameplay/encounters/${encounterId}/pre-battle` &&
-          url.searchParams.get('campaignId') === campaignId &&
-          url.searchParams.get('missionId') === missionId,
-        { timeout: 20_000 },
-      );
-      await expect(
-        page.getByRole('heading', {
-          name: `Pre-Battle: ${encounterName}`,
-        }),
-      ).toBeVisible({
-        timeout: 20_000,
+      await launchToPreBattle(page, encounterName, {
+        campaignId,
+        missionId,
+        encounterId,
       });
       await expect(page.getByTestId('mode-selection')).toBeVisible();
       await expect(page.getByTestId('battle-rules-summary')).toContainText(
@@ -960,42 +1011,15 @@ test.describe('encounter-combat campaign continuity', () => {
       const { campaignId, missionId, encounterId, encounterName } =
         await createCampaignEncounter(page, 'Continuity Interactive');
 
-      await page.goto(
-        `/gameplay/encounters/${encounterId}?campaignId=${campaignId}&missionId=${missionId}`,
-      );
-      await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
-        timeout: 20_000,
-      });
-      await page.getByTestId('launch-encounter-btn').click();
-      await page.waitForURL(
-        (url) =>
-          url.pathname === `/gameplay/encounters/${encounterId}/pre-battle` &&
-          url.searchParams.get('campaignId') === campaignId &&
-          url.searchParams.get('missionId') === missionId,
-        { timeout: 20_000 },
-      );
-      await expect(
-        page.getByRole('heading', {
-          name: `Pre-Battle: ${encounterName}`,
-        }),
-      ).toBeVisible({
-        timeout: 20_000,
+      await openEncounterDetail(page, { campaignId, missionId, encounterId });
+      await launchToPreBattle(page, encounterName, {
+        campaignId,
+        missionId,
+        encounterId,
       });
       await expect(page.getByTestId('play-manually-btn')).toBeEnabled();
 
-      await expect(page.getByTestId('battle-rules-summary')).toContainText(
-        'Using defaults',
-      );
-      await page.getByTestId('play-manually-btn').click();
-      await page.waitForURL(
-        new RegExp(
-          `/gameplay/games/[^?]+\\?campaignId=${campaignId}&missionId=${missionId}`,
-        ),
-        { timeout: 30_000 },
-      );
-      await expect(page.getByTestId('game-session')).toBeVisible({
-        timeout: 20_000,
-      });
+      await playManually(page, campaignId, missionId);
       await expect(battlePhase(page)).toBeVisible({
         timeout: 20_000,
       });
@@ -1013,40 +1037,12 @@ test.describe('encounter-combat campaign continuity', () => {
         expect.objectContaining({ matchId: launched.sessionId }),
       );
 
-      await concedeLocalBattle(page);
-      await page.waitForURL(
-        new RegExp(`/gameplay/games/${launched.sessionId}/victory`),
-        { timeout: 20_000 },
-      );
+      await concedeToVictory(page, launched.sessionId);
 
-      await expect
-        .poll(async () => {
-          const queued = await getContinuityProof(page);
-          return queued.pendingBattleOutcomes.some(
-            (outcome) =>
-              outcome.matchId === launched.sessionId &&
-              outcome.contractId === missionId &&
-              outcome.scenarioId === encounterId,
-          );
-        })
-        .toBe(true);
+      await expectOutcomeQueued(page, launched, missionId, encounterId);
 
-      await page.goto(`/gameplay/games/${launched.sessionId}/review`);
-      await expect(page.getByTestId('post-battle-review-screen')).toBeVisible({
-        timeout: 20_000,
-      });
-      await page.reload();
-      await waitForE2EStores(page);
-      await expect(page.getByTestId('post-battle-review-screen')).toBeVisible({
-        timeout: 20_000,
-      });
-
-      const queuedAfterReload = await getContinuityProof(page);
-      expect(queuedAfterReload.pendingBattleOutcomes).toContainEqual({
-        matchId: launched.sessionId!,
-        contractId: missionId,
-        scenarioId: encounterId,
-      });
+      await openReview(page, launched);
+      await reloadReviewAndExpectQueued(page, launched, missionId, encounterId);
 
       await page.getByTestId('apply-outcome-cta').click();
       await page.waitForURL(
@@ -1086,12 +1082,7 @@ test.describe('encounter-combat campaign continuity', () => {
           template: 'custom',
         });
 
-      await page.goto(
-        `/gameplay/encounters/${encounterId}?campaignId=${campaignId}&missionId=${missionId}`,
-      );
-      await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
-        timeout: 20_000,
-      });
+      await openEncounterDetail(page, { campaignId, missionId, encounterId });
       await expect(page.getByTestId('encounter-template')).toContainText(
         'Custom',
       );
@@ -1101,20 +1092,10 @@ test.describe('encounter-combat campaign continuity', () => {
         'Destroy All Enemies',
       );
 
-      await page.getByTestId('launch-encounter-btn').click();
-      await page.waitForURL(
-        (url) =>
-          url.pathname === `/gameplay/encounters/${encounterId}/pre-battle` &&
-          url.searchParams.get('campaignId') === campaignId &&
-          url.searchParams.get('missionId') === missionId,
-        { timeout: 20_000 },
-      );
-      await expect(
-        page.getByRole('heading', {
-          name: `Pre-Battle: ${encounterName}`,
-        }),
-      ).toBeVisible({
-        timeout: 20_000,
+      await launchToPreBattle(page, encounterName, {
+        campaignId,
+        missionId,
+        encounterId,
       });
       await expect(page.getByTestId('scenario-template-card')).toContainText(
         'Custom',
@@ -1158,19 +1139,7 @@ test.describe('encounter-combat campaign continuity', () => {
       await expect(page.getByTestId('optional-rule-tacops_los1')).toBeChecked();
 
       await expect(page.getByTestId('play-manually-btn')).toBeEnabled();
-      await expect(page.getByTestId('battle-rules-summary')).toContainText(
-        'Using defaults',
-      );
-      await page.getByTestId('play-manually-btn').click();
-      await page.waitForURL(
-        new RegExp(
-          `/gameplay/games/[^?]+\\?campaignId=${campaignId}&missionId=${missionId}`,
-        ),
-        { timeout: 30_000 },
-      );
-      await expect(page.getByTestId('game-session')).toBeVisible({
-        timeout: 20_000,
-      });
+      await playManually(page, campaignId, missionId);
       await expect(battlePhase(page)).toBeVisible({
         timeout: 20_000,
       });
@@ -1194,40 +1163,12 @@ test.describe('encounter-combat campaign continuity', () => {
         expect.objectContaining({ matchId: launched.sessionId }),
       );
 
-      await concedeLocalBattle(page);
-      await page.waitForURL(
-        new RegExp(`/gameplay/games/${launched.sessionId}/victory`),
-        { timeout: 20_000 },
-      );
+      await concedeToVictory(page, launched.sessionId);
 
-      await expect
-        .poll(async () => {
-          const queued = await getContinuityProof(page);
-          return queued.pendingBattleOutcomes.some(
-            (outcome) =>
-              outcome.matchId === launched.sessionId &&
-              outcome.contractId === missionId &&
-              outcome.scenarioId === encounterId,
-          );
-        })
-        .toBe(true);
+      await expectOutcomeQueued(page, launched, missionId, encounterId);
 
-      await page.goto(`/gameplay/games/${launched.sessionId}/review`);
-      await expect(page.getByTestId('post-battle-review-screen')).toBeVisible({
-        timeout: 20_000,
-      });
-      await page.reload();
-      await waitForE2EStores(page);
-      await expect(page.getByTestId('post-battle-review-screen')).toBeVisible({
-        timeout: 20_000,
-      });
-
-      const queuedAfterReload = await getContinuityProof(page);
-      expect(queuedAfterReload.pendingBattleOutcomes).toContainEqual({
-        matchId: launched.sessionId!,
-        contractId: missionId,
-        scenarioId: encounterId,
-      });
+      await openReview(page, launched);
+      await reloadReviewAndExpectQueued(page, launched, missionId, encounterId);
 
       await page.getByTestId('apply-outcome-cta').click();
       await page.waitForURL(
@@ -1258,45 +1199,18 @@ test.describe('encounter-combat campaign continuity', () => {
           opponentUnitIds: OPPONENT_MULTI_UNIT_IDS,
         });
 
-      await page.goto(
-        `/gameplay/encounters/${encounterId}?campaignId=${campaignId}&missionId=${missionId}`,
-      );
-      await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
-        timeout: 20_000,
-      });
+      await openEncounterDetail(page, { campaignId, missionId, encounterId });
       await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
         timeout: 20_000,
       });
-      await page.getByTestId('launch-encounter-btn').click();
-      await page.waitForURL(
-        (url) =>
-          url.pathname === `/gameplay/encounters/${encounterId}/pre-battle` &&
-          url.searchParams.get('campaignId') === campaignId &&
-          url.searchParams.get('missionId') === missionId,
-        { timeout: 20_000 },
-      );
-      await expect(
-        page.getByRole('heading', {
-          name: `Pre-Battle: ${encounterName}`,
-        }),
-      ).toBeVisible({
-        timeout: 20_000,
+      await launchToPreBattle(page, encounterName, {
+        campaignId,
+        missionId,
+        encounterId,
       });
 
       await expect(page.getByTestId('play-manually-btn')).toBeEnabled();
-      await expect(page.getByTestId('battle-rules-summary')).toContainText(
-        'Using defaults',
-      );
-      await page.getByTestId('play-manually-btn').click();
-      await page.waitForURL(
-        new RegExp(
-          `/gameplay/games/[^?]+\\?campaignId=${campaignId}&missionId=${missionId}`,
-        ),
-        { timeout: 30_000 },
-      );
-      await expect(page.getByTestId('game-session')).toBeVisible({
-        timeout: 20_000,
-      });
+      await playManually(page, campaignId, missionId);
       await expect(battlePhase(page)).toBeVisible({
         timeout: 20_000,
       });
@@ -1340,28 +1254,11 @@ test.describe('encounter-combat campaign continuity', () => {
         PLAYER_MULTI_UNIT_IDS.length + OPPONENT_MULTI_UNIT_IDS.length,
       );
 
-      await concedeLocalBattle(page);
-      await page.waitForURL(
-        new RegExp(`/gameplay/games/${launched.sessionId}/victory`),
-        { timeout: 20_000 },
-      );
+      await concedeToVictory(page, launched.sessionId);
 
-      await expect
-        .poll(async () => {
-          const queued = await getContinuityProof(page);
-          return queued.pendingBattleOutcomes.some(
-            (outcome) =>
-              outcome.matchId === launched.sessionId &&
-              outcome.contractId === missionId &&
-              outcome.scenarioId === encounterId,
-          );
-        })
-        .toBe(true);
+      await expectOutcomeQueued(page, launched, missionId, encounterId);
 
-      await page.goto(`/gameplay/games/${launched.sessionId}/review`);
-      await expect(page.getByTestId('post-battle-review-screen')).toBeVisible({
-        timeout: 20_000,
-      });
+      await openReview(page, launched);
       await page.getByTestId('apply-outcome-cta').click();
       await page.waitForURL(
         new RegExp(
@@ -1388,44 +1285,17 @@ test.describe('encounter-combat campaign continuity', () => {
       const { campaignId, missionId, encounterId, encounterName } =
         await createCampaignEncounter(page, 'Continuity Attack');
 
-      await page.goto(
-        `/gameplay/encounters/${encounterId}?campaignId=${campaignId}&missionId=${missionId}`,
-      );
-      await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
-        timeout: 20_000,
-      });
+      await openEncounterDetail(page, { campaignId, missionId, encounterId });
       // Launch stays disabled until server validation of both forces finishes.
       await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
         timeout: 20_000,
       });
-      await page.getByTestId('launch-encounter-btn').click();
-      await page.waitForURL(
-        (url) =>
-          url.pathname === `/gameplay/encounters/${encounterId}/pre-battle` &&
-          url.searchParams.get('campaignId') === campaignId &&
-          url.searchParams.get('missionId') === missionId,
-        { timeout: 20_000 },
-      );
-      await expect(
-        page.getByRole('heading', {
-          name: `Pre-Battle: ${encounterName}`,
-        }),
-      ).toBeVisible({
-        timeout: 20_000,
+      await launchToPreBattle(page, encounterName, {
+        campaignId,
+        missionId,
+        encounterId,
       });
-      await expect(page.getByTestId('battle-rules-summary')).toContainText(
-        'Using defaults',
-      );
-      await page.getByTestId('play-manually-btn').click();
-      await page.waitForURL(
-        new RegExp(
-          `/gameplay/games/[^?]+\\?campaignId=${campaignId}&missionId=${missionId}`,
-        ),
-        { timeout: 30_000 },
-      );
-      await expect(page.getByTestId('game-session')).toBeVisible({
-        timeout: 20_000,
-      });
+      await playManually(page, campaignId, missionId);
 
       await checkRecordedOpening(page, campaignId);
       const proof = await resolveInteractiveBattleByWeaponAttack(page);
@@ -1452,34 +1322,10 @@ test.describe('encounter-combat campaign continuity', () => {
         timeout: 20_000,
       });
 
-      await expect
-        .poll(async () => {
-          const queued = await getContinuityProof(page);
-          return queued.pendingBattleOutcomes.some(
-            (outcome) =>
-              outcome.matchId === proof.sessionId &&
-              outcome.contractId === missionId &&
-              outcome.scenarioId === encounterId,
-          );
-        })
-        .toBe(true);
+      await expectOutcomeQueued(page, proof, missionId, encounterId);
 
-      await page.goto(`/gameplay/games/${proof.sessionId}/review`);
-      await expect(page.getByTestId('post-battle-review-screen')).toBeVisible({
-        timeout: 20_000,
-      });
-      await page.reload();
-      await waitForE2EStores(page);
-      await expect(page.getByTestId('post-battle-review-screen')).toBeVisible({
-        timeout: 20_000,
-      });
-
-      const queuedAfterReload = await getContinuityProof(page);
-      expect(queuedAfterReload.pendingBattleOutcomes).toContainEqual({
-        matchId: proof.sessionId,
-        contractId: missionId,
-        scenarioId: encounterId,
-      });
+      await openReview(page, proof);
+      await reloadReviewAndExpectQueued(page, proof, missionId, encounterId);
 
       await page.getByTestId('apply-outcome-cta').click();
       await page.waitForURL(

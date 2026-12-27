@@ -11,7 +11,6 @@ describe('pinned native six-side rear exemptions', () => {
   // (SuperHeavyTank.java:69-74; LargeSupportTank.java:68-72).
   it('matches Java 2551 for the rear-dominant Destrier Siege Vehicle', () => {
     const unit = catalogUnitById('vehicles:destrier-siege-vehicle');
-    expect(unit).not.toBeNull();
     expect(calculateUnitBV(unit)).toBe(2551);
   });
 
@@ -81,7 +80,6 @@ describe('pinned native six-side rear exemptions', () => {
 
   it('matches Java 2261 for Devastator II Superheavy Tank', () => {
     const unit = catalogUnitById('vehicles:devastator-ii-superheavy-tank');
-    expect(unit).not.toBeNull();
     expect(calculateUnitBV(unit)).toBe(2261);
   });
   it.each([

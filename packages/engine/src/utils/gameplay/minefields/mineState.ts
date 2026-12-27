@@ -14,7 +14,10 @@ import {
 } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { roll2d6, type D6Roller } from '@/utils/gameplay/hitLocation';
-import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
+import {
+  terrainAt,
+  terrainFeaturesFromTag,
+} from '@/utils/gameplay/movement/terrainFeatureQueries';
 
 export type RepresentedMinefieldEntry = {
   readonly effect:
@@ -345,21 +348,6 @@ function isUnderWater(grid: IHexGrid, coord: IHexCoordinate): boolean {
     !types.includes(TerrainType.Pavement) &&
     !types.includes(TerrainType.Ice)
   );
-}
-
-function terrainAt(
-  grid: IHexGrid,
-  coord: IHexCoordinate | undefined,
-): string | undefined {
-  if (!coord) return undefined;
-  return grid.hexes.get(coordToKey(coord))?.terrain;
-}
-
-function terrainFeaturesFromTag(
-  tag: string | undefined,
-): readonly ITerrainFeature[] {
-  if (!tag) return [];
-  return terrainFeaturesFromString(tag);
 }
 
 function mineDamagePerLeg(feature: ITerrainFeature): number {

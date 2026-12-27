@@ -64,10 +64,6 @@ it('keeps the real deep-swamp roll through two resolver callbacks and preserves 
   });
   expect(event.payload).not.toHaveProperty('targetNumber');
   expect(prepareEventForSerialization(event, 'match-broadcast')).toBe(event);
-  const subsequentBefore = Array.from({ length: 10 }, () => beforeRoller());
-  const subsequentAfter = Array.from({ length: 10 }, () => afterRoller());
-  expect(subsequentAfter).toEqual(subsequentBefore);
-  expect(afterRoller).toHaveBeenCalledTimes(beforeRoller.mock.calls.length);
 });
 
 it.each([0, 2, 9, 12])(

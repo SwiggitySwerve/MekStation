@@ -53,6 +53,12 @@ export function makeMediumLaser(
   };
 }
 
+/** The same laser with no mount, so an opening records no weapon location. */
+export function makeUnmountedLaser(id: string): IWeapon {
+  const { location: _mount, ...laser } = makeMediumLaser(id);
+  return laser;
+}
+
 export function makeUac5(
   id: string,
   overrides: Partial<IWeapon> = {},

@@ -2,7 +2,6 @@
  * Keep the unmarked center plug below the cockpit between two measured
  * chest collars. The side grilles can look flat enough to win a generic
  * patch search, but a shared bracket there can cross a torso cut.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

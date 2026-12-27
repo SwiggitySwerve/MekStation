@@ -11,8 +11,6 @@
 
 import { act, renderHook } from '@testing-library/react';
 
-import type { IWeapon } from '@/simulation/ai/types';
-
 import { useSpectatorPlayback } from '@/components/gameplay/useSpectatorPlayback';
 import { GameEngine } from '@/engine/GameEngine';
 import { type IAdaptedUnit } from '@/engine/types';
@@ -27,24 +25,11 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 
+import { makeWeapon as weapon } from './weapon.test-helpers';
+
 const SEED = 704511;
 const TURN_LIMIT = 8;
 const STEP_BOUND = 50;
-
-function weapon(id: string): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-  };
-}
 
 function adaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   return {

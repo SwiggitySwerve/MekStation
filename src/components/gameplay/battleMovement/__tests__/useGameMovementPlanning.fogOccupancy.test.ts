@@ -62,7 +62,10 @@ function withEnemy(
   };
 }
 
-function envelopeFor(session: IGameSession | null, base = fixture()) {
+function envelopeFor(
+  session: IGameSession | null,
+  base = buildMovementPlanningHookFixture(),
+) {
   const { result } = renderHook(() =>
     useGameMovementPlanning({
       session: session ?? base.session,
@@ -77,10 +80,6 @@ function envelopeFor(session: IGameSession | null, base = fixture()) {
     range: result.current.resolveMovementHover(null).movementRange,
     enemyHover: result.current.resolveMovementHover(ENEMY_HEX),
   };
-}
-
-function fixture() {
-  return buildMovementPlanningHookFixture();
 }
 
 function summarize(range: readonly IMovementRangeHex[]): string[] {
@@ -98,7 +97,7 @@ describe('interactive movement envelope under fog of war', () => {
   });
 
   it('does not reveal a hidden enemy through envelope shading or hover', () => {
-    const base = fixture();
+    const base = buildMovementPlanningHookFixture();
     const baseline = envelopeFor(
       { ...base.session, config: { ...base.session.config, fogOfWar: true } },
       base,
@@ -119,7 +118,7 @@ describe('interactive movement envelope under fog of war', () => {
   });
 
   it('still lets a visible enemy shape the envelope', () => {
-    const base = fixture();
+    const base = buildMovementPlanningHookFixture();
     const baseline = envelopeFor(
       { ...base.session, config: { ...base.session.config, fogOfWar: true } },
       base,
@@ -134,7 +133,7 @@ describe('interactive movement envelope under fog of war', () => {
   });
 
   it('keeps every occupant when fog of war is off', () => {
-    const base = fixture();
+    const base = buildMovementPlanningHookFixture();
     const baseline = envelopeFor(base.session, base);
     const fogOff = envelopeFor(
       withEnemy(base.session, { fogOfWar: false, playerSensorRange: 1 }),

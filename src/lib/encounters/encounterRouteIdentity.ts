@@ -1,5 +1,7 @@
 import type { NextRouter } from 'next/router';
 
+import { decodePathSegment } from '@/utils/routeSegments';
+
 type RouteValue = string | string[] | undefined;
 type EncounterRouter = Pick<NextRouter, 'asPath' | 'query'>;
 
@@ -216,12 +218,4 @@ function currentBrowserLocation(): BrowserLocation {
   return typeof window === 'undefined'
     ? { pathname: '', search: '' }
     : { pathname: window.location.pathname, search: window.location.search };
-}
-
-function decodePathSegment(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
 }

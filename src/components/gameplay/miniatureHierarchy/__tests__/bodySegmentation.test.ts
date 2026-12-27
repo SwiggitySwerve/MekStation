@@ -2,10 +2,9 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 
 /**
  * Tests for real artist-mesh body section segmentation and cross-section capping.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { partsFromSurfaces } from '@/components/gameplay/miniatureAssets/decode';
+import { merge } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   MechPartGroup,
   MechPartMaterial,
@@ -75,30 +74,6 @@ function makeBoxSurface(
   };
 }
 
-function mergeIntoOneSurface(
-  group: MechPartGroup,
-  material: MechPartMaterial,
-  boxes: readonly IMiniatureSurface[],
-): IMiniatureSurface {
-  const posLen = boxes.reduce((n, b) => n + b.positions.length, 0);
-  const idxLen = boxes.reduce((n, b) => n + b.indices.length, 0);
-  const positions = new Float32Array(posLen);
-  const normals = new Float32Array(posLen);
-  const indices = new Uint32Array(idxLen);
-  let pOff = 0;
-  let iOff = 0;
-  for (const b of boxes) {
-    positions.set(b.positions, pOff);
-    normals.set(b.normals, pOff);
-    const vOff = pOff / 3;
-    for (let i = 0; i < b.indices.length; i++) {
-      indices[iOff++] = b.indices[i] + vOff;
-    }
-    pOff += b.positions.length;
-  }
-  return { group, material, positions, normals, indices };
-}
-
 function totalTriangles(surfaces: readonly IMiniatureSurface[]): number {
   return surfaces.reduce((n, s) => n + s.indices.length / 3, 0);
 }
@@ -164,11 +139,8 @@ describe('bodySegmentation', () => {
       [-15, -3, 28],
       [-5, 5, 42],
     );
-    const combinedUpper = mergeIntoOneSurface(
-      MechPartGroup.Upper,
-      MechPartMaterial.Armor,
-      [torso, leftArm],
-    );
+    const combinedUpper = merge([torso, leftArm]);
+    expect(combinedUpper).toHaveLength(1);
 
     const cuts: ISectionCut[] = [
       {
@@ -180,7 +152,7 @@ describe('bodySegmentation', () => {
     ];
 
     const res = segmentBodySurfaces(
-      [combinedUpper],
+      combinedUpper,
       [SectionId.LEFT_UPPER_ARM],
       cuts,
     );
@@ -340,11 +312,8 @@ describe('bodySegmentation', () => {
       [-15, -3, 28],
       [-2, 5, 42], // arm reaches X=-2, straddling X=-3!
     );
-    const combined = mergeIntoOneSurface(
-      MechPartGroup.Upper,
-      MechPartMaterial.Armor,
-      [torso, leftArm],
-    );
+    const combined = merge([torso, leftArm]);
+    expect(combined).toHaveLength(1);
     // Intentionally put CLIP_AND_CAP before REMOVE_SHELLS in the array to prove
     // segmentBodySurfaces enforces REMOVE_SHELLS-first ordering!
     const cuts: ISectionCut[] = [
@@ -363,7 +332,7 @@ describe('bodySegmentation', () => {
     ];
 
     const res = segmentBodySurfaces(
-      [combined],
+      combined,
       omittedSectionsForLocations(['left_torso']),
       cuts,
     );
@@ -393,9 +362,6 @@ describe('bodySegmentation', () => {
         plane: { point: [-3, 0, 0], normal: [-1, 0, 0] },
       },
     ];
-    expect(() =>
-      segmentBodySurfaces([openBox], [SectionId.LEFT_TORSO], cuts),
-    ).not.toThrow();
     const res = segmentBodySurfaces([openBox], [SectionId.LEFT_TORSO], cuts);
     expect(res.removedTriangles).toBeGreaterThan(0);
     expect(res.capTriangles).toBe(0);

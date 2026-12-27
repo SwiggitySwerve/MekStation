@@ -25,14 +25,7 @@ import {
 
 import { EMPTY_EVENT_STATE } from '../tokenTypes';
 import { VehicleToken } from '../VehicleToken';
-
-// -----------------------------------------------------------------------------
-// Fixtures
-// -----------------------------------------------------------------------------
-
-function renderInSvg(ui: React.ReactElement) {
-  return render(<svg>{ui}</svg>);
-}
+import { renderInSvg } from './renderInSvg.test-helpers';
 
 function makeVehicleToken(
   overrides: Partial<IVehicleToken> = {},
@@ -94,50 +87,30 @@ describe('VehicleToken motion-type label', () => {
   });
 });
 
-// -----------------------------------------------------------------------------
-// Altitude badge
-// -----------------------------------------------------------------------------
-
 describe('VehicleToken altitude badge', () => {
-  it('renders VTOL altitude as a visible non-color badge', () => {
-    const token = makeVehicleToken({
-      vehicleMotionType: VehicleMotionType.VTOL,
-      altitude: 3,
-    });
-    renderInSvg(<VehicleToken token={token} eventState={EMPTY_EVENT_STATE} />);
+  it.each([
+    ['VTOL', VehicleMotionType.VTOL, 3, 'ALT3'],
+    ['WiGE', VehicleMotionType.WiGE, 2, 'ALT2'],
+  ])(
+    'renders %s altitude as a visible non-color badge',
+    (_name, vehicleMotionType, altitude, text) => {
+      const token = makeVehicleToken({ vehicleMotionType, altitude });
+      renderInSvg(
+        <VehicleToken token={token} eventState={EMPTY_EVENT_STATE} />,
+      );
 
-    expect(screen.getByTestId('vehicle-altitude-badge')).toHaveTextContent(
-      'ALT3',
-    );
-    expect(screen.getByTestId('vehicle-altitude-badge')).toHaveAttribute(
-      'data-vehicle-altitude-badge-motion',
-      VehicleMotionType.VTOL,
-    );
-    expect(screen.getByTestId('vehicle-altitude-badge')).toHaveAttribute(
-      'data-vehicle-altitude-badge-altitude',
-      '3',
-    );
-  });
-
-  it('renders WiGE altitude as a visible non-color badge', () => {
-    const token = makeVehicleToken({
-      vehicleMotionType: VehicleMotionType.WiGE,
-      altitude: 2,
-    });
-    renderInSvg(<VehicleToken token={token} eventState={EMPTY_EVENT_STATE} />);
-
-    expect(screen.getByTestId('vehicle-altitude-badge')).toHaveTextContent(
-      'ALT2',
-    );
-    expect(screen.getByTestId('vehicle-altitude-badge')).toHaveAttribute(
-      'data-vehicle-altitude-badge-motion',
-      VehicleMotionType.WiGE,
-    );
-    expect(screen.getByTestId('vehicle-altitude-badge')).toHaveAttribute(
-      'data-vehicle-altitude-badge-altitude',
-      '2',
-    );
-  });
+      const badge = screen.getByTestId('vehicle-altitude-badge');
+      expect(badge).toHaveTextContent(text);
+      expect(badge).toHaveAttribute(
+        'data-vehicle-altitude-badge-motion',
+        vehicleMotionType,
+      );
+      expect(badge).toHaveAttribute(
+        'data-vehicle-altitude-badge-altitude',
+        String(altitude),
+      );
+    },
+  );
 
   it('renders hover altitude zero distinctly', () => {
     const token = makeVehicleToken({
@@ -239,10 +212,6 @@ describe('VehicleToken destroyed state', () => {
     expect(screen.queryByTestId('unit-destroyed-overlay')).toBeNull();
   });
 });
-
-// -----------------------------------------------------------------------------
-// Designation text
-// -----------------------------------------------------------------------------
 
 describe('VehicleToken designation', () => {
   it('renders the designation string', () => {

@@ -95,13 +95,7 @@ export function fingerprintReplayPipeline(
 
   const material = {
     fingerprintVersion: 1,
-    targetSchemas: Array.from(targets.values()).sort((left, right) =>
-      left.eventType < right.eventType
-        ? -1
-        : left.eventType > right.eventType
-          ? 1
-          : 0,
-    ),
+    targetSchemas: Array.from(targets.values()),
     transitions: Array.from(transitions.values())
       .flatMap((byVersion) => Array.from(byVersion.values()))
       .sort((left, right) =>

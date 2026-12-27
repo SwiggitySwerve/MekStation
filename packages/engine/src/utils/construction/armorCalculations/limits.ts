@@ -1,13 +1,14 @@
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
-import {
-  getStructurePoints,
-  STRUCTURE_POINTS_TABLE,
-} from '@/types/construction/InternalStructureType';
+import { getStructurePoints } from '@/types/construction/InternalStructureType';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import { defaultFrankenTonnage } from '../structureCalculations';
+import {
+  declaredDonorTonnage,
+  defaultFrankenTonnage,
+  frankenTableTonnage,
+} from '../structureCalculations';
 
 /** Maximum head armor for standard and ultralight BattleMechs (`TestMek.java:686`). */
 export const MAX_HEAD_ARMOR = 9;
@@ -19,13 +20,6 @@ export interface IBattleMechArmorLimitOptions {
   readonly configuration?: MechConfiguration;
   readonly frankenStructure?: Pick<ISerializedStructure, 'locationTonnage'>;
 }
-
-const QUAD_NATIVE_KEY_BY_ALIAS: Readonly<Record<string, string>> = {
-  FRONT_RIGHT_LEG: 'RIGHT_ARM',
-  FRONT_LEFT_LEG: 'LEFT_ARM',
-  REAR_RIGHT_LEG: 'RIGHT_LEG',
-  REAR_LEFT_LEG: 'LEFT_LEG',
-};
 
 const QUAD_CONFIGURATIONS = new Set<MechConfiguration>([
   MechConfiguration.QUAD,
@@ -50,13 +44,6 @@ function normalizeArmorLocationKey(location: string): string {
   return location.toUpperCase().replace(/\s+/g, '_');
 }
 
-function clampFrankenTableTonnage(donorTonnage: number): number {
-  const sanitized = Math.max(10, Math.ceil(donorTonnage));
-  return STRUCTURE_POINTS_TABLE[sanitized] !== undefined
-    ? sanitized
-    : Math.max(10, Math.min(200, Math.floor((sanitized + 4) / 5) * 5));
-}
-
 function resolveLocationStructureTonnage(
   tonnage: number,
   serializedKey: string,
@@ -66,12 +53,9 @@ function resolveLocationStructureTonnage(
   if (!locationTonnage) {
     return tonnage;
   }
-  const nativeAlias = QUAD_NATIVE_KEY_BY_ALIAS[serializedKey];
-  const declared =
-    locationTonnage[serializedKey] ??
-    (nativeAlias !== undefined ? locationTonnage[nativeAlias] : undefined);
-  return clampFrankenTableTonnage(
-    declared === undefined ? defaultFrankenTonnage(tonnage) : declared,
+  return frankenTableTonnage(
+    declaredDonorTonnage(locationTonnage, serializedKey) ??
+      defaultFrankenTonnage(tonnage),
   );
 }
 

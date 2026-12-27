@@ -722,9 +722,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Terrain changed',
     (p) => `${TERRAIN_CHANGE_TEXT[p.reason]} at ${p.hex.q},${p.hex.r}`,
   ),
-  // Only a detonation, a field the viewer's side found and a known one that a
-  // shell cleared are told. Anything else stays unspecific so the row cannot give a
-  // hidden field away.
+  // Only a detonation, a field the viewer's side found, a known one that a
+  // shell cleared and mines laid (with their strength) are told, as far as the
+  // event is disclosed to the viewer. Anything else stays unspecific so the row
+  // cannot give a hidden field away.
   [GameEventType.MinefieldChanged]: condition<IMinefieldChangedPayload>(
     'Minefield changed',
     (p) =>

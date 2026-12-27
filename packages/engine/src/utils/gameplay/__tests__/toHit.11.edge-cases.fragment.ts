@@ -11,10 +11,6 @@ import {
   createTestTargetState,
 } from './toHit.test-helpers';
 
-// =============================================================================
-// Edge Cases
-// =============================================================================
-
 describe('Edge cases', () => {
   it('should handle negative final to-hit', () => {
     const attacker = createTestAttackerState({ gunnery: 0 });

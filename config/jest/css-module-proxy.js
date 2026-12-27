@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Jest loads this file as CommonJS */
 'use strict';
 
 // A CSS module under Jest: every class name is its own value, so tests can

@@ -1,17 +1,9 @@
 /**
  * Scenario-event → encounter builder
  *
- * Maps a `scenario_generated` day
- * event payload onto a launchable `IEncounter`. The OpFor force is
- * BV-matched to `opForBV` (D2 / open question — BV-matched force, richer
- * composition deferred), the victory conditions are derived from
- * `scenarioType`, and the map config is derived from the scenario
- * conditions. The resulting encounter carries `campaignMeta` so every
- * downstream step threads linkage back to the contract.
- *
- * Pure and sync — no IO, no random. The scenario id is deterministic
- * (`scenarioGenerationProcessor` builds it from contract/team/date), so
- * a re-run of the same day produces an identical encounter.
+ * Maps a `scenario_generated` day event payload onto a launchable
+ * `IEncounter`. Pure and sync: the scenario id is deterministic and the time
+ * comes from the caller.
  *
  * @module lib/campaign/encounter/buildEncounterFromScenario
  */
@@ -121,51 +113,33 @@ const MISSION_BY_SCENARIO: Readonly<
   breakthrough: { kind: 'breakthrough', turnLimit: 12 },
 };
 
+/** Cripple the enemy before the turn limit runs out. */
+const crippleWithin = (
+  threshold: number,
+  turnLimit: number,
+): readonly IVictoryCondition[] => [
+  { type: VictoryConditionType.Cripple, threshold },
+  { type: VictoryConditionType.TurnLimit, turnLimit },
+];
+
 const VICTORY_CONDITIONS_BY_SCENARIO: Record<
   string,
   readonly IVictoryCondition[]
 > = {
   standup: [{ type: VictoryConditionType.DestroyAll }],
   breakthrough: [{ type: VictoryConditionType.DestroyAll }],
-  hold_the_line: [
-    { type: VictoryConditionType.Cripple, threshold: 50 },
-    { type: VictoryConditionType.TurnLimit, turnLimit: 15 },
-  ],
-  base_attack: [
-    { type: VictoryConditionType.Cripple, threshold: 50 },
-    { type: VictoryConditionType.TurnLimit, turnLimit: 15 },
-  ],
-  chase: [
-    { type: VictoryConditionType.Cripple, threshold: 50 },
-    { type: VictoryConditionType.TurnLimit, turnLimit: 12 },
-  ],
-  extraction: [
-    { type: VictoryConditionType.Cripple, threshold: 50 },
-    { type: VictoryConditionType.TurnLimit, turnLimit: 12 },
-  ],
-  hide_and_seek: [
-    { type: VictoryConditionType.Cripple, threshold: 50 },
-    { type: VictoryConditionType.TurnLimit, turnLimit: 12 },
-  ],
+  hold_the_line: crippleWithin(50, 15),
+  base_attack: crippleWithin(50, 15),
+  chase: crippleWithin(50, 12),
+  extraction: crippleWithin(50, 12),
+  hide_and_seek: crippleWithin(50, 12),
   // As in MekHQ, no turn limit.
   [INTERCEPTION]: [{ type: VictoryConditionType.Cripple, threshold: 33 }],
-  probe: [
-    { type: VictoryConditionType.Cripple, threshold: 40 },
-    { type: VictoryConditionType.TurnLimit, turnLimit: 10 },
-  ],
-  recon_raid: [
-    { type: VictoryConditionType.Cripple, threshold: 40 },
-    { type: VictoryConditionType.TurnLimit, turnLimit: 10 },
-  ],
+  probe: crippleWithin(40, 10),
+  recon_raid: crippleWithin(40, 10),
 };
 
-/**
- * Derive the map terrain from scenario weather/atmosphere conditions.
- *
- * Sandstorm / dense atmosphere lean to rough terrain; fog / snow lean
- * to wooded cover; everything else stays clear. MVP-grade — richer
- * terrain authoring is out of scope for this change.
- */
+/** Fog or snow takes priority over a dense atmosphere. */
 function deriveTerrain(conditions: IScenarioConditions): TerrainPreset {
   if (conditions.weather === 'sandstorm') return TerrainPreset.Rough;
   if (conditions.weather === 'fog' || conditions.weather === 'snow') {
@@ -228,7 +202,6 @@ function deriveMapConfiguration(
   conditions: IScenarioConditions,
   opForBV: number,
 ): IMapConfiguration {
-  // Bigger forces get a larger board: ≤3000 BV → 6, ≤8000 → 8, else 12.
   const radius = opForBV <= 3000 ? 6 : opForBV <= 8000 ? 8 : 12;
   return {
     radius,
@@ -239,12 +212,6 @@ function deriveMapConfiguration(
   };
 }
 
-/**
- * Build the OpFor generation config. The force is BV-matched to the
- * scenario's `opForBV` (BV-matched force
- * for this change; richer composition deferred). Pilot skill defaults
- * to Regular.
- */
 function deriveOpForConfig(opForBV: number): IOpForConfig {
   return {
     targetBV: Math.max(0, Math.round(opForBV)),
@@ -336,6 +303,16 @@ const roomyRadius = (playerUnits: number): number =>
 /** The map radius of a mission: the middle board size, or more when crowded. */
 export function missionMapRadius(playerUnits: number): number {
   return Math.max(8, roomyRadius(playerUnits));
+}
+
+/** The map of a mission no battle sets up: clear ground, south against north. */
+export function clearMissionMap(playerUnits: number): IMapConfiguration {
+  return {
+    radius: missionMapRadius(playerUnits),
+    terrain: TerrainPreset.Clear,
+    playerDeploymentZone: 'south',
+    opponentDeploymentZone: 'north',
+  };
 }
 
 /** Whether a loaded board leaves so many units a side little room. */

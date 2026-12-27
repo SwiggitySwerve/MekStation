@@ -167,9 +167,23 @@ describe('BattleMech movement, terrain, and modifier behavior', () => {
       valid: true,
       mpCost: 1,
     });
-    expect(findPath(grid, { q: 0, r: 0 }, { q: 1, r: 0 }, 1)).toBeNull();
     expect(
-      findPath(grid, { q: 0, r: 0 }, { q: 1, r: 0 }, 1, 'walk', mountaineer),
+      findPath({
+        grid,
+        start: { q: 0, r: 0 },
+        end: { q: 1, r: 0 },
+        maxCost: 1,
+      }),
+    ).toBeNull();
+    expect(
+      findPath({
+        grid,
+        start: { q: 0, r: 0 },
+        end: { q: 1, r: 0 },
+        maxCost: 1,
+        movementType: 'walk',
+        context: mountaineer,
+      }),
     ).toEqual([
       { q: 0, r: 0 },
       { q: 1, r: 0 },

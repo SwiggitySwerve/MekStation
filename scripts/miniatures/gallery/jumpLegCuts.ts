@@ -1,7 +1,6 @@
 /**
  * Follow the sides of the jumping OTT-7J's two splayed feet where they
  * meet the smoke. The plume stays with the plinth when a leg is lost.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

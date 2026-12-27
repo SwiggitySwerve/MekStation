@@ -60,13 +60,6 @@ export interface IBridgeCampaignExtensions {
 /** Campaign narrowed to the bridge's read/write surface. */
 export type ICampaignWithBridgeState = ICampaign & IBridgeCampaignExtensions;
 
-// Bridge Phase
-
-/**
- * Bridge phase — `DayPhase.EVENTS + 10`. Runs strictly after
- * `scenarioGenerationProcessor` (`DayPhase.EVENTS`), guaranteeing the
- * day's `scenario_generated` events exist when the bridge consumes them.
- */
 const SCENARIO_ENCOUNTER_BRIDGE_PHASE: number = DayPhase.EVENTS + 10;
 
 /**
@@ -161,16 +154,6 @@ export function applyScenarioEncounterBridge(
   return { events, campaign: updatedCampaign };
 }
 
-// Day Processor
-
-/**
- * Scenario-encounter bridge day processor.
- *
- * Consumes the day's `scenario_generated` events — read from the
- * pipeline's transient day-event accumulator via `getDayEventsSoFar` —
- * and persists one launchable `IEncounter` per event onto the campaign
- * snapshot. Idempotent on `scenarioId`.
- */
 export const scenarioEncounterBridgeProcessor: IDayProcessor = {
   id: 'scenario-encounter-bridge',
   phase: SCENARIO_ENCOUNTER_BRIDGE_PHASE,

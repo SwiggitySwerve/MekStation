@@ -25,10 +25,6 @@ describe('SupportVehicleUnitHandler', () => {
     handler = createSupportVehicleHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('validate - tonnage rules', () => {
     it('should pass validation for valid small support vehicle', () => {
       // Small support vehicle with armor within limits
@@ -339,8 +335,4 @@ describe('SupportVehicleUnitHandler', () => {
       );
     });
   });
-
-  // ==========================================================================
-  // Calculations
-  // ==========================================================================
 });

@@ -8,8 +8,6 @@
  * the failure point: exactly one append fails, the next succeeds.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -26,43 +24,19 @@ import {
 } from '@/lib/multiplayer/server/DurableMatchStore';
 import { commitThenPublish } from '@/lib/multiplayer/server/ServerMatchHostPublication';
 
-function stubRes() {
-  const record: { status?: number; body?: unknown } = {};
-  const res = {
-    status(code: number) {
-      record.status = code;
-      return res;
-    },
-    json(body: unknown) {
-      record.body = body;
-      return res;
-    },
-    setHeader() {
-      return res;
-    },
-    end() {
-      return res;
-    },
-  };
-  return { res: res as unknown as NextApiResponse, record };
-}
+import { mockReqRes } from './nextApiMocks';
 
-function req(input: {
-  method: string;
-  body?: unknown;
-  headers?: Record<string, string>;
-}): NextApiRequest {
-  return {
-    method: input.method,
-    body: input.body ?? {},
-    headers: input.headers ?? {},
-    query: {},
-  } as unknown as NextApiRequest;
+/** POSTs to the fault route and answers what it recorded. */
+async function send(body: object, headers: Record<string, string>) {
+  const { req, res, result } = mockReqRes({ method: 'POST', body, headers });
+  await handler(req, res);
+  return { status: result.statusCode, body: result.body };
 }
 
 const RUN_ID = 'fault-suite-run';
 
-describe('e2e fault route', () => {
+/** Runs each case of the calling block in e2e mode with no fault armed. */
+function useFaultRunHooks(): void {
   const savedMode = process.env.NEXT_PUBLIC_E2E_MODE;
   const savedRun = process.env.PLAYWRIGHT_E2E_RUN_ID;
 
@@ -79,91 +53,51 @@ describe('e2e fault route', () => {
     _resetE2EFaultsForTests();
     _setFailAtHeadUpdateForTests(false);
   });
+}
+
+describe('e2e fault route', () => {
+  useFaultRunHooks();
 
   it('answers 404 outside e2e mode even with the right token', async () => {
     process.env.NEXT_PUBLIC_E2E_MODE = 'false';
-    const { res, record } = stubRes();
-    await handler(
-      req({
-        method: 'POST',
-        body: { kind: 'append-head-update', mode: 'once', matchId: 'm-fault' },
-        headers: { 'x-playwright-e2e-run-id': RUN_ID },
-      }),
-      res,
+    const record = await send(
+      { kind: 'append-head-update', mode: 'once', matchId: 'm-fault' },
+      { 'x-playwright-e2e-run-id': RUN_ID },
     );
     expect(record.status).toBe(404);
     expect(_isFailAtHeadUpdateArmed()).toBe(false);
   });
 
   it('answers 404 for a wrong per-run token', async () => {
-    const { res, record } = stubRes();
-    await handler(
-      req({
-        method: 'POST',
-        body: { kind: 'append-head-update', mode: 'once', matchId: 'm-fault' },
-        headers: { 'x-playwright-e2e-run-id': 'someone-else' },
-      }),
-      res,
+    const record = await send(
+      { kind: 'append-head-update', mode: 'once', matchId: 'm-fault' },
+      { 'x-playwright-e2e-run-id': 'someone-else' },
     );
     expect(record.status).toBe(404);
     expect(_isFailAtHeadUpdateArmed()).toBe(false);
   });
 
   it('refuses any shape but the supported one-shot fault', async () => {
-    const { res, record } = stubRes();
-    await handler(
-      req({
-        method: 'POST',
-        body: { kind: 'append-head-update', mode: 'sticky' },
-        headers: { 'x-playwright-e2e-run-id': RUN_ID },
-      }),
-      res,
+    const record = await send(
+      { kind: 'append-head-update', mode: 'sticky' },
+      { 'x-playwright-e2e-run-id': RUN_ID },
     );
     expect(record.status).toBe(400);
     expect(_isFailAtHeadUpdateArmed()).toBe(false);
   });
 
   it('arms exactly one append failure, and the next append succeeds', async () => {
-    const { res, record } = stubRes();
-    await handler(
-      req({
-        method: 'POST',
-        body: { kind: 'append-head-update', mode: 'once', matchId: 'm-fault' },
-        headers: { 'x-playwright-e2e-run-id': RUN_ID },
-      }),
-      res,
+    const record = await send(
+      { kind: 'append-head-update', mode: 'once', matchId: 'm-fault' },
+      { 'x-playwright-e2e-run-id': RUN_ID },
     );
     expect(record).toEqual({
       status: 200,
       body: { success: true, armed: true },
     });
 
-    const store = new DurableMatchStore({ path: ':memory:' });
     const now = new Date().toISOString();
-    await store.createMatch({
-      matchId: 'm-fault',
-      hostPlayerId: 'pA',
-      playerIds: ['pA', 'pB'],
-      sideAssignments: [
-        { playerId: 'pA', side: 'player' },
-        { playerId: 'pB', side: 'opponent' },
-      ],
-      status: 'active',
-      createdAt: now,
-      updatedAt: now,
-      config: { mapRadius: 4, turnLimit: 5 },
-    });
-    const event = (sequence: number) =>
-      ({
-        id: `evt-${sequence}`,
-        gameId: 'm-fault',
-        type: 'phase_changed',
-        sequence,
-        timestamp: now,
-        turn: 1,
-        phase: 'movement',
-        payload: { fromPhase: 'initiative', toPhase: 'movement' },
-      }) as never;
+    const store = await seededStore(undefined, now);
 
     // The ARMED append fails - and consumes the arm at the throw.
     await expect(
@@ -171,7 +105,7 @@ describe('e2e fault route', () => {
         commandId: 'cmd-armed',
         actorId: 'pA',
         expectedRevision: 0,
-        events: [event(0)],
+        events: [event(0, now)],
       }),
     ).rejects.toThrow('test-crash-at-head-update');
     expect(_isFailAtHeadUpdateArmed()).toBe(false);
@@ -184,7 +118,7 @@ describe('e2e fault route', () => {
       commandId: 'cmd-after',
       actorId: 'pA',
       expectedRevision: 0,
-      events: [event(0)],
+      events: [event(0, now)],
     });
     expect(second.kind).toBe('committed');
     store.close();
@@ -195,18 +129,13 @@ describe('e2e fault route', () => {
     _setE2EFaultProcessExitForTests((code) => {
       exitCodes.push(code);
     });
-    const { res, record } = stubRes();
-    await handler(
-      req({
-        method: 'POST',
-        body: {
-          kind: 'process-exit-before-commit',
-          mode: 'once',
-          matchId: 'm-fault',
-        },
-        headers: { 'x-playwright-e2e-run-id': RUN_ID },
-      }),
-      res,
+    const record = await send(
+      {
+        kind: 'process-exit-before-commit',
+        mode: 'once',
+        matchId: 'm-fault',
+      },
+      { 'x-playwright-e2e-run-id': RUN_ID },
     );
     expect(record.status).toBe(200);
 
@@ -231,18 +160,13 @@ describe('e2e fault route', () => {
     _setE2EFaultProcessExitForTests((code) => {
       exitCodes.push(code);
     });
-    const { res } = stubRes();
-    await handler(
-      req({
-        method: 'POST',
-        body: {
-          kind: 'process-exit-after-commit',
-          mode: 'once',
-          matchId: 'm-fault',
-        },
-        headers: { 'x-playwright-e2e-run-id': RUN_ID },
-      }),
-      res,
+    await send(
+      {
+        kind: 'process-exit-after-commit',
+        mode: 'once',
+        matchId: 'm-fault',
+      },
+      { 'x-playwright-e2e-run-id': RUN_ID },
     );
 
     const store = await seededStore();
@@ -293,35 +217,15 @@ describe('e2e fault route', () => {
  * faults across several tests, which is what these rows exist to permit.
  */
 describe('e2e fault route session scope (finding #72)', () => {
-  const savedMode = process.env.NEXT_PUBLIC_E2E_MODE;
-  const savedRun = process.env.PLAYWRIGHT_E2E_RUN_ID;
-
-  beforeEach(() => {
-    process.env.NEXT_PUBLIC_E2E_MODE = 'true';
-    process.env.PLAYWRIGHT_E2E_RUN_ID = RUN_ID;
-    _resetE2EFaultsForTests();
-    _setFailAtHeadUpdateForTests(false);
-  });
-
-  afterEach(() => {
-    process.env.NEXT_PUBLIC_E2E_MODE = savedMode;
-    process.env.PLAYWRIGHT_E2E_RUN_ID = savedRun;
-    _resetE2EFaultsForTests();
-    _setFailAtHeadUpdateForTests(false);
-  });
+  useFaultRunHooks();
 
   it('refuses an arm that names no session scope', async () => {
     // An unscoped arm is the defect itself: it cannot say which session it
     // belongs to, so whichever append runs next wears it. `matchId` is
     // omitted deliberately here - that omission IS the case under test.
-    const { res, record } = stubRes();
-    await handler(
-      req({
-        method: 'POST',
-        body: { kind: 'append-head-update', mode: 'once' },
-        headers: { 'x-playwright-e2e-run-id': RUN_ID },
-      }),
-      res,
+    const record = await send(
+      { kind: 'append-head-update', mode: 'once' },
+      { 'x-playwright-e2e-run-id': RUN_ID },
     );
 
     expect(record.status).toBe(400);
@@ -380,22 +284,7 @@ describe('e2e fault route session scope (finding #72)', () => {
  * whole rather than claimed on a third of its own text.
  */
 describe('e2e fault route batch failure points (finding #75)', () => {
-  const savedMode = process.env.NEXT_PUBLIC_E2E_MODE;
-  const savedRun = process.env.PLAYWRIGHT_E2E_RUN_ID;
-
-  beforeEach(() => {
-    process.env.NEXT_PUBLIC_E2E_MODE = 'true';
-    process.env.PLAYWRIGHT_E2E_RUN_ID = RUN_ID;
-    _resetE2EFaultsForTests();
-    _setFailAtHeadUpdateForTests(false);
-  });
-
-  afterEach(() => {
-    process.env.NEXT_PUBLIC_E2E_MODE = savedMode;
-    process.env.PLAYWRIGHT_E2E_RUN_ID = savedRun;
-    _resetE2EFaultsForTests();
-    _setFailAtHeadUpdateForTests(false);
-  });
+  useFaultRunHooks();
 
   it.each(['append-event-insert', 'append-outbox-insert'] as const)(
     'arms %s and takes the whole batch down with it',
@@ -487,25 +376,20 @@ async function armFault(input: {
   kind: string;
   matchId: string;
 }): Promise<void> {
-  const { res, record } = stubRes();
-  await handler(
-    req({
-      method: 'POST',
-      body: { kind: input.kind, mode: 'once', matchId: input.matchId },
-      headers: { 'x-playwright-e2e-run-id': RUN_ID },
-    }),
-    res,
+  const record = await send(
+    { kind: input.kind, mode: 'once', matchId: input.matchId },
+    { 'x-playwright-e2e-run-id': RUN_ID },
   );
   expect(record.status).toBe(200);
 }
 
-function event(sequence: number) {
+function event(sequence: number, timestamp = new Date().toISOString()) {
   return {
     id: `evt-${sequence}`,
     gameId: 'm-fault',
     type: 'phase_changed',
     sequence,
-    timestamp: new Date().toISOString(),
+    timestamp,
     turn: 1,
     phase: 'movement',
     payload: { fromPhase: 'initiative', toPhase: 'movement' },
@@ -533,9 +417,10 @@ function batch(commandId: string) {
 
 async function seededStore(
   matchIds: readonly string[] = ['m-fault'],
+  createdAt?: string,
 ): Promise<DurableMatchStore> {
   const store = new DurableMatchStore({ path: ':memory:' });
-  const now = new Date().toISOString();
+  const now = createdAt ?? new Date().toISOString();
   for (const matchId of matchIds) {
     await store.createMatch({
       matchId,

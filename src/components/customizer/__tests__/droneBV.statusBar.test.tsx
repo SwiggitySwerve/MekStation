@@ -4,11 +4,9 @@
  * 1229: BVCalculator.java:296 reads the mounted item, :845-847 takes weapons
  * times 0.8 and MekBVCalculator.java:463-465 the summary times 0.95.
  */
-import { renderHook } from '@testing-library/react';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { useUnitEditorRoutingStats } from '@/components/customizer/UnitEditorWithRoutingStats';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { initializeEquipment } from '@/services/printing/__tests__/catalogRecordSheets.helpers';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
@@ -19,6 +17,8 @@ import { MechLocation } from '@/types/construction';
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({ isReady: true }),
 }));
+
+import { statusBV } from './editorBV.test-support';
 
 const FILE =
   "public/data/units/battlemechs/6-dark-age/experimental/Vulpes VLP-1DX 'Beast'.json";
@@ -40,18 +40,6 @@ function open(keepDrone: boolean) {
       true,
     ),
   );
-}
-
-function statusBV(store: ReturnType<typeof open>) {
-  const state = store.getState();
-  const { result } = renderHook(() =>
-    useUnitEditorRoutingStats({
-      ...state,
-      unitName: state.name,
-      validation: { status: 'valid', errorCount: 0, warningCount: 0 },
-    }),
-  );
-  return result.current.unitStats.battleValue;
 }
 
 beforeAll(initializeEquipment);

@@ -119,9 +119,7 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
   <text x="${MARGIN + 4}" y="${secY + 32}" font-family="${FONT}" font-size="7" fill="#000">Dmg: ${esc(fieldGun.damage)}  Min: ${esc(fieldGun.minimumRange ?? '-')}  Sht: ${esc(fieldGun.shortRange ?? '-')}  Med: ${esc(fieldGun.mediumRange ?? '-')}  Lng: ${esc(fieldGun.longRange ?? '-')}${fieldGun.ammoRounds !== undefined ? `  Ammo: ${esc(fieldGun.ammoRounds)}` : ''}</text>`;
   }
 
-  // ── Special Abilities block ─────────────────────────────────────────────
-  // Phase 5 Wave 3 — placed in the lower-left margin so it survives both the
-  // small "foot rifle" platoon and the taller "marine jump + field gun" cases.
+  // Lower-left margin: clear of both a short platoon and a jump one with a field gun.
   if (data.specialAbilities && data.specialAbilities.length > 0) {
     body += buildSPASectionString(
       { entries: data.specialAbilities, hasContent: true },

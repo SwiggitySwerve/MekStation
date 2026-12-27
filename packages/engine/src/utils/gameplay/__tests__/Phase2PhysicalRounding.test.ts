@@ -35,6 +35,8 @@ import type {
 import {
   calculateChargeDamageToAttacker,
   calculateChargeDamageToTarget,
+} from '../physicalAttacks';
+import {
   calculateDFADamageToAttacker,
   calculateDFADamageToTarget,
   calculatePhysicalDamage,
@@ -196,6 +198,8 @@ const CHARGE_CASES: readonly (readonly [number, number, number])[] = [
   [100, 5, 40], // 10 x 4 = 40
   [65, 1, 0], // 6.5 x 0 = 0
   [65, 0, 0], // hexesMoved 0 -> 1 -> 0
+  [60, 1, 0], // 6.0 x 0 = 0
+  [60, 0, 0], // hexesMoved 0 -> 1 -> 0
 ];
 
 // [tonnage, hand-worked MegaMek DFA damage]
@@ -254,6 +258,11 @@ describe('Phase 2.1 charge damage to attacker (TWRulesPhysical.java:288-292)', (
       expect(calculatePhysicalDamage(charge).attackerDamage).toBe(expected);
     },
   );
+
+  it('needs no hexes moved to damage an 80 t charger', () => {
+    const charge = input('charge', 80, { targetTonnage: 75 });
+    expect(calculateChargeDamageToAttacker(charge)).toBe(8);
+  });
 });
 
 describe('Phase 2.1 DFA damage to target (DfaAttackAction.java:92-97)', () => {

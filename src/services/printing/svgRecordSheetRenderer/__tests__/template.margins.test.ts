@@ -52,8 +52,6 @@ describe('addDocumentMargins', () => {
     expect(height).toBe(842);
     expect(minY + height).toBeGreaterThan(806);
     expect(minX + width).toBeGreaterThan(559);
-    expect(height).not.toBe(792);
-    expect(width).not.toBe(612);
   });
 
   it('places the Letter copyright below 756 content inside the paper margin', () => {

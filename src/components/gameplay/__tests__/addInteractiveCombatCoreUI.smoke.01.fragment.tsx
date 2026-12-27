@@ -3,19 +3,7 @@ import { Facing } from '@/types/gameplay';
 
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
-const {
-  GameSide,
-  GameplayLayout,
-  createDemoHeatSinks,
-  createDemoMaxArmor,
-  createDemoMaxStructure,
-  createDemoPilotNames,
-  createDemoSession,
-  createDemoUnitSpas,
-  createDemoWeapons,
-  renderLayout,
-  screen,
-} = H;
+const { GameSide, createDemoSession, renderLayout, screen, layoutElement } = H;
 
 type IGameSession = H.IGameSession;
 describe('12.1 Token selection swaps record sheet', () => {
@@ -30,22 +18,7 @@ describe('12.1 Token selection swaps record sheet', () => {
 
     // Re-render with the opponent unit selected; the record sheet's
     // unit name header must swap to reflect the new selection.
-    rerender(
-      <GameplayLayout
-        session={session}
-        selectedUnitId="unit-opponent-1"
-        onUnitSelect={jest.fn()}
-        onAction={jest.fn()}
-        isPlayerTurn={true}
-        unitWeapons={createDemoWeapons()}
-        maxArmor={createDemoMaxArmor()}
-        maxStructure={createDemoMaxStructure()}
-        pilotNames={createDemoPilotNames()}
-        heatSinks={createDemoHeatSinks()}
-        unitSpas={createDemoUnitSpas()}
-        playerSide={GameSide.Player}
-      />,
-    );
+    rerender(layoutElement({ session, selectedUnitId: 'unit-opponent-1' }));
 
     // Wave 7.2 PR-F: opponent units now route through TacticalUnitInspector
     // (applies opponent intel redaction per spec) instead of the legacy

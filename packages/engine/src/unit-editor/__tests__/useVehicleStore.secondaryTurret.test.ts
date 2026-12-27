@@ -2,7 +2,6 @@
  * Unit tests for the secondary turret plumbing.
  *
  * Covers:
- *   - getTotalVehicleArmor 1-arg / 2-arg / 3-arg backwards compatibility
  *   - setHasSecondaryTurret toggling (initialize + zero TURRET_2 on disable)
  *   - setSecondaryTurretType (no-op when disabled, TurretType.NONE disables)
  */
@@ -78,8 +77,7 @@ describe('setHasSecondaryTurretLogic', () => {
     const next = setHasSecondaryTurretLogic(state, false);
 
     expect(next.secondaryTurret).toBeNull();
-    const alloc = next.armorAllocation as Record<string, number>;
-    expect(alloc[VehicleLocation.TURRET_2]).toBe(0);
+    expect(next.armorAllocation?.[VehicleLocation.TURRET_2]).toBe(0);
   });
 
   it('enabling when already enabled is a no-op', () => {
@@ -129,7 +127,6 @@ describe('setSecondaryTurretTypeLogic', () => {
     });
     const next = setSecondaryTurretTypeLogic(state, TurretType.NONE);
     expect(next.secondaryTurret).toBeNull();
-    const alloc = next.armorAllocation as Record<string, number>;
-    expect(alloc[VehicleLocation.TURRET_2]).toBe(0);
+    expect(next.armorAllocation?.[VehicleLocation.TURRET_2]).toBe(0);
   });
 });

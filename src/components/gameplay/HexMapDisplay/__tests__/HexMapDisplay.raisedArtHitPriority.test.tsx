@@ -124,20 +124,16 @@ const ARTIST_MODELS: ReadonlyMap<string, IBattleMiniature> = new Map([
   ],
 ]);
 
-function mount(
-  movementRange: readonly IMovementRangeHex[],
-  tokens: readonly IMechToken[] = [atlas, enemy],
-  models: ReadonlyMap<string, IBattleMiniature> = ARTIST_MODELS,
-) {
+function mount(movementRange: readonly IMovementRangeHex[]) {
   const onHexClick = jest.fn(),
     onTokenClick = jest.fn();
   render(
-    <BattleMiniatureContext.Provider value={models}>
+    <BattleMiniatureContext.Provider value={ARTIST_MODELS}>
       <HexMapDisplay
         projectionMode="tabletop"
         radius={3}
         selectedHex={atlas.position}
-        tokens={[...tokens]}
+        tokens={[atlas, enemy]}
         hexTerrain={terrain}
         movementRange={[...movementRange]}
         onHexClick={onHexClick}
@@ -300,12 +296,11 @@ describe('raised miniature artwork over legal destinations', () => {
       bevel: 0,
     };
     const barrel: IMechPart = { ...plate, id: 'barrel', center: [0, 0, 240] };
-    const fitted = (parts: readonly IMechPart[]): IBattleMiniature =>
-      ({
-        parts,
-        pose: { headingSteps: 0, twistSteps: 0, posture: MechPosture.Standing },
-        palette: {},
-      }) as unknown as IBattleMiniature;
+    const fitted = (parts: readonly IMechPart[]): IBattleMiniature => ({
+      parts,
+      pose: { headingSteps: 0, twistSteps: 0, posture: MechPosture.Standing },
+      palette: sculptPalette(GameSide.Player, false),
+    });
     const keys = neighbours.map(coordToKey);
     const wideKeys = generateHexesInRadius(3).map(coordToKey);
 

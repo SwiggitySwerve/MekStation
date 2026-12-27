@@ -31,15 +31,6 @@ import {
   runtimeWeaponCatalogId,
 } from './UnitHydrationText';
 
-export interface IWeaponCriticalSlotBindingOptions {
-  /** Explicit zero-based occurrence index among matching slots in `sourceLocation`. */
-  readonly occurrenceIndex?: number;
-  /** Explicit critical-slot count per install (overrides catalog lookup). */
-  readonly slotsPerInstall?: number;
-  /** True for SuperHeavy BattleMechs (half crits rounded up, `Mek.java:3490-3492`). */
-  readonly isSuperHeavy?: boolean;
-}
-
 interface ICriticalSlotWeaponResolution {
   readonly weapon: IWeapon | undefined;
   readonly ambiguous: boolean;
@@ -370,29 +361,14 @@ export function bindCriticalSlotWeaponsForLocation(
   return result;
 }
 
-function singularSlotsPerInstall(
-  weapon: IWeapon,
-  slotText: string,
-  options: IWeaponCriticalSlotBindingOptions,
-): number | undefined {
-  if (options.slotsPerInstall !== undefined) return options.slotsPerInstall;
-  const catalogSlots = catalogCriticalSlotsForWeapon(weapon, slotText);
-  if (catalogSlots === undefined) return undefined;
-  return options.isSuperHeavy === true
-    ? Math.ceil(catalogSlots / 2)
-    : catalogSlots;
-}
-
 /**
  * Pure, deterministic singular critical-slot weapon resolution.
- * Refuses to guess among multiple same-location candidate mounts unless an
- * explicit valid `occurrenceIndex` is supplied.
+ * Refuses to guess among multiple same-location candidate mounts.
  */
 export function resolveSingularCriticalSlotWeaponBinding(
   slotText: string,
   sourceLocation: string,
   aiWeapons: readonly IWeapon[],
-  options?: IWeaponCriticalSlotBindingOptions,
 ): ICriticalSlotWeaponResolution | undefined {
   const candidates = matchingWeaponsForCriticalSlot(
     slotText,
@@ -403,26 +379,7 @@ export function resolveSingularCriticalSlotWeaponBinding(
   if (!first) return undefined;
 
   const candidateIds = candidates.map((weapon) => weapon.id);
-  if (candidates.length === 1) {
-    return { weapon: first, ambiguous: false, candidateIds };
-  }
-
-  const occ = options?.occurrenceIndex;
-  if (!options || occ === undefined || !Number.isInteger(occ) || occ < 0) {
-    return { weapon: undefined, ambiguous: true, candidateIds };
-  }
-
-  const slotsPerInstall = singularSlotsPerInstall(first, slotText, options);
-  if (
-    slotsPerInstall === undefined ||
-    !Number.isInteger(slotsPerInstall) ||
-    slotsPerInstall <= 0
-  ) {
-    return { weapon: undefined, ambiguous: true, candidateIds };
-  }
-
-  const installIndex = Math.floor(occ / slotsPerInstall);
-  const weapon =
-    installIndex < candidates.length ? candidates[installIndex] : undefined;
-  return { weapon, ambiguous: weapon === undefined, candidateIds };
+  return candidates.length === 1
+    ? { weapon: first, ambiguous: false, candidateIds }
+    : { weapon: undefined, ambiguous: true, candidateIds };
 }

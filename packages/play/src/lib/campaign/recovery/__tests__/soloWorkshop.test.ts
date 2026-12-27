@@ -15,6 +15,7 @@ import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuil
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import { soloWorkshopOrders } from '../soloWorkshop';
 
@@ -34,18 +35,12 @@ const bravoMax: IUnitMaxState = {
 };
 
 function intact(max: IUnitMaxState): IUnitCombatState {
-  return {
+  return createInitialCombatState({
     unitId: max.unitId,
-    currentArmorPerLocation: { ...max.maxArmorPerLocation },
-    currentStructurePerLocation: { ...max.maxStructurePerLocation },
-    destroyedLocations: [],
-    destroyedComponents: [],
-    heatEnd: 0,
-    ammoRemaining: { ...max.maxAmmoPerBin },
-    combatReady: true,
-    lastCombatOutcomeId: null,
-    lastUpdated: null,
-  };
+    armorPerLocation: max.maxArmorPerLocation,
+    structurePerLocation: max.maxStructurePerLocation,
+    ammoPerBin: max.maxAmmoPerBin,
+  });
 }
 
 /** Atlas: LA armor -12, one Medium Laser in LA, AC/20 bin empty. */
@@ -411,22 +406,10 @@ describe('soloWorkshopOrders', () => {
   it('buys one component per ticket for repeated components in a location', () => {
     const twoLasers = {
       ...intact(atlasMax),
-      destroyedComponents: [
-        {
-          location: 'LA',
-          slot: 2,
-          componentType: 'weapon',
-          name: 'Medium Laser',
-          destroyedAt: 'm1',
-        },
-        {
-          location: 'LA',
-          slot: 3,
-          componentType: 'weapon',
-          name: 'Medium Laser',
-          destroyedAt: 'm1',
-        },
-      ],
+      destroyedComponents: [2, 3].map((slot) => ({
+        ...atlasDamaged.destroyedComponents[0],
+        slot,
+      })),
     };
     const c = campaign({
       unitCombatStates: { atlas: twoLasers, bravo: intact(bravoMax) },

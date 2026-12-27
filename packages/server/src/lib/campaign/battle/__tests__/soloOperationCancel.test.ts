@@ -19,57 +19,27 @@ import {
   soloOperationDesk,
   cancelSoloOperation,
 } from '../soloOperations';
-import { withSoloDatabase } from './soloFixture';
+import { requireId as id, sameInstant, withSoloDatabase } from './soloFixture';
 import {
   twoUnitCompany,
   freshAccess,
   operationSettings,
+  deskRequest,
 } from './soloOperationsFixture';
 
 withSoloDatabase();
 afterEach(() => jest.useRealTimers());
 
-/** Staging and an edit can share one millisecond, so timestamps prove nothing. */
-const sameInstant = () => clockAt(Date.now());
-function clockAt(now: number) {
-  jest.useFakeTimers({
-    now,
-    doNotFake: [
-      'hrtime',
-      'nextTick',
-      'performance',
-      'queueMicrotask',
-      'requestAnimationFrame',
-      'cancelAnimationFrame',
-      'requestIdleCallback',
-      'cancelIdleCallback',
-      'setImmediate',
-      'clearImmediate',
-      'setInterval',
-      'clearInterval',
-      'setTimeout',
-      'clearTimeout',
-    ],
-  });
-}
-
-function id(result: { success: boolean; id?: string; error?: string }): string {
-  if (!result.success || !result.id)
-    throw new Error(result.error ?? 'write failed');
-  return result.id;
-}
+// Staging and an edit can share one millisecond, so timestamps prove nothing.
+// The cases that need that freeze Date with sameInstant.
 function staged(rosterUnitIds = operationSettings.rosterUnitIds) {
   const access = freshAccess();
   enrollSoloWorkspace(access, twoUnitCompany(), 'journal');
   const first = soloOperationDesk(access);
-  const review = prepareSoloOperation(access, {
-    ...operationSettings,
-    rosterUnitIds,
-    commandId: 'stage',
-    expected: first.head,
-    offerId: first.offers[0].id,
-    forceId: first.forces[0].id,
-  });
+  const review = prepareSoloOperation(
+    access,
+    deskRequest(first, 'stage', { rosterUnitIds }),
+  );
   const stage = readSoloOperation(soloDatabase(), access.campaignId)!;
   return {
     access,

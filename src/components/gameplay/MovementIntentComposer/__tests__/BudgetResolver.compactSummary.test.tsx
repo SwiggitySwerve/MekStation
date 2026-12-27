@@ -18,17 +18,7 @@ import { Facing, MovementType } from '@/types/gameplay';
 import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { FACING_LABELS } from '../../FacingPicker.model';
 import { BudgetResolver } from '../BudgetResolver';
-
-type IForecast = NonNullable<IBudgetOption['checks']>[number];
-
-const skid: IForecast = {
-  reason: 'Running on pavement while turning',
-  reasonCode: 'skid',
-  hex: { q: 3, r: -1 },
-  step: 4,
-  targetNumber: 7,
-  additionalModifier: 1,
-};
+import { skid, surfaceWith } from './budgetResolver.test-helpers';
 
 const walk: IBudgetOption = {
   mode: MovementType.Walk,
@@ -50,27 +40,6 @@ const run: IBudgetOption = {
   evasion: 1,
   checks: [skid],
 };
-
-function surfaceWith(
-  commit: HTMLElement | null,
-  desktop = false,
-): React.ContextType<typeof BattleSurface> {
-  return {
-    desktop,
-    panel: 'orders',
-    hud: null,
-    map: null,
-    facing: null,
-    menu: null,
-    commit,
-    inspect: () => {},
-    activeId: null,
-    focusedId: null,
-    movementActor: null,
-    canFocus: () => false,
-    focusUnit: () => {},
-  };
-}
 
 function renderCompact(
   pendingMode: MovementType | null,

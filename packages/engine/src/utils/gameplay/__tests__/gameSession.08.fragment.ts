@@ -11,8 +11,6 @@ import {
   GameSide,
   Facing,
   MovementType,
-  type IGameConfig,
-  type IGameUnit,
   type IGameSession,
 } from '@/types/gameplay';
 
@@ -26,54 +24,11 @@ import {
   lockMovement,
   replayToSequence,
 } from '../gameSession';
+import { createTestConfig, createTestUnits } from './game.test-helpers';
 
 // =============================================================================
 // Test Fixtures
 // =============================================================================
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-function createTestUnits(): readonly IGameUnit[] {
-  return [
-    createTestUnit({ id: 'player-1', name: 'Atlas', side: GameSide.Player }),
-    createTestUnit({
-      id: 'player-2',
-      name: 'Hunchback',
-      side: GameSide.Player,
-    }),
-    createTestUnit({
-      id: 'opponent-1',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-    }),
-    createTestUnit({
-      id: 'opponent-2',
-      name: 'Warhammer',
-      side: GameSide.Opponent,
-    }),
-  ];
-}
 
 function createActiveSession(): IGameSession {
   const config = createTestConfig();
@@ -92,10 +47,6 @@ function createMovementPhaseSession(): IGameSession {
   return session;
 }
 
-// =============================================================================
-// createGameSession Tests
-// =============================================================================
-
 describe('Integration', () => {
   it('should play through a full turn cycle', () => {
     let session = createActiveSession();
@@ -110,7 +61,6 @@ describe('Integration', () => {
     session = advancePhase(session);
     expect(session.currentState.phase).toBe(GamePhase.Movement);
 
-    // Declare and lock movement for all units
     const units = ['player-1', 'player-2', 'opponent-1', 'opponent-2'];
     for (const unitId of units) {
       session = lockMovement(session, unitId);

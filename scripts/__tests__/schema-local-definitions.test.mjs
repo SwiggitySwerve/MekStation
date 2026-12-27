@@ -12,6 +12,14 @@ const { validate } = tsxRequire(
   import.meta.url,
 );
 
+/** Evaluates the Zod code generated for a prepared schema. */
+function compile(prepared) {
+  const code = jsonSchemaToZod(prepared.schema, {
+    parserOverride: prepared.parserOverride,
+  });
+  return new Function('z', `${prepared.declarations}; return ${code}`)(z);
+}
+
 test('enum-keyed optional records preserve omissions and reject unknown keys and values', () => {
   const input = {
     $defs: {
@@ -28,13 +36,7 @@ test('enum-keyed optional records preserve omissions and reject unknown keys and
     },
   };
   const prepared = prepareSchemaDefinitions(input);
-  const code = jsonSchemaToZod(prepared.schema, {
-    parserOverride: prepared.parserOverride,
-  });
-  const contract = new Function(
-    'z',
-    `${prepared.declarations}; return ${code}`,
-  )(z);
+  const contract = compile(prepared);
   assert.deepEqual(contract.parse({}), {});
   assert.deepEqual(contract.parse({ donors: {} }), { donors: {} });
   assert.deepEqual(
@@ -163,13 +165,7 @@ test('structured local definitions reuse dependencies and fail closed on cycles'
     $defs: input.$defs,
   };
   const prepared = prepareSchemaDefinitions(root);
-  const code = jsonSchemaToZod(prepared.schema, {
-    parserOverride: prepared.parserOverride,
-  });
-  const contract = new Function(
-    'z',
-    `${prepared.declarations}; return ${code}`,
-  )(z);
+  const contract = compile(prepared);
   assert.deepEqual(contract.parse({ fact: { stage: { year: -1 } } }), {
     fact: { stage: { year: -1 } },
   });
@@ -209,13 +205,7 @@ test('registered external references retain document-local fragment scope', () =
     },
   };
   const prepared = prepareSchemaDefinitions(input, [document]);
-  const code = jsonSchemaToZod(prepared.schema, {
-    parserOverride: prepared.parserOverride,
-  });
-  const contract = new Function(
-    'z',
-    `${prepared.declarations}; return ${code}`,
-  )(z);
+  const contract = compile(prepared);
   assert.deepEqual(
     contract.parse({ fact: { side: 'ALL' }, side: 'ALL', local: 'IS' }),
     {

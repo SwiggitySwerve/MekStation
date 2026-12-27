@@ -280,7 +280,6 @@ export function calculateClusterModifiers(
   // LRMHandler.java:249-343, MissileWeaponHandler.java:145-245): once linked
   // Artemis guidance with Artemis-capable ammo is active, the Narc branch is
   // never reached, even when ECM or stealth cancels the Artemis bonus.
-  // `hasArtemis*` flags are hydrated only with Artemis-capable ammo.
   const artemisGuidanceLinked =
     isArtemisCompatibleMissileWeapon(weaponId) &&
     (equipment.hasArtemisIV === true ||

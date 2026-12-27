@@ -16,11 +16,6 @@ import {
   type ICoopSession,
 } from '@/types/campaign/CoopSession';
 import { createContract } from '@/types/campaign/Mission';
-import {
-  COMBAT_OUTCOME_VERSION,
-  CombatEndReason,
-} from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { recordCoopMissionOutcome } from '../coopMissionOutcomes';
 import { settleQueuedBattles } from '../settleQueuedBattles';
@@ -29,31 +24,16 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '../useCampaignStore';
+import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
 
 const SESSION = 'session-1';
 const MISSION = 'mission-1';
 
-function outcomeOf(matchId: string): ICombatOutcome {
-  return {
-    version: COMBAT_OUTCOME_VERSION,
-    matchId,
-    contractId: null,
+const outcomeOf = (matchId: string): ICombatOutcome =>
+  battleWithoutUnits(matchId, {
     scenarioId: null,
-    endReason: CombatEndReason.ObjectiveMet,
     capturedAt: '3025-01-01T00:00:00.000Z',
-    report: {
-      version: 1,
-      matchId,
-      winner: GameSide.Player,
-      reason: 'objective',
-      turnCount: 1,
-      units: [],
-      mvpUnitId: null,
-      log: [],
-    },
-    unitDeltas: [],
-  };
-}
+  });
 
 function open(coopSession: ICoopSession): string {
   const store = campaignStore();

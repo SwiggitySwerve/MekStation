@@ -28,12 +28,6 @@ const hasLanded = ({ payload }: ICut): boolean =>
 const wentOff = ({ payload }: ICut): boolean =>
   payload.weaponId === DEMOLITION_CHARGE_ID;
 
-/** Where a shell fell is for everyone; any other shot goes with the shooter. */
-const landing: Field = (value, cut) =>
-  hasLanded(cut) || wentOff(cut) || cut.reads('attacker', 'contact')
-    ? value
-    : undefined;
-
 /** The charge that went off is for everyone; a weapon goes with the shooter. */
 const blast: Field = (value, cut) =>
   wentOff(cut) || cut.reads('attacker', 'identified') ? value : undefined;
@@ -78,24 +72,25 @@ export const HEX_ATTACK_RULES = {
   } satisfies Record<keyof IArtilleryFiredPayload, Field>),
   [GameEventType.HexAttackResolved]: {
     roles: SHOOTER,
+    // Where a shell fell is for everyone; any other shot goes with the shooter.
     when: (cut: ICut): boolean =>
       cut.reads('attacker', 'contact') || hasLanded(cut) || wentOff(cut),
     fields: {
       attackerId: BY,
-      hex: landing,
-      landed: landing,
+      hex: 'open',
+      landed: 'open',
       firedTurn: BY,
       homing: roundTarget,
       // Mines are seen to fall.
-      round: landing,
+      round: 'open',
       flak: roundTarget,
       spotter: { attacker: 'owner' },
-      targetKind: landing,
+      targetKind: 'open',
       weaponId: blast,
       weaponName: blast,
       roll: BY,
       toHitNumber: WEAPON,
-      hit: landing,
+      hit: 'open',
       damage: blast,
       heat: SHEET,
       shotsFired: WEAPON,

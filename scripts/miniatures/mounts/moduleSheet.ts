@@ -3,7 +3,6 @@
  * of its family, at both detail levels from the side, front, top and three
  * quarters, plus true board size. Every image goes through the pack encoder,
  * the game decoder and the game painter, so it shows what a seat receives.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { boardScale } from '@/components/gameplay/battleMiniatures/boardScale';
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';

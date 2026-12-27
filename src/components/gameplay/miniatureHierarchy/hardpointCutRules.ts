@@ -1,7 +1,5 @@
 /**
  * Validation of a table's section cuts.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

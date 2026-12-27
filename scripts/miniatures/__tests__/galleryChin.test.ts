@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import {
   BoxGeometry,
   CylinderGeometry,
@@ -31,9 +30,8 @@ import type { IGalleryGeometry, IRemoval } from '../gallery/types';
 import { registerTorsoCollars } from '../gallery/collarBounds';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -96,15 +94,7 @@ function chin(z = 62, projection = 0.002) {
 }
 
 async function selectBiped(referenceId: string) {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([referenceId]);
-  const rosters = new Map<string, IGalleryRoster>();
-  for (const id of job.body.variantIds)
-    rosters.set(id, await readGalleryRoster(id, C.BIPED));
-  const pick = selectGalleryPrint(job, recipes, rosters, directory);
+  const { print: pick, rosters } = await readStockPrint(referenceId);
   return { pick, loadout: rosters.get(pick.stockId)!.loadout };
 }
 

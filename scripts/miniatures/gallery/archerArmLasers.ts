@@ -2,7 +2,6 @@
  * The unlabelled Archer has a drilled hexagonal sleeve beside each fist.
  * Its blind bore runs through the projecting housing into the wrist. Cut
  * at the shoulder, but seat the replacement against the retained floor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

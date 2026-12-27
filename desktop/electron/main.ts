@@ -18,7 +18,6 @@
 
 import { app, Tray, protocol, session, shell } from 'electron';
 
-// Import our service layer
 import { LocalStorageService } from '../services/local/LocalStorageService';
 import { PageDataFile } from '../services/local/pageDataFile';
 import { RecentFilesService } from '../services/local/RecentFilesService';
@@ -70,9 +69,6 @@ import {
 import { AppWindows } from './main.windows';
 import { MenuManager } from './MenuManager';
 
-/**
- * Main application class
- */
 class MekStationApp {
   private readonly windows = new AppWindows((commands) =>
     this.menuManager?.setPageCommands(commands),
@@ -97,19 +93,13 @@ class MekStationApp {
     this.initializeApp();
   }
 
-  /**
-   * Initialize the application
-   */
   private async initializeApp(): Promise<void> {
     console.log('🚀 Initializing MekStation Desktop App...');
 
-    // Handle app events
     this.registerAppEvents();
 
-    // Setup protocol handlers
     this.setupProtocolHandlers();
 
-    // Wait for app to be ready
     await app.whenReady();
 
     // Before anything opens the data: a confirmed import moves its files.
@@ -123,7 +113,6 @@ class MekStationApp {
 
     await this.pageData.clear();
 
-    // Initialize services
     await this.initializeServices();
 
     // The updater follows the saved settings.
@@ -131,29 +120,21 @@ class MekStationApp {
       this.initializeAutoUpdater();
     }
 
-    // Initialize menu manager
     this.initializeMenuManager();
 
-    // Create main window
     await this.createMainWindow();
 
-    // Setup system tray
     if (this.config.enableSystemTray) {
       this.createSystemTray();
     }
 
-    // Setup IPC handlers
     this.setupIpcHandlers();
 
-    // Apply startup behavior settings
     await this.applyStartupSettings();
 
     console.log('✅ MekStation Desktop App initialized successfully');
   }
 
-  /**
-   * Register application event handlers
-   */
   private registerAppEvents(): void {
     registerAppEvents({
       cleanup: () => this.cleanup(),
@@ -162,9 +143,6 @@ class MekStationApp {
     });
   }
 
-  /**
-   * Setup custom protocol handlers
-   */
   private setupProtocolHandlers(): void {
     // Register mekstation:// protocol for deep linking
     protocol.registerSchemesAsPrivileged([
@@ -189,9 +167,6 @@ class MekStationApp {
     });
   }
 
-  /**
-   * Initialize auto-updater
-   */
   private initializeAutoUpdater(): void {
     initializeAutoUpdaterEvents({
       getSettings: () => this.getSettings(),
@@ -223,9 +198,6 @@ class MekStationApp {
     return this.settingsService?.getAll() ?? DEFAULT_DESKTOP_SETTINGS;
   }
 
-  /**
-   * Initialize services
-   */
   private async initializeServices(): Promise<void> {
     try {
       const services = await initializeDesktopServices({
@@ -243,9 +215,6 @@ class MekStationApp {
     }
   }
 
-  /**
-   * Initialize the menu manager
-   */
   private initializeMenuManager(): void {
     this.menuManager = new MenuManager({
       developmentMode: this.config.developmentMode,
@@ -256,15 +225,11 @@ class MekStationApp {
     this.menuManager.initialize();
     this.menuManager.setDeveloperTools(this.getSettings().enableDevTools);
 
-    // Update recent files in menu
     if (this.recentFilesService) {
       this.menuManager.updateRecentFiles(this.recentFilesService.list());
     }
   }
 
-  /**
-   * Handle menu commands
-   */
   private handleMenuCommand(command: MenuCommand): void {
     handleMenuCommand({
       checkForUpdates: () => this.checkForUpdates(),
@@ -282,17 +247,11 @@ class MekStationApp {
     });
   }
 
-  /**
-   * Handle opening a recent file
-   */
   private handleOpenRecent(fileId: string): void {
     console.log(`📂 Opening recent file: ${fileId}`);
     this.sendToRenderer('open-unit', fileId);
   }
 
-  /**
-   * Handle settings changes
-   */
   private handleSettingsChange(event: {
     key: keyof IDesktopSettings;
     oldValue: unknown;
@@ -309,9 +268,6 @@ class MekStationApp {
     });
   }
 
-  /**
-   * Update recent files menu
-   */
   private updateRecentFilesMenu(): void {
     if (this.menuManager && this.recentFilesService) {
       this.menuManager.updateRecentFiles(this.recentFilesService.list());
@@ -323,23 +279,14 @@ class MekStationApp {
     }
   }
 
-  /**
-   * Apply startup settings
-   */
   private async applyStartupSettings(): Promise<void> {
     applyStartupSettings(this.windows.main, this.settingsService);
   }
 
-  /**
-   * Show about dialog
-   */
   private showAboutDialog(): void {
     showAboutDialog(this.windows.main);
   }
 
-  /**
-   * Create the main application window
-   */
   private async createMainWindow(): Promise<void> {
     await createMainWindow({
       ...this.windowContext(),
@@ -351,23 +298,18 @@ class MekStationApp {
     return {
       appPath: this.appPath,
       config: this.config,
-      getAppIcon: () => this.getAppIcon(),
+      getAppIcon: () => getAppIcon(__dirname),
       settingsService: this.settingsService,
       userDataPath: this.userDataPath,
       windows: this.windows,
     };
   }
 
-  /**
-   * Create system tray
-   */
   private createSystemTray(): void {
-    if (!this.config.enableSystemTray) return;
-
     console.log('Creating system tray...');
 
     try {
-      this.tray = new Tray(this.getTrayIcon());
+      this.tray = new Tray(getTrayIcon(__dirname));
     } catch (error) {
       // A missing tray icon must not abort startup (IPC setup runs after this).
       console.error('System tray unavailable:', error);
@@ -390,9 +332,6 @@ class MekStationApp {
     console.log('System tray created successfully');
   }
 
-  /**
-   * Update system tray context menu
-   */
   private updateTrayMenu(): void {
     if (!this.tray) return;
 
@@ -411,9 +350,6 @@ class MekStationApp {
     this.tray.setContextMenu(contextMenu);
   }
 
-  /**
-   * Setup IPC handlers for communication with renderer
-   */
   private setupIpcHandlers(): void {
     setupIpcHandlers({
       checkForUpdates: () => this.checkForUpdates(),
@@ -453,9 +389,6 @@ class MekStationApp {
     });
   }
 
-  /**
-   * Handle deep links
-   */
   private async handleDeepLink(url: string): Promise<void> {
     console.log('🔗 Handling deep link:', url);
 
@@ -482,9 +415,6 @@ class MekStationApp {
     }
   }
 
-  /**
-   * Send message to renderer process
-   */
   private async sendToRenderer(
     channel: string,
     ...args: unknown[]
@@ -492,23 +422,6 @@ class MekStationApp {
     this.windows.main?.webContents.send(channel, ...args);
   }
 
-  /**
-   * Get application icon path
-   */
-  private getAppIcon(): string {
-    return getAppIcon(__dirname);
-  }
-
-  /**
-   * Get tray icon path
-   */
-  private getTrayIcon(): string {
-    return getTrayIcon(__dirname);
-  }
-
-  /**
-   * Open specific unit
-   */
   private async openUnit(unitId: string): Promise<void> {
     try {
       await this.sendToRenderer('open-unit', unitId);
@@ -517,9 +430,6 @@ class MekStationApp {
     }
   }
 
-  /**
-   * Notify about available update
-   */
   private async notifyUpdateAvailable(
     info: IUpdateAvailableInfo,
   ): Promise<void> {
@@ -528,9 +438,6 @@ class MekStationApp {
     );
   }
 
-  /**
-   * Update download progress
-   */
   private updateDownloadProgress(percent: number): void {
     for (const window of this.windows.all) {
       updateDownloadProgressAction(window, percent);
@@ -544,16 +451,10 @@ class MekStationApp {
     for (const window of this.windows.all) resetProgressBarAction(window);
   }
 
-  /**
-   * Notify about update errors
-   */
   private notifyUpdateError(error: unknown): void {
     notifyUpdateErrorAction(this.windows.main, error);
   }
 
-  /**
-   * Notify about ready update
-   */
   private async notifyUpdateReady(): Promise<void> {
     await notifyUpdateReadyAction(this.windows.main);
   }
@@ -580,7 +481,6 @@ class MekStationApp {
 // Create and run the application
 new MekStationApp();
 
-// Handle uncaught exceptions
 process.on('uncaughtException', (error) => {
   console.error('Uncaught Exception:', error);
   app.quit();

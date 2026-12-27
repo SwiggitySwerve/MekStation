@@ -6,16 +6,12 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 
 import { resolveVehicleVariableMass } from '../variableEquipmentMass';
-import { computeVehicleWeightBreakdown } from '../weightComposition';
+import { accessoryMassDelta } from './accessoryMassDelta.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -47,37 +43,6 @@ it.each([
     ).toBe(expected);
   },
 );
-it('charges the native Mamono IFV accessory in the editor total', () => {
-  const state = mapToVehicleState(
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/units/vehicles', 'Mamono IFV.json'),
-        'utf8',
-      ),
-    ),
-  );
-  const resolve = (id: string) => getEquipmentLookupService().getById(id);
-  const withAccessory = computeVehicleWeightBreakdown(state, resolve);
-  const withoutAccessory = computeVehicleWeightBreakdown(
-    {
-      ...state,
-      equipment: state.equipment.filter(
-        (m) => m.equipmentId !== 'limitedamphibiouschassis',
-      ),
-    },
-    resolve,
-  );
-  if (
-    withAccessory.equipment === null ||
-    withoutAccessory.equipment === null ||
-    withAccessory.remaining === null ||
-    withoutAccessory.remaining === null
-  )
-    throw Error('Native mass must be known');
-  expect(withAccessory.equipment - withoutAccessory.equipment).toBe(3);
-  expect(withoutAccessory.remaining - withAccessory.remaining).toBe(3);
-});
-
 // MiscType.java:660-666,704-705 at the same pin. Support sealing belongs
 // to its structure modifier; combat chassis modifications weigh 10%.
 it.each([
@@ -107,6 +72,7 @@ it.each([
   ['Ajax Assault Tank (Sealed)', 9],
   ['MHI Amphibious APC', 3.5],
   ['Manticore II Heavy Tank', 7],
+  ['Mamono IFV', 3],
 ])(
   '%s charges its native chassis contribution independently of other equipment',
   (name, mass) => {
@@ -120,28 +86,16 @@ it.each([
     );
     const resolve = (id: string, isAmmo?: boolean) =>
       getEquipmentLookupService().getMountedById(id, isAmmo === true);
-    const withChassis = computeVehicleWeightBreakdown(state, resolve);
-    const withoutChassis = computeVehicleWeightBreakdown(
-      {
-        ...state,
-        equipment: state.equipment.filter(
-          (m) =>
-            ![
-              'fullyamphibiouschassis',
-              'environmental-sealed-chassis',
-            ].includes(m.equipmentId),
-        ),
-      },
+    const delta = accessoryMassDelta(
+      state,
+      [
+        'fullyamphibiouschassis',
+        'environmental-sealed-chassis',
+        'limitedamphibiouschassis',
+      ],
       resolve,
     );
-    if (
-      withChassis.equipment === null ||
-      withoutChassis.equipment === null ||
-      withChassis.remaining === null ||
-      withoutChassis.remaining === null
-    )
-      throw Error('Native chassis mass must be known');
-    expect(withChassis.equipment - withoutChassis.equipment).toBe(mass);
-    expect(withoutChassis.remaining - withChassis.remaining).toBe(mass);
+    expect(delta.equipment).toBe(mass);
+    expect(delta.taken).toBe(mass);
   },
 );

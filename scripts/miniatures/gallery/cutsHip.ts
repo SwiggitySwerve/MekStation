@@ -1,7 +1,6 @@
 /**
  * On a low biped the hips can be outboard of the arms. A lateral torso
  * cut then takes the only bridge from a grounded leg back to the hull.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

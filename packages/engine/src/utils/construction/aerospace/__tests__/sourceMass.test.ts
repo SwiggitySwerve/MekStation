@@ -175,8 +175,6 @@ describe('computeAerospaceSourceMass', () => {
   describe('TestSmallCraft (SmallCraft & DropShip)', () => {
     it('computes all 12 TestSmallCraft terms in exact order, combining extra-slot fire control and lifeboats in getWeightMisc', () => {
       // Pre-2500 Aerodyne DropShip (year 2485 -> dropshipEngineMultiplier 0.0715)
-      // 13 Nose Medium Lasers -> 1 excess slot group = ceilHalf(1 * 13 / 10) = 1.5t extra-slot FC
-      // plus 2 lifeboats + 2 escape pods = 28t -> getWeightMisc = 29.5t
       // Also includes legacy LongTomIIICannon transporter (must be excluded from bay refusal and counted as weapon+ammo)
       const doc = makeBlk({
         unitType: 'Dropship',

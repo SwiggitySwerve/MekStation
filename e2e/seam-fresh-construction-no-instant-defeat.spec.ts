@@ -85,38 +85,6 @@ const PHASES_PER_ROUND = 6;
 const ROUNDS_TO_DRIVE = 3;
 const TOTAL_PHASE_ADVANCES = PHASES_PER_ROUND * ROUNDS_TO_DRIVE;
 
-// Minimal local shapes for the API responses this anchor cross-checks and
-// the exposed gameplay store this anchor drives — mirrors the established
-// e2e convention of never importing product `@/types` into spec files
-// (see `e2e/active-session-recovery.spec.ts`, `e2e/campaign-flow.spec.ts`);
-// only the fields actually read/asserted are declared.
-interface ExposedUnitGameState {
-  readonly side?: string;
-  readonly destroyed?: boolean;
-}
-
-interface ExposedGameSession {
-  readonly events?: readonly { readonly type?: string }[];
-  readonly currentState?: {
-    readonly phase?: string;
-    readonly status?: string;
-    readonly turn?: number;
-    readonly units?: Record<string, ExposedUnitGameState>;
-  };
-}
-
-interface ExposedGameplayState {
-  readonly session?: ExposedGameSession | null;
-}
-
-interface ExposedGameplayStore {
-  readonly getState: () => ExposedGameplayState;
-}
-
-interface ExposedZustandStores {
-  readonly gameplay?: ExposedGameplayStore;
-}
-
 /** Per-side count of units still in the fight (not destroyed). */
 interface AliveBySide {
   readonly player: number;
@@ -202,9 +170,7 @@ async function advanceInteractiveSessionPhaseOnce(page: Page): Promise<void> {
 /** Read the current gameplay-store snapshot this anchor asserts against. */
 async function readGameplaySnapshot(page: Page): Promise<GameplaySnapshot> {
   return page.evaluate(() => {
-    const stores = (
-      window as unknown as { __ZUSTAND_STORES__?: ExposedZustandStores }
-    ).__ZUSTAND_STORES__;
+    const stores = window.__ZUSTAND_STORES__;
     const session = stores?.gameplay?.getState().session;
     const units = Object.values(session?.currentState?.units ?? {});
     const aliveBySide = { player: 0, opponent: 0 };

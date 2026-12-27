@@ -4,12 +4,10 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { getMachineGunArrayBVGroup } from '../../battleValueAmmo';
 import { calculateBattleValueForUnit } from '../../battleValueCalculations';
-import {
-  contractUnitToBVUnit,
-  type IContractBVSource,
-} from '../../contractBVUnitAdapter';
+import { contractUnitToBVUnit } from '../../contractBVUnitAdapter';
 import { getEquipmentEntry } from '../../equipmentBVResolver';
 import { calculateVehicleOffensiveBV } from '../vehicleBVOffensive';
+import { toVehicleSource } from './vehicleBV.contractSource.test-helpers';
 import { baseInput } from './vehicleBV.test.helpers';
 
 // MegaMek 48fcb2f64 BVCalculator.java:807-816; MekFileParser.java:928-944.
@@ -17,19 +15,9 @@ it('retains the linked 13.4 BV addition on native Puma PAT-007', () => {
   const unit = UnitContract.parse(
     catalogUnitById('vehicles:puma-assault-tank-pat-007'),
   );
-  if (
-    unit.unitType !== UnitType.VEHICLE ||
-    unit.tonnage === undefined ||
-    !unit.armor ||
-    !unit.movement
-  )
+  if (unit.unitType !== UnitType.VEHICLE)
     throw new Error('Expected complete Puma vehicle');
-  const source = {
-    ...unit,
-    tonnage: unit.tonnage,
-    armor: unit.armor,
-    movement: unit.movement as IContractBVSource['movement'],
-  };
+  const source = toVehicleSource(unit);
   const withArray = calculateBattleValueForUnit(contractUnitToBVUnit(source));
   const without = calculateBattleValueForUnit(
     contractUnitToBVUnit({

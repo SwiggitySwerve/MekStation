@@ -1,7 +1,6 @@
 /**
  * Exact canonical stock rows for gallery preparation. Keep internal gear in
  * the snapshot so a rejected visual item can always be attributed.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';

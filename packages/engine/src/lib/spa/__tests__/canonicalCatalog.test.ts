@@ -1,7 +1,3 @@
-/**
- * Tests for the unified SPA catalog and lookup helpers.
- */
-
 import {
   CANONICAL_SPA_LIST,
   canonicalizeSPAIds,

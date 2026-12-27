@@ -1,6 +1,5 @@
 /**
  * Measure the direction and exposed backing of a printed arm weapon.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

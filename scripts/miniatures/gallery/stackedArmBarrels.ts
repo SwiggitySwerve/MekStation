@@ -1,7 +1,6 @@
 /**
  * A shared arm casing can keep two muzzles connected until the very last
  * part of the barrel. Preserve the whole casing behind the shorter bore.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

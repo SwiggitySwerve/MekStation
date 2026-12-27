@@ -24,9 +24,9 @@ import {
   GameEventType,
   GameSide,
   type IGameConfig,
+  type IGameSession,
   type IGameUnit,
   type IAttackDeclaredPayload,
-  type IWeaponAttack,
   RangeBracket,
 } from '@/types/gameplay';
 
@@ -37,6 +37,7 @@ import {
   advancePhase,
   startGame,
 } from '../gameSession';
+import { buildLrmAttack } from './declareAttack.test-helpers';
 
 // =============================================================================
 // Fixtures
@@ -74,19 +75,20 @@ function buildUnits(): readonly IGameUnit[] {
   ];
 }
 
-function buildLRMAttack(): readonly IWeaponAttack[] {
-  return [
-    {
-      weaponId: 'lrm-15-1',
-      weaponName: 'LRM-15',
-      damage: 9,
-      heat: 5,
-      minRange: 6,
-      shortRange: 7,
-      mediumRange: 14,
-      longRange: 21,
-    } as unknown as IWeaponAttack,
-  ];
+/** The LRM-15 from a1 at t1, 14 hexes away, with `resolution`. */
+function declareWithResolution(
+  session: IGameSession,
+  resolution: IIndirectFireResolution,
+): IGameSession {
+  return declareAttack(
+    session,
+    'a1',
+    't1',
+    [buildLrmAttack()],
+    14,
+    RangeBracket.Medium,
+    resolution,
+  );
 }
 
 function setupWeaponAttackSession() {
@@ -109,7 +111,7 @@ describe('declareAttack indirect-fire dispatch (PR-K4 §5.1)', () => {
       session,
       'a1',
       't1',
-      buildLRMAttack(),
+      [buildLrmAttack()],
       14,
       RangeBracket.Medium,
     );
@@ -134,15 +136,7 @@ describe('declareAttack indirect-fire dispatch (PR-K4 §5.1)', () => {
       toHitPenalty: 1,
     };
 
-    const result = declareAttack(
-      session,
-      'a1',
-      't1',
-      buildLRMAttack(),
-      14,
-      RangeBracket.Medium,
-      resolution,
-    );
+    const result = declareWithResolution(session, resolution);
 
     // AttackDeclared event has the indirect modifier in its modifiers list
     const declared = result.events.find(
@@ -180,15 +174,7 @@ describe('declareAttack indirect-fire dispatch (PR-K4 §5.1)', () => {
       toHitPenalty: 1,
     };
 
-    const result = declareAttack(
-      session,
-      'a1',
-      't1',
-      buildLRMAttack(),
-      14,
-      RangeBracket.Medium,
-      resolution,
-    );
+    const result = declareWithResolution(session, resolution);
 
     const narcEvent = result.events.find(
       (e) => e.type === GameEventType.IndirectFireNarcOverride,
@@ -216,15 +202,7 @@ describe('declareAttack indirect-fire dispatch (PR-K4 §5.1)', () => {
       toHitPenalty: 2, // base+1 + walked+1
     };
 
-    const result = declareAttack(
-      session,
-      'a1',
-      't1',
-      buildLRMAttack(),
-      14,
-      RangeBracket.Medium,
-      resolution,
-    );
+    const result = declareWithResolution(session, resolution);
 
     const declared = result.events.find(
       (e) => e.type === GameEventType.AttackDeclared,
@@ -255,15 +233,7 @@ describe('declareAttack indirect-fire dispatch (PR-K4 §5.1)', () => {
       forwardObserverApplied: true,
     };
 
-    const result = declareAttack(
-      session,
-      'a1',
-      't1',
-      buildLRMAttack(),
-      14,
-      RangeBracket.Medium,
-      resolution,
-    );
+    const result = declareWithResolution(session, resolution);
 
     const indirectEvents = result.events.filter(
       (event) =>
@@ -297,15 +267,7 @@ describe('declareAttack indirect-fire dispatch (PR-K4 §5.1)', () => {
       reason: 'No eligible spotter',
     };
 
-    const result = declareAttack(
-      session,
-      'a1',
-      't1',
-      buildLRMAttack(),
-      14,
-      RangeBracket.Medium,
-      resolution,
-    );
+    const result = declareWithResolution(session, resolution);
 
     const indirectEvents = result.events.filter(
       (e) =>

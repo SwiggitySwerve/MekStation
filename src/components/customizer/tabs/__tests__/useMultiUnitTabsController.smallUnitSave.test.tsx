@@ -231,18 +231,16 @@ it.each(families)(
   'routes $family saves to its own store and retains concurrent edits',
   async ({ family, map, type }) => {
     const state = map(rows(family)[0].definition());
-    const store =
-      state.unitType === UnitType.PROTOMECH
-        ? createProtoMechStore(state)
-        : createBattleArmorStore(state);
-    if (state.unitType === UnitType.PROTOMECH)
-      jest
-        .mocked(getProtoMechStore)
-        .mockReturnValue(store as ReturnType<typeof createProtoMechStore>);
-    else
-      jest
-        .mocked(getBattleArmorStore)
-        .mockReturnValue(store as ReturnType<typeof createBattleArmorStore>);
+    const store = (() => {
+      if (state.unitType === UnitType.PROTOMECH) {
+        const protomech = createProtoMechStore(state);
+        jest.mocked(getProtoMechStore).mockReturnValue(protomech);
+        return protomech;
+      }
+      const battleArmor = createBattleArmorStore(state);
+      jest.mocked(getBattleArmorStore).mockReturnValue(battleArmor);
+      return battleArmor;
+    })();
     const saveStore = getLibrarySaveStore(state.id, type);
     if (!saveStore) throw new Error('Missing small-unit save store');
     expect(saveStore).toBe(store);

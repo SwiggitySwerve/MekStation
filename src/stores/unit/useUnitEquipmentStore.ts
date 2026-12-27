@@ -88,6 +88,16 @@ export function createEquipmentSlice(
   set: UnitSliceSetFn,
   get: UnitSliceGetFn,
 ): UnitEquipmentActions {
+  const appendMounted = (mountedEquipment: IMountedEquipmentInstance) =>
+    set((state) => ({
+      equipment: recalculateTargetingComputers([
+        ...state.equipment,
+        mountedEquipment,
+      ]),
+      isModified: true,
+      lastModifiedAt: Date.now(),
+    }));
+
   return {
     addEquipment: (item: IEquipmentItem) => {
       const instanceId = generateUUID();
@@ -99,14 +109,7 @@ export function createEquipmentSlice(
           `Variable equipment calculation failed for ${item.variableEquipmentId}`,
         );
       }
-      set((state) => ({
-        equipment: recalculateTargetingComputers([
-          ...state.equipment,
-          mountedEquipment,
-        ]),
-        isModified: true,
-        lastModifiedAt: Date.now(),
-      }));
+      appendMounted(mountedEquipment);
       return instanceId;
     },
 
@@ -132,14 +135,7 @@ export function createEquipmentSlice(
         slots: option.assignment.slots,
         spreadSlots: option.assignment.spreadSlots,
       };
-      set((state) => ({
-        equipment: recalculateTargetingComputers([
-          ...state.equipment,
-          mountedEquipment,
-        ]),
-        isModified: true,
-        lastModifiedAt: Date.now(),
-      }));
+      appendMounted(mountedEquipment);
       return { success: true, instanceId };
     },
 

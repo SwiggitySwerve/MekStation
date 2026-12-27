@@ -1,7 +1,6 @@
 /**
  * The Victor 9B has no single raised lip. Both meshes retain the four
  * blind floors even where the low-detail web has merged with the edge.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

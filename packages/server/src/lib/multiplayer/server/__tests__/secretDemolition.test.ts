@@ -5,13 +5,11 @@
  */
 import type { IChargeChoice, IGameEvent, UnitOrder } from '@/types/gameplay';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import {
   createViewerHistoryService,
   readMatchHistoryLineage,
 } from '@/api-routes/matchHistoryViewerChain';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
@@ -28,6 +26,7 @@ import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { DurableMatchStore } from '../DurableMatchStore';
+import { screenOf } from './battleScreen.test-helpers';
 import {
   CREW_MATCH,
   CrewBattle,
@@ -108,21 +107,8 @@ afterEach(async () => {
 });
 
 /** The battle as the frames sent to this player's screen tell it. */
-function screen(playerId: string) {
-  const events = battle.sockets.get(playerId)!.frames.flatMap((frame) => {
-    if (frame.kind === 'Event')
-      return [
-        { ...(frame.event as IGameEvent), sequence: frame.deliverySequence },
-      ];
-    return frame.kind === 'ReplayChunk'
-      ? frame.events.map((event, index) => ({
-          ...(event as IGameEvent),
-          sequence: frame.deliverySequences?.[index],
-        }))
-      : [];
-  });
-  return buildMirrorSession(events)!;
-}
+const screen = (playerId: string) =>
+  screenOf(battle.sockets.get(playerId)!.frames);
 
 const ordersOn = (playerId: string) =>
   screen(playerId)

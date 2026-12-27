@@ -2,7 +2,6 @@
  * A whole-shell cut can take a neighboring seat's only support even if
  * its anchor is outside the nominal cut plane. Search the surviving
  * armor and validate replacements on the original body.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ICustomWeaponPlacement } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';

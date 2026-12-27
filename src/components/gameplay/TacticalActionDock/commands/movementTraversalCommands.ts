@@ -23,11 +23,6 @@ import { getMaxMP } from '@/utils/gameplay/movement';
 
 import { postureShortcutFor } from '../../help/tacticalShortcuts';
 
-/**
- * Evade posture command. Legality mirrors the pre-composer Evade traversal
- * command (active turn + evade capability), but the composer treats a click as
- * "add Evade to the composition" rather than "select the Evade movement mode".
- */
 const MovementEvadeCommand: ITacticalCommand = {
   id: 'movement.evade',
   category: 'movement',

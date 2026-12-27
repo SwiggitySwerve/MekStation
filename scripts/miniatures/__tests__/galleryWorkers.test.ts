@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IGalleryJob } from '../gallery/inputs';
 
 import { measureGallery } from '../gallery/batch';

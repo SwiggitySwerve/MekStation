@@ -4,9 +4,6 @@
  * Native source checks use getProtoSourceConstructionErrors. Editor rules:
  *   VAL-PROTO-TONNAGE   — tonnage in legal range
  *   VAL-PROTO-MP        — TestProtoMek.correctMovement (movementRules.ts)
- *
- * Each rule returns a ValidationRuleResult so callers can aggregate errors
- * and warnings uniformly.
  */
 
 import type { IProtoMech } from '@/types/unit/PersonnelInterfaces';
@@ -30,25 +27,6 @@ import {
 } from './weight';
 import { PROTO_MAX_TONNAGE, PROTO_MIN_TONNAGE } from './weightClass';
 
-// Result type
-
-/** Severity of a validation finding */
-export type ValidationSeverity = 'error' | 'warning';
-
-/** Single validation finding */
-export interface ValidationFinding {
-  ruleId: string;
-  severity: ValidationSeverity;
-  message: string;
-}
-
-/** Result from a single VAL-PROTO-* rule */
-export interface ValidationRuleResult {
-  ruleId: string;
-  passed: boolean;
-  findings: ValidationFinding[];
-}
-
 // Input types
 
 /** Minimal build snapshot fed to each validator */
@@ -64,35 +42,23 @@ export interface ProtoMechBuildSnapshot {
 
 // VAL-PROTO-TONNAGE
 
-/** Rule ID constant — exported so test fixtures can reference it */
-export const RULE_PROTO_TONNAGE = 'VAL-PROTO-TONNAGE';
-
 /**
  * Validate that tonnage is in the legal range (2–15 t), the same for every motive.
  */
 export function validateProtoTonnage(
   snapshot: Pick<ProtoMechBuildSnapshot, 'tonnage'>,
-): ValidationRuleResult {
+): string[] {
   const { tonnage } = snapshot;
-  const findings: ValidationFinding[] = [];
-
   if (
     !Number.isInteger(tonnage) ||
     tonnage < PROTO_MIN_TONNAGE ||
     tonnage > PROTO_MAX_TONNAGE
   ) {
-    findings.push({
-      ruleId: RULE_PROTO_TONNAGE,
-      severity: 'error',
-      message: `Tonnage ${tonnage} is out of the legal range (${PROTO_MIN_TONNAGE}–${PROTO_MAX_TONNAGE} t).`,
-    });
+    return [
+      `Tonnage ${tonnage} is out of the legal range (${PROTO_MIN_TONNAGE}–${PROTO_MAX_TONNAGE} t).`,
+    ];
   }
-
-  return {
-    ruleId: RULE_PROTO_TONNAGE,
-    passed: findings.length === 0,
-    findings,
-  };
+  return [];
 }
 
 const PROTO_WEIGHT_UNAVAILABLE_PREFIX = 'Construction weight unavailable:';
@@ -144,9 +110,7 @@ export function getProtoSourceConstructionErrors(
   unit: IProtoMech,
   validationYear?: number,
 ): string[] {
-  const errors = validateProtoTonnage({
-    tonnage: unit.weightPerUnit,
-  }).findings.map((f) => f.message);
+  const errors = validateProtoTonnage({ tonnage: unit.weightPerUnit });
   errors.push(
     ...getProtoArmorSlotErrors(
       unit.weightPerUnit,
@@ -185,9 +149,6 @@ export function getProtoSourceConstructionErrors(
 
 // VAL-PROTO-MP
 
-/** Rule ID constant */
-export const RULE_PROTO_MP = 'VAL-PROTO-MP';
-
 /**
  * Validate movement with the pinned verifier's rules (`movementRules.ts`, from
  * TestProtoMek.correctMovement): glider flank and quad run minimums, and the jump
@@ -196,32 +157,18 @@ export const RULE_PROTO_MP = 'VAL-PROTO-MP';
  * `equipmentPlacements` no improved jump jet or UMU is assumed.
  */
 export function validateProtoMP(
-  snapshot: Pick<
-    ProtoMechBuildSnapshot,
-    'tonnage' | 'walkMP' | 'jumpMP' | 'chassisType'
-  > &
+  snapshot: Pick<ProtoMechBuildSnapshot, 'walkMP' | 'jumpMP' | 'chassisType'> &
     Partial<Pick<ProtoMechBuildSnapshot, 'equipmentPlacements'>>,
-): ValidationRuleResult {
+): string[] {
   const { walkMP, jumpMP, chassisType, equipmentPlacements = [] } = snapshot;
-  const findings: ValidationFinding[] = [];
-
-  if (walkMP < 1) {
-    findings.push({
-      ruleId: RULE_PROTO_MP,
-      severity: 'error',
-      message: `Walk MP must be at least 1 (got ${walkMP}).`,
-    });
-  }
-
-  for (const message of getProtoMovementErrors({
+  const errors = getProtoMovementErrors({
     walk: walkMP,
     jump: jumpMP,
     quad: chassisType === ProtoChassis.QUAD,
     glider: chassisType === ProtoChassis.GLIDER,
     ...summarizeProtoJumpEquipment(equipmentPlacements),
-  })) {
-    findings.push({ ruleId: RULE_PROTO_MP, severity: 'error', message });
-  }
-
-  return { ruleId: RULE_PROTO_MP, passed: findings.length === 0, findings };
+  });
+  return walkMP < 1
+    ? [`Walk MP must be at least 1 (got ${walkMP}).`, ...errors]
+    : errors;
 }

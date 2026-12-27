@@ -132,11 +132,18 @@ export function harnessGrantChannel(
 
 /** Issues a grant with a real issuer key and a matching signed token. */
 export async function issueSignedGrant(
-  harness: ICampaignDeliveryHarness,
+  harness: {
+    readonly grantStore: Pick<
+      ICampaignDeliveryHarness['grantStore'],
+      'issueGrant'
+    >;
+  },
   input: {
     readonly campaignId: string;
     readonly participantId: string;
     readonly scopes: readonly string[];
+    readonly issuedAt?: string;
+    readonly expiresAt?: string;
   },
 ): Promise<{
   grant: ICampaignGrant;
@@ -153,8 +160,8 @@ export async function issueSignedGrant(
     participantId: input.participantId,
     issuerPublicKey: signer.publicKey,
     scopes: input.scopes,
-    issuedAt: ISSUED_AT,
-    expiresAt: EXPIRES_AT,
+    issuedAt: input.issuedAt ?? ISSUED_AT,
+    expiresAt: input.expiresAt ?? EXPIRES_AT,
   });
   const token = await signCampaignGrantToken(grant, signer);
   return { grant, token, signer };

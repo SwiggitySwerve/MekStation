@@ -13,20 +13,26 @@ import { isDefinitionForFamily } from '@/services/units/unitLoaderService/defini
 
 const parser = new BlkParserService();
 
-export async function importAerospaceBlk(content: string) {
+/** Imports BLK text; throws with `label` unless it yields an aerospace definition. */
+export async function importAerospaceDefinition(
+  content: string,
+  label = 'BLK',
+): Promise<AerospaceDefinition> {
   const imported = await importBLKDefinition(content);
   if (!imported.success) {
     throw new Error(
-      `BLK import failed: ${imported.error.message} (${imported.error.validationErrors?.join('; ') ?? ''})`,
+      `${label} import failed: ${imported.error.message} (${imported.error.validationErrors?.join('; ') ?? ''})`,
     );
   }
   if (!isDefinitionForFamily('aerospace', imported.data.definition)) {
-    throw new Error('Expected aerospace definition from BLK import');
+    throw new Error(`Expected aerospace definition from ${label} import`);
   }
-  return {
-    definition: imported.data.definition as AerospaceDefinition,
-    state: mapAerospaceDefinitionToState(imported.data.definition),
-  };
+  return imported.data.definition;
+}
+
+export async function importAerospaceBlk(content: string) {
+  const definition = await importAerospaceDefinition(content);
+  return { definition, state: mapAerospaceDefinitionToState(definition) };
 }
 
 export function parseBlkOrThrow(content: string) {

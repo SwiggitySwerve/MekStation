@@ -1,6 +1,5 @@
 /** Heavies lane: 65 to 70 ton original miniature art directions.
  * Arms and shoulders are [left, right] from the figure's own perspective.
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
  */
 import { model } from '../recipe';
 

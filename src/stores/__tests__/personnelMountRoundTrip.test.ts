@@ -14,33 +14,26 @@
  * - `TestInfantry.java:584-629`
  */
 
-import type { IUnitContract } from '@/types/contracts';
-import type { UnitFamily } from '@/types/unit/UnitIndex';
-import type { BattleArmorState } from '@/unit-editor/battleArmorState';
-import type { InfantryState } from '@/unit-editor/infantryState';
-
-import {
-  getBlkExportService,
-  type ExportableBlkUnit,
-} from '@/services/conversion/BlkExportServiceCore';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import {
   getPinnedBattleArmorFixture,
   getPinnedInfantryFixture,
 } from '@/services/units/__tests__/personnelNumericRoundTrip.fixtures';
+import {
+  blkExporter,
+  parseBlkOrThrow,
+  exportBlkOrThrow,
+  importBlkOrThrow,
+  reopenCustomDefinition,
+  baIdentity,
+  infIdentity,
+} from '@/services/units/__tests__/personnelRoundTrip.test-helpers';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
-import {
-  isDefinitionForFamily,
-  type UnitDefinitionForFamily,
-} from '@/services/units/unitLoaderService/definitionTypes';
-import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { Era } from '@/types/temporal/Era';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { BattleArmorChassisType } from '@/types/unit/PersonnelInterfaces';
@@ -52,76 +45,6 @@ import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapp
 import { computeInfantrySourceConstruction } from '@/utils/construction/infantry/sourceWeight';
 import { tonnageDifference } from '@/utils/physical/tonnage';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
-
-const blkParser = new BlkParserService();
-const blkExporter = getBlkExportService();
-
-function parseBlkOrThrow(blkText: string) {
-  const parsed = blkParser.parse(blkText);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
-}
-
-function exportBlkOrThrow(unit: ExportableBlkUnit): string {
-  const exported = blkExporter.export(unit);
-  if (!exported.success || !exported.content) {
-    throw new Error(`BLK export failed: ${exported.errors.join('; ')}`);
-  }
-  return exported.content;
-}
-
-async function importBlkOrThrow<F extends UnitFamily>(
-  blkText: string,
-  family: F,
-): Promise<UnitDefinitionForFamily<F>> {
-  const imported = await importBLKDefinition(blkText);
-  if (!imported.success) {
-    throw new Error(
-      `importBLKDefinition failed: ${imported.error.message} (${imported.error.validationErrors?.join('; ') ?? ''})`,
-    );
-  }
-  if (!isDefinitionForFamily(family, imported.data.definition)) {
-    throw new Error(
-      `Expected ${family} definition, got ${imported.data.definition.unitType}`,
-    );
-  }
-  return imported.data.definition;
-}
-
-async function reopenCustomDefinition<F extends UnitFamily>(
-  saved: IUnitContract,
-  family: F,
-): Promise<UnitDefinitionForFamily<F>> {
-  const loaded = await loadUnitDefinition(
-    { read: async () => saved },
-    { source: 'custom', family, id: saved.id },
-  );
-  if (!loaded.success) {
-    throw new Error(`loadUnitDefinition reopen failed: ${loaded.error}`);
-  }
-  if (!isDefinitionForFamily(family, loaded.definition)) {
-    throw new Error(
-      `Expected reopened ${family} definition, got ${loaded.definition.unitType}`,
-    );
-  }
-  return loaded.definition;
-}
-
-const baIdentity = (state: BattleArmorState, id: string) => ({
-  id,
-  chassis: state.chassis,
-  variant: state.model,
-  era: Era.JIHAD,
-});
-
-const infIdentity = (state: InfantryState, id: string) => ({
-  id,
-  chassis: state.chassis,
-  variant: state.model,
-  era: Era.JIHAD,
-});
 
 describe('Personnel turret and beast mount handoffs — edits, removals, and refusals', () => {
   beforeEach(() => {

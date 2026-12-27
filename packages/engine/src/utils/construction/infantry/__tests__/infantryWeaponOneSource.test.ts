@@ -3,11 +3,6 @@
  * view over one catalog infantry weapon, checked against pinned MegaMek
  * 48fcb2f64, so a bare name gets pinned facts whichever table it matches.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import type { IUnitContract } from '@/types/contracts';
-
 import {
   computeInfantryStateBV,
   createDefaultInfantryState,
@@ -24,17 +19,14 @@ import {
   getInfantryBVWeapon,
   resolveInfantryWeapon,
 } from '../infantryWeaponResolver';
-import { mapInfantryDefinition } from '../libraryMapping';
 import { findWeaponById, getInfantryWeaponTable } from '../weaponTable';
-
-const unitsDir = join(process.cwd(), 'public/data/units/infantry');
+import {
+  loadCatalogDoc,
+  openFromContract,
+} from './infantryContract.test-helpers';
 
 function catalogInfantryState(file: string) {
-  const definition = JSON.parse(
-    readFileSync(join(unitsDir, file), 'utf8'),
-  ) as IUnitContract;
-  const config = mapInfantryDefinition(definition);
-  return { ...createDefaultInfantryState(config), ...config };
+  return openFromContract(loadCatalogDoc(file));
 }
 
 /** Every catalog infantry weapon: allowed only on Infantry, with weapon facts. */

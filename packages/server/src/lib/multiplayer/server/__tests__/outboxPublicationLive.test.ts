@@ -1,43 +1,22 @@
 /**
- * Umbrella 7.1 — the live command path publishes from durable outbox
- * rows, and restart recovery drains what a dead process never sent.
- *
- * The unit suites (`commitThenPublish.test.ts`,
- * `resumePendingPublications.test.ts`) prove the passes in isolation.
- * What they could not prove — and what these rows pin — is that the
- * production intent path actually PRODUCES the durable records those
- * passes run on: before this seam the legacy path committed
- * event-at-a-time through `appendEvent`, so no outbox row ever existed,
- * the resume pass drained nothing, and a crash after commit but before
- * the socket sends lost the frames forever.
- *
- * Spec: "Commit Precedes Recipient Publication" — publish committed
- * results only from durable publication records created in the same
- * transaction as the authoritative command batch; restart recovery
- * resumes at-least-once publication from durable records and cursors
- * without re-executing the command.
+ * Committed events are published from outbox rows stored in the command's
+ * transaction, and recovery sends what a dead process never sent, at least
+ * once and without running the command again. The commitThenPublish and
+ * resumePendingPublications suites cover the passes; these cases drive the real
+ * intent path.
  */
 
-import type { IAdaptedUnit } from '@/engine/types';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
@@ -50,78 +29,13 @@ import {
   rebuildSessionFromEvents,
 } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { matchMeta } from './deliveryFixtures';
+import {
+  isolationAdaptedUnit as adapted,
+  isolationGameUnit as gameUnit,
+  isolationProbeSocket as makeSocket,
+} from './matchIsolationFixtures';
 import { quotingHead } from './viewerHead.test-helpers';
-
-function adapted(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-): IAdaptedUnit {
-  return {
-    id,
-    side,
-    position,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 31,
-      left_torso: 22,
-      right_torso: 22,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    structure: {
-      head: 3,
-      center_torso: 21,
-      left_torso: 14,
-      right_torso: 14,
-      left_arm: 11,
-      right_arm: 11,
-      left_leg: 14,
-      right_leg: 14,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    weapons: [],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  } as unknown as IAdaptedUnit;
-}
-
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
-function makeSocket() {
-  const sent: unknown[] = [];
-  return {
-    send(data: string) {
-      sent.push(JSON.parse(data));
-    },
-    close() {},
-    readyState: 1,
-    sent,
-  };
-}
 
 /** Event frames actually delivered to a socket, in send order. */
 function eventFrames(socket: { sent: unknown[] }): {
@@ -152,37 +66,6 @@ function errorFrames(socket: { sent: unknown[] }): { code?: string }[] {
   );
 }
 
-function matchMeta(matchId: string, hostPlayerId = 'pA'): IMatchMeta {
-  const now = new Date().toISOString();
-  return {
-    matchId,
-    hostPlayerId,
-    playerIds: [hostPlayerId, 'pB'],
-    sideAssignments: [
-      { playerId: hostPlayerId, side: 'player' },
-      { playerId: 'pB', side: 'opponent' },
-    ],
-    status: 'active',
-    createdAt: now,
-    updatedAt: now,
-    config: { mapRadius: 6, turnLimit: 5 },
-    layout: '1v1',
-    seats: defaultSeats('1v1').map((seat) => {
-      if (seat.slotId === 'alpha-1') {
-        return {
-          ...seat,
-          occupant: { playerId: hostPlayerId, displayName: 'A' },
-        };
-      }
-      if (seat.slotId === 'bravo-1') {
-        return { ...seat, occupant: { playerId: 'pB', displayName: 'B' } };
-      }
-      return seat;
-    }),
-    roomCode: matchId.slice(0, 6).toUpperCase(),
-  };
-}
-
 async function seatedDurableHost(matchId: string, store: DurableMatchStore) {
   await store.createMatch(matchMeta(matchId));
   const host = ServerMatchHost.create(matchId, store, {
@@ -198,8 +81,7 @@ async function seatedDurableHost(matchId: string, store: DurableMatchStore) {
     ],
     diceSeed: 9,
   });
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
   const sockA = makeSocket();
   // The battle waits for a seated player who is away.
   host.attachSocket({ send() {}, close() {}, readyState: 1 }, 'pB');
@@ -268,11 +150,8 @@ describe('live commands commit as durable publication batches (7.1)', () => {
     // by the publication pass.
     expect(await store.listPendingPublications(matchId)).toEqual([]);
 
-    // The receipt probe distinguishes the batch path from the old
-    // event-at-a-time path. Reusing the intent's command id with
-    // DIFFERENT work must answer integrity-conflict, which requires a
-    // receipt to exist at all. The old path wrote no receipt, so this
-    // probe answered revision-conflict instead.
+    // Only the batch path leaves a receipt: the intent's command id with
+    // different work answers integrity-conflict, not revision-conflict.
     const stored = await store.getEvents(matchId);
     const probe = await store.appendCommandBatch(matchId, {
       commandId: `adv-${matchId}-0`,

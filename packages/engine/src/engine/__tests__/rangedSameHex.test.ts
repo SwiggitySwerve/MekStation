@@ -44,6 +44,8 @@ import {
   declaration,
   declaredBy,
   forecast,
+  inputFor as rangedInput,
+  payloads,
   plan,
   simulate,
 } from './rangedAttackAgreementFixtures';
@@ -91,14 +93,7 @@ function battle(details: Partial<IGameUnit> = platoon) {
 }
 
 function inputFor(session: IGameSession, weapons: readonly IWeapon[]) {
-  return {
-    session,
-    attackerId: 'p1',
-    targetId: 'e1',
-    weaponIds: weapons.map((w) => w.id),
-    weaponsByUnit: new Map([['p1', weapons]]),
-    grid,
-  };
+  return rangedInput(session, weapons, grid);
 }
 
 function project(session: IGameSession, weapons: readonly IWeapon[]) {
@@ -120,9 +115,7 @@ function planned(session: IGameSession, weapons: readonly IWeapon[]) {
 }
 
 function outcomes(events: readonly IGameEvent[]) {
-  return events
-    .filter((e) => e.type === GameEventType.AttackResolved)
-    .map((e) => e.payload);
+  return payloads(events, GameEventType.AttackResolved);
 }
 
 // Actual Java range, special penalties and heavy burst from the damage cap.

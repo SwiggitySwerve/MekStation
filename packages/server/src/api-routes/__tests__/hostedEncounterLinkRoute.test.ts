@@ -11,10 +11,7 @@ import type { HostedEncounterLinkBody } from '@/lib/campaign/coop/hostedEncounte
 
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
-import {
-  archiveRouteFixture,
-  FIXTURE_AT,
-} from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
+import { FIXTURE_AT } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
 import {
   MissionReplySchema,
   openRouteFixture,
@@ -47,7 +44,6 @@ beforeEach(async () => {
   fixture = await openRouteFixture();
 });
 afterEach(async () => {
-  archiveRouteFixture(fixture.root);
   await fixture.close();
   resetEncounterRepository();
   jest.restoreAllMocks();

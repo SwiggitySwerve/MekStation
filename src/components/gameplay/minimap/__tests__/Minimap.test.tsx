@@ -20,26 +20,7 @@ import {
   viewportRectOnMinimap,
   worldBoundsForRadius,
 } from '../minimapGeometry';
-
-function token(
-  unitId: string,
-  side: GameSide,
-  extra: Partial<IUnitToken> = {},
-): IUnitToken {
-  return {
-    unitId,
-    name: unitId,
-    side,
-    position: { q: 0, r: 0 },
-    facing: 0,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: unitId,
-    unitType: TokenUnitType.Mech,
-    ...extra,
-  } as IUnitToken;
-}
+import { token } from './mechToken.test-helpers';
 
 function renderMinimap(tokens: readonly IUnitToken[] = []): void {
   render(
@@ -58,16 +39,19 @@ function renderMinimap(tokens: readonly IUnitToken[] = []): void {
 
 type Rect = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
 
+function toDomRect(rect: Rect): DOMRect {
+  return {
+    ...rect,
+    x: rect.left,
+    y: rect.top,
+    width: rect.right - rect.left,
+    height: rect.bottom - rect.top,
+    toJSON: () => ({}),
+  } as DOMRect;
+}
+
 function stubRect(el: Element, rect: Rect): void {
-  el.getBoundingClientRect = () =>
-    ({
-      ...rect,
-      x: rect.left,
-      y: rect.top,
-      width: rect.right - rect.left,
-      height: rect.bottom - rect.top,
-      toJSON: () => ({}),
-    }) as DOMRect;
+  el.getBoundingClientRect = () => toDomRect(rect);
 }
 
 describe('Minimap frame and board', () => {
@@ -161,14 +145,7 @@ describe('Minimap yields to the camera toolbar', () => {
           : id === 'zoom-controls'
             ? controls
             : { left: 0, top: 0, right: 0, bottom: 0 };
-      return {
-        ...rect,
-        x: rect.left,
-        y: rect.top,
-        width: rect.right - rect.left,
-        height: rect.bottom - rect.top,
-        toJSON: () => ({}),
-      } as DOMRect;
+      return toDomRect(rect);
     };
     renderMinimap();
     return screen.getByTestId('minimap');

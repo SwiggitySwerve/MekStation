@@ -126,16 +126,27 @@ const recordedUnits = (
     prepared.opponentAdapted,
   );
 
+/** A new session over these units, with no optional rules. */
+const sessionOf = (units: Parameters<typeof createGameSession>[1]) =>
+  createGameSession(
+    {
+      mapRadius: 7,
+      turnLimit: 10,
+      victoryConditions: ['elimination'],
+      optionalRules: [],
+    },
+    units,
+  );
+
 describe('buildPreparedBattleData', () => {
   beforeEach(() => {
     adaptUnitMock.mockReset();
-  });
-
-  it('uses assigned pilot display names before unit slugs and keeps unassigned units safe', async () => {
     adaptUnitMock.mockImplementation(async (unitId, options) =>
       makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
     );
+  });
 
+  it('uses assigned pilot display names before unit slugs and keeps unassigned units safe', async () => {
     const prepared = await buildPreparedBattleData({
       playerForce: makeForce('locust-lct-1v', 'pilot-vault'),
       opponentForce: makeForceWithAssignments([
@@ -154,7 +165,6 @@ describe('buildPreparedBattleData', () => {
       pilotRef: 'pilot-vault',
       unitRef: 'locust-lct-1v',
     });
-    expect(prepared.gameUnits[0].name).not.toBe('locust-lct-1v');
 
     expect(prepared.gameUnits[1]).toMatchObject({
       id: 'opponent-1-commando-com-2d',
@@ -162,13 +172,9 @@ describe('buildPreparedBattleData', () => {
       pilotRef: 'Unknown',
       unitRef: 'commando-com-2d',
     });
-    expect(prepared.gameUnits[1].name).not.toContain('undefined');
   });
 
   it('records a unit without a pilot under the catalog name of its design', async () => {
-    adaptUnitMock.mockImplementation(async (unitId, options) =>
-      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
-    );
     const index = jest
       .spyOn(getCanonicalUnitService(), 'getIndex')
       .mockResolvedValue([
@@ -191,9 +197,6 @@ describe('buildPreparedBattleData', () => {
   it.each(['player', 'opponent'])(
     'refuses a battle while a pilot of the %s is not loaded',
     async (side) => {
-      adaptUnitMock.mockImplementation(async (unitId, options) =>
-        makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
-      );
       const pilotOf = (of: string) => (of === side ? 'pilot-late' : null);
 
       await expect(
@@ -207,10 +210,6 @@ describe('buildPreparedBattleData', () => {
   );
 
   it('T1: returns a manifest keyed by the exact player session ids, outside the game units', async () => {
-    adaptUnitMock.mockImplementation(async (unitId, options) =>
-      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
-    );
-
     const prepared = await buildPreparedBattleData({
       playerForce: makeForceWithAssignments([
         { unitId: 'atlas-as7-d', pilotId: null, rosterUnitId: 'roster-a' },
@@ -241,9 +240,6 @@ describe('buildPreparedBattleData', () => {
   });
 
   it('names the vehicle a unit starts in by its id in the battle', async () => {
-    adaptUnitMock.mockImplementation(async (unitId, options) =>
-      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
-    );
     const force = makeForceWithAssignments([
       { unitId: 'platoon', pilotId: null },
       { unitId: 'apc', pilotId: null },
@@ -300,15 +296,7 @@ describe('buildPreparedBattleData', () => {
       }),
     ]);
 
-    const session = createGameSession(
-      {
-        mapRadius: 7,
-        turnLimit: 10,
-        victoryConditions: ['elimination'],
-        optionalRules: [],
-      },
-      recorded,
-    );
+    const session = sessionOf(recorded);
 
     expect(session.currentState.units['player-1-atlas-as7-d']).toMatchObject({
       heatSinks: 20,
@@ -390,15 +378,7 @@ describe('buildPreparedBattleData', () => {
 
     expect(recorded[0]).toMatchObject({ initiativeEquipment });
 
-    const session = createGameSession(
-      {
-        mapRadius: 7,
-        turnLimit: 10,
-        victoryConditions: ['elimination'],
-        optionalRules: [],
-      },
-      recorded,
-    );
+    const session = sessionOf(recorded);
 
     expect(
       session.currentState.units['player-1-atlas-as7-d'].initiativeEquipment,
@@ -464,15 +444,7 @@ describe('buildPreparedBattleData', () => {
       ],
     });
 
-    const session = createGameSession(
-      {
-        mapRadius: 7,
-        turnLimit: 10,
-        victoryConditions: ['elimination'],
-        optionalRules: [],
-      },
-      recorded,
-    );
+    const session = sessionOf(recorded);
 
     expect(session.currentState.c3Network?.networks).toEqual([
       expect.objectContaining({
@@ -493,9 +465,6 @@ describe('buildPreparedBattleData', () => {
   });
 
   it('gives neither side Edge points when the battle plays without Edge', async () => {
-    adaptUnitMock.mockImplementation(async (unitId, options) =>
-      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
-    );
     const abilities = [
       { abilityId: 'edge_when_tac', acquiredDate: '3050-01-01' },
     ];
@@ -517,10 +486,6 @@ describe('buildPreparedBattleData', () => {
   });
 
   it('threads explicit assigned-pilot RPG Toughness into GameCreated unit seeds', async () => {
-    adaptUnitMock.mockImplementation(async (unitId, options) =>
-      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
-    );
-
     const prepared = await buildPreparedBattleData({
       playerForce: makeForce('atlas-as7-d', 'pilot-a'),
       opponentForce: makeForce('nightstar-nsr-9j', 'pilot-b'),
@@ -541,15 +506,7 @@ describe('buildPreparedBattleData', () => {
       }),
     ]);
 
-    const session = createGameSession(
-      {
-        mapRadius: 7,
-        turnLimit: 10,
-        victoryConditions: ['elimination'],
-        optionalRules: [],
-      },
-      prepared.gameUnits,
-    );
+    const session = sessionOf(prepared.gameUnits);
 
     expect(
       session.currentState.units['player-1-atlas-as7-d'].pilotToughness,
@@ -560,10 +517,6 @@ describe('buildPreparedBattleData', () => {
   });
 
   it('does not infer RPG Toughness from the legacy toughness ability alias', async () => {
-    adaptUnitMock.mockImplementation(async (unitId, options) =>
-      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
-    );
-
     const prepared = await buildPreparedBattleData({
       playerForce: makeForce('atlas-as7-d', 'pilot-a'),
       opponentForce: undefined,
@@ -586,15 +539,7 @@ describe('buildPreparedBattleData', () => {
     });
     expect(prepared.gameUnits[0].pilotToughness).toBeUndefined();
 
-    const session = createGameSession(
-      {
-        mapRadius: 7,
-        turnLimit: 10,
-        victoryConditions: ['elimination'],
-        optionalRules: [],
-      },
-      prepared.gameUnits,
-    );
+    const session = sessionOf(prepared.gameUnits);
 
     expect(
       session.currentState.units['player-1-atlas-as7-d'].pilotToughness,

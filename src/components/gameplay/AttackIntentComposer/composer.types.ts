@@ -20,9 +20,10 @@ import type {
 } from '@/types/gameplay/CombatLocationTypes';
 
 /**
- * The weapon's own listed facts, copied verbatim from its `IWeaponStatus`
- * (the same fields the record sheet's weapon rows print). A fact the record
- * does not carry is `null` and is not shown; nothing here is projected.
+ * The weapon's own listed facts, read from its `IWeaponStatus` (the same
+ * fields the record sheet's weapon rows print), with the heat of the selected
+ * fire mode and the range and damage of the loaded ammunition. A fact the
+ * record does not carry is `null` and is not shown.
  */
 export interface IListedWeaponStats {
   readonly heat: number | null;

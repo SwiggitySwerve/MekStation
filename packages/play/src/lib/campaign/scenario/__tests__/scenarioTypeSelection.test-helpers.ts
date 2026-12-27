@@ -6,7 +6,6 @@
  * - selectPatrolScenario() - d60 table
  * - selectFrontlineScenario() - d20 table
  * - selectTrainingScenario() - d10 table
- * - selectScenarioType() dispatcher function
  *
  * @module campaign/scenario/__tests__/scenarioTypeSelection
  */
@@ -19,14 +18,6 @@ import {
   selectFrontlineScenario,
   selectTrainingScenario,
 } from '../scenarioTypeSelection';
-
-// =============================================================================
-// Test Helpers
-// =============================================================================
-
-// =============================================================================
-// selectManeuverScenario Tests (d40 table)
-// =============================================================================
 
 describe('selectManeuverScenario', () => {
   describe('Roll 1: base_attack (enemy attacker)', () => {
@@ -241,96 +232,25 @@ describe('selectPatrolScenario', () => {
 // =============================================================================
 
 describe('selectFrontlineScenario', () => {
-  describe('Roll 1: base_attack (enemy attacker)', () => {
-    it('should return base_attack with isAttacker=false for roll 1', () => {
-      const result = selectFrontlineScenario(1);
-      expect(result.scenarioType).toBe(AtBScenarioType.BASE_ATTACK);
-      expect(result.isAttacker).toBe(false);
-    });
-  });
-
-  describe('Roll 2-4: hold_the_line (enemy attacker)', () => {
-    it('should return hold_the_line with isAttacker=false for roll 2', () => {
-      const result = selectFrontlineScenario(2);
-      expect(result.scenarioType).toBe(AtBScenarioType.HOLD_THE_LINE);
-      expect(result.isAttacker).toBe(false);
-    });
-
-    it('should return hold_the_line with isAttacker=false for roll 3', () => {
-      const result = selectFrontlineScenario(3);
-      expect(result.scenarioType).toBe(AtBScenarioType.HOLD_THE_LINE);
-      expect(result.isAttacker).toBe(false);
-    });
-
-    it('should return hold_the_line with isAttacker=false for roll 4', () => {
-      const result = selectFrontlineScenario(4);
-      expect(result.scenarioType).toBe(AtBScenarioType.HOLD_THE_LINE);
-      expect(result.isAttacker).toBe(false);
-    });
-  });
-
-  describe('Roll 5-8: recon_raid (enemy attacker)', () => {
-    it('should return recon_raid with isAttacker=false for roll 5', () => {
-      const result = selectFrontlineScenario(5);
-      expect(result.scenarioType).toBe(AtBScenarioType.RECON_RAID);
-      expect(result.isAttacker).toBe(false);
-    });
-
-    it('should return recon_raid with isAttacker=false for roll 8', () => {
-      const result = selectFrontlineScenario(8);
-      expect(result.scenarioType).toBe(AtBScenarioType.RECON_RAID);
-      expect(result.isAttacker).toBe(false);
-    });
-  });
-
-  describe('Roll 9-12: extraction (enemy attacker)', () => {
-    it('should return extraction with isAttacker=false for roll 9', () => {
-      const result = selectFrontlineScenario(9);
-      expect(result.scenarioType).toBe(AtBScenarioType.EXTRACTION);
-      expect(result.isAttacker).toBe(false);
-    });
-
-    it('should return extraction with isAttacker=false for roll 12', () => {
-      const result = selectFrontlineScenario(12);
-      expect(result.scenarioType).toBe(AtBScenarioType.EXTRACTION);
-      expect(result.isAttacker).toBe(false);
-    });
-  });
-
-  describe('Roll 13-16: hide_and_seek (player attacker)', () => {
-    it('should return hide_and_seek with isAttacker=true for roll 13', () => {
-      const result = selectFrontlineScenario(13);
-      expect(result.scenarioType).toBe(AtBScenarioType.HIDE_AND_SEEK);
-      expect(result.isAttacker).toBe(true);
-    });
-
-    it('should return hide_and_seek with isAttacker=true for roll 16', () => {
-      const result = selectFrontlineScenario(16);
-      expect(result.scenarioType).toBe(AtBScenarioType.HIDE_AND_SEEK);
-      expect(result.isAttacker).toBe(true);
-    });
-  });
-
-  describe('Roll 17-20: breakthrough (enemy attacker)', () => {
-    it('should return breakthrough with isAttacker=false for roll 17', () => {
-      const result = selectFrontlineScenario(17);
-      expect(result.scenarioType).toBe(AtBScenarioType.BREAKTHROUGH);
-      expect(result.isAttacker).toBe(false);
-    });
-
-    it('should return breakthrough with isAttacker=false for roll 20', () => {
-      const result = selectFrontlineScenario(20);
-      expect(result.scenarioType).toBe(AtBScenarioType.BREAKTHROUGH);
-      expect(result.isAttacker).toBe(false);
-    });
-  });
-
-  describe('Roll 21+: clamp to last entry', () => {
-    it('should clamp to breakthrough for roll 21', () => {
-      const result = selectFrontlineScenario(21);
-      expect(result.scenarioType).toBe(AtBScenarioType.BREAKTHROUGH);
-      expect(result.isAttacker).toBe(false);
-    });
+  // Rolls past 20 clamp to the last row.
+  it.each([
+    [1, AtBScenarioType.BASE_ATTACK, false],
+    [2, AtBScenarioType.HOLD_THE_LINE, false],
+    [3, AtBScenarioType.HOLD_THE_LINE, false],
+    [4, AtBScenarioType.HOLD_THE_LINE, false],
+    [5, AtBScenarioType.RECON_RAID, false],
+    [8, AtBScenarioType.RECON_RAID, false],
+    [9, AtBScenarioType.EXTRACTION, false],
+    [12, AtBScenarioType.EXTRACTION, false],
+    [13, AtBScenarioType.HIDE_AND_SEEK, true],
+    [16, AtBScenarioType.HIDE_AND_SEEK, true],
+    [17, AtBScenarioType.BREAKTHROUGH, false],
+    [20, AtBScenarioType.BREAKTHROUGH, false],
+    [21, AtBScenarioType.BREAKTHROUGH, false],
+  ])('roll %i gives %s, player attacking: %s', (roll, type, isAttacker) => {
+    const result = selectFrontlineScenario(roll);
+    expect(result.scenarioType).toBe(type);
+    expect(result.isAttacker).toBe(isAttacker);
   });
 });
 

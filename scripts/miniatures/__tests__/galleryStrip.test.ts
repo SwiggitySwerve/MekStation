@@ -1,6 +1,5 @@
 /**
  * Baked weapon removal from converted artist surfaces.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   BoxGeometry,
@@ -33,6 +32,7 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import type { IGalleryGeometry } from '../gallery/types';
 
 import { stripGalleryWeapons } from '../gallery/strip';
+import { looseSurface as mesh } from './geometrySurface.test-support';
 
 const geometry: IGalleryGeometry = {
   configuration: MechConfiguration.BIPED,
@@ -52,20 +52,6 @@ const gun = (
   location,
   isRearMounted: rear,
 });
-function mesh(b: BufferGeometry, group: G, material: M): IMiniatureSurface {
-  return {
-    group,
-    material,
-    positions: Float32Array.from(b.getAttribute('position').array),
-    normals: Float32Array.from(b.getAttribute('normal').array),
-    indices: b.index
-      ? Uint32Array.from(b.index.array)
-      : Uint32Array.from(
-          { length: b.getAttribute('position').count },
-          (_, i) => i,
-        ),
-  };
-}
 function box(center: Vec3, size: Vec3, material = M.Armor, group = G.Upper) {
   return mesh(new BoxGeometry(...size).translate(...center), group, material);
 }
@@ -204,14 +190,32 @@ function fusedRack() {
   return parts;
 }
 
+/** Strip a two-part sleeve, mirrored for a rear gun, and expect only it to go. */
+function stripPair(parts: readonly IMiniatureSurface[], rear: boolean) {
+  const pair = parts.map((s) => ({
+    ...s,
+    positions: s.positions.map((n, i) => (rear && i % 3 === 1 ? -n : n)),
+  }));
+  const source = [...hull, arm, ...pair];
+  const original = surfaceDigest(source);
+  const result = stripGalleryWeapons(source, geometry, [gun(L.LEFT_ARM, rear)]);
+  expect(result.removals).toEqual([
+    expect.objectContaining({
+      center: [-12, rear ? -3 : 3, 33],
+      removedTriangles: count(pair),
+    }),
+  ]);
+  expect(result.surfaces).toEqual([...hull, arm]);
+  return { result, source, original };
+}
+
+const lensAt = (x: number) =>
+  mesh(new SphereGeometry(1.2).translate(x, 8.8, 33), G.Upper, M.Armor);
+
 describe('stripGalleryWeapons', () => {
   it('takes a flush lens or a full-length liner together with a supported barrel, exposing the actual arm socket', () => {
     const outer = sleeve();
-    const lens = mesh(
-      new SphereGeometry(1.2).translate(-12, 8.8, 33),
-      G.Upper,
-      M.Armor,
-    );
+    const lens = lensAt(-12);
     const liner = mesh(
       new CylinderGeometry(1.18, 1.18, 7.5, 16).translate(-12, 6, 33),
       G.Upper,
@@ -248,23 +252,11 @@ describe('stripGalleryWeapons', () => {
       M.Armor,
     );
     for (const rear of [false, true]) {
-      const pair = [closed, taperedCore()].map((s) => ({
-        ...s,
-        positions: s.positions.map((n, i) => (rear && i % 3 === 1 ? -n : n)),
-      }));
-      const source = [...hull, arm, ...pair];
-      const original = surfaceDigest(source);
-      const result = stripGalleryWeapons(source, geometry, [
-        gun(L.LEFT_ARM, rear),
-      ]);
+      const { result, source, original } = stripPair(
+        [closed, taperedCore()],
+        rear,
+      );
       expect(result.warnings).toEqual([]);
-      expect(result.removals).toEqual([
-        expect.objectContaining({
-          center: [-12, rear ? -3 : 3, 33],
-          removedTriangles: count(pair),
-        }),
-      ]);
-      expect(result.surfaces).toEqual([...hull, arm]);
       expect(surfaceDigest(source)).toBe(original);
     }
   });
@@ -274,21 +266,7 @@ describe('stripGalleryWeapons', () => {
     // The open edge projects 0.2 below the sleeve and misses its center ray.
     const core = taperedCore(32, 0.2, 0.7);
     for (const rear of [false, true]) {
-      const pair = [outer, core].map((s) => ({
-        ...s,
-        positions: s.positions.map((n, i) => (rear && i % 3 === 1 ? -n : n)),
-      }));
-      const source = [...hull, arm, ...pair];
-      const result = stripGalleryWeapons(source, geometry, [
-        gun(L.LEFT_ARM, rear),
-      ]);
-      expect(result.removals).toEqual([
-        expect.objectContaining({
-          center: [-12, rear ? -3 : 3, 33],
-          removedTriangles: count(pair),
-        }),
-      ]);
-      expect(result.surfaces).toEqual([...hull, arm]);
+      stripPair([outer, core], rear);
     }
   });
 
@@ -325,8 +303,6 @@ describe('stripGalleryWeapons', () => {
   });
 
   it('leaves an insert alone without a retaining rim, centered lens or independent support, and protects eyes', () => {
-    const lensAt = (x: number) =>
-      mesh(new SphereGeometry(1.2).translate(x, 8.8, 33), G.Upper, M.Armor);
     const outer = sleeve(),
       lens = lensAt(-12);
     for (const parts of [
@@ -343,10 +319,7 @@ describe('stripGalleryWeapons', () => {
   });
 
   it('keeps a recessed pair distinct from a neighboring gun and follows the requested facing', () => {
-    const front = [
-      sleeve(),
-      mesh(new SphereGeometry(1.2).translate(-12, 8.8, 33), G.Upper, M.Armor),
-    ];
+    const front = [sleeve(), lensAt(-12)];
     const extra = box([-12, 6, 36.5], [1.2, 8, 1.2]);
     const competing = stripGalleryWeapons(
       [...hull, arm, ...front, extra],

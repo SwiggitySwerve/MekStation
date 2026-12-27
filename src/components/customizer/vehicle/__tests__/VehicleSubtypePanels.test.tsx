@@ -1,66 +1,17 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
-import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
-import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { UnitRepository } from '@/services/units/UnitRepository';
-import {
-  createVehicleStore,
-  VehicleStoreContext,
-} from '@/stores/useVehicleStore';
-import { Era } from '@/types/temporal/Era';
+import { resetSQLiteService } from '@/services/persistence/SQLiteService';
+import { createVehicleStore } from '@/stores/useVehicleStore';
 import { getTotalVehicleArmor } from '@/utils/construction/vehicle/armor';
-import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { VehicleArmorTab } from '../VehicleArmorTab';
+import { loadCanonicalVehicle } from './vehicleFixtures.test-support';
+import {
+  reopenThroughSqlite,
+  vehiclePanelTree,
+} from './vehiclePanel.test-support';
 
-const catalog = (name: string) =>
-  mapToVehicleState(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/vehicles', name + '.json'),
-        'utf8',
-      ),
-    ),
-  );
-const tree = (store: ReturnType<typeof createVehicleStore>) => (
-  <VehicleStoreContext.Provider value={store}>
-    <CustomizerConfirmationProvider
-      scope={{
-        unitId: store.getState().id,
-        unitType: store.getState().unitType,
-      }}
-    >
-      <VehicleArmorTab />
-    </CustomizerConfirmationProvider>
-  </VehicleStoreContext.Provider>
-);
-function reopen(store: ReturnType<typeof createVehicleStore>) {
-  getSQLiteService({ path: ':memory:' }).initialize();
-  const state = store.getState();
-  const data = serializeCustomVehicleState(state, {
-    id: state.id,
-    chassis: state.chassis,
-    variant: 'Panel Edit',
-    era: Era.STAR_LEAGUE,
-  });
-  const repository = new UnitRepository();
-  const result = repository.create({
-    chassis: state.chassis,
-    variant: 'Panel Edit',
-    data: { ...data },
-  });
-  if (!result.success) throw Error(result.error.message);
-  const saved = repository.getById(result.data.id);
-  if (!saved) throw Error('Saved unit missing');
-  return mapToVehicleState(JSON.parse(saved.data));
-}
 afterEach(() => {
   resetSQLiteService();
   localStorage.clear();
@@ -68,8 +19,10 @@ afterEach(() => {
 
 describe('catalog vehicle subtype panels', () => {
   it('renders and edits all six Burke sides, then preserves their actual SQLite save', () => {
-    const store = createVehicleStore(catalog('Burke II Superheavy Tank'));
-    render(tree(store));
+    const store = createVehicleStore(
+      loadCanonicalVehicle('Burke II Superheavy Tank.json'),
+    );
+    render(vehiclePanelTree(store, <VehicleArmorTab />));
     const diagram = within(screen.getByTestId('vehicle-armor-diagram'));
     expect(
       diagram.getByTestId('vehicle-six-side-armor-diagram'),
@@ -99,7 +52,7 @@ describe('catalog vehicle subtype panels', () => {
       );
       expect(input).toHaveValue(value - 1);
     }
-    const loaded = reopen(store);
+    const loaded = reopenThroughSqlite(store);
     for (const [label, value] of sides)
       expect(loaded.armorAllocation[label]).toBe(value - 1);
     expect(getTotalVehicleArmor(loaded.armorAllocation, true, false)).toBe(101);
@@ -110,8 +63,10 @@ describe('catalog vehicle subtype panels', () => {
     ).not.toBeInTheDocument();
   });
   it('binds rear and front turret identities independently and preserves both saved values', () => {
-    const store = createVehicleStore(catalog('Arrow IV Assault Vehicle'));
-    render(tree(store));
+    const store = createVehicleStore(
+      loadCanonicalVehicle('Arrow IV Assault Vehicle.json'),
+    );
+    render(vehiclePanelTree(store, <VehicleArmorTab />));
     const diagram = within(screen.getByTestId('vehicle-armor-diagram'));
     const rear = screen.getByRole('spinbutton', {
       name: 'Rear Turret armor allocation',
@@ -133,7 +88,7 @@ describe('catalog vehicle subtype panels', () => {
     ).not.toBeNull();
     act(() => fireEvent.change(rear, { target: { value: '17' } }));
     act(() => fireEvent.change(front, { target: { value: '16' } }));
-    const loaded = reopen(store);
+    const loaded = reopenThroughSqlite(store);
     expect(loaded.armorAllocation.Turret).toBe(17);
     expect(loaded.armorAllocation['Turret 2']).toBe(16);
     expect(getTotalVehicleArmor(loaded.armorAllocation, true, true)).toBe(216);

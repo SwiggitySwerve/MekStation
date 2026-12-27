@@ -68,14 +68,9 @@ for (const width of [1440, 390]) {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
-    let release!: () => void;
-    let arrived!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const requested = new Promise<void>((resolve) => {
-      arrived = resolve;
-    });
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
+    const { promise: requested, resolve: arrived } =
+      Promise.withResolvers<void>();
     let reads = 0;
     await page.route(isAtlas, async (route) => {
       reads++;
@@ -139,14 +134,9 @@ for (const width of [1440, 390]) {
 test('a changed selection stays authoritative when an older definition returns @customizer', async ({
   page,
 }) => {
-  let release!: () => void;
-  let arrived!: () => void;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const requested = new Promise<void>((resolve) => {
-    arrived = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  const { promise: requested, resolve: arrived } =
+    Promise.withResolvers<void>();
   await page.route(isAtlas, async (route) => {
     const response = await route.fetch();
     arrived();

@@ -5,17 +5,13 @@ import {
   type IUnitOperationResult,
   UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
+import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 
 /** Validate an optional `baseVersion` token before reading or writing SQLite. */
 export function validateCustomUnitBaseVersion(
   baseVersion: unknown,
 ): IUnitOperationResult | null {
-  if (baseVersion === undefined) return null;
-  if (
-    typeof baseVersion === 'number' &&
-    Number.isSafeInteger(baseVersion) &&
-    baseVersion >= 1
-  ) {
+  if (baseVersion === undefined || isSavedDesignVersion(baseVersion)) {
     return null;
   }
   return {

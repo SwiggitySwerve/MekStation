@@ -104,7 +104,6 @@ export type AerospaceBVDispatchInput = (
 ) & {
   readonly cockpit?: string;
   readonly armorByArc?: Readonly<Record<string, number>>;
-  readonly armorTypeByArc?: Readonly<Record<string, number>>;
   readonly armorAllocation?: Readonly<Record<string, number>>;
   readonly cockpitType?: AerospaceCockpitType;
   readonly isSupportVehicle?: boolean;
@@ -151,10 +150,9 @@ export function resolveAerospaceArmorTypeKey(
 
 /**
  * Map a unit's `unitType` discriminant to the calculator's `AerospaceSubType`.
- * Defaults to ASF (the most common aerospace shape) when the discriminant is
- * absent or unrecognised — the calculator treats ASF as the baseline
- * (1.0 sub-type multiplier, no armor bonus), so this fallback is a safe
- * no-adjustment path rather than an error.
+ * Falls back to ASF (the most common aerospace shape) when the discriminant is
+ * absent or unrecognised. ASF still takes the calculator's 1.2 defensive type
+ * modifier; only the compatibility sub-type multiplier is 1.0.
  */
 function unitTypeToAerospaceSubType(
   unitType: UnitType | string | undefined,
@@ -251,9 +249,7 @@ export function buildAerospaceBVInputFromUnit(
           )),
     armorType: unit.armorTypeByArc
       ? 'patchwork'
-      : resolveAerospaceArmorTypeKey(
-          (unit as { readonly armorType?: string | number }).armorType,
-        ),
+      : resolveAerospaceArmorTypeKey(unit.armorType),
     totalArmorPoints: unit.totalArmorPoints,
     armorByArc,
     armorTypeByArc: normalizeArmorArcs(unit.armorTypeByArc, subType),

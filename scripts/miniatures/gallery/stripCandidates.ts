@@ -2,7 +2,6 @@
  * Candidate discovery in the converted pose. Outboard geometry must stand
  * proud of a supporting surface and fit the requested location. Paint alone
  * has no bearing on whether hardware can be removed.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

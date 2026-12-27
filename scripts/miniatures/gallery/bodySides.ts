@@ -1,6 +1,5 @@
 /**
  * Which side of centre a shell lies on, and the sections each side carries.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
@@ -18,6 +17,8 @@ export const BODY_SIDES = [
     name: 'left',
     sign: -1,
     arm: S.LEFT_UPPER_ARM,
+    forearm: S.LEFT_FOREARM,
+    hand: S.LEFT_HAND,
     torso: S.LEFT_TORSO,
     thigh: S.LEFT_THIGH,
   },
@@ -25,6 +26,8 @@ export const BODY_SIDES = [
     name: 'right',
     sign: 1,
     arm: S.RIGHT_UPPER_ARM,
+    forearm: S.RIGHT_FOREARM,
+    hand: S.RIGHT_HAND,
     torso: S.RIGHT_TORSO,
     thigh: S.RIGHT_THIGH,
   },

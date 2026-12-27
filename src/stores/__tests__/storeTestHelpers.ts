@@ -1,8 +1,7 @@
 /**
  * Store Test Helpers
  *
- * Utilities for testing Zustand stores, including localStorage mocking
- * and test factory functions.
+ * Utilities for testing Zustand stores, including test factory functions.
  */
 
 import { StoreApi } from 'zustand';
@@ -27,73 +26,6 @@ import {
   CreateUnitOptions,
   createDefaultUnitState,
 } from '@/unit-editor/unitState';
-
-// =============================================================================
-// LocalStorage Mock
-// =============================================================================
-
-/**
- * Mock localStorage implementation for testing
- */
-export class MockLocalStorage implements Storage {
-  private store: Record<string, string> = {};
-
-  get length(): number {
-    return Object.keys(this.store).length;
-  }
-
-  clear = (): void => {
-    this.store = {};
-  };
-
-  getItem = (key: string): string | null => {
-    return this.store[key] ?? null;
-  };
-
-  key = (index: number): string | null => {
-    const keys = Object.keys(this.store);
-    return keys[index] ?? null;
-  };
-
-  removeItem = (key: string): void => {
-    delete this.store[key];
-  };
-
-  setItem = (key: string, value: string): void => {
-    this.store[key] = value;
-  };
-}
-
-/**
- * Setup mock localStorage for tests
- * Returns cleanup function
- */
-export function setupMockLocalStorage(): {
-  mockStorage: MockLocalStorage;
-  cleanup: () => void;
-  originalLocalStorage: Storage;
-} {
-  const mockStorage = new MockLocalStorage();
-  const originalLocalStorage = global.localStorage;
-
-  Object.defineProperty(global, 'localStorage', {
-    value: mockStorage,
-    configurable: true,
-    writable: true,
-  });
-
-  return {
-    mockStorage,
-    originalLocalStorage,
-    cleanup: () => {
-      Object.defineProperty(global, 'localStorage', {
-        value: originalLocalStorage,
-        configurable: true,
-        writable: true,
-      });
-    },
-  };
-}
 
 // =============================================================================
 // Test Unit Factory
@@ -125,41 +57,16 @@ export function createTestUnitOptions(
  * Create a test unit state with overrides
  */
 export function createTestUnitState(
-  overrides: Partial<CreateUnitOptions & Partial<UnitState>> = {},
+  overrides: Partial<CreateUnitOptions> = {},
 ): UnitState {
-  const options = createTestUnitOptions(overrides);
-  const defaultState = createDefaultUnitState(options);
-
-  // Apply any direct state overrides
-  return {
-    ...defaultState,
-    ...(overrides.engineType !== undefined && {
-      engineType: overrides.engineType,
-    }),
-    ...(overrides.gyroType !== undefined && { gyroType: overrides.gyroType }),
-    ...(overrides.internalStructureType !== undefined && {
-      internalStructureType: overrides.internalStructureType,
-    }),
-    ...(overrides.cockpitType !== undefined && {
-      cockpitType: overrides.cockpitType,
-    }),
-    ...(overrides.heatSinkType !== undefined && {
-      heatSinkType: overrides.heatSinkType,
-    }),
-    ...(overrides.heatSinkCount !== undefined && {
-      heatSinkCount: overrides.heatSinkCount,
-    }),
-    ...(overrides.armorType !== undefined && {
-      armorType: overrides.armorType,
-    }),
-  } as UnitState;
+  return createDefaultUnitState(createTestUnitOptions(overrides));
 }
 
 /**
  * Create a test store with optional overrides
  */
 export function createTestStore(
-  overrides: Partial<CreateUnitOptions & Partial<UnitState>> = {},
+  overrides: Partial<CreateUnitOptions> = {},
 ): StoreApi<UnitStore> {
   const state = createTestUnitState(overrides);
   return createUnitStore(state);
@@ -169,7 +76,7 @@ export function createTestStore(
  * Create an Inner Sphere test store
  */
 export function createISTestStore(
-  overrides: Partial<CreateUnitOptions & Partial<UnitState>> = {},
+  overrides: Partial<CreateUnitOptions> = {},
 ): StoreApi<UnitStore> {
   return createTestStore({
     techBase: TechBase.INNER_SPHERE,
@@ -181,7 +88,7 @@ export function createISTestStore(
  * Create a Clan test store
  */
 export function createClanTestStore(
-  overrides: Partial<CreateUnitOptions & Partial<UnitState>> = {},
+  overrides: Partial<CreateUnitOptions> = {},
 ): StoreApi<UnitStore> {
   return createTestStore({
     techBase: TechBase.CLAN,

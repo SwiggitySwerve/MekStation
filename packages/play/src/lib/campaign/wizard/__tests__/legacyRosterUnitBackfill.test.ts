@@ -80,14 +80,11 @@ describe('backfillLegacyRosterUnitRefs', () => {
     ]);
     const secondPass = backfillLegacyRosterUnitRefs(firstPass);
 
+    expect(firstPass).toHaveLength(2);
     expect(firstPass[0]).toBe(alreadyResolved);
     expect(firstPass[0].unitRef).toBe('custom-real-unit-ref');
     expect(firstPass[1].unitRef).toBe('marauder-mad-3r');
     expect(secondPass).toBe(firstPass);
-    expect(secondPass.map((unit) => unit.unitRef)).toEqual([
-      'custom-real-unit-ref',
-      'marauder-mad-3r',
-    ]);
   });
 
   it('never throws on malformed legacy units missing name/variant labels', () => {

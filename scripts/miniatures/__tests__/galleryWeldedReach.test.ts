@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -6,7 +5,6 @@ import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionId as S,
   sectionSubtree,
@@ -22,6 +20,7 @@ import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { crosses, meshTree } from '../mounts/checks';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { pointsIn } from './meshPoints.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 35;
@@ -36,20 +35,10 @@ const read = galleryPrintFixture(
   C.BIPED,
   'powerman-standard',
 );
-function vertices(
+const vertices = (
   mesh: IStripMesh,
-  pick: (x: number, y: number, z: number) => boolean,
-) {
-  const keys = new Set<string>();
-  const p = mesh.positions;
-  for (const id of mesh.indices) {
-    const x = p[3 * id],
-      y = p[3 * id + 1],
-      z = p[3 * id + 2];
-    if (pick(x, y, z)) keys.add(pointKey(x, y, z));
-  }
-  return keys;
-}
+  include: (x: number, y: number, z: number) => boolean,
+) => pointsIn([mesh], include);
 
 itWithModels(
   'removes the entire inward-reaching loader hand and leaves a single connected upper body at every joint',

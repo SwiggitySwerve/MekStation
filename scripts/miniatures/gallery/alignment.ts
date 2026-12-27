@@ -1,7 +1,6 @@
 /**
  * Per-weapon stock evidence at the same pose and detail level as the sheet.
  * No measurement in this report changes selection, placement or approval.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

@@ -1,7 +1,6 @@
 /**
  * Corroborate a stepped row of three heavy guns. The linked controller
  * has no fourth muzzle, so it must never count as another removal.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

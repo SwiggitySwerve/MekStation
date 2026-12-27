@@ -1,7 +1,3 @@
-/**
- * Scenario Generator Component
- * UI for generating scenarios with configurable difficulty and modifiers.
- */
 import { useState, useCallback, useRef } from 'react';
 
 import { runBusyErrorOperation } from '@/components/common/runUiOperation';
@@ -30,19 +26,11 @@ import {
 } from './scenarioGenerator.helpers';
 import { ScenarioPreview } from './ScenarioPreview';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface ScenarioGeneratorProps {
   playerBV: number;
   playerUnitCount: number;
   onGenerate: (scenario: IGeneratedScenario) => void;
 }
-
-// =============================================================================
-// Component
-// =============================================================================
 
 export function ScenarioGenerator({
   playerBV,
@@ -64,7 +52,6 @@ export function ScenarioGenerator({
   // A force asked for before the settings changed is dropped.
   const request = useRef(0);
 
-  // Update config field
   const updateConfig = useCallback(
     <K extends keyof GeneratorConfig>(field: K, value: GeneratorConfig[K]) => {
       setConfig((prev) => ({ ...prev, [field]: value }));
@@ -74,7 +61,6 @@ export function ScenarioGenerator({
     [],
   );
 
-  // Generate scenario
   const handleGenerate = useCallback(async () => {
     const asked = ++request.current;
     await runBusyErrorOperation(
@@ -104,7 +90,6 @@ export function ScenarioGenerator({
     );
   }, [playerBV, playerUnitCount, config]);
 
-  // Accept generated scenario
   const handleAccept = useCallback(() => {
     if (preview) {
       request.current += 1;
@@ -115,14 +100,12 @@ export function ScenarioGenerator({
 
   return (
     <div className="space-y-6">
-      {/* Configuration Form */}
       <Card>
         <h3 className="text-text-theme-primary mb-4 text-lg font-medium">
           Generate Scenario
         </h3>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {/* Enemy Faction */}
           <Select
             label="Enemy Faction"
             options={[...enemyFactionsForEra(config.era)]}
@@ -131,7 +114,6 @@ export function ScenarioGenerator({
             data-testid="faction-select"
           />
 
-          {/* Era */}
           <Select
             label="Era"
             options={[...ENEMY_ERA_OPTIONS]}
@@ -145,7 +127,6 @@ export function ScenarioGenerator({
             data-testid="era-select"
           />
 
-          {/* Biome */}
           <Select
             label="Terrain Biome"
             options={BIOME_OPTIONS}
@@ -156,7 +137,6 @@ export function ScenarioGenerator({
             data-testid="biome-select"
           />
 
-          {/* Difficulty */}
           <Select
             label="Difficulty (BV Multiplier)"
             options={DIFFICULTY_OPTIONS}
@@ -167,7 +147,6 @@ export function ScenarioGenerator({
             data-testid="difficulty-select"
           />
 
-          {/* Skill Level */}
           <Select
             label="Enemy Skill Level"
             options={SKILL_LEVEL_OPTIONS}
@@ -179,7 +158,6 @@ export function ScenarioGenerator({
           />
         </div>
 
-        {/* Player Force Info */}
         <div className="bg-surface-raised/50 border-border-theme-subtle mt-4 rounded-lg border p-3">
           <div className="text-text-theme-secondary text-sm">
             Player Force:{' '}
@@ -199,7 +177,6 @@ export function ScenarioGenerator({
 
         <Notice className="mt-4">{error}</Notice>
 
-        {/* Generate Button */}
         <div className="mt-4 flex justify-end">
           <Button
             variant="primary"
@@ -212,7 +189,6 @@ export function ScenarioGenerator({
         </div>
       </Card>
 
-      {/* Preview */}
       {preview && (
         <ScenarioPreview
           scenario={preview}

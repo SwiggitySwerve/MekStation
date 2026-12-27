@@ -15,94 +15,20 @@
  * in-effect minimum across the declared weapons, ground-to-ground gated),
  * not just the primary weapon's minimum.
  */
+import { withUnitState } from '@/__tests__/helpers/sessionState';
 import {
   GameEventType,
-  GameSide,
   RangeBracket,
   type IAttackDeclaredPayload,
-  type IGameConfig,
   type IGameSession,
-  type IGameUnit,
-  type IWeaponAttack,
 } from '@/types/gameplay';
 
+import { declareAttack } from '../gameSessionCore';
 import {
-  advancePhase,
-  createGameSession,
-  declareAttack,
-  rollInitiative,
-  startGame,
-} from '../gameSessionCore';
-
-function buildConfig(): IGameConfig {
-  return {
-    mapRadius: 5,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-  } as IGameConfig;
-}
-
-function buildUnits(): readonly IGameUnit[] {
-  return [
-    {
-      id: 'attacker',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-1',
-      gunnery: 4,
-      piloting: 5,
-    } as IGameUnit,
-    {
-      id: 'target',
-      name: 'Hunchback',
-      side: GameSide.Opponent,
-      unitRef: 'hbk-4g',
-      pilotRef: 'pilot-2',
-      gunnery: 4,
-      piloting: 5,
-    } as IGameUnit,
-  ];
-}
-
-function buildMediumLaserAttack(
-  overrides: Partial<IWeaponAttack> = {},
-): IWeaponAttack {
-  return {
-    weaponId: 'medium-laser-1',
-    weaponName: 'Medium Laser',
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    ...overrides,
-  } as unknown as IWeaponAttack;
-}
-
-function buildLrmAttack(overrides: Partial<IWeaponAttack> = {}): IWeaponAttack {
-  return {
-    weaponId: 'lrm-15-1',
-    weaponName: 'LRM-15',
-    damage: 9,
-    heat: 5,
-    minRange: 6,
-    shortRange: 7,
-    mediumRange: 14,
-    longRange: 21,
-    ...overrides,
-  } as unknown as IWeaponAttack;
-}
-
-function setupWeaponAttackSession(): IGameSession {
-  let session = createGameSession(buildConfig(), buildUnits());
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session);
-  session = advancePhase(session);
-  return advancePhase(session);
-}
+  buildLrmAttack,
+  buildMediumLaserAttack,
+  setupWeaponAttackSession,
+} from './declareAttack.test-helpers';
 
 // Returns the AttackDeclared payload appended after `initialEventCount`.
 function declaredPayloadSince(
@@ -119,19 +45,10 @@ function declaredPayloadSince(
 describe('declareAttack called-shot reduction vs partial cover (audit B-5)', () => {
   function setupSharpshooterCalledShotSession(): IGameSession {
     const session = setupWeaponAttackSession();
-    return {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        units: {
-          ...session.currentState.units,
-          attacker: {
-            ...session.currentState.units.attacker,
-            abilities: ['sharpshooter'],
-          },
-        },
-      },
-    };
+    return withUnitState(session, 'attacker', {
+      ...session.currentState.units.attacker,
+      abilities: ['sharpshooter'],
+    });
   }
 
   it('keeps the called-shot reduction identical when the target HAS partial cover, surfacing cover only as the Partial Cover modifier', () => {

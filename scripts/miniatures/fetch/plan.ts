@@ -1,7 +1,6 @@
 /**
  * Which bundles a request needs, and whether the pack index agrees with the
  * manifests for them. Pure: no files or network.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import {
   expectedBundles,

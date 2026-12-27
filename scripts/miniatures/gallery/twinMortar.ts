@@ -1,7 +1,6 @@
 /**
  * Two mouths can establish the aim of a single mortar cradle. Keep the
  * distinct bores for review even when a replacement has a different face.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

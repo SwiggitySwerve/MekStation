@@ -23,7 +23,6 @@ interface ViewModeButtonProps {
   currentMode: ViewMode;
   onClick: () => void;
   icon: React.ReactNode;
-  label: string;
 }
 
 function ViewModeButton({
@@ -31,14 +30,13 @@ function ViewModeButton({
   currentMode,
   onClick,
   icon,
-  label,
 }: ViewModeButtonProps): React.ReactElement {
   const isActive = mode === currentMode;
 
   return (
     <button
       onClick={onClick}
-      aria-label={`Switch to ${label} view`}
+      aria-label={`Switch to ${mode} view`}
       aria-pressed={isActive}
       className={`flex items-center justify-center rounded p-2 transition-all duration-150 pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${
         isActive
@@ -51,6 +49,12 @@ function ViewModeButton({
   );
 }
 
+const VIEW_MODES = [
+  ['list', 'list'],
+  ['table', 'table'],
+  ['grid', 'category'],
+] as const;
+
 export function ViewModeToggle({
   mode,
   onChange,
@@ -62,27 +66,15 @@ export function ViewModeToggle({
       role="group"
       aria-label="View mode selection"
     >
-      <ViewModeButton
-        mode="list"
-        currentMode={mode}
-        onClick={() => onChange('list')}
-        icon={<AppIcon name="list" />}
-        label="list"
-      />
-      <ViewModeButton
-        mode="table"
-        currentMode={mode}
-        onClick={() => onChange('table')}
-        icon={<AppIcon name="table" />}
-        label="table"
-      />
-      <ViewModeButton
-        mode="grid"
-        currentMode={mode}
-        onClick={() => onChange('grid')}
-        icon={<AppIcon name="category" />}
-        label="grid"
-      />
+      {VIEW_MODES.map(([view, icon]) => (
+        <ViewModeButton
+          key={view}
+          mode={view}
+          currentMode={mode}
+          onClick={() => onChange(view)}
+          icon={<AppIcon name={icon} />}
+        />
+      ))}
     </div>
   );
 }

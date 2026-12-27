@@ -2,7 +2,6 @@
  * A pair of four-shot racks can be cast as one tilted array of eight
  * solid missile noses. Their parallel caps determine the firing direction,
  * while their staggered depths determine the slope of the armor panel.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

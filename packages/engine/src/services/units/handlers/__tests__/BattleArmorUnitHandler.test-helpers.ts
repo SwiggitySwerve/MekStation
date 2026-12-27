@@ -336,7 +336,3 @@ export function createUnusualSquadSizeDocument(size: number): IBlkDocument {
     tonnage: size, // 1 ton per trooper for simplicity
   });
 }
-
-// ============================================================================
-// Tests
-// ============================================================================

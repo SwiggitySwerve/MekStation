@@ -21,9 +21,11 @@
  * @phase Phase 3 — Campaign Browser UAT
  */
 
-import { test, expect, type Page, type ConsoleMessage } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 import { createTestCampaign, deleteCampaign } from './fixtures/campaign';
+import { newErrorCapture } from './helpers/errorCapture';
+import { gotoUntilLoaded as gotoCampaignRoute } from './helpers/navigation';
 
 // =============================================================================
 // Configuration
@@ -71,87 +73,30 @@ const CAMPAIGN_SUBROUTES: readonly ICampaignSubRoute[] = [
 ];
 
 // =============================================================================
-// Console-error capture
+// Console-error filter
 // =============================================================================
 
-interface IErrorCapture {
-  consoleErrors: string[];
-  pageErrors: string[];
-  attach(page: Page): void;
-  critical(): string[];
-}
-
-function newErrorCapture(): IErrorCapture {
-  const consoleErrors: string[] = [];
-  const pageErrors: string[] = [];
-  return {
-    consoleErrors,
-    pageErrors,
-    attach(page: Page): void {
-      page.on('console', (msg: ConsoleMessage) => {
-        if (msg.type() === 'error') consoleErrors.push(msg.text());
-      });
-      page.on('pageerror', (err: Error) => {
-        pageErrors.push(err.message);
-      });
-    },
-    critical(): string[] {
-      // Same benign filter as e2e/app-routes.spec.ts + e2e/playtest-sp-smoke.spec.ts.
-      const all = [...consoleErrors, ...pageErrors];
-      return all.filter(
-        (err) =>
-          !err.includes('favicon') &&
-          !err.includes('404') &&
-          !err.includes('service-worker') &&
-          !err.includes('legacyBehavior') &&
-          !err.includes('codemod') &&
-          !/recoverable/i.test(err),
-      );
-    },
-  };
+/** Same benign filter as e2e/app-routes.spec.ts + e2e/playtest-sp-smoke.spec.ts. */
+function isCritical(err: string): boolean {
+  return (
+    !err.includes('favicon') &&
+    !err.includes('404') &&
+    !err.includes('service-worker') &&
+    !err.includes('legacyBehavior') &&
+    !err.includes('codemod') &&
+    !/recoverable/i.test(err)
+  );
 }
 
 // =============================================================================
 // Helpers
 // =============================================================================
 
-async function waitForCampaignStoreReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const win = window as unknown as {
-        __ZUSTAND_STORES__?: { campaign?: unknown };
-      };
-      return win.__ZUSTAND_STORES__?.campaign !== undefined;
-    },
-    undefined,
-    { timeout: 15_000 },
-  );
-}
-
 async function gotoCampaignList(page: Page): Promise<void> {
   await page.goto('/gameplay/campaigns', { waitUntil: 'domcontentloaded' });
   await expect(
     page.getByRole('heading', { name: /campaigns/i }).first(),
   ).toBeVisible({ timeout: 15_000 });
-  await waitForCampaignStoreReady(page);
-}
-
-/**
- * Navigate to a campaign sub-route with retry. Next.js dev mode compiles
- * each route on first hit (3-4s on cold cache); `page.goto` can return
- * ERR_ABORTED when a subsequent navigation interrupts the still-compiling
- * first one. Retry once with a fresh attempt and a longer timeout.
- */
-async function gotoCampaignRoute(page: Page, url: string): Promise<void> {
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
-      return;
-    } catch (err) {
-      if (attempt === 3) throw err;
-      await page.waitForTimeout(750 * attempt);
-    }
-  }
 }
 
 // =============================================================================
@@ -166,7 +111,7 @@ test.describe(
       'creates a campaign and walks every sub-route without console errors',
       { tag: ['@game', '@smoke', '@playtest', '@campaign'] },
       async ({ page }) => {
-        const cap = newErrorCapture();
+        const cap = newErrorCapture(isCritical);
         cap.attach(page);
 
         // 1. Lobby / list page mounts

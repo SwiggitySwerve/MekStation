@@ -1,19 +1,7 @@
 import type { IMovementRangeHex } from '@/types/gameplay';
 
 import {
-  movementOptionAltitudeControlMpCostsAttribute,
-  movementOptionAltitudeControlStepCountsAttribute,
-  movementOptionAutomaticLandingsAttribute,
-  movementOptionBlockedReasonsAttribute,
-  movementOptionConversionMpCostsAttribute,
-  movementOptionConversionStepCountsAttribute,
-  movementOptionElevationCostsAttribute,
-  movementOptionElevationDeltasAttribute,
-  movementOptionHeatGeneratedAttribute,
-  movementOptionInvalidDetailsAttribute,
-  movementOptionInvalidReasonsAttribute,
-  movementOptionTerrainCostsAttribute,
-  movementOptionTurningCostsAttribute,
+  movementOptionDetailAttributes,
   movementOptionsForBadge,
 } from './HexCell.movementOptionSummaries';
 import { formatMovementModeTitle } from './HexCell.movementReachBadge';
@@ -22,18 +10,15 @@ export type MovementProjectionOverlayAttributes = Readonly<
   Record<string, string | number | undefined>
 >;
 
-export type MovementCostBand = 'low' | 'medium' | 'high';
+export type MovementCostBand = 'medium' | 'high';
 
 export function movementCostBandFor(cost: number): MovementCostBand {
-  if (cost <= 1) return 'low';
   if (cost <= 3) return 'medium';
   return 'high';
 }
 
 export function movementCostBandFill(band: MovementCostBand): string {
   switch (band) {
-    case 'low':
-      return '#22c55e';
     case 'medium':
       return '#eab308';
     case 'high':
@@ -142,47 +127,10 @@ export function movementProjectionOverlayAttributes(
     'data-movement-projection-option-count': hasMultipleOptions
       ? movementOptions.length
       : undefined,
-    'data-movement-projection-option-terrain-costs': hasMultipleOptions
-      ? movementOptionTerrainCostsAttribute(movementOptions)
-      : undefined,
-    'data-movement-projection-option-turning-costs': hasMultipleOptions
-      ? movementOptionTurningCostsAttribute(movementOptions)
-      : undefined,
-    'data-movement-projection-option-elevation-deltas': hasMultipleOptions
-      ? movementOptionElevationDeltasAttribute(movementOptions)
-      : undefined,
-    'data-movement-projection-option-elevation-costs': hasMultipleOptions
-      ? movementOptionElevationCostsAttribute(movementOptions)
-      : undefined,
-    'data-movement-projection-option-heats': hasMultipleOptions
-      ? movementOptionHeatGeneratedAttribute(movementOptions)
-      : undefined,
-    'data-movement-projection-option-conversion-step-counts': hasMultipleOptions
-      ? movementOptionConversionStepCountsAttribute(movementOptions)
-      : undefined,
-    'data-movement-projection-option-conversion-mp-costs': hasMultipleOptions
-      ? movementOptionConversionMpCostsAttribute(movementOptions)
-      : undefined,
-    'data-movement-projection-option-altitude-control-step-counts':
-      hasMultipleOptions
-        ? movementOptionAltitudeControlStepCountsAttribute(movementOptions)
-        : undefined,
-    'data-movement-projection-option-altitude-control-mp-costs':
-      hasMultipleOptions
-        ? movementOptionAltitudeControlMpCostsAttribute(movementOptions)
-        : undefined,
-    'data-movement-projection-option-automatic-landings': hasMultipleOptions
-      ? movementOptionAutomaticLandingsAttribute(movementOptions)
-      : undefined,
-    'data-movement-projection-option-blocked-reasons': hasMultipleOptions
-      ? movementOptionBlockedReasonsAttribute(movementOptions)
-      : undefined,
-    'data-movement-projection-option-invalid-reasons': hasMultipleOptions
-      ? movementOptionInvalidReasonsAttribute(movementOptions)
-      : undefined,
-    'data-movement-projection-option-invalid-details': hasMultipleOptions
-      ? movementOptionInvalidDetailsAttribute(movementOptions)
-      : undefined,
+    ...movementOptionDetailAttributes(
+      hasMultipleOptions ? movementOptions : [],
+      'data-movement-projection-option-',
+    ),
     'data-tactical-projection-explanation': projectionExplanation,
   };
 }

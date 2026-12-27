@@ -1,9 +1,3 @@
-/**
- * Unit Loader Service - Armor Calculations
- *
- * Functions for calculating armor-related values from unit data.
- */
-
 import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import type { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 

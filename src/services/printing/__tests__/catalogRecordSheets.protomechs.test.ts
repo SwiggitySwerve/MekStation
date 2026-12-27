@@ -1,3 +1,3 @@
 import { defineCatalogFamilyParity } from './catalogRecordSheets.helpers';
 
-defineCatalogFamilyParity('protomechs');
+defineCatalogFamilyParity('protomechs', 86);

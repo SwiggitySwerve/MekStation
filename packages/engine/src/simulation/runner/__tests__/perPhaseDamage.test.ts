@@ -1,15 +1,6 @@
 /**
- * C7 PR3 (D1): `damageThisPhase` is per phase in the runner, as in MegaMek.
- *
- * MegaMek 48fcb2f64 `TWGameManager.resetEntityPhase` zeroes it at the start of
- * every phase (TWGameManager.java:1572-1573) and the 20+ damage PSR reads it
- * per phase (:17850-17856). The reducer already zeroes it on every
- * `PhaseChanged`. The runner used to zero it only at turn start, so mine damage
- * taken in Movement pooled with weapon damage in the Weapon Attack phase.
- *
- * Also covers runner physical-attack damage, which never counted toward
- * `damageThisPhase` although the reducer's `PhysicalAttackResolved` does
- * (physicalAttackResolution.ts).
+ * `damageThisPhase` counts per phase in the runner, as in MegaMek 48fcb2f64
+ * (TWGameManager.java:1572-1573, :17850-17856).
  */
 
 import type { IGameEvent } from '@/types/gameplay';

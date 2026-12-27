@@ -103,8 +103,6 @@ export function ReplayHeader({
         <ReplaySpeedSelector
           speed={replay.speed}
           onSpeedChange={replay.setSpeed}
-          menuDirection="down"
-          compact
         />
         <button
           type="button"

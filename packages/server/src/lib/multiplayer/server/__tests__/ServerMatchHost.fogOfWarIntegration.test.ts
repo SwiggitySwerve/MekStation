@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IFogFramePayload, IFogView } from '@/types/gameplay/FogView';
 import type {
@@ -35,40 +32,9 @@ import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { rebuildSessionFromEvents } from '../MatchRecovery';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
+import { gameUnit, socket } from './sequencedHost.test-helpers';
 import { recordOnHost } from './viewerHead.test-helpers';
-
-interface IRecordedSend {
-  parsed: IServerMessage;
-}
-
-function makeSocket(): IMatchSocket & { sent: IRecordedSend[] } {
-  const sent: IRecordedSend[] = [];
-  let closed = false;
-  return {
-    send(data: string) {
-      sent.push({ parsed: JSON.parse(data) as IServerMessage });
-    },
-    close() {
-      closed = true;
-    },
-    get readyState() {
-      return closed ? 3 : 1;
-    },
-    sent,
-  } as IMatchSocket & { sent: IRecordedSend[] };
-}
-
-function makeUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
 
 async function nextSequence(store: InMemoryMatchStore, matchId: string) {
   const events = await store.getEvents(matchId, 0);
@@ -203,9 +169,9 @@ async function replayed(
 async function makeHost(
   fogOfWar: boolean,
   units: readonly IGameUnit[] = [
-    makeUnit('player-scout', GameSide.Player),
+    gameUnit('player-scout', GameSide.Player),
     ...Array.from({ length: 22 }, (_, i) =>
-      makeUnit(`opp-${i}`, GameSide.Opponent),
+      gameUnit(`opp-${i}`, GameSide.Opponent),
     ),
   ],
 ) {
@@ -258,8 +224,8 @@ async function makeHost(
 describe('ServerMatchHost fog-of-war integration', () => {
   it('tells a unit hit from out of sight its own damage and nothing of the shooter', async () => {
     const { host, store, matchId } = await makeHost(true, [
-      makeUnit('player-gun', GameSide.Player),
-      makeUnit('opp-0', GameSide.Opponent),
+      gameUnit('player-gun', GameSide.Player),
+      gameUnit('opp-0', GameSide.Opponent),
     ]);
     let sequence = await nextSequence(store, matchId);
     // The shooter leaves sensor range, and its move is revealed.
@@ -338,8 +304,8 @@ describe('ServerMatchHost fog-of-war integration', () => {
 
   it('bypasses per-player filtering when fog is disabled', async () => {
     const { host } = await makeHost(false);
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
+    const hostSock = socket();
+    const oppSock = socket();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(oppSock, 'pid_opp');
 
@@ -356,8 +322,8 @@ describe('ServerMatchHost fog-of-war integration', () => {
       event,
     });
 
-    expect(hostSock.sent.some((s) => s.parsed.kind === 'Event')).toBe(true);
-    expect(oppSock.sent.some((s) => s.parsed.kind === 'Event')).toBe(true);
+    expect(hostSock.sent.some((s) => s.kind === 'Event')).toBe(true);
+    expect(oppSock.sent.some((s) => s.kind === 'Event')).toBe(true);
   });
 });
 
@@ -373,14 +339,7 @@ const HIDDEN_FIELDS = [
 const hiddenRealFetch = global.fetch;
 
 beforeAll(() => {
-  global.fetch = (async (input: string | URL | Request) => {
-    const url = new URL(String(input), 'http://localhost');
-    const body = readFileSync(
-      path.join(process.cwd(), 'public', decodeURIComponent(url.pathname)),
-      'utf8',
-    );
-    return { ok: true, status: 200, json: async () => JSON.parse(body) };
-  }) as unknown as typeof fetch;
+  global.fetch = strictCatalogFetch();
 });
 
 afterAll(() => {

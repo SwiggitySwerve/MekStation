@@ -1,4 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { MechPartMaterial } from '../../../tabletop/mechKitParts';
 import { facet, type Shape } from './relief';
 

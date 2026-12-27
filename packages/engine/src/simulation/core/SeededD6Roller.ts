@@ -1,23 +1,4 @@
-/**
- * SeededD6Roller — adapter that bridges the engine-layer `SeededRandom`
- * (Mulberry32 PRNG, returns floats in [0, 1)) into the gameplay-layer
- * `D6Roller` contract (`() => number` returning an integer 1–6).
- *
- * Two layers, two contracts:
- *   - `SeededRandom` (packages/engine/src/simulation/core/SeededRandom.ts) — engine PRNG.
- *   - `D6Roller` (packages/engine/src/utils/gameplay/diceTypes.ts) — gameplay dice contract.
- *
- * This adapter keeps both contracts intact and makes the seam explicit
- * for production swaps:
- *   - `defaultD6Roller`  → Math.random fallback (production single-player).
- *   - `CryptoDiceRoller` → server-side authoritative rolls.
- *   - `SeededD6Roller`   → unit / scenario / Monte Carlo tests.
- *
- * The class exposes `rollD6()` and `roll2d6()` as methods on the instance
- * (the spec scenarios reference `seededRoller.roll2d6()`), and an
- * `asD6Roller()` adapter returns a bound `() => number` so existing
- * `D6Roller`-typed callsites can consume it without code changes.
- */
+/** Six-sided dice from the seeded generator, as a `D6Roller`. */
 
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 

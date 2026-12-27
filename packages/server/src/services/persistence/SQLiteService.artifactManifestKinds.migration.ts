@@ -1,15 +1,6 @@
 /**
- * Widen the artifact-manifest kind CHECK.
- *
- * Migration 25 stored four combat kinds. Campaign rewind now has real
- * identities to seal — scenario drafts, encounters, salvage rolls,
- * contracts, and unprojected time-cascade refs — and SQLite cannot
- * ALTER a CHECK in place. This rebuilds the entries table from its
- * stored DDL (copy, drop, rename) so existing combat rows stay and
- * unknown kinds stay refused.
- *
- * Version 30 is contiguous after 29: the ledger suite pins the head
- * by exact number, so a hole would fail COUNT(*) = MAX(version).
+ * SQLite cannot change a check in place, so the entries table is rebuilt from its
+ * stored DDL and the old rows stay.
  */
 
 import type Database from 'better-sqlite3';
@@ -23,34 +14,7 @@ const TABLE = 'event_history_artifact_manifest_entries';
 const OLD_KIND_IN =
   "artifact_kind IN ('replay', 'export', 'checkpoint', 'projection')";
 
-/**
- * Closed kind set an activation may invalidate. Combat four stay;
- * the five campaign kinds are the identities that already exist.
- */
-export const EVENT_HISTORY_ARTIFACT_KINDS = [
-  'replay',
-  'export',
-  'checkpoint',
-  'projection',
-  'scenario',
-  'encounter',
-  'salvage',
-  'contract',
-  'external-effect',
-] as const satisfies readonly EventHistoryArtifactKind[];
-
-export type EventHistoryArtifactKindName =
-  (typeof EVENT_HISTORY_ARTIFACT_KINDS)[number];
-
-/**
- * LAW-40 pin: a kind added to the union without a pin member is a
- * compile error, so the CHECK list and the TypeScript set cannot drift
- * by forgetting one.
- */
-export const EVENT_HISTORY_ARTIFACT_KIND_PIN: Record<
-  EventHistoryArtifactKindName,
-  true
-> = {
+export const EVENT_HISTORY_ARTIFACT_KINDS = Object.keys({
   replay: true,
   export: true,
   checkpoint: true,
@@ -60,7 +24,7 @@ export const EVENT_HISTORY_ARTIFACT_KIND_PIN: Record<
   salvage: true,
   contract: true,
   'external-effect': true,
-} satisfies Record<EventHistoryArtifactKind, true>;
+} satisfies Record<EventHistoryArtifactKind, true>);
 
 const NEW_KIND_IN = `artifact_kind IN (${EVENT_HISTORY_ARTIFACT_KINDS.map(
   (kind) => `'${kind}'`,

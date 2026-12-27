@@ -1,7 +1,6 @@
 /**
  * On a paired rack behind a projecting cockpit, the upper shoulder can
  * support the full insert even when a deeper torso seam would stay open.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   applyFrame,

@@ -61,9 +61,6 @@ import { createDailyRandom } from '../utils/campaignRng';
  * returns null because we want to *preserve* the existing roster entry
  * status (the pilot may have been on extended recovery before the
  * battle and a clean Active flip would lose that context).
- *
- * `Captured` (POW) has no `CampaignPilotStatus` representation today —
- * MIA is the closest analog; future-state wants a dedicated POW status.
  */
 function pilotFinalToRosterStatus(
   finalStatus: PilotFinalStatus,
@@ -80,11 +77,9 @@ function pilotFinalToRosterStatus(
     case PilotFinalStatus.KIA:
       return CampaignPilotStatus.KIA;
     case PilotFinalStatus.MIA:
-      return CampaignPilotStatus.MIA;
+    // No POW variant on CampaignPilotStatus — collapse to MIA so the
+    // pilot is at least excluded from the active roster.
     case PilotFinalStatus.Captured:
-      // No POW variant on CampaignPilotStatus — collapse to MIA so the
-      // pilot is at least excluded from the active roster. Tracked for
-      // future-state expansion.
       return CampaignPilotStatus.MIA;
     default:
       return null;
@@ -100,12 +95,6 @@ function pilotFinalToRosterStatus(
  * XP: `battleXP` ignores the vault pilot, so a roster entry earns the same XP
  * with or without one. The XP goes on the roster
  * patch (`xp`, `campaignXpEarned`); nothing is written to the vault pilot.
- *
- * Per audit finding D-8 (2026-06-09, W3.4): the patch also increments
- * `campaignMissions` (every applied outcome counts as one mission for
- * the pilot) and `campaignKills` by `killCount` — the unit's kill total
- * from the after-action report — so kill/mission auto-awards
- * (`awards/categoryCheckers.ts`) can ever fire.
  *
  * Returns `null` when the pilot id can't be resolved to a roster entry —
  * non-fatal; the rest of the outcome continues processing. Also for somebody
@@ -140,8 +129,6 @@ export function applyPilotDelta(context: {
 
   if (!isRosterPilotPresent(entry)) return null;
 
-  // 1. XP (`battleXP`). It does not read `pilot`: an entry without a vault
-  // pilot earns XP too.
   const xpDelta = battleXP(entry, campaign.options, {
     killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
     kills: killCount,
@@ -513,7 +500,7 @@ export function isLostOnField(
 
 // Contract Application
 
-/** Contract progression and kill XP both use the recorded player's result. */
+/** Whether the recorded result is a victory for the player. */
 export function playerWon(outcome: ICombatOutcome): boolean {
   return battleResultForSide(outcome.report.winner) === 'victory';
 }
@@ -580,11 +567,8 @@ export function applyContractDelta(
   // soft terminal: flip to PARTIAL so downstream payout logic treats
   // it as a draw outcome rather than leaving the mission Active.
   let nextStatus = previousStatus;
-  if (outcome.endReason === CombatEndReason.ObjectiveMet) {
-    nextStatus = playerWon(outcome)
-      ? MissionStatus.SUCCESS
-      : MissionStatus.FAILED;
-  } else if (
+  if (
+    outcome.endReason === CombatEndReason.ObjectiveMet ||
     outcome.endReason === CombatEndReason.Destruction ||
     outcome.endReason === CombatEndReason.Concede
   ) {
@@ -612,13 +596,9 @@ export function applyContractDelta(
   const updated = moved.mission;
   missions.set(updated.id, updated);
 
-  // A flip
-  // from a non-terminal status (Active / Pending) to any terminal one
-  // (Success / Partial / Failed) signals contract fulfillment.
-  // Status that didn't change at all does NOT publish — re-runs are
-  // a no-op for the bus.
-  const isTerminal = isTerminalMissionStatus(nextStatus);
-  const flippedToTerminal = isTerminal && previousStatus !== nextStatus;
+  // The previous status was not terminal (returned above), so a terminal one
+  // here signals contract fulfillment.
+  const flippedToTerminal = isTerminalMissionStatus(nextStatus);
 
   return { contract: updated, previousStatus, flippedToTerminal };
 }

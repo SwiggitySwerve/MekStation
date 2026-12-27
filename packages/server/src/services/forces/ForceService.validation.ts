@@ -16,36 +16,23 @@ import { plural } from '@/utils/formatting/plural';
 import { getPilotRepository } from '../pilots/PilotRepository';
 import { mixesTechBases } from './ForceService.techBase';
 
+/** Why a pilot of each status cannot take a slot; empty when they can. */
+const UNAVAILABLE_REASONS = new Map<PilotStatus, string>([
+  [PilotStatus.Active, ''],
+  [PilotStatus.Injured, ''],
+  [PilotStatus.MIA, 'Pilot is MIA and cannot be assigned'],
+  [PilotStatus.KIA, 'Pilot is KIA and cannot be assigned'],
+  [PilotStatus.Retired, 'Pilot is retired and cannot be assigned'],
+]);
+
 export function validatePilotAvailability(status: PilotStatus): {
   available: boolean;
   reason: string;
 } {
-  switch (status) {
-    case PilotStatus.Active:
-      return { available: true, reason: '' };
-    case PilotStatus.Injured:
-      return { available: true, reason: '' };
-    case PilotStatus.MIA:
-      return {
-        available: false,
-        reason: 'Pilot is MIA and cannot be assigned',
-      };
-    case PilotStatus.KIA:
-      return {
-        available: false,
-        reason: 'Pilot is KIA and cannot be assigned',
-      };
-    case PilotStatus.Retired:
-      return {
-        available: false,
-        reason: 'Pilot is retired and cannot be assigned',
-      };
-    default:
-      return {
-        available: false,
-        reason: 'Pilot has an unknown status and cannot be assigned.',
-      };
-  }
+  const reason =
+    UNAVAILABLE_REASONS.get(status) ??
+    'Pilot has an unknown status and cannot be assigned.';
+  return { available: reason === '', reason };
 }
 
 /**
@@ -140,14 +127,9 @@ export function validateForce(force: IForce): IForceValidation {
   const pilotIds = force.assignments
     .filter((a) => a.pilotId !== null)
     .map((a) => a.pilotId as string);
-  const seenPilots = new Set<string>();
-  const duplicatePilots = new Set<string>();
-  for (const pilotId of pilotIds) {
-    if (seenPilots.has(pilotId)) {
-      duplicatePilots.add(pilotId);
-    }
-    seenPilots.add(pilotId);
-  }
+  const duplicatePilots = new Set(
+    pilotIds.filter((id, index) => pilotIds.indexOf(id) !== index),
+  );
   duplicatePilots.forEach((duplicatePilotId) => {
     const name = pilotRepo.getById(duplicatePilotId)?.name ?? 'A pilot';
     errors.push({

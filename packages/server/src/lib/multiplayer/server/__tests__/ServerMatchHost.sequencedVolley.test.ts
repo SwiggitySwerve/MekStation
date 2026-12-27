@@ -21,10 +21,8 @@ import {
   GameSide,
   GameStatus,
   LockState,
-  type IGameEndedPayload,
 } from '@/types/gameplay';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
-import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ServerMatchHost } from '../ServerMatchHost';
 
@@ -33,6 +31,7 @@ import {
   coldJoin,
   createIntentSender,
   createSequencedHost,
+  driveToPendingChoice,
   errorCodes,
   flushDrop,
   freshReplayIds,
@@ -100,15 +99,7 @@ function fire(attackerId: string): IIntent['intent'] {
 
 /** Initiative, first-mover choice, one-hex walks, then the weapon phase. */
 async function driveToWeaponPhase(host: ServerMatchHost): Promise<void> {
-  let winner: GameSide | null = null;
-  for (let step = 0; step < 4 && winner === null; step += 1) {
-    winner = pendingInitiativeWinner(host.getSessionForTests());
-    if (winner === null)
-      expect(
-        errorCodes(await act(host, 'pA', { kind: 'AdvancePhase' })),
-      ).toEqual([]);
-  }
-  if (winner === null) throw new Error('no pending initiative choice');
+  const winner = await driveToPendingChoice(host, act);
   expect(
     errorCodes(
       await act(host, SEAT_OF[winner], {
@@ -313,7 +304,7 @@ describe('version-4 hosted mutual lethal volley', () => {
       (e) => e.type === GameEventType.GameEnded,
     );
     expect(ended).toHaveLength(1);
-    expect(ended[0].payload as IGameEndedPayload).toEqual(
+    expect(ended[0].payload).toEqual(
       expect.objectContaining({ winner: 'draw', reason: 'destruction' }),
     );
 

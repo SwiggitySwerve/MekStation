@@ -9,8 +9,7 @@
  *     and UMU count must each stay within maxJumpMP.
  *
  * Nothing else limits movement there: no weight-class walk or jump cap, no ban on an
- * ultraheavy jumping, and no glider weight rule. The weight-class tables that used to
- * stand in for these have no pinned counterpart and are not applied here.
+ * ultraheavy jumping, and no glider weight rule.
  *
  * Pure: no React, store or UI imports. The messages are Java's, without the line end.
  */

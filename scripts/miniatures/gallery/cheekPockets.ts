@@ -1,7 +1,6 @@
 /**
  * Locate a staggered bank beside the visor by sectioning the converted
  * armor from behind. These are fitted cover dimensions, not weapon IDs.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

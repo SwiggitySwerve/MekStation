@@ -11,44 +11,19 @@ import {
   opponentId,
   playerId,
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
-import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import {
-  resolveCampaignAction,
-  type ICampaignBattle,
-} from '@/lib/campaign/battle/campaignBattle';
-import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
+  activation,
+  drive,
+} from '@/lib/campaign/battle/__tests__/driveCampaignBattle.test-helpers';
+import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
+import { type ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
+import { Facing, GamePhase, MovementType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
-import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { SoloBattleBoard } from '../SoloBattleBoard';
 import { MovementControls } from '../SoloBattleControls';
 import { soloMovementBands } from '../soloMovementOverlay';
-
-function drive(
-  battle: ICampaignBattle,
-  stop: (battle: ICampaignBattle) => boolean,
-): ICampaignBattle {
-  for (let step = 0; step < 80; step += 1) {
-    if (stop(battle)) return battle;
-    const active = campaignActivation(battle.session);
-    battle = resolveCampaignAction(
-      battle,
-      active
-        ? { kind: 'Pass', unitId: active }
-        : pendingInitiativeWinner(battle.session)
-          ? { kind: 'AdvancePhase', firstMover: GameSide.Player }
-          : { kind: 'AdvancePhase' },
-    );
-  }
-  throw new Error('The battle never reached the requested activation');
-}
-
-const at =
-  (phase: GamePhase, unitId: string) =>
-  ({ session }: ICampaignBattle) =>
-    session.currentState.phase === phase &&
-    campaignActivation(session) === unitId;
 
 function board(battle: ICampaignBattle, activeUnitId?: string | null) {
   return render(
@@ -75,12 +50,12 @@ let playerFire: ICampaignBattle;
 
 beforeAll(() => {
   const legacy = open({ damaged: false, mapRadius: 9 });
-  legacyMove = drive(legacy, at(GamePhase.Movement, playerId));
-  enemyMove = drive(legacy, at(GamePhase.Movement, opponentId));
-  playerFire = drive(legacy, at(GamePhase.WeaponAttack, playerId));
+  legacyMove = drive(legacy, activation(GamePhase.Movement, playerId));
+  enemyMove = drive(legacy, activation(GamePhase.Movement, opponentId));
+  playerFire = drive(legacy, activation(GamePhase.WeaponAttack, playerId));
   sequencedMove = drive(
     open({ damaged: false, mapRadius: 9, sequencedTurns: true }),
-    at(GamePhase.Movement, playerId),
+    activation(GamePhase.Movement, playerId),
   );
 });
 

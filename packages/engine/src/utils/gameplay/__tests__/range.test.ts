@@ -1,8 +1,3 @@
-/**
- * Range Tests
- * Tests for range calculations.
- */
-
 import { describe, it, expect } from '@jest/globals';
 
 import { RangeBracket } from '@/types/gameplay';
@@ -15,40 +10,17 @@ import {
 } from '@/utils/gameplay/range';
 
 describe('range', () => {
-  // =========================================================================
-  // Range Bracket Determination
-  // =========================================================================
-
   describe('getRangeBracket()', () => {
-    it('should return Short for 0-3 hexes', () => {
-      expect(getRangeBracket(0)).toBe(RangeBracket.Short);
-      expect(getRangeBracket(1)).toBe(RangeBracket.Short);
-      expect(getRangeBracket(2)).toBe(RangeBracket.Short);
-      expect(getRangeBracket(3)).toBe(RangeBracket.Short);
-    });
-
-    it('should return Medium for 4-6 hexes', () => {
-      expect(getRangeBracket(4)).toBe(RangeBracket.Medium);
-      expect(getRangeBracket(5)).toBe(RangeBracket.Medium);
-      expect(getRangeBracket(6)).toBe(RangeBracket.Medium);
-    });
-
-    it('should return Long for 7-15 hexes', () => {
-      expect(getRangeBracket(7)).toBe(RangeBracket.Long);
-      expect(getRangeBracket(10)).toBe(RangeBracket.Long);
-      expect(getRangeBracket(15)).toBe(RangeBracket.Long);
-    });
-
-    it('should return Extreme for 16+ hexes', () => {
-      expect(getRangeBracket(16)).toBe(RangeBracket.Extreme);
-      expect(getRangeBracket(20)).toBe(RangeBracket.Extreme);
-      expect(getRangeBracket(100)).toBe(RangeBracket.Extreme);
+    it.each([
+      ['Short', '0-3', [0, 1, 2, 3], RangeBracket.Short],
+      ['Medium', '4-6', [4, 5, 6], RangeBracket.Medium],
+      ['Long', '7-15', [7, 10, 15], RangeBracket.Long],
+      ['Extreme', '16+', [16, 20, 100], RangeBracket.Extreme],
+    ])('should return %s for %s hexes', (_name, _span, distances, bracket) => {
+      for (const distance of distances)
+        expect(getRangeBracket(distance)).toBe(bracket);
     });
   });
-
-  // =========================================================================
-  // Weapon Range Checking
-  // =========================================================================
 
   const mediumLaserRange: IWeaponRangeProfile = {
     short: 3,
@@ -108,10 +80,6 @@ describe('range', () => {
       expect(getMinimumRangePenalty(1, lrmRange)).toBe(6);
     });
   });
-
-  // =========================================================================
-  // Range Helpers
-  // =========================================================================
 
   describe('isAdjacent()', () => {
     it('should return true for adjacent hexes', () => {

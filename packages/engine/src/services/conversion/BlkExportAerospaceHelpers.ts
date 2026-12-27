@@ -43,11 +43,8 @@ import {
 } from '@/utils/construction/aerospace/fwsArmorIdentity';
 
 import { readBlkInteger } from './blkConstructionFields';
-import {
-  barArmorTypeCode,
-  validateBlkLine,
-  validateSupportBarRating,
-} from './BlkExportCommon';
+import { barArmorTypeCode, validateSupportBarRating } from './BlkExportCommon';
+import { validateBlkLines } from './blkLine';
 
 export type ExportableAerospaceUnit =
   | AerospaceState
@@ -285,27 +282,29 @@ export function resolveTransporters(
       liveBays === undefined || baysMatchRawTransporters(liveBays, rawBayLines);
 
     if (baysUnchanged) {
-      for (const line of liveTransporters) {
-        validateBlkLine(line, 'Aerospace transporter', errors);
-      }
-      return [...liveTransporters];
+      return validateBlkLines(
+        liveTransporters,
+        'Aerospace transporter',
+        errors,
+      );
     }
 
     // Bays were edited: exclude stale raw bay lines while preserving still-live quarters.
-    for (const line of rawQuartersLines) {
-      validateBlkLine(line, 'Aerospace transporter', errors);
-    }
-    return [...rawQuartersLines, ...serializeBays(liveBays, errors)];
+    return [
+      ...validateBlkLines(rawQuartersLines, 'Aerospace transporter', errors),
+      ...serializeBays(liveBays, errors),
+    ];
   }
 
   if (liveBays !== undefined && liveBays.length > 0) {
     return serializeBays(liveBays, errors);
   }
   if (nativeDoc?.transporters && nativeDoc.transporters.length > 0) {
-    for (const line of nativeDoc.transporters) {
-      validateBlkLine(line, 'Aerospace transporter', errors);
-    }
-    return [...nativeDoc.transporters];
+    return validateBlkLines(
+      nativeDoc.transporters,
+      'Aerospace transporter',
+      errors,
+    );
   }
   return [];
 }

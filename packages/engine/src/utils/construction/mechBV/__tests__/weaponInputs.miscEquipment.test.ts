@@ -26,6 +26,18 @@ function weaponTermsOf(
   );
 }
 
+/** Mech BV results for the stock Revenant with the extra mounts added. */
+function revenantWith(...mounts: UnitData['equipment']) {
+  const revenant = loadRevenant();
+  const unit: UnitData = {
+    ...revenant,
+    equipment: [...revenant.equipment, ...mounts],
+  };
+  const { breakdown, issues } = calculateUnitBV(unit, unit.id);
+  if (!breakdown) throw new Error('Missing Mech BV breakdown');
+  return { breakdown, issues, weapons: weaponTermsOf(breakdown) };
+}
+
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
 // MiscType.java:5158-5218 (F_SRCS is MiscType, not WeaponType),
 // Entity.java:5105-5134 (MiscMounted goes to miscList, not totalWeaponList),
@@ -72,22 +84,13 @@ describe('Mech BV weapon admission for non-weapon MiscType equipment', () => {
   });
 
   test('excludes other cataloged non-weapon MiscType equipment without category (rule-level, not name whitelist)', () => {
-    const revenant = loadRevenant();
-    const withMisc: UnitData = {
-      ...revenant,
-      equipment: [
-        ...revenant.equipment,
-        { id: 'improvedsmartroboticcontrolsystem', location: 'Unallocated' },
-        { id: 'communications-equipment', location: 'HEAD' },
-      ],
-    };
+    const { breakdown, issues, weapons } = revenantWith(
+      { id: 'improvedsmartroboticcontrolsystem', location: 'Unallocated' },
+      { id: 'communications-equipment', location: 'HEAD' },
+    );
 
-    const result = calculateUnitBV(withMisc, withMisc.id);
-    if (!result.breakdown) throw new Error('Missing Mech BV breakdown');
-
-    expect(result.breakdown.weaponCount).toBe(8);
-    expect(result.issues).toEqual([]);
-    const weapons = weaponTermsOf(result.breakdown);
+    expect(breakdown.weaponCount).toBe(8);
+    expect(issues).toEqual([]);
     expect(Object.keys(weapons)).toHaveLength(8);
     expect(
       Object.keys(weapons).some(
@@ -99,24 +102,12 @@ describe('Mech BV weapon admission for non-weapon MiscType equipment', () => {
   });
 
   test('control: retains a mutated genuine weapon on Unallocated and blank locations', () => {
-    const revenant = loadRevenant();
-    const withUnallocatedWeapon: UnitData = {
-      ...revenant,
-      equipment: [
-        ...revenant.equipment,
-        { id: 'light-machine-gun', location: 'Unallocated' },
-        { id: 'medium-laser', location: '' },
-      ],
-    };
-
-    const result = calculateUnitBV(
-      withUnallocatedWeapon,
-      withUnallocatedWeapon.id,
+    const { breakdown, weapons } = revenantWith(
+      { id: 'light-machine-gun', location: 'Unallocated' },
+      { id: 'medium-laser', location: '' },
     );
-    if (!result.breakdown) throw new Error('Missing Mech BV breakdown');
 
-    expect(result.breakdown.weaponCount).toBe(10);
-    const weapons = weaponTermsOf(result.breakdown);
+    expect(breakdown.weaponCount).toBe(10);
     expect(
       Object.entries(weapons).filter(
         ([key]) =>
@@ -133,23 +124,15 @@ describe('Mech BV weapon admission for non-weapon MiscType equipment', () => {
   });
 
   test('control: retains zero-BV genuine weapons and unresolved-weapon diagnostics', () => {
-    const revenant = loadRevenant();
-    const withZeroBVWeapon: UnitData = {
-      ...revenant,
-      equipment: [
-        ...revenant.equipment,
-        { id: 'support-ppc-snub-nose-registry', location: 'LEFT_TORSO' },
-      ],
-    };
+    const { breakdown, issues, weapons } = revenantWith({
+      id: 'support-ppc-snub-nose-registry',
+      location: 'LEFT_TORSO',
+    });
 
-    const result = calculateUnitBV(withZeroBVWeapon, withZeroBVWeapon.id);
-    if (!result.breakdown) throw new Error('Missing Mech BV breakdown');
-
-    expect(result.breakdown.weaponCount).toBe(9);
-    expect(result.issues).toEqual([
+    expect(breakdown.weaponCount).toBe(9);
+    expect(issues).toEqual([
       'Unresolved weapons (0 BV): support-ppc-snub-nose-registry',
     ]);
-    const weapons = weaponTermsOf(result.breakdown);
     expect(
       Object.entries(weapons).find(([key]) =>
         key.endsWith('.LT.support-ppc-snub-nose-registry'),
@@ -163,21 +146,12 @@ describe('Mech BV weapon admission for non-weapon MiscType equipment', () => {
   });
 
   test('control: retains genuine WeaponType mounts such as VGL and C3 Remote Sensor Launcher', () => {
-    const revenant = loadRevenant();
-    const withSpecialWeapons: UnitData = {
-      ...revenant,
-      equipment: [
-        ...revenant.equipment,
-        { id: 'vehicular-grenade-launcher', location: 'LEFT_TORSO' },
-        { id: 'isc3remotesensorlauncher-registry', location: 'RIGHT_TORSO' },
-      ],
-    };
+    const { breakdown, weapons } = revenantWith(
+      { id: 'vehicular-grenade-launcher', location: 'LEFT_TORSO' },
+      { id: 'isc3remotesensorlauncher-registry', location: 'RIGHT_TORSO' },
+    );
 
-    const result = calculateUnitBV(withSpecialWeapons, withSpecialWeapons.id);
-    if (!result.breakdown) throw new Error('Missing Mech BV breakdown');
-
-    expect(result.breakdown.weaponCount).toBe(10);
-    const weapons = weaponTermsOf(result.breakdown);
+    expect(breakdown.weaponCount).toBe(10);
     expect(
       Object.keys(weapons).some((key) =>
         key.endsWith('.LT.vehicular-grenade-launcher'),

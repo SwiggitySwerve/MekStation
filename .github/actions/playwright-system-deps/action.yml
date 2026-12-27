@@ -5,10 +5,8 @@ description: >-
   does no apt-get update and no download. A cache miss, a runner without image
   metadata, or a failed dpkg install runs the full `install-deps` as before.
 
-# Cache scope: actions/cache entries are readable by the ref that saved them
-# and by its base branch, never the other way round. Main's entry is therefore
-# visible to every PR, while a PR's own entry stays on that PR and cannot seed
-# a set that main later installs.
+# Cache scope: main's entry is visible to every PR, while a PR's own entry
+# stays on that PR and cannot seed a set that main later installs.
 #
 # PW_DEPS_CACHE_SALT is an optional env var on the calling job. It is appended
 # to the cache key and exists only to force a miss while proving the miss path.

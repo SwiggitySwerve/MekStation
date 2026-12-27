@@ -1,4 +1,3 @@
-import { waitFor } from '@testing-library/react';
 import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -22,45 +21,15 @@ import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => {
-  const gameplay = jest.requireActual('@/types/gameplay/GameSessionInterfaces');
-  const hex = jest.requireActual('@/types/gameplay/HexGridInterfaces');
+  const { adaptedUnitDouble } = jest.requireActual<
+    typeof import('./adaptedUnitDouble.test-helpers')
+  >('./adaptedUnitDouble.test-helpers');
   return {
     ...jest.requireActual('@/engine/adapters/CompendiumAdapter'),
     adaptUnit: jest.fn(
-      async (
-        unitRef: string,
-        options: {
-          readonly side?: typeof gameplay.GameSide.Player;
-          readonly position?: { readonly q: number; readonly r: number };
-          readonly facing?: typeof hex.Facing.North;
-        } = {},
-      ) => ({
-        id: unitRef,
-        side: options.side ?? gameplay.GameSide.Player,
-        position: options.position ?? { q: 0, r: 0 },
-        facing: options.facing ?? hex.Facing.North,
-        heat: 0,
-        movementThisTurn: hex.MovementType.Stationary,
-        hexesMovedThisTurn: 0,
-        armor: { center_torso: 30 },
-        structure: { center_torso: 20 },
-        startingInternalStructure: { center_torso: 20 },
-        destroyedLocations: [],
-        destroyedEquipment: [],
-        ammo: [],
-        pilotWounds: 0,
-        pilotConscious: true,
-        destroyed: false,
-        hasRetreated: false,
-        hasEjected: false,
-        lockState: gameplay.LockState.Pending,
-        weapons: [],
-        walkMP: 4,
-        runMP: 6,
-        jumpMP: 0,
-        heatSinks: 10,
-        heatSinkType: 'single',
-        tonnage: unitRef === 'atlas-as7-d' ? 100 : 75,
+      async (...args: Parameters<typeof adaptedUnitDouble>) => ({
+        ...(await adaptedUnitDouble(...args)),
+        tonnage: args[0] === 'atlas-as7-d' ? 100 : 75,
       }),
     ),
   };
@@ -107,11 +76,6 @@ function axialDistance(coord: { readonly q: number; readonly r: number }) {
   );
 }
 
-async function flushInitialEventPersist(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
-}
-
 describe('MatchHostRegistry unit bootstrap', () => {
   it('does not bootstrap a completed match', async () => {
     const store = new InMemoryMatchStore({ quiet: true });
@@ -150,7 +114,6 @@ describe('MatchHostRegistry unit bootstrap', () => {
     const host = await registry.getOrCreate(meta.matchId);
 
     expect(host).not.toBeNull();
-    await flushInitialEventPersist();
     const events = await store.getEvents(meta.matchId, 0);
     const created = events.find(
       (event) => event.type === GameEventType.GameCreated,
@@ -272,7 +235,6 @@ describe('MatchHostRegistry unit bootstrap', () => {
     const host = await registry.getOrCreate(meta.matchId);
 
     expect(host).not.toBeNull();
-    await flushInitialEventPersist();
     const events = await store.getEvents(meta.matchId, 0);
     const created = events.find(
       (event) => event.type === GameEventType.GameCreated,
@@ -344,15 +306,12 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
       await store.createMatch(meta);
       jest.mocked(adaptUnit).mockClear();
       const readMeta = store.getMatchMeta.bind(store);
-      let releaseFirst!: () => void;
-      const gate = new Promise<void>((resolve) => {
-        releaseFirst = resolve;
-      });
+      const gate = deferred();
       // Hold the first read after its empty registry lookup. Both bindings
       // start before release. A correct dedupe joins this pending creation;
       // it never needs a second store read to release the test barrier.
       jest.spyOn(store, 'getMatchMeta').mockImplementationOnce(async (id) => {
-        await gate;
+        await gate.promise;
         return readMeta(id);
       });
       const connections = sockets.map((socket, index) =>
@@ -365,16 +324,13 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
           diceSeed: 42,
         }),
       );
-      releaseFirst();
+      gate.resolve();
       const [first, second] = await Promise.all(connections);
       expect(first).not.toBeNull();
       expect(second).not.toBeNull();
       const unitsAdapted = jest.mocked(adaptUnit).mock.calls.length;
-      // Observe durable opening events before commands, without changing
-      // connection concurrency or relying on a fixed microtask count.
-      await waitFor(async () => {
-        expect(await store.getEvents(meta.matchId, 0)).toHaveLength(2);
-      });
+      // The opening is durable before either bind returns.
+      expect(await store.getEvents(meta.matchId, 0)).toHaveLength(2);
 
       // Each client joins, so it holds the head its orders have to quote.
       for (const [index, connection] of [first!, second!].entries()) {
@@ -453,10 +409,8 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
         unitsAdapted,
         sameHost: first!.host === second!.host,
         registryHost: registry.get(meta.matchId) === first!.host,
-        firstErrors: firstResult.filter((message) => message.kind === 'Error'),
-        secondErrors: secondResult.filter(
-          (message) => message.kind === 'Error',
-        ),
+        firstErrors: errorsOf(firstResult),
+        secondErrors: errorsOf(secondResult),
         firstAccepted: firstResult.some((message) => message.kind === 'Event'),
         secondAccepted: secondResult.some(
           (message) => message.kind === 'Event',
@@ -780,7 +734,6 @@ describe('a hosted match with the Few Minefields setting', () => {
   /** What the guest is sent when it joins the match hosted by `registry`. */
   async function guestJoins(registry: MatchHostRegistry, matchId: string) {
     const host = (await registry.getOrCreate(matchId))!;
-    await flushInitialEventPersist();
     const socket = new DedupeSocket();
     host.attachSocket(socket, 'pid_guest');
     await host.handleSessionJoin(

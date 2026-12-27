@@ -30,6 +30,8 @@
 
 import { randomBytes } from 'node:crypto';
 
+import type { ExpectedHeadRefusalCode } from '@/lib/events/journal/EventHistoryExpectedHead';
+
 /** Storage states a lease row may hold. `active` is the only non-terminal one. */
 const CORRECTION_LEASE_STATES = ['active', 'released', 'expired'] as const;
 
@@ -38,11 +40,9 @@ export type CorrectionLeaseState = (typeof CORRECTION_LEASE_STATES)[number];
 /**
  * The four facts a correction binds itself to.
  *
- * Named as its own shape because it is checked TWICE against the live head:
- * once when the lease is acquired, and again when the candidate is built,
- * since a head that moved in between would leave the build anchored to
- * history that is no longer there. Both checks go through one verifier, so
- * they cannot drift into two definitions of "still current".
+ * Named as its own shape because acquisition, build and activation each
+ * check it against the live head through one verifier, so they cannot drift
+ * into different definitions of "still current".
  */
 export interface IExpectedHeadBinding {
   readonly expectedBranchId: string;
@@ -86,9 +86,7 @@ export interface ICorrectionLeaseHandle {
  * owner that restarts after being taken over still knows its own lease id
  * and name, and only the epoch tells it the world moved on.
  */
-export interface IHeldCorrectionLease {
-  readonly leaseId: string;
-  readonly owner: string;
+export interface IHeldCorrectionLease extends ICorrectionLeaseHandle {
   readonly fencingEpoch: number;
 }
 
@@ -122,9 +120,7 @@ export type EventHistoryCorrectionLeaseErrorCode =
  * because a lease binds to a digest the expected-head module does not carry.
  */
 export type CorrectionLeaseStaleHeadReason =
-  | 'STALE_BRANCH'
-  | 'STALE_REVISION'
-  | 'STALE_GENERATION'
+  | ExpectedHeadRefusalCode
   | 'STALE_DIGEST';
 
 /** Every refusal in this seam carries one of the codes above. */

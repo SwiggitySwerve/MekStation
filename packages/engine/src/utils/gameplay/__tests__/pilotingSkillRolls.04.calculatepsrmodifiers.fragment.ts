@@ -15,166 +15,78 @@ import {
 
 describe('Piloting Skill Rolls', () => {
   describe('calculatePSRModifiers', () => {
-    it('should apply Easy Pilot to source-backed PSRs only when piloting is worse than 3', () => {
-      const terrainMods = calculatePSRModifiers({
-        psr: createRubblePSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-        pilotAbilities: [],
-        isQuadMek: false,
-        pilotingSkill: 5,
-      });
-      const damageMods = calculatePSRModifiers({
-        psr: createPlainPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-        pilotAbilities: [],
-        isQuadMek: false,
-        pilotingSkill: 5,
-      });
-      const skilledPilotMods = calculatePSRModifiers({
-        psr: createRubblePSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-        pilotAbilities: [],
-        isQuadMek: false,
-        pilotingSkill: 3,
-      });
-      const kickedMods = calculatePSRModifiers({
-        psr: createKickedPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-        pilotAbilities: [],
-        isQuadMek: false,
-        pilotingSkill: 5,
-      });
+    it.each([
+      ['rubble at piloting 5', createRubblePSR, 5, [-1]],
+      ['plain at piloting 5', createPlainPSR, 5, [-1]],
+      ['rubble at piloting 3', createRubblePSR, 3, []],
+      ['kick at piloting 5', createKickedPSR, 5, []],
+    ])(
+      'should apply Easy Pilot by trigger and skill: %s',
+      (_label, createPSR, pilotingSkill, values) => {
+        const mods = calculatePSRModifiers({
+          psr: createPSR('unit-1'),
+          componentDamage: DEFAULT_COMP_DAMAGE,
+          pilotWounds: 0,
+          unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+          pilotAbilities: [],
+          isQuadMek: false,
+          pilotingSkill,
+        });
 
-      expect(terrainMods).toEqual([
-        {
-          name: 'Piloting quirks',
-          source: 'quirk',
-          value: -1,
-        },
-      ]);
-      expect(damageMods).toEqual([
-        {
-          name: 'Piloting quirks',
-          source: 'quirk',
-          value: -1,
-        },
-      ]);
-      expect(skilledPilotMods).toHaveLength(0);
-      expect(kickedMods).toHaveLength(0);
-    });
+        expect(mods).toEqual(
+          values.map((value) => ({
+            name: 'Piloting quirks',
+            source: 'quirk',
+            value,
+          })),
+        );
+      },
+    );
 
-    it('should apply Unbalanced only to terrain PSRs', () => {
-      const terrainMods = calculatePSRModifiers({
-        psr: createRubblePSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.UNBALANCED],
-      });
-      const damageMods = calculatePSRModifiers({
-        psr: createPlainPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.UNBALANCED],
-      });
+    it.each([
+      ['Unbalanced', 'terrain', UNIT_QUIRK_IDS.UNBALANCED, createRubblePSR, 1],
+      ['No Arms', 'stand-up', UNIT_QUIRK_IDS.NO_ARMS, createStandingUpPSR, 2],
+    ])(
+      'should apply %s only to %s PSRs',
+      (_name, _trigger, quirkId, createPSR, value) => {
+        const modsFor = (psr: ReturnType<typeof createPSR>) =>
+          calculatePSRModifiers({
+            psr,
+            componentDamage: DEFAULT_COMP_DAMAGE,
+            pilotWounds: 0,
+            unitQuirks: [quirkId],
+          });
 
-      expect(terrainMods).toEqual([
-        {
-          name: 'Piloting quirks',
-          source: 'quirk',
-          value: 1,
-        },
-      ]);
-      expect(damageMods).toHaveLength(0);
-    });
-
-    it('should apply No Arms only to stand-up PSRs', () => {
-      const standUpMods = calculatePSRModifiers({
-        psr: createStandingUpPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.NO_ARMS],
-      });
-      const damageMods = calculatePSRModifiers({
-        psr: createPlainPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.NO_ARMS],
-      });
-
-      expect(standUpMods).toEqual([
-        {
-          name: 'Piloting quirks',
-          source: 'quirk',
-          value: 2,
-        },
-      ]);
-      expect(damageMods).toHaveLength(0);
-    });
+        expect(modsFor(createPSR('unit-1'))).toEqual([
+          { name: 'Piloting quirks', source: 'quirk', value },
+        ]);
+        expect(modsFor(createPlainPSR('unit-1'))).toHaveLength(0);
+      },
+    );
 
     it('should apply Maneuvering Ace to skidding, flanking-and-turning, and out-of-control PSRs only', () => {
-      const skidMods = calculatePSRModifiers({
-        psr: createSkiddingPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [],
-        pilotAbilities: ['maneuvering-ace'],
-      });
-      const flankingAndTurningMods = calculatePSRModifiers({
-        psr: createFlankingAndTurningPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [],
-        pilotAbilities: ['maneuvering_ace'],
-      });
-      const outOfControlMods = calculatePSRModifiers({
-        psr: {
-          ...createPlainPSR('unit-1'),
-          reasonCode: PSRTrigger.OutOfControl,
-          triggerSource: PSRTrigger.OutOfControl,
-        },
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [],
-        pilotAbilities: ['maneuvering_ace'],
-      });
-      const damageMods = calculatePSRModifiers({
-        psr: createPlainPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [],
-        pilotAbilities: ['maneuvering_ace'],
-      });
+      const ace = [{ name: 'Maneuvering Ace', source: 'spa', value: -1 }];
+      const outOfControl = {
+        ...createPlainPSR('unit-1'),
+        reasonCode: PSRTrigger.OutOfControl,
+        triggerSource: PSRTrigger.OutOfControl,
+      };
+      for (const [psr, ability, modifiers] of [
+        [createSkiddingPSR('unit-1'), 'maneuvering-ace', ace],
+        [createFlankingAndTurningPSR('unit-1'), 'maneuvering_ace', ace],
+        [outOfControl, 'maneuvering_ace', ace],
+        [createPlainPSR('unit-1'), 'maneuvering_ace', []],
+      ] as const) {
+        const mods = calculatePSRModifiers({
+          psr,
+          componentDamage: DEFAULT_COMP_DAMAGE,
+          pilotWounds: 0,
+          unitQuirks: [],
+          pilotAbilities: [ability],
+        });
 
-      expect(skidMods).toEqual([
-        {
-          name: 'Maneuvering Ace',
-          source: 'spa',
-          value: -1,
-        },
-      ]);
-      expect(flankingAndTurningMods).toEqual([
-        {
-          name: 'Maneuvering Ace',
-          source: 'spa',
-          value: -1,
-        },
-      ]);
-      expect(outOfControlMods).toEqual([
-        {
-          name: 'Maneuvering Ace',
-          source: 'spa',
-          value: -1,
-        },
-      ]);
-      expect(damageMods).toHaveLength(0);
+        expect(mods).toEqual(modifiers);
+      }
     });
 
     it('should apply Animal Mimicry only to quad Mek PSRs', () => {

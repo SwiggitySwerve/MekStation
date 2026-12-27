@@ -8,7 +8,6 @@ import type {
 /**
  * Stock IDs are exact and already family-qualified by the caller. Never
  * substitute a different tonnage or guess by display name.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import manifest from '../../../../public/miniatures/manifest.json';
 

@@ -1,28 +1,12 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import {
-  calculateECCMCountering,
   isECMDisrupted,
   getFriendlyECMSources,
   resolveC3ECMDisruption,
   type IECMSuite,
 } from '../electronicWarfare';
-
-function makeECM(
-  overrides: Partial<IECMSuite> & Pick<IECMSuite, 'entityId' | 'teamId'>,
-): IECMSuite {
-  return {
-    type: 'guardian',
-    mode: 'ecm',
-    operational: true,
-    position: { q: 0, r: 0 },
-    ...overrides,
-  };
-}
-
-// =============================================================================
-// 14.1: ECM Bubble Tracking
-// =============================================================================
+import { makeECM } from './electronicWarfare.test-helpers';
 
 describe('EW State Management', () => {
   it('destroyed ECM should not provide protection', () => {
@@ -45,28 +29,6 @@ describe('Complex Multi-ECM Scenarios', () => {
     };
     expect(getFriendlyECMSources({ q: 3, r: 0 }, 'A', state)).toHaveLength(1);
     expect(isECMDisrupted({ q: 3, r: 0 }, 'A', state)).toBe(true);
-  });
-
-  it('Angel ECM resists Guardian ECCM but falls to Angel ECCM', () => {
-    const enemyAngel = makeECM({ entityId: 'e1', teamId: 'B', type: 'angel' });
-    const guardianECCM = makeECM({
-      entityId: 'f1',
-      teamId: 'A',
-      mode: 'eccm',
-      type: 'guardian',
-    });
-    const angelECCM = makeECM({
-      entityId: 'f2',
-      teamId: 'A',
-      mode: 'eccm',
-      type: 'angel',
-    });
-
-    const result1 = calculateECCMCountering([enemyAngel], [guardianECCM]);
-    expect(result1.uncounteredEnemyECMs.length).toBe(1);
-
-    const result2 = calculateECCMCountering([enemyAngel], [angelECCM]);
-    expect(result2.uncounteredEnemyECMs.length).toBe(0);
   });
 });
 

@@ -44,7 +44,6 @@ const weapon: IWeaponAttack = {
   shortRange: 3,
   mediumRange: 6,
   longRange: 9,
-  isCluster: false,
 };
 const miss = () => ({
   dice: [1, 1] as const,

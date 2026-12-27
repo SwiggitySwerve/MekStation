@@ -58,6 +58,17 @@ async function post(body: unknown) {
   return res;
 }
 
+/** The definition the custom unit route answers for a stored unit. */
+async function storedDefinition(id: string) {
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: 'GET',
+    query: { id },
+  });
+  await customHandler(req, res);
+  expect(res._getStatusCode()).toBe(200);
+  return parseUnit(JSON.parse(res._getData()).parsedData);
+}
+
 beforeEach(() => getSQLiteService({ path: ':memory:' }).initialize());
 afterEach(() => resetSQLiteService());
 
@@ -69,13 +80,7 @@ it('retains a declared XL gyro through real API persistence and loading', async 
   expect(response._getStatusCode()).toBe(201);
   const id = parseImportResponse(response).data?.unitId;
   if (!id) throw new Error('Expected persisted XL source');
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: 'GET',
-    query: { id },
-  });
-  await customHandler(req, res);
-  expect(res._getStatusCode()).toBe(200);
-  const definition = parseUnit(JSON.parse(res._getData()).parsedData);
+  const definition = await storedDefinition(id);
   expect(definition.gyro?.type).toBe('XL');
   expect(
     new UnitLoaderService().mapToUnitState(definition, false).gyroType,
@@ -90,12 +95,7 @@ it('imports a design whose file leaves the model blank, as MegaMek publishes 133
   expect(response._getStatusCode()).toBe(201);
   const id = parseImportResponse(response).data?.unitId;
   if (!id) throw new Error('Expected persisted unit');
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: 'GET',
-    query: { id },
-  });
-  await customHandler(req, res);
-  const definition = parseUnit(JSON.parse(res._getData()).parsedData);
+  const definition = await storedDefinition(id);
   expect(
     new UnitLoaderService().mapToUnitState(definition, false),
   ).toMatchObject({ name: 'Annihilator', model: '' });
@@ -121,13 +121,7 @@ it('saves the raw gyro, cockpit and heat sink tokens and the import diagnostics 
   // The import result carries the same facts as warnings.
   expect(JSON.parse(response._getData()).data.warnings).toHaveLength(3);
 
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: 'GET',
-    query: { id },
-  });
-  await customHandler(req, res);
-  expect(res._getStatusCode()).toBe(200);
-  const definition = parseUnit(JSON.parse(res._getData()).parsedData);
+  const definition = await storedDefinition(id);
   const heatSinkCount = /^heat sinks:(\d+) /m.exec(sourceText)?.[1];
 
   // Derived values: what the pinned loader would pick.
@@ -172,12 +166,7 @@ it('keeps no diagnostics on a unit whose components were all recognised', async 
   expect(response._getStatusCode()).toBe(201);
   const id = parseImportResponse(response).data?.unitId;
   if (!id) throw new Error('Expected persisted unit');
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: 'GET',
-    query: { id },
-  });
-  await customHandler(req, res);
-  const definition = parseUnit(JSON.parse(res._getData()).parsedData);
+  const definition = await storedDefinition(id);
   expect(definition).toHaveProperty('mtfSource.gyro', 'Compact Gyro');
   expect(definition).not.toHaveProperty('mtfSource.diagnostics');
 });

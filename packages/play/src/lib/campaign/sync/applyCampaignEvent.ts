@@ -13,10 +13,9 @@
  *   3. the guest `campaignMirrorStore`, to advance the read-only mirror
  *      from host-broadcast events.
  *
- * The reducer is pure: it never mutates its input and returns a fresh
- * immutable state. Replaying an event log from sequence 0 therefore
- * reconstructs the host's authoritative state exactly (spec scenario
- * "Replaying the log reconstructs campaign state").
+ * The reducer is pure: it never mutates its input. Replaying an event log
+ * from sequence 0 therefore reconstructs the host's authoritative state
+ * exactly (spec scenario "Replaying the log reconstructs campaign state").
  */
 
 import type {
@@ -115,12 +114,12 @@ function reduceCampaignEvent<T extends CampaignEventType>(
 }
 
 /**
- * Apply one committed campaign event to a campaign state, returning a
- * fresh state. Pure — the input `state` is never mutated.
+ * Apply one committed campaign event to a campaign state. Pure — the input
+ * `state` is never mutated.
  *
  * A `CampaignSnapshotPublished` event REPLACES the state wholesale (it
- * is the baseline a joining guest starts from); every other event is an
- * incremental delta.
+ * is the baseline a joining guest starts from). Ledger events update it;
+ * identity events that other folds read leave it as it is.
  */
 export function applyCampaignEvent(
   state: ICampaignAuthoritativeState,

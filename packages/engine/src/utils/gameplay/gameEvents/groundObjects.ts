@@ -24,13 +24,8 @@ type GroundObjectPickedUpEventArgs = [
   capacityMarginTonnage: number,
 ];
 
-interface ICreateGroundObjectPickedUpEventInput extends IGameplayEventContext {
-  readonly object: IRepresentedGroundObjectState;
-  readonly from: IHexCoordinate;
-  readonly carryLocation: GroundObjectCarryLocation;
-  readonly capacityTonnage: number;
-  readonly capacityMarginTonnage: number;
-}
+type ICreateGroundObjectPickedUpEventInput = IGameplayEventContext &
+  Omit<IGroundObjectPickedUpPayload, 'objectId'>;
 
 type GroundObjectDroppedEventArgs = [
   ...GameplayEventContextArgs,
@@ -39,11 +34,8 @@ type GroundObjectDroppedEventArgs = [
   reason: IGroundObjectDroppedPayload['reason'],
 ];
 
-interface ICreateGroundObjectDroppedEventInput extends IGameplayEventContext {
-  readonly objectId: string;
-  readonly to: IHexCoordinate;
-  readonly reason: IGroundObjectDroppedPayload['reason'];
-}
+type ICreateGroundObjectDroppedEventInput = IGameplayEventContext &
+  IGroundObjectDroppedPayload;
 
 export function createGroundObjectPickedUpEvent(
   ...args:
@@ -135,12 +127,9 @@ function normalizeGroundObjectPickedUpEventInput(
 function normalizeGroundObjectDroppedEventInput(
   args: [ICreateGroundObjectDroppedEventInput] | GroundObjectDroppedEventArgs,
 ): ICreateGroundObjectDroppedEventInput {
-  if (typeof args[0] !== 'string') {
-    return args[0];
-  }
+  if (args.length === 1) return args[0];
 
-  const [gameId, sequence, turn, phase, unitId, objectId, to, reason] =
-    args as GroundObjectDroppedEventArgs;
+  const [gameId, sequence, turn, phase, unitId, objectId, to, reason] = args;
 
   return {
     gameId,

@@ -94,9 +94,6 @@ describe('terrain symbol defs are deterministic', () => {
 
 describe('building rooftops vary by hex', () => {
   it('chooses a deterministic variant index per hex', () => {
-    expect(terrainVariantIndex({ q: 3, r: -2 }, 3)).toBe(
-      terrainVariantIndex({ q: 3, r: -2 }, 3),
-    );
     const indices = new Set<number>();
     for (let q = -3; q <= 3; q++) {
       for (let r = -3; r <= 3; r++) {

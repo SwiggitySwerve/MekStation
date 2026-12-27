@@ -59,26 +59,18 @@ const DROPSHIP_TYPES = new Set<string>([UnitType.DROPSHIP, 'Dropship']);
 const SMALL_CRAFT_TYPES = new Set<string>([
   UnitType.SMALL_CRAFT,
   AerospaceSubType.SMALL_CRAFT,
-  'SmallCraft',
 ]);
 
 const AEROSPACE_OR_CAPITAL_UNIT_TYPES = new Set<string>([
   UnitType.AEROSPACE,
   UnitType.CONVENTIONAL_FIGHTER,
-  UnitType.SMALL_CRAFT,
-  UnitType.DROPSHIP,
-  UnitType.JUMPSHIP,
-  UnitType.WARSHIP,
-  UnitType.SPACE_STATION,
   'Aero',
   'AeroSpaceFighter',
   'ConvFighter',
   'FixedWingSupport',
-  'SmallCraft',
-  'Dropship',
-  'Jumpship',
-  'Warship',
-  'SpaceStation',
+  ...CAPITAL_SHIP_TYPES,
+  ...DROPSHIP_TYPES,
+  ...SMALL_CRAFT_TYPES,
 ]);
 
 export function isAerospaceOrCapitalUnitType(

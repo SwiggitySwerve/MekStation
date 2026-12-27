@@ -30,8 +30,6 @@ it.each([
   ).toBe(value);
 });
 
-// ProtoMechs cannot be adapted into a catalog battle, so the rule is asked
-// directly.
 it.each([
   [9, false],
   [13, true],

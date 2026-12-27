@@ -8,7 +8,6 @@ import {
   HIP_AND_GYRO,
   withDamage,
   makeGrid,
-  makeUnit,
   psrTuples,
 } from '@/engine/__tests__/interactiveRunningDamagePsr.test-helpers';
 import {
@@ -18,45 +17,19 @@ import {
 import {
   GameEventType,
   GamePhase,
-  GameSide,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
+import { appendEvent, isOwnedGameSession } from '@/utils/gameplay/gameSession';
+
 import {
-  advancePhase,
-  appendEvent,
-  createGameSession,
-  isOwnedGameSession,
-  rollInitiative,
-  startGame,
-} from '@/utils/gameplay/gameSession';
+  GUEST,
+  openP2pMovement,
+} from './intentTranslation.psrWiring.test-helpers';
 
 describe('running-with-damage PSRs on the AI, engine and P2P paths', () => {
   it('R-7 P2P host translation emits the same declare, PSR, lock events as the session path', () => {
-    const HOST = 'host-peer';
-    const GUEST = 'guest-peer';
-    let session = createGameSession(
-      {
-        mapRadius: 8,
-        turnLimit: 30,
-        victoryConditions: ['destroy_all'],
-        optionalRules: [],
-      },
-      [
-        makeUnit('host-0', GameSide.Player),
-        makeUnit('guest-0', GameSide.Opponent),
-      ],
-      {
-        id: 'match-1',
-        createdAt: '2026-04-30T00:00:00.000Z',
-        hostPeerId: HOST,
-        guestPeerId: GUEST,
-        sideOwners: { [GameSide.Player]: HOST, [GameSide.Opponent]: GUEST },
-      },
-    );
-    session = startGame(session, GameSide.Player);
-    session = rollInitiative(session, GameSide.Player, () => 6);
-    session = advancePhase(session);
+    let session = openP2pMovement();
     session = withDamage(session, 'guest-0', HIP_AND_GYRO);
     expect(isOwnedGameSession(session)).toBe(true);
     expect(session.currentState.phase).toBe(GamePhase.Movement);

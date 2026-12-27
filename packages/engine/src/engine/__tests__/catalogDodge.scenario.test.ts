@@ -23,10 +23,9 @@ import {
 } from '@/types/gameplay';
 import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 
-import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
-import { pilot, readCatalogUnit } from './catalogBattle';
+import { adapted, pilot } from './catalogBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** Jumps 5. */
@@ -46,10 +45,6 @@ function battle({
   abilities = ['dodge_maneuver'],
   firstMover = GameSide.Player,
 }: ISetting = {}) {
-  const adapted = (file: string, side: GameSide, id: string) => ({
-    ...adaptUnitFromData(readCatalogUnit(file), { side })!,
-    id,
-  });
   const queue: number[] = [];
   const session = new InteractiveSession(
     20,

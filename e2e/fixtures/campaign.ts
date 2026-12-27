@@ -1,4 +1,4 @@
-import { expect, Page } from '@playwright/test';
+import { expect, Page, type Response } from '@playwright/test';
 
 /**
  * Waits for the campaign store to be exposed on `window.__ZUSTAND_STORES__`.
@@ -9,7 +9,7 @@ import { expect, Page } from '@playwright/test';
  * hydration trails the navigation event by seconds. Poll on the real
  * condition (the store handle existing) instead of throwing immediately.
  */
-async function waitForCampaignStoreExposure(page: Page): Promise<void> {
+export async function waitForCampaignStoreExposure(page: Page): Promise<void> {
   await page.waitForFunction(
     () =>
       Boolean(
@@ -177,12 +177,25 @@ export async function saveCampaignInContext(page: Page): Promise<void> {
   }
 }
 
-export async function persistCampaignThroughDashboard(
+/** The next successful PUT of this campaign; start it before what saves. */
+export function waitForCampaignSave(
   page: Page,
   campaignId: string,
-): Promise<PersistedCampaignRecord> {
-  await saveCampaignInContext(page);
+): Promise<Response> {
+  return page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().includes(`/api/campaigns/${campaignId}`) &&
+      response.ok(),
+    { timeout: 30_000 },
+  );
+}
 
+/** Presses Save now on the campaign dashboard; resolves to the PUT response. */
+export async function saveCampaignOnDashboard(
+  page: Page,
+  campaignId: string,
+): Promise<Response> {
   await page.goto(`/gameplay/campaigns/${campaignId}`, {
     waitUntil: 'domcontentloaded',
   });
@@ -203,6 +216,16 @@ export async function persistCampaignThroughDashboard(
     ),
     page.getByTestId('campaign-save-now-btn').click(),
   ]);
+  return saveResponse;
+}
+
+export async function persistCampaignThroughDashboard(
+  page: Page,
+  campaignId: string,
+): Promise<PersistedCampaignRecord> {
+  await saveCampaignInContext(page);
+
+  const saveResponse = await saveCampaignOnDashboard(page, campaignId);
   const saved = (await saveResponse.json()) as {
     campaignId?: unknown;
     version?: unknown;
@@ -304,6 +327,14 @@ export async function deleteCampaign(
     await evaluateDelete();
   }
 
+  await deleteServerCampaign(page, campaignId);
+}
+
+/** Deletes the server's record of a campaign; a missing one is fine. */
+export async function deleteServerCampaign(
+  page: Page,
+  campaignId: string,
+): Promise<void> {
   await page.evaluate(async (id) => {
     const response = await fetch(`/api/campaigns/${encodeURIComponent(id)}`, {
       method: 'DELETE',

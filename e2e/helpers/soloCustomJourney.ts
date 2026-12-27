@@ -109,6 +109,17 @@ export function armorTotal(points: Points): number {
 const short = (current: Readonly<Record<string, number>>, max: object) =>
   Object.entries(max).some(([key, value]) => (current[key] ?? value) < value);
 
+/** Whether any location has less armor or structure left than its maximum. */
+function plateShort({ condition, limits }: ICustomSeat): boolean {
+  return (
+    short(condition!.currentArmorPerLocation, limits.maxArmorPerLocation) ||
+    short(
+      condition!.currentStructurePerLocation,
+      limits.maxStructurePerLocation,
+    )
+  );
+}
+
 /**
  * What the saved condition says about the unit, from the desk alone. `hull`
  * is lost armor or structure or any wreckage; `stores` is spent ammunition.
@@ -122,11 +133,7 @@ export function wearOf(seat: ICustomSeat): {
   expect(condition, seat.unit.unitName + ' condition').toBeDefined();
   return {
     hull:
-      short(condition!.currentArmorPerLocation, limits.maxArmorPerLocation) ||
-      short(
-        condition!.currentStructurePerLocation,
-        limits.maxStructurePerLocation,
-      ) ||
+      plateShort(seat) ||
       condition!.destroyedLocations.length > 0 ||
       condition!.destroyedComponents.length > 0,
     stores: short(condition!.ammoRemaining, limits.maxAmmoPerBin),
@@ -149,14 +156,7 @@ export function expectWearVerdict(desk: IDesk, seat: ICustomSeat): void {
   expect(damaged.map((r) => r.severity)).toEqual(
     wear.hull && mayLaunch ? ['warning'] : [],
   );
-  const { condition, limits } = seat;
-  const shortfall =
-    short(condition!.currentArmorPerLocation, limits.maxArmorPerLocation) ||
-    short(
-      condition!.currentStructurePerLocation,
-      limits.maxStructurePerLocation,
-    ) ||
-    wear.stores;
+  const shortfall = plateShort(seat) || wear.stores;
   const tickets = desk.repairs.filter(
     (t) =>
       t.unitId === seat.unit.unitId &&

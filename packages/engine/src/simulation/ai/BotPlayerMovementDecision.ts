@@ -234,19 +234,10 @@ function rollMovementType({
   }
 
   if (unit.isRetreating) {
-    const choice = retreatMovementType({
+    return retreatMovementType({
       walkAvailable: capability.walkMP > 0,
       runAvailable: capability.runMP > 0,
     });
-    switch (choice) {
-      case 'run':
-        return MovementType.Run;
-      case 'walk':
-        return MovementType.Walk;
-      case 'stationary':
-      default:
-        return MovementType.Stationary;
-    }
   }
 
   const canJump =

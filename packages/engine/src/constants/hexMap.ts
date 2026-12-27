@@ -1,4 +1,7 @@
-import { hexDistance as axialHexDistance } from '@/utils/gameplay/hexMath';
+import {
+  cubeRound,
+  hexDistance as axialHexDistance,
+} from '@/utils/gameplay/hexMath';
 
 /**
  * Hex Map Constants
@@ -114,23 +117,14 @@ export function pixelToHex(
   return roundAxial(q, r);
 }
 
+/**
+ * Round fractional axial coordinates to the picked hex. `cubeRound` gets r as y,
+ * not as the third axis: that order decides which hex a point on a tie picks
+ * (the q correction must beat both others, else r wins only over -q-r).
+ */
 function roundAxial(q: number, r: number): { q: number; r: number } {
-  const s = -q - r;
-  let rq = Math.round(q);
-  let rr = Math.round(r);
-  const rs = Math.round(s);
-
-  const qDiff = Math.abs(rq - q);
-  const rDiff = Math.abs(rr - r);
-  const sDiff = Math.abs(rs - s);
-
-  if (qDiff > rDiff && qDiff > sDiff) {
-    rq = -rr - rs;
-  } else if (rDiff > sDiff) {
-    rr = -rq - rs;
-  }
-
-  return { q: rq, r: rr };
+  const { x, y } = cubeRound({ x: q, y: r, z: -q - r });
+  return { q: x, r: y };
 }
 
 /**

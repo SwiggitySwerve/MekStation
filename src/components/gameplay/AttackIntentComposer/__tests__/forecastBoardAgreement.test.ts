@@ -290,15 +290,7 @@ describe('compact firing preview uses the composing actor and the focused target
   const session = encounter();
   const actor = 'attacker';
   const context = {
-    active: true,
-    attackerId: actor,
-    unit: session.currentState.units[actor],
-    weapons: [weapon, { ...weapon, id: 'second' }],
-    session,
-    grid: createRecoveredGridFromSession(session),
-    gunnery: 4,
-    heatDissipation: 10,
-    movementHeat: 0,
+    ...composerContext(session),
     viewerTokens: session.units.map((unit) =>
       unitStateToToken(unit.id, session.currentState.units[unit.id], unit),
     ),

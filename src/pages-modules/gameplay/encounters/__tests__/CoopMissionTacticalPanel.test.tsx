@@ -157,10 +157,10 @@ function ports(
   } as ICoopMissionEntryPorts & { fetchImpl: jest.Mock };
 }
 
-function renderPanel(
+function panel(
   props: Partial<React.ComponentProps<typeof CoopMissionTacticalPanel>> = {},
 ) {
-  return render(
+  return (
     <CoopMissionTacticalPanel
       gameSessionId={MATCH_ID}
       encounterCampaignId="campaign-1"
@@ -168,8 +168,14 @@ function renderPanel(
       routeMissionId="mission-1"
       ports={ports()}
       {...props}
-    />,
+    />
   );
+}
+
+function renderPanel(
+  props: Partial<React.ComponentProps<typeof CoopMissionTacticalPanel>> = {},
+) {
+  return render(panel(props));
 }
 
 beforeEach(() => {
@@ -537,15 +543,7 @@ describe('CoopMissionTacticalPanel', () => {
     expect(load).not.toHaveBeenCalled();
 
     sessionMirror = { currentState: { status: GameStatus.Completed } };
-    rerender(
-      <CoopMissionTacticalPanel
-        gameSessionId={MATCH_ID}
-        encounterCampaignId="campaign-1"
-        routeCampaignId="campaign-1"
-        routeMissionId="mission-1"
-        ports={ports()}
-      />,
-    );
+    rerender(panel());
     await waitFor(() => expect(load).toHaveBeenCalledTimes(2), {
       timeout: 4000,
     });

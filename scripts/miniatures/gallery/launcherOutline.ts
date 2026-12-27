@@ -1,7 +1,6 @@
 /**
  * Recover the artist's lip, in model units, from a shell already accepted
  * by launcherPlate. The pod's support rails and back are not its face.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

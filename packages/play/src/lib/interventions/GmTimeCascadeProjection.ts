@@ -7,6 +7,8 @@ import type {
   IInterventionLedgerRecord,
 } from '@/types/interventions';
 
+import { projectedEffectsForRecord } from './gmInterventionHelpers';
+
 type TimeCascadeRecord = IInterventionLedgerRecord<
   IGmPrivateMetadata,
   IGmTimeCascadePublicEffect,
@@ -16,12 +18,7 @@ type TimeCascadeRecord = IInterventionLedgerRecord<
 export function projectTimeCascadeEffectsForRecord(
   record: TimeCascadeRecord,
 ): readonly IGmTimeCascadeProjectedEffect[] {
-  if (!record.domainPayload) return [];
-
-  return record.domainPayload.projectedEffects.map((effect) => ({
-    ...effect,
-    interventionId: record.id,
-  }));
+  return projectedEffectsForRecord(record);
 }
 
 export function applyGmTimeCascadeProjectedEffects(

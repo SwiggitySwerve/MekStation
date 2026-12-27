@@ -17,8 +17,6 @@ import type {
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 import { bombPoints } from './bombs';
 
-// Arc → armor map
-
 /**
  * Armor remaining per firing arc.
  * ASF / CF: `nose`, `leftWing`, `rightWing`, `aft`.
@@ -41,8 +39,6 @@ export type AerospaceAirborneState =
   | 'airborne'
   | 'landing';
 
-// Attack direction (inbound attack relative to target facing)
-
 /**
  * Attack direction used when choosing an aerospace hit-location table.
  * This is the direction the attack is COMING FROM relative to the target —
@@ -54,8 +50,6 @@ export enum AerospaceAttackDirection {
   SIDE_RIGHT = 'side_right',
   REAR = 'rear',
 }
-
-// Combat state
 
 /** How an aircraft goes off the map: to come back, or for good. */
 export type FlightExit = 'return' | 'for-good';
@@ -94,8 +88,6 @@ export interface IFlightState {
 /**
  * Aerospace combat state carried for the duration of a battle.
  *
- * Spec requires: `currentSI, armorByArc, heat, fuelRemaining, controlRollsFailed,
- * thrustPenalty, offMap, offMapReturnTurn` (see aerospace-unit-system delta).
  */
 export interface IAerospaceCombatState {
   /** Construction-time SI ceiling; `currentSI` must never exceed this. */
@@ -320,12 +312,8 @@ export function setArcArmor(
   return { ...armor, [arcArmorKey(arc)]: value };
 }
 
-// State construction
-
-/**
- * Build a fresh combat state for an aerospace unit at battle start.
- */
-export function createAerospaceCombatState(params: {
+/** What an aircraft brings to a battle from how it is built and placed. */
+export interface IAerospaceConstruction {
   readonly maxSI: number;
   readonly armorByArc: IAerospaceArcArmor;
   readonly heatSinks: number;
@@ -337,7 +325,7 @@ export function createAerospaceCombatState(params: {
    * `AerospaceToken` render fallback. Pass `0` to spawn the unit landed.
    */
   readonly altitude?: number;
-  /** Velocity entering the current turn. Defaults to 0. */
+  /** Velocity entering the first turn. Defaults to 0. */
   readonly currentVelocity?: number;
   /** Velocity after this turn's thrust spending. Defaults to currentVelocity. */
   readonly nextVelocity?: number;
@@ -345,13 +333,24 @@ export function createAerospaceCombatState(params: {
   readonly airborneState?: AerospaceAirborneState;
   /** Dogfight opponent if the scenario starts mid-dogfight. */
   readonly dogfightWith?: string;
+  /** A small craft that hovers instead of flying forwards. */
   readonly spheroid?: true;
+  /** A conventional fighter that can take off and land straight up. */
   readonly vstol?: true;
+  /** A support aircraft that needs a short runway only. */
   readonly stol?: true;
+  /** Bombs it can be loaded with; absent for none. */
   readonly bombCapacity?: number;
+  /** Bombs its bomb bay holds; absent without the quirk for it. */
   readonly bayCapacity?: number;
-  readonly bombStock?: IBombLoad;
-}): IAerospaceCombatState {
+}
+
+/**
+ * Build a fresh combat state for an aerospace unit at battle start.
+ */
+export function createAerospaceCombatState(
+  params: IAerospaceConstruction & { readonly bombStock?: IBombLoad },
+): IAerospaceCombatState {
   const altitude = params.altitude ?? 1;
   const currentVelocity = params.currentVelocity ?? 0;
 

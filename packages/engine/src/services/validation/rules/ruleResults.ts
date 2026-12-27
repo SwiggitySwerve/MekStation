@@ -4,7 +4,6 @@ import {
   type IUnitValidationError,
   type IUnitValidationRuleDefinition,
   type IUnitValidationRuleResult,
-  type IValidationErrorDetails,
   type UnitValidationSeverity,
   createUnitValidationError,
   createUnitValidationRuleResult,
@@ -19,13 +18,9 @@ interface IRuleResultDiagnostics {
   readonly infos?: readonly IUnitValidationError[];
 }
 
-interface IRuleErrorOptions {
-  readonly field?: string;
-  readonly expected?: string;
-  readonly actual?: string;
-  readonly suggestion?: string;
-  readonly details?: IValidationErrorDetails;
-}
+type IRuleErrorOptions = Readonly<
+  NonNullable<Parameters<typeof createUnitValidationError>[5]>
+>;
 
 export function createRuleResult(
   rule: RuleIdentity,

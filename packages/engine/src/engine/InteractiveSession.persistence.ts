@@ -276,12 +276,5 @@ function showMatchLogDivergenceToast(): void {
 
 export function reportMatchLogDivergence(error: unknown): void {
   logger.error(MATCH_LOG_DIVERGENCE_MESSAGE, error);
-  if (typeof process !== 'undefined' && process.env.NODE_ENV === 'test') {
-    const testConsole = Reflect.get(globalThis, 'console') as Pick<
-      Console,
-      'error'
-    >;
-    testConsole.error(MATCH_LOG_DIVERGENCE_MESSAGE, error);
-  }
   showMatchLogDivergenceToast();
 }

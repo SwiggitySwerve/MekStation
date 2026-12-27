@@ -120,6 +120,24 @@ function makeLedger(): InterventionLedger<IGmCombatInterventionState> {
   );
 }
 
+/** A started, sequenced game over `roster`, with a fixed seed. */
+function newGame(roster: Parameters<typeof createGameSession>[1]) {
+  return startGame(
+    createGameSession(
+      {
+        mapRadius: 6,
+        turnLimit: 10,
+        optionalRules: [],
+        victoryConditions: ['elimination'],
+        seed: 12,
+      },
+      roster,
+      { id: 'game-1', sequencedTurns: true },
+    ),
+    GameSide.Player,
+  );
+}
+
 describe('GmTacticalCommandPreviewAdapter', () => {
   it('builds structured preview intents for command descriptors', () => {
     expect(buildGmTacticalCommandIntent('gm.set-damage', makeCtx())).toEqual({
@@ -132,26 +150,13 @@ describe('GmTacticalCommandPreviewAdapter', () => {
   });
 
   it('previews the early window for an adjacent Street Fighter in a new game', () => {
-    const base = startGame(
-      createGameSession(
-        {
-          mapRadius: 6,
-          turnLimit: 10,
-          optionalRules: [],
-          victoryConditions: ['elimination'],
-          seed: 12,
-        },
-        [
-          turnUnit('atlas-1', {
-            side: GameSide.Player,
-            abilities: ['street_fighter'],
-          }),
-          turnUnit('locust-1'),
-        ],
-        { id: 'game-1', sequencedTurns: true },
-      ),
-      GameSide.Player,
-    );
+    const base = newGame([
+      turnUnit('atlas-1', {
+        side: GameSide.Player,
+        abilities: ['street_fighter'],
+      }),
+      turnUnit('locust-1'),
+    ]);
     const state = makeState();
     // Both units have finished moving, so the engine would accept the advance.
     const units = {
@@ -190,20 +195,10 @@ describe('GmTacticalCommandPreviewAdapter', () => {
       return () => rolls.shift() ?? 1;
     };
     const freshSession = () =>
-      startGame(
-        createGameSession(
-          {
-            mapRadius: 6,
-            turnLimit: 10,
-            optionalRules: [],
-            victoryConditions: ['elimination'],
-            seed: 12,
-          },
-          [turnUnit('player-1'), { ...turnUnit('opfor-1'), name: 'Marauder' }],
-          { id: 'game-1', sequencedTurns: true },
-        ),
-        GameSide.Player,
-      );
+      newGame([
+        turnUnit('player-1'),
+        { ...turnUnit('opfor-1'), name: 'Marauder' },
+      ]);
     const previewFor = (session: IGameSession) =>
       createGmTacticalCommandPreview({
         ledger: makeLedger(),

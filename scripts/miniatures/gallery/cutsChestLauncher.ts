@@ -1,6 +1,5 @@
 /**
  * A centered vertical missile plate can extend into a low cockpit box.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {

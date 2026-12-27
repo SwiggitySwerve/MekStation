@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { MechPartMaterial, type IMechPart } from '../../tabletop/mechKitParts';
 import { voxelStudy, type VoxelLayer } from './blocks';
 

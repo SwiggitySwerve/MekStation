@@ -16,10 +16,7 @@ import React from 'react';
 import type { IEquipmentItem } from '@/types/equipment';
 
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import {
-  BattleArmorStoreContext,
-  createNewBattleArmorStore,
-} from '@/stores/useBattleArmorStore';
+import { createNewBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -59,11 +56,7 @@ function lightStore() {
 }
 
 function renderEditor(store: ReturnType<typeof lightStore>) {
-  return render(
-    <BattleArmorStoreContext.Provider value={store}>
-      <BattleArmorCustomizer store={store} initialTab="squad" />
-    </BattleArmorStoreContext.Provider>,
-  );
+  return render(<BattleArmorCustomizer store={store} initialTab="squad" />);
 }
 
 describe('Battle Armor build guidance', () => {
@@ -104,7 +97,6 @@ describe('Battle Armor build guidance', () => {
 
   it('takes the user from the Build Status issue to the focused armor control', async () => {
     const store = lightStore();
-    store.setState({ squadSize: 4 });
     renderEditor(store);
     // Move to another tab so the correction has to navigate.
     fireEvent.click(screen.getByRole('tab', { name: /Chassis/ }));

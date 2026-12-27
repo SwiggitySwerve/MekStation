@@ -156,20 +156,6 @@ export function physicalTargetObjectTypeForUnitType(
 }
 
 /**
- * Canonical declaration
- * shape emitted by players (human UI + bot). `limb` is required for
- * `punch` and `kick` (which arm / leg) and may be supplied for club
- * attacks. Other attack types ignore `limb`.
- */
-export interface IPhysicalAttackDeclaration {
-  readonly attackerId: string;
-  readonly targetId: string;
-  readonly attackType: PhysicalAttackType;
-  readonly limb?: PhysicalAttackLimb;
-  readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;
-}
-
-/**
  * `limb` is required
  * for `punch` and `kick`. We model it as arm-only / leg-only /
  * either to keep the restriction validator narrow.
@@ -402,5 +388,4 @@ export type {
   IPhysicalAttackCandidate,
   IPhysicalAttackOption,
   IPhysicalAttackSelfRisk,
-  IPhysicalAttackUnitStatePair,
 } from './typesOptions';

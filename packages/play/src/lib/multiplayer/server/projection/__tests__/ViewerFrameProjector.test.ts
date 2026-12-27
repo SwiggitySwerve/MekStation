@@ -61,11 +61,6 @@ class FakeMembershipSource implements IMembershipSource {
     }
     return this.row;
   }
-
-  /** Returns the session membership epoch. */
-  public async currentMembershipRevision(): Promise<number> {
-    return this.row.membershipRevision;
-  }
 }
 
 /** Mints the branded viewer these rows project for. */

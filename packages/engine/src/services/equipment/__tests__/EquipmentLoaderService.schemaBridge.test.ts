@@ -115,9 +115,6 @@ describe('EquipmentLoaderService schema-bridge gate', () => {
   });
 
   it('warns on ammunition drift when no $schema header is present', async () => {
-    // Ammunition files in the real corpus omit `$schema`; the gate
-    // falls back to the AmmunitionContract default validator. Verifies
-    // the default-validator path actually fires.
     mockedReadJsonFile.mockImplementation(async (relPath: string) => {
       if (relPath === 'index.json') {
         return buildIndex('ammunition', ['ammunition/fake.json']);

@@ -453,13 +453,6 @@ export function computeSupportPatchworkArmorWeight(
       reason: `Incomplete patchwork armor: per-location sum (${sumPoints}) does not match totalArmorPoints (${expectedTotalPoints})`,
     };
   }
-  if (!Number.isFinite(rawWeight)) {
-    return {
-      ok: false,
-      reason: 'Non-finite patchwork armor tonnage',
-    };
-  }
-
   // TestEntity.java:600-616,1017-1018 + UnitVerifierOptions.xml:124:
   // TestSupportVehicle.calculateWeightExact() uses getWeightAllocatedArmor()
   // (HALF_TON via ceilMaxHalf for all tonnages, including small < 5 t SVs).
@@ -473,16 +466,6 @@ export function computeSupportPatchworkArmorWeight(
           rawWeight,
           isSmallSupportVehicle(tonnage) ? 'kilogram' : 'half-ton',
         );
-
-  if (
-    !Number.isFinite(allocatedWeight) ||
-    !Number.isFinite(entityArmorWeight)
-  ) {
-    return {
-      ok: false,
-      reason: 'Non-finite rounded patchwork armor tonnage',
-    };
-  }
 
   return {
     ok: true,

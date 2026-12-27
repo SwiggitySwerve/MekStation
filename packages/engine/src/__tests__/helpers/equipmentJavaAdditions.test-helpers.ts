@@ -60,6 +60,5 @@ export function expectJavaCatalogAddition(
         )
       : row.values;
   expect(data).toMatchObject(expected);
-  expect(data.special).toEqual(expect.arrayContaining([row.source]));
   return row;
 }

@@ -1,13 +1,4 @@
-/**
- * Tab Manager Store
- *
- * Manages tab lifecycle without containing unit data.
- * - Tab IDs and ordering
- * - Active tab selection
- * - Tab open/close/reorder operations
- *
- * Unit data is stored separately in individual unit stores.
- */
+/** Tabs only: unit data lives in the unit stores. */
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -99,9 +90,6 @@ export interface TabManagerState {
   /** Rename a tab */
   renameTab: (tabId: string, name: string) => void;
 
-  /** Reorder tabs */
-  reorderTabs: (fromIndex: number, toIndex: number) => void;
-
   /** Add a tab directly (for loaded units with pre-existing store) */
   addTab: (
     tabInfo: Omit<TabInfo, 'tonnage' | 'techBase' | 'unitType'> & {
@@ -128,7 +116,6 @@ export interface TabManagerState {
   // Helpers
   // ==========================================================================
 
-  getActiveTab: () => TabInfo | null;
   setLoading: (loading: boolean) => void;
 }
 
@@ -153,10 +140,6 @@ interface SanitizeResult {
  * - Cached data has tabs with invalid (non-UUID) IDs
  * - Cached data has legacy tech-base aliases
  * - Migration from older data formats
- *
- * @param tabs - Array of tabs from localStorage
- * @param activeTabId - Current active tab ID
- * @returns Sanitized tabs and potentially updated activeTabId
  */
 function sanitizeTabsOnHydration(
   tabs: (TabInfo | null)[] | undefined,
@@ -309,13 +292,12 @@ export const useTabManagerStore = create<TabManagerState>()(
         if (!store) return null;
 
         const unitState = store.getState();
-        const originalTab = get().tabs.find((t) => t.id === tabId);
         const tabInfo: TabInfo = {
           id: unitState.id,
           name: unitState.name,
           tonnage: unitState.tonnage,
           techBase: unitState.techBase,
-          unitType: originalTab?.unitType ?? UnitType.BATTLEMECH,
+          unitType: UnitType.BATTLEMECH,
         };
 
         set((state) => ({
@@ -378,15 +360,6 @@ export const useTabManagerStore = create<TabManagerState>()(
         }
       },
 
-      reorderTabs: (fromIndex, toIndex) => {
-        set((state) => {
-          const newTabs = [...state.tabs];
-          const [removed] = newTabs.splice(fromIndex, 1);
-          newTabs.splice(toIndex, 0, removed);
-          return { tabs: newTabs };
-        });
-      },
-
       addTab: (tabInfo) => {
         // Get unit store to fill in missing info
         const unitStore = getUnitStore(tabInfo.id);
@@ -434,15 +407,6 @@ export const useTabManagerStore = create<TabManagerState>()(
       // =======================================================================
       // Helpers
       // =======================================================================
-
-      getActiveTab: () => {
-        const state = get();
-        // Defensive check for hydration race condition
-        if (!state.tabs || !Array.isArray(state.tabs)) {
-          return null;
-        }
-        return state.tabs.find((t) => t.id === state.activeTabId) ?? null;
-      },
 
       setLoading: (loading) => set({ isLoading: loading }),
     }),

@@ -1,9 +1,3 @@
-/**
- * Unit Loader Service - Equipment Mapping
- *
- * Functions for mapping equipment arrays from serialized units to mounted equipment instances.
- */
-
 import type { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import type { TechBase } from '@/types/enums/TechBase';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
@@ -79,7 +73,6 @@ export function mapEquipmentWithDiagnostics(
       location,
     );
 
-    // Look up equipment using multiple resolution strategies
     const { equipmentDef, resolvedId } = resolveEquipmentId(
       item.id,
       unitTechBase,
@@ -91,7 +84,6 @@ export function mapEquipmentWithDiagnostics(
 
     if (equipmentDef) {
       const instanceId = nextMountId(location, item.id);
-      // Log if we resolved through normalization/aliasing
       if (resolvedId !== item.id) {
         logger.debug(`Equipment ID resolved: "${item.id}" -> "${resolvedId}"`);
       }

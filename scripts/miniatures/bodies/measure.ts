@@ -12,6 +12,7 @@ import {
   areaVector,
   cross,
   dot,
+  lerp,
   mul,
   sub,
   weldKey,
@@ -50,6 +51,12 @@ export function bounds(mesh: readonly (readonly Vec3[])[]): IBounds {
       }
   return { lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] };
 }
+
+/** The middle of a shell's box. */
+export const middleOf = (mesh: Mesh): Vec3 => {
+  const { lo, hi } = bounds(mesh);
+  return lerp(lo, hi, 0.5);
+};
 
 export interface IWelded {
   readonly points: readonly Vec3[];
@@ -187,7 +194,6 @@ function patches(mesh: Mesh): Mesh[] {
   const root = connectedVertices(
     mesh.length,
     Uint32Array.from(pairs.flatMap(([a, b]) => [a, b, b])),
-    () => true,
   );
   const groups = new Map<number, Mesh>();
   mesh.forEach((t, face) => {

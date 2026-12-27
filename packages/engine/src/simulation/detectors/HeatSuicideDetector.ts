@@ -1,10 +1,3 @@
-/**
- * HeatSuicideDetector - Detects units generating excessive heat
- *
- * Identifies units that generate heat above a configurable threshold,
- * with an exemption for units in last-ditch scenarios (outnumbered 3:1 or more).
- */
-
 import type { IAnomaly } from '@/types/simulation-viewer/IAnomaly';
 
 import {
@@ -34,7 +27,6 @@ const DEFAULT_HEAT_THRESHOLD = 30;
 const LAST_DITCH_RATIO = 3;
 
 interface DetectorTrackingState {
-  heatPerUnitPerTurn: Map<number, Map<string, number>>;
   destroyedUnits: Set<string>;
   anomalies: IAnomaly[];
   anomalyCounter: number;
@@ -73,7 +65,6 @@ export class HeatSuicideDetector {
     threshold: number = DEFAULT_HEAT_THRESHOLD,
   ): IAnomaly[] {
     const state: DetectorTrackingState = {
-      heatPerUnitPerTurn: new Map(),
       destroyedUnits: new Set(),
       anomalies: [],
       anomalyCounter: 0,
@@ -100,12 +91,6 @@ export class HeatSuicideDetector {
   ): void {
     const payload = getPayload(event, GameEventType.HeatGenerated);
     const { unitId, newTotal } = payload;
-
-    if (!heatState.heatPerUnitPerTurn.has(event.turn)) {
-      heatState.heatPerUnitPerTurn.set(event.turn, new Map());
-    }
-    const turnHeat = heatState.heatPerUnitPerTurn.get(event.turn)!;
-    turnHeat.set(unitId, newTotal);
 
     if (newTotal > threshold) {
       if (

@@ -14,11 +14,12 @@ import path from 'node:path';
 
 import type { IUnitContract } from '@/types/contracts';
 
+import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
 import {
-  getBlkExportService,
-  type ExportableBlkUnit,
-} from '@/services/conversion/BlkExportServiceCore';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
+  exportBlkOrThrow as exportOrThrow,
+  openFromContract,
+  parseBlkOrThrow,
+} from '@/services/units/__tests__/infantryBlkRoundTrip.test-helpers';
 import { AerospaceUnitHandler } from '@/services/units/handlers/AerospaceUnitHandler';
 import { BattleArmorUnitHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
@@ -58,11 +59,9 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { InfantrySpecialization } from '@/types/unit/PersonnelInterfaces';
-import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { computeFixedWingSupportWeight } from '@/utils/construction/aerospace/fixedWingSupportWeight';
 import { computeAerospaceConstructionMass } from '@/utils/construction/aerospace/sourceMass';
 import { deriveBattleArmorSourceMass } from '@/utils/construction/battlearmor/sourceMassAdapter';
-import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { computeInfantrySourceConstruction } from '@/utils/construction/infantry/sourceWeight';
 import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/supportWeight';
 
@@ -75,7 +74,6 @@ import {
 } from './BlkExportService.test-helpers';
 
 const ROOT = process.cwd();
-const parser = new BlkParserService();
 const exporter = getBlkExportService();
 
 function readJson<T>(relativePath: string): T {
@@ -91,22 +89,6 @@ function readFwsFixtureBlk(pathSuffix: string): string {
   const row = fixture.rows.find((entry) => entry.path.endsWith(pathSuffix));
   if (!row) throw new Error(`Missing FWS fixture ${pathSuffix}`);
   return row.content;
-}
-
-function parseBlkOrThrow(content: string) {
-  const parsed = parser.parse(content);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
-}
-
-function exportOrThrow(unit: ExportableBlkUnit): string {
-  const result = exporter.export(unit);
-  if (!result.success || !result.content) {
-    throw new Error(`BLK export failed: ${result.errors.join('; ')}`);
-  }
-  return result.content;
 }
 
 describe('BLK export fidelity — Aerospace, FWS & SmallCraft', () => {
@@ -570,8 +552,7 @@ describe('BLK export fidelity — Infantry & ProtoMech', () => {
     const def = readJson<IUnitContract>(
       'public/data/units/infantry/clan-field-artillery-arrow-iv.json',
     );
-    const mapped = mapInfantryDefinition(def);
-    const state = { ...createDefaultInfantryState(mapped), ...mapped };
+    const state = openFromContract(def);
 
     const blk = exportOrThrow(state);
     expect(blk).toContain('<motion_type>\nTracked\n</motion_type>');
@@ -593,10 +574,8 @@ describe('BLK export fidelity — Infantry & ProtoMech', () => {
     const def = readJson<IUnitContract>(
       'public/data/units/infantry/aa-mechanized-infantry-mechanized-aa-infantry.json',
     );
-    const mapped = mapInfantryDefinition(def);
     const edited = {
-      ...createDefaultInfantryState(mapped),
-      ...mapped,
+      ...openFromContract(def),
       motionType: SquadMotionType.JUMP,
       infantryMotive: InfantryMotive.JUMP,
       specialization: InfantrySpecialization.PARATROOPER,
@@ -692,10 +671,8 @@ describe('BLK export fidelity — Infantry & ProtoMech', () => {
     const beastDef = readJson<IUnitContract>(
       'public/data/units/infantry/beast-infantry-aerial.json',
     );
-    const beastMapped = mapInfantryDefinition(beastDef);
     const beastState = {
-      ...createDefaultInfantryState(beastMapped),
-      ...beastMapped,
+      ...openFromContract(beastDef),
       isModified: false,
     };
     const beastCatalogDoc = parseBlkOrThrow(exportOrThrow(beastState));

@@ -9,7 +9,7 @@ import React from 'react';
 import { closeQuarters, declared } from '@/engine/__tests__/meleeBattle';
 import { hasMoved } from '@/engine/__tests__/unitCircumstances';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import { MovementType } from '@/types/gameplay';
 
 import { PhysicalAttackPanel } from '../PhysicalAttackPanel';

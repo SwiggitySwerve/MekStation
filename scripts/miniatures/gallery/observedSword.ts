@@ -1,7 +1,6 @@
 /**
  * A sword on an unlabelled print may be shown in its original pose, but
  * cannot resolve a missing style or certify an assignment to a stock unit.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -3,8 +3,6 @@
  * for it. A transaction that reads first and writes later would fail at once
  * with "database is locked", which closed a joining guest's connection.
  */
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 
@@ -17,6 +15,7 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 
 import {
   readCampaign,
@@ -50,7 +49,6 @@ const OTHER_WRITER = `
   db.close();
 `;
 
-let directory: string;
 let file: string;
 
 function envelope(): SerializedCampaign {
@@ -87,16 +85,12 @@ async function whileLocked<T>(write: () => T): Promise<T> {
 }
 
 beforeEach(() => {
-  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'campaign-busy-'));
-  file = path.join(directory, 'mekstation.db');
+  file = path.join(makeTempFolder('campaign-busy-'), 'mekstation.db');
   resetSQLiteService();
   getSQLiteService({ path: file }).initialize();
 });
 
-afterEach(() => {
-  resetSQLiteService();
-  fs.rmSync(directory, { recursive: true, force: true });
-});
+afterEach(resetSQLiteService);
 
 describe('a campaign write while another program writes', () => {
   it('seats a joining guest', async () => {

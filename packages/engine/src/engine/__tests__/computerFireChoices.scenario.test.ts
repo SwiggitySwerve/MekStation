@@ -21,6 +21,7 @@ import {
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
+import { of as ofType } from './catalogSupport.test-helpers';
 
 const MEKS = 'battlemechs';
 const SENTINEL = `${MEKS}/2-star-league/advanced/Sentinel STN-3L`;
@@ -45,9 +46,6 @@ function goTo({ session }: ICatalogBattle, phase: GamePhase): void {
   do session.advancePhase();
   while (session.getSession().currentState.phase !== phase);
 }
-
-const ofType = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events.filter((event) => event.type === type).map((e) => e.payload as T);
 
 const orders = (events: readonly IGameEvent[]) =>
   ofType<{ order: string }>(events, GameEventType.UnitOrderGiven).map(

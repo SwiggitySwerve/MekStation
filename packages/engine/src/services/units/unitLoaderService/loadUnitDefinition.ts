@@ -74,8 +74,8 @@ export async function loadUnitDefinition(
     },
     family,
   );
-  // The canonical service caches the raw payload before validation; evict a
-  // rejected one so a retry reads the corrected source, for every caller.
+  // The canonical service caches a shape-checked payload; evict one the full
+  // contract or family check rejects so a retry reads the corrected source.
   if (
     !result.success &&
     result.code === 'invalid-definition' &&

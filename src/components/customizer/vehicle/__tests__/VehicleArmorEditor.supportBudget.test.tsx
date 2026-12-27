@@ -11,18 +11,12 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
-import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
+import { stubDialogElement } from '@/components/customizer/__tests__/dialogElement.test-helpers';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import {
-  createVehicleStore,
-  VehicleStoreContext,
-} from '@/stores/useVehicleStore';
+import { createVehicleStore } from '@/stores/useVehicleStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
@@ -37,115 +31,43 @@ import {
 import { VehicleArmorTab } from '../VehicleArmorTab';
 import { VehicleStatusBar } from '../VehicleStatusBar';
 import { VehicleStructureTab } from '../VehicleStructureTab';
+import {
+  loadCanonicalVehicle,
+  renderWithStore,
+} from './vehicleFixtures.test-support';
+import { statusItem } from './VehicleStatusBar.test-support';
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({
-    isReady: true,
-    status: 'ready',
-    error: null,
-    recheckReady: jest.fn(),
-  }),
+  useEquipmentRegistry: () =>
+    jest
+      .requireActual('@/hooks/__tests__/equipmentRegistryHook.test-helpers')
+      .equipmentRegistryHookResult('ready'),
 }));
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
-
-type BarMaterialStatePatch = Partial<VehicleState> & {
-  barMaterialRating?: number;
-};
-
-const originalShow = Object.getOwnPropertyDescriptor(
-  HTMLDialogElement.prototype,
-  'showModal',
-);
-const originalClose = Object.getOwnPropertyDescriptor(
-  HTMLDialogElement.prototype,
-  'close',
-);
 
 beforeAll(async () => {
   await getEquipmentLookupService().initialize();
   await getEquipmentRegistry().initialize();
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-    configurable: true,
-    value: function (this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    },
-  });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-    configurable: true,
-    value: function (this: HTMLDialogElement) {
-      this.removeAttribute('open');
-    },
-  });
 });
 
-afterAll(() => {
-  for (const [key, descriptor] of [
-    ['showModal', originalShow],
-    ['close', originalClose],
-  ] as const) {
-    if (descriptor) {
-      Object.defineProperty(HTMLDialogElement.prototype, key, descriptor);
-    } else {
-      Reflect.deleteProperty(HTMLDialogElement.prototype, key);
-    }
-  }
-});
+stubDialogElement();
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
 });
 
-function loadCanonicalVehicle(file: string) {
-  return mapToVehicleState(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/vehicles', file),
-        'utf8',
-      ),
-    ),
-  );
-}
-
-function renderWithStore(
-  store: ReturnType<typeof createVehicleStore>,
-  ui: React.ReactNode,
-) {
-  const state = store.getState();
-  return render(
-    <CustomizerConfirmationProvider
-      scope={{ unitId: state.id, unitType: state.unitType }}
-    >
-      <VehicleStoreContext.Provider value={store}>
-        {ui}
-      </VehicleStoreContext.Provider>
-    </CustomizerConfirmationProvider>,
-  );
-}
-
-function statusItem(label: string): string[] {
-  const root = screen.getByText(label).parentElement as HTMLElement;
-  return Array.from(root.children)
-    .slice(1)
-    .filter((c) => c.getAttribute('aria-hidden') !== 'true')
-    .map((c) => c.textContent ?? '');
-}
-
 /** The number of the Armor cell, which carries the over or under colour. */
 function armorValue(): Element {
   return screen.getByText('Armor').nextElementSibling as Element;
 }
 
-function makeSupportBarStore(patch: BarMaterialStatePatch = {}) {
+function makeSupportBarStore(patch: Partial<VehicleState> = {}) {
   const base = createDefaultVehicleState({
     id: 'sv-bar-material-test',
     name: 'BAR Material Support',
@@ -166,7 +88,7 @@ function makeSupportBarStore(patch: BarMaterialStatePatch = {}) {
       [VehicleLocation.FRONT]: 19,
     },
     ...patch,
-  } as VehicleState);
+  });
 }
 
 describe('Canonical non-BAR support vehicles agree between editor tab and status bar', () => {
@@ -304,9 +226,7 @@ describe('BAR material separation across tab labels, figures, status bar, and st
     );
 
     // Changing ONLY barMaterialRating (10 -> 8, Tech F 0.042 -> 23 pts, max 104 * 0.042 = 4.368 -> 4.5 t)
-    act(() =>
-      store.setState({ barMaterialRating: 8 } as BarMaterialStatePatch),
-    );
+    act(() => store.setState({ barMaterialRating: 8 }));
     expect(barOption).toHaveTextContent('BAR 8 (rating 5)');
     expect(
       summary.getByText('Available Points').nextElementSibling,
@@ -332,9 +252,7 @@ describe('BAR material separation across tab labels, figures, status bar, and st
     expect(barOption).toHaveTextContent('BAR 8');
 
     // Invalid explicit material never falls back to barRating or Standard armor and fails closed
-    act(() =>
-      store.setState({ barMaterialRating: 1 } as BarMaterialStatePatch),
-    );
+    act(() => store.setState({ barMaterialRating: 1 }));
     expect(barOption).toHaveTextContent('BAR');
     expect(
       summary.getByText('Available Points').nextElementSibling,
@@ -364,9 +282,7 @@ describe('BAR material separation across tab labels, figures, status bar, and st
     expect(armorValue()).toHaveClass('text-text-theme-primary');
 
     // Mutating ONLY barMaterialRating (10 -> 8 -> 23 pts) updates its verdict live
-    act(() =>
-      store.setState({ barMaterialRating: 8 } as BarMaterialStatePatch),
-    );
+    act(() => store.setState({ barMaterialRating: 8 }));
     expect(statusItem('Armor')).toEqual(['19', '/ 104']);
     expect(armorValue()).toHaveClass('text-warning');
 
@@ -394,9 +310,7 @@ describe('BAR material separation across tab labels, figures, status bar, and st
     expect(autoBtn).toBeDisabled();
 
     // Switching ONLY barMaterialRating to 5 (Tech C = 0.040 -> 25 pts) enables Auto-Allocate live
-    act(() =>
-      store.setState({ barMaterialRating: 5 } as BarMaterialStatePatch),
-    );
+    act(() => store.setState({ barMaterialRating: 5 }));
     expect(autoBtn).toBeEnabled();
 
     // Open confirmation dialog, then mutate ONLY barMaterialRating before confirming -> stale action refused
@@ -406,9 +320,7 @@ describe('BAR material separation across tab labels, figures, status bar, and st
       screen.getByRole('dialog', { name: 'Auto-allocate armor?' }),
     ).toBeInTheDocument();
 
-    act(() =>
-      store.setState({ barMaterialRating: 6 } as BarMaterialStatePatch),
-    );
+    act(() => store.setState({ barMaterialRating: 6 }));
     const afterChange = store.getState();
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {

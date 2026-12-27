@@ -2,7 +2,6 @@
  * Recover a pair of inward-reaching chest plates or a deep arm cassette.
  * Require the original lip, axis and blind recesses on both meshes before
  * using a studio contour that the simplified shell cannot reproduce.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

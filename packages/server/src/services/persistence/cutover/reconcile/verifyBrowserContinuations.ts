@@ -1,22 +1,8 @@
 /**
- * Read-only proof, for the Phase 5 cutover coordinator, that each browser
- * match log in a trusted snapshot copy is either an active local match the
- * browser can resume or a completed record that can be reviewed.
- *
- * Every rule belongs to its existing owner: the browser inventory verifies
- * the snapshot, the shared log reader gates each log (producer version,
- * Replay Library admission, opening and order), the browser cold-recovery
- * hydrator rebuilds the session from the copy's events and resumes the
- * recorded local dice and AI streams. Server recovery reads the installed
- * catalog for unassigned units, so there is no live network dependency.
- *
- * Only the snapshot, the installed catalog and, when the caller passes it,
- * the campaign SQLite copy are read. No live storage, network, custom-unit
- * library or global SQLite service is consulted. An assigned built-in is
- * resumed from its copy in that campaign handle through the browser's own
- * assignment rules, never from today's catalog; without the handle it is
- * refused. Completed records are checked by the gated reader only; their
- * outcomes are never replayed or published.
+ * Proves on a copy that each browser battle can go on, or be looked at when
+ * finished. Reads no live store. An assigned built-in is resumed from its copy
+ * in the campaign handle, never from today's catalog; without the handle it is
+ * refused.
  *
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */

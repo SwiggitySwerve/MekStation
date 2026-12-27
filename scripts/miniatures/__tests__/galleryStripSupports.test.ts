@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry, ExtrudeGeometry, Path, Shape } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -10,18 +9,12 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
-import { readGalleryJobs, readGalleryLevel } from '../gallery/inputs';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
+import { assetLevels } from './assetLevels.test-support';
+import { geometrySurface, looseSurface } from './geometrySurface.test-support';
 
 function block(x: number, y: number, w: number, d: number): IMiniatureSurface {
-  const geo = new BoxGeometry(w, d, d).translate(x, y, 0);
-  return {
-    positions: Float32Array.from(geo.getAttribute('position').array),
-    normals: Float32Array.from(geo.getAttribute('normal').array),
-    indices: Uint32Array.from(geo.index!.array),
-    group: G.Upper,
-    material: M.Armor,
-  };
+  return geometrySurface(new BoxGeometry(w, d, d).translate(x, y, 0));
 }
 
 const arms = [block(-2.2, 0, 2.5, 4), block(2.2, 0, 2.5, 4)];
@@ -136,13 +129,7 @@ describe('retained shell support during weapon removal', () => {
       depth: 3,
       bevelEnabled: false,
     }).translate(0, 0, -1.5);
-    const points = geo.getAttribute('position');
-    const casing = {
-      ...block(0, 0, 1, 1),
-      positions: Float32Array.from(points.array),
-      normals: Float32Array.from(geo.getAttribute('normal').array),
-      indices: Uint32Array.from({ length: points.count }, (_, i) => i),
-    };
+    const casing = looseSurface(geo, G.Upper, M.Armor);
     const body = parts(casing, block(0, 0, 0.9, 1), block(0, 0, 5, 0.4));
     expect(body.remove(2)).toBe(false);
     body.intact();
@@ -151,13 +138,9 @@ describe('retained shell support during weapon removal', () => {
   itWithModels(
     'keeps the Shugenja 8H breech inside its layered left arm when the PPC comes off',
     () => {
-      const {
-        jobs: [job],
-        directory,
-      } = readGalleryJobs(['shugenja-sja-7d']);
-      const asset = job.body.models.find((m) => m.id === 'shugenja-sja-8h')!;
+      const read = assetLevels('shugenja-sja-7d', 'shugenja-sja-8h');
       for (const level of ['studio', 'board'] as const) {
-        const source = readGalleryLevel(asset, level, directory);
+        const source = read(level);
         const mesh = stripMesh(source, G.Upper);
         const barrel = mesh.shells[level === 'studio' ? 9 : 10];
         const breech = mesh.shells[barrel.id - 1];
@@ -184,13 +167,9 @@ describe('retained shell support during weapon removal', () => {
   itWithModels(
     'preserves the Cossack arm supports even if a detector requests the whole chest',
     () => {
-      const {
-        jobs: [job],
-        directory,
-      } = readGalleryJobs(['cossack-c-sk1']);
-      const asset = job.body.models.find((m) => m.id === 'cossack-standing')!;
+      const read = assetLevels('cossack-c-sk1', 'cossack-standing');
       for (const level of ['studio', 'board'] as const) {
-        const source = readGalleryLevel(asset, level, directory);
+        const source = read(level);
         const mesh = stripMesh(source, G.Upper);
         const chest = mesh.shells[58];
         expect(chest.triangles.some((t) => mesh.protectedFaces.has(t))).toBe(

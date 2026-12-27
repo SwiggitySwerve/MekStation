@@ -63,10 +63,7 @@ const rounded = (values: readonly number[]): number[] =>
 
 describe('measuring', () => {
   it('tells a closed outward cube from a holed or inside-out one', () => {
-    expect(check(cube())).toMatchObject({
-      open: 0,
-      volume: expect.any(Number),
-    });
+    expect(check(cube())).toMatchObject({ open: 0 });
     expect(check(cube()).volume).toBeCloseTo(8);
     expect(check(cube().slice(1)).open).toBeGreaterThan(0);
     expect(check(cube().map(([a, b, c]) => [a, c, b])).volume).toBeCloseTo(-8);

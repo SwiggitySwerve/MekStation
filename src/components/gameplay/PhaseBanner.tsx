@@ -1,8 +1,3 @@
-/**
- * Phase Banner Component
- * Displays the current game phase and turn information.
- */
-
 import React from 'react';
 
 import { getPhaseDisplayName } from '@/components/gameplay/EventLogDisplay.helpers';
@@ -12,10 +7,6 @@ import { isFreeForAll } from '@/utils/gameplay/battleSides';
 
 import { useBattleSides } from './battleSidesContext';
 import { EXTRA_SIDE_LOOKS, isExtraSide } from './sideLook';
-
-// =============================================================================
-// Types
-// =============================================================================
 
 export interface PhaseBannerProps {
   /** Current game phase */
@@ -45,56 +36,32 @@ export interface PhaseBannerProps {
   compact?: boolean;
 }
 
-// =============================================================================
-// Helper Functions
-// =============================================================================
-
 /**
- * Get phase color for styling.
+ * Each phase's hue: the banner background, and the compact banner's left rule
+ * on a neutral surface.
  */
-function getPhaseColor(phase: GamePhase): string {
+function getPhaseColor(phase: GamePhase): {
+  readonly background: string;
+  readonly accent: string;
+} {
   switch (phase) {
     case GamePhase.Initiative:
-      return 'bg-blue-600';
+      return { background: 'bg-blue-600', accent: 'border-blue-500' };
     case GamePhase.Movement:
-      return 'bg-green-600';
+      return { background: 'bg-green-600', accent: 'border-green-500' };
     case GamePhase.WeaponAttack:
-      return 'bg-red-600';
+      return { background: 'bg-red-600', accent: 'border-red-500' };
     case GamePhase.PhysicalAttack:
-      return 'bg-orange-600';
+      return { background: 'bg-orange-600', accent: 'border-orange-500' };
     case GamePhase.Heat:
-      return 'bg-yellow-600';
-    case GamePhase.End:
-      return 'bg-surface-raised';
+      return { background: 'bg-yellow-600', accent: 'border-yellow-500' };
     default:
-      return 'bg-surface-raised';
+      return {
+        background: 'bg-surface-raised',
+        accent: 'border-border-theme-strong',
+      };
   }
 }
-
-/**
- * Phase accent for the compact banner: the same hue family as the
- * default banner background, used as a left rule on a neutral surface.
- */
-function getCompactPhaseAccent(phase: GamePhase): string {
-  switch (phase) {
-    case GamePhase.Initiative:
-      return 'border-blue-500';
-    case GamePhase.Movement:
-      return 'border-green-500';
-    case GamePhase.WeaponAttack:
-      return 'border-red-500';
-    case GamePhase.PhysicalAttack:
-      return 'border-orange-500';
-    case GamePhase.Heat:
-      return 'border-yellow-500';
-    default:
-      return 'border-border-theme-strong';
-  }
-}
-
-// =============================================================================
-// Component
-// =============================================================================
 
 /**
  * Active-side token colors. We surface the same blue/red palette the hex map
@@ -153,9 +120,6 @@ function defaultTurnText(
     : "Opponent's Turn";
 }
 
-/**
- * Phase banner showing current game state.
- */
 export function PhaseBanner({
   phase,
   turn,
@@ -192,7 +156,7 @@ export function PhaseBanner({
   if (compact) {
     return (
       <div
-        className={`bg-surface-raised text-text-theme-primary flex h-8 flex-nowrap items-center gap-2 overflow-hidden rounded border-l-4 ${getCompactPhaseAccent(phase)} px-2 text-xs whitespace-nowrap ${className}`}
+        className={`bg-surface-raised text-text-theme-primary flex h-8 flex-nowrap items-center gap-2 overflow-hidden rounded border-l-4 ${phaseColor.accent} px-2 text-xs whitespace-nowrap ${className}`}
         role="banner"
         aria-live="polite"
         data-testid="phase-banner"
@@ -250,7 +214,7 @@ export function PhaseBanner({
 
   return (
     <div
-      className={`${phaseColor} flex items-center justify-between px-4 py-2 text-white ${className}`}
+      className={`${phaseColor.background} flex items-center justify-between px-4 py-2 text-white ${className}`}
       role="banner"
       aria-live="polite"
       data-testid="phase-banner"

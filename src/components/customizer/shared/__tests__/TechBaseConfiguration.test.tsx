@@ -30,9 +30,8 @@ describe('TechBaseConfiguration', () => {
     render(<TechBaseConfiguration {...defaultProps} />);
 
     expect(screen.getByText('Inner Sphere')).toBeInTheDocument();
-    // Use getAllByText and check that at least one exists (mode button + component buttons)
-    const clanButtons = screen.getAllByText('Clan');
-    expect(clanButtons.length).toBeGreaterThan(0);
+    // Component buttons also read 'Clan', so target the mode button by title.
+    expect(screen.getByTitle(/use Clan/)).toHaveTextContent(/^Clan$/);
     expect(screen.getByText('Mixed')).toBeInTheDocument();
   });
 

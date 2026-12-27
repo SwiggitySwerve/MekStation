@@ -2,9 +2,10 @@
 // capture reads both ends from the app through the shared observer and compares the round trip with
 // C3's v2 logic; this maps the records to schema rows and counts agreement.
 import {
-  assertPopulation,
+  assertRowPopulation,
   noSaveLossConfirmation,
   noSaveLossConfirmationAfter,
+  rowHead,
   saveLossConfirms,
 } from '../shared/rows.mjs';
 import { summarizeTermDrift } from './term-drift.mjs';
@@ -17,21 +18,10 @@ const endOf = ({ observed, terms }) => ({
 
 /** One captured record -> one reopen row (validated by serializeRows before it is written). */
 export function capturedToRow(record) {
-  const key = {
-    schemaVersion: 1,
-    family: record.family,
-    unitId: record.unitId,
-    path: record.path,
-    sha256: record.sha256,
-    catalog: record.catalog,
-    measure: 'reopen',
-  };
-  if (record.error) {
-    const { stage, name, message } = record.error;
-    return { ...key, status: 'error', error: { stage, name, message } };
-  }
+  const head = rowHead(record, 'reopen');
+  if (record.error) return head;
   return {
-    ...key,
+    ...head,
     status: 'ok',
     reopen: {
       before: endOf(record.before),
@@ -80,12 +70,7 @@ const AFTER_NOTE = 'loss already written to file; not a progress measure';
  * per-unit differences so a drop names its units.
  */
 export function summarize({ rows, referenceByPath, scope, deterministic }) {
-  assertPopulation(scope, rows.length);
-  if (
-    new Set(rows.map((row) => `${row.family}\0${row.unitId}`)).size !==
-    rows.length
-  )
-    throw new Error('Population mismatch: more than one row for a unit');
+  assertRowPopulation(scope, rows);
   const errorsByStage = {};
   const tally = () => ({ equal: 0, different: 0, missing: 0 });
   const loadJava = tally();
@@ -128,6 +113,13 @@ export function summarize({ rows, referenceByPath, scope, deterministic }) {
     afterNote: AFTER_NOTE,
   };
   const differences = [];
+  const countLoss = (counts, loss, entries) => {
+    if (loss.confirmation) counts.confirmation++;
+    if (!loss.settled) counts.unsettled++;
+    if (loss.lossTrackingUnknown) counts.unknown++;
+    if (entries?.length) counts.noticeEntries++;
+    if (loss.armorSaveLoss) counts.armorSaveLoss++;
+  };
   for (const row of rows) {
     const javaBv = referenceByPath.get(row.path)?.battleValue?.total ?? null;
     const identity = {
@@ -208,21 +200,11 @@ export function summarize({ rows, referenceByPath, scope, deterministic }) {
       bucket.units.add(row.unitId);
     }
     const loss = row.reopen.saveLoss;
-    const beforeCounts = saveLossDetail.before;
     if (noSaveLossConfirmation(row)) noLossConfirmation.before++;
-    if (loss.confirmation) beforeCounts.confirmation++;
-    if (!loss.settled) beforeCounts.unsettled++;
-    if (loss.lossTrackingUnknown) beforeCounts.unknown++;
-    if (loss.noticeBefore?.length) beforeCounts.noticeEntries++;
-    if (loss.armorSaveLoss) beforeCounts.armorSaveLoss++;
+    countLoss(saveLossDetail.before, loss, loss.noticeBefore);
     const lossAfter = row.reopen.saveLossAfter;
-    const afterCounts = saveLossDetail.after;
     if (noSaveLossConfirmationAfter(row)) noLossConfirmation.after++;
-    if (lossAfter.confirmation) afterCounts.confirmation++;
-    if (!lossAfter.settled) afterCounts.unsettled++;
-    if (lossAfter.lossTrackingUnknown) afterCounts.unknown++;
-    if (lossAfter.noticeAfter?.length) afterCounts.noticeEntries++;
-    if (lossAfter.armorSaveLoss) afterCounts.armorSaveLoss++;
+    countLoss(saveLossDetail.after, lossAfter, lossAfter.noticeAfter);
     mounts.lost += row.reopen.loadedMountLosses.length;
     mounts.changed += row.reopen.changedLoadedMounts.length;
     mounts.added += row.reopen.addedLoadedMounts.length;

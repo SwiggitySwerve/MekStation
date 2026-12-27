@@ -16,7 +16,7 @@ import {
 
 import type { IPeerRejectedEnvelope } from './gameSessionChannel';
 
-import { getLocalPeerId, getYMap } from './SyncProvider';
+import { getLocalPeerId, getYMap, requireLocalPeerId } from './SyncProvider';
 
 export const LOBBY_MAP_NAME = 'lobby';
 export const LOBBY_STATE_KEY = 'state';
@@ -105,13 +105,15 @@ export function createLobbyChannel(
       updateLobbyLoadout(runtime, side, loadout),
 
     updateMapConfig: (config: IMapConfig): ILobbyChannelResult =>
-      updateLobbyMapConfig(runtime, config),
+      updateLobbyHostSetting(runtime, 'lobby:updateMapConfig', {
+        mapConfig: config,
+      }),
 
     setReady: (peerId: string, ready: boolean): ILobbyChannelResult =>
       setLobbyReady(runtime, peerId, ready),
 
     setHostSide: (hostSide: LobbyHostSide): ILobbyChannelResult =>
-      setLobbyHostSide(runtime, hostSide),
+      updateLobbyHostSetting(runtime, 'lobby:setHostSide', { hostSide }),
 
     launch: (matchId?: string): ILobbyChannelResult =>
       launchLobby(runtime, matchId),
@@ -201,73 +203,61 @@ function joinLobbyGuest(
   });
 }
 
+/**
+ * Runs an edit of the lobby, which only an open lobby that has not launched
+ * takes; anything else is refused under the edit's intent id.
+ */
+function editOpenLobby(
+  runtime: ILobbyRuntime,
+  intentId: string,
+  edit: (state: ILobbyState) => ILobbyChannelResult,
+): ILobbyChannelResult {
+  const state = readLobbyState(runtime.options);
+  if (!state) return rejectLobbyIntent(runtime, intentId, 'invalid-state');
+  if (state.matchId)
+    return rejectLobbyIntent(runtime, intentId, 'match-started');
+  if (state.closed) return rejectLobbyIntent(runtime, intentId, 'lobby-closed');
+  return edit(state);
+}
+
 function updateLobbyLoadout(
   runtime: ILobbyRuntime,
   side: LobbySide,
   loadout: ILoadout,
 ): ILobbyChannelResult {
-  const state = readLobbyState(runtime.options);
-  if (!state) {
-    return rejectLobbyIntent(
-      runtime,
-      `lobby:updateLoadout:${side}`,
-      'invalid-state',
-    );
-  }
-  if (state.matchId) {
-    return rejectLobbyIntent(
-      runtime,
-      `lobby:updateLoadout:${side}`,
-      'match-started',
-    );
-  }
-  if (state.closed) {
-    return rejectLobbyIntent(
-      runtime,
-      `lobby:updateLoadout:${side}`,
-      'lobby-closed',
-    );
-  }
+  const intentId = `lobby:updateLoadout:${side}`;
+  return editOpenLobby(runtime, intentId, (state) => {
+    const ownerPeerId = getLobbyOwnerForSide(state, side);
+    if (!ownerPeerId || ownerPeerId !== requireLocalPeerId(runtime.options)) {
+      return rejectLobbyIntent(runtime, intentId, 'unauthorized-slot');
+    }
 
-  const ownerPeerId = getLobbyOwnerForSide(state, side);
-  if (!ownerPeerId || ownerPeerId !== requireLocalPeerId(runtime.options)) {
-    return rejectLobbyIntent(
-      runtime,
-      `lobby:updateLoadout:${side}`,
-      'unauthorized-slot',
-    );
-  }
-
-  return writeLobbyState(runtime, {
-    ...state,
-    hostLoadout: side === 'host' ? loadout : state.hostLoadout,
-    guestLoadout: side === 'guest' ? loadout : state.guestLoadout,
-    hostReady: side === 'host' ? false : state.hostReady,
-    guestReady: side === 'guest' ? false : state.guestReady,
+    return writeLobbyState(runtime, {
+      ...state,
+      hostLoadout: side === 'host' ? loadout : state.hostLoadout,
+      guestLoadout: side === 'guest' ? loadout : state.guestLoadout,
+      hostReady: side === 'host' ? false : state.hostReady,
+      guestReady: side === 'guest' ? false : state.guestReady,
+    });
   });
 }
 
-function updateLobbyMapConfig(
+/** A setting only the host changes; it takes both players' ready back. */
+function updateLobbyHostSetting(
   runtime: ILobbyRuntime,
-  config: IMapConfig,
+  intentId: string,
+  setting: Partial<Pick<ILobbyState, 'mapConfig' | 'hostSide'>>,
 ): ILobbyChannelResult {
-  const state = readLobbyState(runtime.options);
-  if (!state)
-    return rejectLobbyIntent(runtime, 'lobby:updateMapConfig', 'invalid-state');
-  if (state.matchId) {
-    return rejectLobbyIntent(runtime, 'lobby:updateMapConfig', 'match-started');
-  }
-  if (state.closed) {
-    return rejectLobbyIntent(runtime, 'lobby:updateMapConfig', 'lobby-closed');
-  }
-  if (state.hostPeerId !== requireLocalPeerId(runtime.options)) {
-    return rejectLobbyIntent(runtime, 'lobby:updateMapConfig', 'host-only');
-  }
-  return writeLobbyState(runtime, {
-    ...state,
-    mapConfig: config,
-    hostReady: false,
-    guestReady: false,
+  return editOpenLobby(runtime, intentId, (state) => {
+    if (state.hostPeerId !== requireLocalPeerId(runtime.options)) {
+      return rejectLobbyIntent(runtime, intentId, 'host-only');
+    }
+    return writeLobbyState(runtime, {
+      ...state,
+      ...setting,
+      hostReady: false,
+      guestReady: false,
+    });
   });
 }
 
@@ -276,50 +266,23 @@ function setLobbyReady(
   peerId: string,
   ready: boolean,
 ): ILobbyChannelResult {
-  const state = readLobbyState(runtime.options);
-  if (!state)
-    return rejectLobbyIntent(runtime, 'lobby:setReady', 'invalid-state');
-  if (state.matchId)
-    return rejectLobbyIntent(runtime, 'lobby:setReady', 'match-started');
-  if (state.closed)
-    return rejectLobbyIntent(runtime, 'lobby:setReady', 'lobby-closed');
-  if (peerId !== requireLocalPeerId(runtime.options)) {
-    return rejectLobbyIntent(runtime, 'lobby:setReady', 'unauthorized-slot');
-  }
+  return editOpenLobby(runtime, 'lobby:setReady', (state) => {
+    if (peerId !== requireLocalPeerId(runtime.options)) {
+      return rejectLobbyIntent(runtime, 'lobby:setReady', 'unauthorized-slot');
+    }
 
-  const side = getLobbySideForPeer(state, peerId);
-  if (!side)
-    return rejectLobbyIntent(runtime, 'lobby:setReady', 'unknown-peer');
-  if (ready && getLobbyReadyBlockReason(state, side) !== null) {
-    return rejectLobbyIntent(runtime, 'lobby:setReady', 'invalid-loadout');
-  }
+    const side = getLobbySideForPeer(state, peerId);
+    if (!side)
+      return rejectLobbyIntent(runtime, 'lobby:setReady', 'unknown-peer');
+    if (ready && getLobbyReadyBlockReason(state, side) !== null) {
+      return rejectLobbyIntent(runtime, 'lobby:setReady', 'invalid-loadout');
+    }
 
-  return writeLobbyState(runtime, {
-    ...state,
-    hostReady: side === 'host' ? ready : state.hostReady,
-    guestReady: side === 'guest' ? ready : state.guestReady,
-  });
-}
-
-function setLobbyHostSide(
-  runtime: ILobbyRuntime,
-  hostSide: LobbyHostSide,
-): ILobbyChannelResult {
-  const state = readLobbyState(runtime.options);
-  if (!state)
-    return rejectLobbyIntent(runtime, 'lobby:setHostSide', 'invalid-state');
-  if (state.matchId)
-    return rejectLobbyIntent(runtime, 'lobby:setHostSide', 'match-started');
-  if (state.closed)
-    return rejectLobbyIntent(runtime, 'lobby:setHostSide', 'lobby-closed');
-  if (state.hostPeerId !== requireLocalPeerId(runtime.options)) {
-    return rejectLobbyIntent(runtime, 'lobby:setHostSide', 'host-only');
-  }
-  return writeLobbyState(runtime, {
-    ...state,
-    hostSide,
-    hostReady: false,
-    guestReady: false,
+    return writeLobbyState(runtime, {
+      ...state,
+      hostReady: side === 'host' ? ready : state.hostReady,
+      guestReady: side === 'guest' ? ready : state.guestReady,
+    });
   });
 }
 
@@ -367,19 +330,12 @@ function handleLobbyPeerDisconnect(
   const isGuest = state.guestPeerId === peerId;
   if (!isHost && !isGuest) return { ok: true, state };
 
-  return isHost
-    ? writeLobbyState(runtime, {
-        ...state,
-        closed: true,
-        hostReady: false,
-        guestReady: false,
-      })
-    : writeLobbyState(runtime, {
-        ...state,
-        guestPeerId: null,
-        hostReady: false,
-        guestReady: false,
-      });
+  return writeLobbyState(runtime, {
+    ...state,
+    ...(isHost ? { closed: true } : { guestPeerId: null }),
+    hostReady: false,
+    guestReady: false,
+  });
 }
 
 export function readLobbyState(
@@ -398,14 +354,6 @@ function requireLobbyMap(
     throw new Error('No active lobby Y.Map');
   }
   return lobbyMap;
-}
-
-function requireLocalPeerId(options: ILobbyChannelOptions): string {
-  const peerId = options.localPeerId ?? getLocalPeerId();
-  if (!peerId) {
-    throw new Error('No local peer id available');
-  }
-  return peerId;
 }
 
 function createMatchId(): string {

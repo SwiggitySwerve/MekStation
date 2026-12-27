@@ -1,6 +1,5 @@
 /**
  * Planar trim and cap of a baked protrusion, on synthetic prints.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { ShapeUtils, Vector2 } from 'three';
 
@@ -384,17 +383,7 @@ describe('trimProtrusion', () => {
     );
     const mesh = b.mesh();
     const plane = { point: [0, 0, 5] as TrimVec, normal: [0, 0, 1] as TrimVec };
-    const r = trimProtrusion(
-      mesh,
-      cut(
-        0,
-        [
-          [3, 1, 3.9],
-          [7, 5, 8],
-        ],
-        plane,
-      ),
-    );
+    const r = trimProtrusion(mesh, cut(0, SELECT, plane));
     expect(r.pieces.map((p) => p.removed)).toEqual([true, false]);
     // Every triangle of the far post appears unchanged, in order.
     const far: number[] = [];

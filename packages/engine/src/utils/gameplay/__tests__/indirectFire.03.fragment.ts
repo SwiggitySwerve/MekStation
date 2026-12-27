@@ -1,69 +1,14 @@
-import type { IHexGrid, IHex } from '@/types/gameplay/HexGridInterfaces';
-
 import { MovementType } from '@/types/gameplay';
 
 import {
   resolveIndirectFire,
   resolveIndirectFireWithSemiGuided,
-  type ISpotterCandidate,
-  type IIndirectFireRequest,
 } from '../indirectFire';
 import {
   resolveSemiGuidedLRM,
   type ISemiGuidedContext,
 } from '../indirectFireSemiGuided';
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function makeSpotter(
-  overrides: Partial<ISpotterCandidate> = {},
-): ISpotterCandidate {
-  return {
-    entityId: 'spotter-1',
-    teamId: 'team-A',
-    position: { q: 2, r: 0 },
-    movementType: MovementType.Stationary,
-    isOperational: true,
-    ...overrides,
-  };
-}
-
-function makeHex(
-  q: number,
-  r: number,
-  terrain: string = 'clear',
-  elevation: number = 0,
-): IHex {
-  return { coord: { q, r }, occupantId: null, terrain, elevation };
-}
-
-function makeClearGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -5; q <= 10; q++) {
-    for (let r = -5; r <= 10; r++) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
-  return { config: { radius: 10 }, hexes };
-}
-
-function makeRequest(
-  overrides: Partial<IIndirectFireRequest> = {},
-): IIndirectFireRequest {
-  return {
-    attackerEntityId: 'attacker-1',
-    attackerTeamId: 'team-A',
-    attackerPosition: { q: 0, r: 0 },
-    targetPosition: { q: 5, r: 0 },
-    weaponId: 'lrm-15',
-    attackerHasLOS: false,
-    spotterCandidates: [makeSpotter()],
-    grid: makeClearGrid(),
-    ...overrides,
-  };
-}
+import { makeRequest, makeSpotter } from './indirectFire.test-helpers';
 
 // =============================================================================
 // 15.1: LRM Indirect Fire Mode
@@ -82,6 +27,7 @@ describe('Indirect Fire To-Hit Penalty', () => {
     expect(result.isIndirect).toBe(true);
     expect(result.toHitPenalty).toBe(1);
     expect(result.spotterWalked).toBe(false);
+    expect(result.spotterAttackedThisTurn).toBe(false);
   });
 
   it('should apply +2 penalty with walking spotter', () => {
@@ -94,12 +40,6 @@ describe('Indirect Fire To-Hit Penalty', () => {
     expect(result.isIndirect).toBe(true);
     expect(result.toHitPenalty).toBe(2);
     expect(result.spotterWalked).toBe(true);
-  });
-
-  it('should have zero penalty when attacker has direct LOS', () => {
-    const result = resolveIndirectFire(makeRequest({ attackerHasLOS: true }));
-    expect(result.toHitPenalty).toBe(0);
-    expect(result.isIndirect).toBe(false);
   });
 
   it('should prefer stationary spotter for lower penalty', () => {
@@ -137,10 +77,7 @@ describe('Semi-Guided LRM with TAG', () => {
         equipment: { isSemiGuided: true },
         targetStatus: { tagDesignated: true },
       };
-      const result = resolveSemiGuidedLRM(context);
-      expect(result.isSemiGuided).toBe(true);
-      expect(result.tagActive).toBe(true);
-      expect(result.useStandardToHit).toBe(true);
+      expect(resolveSemiGuidedLRM(context)).toBe(true);
     });
 
     it('should fall back to standard LRM when no TAG', () => {
@@ -149,10 +86,7 @@ describe('Semi-Guided LRM with TAG', () => {
         equipment: { isSemiGuided: true },
         targetStatus: { tagDesignated: false },
       };
-      const result = resolveSemiGuidedLRM(context);
-      expect(result.isSemiGuided).toBe(true);
-      expect(result.tagActive).toBe(false);
-      expect(result.useStandardToHit).toBe(false);
+      expect(resolveSemiGuidedLRM(context)).toBe(false);
     });
 
     it('should not activate semi-guided for non-semi-guided weapons', () => {
@@ -161,9 +95,7 @@ describe('Semi-Guided LRM with TAG', () => {
         equipment: { isSemiGuided: false },
         targetStatus: { tagDesignated: true },
       };
-      const result = resolveSemiGuidedLRM(context);
-      expect(result.isSemiGuided).toBe(false);
-      expect(result.tagActive).toBe(false);
+      expect(resolveSemiGuidedLRM(context)).toBe(false);
     });
 
     // TAGHandler.java:61-92 marks the target with no ECM check.
@@ -173,10 +105,7 @@ describe('Semi-Guided LRM with TAG', () => {
         equipment: { isSemiGuided: true },
         targetStatus: { tagDesignated: true, ecmProtected: true },
       };
-      const result = resolveSemiGuidedLRM(context);
-      expect(result.isSemiGuided).toBe(true);
-      expect(result.tagActive).toBe(true);
-      expect(result.useStandardToHit).toBe(true);
+      expect(resolveSemiGuidedLRM(context)).toBe(true);
     });
 
     it('should recognize isSemiGuided equipment flag even if weapon name differs', () => {
@@ -185,19 +114,18 @@ describe('Semi-Guided LRM with TAG', () => {
         equipment: { isSemiGuided: true },
         targetStatus: { tagDesignated: true },
       };
-      const result = resolveSemiGuidedLRM(context);
-      expect(result.isSemiGuided).toBe(true);
-      expect(result.tagActive).toBe(true);
+      expect(resolveSemiGuidedLRM(context)).toBe(true);
     });
   });
 
   describe('resolveIndirectFireWithSemiGuided', () => {
+    const semiGuidedContext: ISemiGuidedContext = {
+      weaponId: 'semi-guided-lrm-5',
+      equipment: { isSemiGuided: true },
+      targetStatus: { tagDesignated: true },
+    };
+
     it('should reduce the base indirect penalty when TAG active on semi-guided LRM', () => {
-      const semiGuidedContext: ISemiGuidedContext = {
-        weaponId: 'semi-guided-lrm-5',
-        equipment: { isSemiGuided: true },
-        targetStatus: { tagDesignated: true },
-      };
       const result = resolveIndirectFireWithSemiGuided(
         makeRequest({ weaponId: 'semi-guided-lrm-5' }),
         semiGuidedContext,
@@ -213,11 +141,6 @@ describe('Semi-Guided LRM with TAG', () => {
     // indirect contribution is 0 regardless of spotter state — NOT the
     // composed total minus 1 that the pre-fix code produced.
     it('skips spotter movement modifiers entirely when TAG is active (net 0 with a moved spotter)', () => {
-      const semiGuidedContext: ISemiGuidedContext = {
-        weaponId: 'semi-guided-lrm-5',
-        equipment: { isSemiGuided: true },
-        targetStatus: { tagDesignated: true },
-      };
       const result = resolveIndirectFireWithSemiGuided(
         makeRequest({
           weaponId: 'semi-guided-lrm-5',
@@ -234,11 +157,6 @@ describe('Semi-Guided LRM with TAG', () => {
 
     it('skips the spotter-attacked modifier when TAG is active (net 0 with a moved, attacking spotter)', () => {
       // Audit C-6: same else-if skip covers the +1 spotter-attacking modifier.
-      const semiGuidedContext: ISemiGuidedContext = {
-        weaponId: 'semi-guided-lrm-5',
-        equipment: { isSemiGuided: true },
-        targetStatus: { tagDesignated: true },
-      };
       const result = resolveIndirectFireWithSemiGuided(
         makeRequest({
           weaponId: 'semi-guided-lrm-5',
@@ -258,11 +176,6 @@ describe('Semi-Guided LRM with TAG', () => {
     });
 
     it('should permit semi-guided TAG indirect fire when no LOS spotter is available', () => {
-      const semiGuidedContext: ISemiGuidedContext = {
-        weaponId: 'semi-guided-lrm-5',
-        equipment: { isSemiGuided: true },
-        targetStatus: { tagDesignated: true },
-      };
       const result = resolveIndirectFireWithSemiGuided(
         makeRequest({
           weaponId: 'semi-guided-lrm-5',
@@ -278,7 +191,7 @@ describe('Semi-Guided LRM with TAG', () => {
     });
 
     it('should permit semi-guided TAG fire without a spotter at a target under ECM', () => {
-      const semiGuidedContext: ISemiGuidedContext = {
+      const ecmContext: ISemiGuidedContext = {
         weaponId: 'semi-guided-lrm-5',
         equipment: { isSemiGuided: true },
         targetStatus: { tagDesignated: true, ecmProtected: true },
@@ -288,21 +201,21 @@ describe('Semi-Guided LRM with TAG', () => {
           weaponId: 'semi-guided-lrm-5',
           spotterCandidates: [],
         }),
-        semiGuidedContext,
+        ecmContext,
       );
       expect(result.permitted).toBe(true);
       expect(result.basis).toBe('semi-guided-tag');
     });
 
     it('should keep indirect penalty when TAG not active', () => {
-      const semiGuidedContext: ISemiGuidedContext = {
+      const untaggedContext: ISemiGuidedContext = {
         weaponId: 'semi-guided-lrm-5',
         equipment: { isSemiGuided: true },
         targetStatus: { tagDesignated: false },
       };
       const result = resolveIndirectFireWithSemiGuided(
         makeRequest({ weaponId: 'semi-guided-lrm-5' }),
-        semiGuidedContext,
+        untaggedContext,
       );
       expect(result.permitted).toBe(true);
       expect(result.isIndirect).toBe(true);

@@ -106,17 +106,15 @@ export function isMTFCriticalSlotSystemName(name: string): boolean {
 const ARMOR_MTF_ROWS = ARMOR_IDENTITY_ROWS.flatMap((row) =>
   row.mtf ? [{ tag: row.tag, enumKey: row.enum, mtf: row.mtf }] : [],
 );
-/** [parse key, tag, write name] for the rows the TypeScript parser reaches by name. */
-const ARMOR_NAMES = ARMOR_MTF_ROWS.flatMap(({ tag, mtf }) =>
-  mtf.parse === null ? [] : [[mtf.parse, tag, mtf.write] as const],
-);
-
 const ENGINE_PARSE_NAMES: Record<string, string> = Object.fromEntries(
   ENGINE_NAMES.map(([name, type]) => [name, type]),
 );
 ENGINE_PARSE_NAMES['fuel-cell'] = entryAt(ENGINE_PARSE_NAMES, 'fuel cell');
+/** Parse key to tag, for the rows the TypeScript parser reaches by name. */
 const ARMOR_PARSE_NAMES: Record<string, string> = Object.fromEntries(
-  ARMOR_NAMES.map(([name, type]) => [name, type]),
+  ARMOR_MTF_ROWS.flatMap(({ tag, mtf }) =>
+    mtf.parse === null ? [] : [[mtf.parse, tag]],
+  ),
 );
 ARMOR_PARSE_NAMES[''] = entryAt(ARMOR_PARSE_NAMES, 'standard');
 
@@ -148,29 +146,21 @@ const ARMOR_EXPORT_ALIASES: Record<string, string> = Object.fromEntries(
 // normalization or unknown fallbacks. Own-property checks also reject inherited
 // Object names supplied as external component identities.
 export function formatEngineType(type: string): string {
-  const canonical = Object.prototype.hasOwnProperty.call(
-    ENGINE_EXPORT_ALIASES,
-    type,
-  )
-    ? entryAt(ENGINE_EXPORT_ALIASES, type)
-    : type;
-  if (!Object.prototype.hasOwnProperty.call(ENGINE_EXPORT_NAMES, canonical)) {
+  const canonical = lookup(ENGINE_EXPORT_ALIASES, type) ?? type;
+  const name = lookup(ENGINE_EXPORT_NAMES, canonical);
+  if (name === undefined) {
     throw new Error(`Unsupported MTF engine identity: ${type}`);
   }
-  return entryAt(ENGINE_EXPORT_NAMES, canonical);
+  return name;
 }
 
 export function formatArmorType(type: string): string {
-  const canonical = Object.prototype.hasOwnProperty.call(
-    ARMOR_EXPORT_ALIASES,
-    type,
-  )
-    ? entryAt(ARMOR_EXPORT_ALIASES, type)
-    : type;
-  if (!Object.prototype.hasOwnProperty.call(ARMOR_EXPORT_NAMES, canonical)) {
+  const canonical = lookup(ARMOR_EXPORT_ALIASES, type) ?? type;
+  const name = lookup(ARMOR_EXPORT_NAMES, canonical);
+  if (name === undefined) {
     throw new Error(`Unsupported MTF armor identity: ${type}`);
   }
-  return entryAt(ARMOR_EXPORT_NAMES, canonical);
+  return name;
 }
 
 function lookup(table: Readonly<Record<string, string>>, name: string) {
@@ -364,10 +354,7 @@ export function mapArmorType(armorType: string): string {
     .trim();
   // MtfFile resolves the complete armor name, not a substring. Prototype,
   // patchwork and unrepresented armor must not masquerade as ordinary ferro.
-  const types = ARMOR_PARSE_NAMES;
-  const type = Object.prototype.hasOwnProperty.call(types, name)
-    ? types[name]
-    : undefined;
+  const type = lookup(ARMOR_PARSE_NAMES, name);
   if (!type) return `UNSUPPORTED_ARMOR:${armorType}`;
   if (lower.includes('clan') && CLAN_ARMOR_TYPES.includes(type)) {
     return `${type}_CLAN`;

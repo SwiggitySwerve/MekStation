@@ -38,7 +38,7 @@ import {
   occupiedLosEndpoint,
 } from '@/utils/gameplay/lineOfSight';
 import {
-  hexLineWithPerpendicularNudge,
+  dividedInterveningHexes,
   interveningHexesForLine,
   isDividedLosBearing,
 } from '@/utils/gameplay/lineOfSight.geometry';
@@ -83,8 +83,6 @@ function coverProviderMatchesFeature(
   feature: ITerrainFeature,
   hexElevation: number,
 ): boolean {
-  if (provider.kind === 'grounded-dropship') return false;
-  if (provider.side !== 'target') return false;
   if (feature.type !== TerrainType.Building) return false;
 
   const featureHeight = getTerrainHeight(feature, BUILDING_PROPS);
@@ -108,28 +106,16 @@ function isCoordOnDirectLosLine(
   targetPosition: IHexCoordinate,
   coord: IHexCoordinate,
 ): boolean {
-  if (isDividedLosBearing(attackerPosition, targetPosition)) {
-    const left = interveningHexesForLine(
-      hexLineWithPerpendicularNudge(attackerPosition, targetPosition, 1),
-      attackerPosition,
-      targetPosition,
-    );
-    const right = interveningHexesForLine(
-      hexLineWithPerpendicularNudge(attackerPosition, targetPosition, -1),
-      attackerPosition,
-      targetPosition,
-    );
-    return (
-      left.some((hex) => hexEquals(hex, coord)) ||
-      right.some((hex) => hexEquals(hex, coord))
-    );
-  }
-
-  return interveningHexesForLine(
-    hexLine(attackerPosition, targetPosition),
-    attackerPosition,
-    targetPosition,
-  ).some((hex) => hexEquals(hex, coord));
+  const lines = isDividedLosBearing(attackerPosition, targetPosition)
+    ? dividedInterveningHexes(attackerPosition, targetPosition)
+    : [
+        interveningHexesForLine(
+          hexLine(attackerPosition, targetPosition),
+          attackerPosition,
+          targetPosition,
+        ),
+      ];
+  return lines.some((line) => line.some((hex) => hexEquals(hex, coord)));
 }
 
 function shortTargetBuildingProvider(
@@ -139,9 +125,8 @@ function shortTargetBuildingProvider(
   const feature = findShortTargetBuildingFeature(targetHex);
   if (!feature) return undefined;
 
-  const height = getTerrainHeight(feature, BUILDING_PROPS);
-  if (height !== 1) return undefined;
-
+  // findShortTargetBuildingFeature only returns a building of height 1.
+  const height = 1;
   return {
     coord: targetPosition,
     kind: 'building',
@@ -380,30 +365,26 @@ function reducedConstructionFactor(options: {
   if (!hex) return undefined;
 
   let changed = false;
-  const nextFeatures = terrainFeaturesFromString(hex.terrain).flatMap(
-    (feature) => {
-      if (changed || !matches(feature, hex.elevation)) {
-        return [feature];
-      }
+  const nextFeatures = terrainFeaturesFromString(hex.terrain).map((feature) => {
+    if (changed || !matches(feature, hex.elevation)) return feature;
 
-      const currentConstructionFactor = feature.constructionFactor;
-      if (
-        currentConstructionFactor === undefined ||
-        !Number.isFinite(currentConstructionFactor) ||
-        currentConstructionFactor <= 0
-      ) {
-        return [feature];
-      }
+    const currentConstructionFactor = feature.constructionFactor;
+    if (
+      currentConstructionFactor === undefined ||
+      !Number.isFinite(currentConstructionFactor) ||
+      currentConstructionFactor <= 0
+    ) {
+      return feature;
+    }
 
-      changed = true;
-      const nextConstructionFactor = Math.max(
-        0,
-        currentConstructionFactor - damage,
-      );
-      if (nextConstructionFactor === 0) return [BUILDING_RUBBLE];
-      return [{ ...feature, constructionFactor: nextConstructionFactor }];
-    },
-  );
+    changed = true;
+    const nextConstructionFactor = Math.max(
+      0,
+      currentConstructionFactor - damage,
+    );
+    if (nextConstructionFactor === 0) return BUILDING_RUBBLE;
+    return { ...feature, constructionFactor: nextConstructionFactor };
+  });
 
   if (!changed) return undefined;
 

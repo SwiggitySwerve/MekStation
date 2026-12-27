@@ -848,8 +848,9 @@ InfantryAssaultRifle
     });
 
     it('handles legacy <antimek> tag (skill != 8 adds Anti-Mek Gear, skill == 8 does not)', () => {
-      const trained = computeInfantrySourceConstruction(
-        parseBlk(`
+      const withSkill = (skill: number) =>
+        computeInfantrySourceConstruction(
+          parseBlk(`
 <UnitType>
 Infantry
 </UnitType>
@@ -857,7 +858,7 @@ Infantry
 Legacy AM
 </Name>
 <Model>
-Trained
+Skill ${skill}
 </Model>
 <year>
 3025
@@ -878,10 +879,11 @@ Leg
 InfantryAssaultRifle
 </Primary>
 <antimek>
-5
+${skill}
 </antimek>
 `),
-      );
+        );
+      const trained = withSkill(5);
       expect(trained.available).toBe(true);
       if (trained.available) {
         expect(trained.terms['trooper.antiMekGear']).toBeCloseTo(
@@ -891,40 +893,7 @@ InfantryAssaultRifle
         expect(trained.weightExact).toBeCloseTo(28 * (0.085 + 0.015), 12);
       }
 
-      const untrained = computeInfantrySourceConstruction(
-        parseBlk(`
-<UnitType>
-Infantry
-</UnitType>
-<Name>
-Legacy AM
-</Name>
-<Model>
-Untrained
-</Model>
-<year>
-3025
-</year>
-<type>
-IS Level 1
-</type>
-<motion_type>
-Leg
-</motion_type>
-<squad_size>
-7
-</squad_size>
-<squadn>
-4
-</squadn>
-<Primary>
-InfantryAssaultRifle
-</Primary>
-<antimek>
-8
-</antimek>
-`),
-      );
+      const untrained = withSkill(8);
       expect(untrained.available).toBe(true);
       if (untrained.available) {
         expect(untrained.terms['trooper.antiMekGear']).toBeUndefined();
@@ -1061,122 +1030,42 @@ Tracked
       }
     });
 
-    it('reports unavailable when squad_size, squadn, or motion_type is missing or invalid', () => {
-      const missingMotion = parseBlk(`
-<UnitType>
-Infantry
-</UnitType>
-<Name>
-Broken
-</Name>
-<Model>
-NoMotion
-</Model>
-<year>
-3025
-</year>
-<type>
-IS Level 1
-</type>
-<squad_size>
-7
-</squad_size>
-<squadn>
-4
-</squadn>
-`);
-      expect(computeInfantrySourceConstruction(missingMotion).available).toBe(
-        false,
+    /** A valid Leg 7 by 4 platoon with one tag dropped, changed or added. */
+    function parsePlatoon(changes: Record<string, string | undefined> = {}) {
+      const tags = {
+        UnitType: 'Infantry',
+        Name: 'Broken',
+        year: '3025',
+        type: 'IS Level 1',
+        motion_type: 'Leg',
+        squad_size: '7',
+        squadn: '4',
+        Primary: 'InfantryAssaultRifle',
+        ...changes,
+      };
+      return parseBlk(
+        Object.entries(tags)
+          .filter(([, value]) => value !== undefined)
+          .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
+          .join('\n'),
       );
+    }
 
+    it.each([
+      ['no motion_type', { motion_type: undefined }],
       // "Foot" is NOT a valid MegaMek EntityMovementMode (BLKInfantryFile rejects NONE)
-      const invalidMotion = parseBlk(`
-<UnitType>
-Infantry
-</UnitType>
-<Name>
-Broken
-</Name>
-<Model>
-FootMode
-</Model>
-<year>
-3025
-</year>
-<type>
-IS Level 1
-</type>
-<motion_type>
-Foot
-</motion_type>
-<squad_size>
-7
-</squad_size>
-<squadn>
-4
-</squadn>
-`);
-      expect(computeInfantrySourceConstruction(invalidMotion).available).toBe(
-        false,
+      ['motion_type Foot', { motion_type: 'Foot' }],
+      ['an unknown beast', { motion_type: 'Beast:Dragon' }],
+      ['squad_size 0', { squad_size: '0' }],
+      ['a non-integer specialization', { specialization: 'paratroops' }],
+      ['a non-integer antimek', { antimek: 'yes' }],
+    ])('reports unavailable for %s', (_label, changes) => {
+      expect(computeInfantrySourceConstruction(parsePlatoon()).available).toBe(
+        true,
       );
-
-      const unknownBeast = parseBlk(`
-<UnitType>
-Infantry
-</UnitType>
-<Name>
-Broken
-</Name>
-<Model>
-Dragon
-</Model>
-<year>
-3025
-</year>
-<type>
-IS Level 1
-</type>
-<motion_type>
-Beast:Dragon
-</motion_type>
-<squad_size>
-7
-</squad_size>
-<squadn>
-4
-</squadn>
-`);
-      expect(computeInfantrySourceConstruction(unknownBeast).available).toBe(
-        false,
-      );
-
-      const badSquad = parseBlk(`
-<UnitType>
-Infantry
-</UnitType>
-<Name>
-Broken
-</Name>
-<Model>
-ZeroSquad
-</Model>
-<year>
-3025
-</year>
-<type>
-IS Level 1
-</type>
-<motion_type>
-Leg
-</motion_type>
-<squad_size>
-0
-</squad_size>
-<squadn>
-4
-</squadn>
-`);
-      expect(computeInfantrySourceConstruction(badSquad).available).toBe(false);
+      expect(
+        computeInfantrySourceConstruction(parsePlatoon(changes)).available,
+      ).toBe(false);
     });
 
     it('reports unavailable with unresolved list for unknown or variable-size field guns', () => {
@@ -1256,70 +1145,6 @@ InfantryAssaultRifle
       if (!res2.available) {
         expect(res2.unresolved).toEqual(['Autocannon/10:SIZE:2.5']);
       }
-    });
-
-    it('reports unavailable for non-integer specialization or antimek tags', () => {
-      const badSpec = parseBlk(`
-<UnitType>
-Infantry
-</UnitType>
-<Name>
-Bad Spec
-</Name>
-<Model>
-Test
-</Model>
-<year>
-3050
-</year>
-<type>
-IS Level 2
-</type>
-<motion_type>
-Leg
-</motion_type>
-<squad_size>
-7
-</squad_size>
-<squadn>
-4
-</squadn>
-<specialization>
-paratroops
-</specialization>
-`);
-      expect(computeInfantrySourceConstruction(badSpec).available).toBe(false);
-
-      const badAm = parseBlk(`
-<UnitType>
-Infantry
-</UnitType>
-<Name>
-Bad AM
-</Name>
-<Model>
-Test
-</Model>
-<year>
-3050
-</year>
-<type>
-IS Level 2
-</type>
-<motion_type>
-Leg
-</motion_type>
-<squad_size>
-7
-</squad_size>
-<squadn>
-4
-</squadn>
-<antimek>
-yes
-</antimek>
-`);
-      expect(computeInfantrySourceConstruction(badAm).available).toBe(false);
     });
   });
 });

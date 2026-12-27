@@ -1,4 +1,3 @@
-import { readJsonFile } from '@/services/equipment/EquipmentFileReader';
 import { WeaponContract } from '@/types/contracts/generated/weapon.zod';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';

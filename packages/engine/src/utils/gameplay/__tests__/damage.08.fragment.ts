@@ -1,29 +1,8 @@
-/**
- * Damage Application Tests
- *
- * Comprehensive tests for BattleTech damage application mechanics.
- * Tests all exported functions with high coverage.
- */
-
 import type { CombatLocationValues } from '@/types/gameplay';
 
 import { STRUCTURE_POINTS_TABLE } from '@/types/construction/InternalStructureType';
 
 import { createDamageState } from '../damage';
-
-// =============================================================================
-// Mock Setup
-// =============================================================================
-
-// Mock roll2d6 for deterministic tests
-jest.mock('../hitLocation', () => {
-  const actual =
-    jest.requireActual<typeof import('../hitLocation')>('../hitLocation');
-  return {
-    ...actual,
-    roll2d6: jest.fn(),
-  };
-});
 
 // =============================================================================
 // Structure Table Tests

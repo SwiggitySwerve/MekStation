@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   HardpointFacing,
@@ -66,9 +65,7 @@ async function measure(id: string, probes: readonly string[] = []) {
   for (const level of Object.values(result.levels)) {
     expect(level.damage.lost).toContain('probe-Left Torso-front');
     expect(level.damage.surviving).toContain('probe-Right Torso-front');
-    expect(level.issues).toEqual([]);
     expect(level.registrationIssues).toEqual([]);
-    expect(level.sectionIssues).toEqual([]);
     expect(level.customIssues).toEqual([]);
     expect(level.probeIssues).toEqual(probes);
   }

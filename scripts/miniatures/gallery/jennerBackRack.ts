@@ -3,7 +3,6 @@
  * its centre-torso SRM-4 as a four-tube rack on top of the back. Register
  * the shared torso sculpt of both prints and measure that rack's mouth
  * plate on the JR7-D mesh, in the JR7-F print's frame.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureBody } from '@/components/gameplay/miniatureAssets/pack';

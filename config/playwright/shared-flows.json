@@ -19,8 +19,7 @@
         "src/stores/useTabManagerStore.ts",
         "src/services/units/**",
         "src/services/persistence/**",
-        "packages/engine/src/types/unit/**",
-        "src/components/customizer/dialogs/SaveUnitDialog.tsx"
+        "packages/engine/src/types/unit/**"
       ],
       "specs": [
         "e2e/campaign-customizer-handoff.spec.ts",
@@ -70,11 +69,6 @@
         "packages/engine/src/unit-editor/unit*.ts",
         "src/stores/useUnitStore.ts",
         "packages/engine/src/types/construction/**",
-        "packages/engine/src/services/units/unitLoaderService/criticalSlotEquipment.ts",
-        "packages/engine/src/services/units/unitLoaderService/criticalSlotListedMounts.ts",
-        "packages/engine/src/services/units/unitLoaderService/criticalSlotRecognition.ts",
-        "packages/engine/src/services/units/unitLoaderService/criticalSlotRecovery.ts",
-        "packages/engine/src/services/units/unitLoaderService/criticalSlotResolution.ts",
         "src/services/units/unitLoaderService/criticalSlot*.ts"
       ],
       "specs": [
@@ -295,7 +289,8 @@
         "packages/engine/src/utils/equipment/equipmentNameAbbreviations.ts",
         "src/pages/gameplay/{index,demo,games/index}.tsx",
         "src/pages-modules/gameplay/{GuidedBattle*,guidedBattle*}",
-        "e2e/helpers/{compactLayout,guideLayout}.ts"
+        "e2e/helpers/{compactLayout,guideLayout}.ts",
+        "e2e/fixtures/game.ts"
       ],
       "specs": ["e2e/guided-battle.spec.ts"],
       "tier": "pr",
@@ -553,8 +548,7 @@
         "src/stores/useUnitStore.ts",
         "src/services/units/**",
         "src/services/persistence/**",
-        "packages/engine/src/types/unit/**",
-        "src/components/customizer/dialogs/SaveUnitDialog.tsx"
+        "packages/engine/src/types/unit/**"
       ],
       "specs": [
         "e2e/customizer-add-unit.spec.ts",

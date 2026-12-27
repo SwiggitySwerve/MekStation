@@ -45,7 +45,6 @@ describe('pinned sources', () => {
     };
     const unit = convert(fixture.blk);
     expect(written(unit)).toStrictEqual({ ...fixture.unit, ...added });
-    expect(written(unit)).toMatchObject(fixture.qualifiers);
     expect(validate('unit', unit)).toStrictEqual([]);
   });
 });

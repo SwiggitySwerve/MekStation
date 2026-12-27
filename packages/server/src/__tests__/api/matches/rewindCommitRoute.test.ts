@@ -17,42 +17,28 @@
  */
 
 import type Database from 'better-sqlite3';
-import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { createMocks } from 'node-mocks-http';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import type { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
-
-import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
-import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
-import {
-  _resetDefaultMatchStore,
-  _setDefaultMatchStoreForTests,
-} from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { recordCampaignReceipt } from '@/lib/multiplayer/server/history/__tests__/rewindReceipt.test-helpers';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
-import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import commitHandler from '@/pages/api/matches/[id]/rewind-commit';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
 import {
   CombatEndReason,
   type ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
-import {
-  GameEventType,
-  GamePhase,
-} from '@/types/gameplay/GameSessionInterfaces';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
 
-import { type IHolder, mintHolder } from '../campaigns/campaignRouteFixture';
+import { type IHolder, mintHolder } from '../holders.test-helpers';
+import { activeMatchMeta } from '../matchFixtures.test-helpers';
+import {
+  callRewindRoute,
+  closeRewindRoom,
+  HEAD_REVISION,
+  openRewindRoom,
+  phaseEvent,
+  rewindBody,
+  seedRewindMatch,
+} from './rewindRoute.test-helpers';
 
 /**
  * Every viewer the probe was asked about. The probe is built INSIDE the
@@ -86,23 +72,6 @@ jest.mock('@/lib/multiplayer/server/projection/combatViewerProbe', () => {
 
 const MATCH_ID = 'match-rewind-commit-route';
 const AT = '2026-09-02T00:00:00.000Z';
-const HEAD_REVISION = 4;
-
-function gameEvent(sequence: number, matchId = MATCH_ID): IGameEvent {
-  return {
-    id: `event-${sequence}`,
-    gameId: matchId,
-    sequence,
-    timestamp: AT,
-    type: GameEventType.PhaseChanged,
-    turn: 1,
-    phase: GamePhase.Movement,
-    payload: {
-      fromPhase: GamePhase.Initiative,
-      toPhase: GamePhase.Movement,
-    },
-  } as unknown as IGameEvent;
-}
 
 describe('POST /api/matches/[id]/rewind-commit', () => {
   let dir: string;
@@ -112,108 +81,26 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
   let guest: IHolder;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'rewind-commit-route-'));
-    resetSQLiteService();
-    const service = getSQLiteService({ path: path.join(dir, 'route.db') });
-    service.initialize();
-    db = service.getDatabase();
-    host = await mintHolder('host');
-    guest = await mintHolder('guest');
-
     mockProbeCalls.length = 0;
-    store = new DurableMatchStore({ path: ':memory:' });
-    _setDefaultMatchStoreForTests(store);
-    _setCombatJournalAuthorityModeForTests('enabled');
-    await seedMatch(MATCH_ID);
-  });
-
-  /** Create the match and commit its four events as two orders of two. */
-  async function seedMatch(matchId: string): Promise<void> {
-    await store.createMatch(
-      activeMeta({
-        matchId,
-        config: { mapRadius: 4, turnLimit: 5 },
-      }),
-    );
-    for (const first of [0, 2]) {
-      const committed = await store.appendCommandBatch(matchId, {
-        commandId: `seed-${matchId}-${first}`,
-        actorId: host.playerId,
-        expectedRevision: first,
-        events: [first, first + 1].map((sequence) =>
-          gameEvent(sequence, matchId),
-        ),
-      });
-      expect(committed.kind).toBe('committed');
-    }
-    expect(liveHead(matchId)).toMatchObject({
-      branchId: MATCH_BASELINE_BRANCH_ID,
-      revision: HEAD_REVISION,
-    });
-  }
-
-  afterEach(async () => {
-    // Restored first so no later suite inherits the mode.
-    _setCombatJournalAuthorityModeForTests(null);
-    store.close();
-    _resetDefaultMatchStore();
-    resetSQLiteService();
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  });
-
-  function activeMeta(overrides: Partial<IMatchMeta> = {}): IMatchMeta {
-    const seats = defaultSeats('1v1').map((seat) => {
-      if (seat.slotId === 'alpha-1') {
-        return {
-          ...seat,
-          occupant: { playerId: host.playerId, displayName: 'Host' },
-          ready: true,
-        };
-      }
-      if (seat.slotId === 'bravo-1') {
-        return {
-          ...seat,
-          occupant: { playerId: guest.playerId, displayName: 'Guest' },
-          ready: true,
-        };
-      }
-      return seat;
-    });
-    return {
-      matchId: MATCH_ID,
-      hostPlayerId: host.playerId,
-      playerIds: [host.playerId, guest.playerId],
-      sideAssignments: [
-        { playerId: host.playerId, side: 'player' },
-        { playerId: guest.playerId, side: 'opponent' },
+    ({ dir, db, store, host, guest } = await openRewindRoom(
+      'rewind-commit-route-',
+    ));
+    // The match's four events, committed as two orders of two.
+    await seedRewindMatch(
+      { db, store, host },
+      activeMatchMeta(MATCH_ID, host, guest, AT, 'Guest'),
+      [
+        [0, 1],
+        [2, 3],
       ],
-      status: 'active',
-      createdAt: AT,
-      updatedAt: AT,
-      config: { mapRadius: 4, turnLimit: 5 },
-      layout: '1v1',
-      seats,
-      ...overrides,
-    };
-  }
+      `seed-${MATCH_ID}`,
+    );
+  });
 
-  /** The match's journal head, read the way GET /head reads it. */
-  function liveHead(matchId = MATCH_ID) {
-    return readEffectiveStreamHead(db, new SQLiteEventHistoryBranchStore(db), {
-      streamType: 'match',
-      streamId: matchId,
-    });
-  }
+  afterEach(() => closeRewindRoom(store, dir));
 
   function body(overrides: Record<string, unknown> = {}) {
-    return {
-      targetRevision: 2,
-      expectedBranchId: MATCH_BASELINE_BRANCH_ID,
-      expectedRevision: HEAD_REVISION,
-      expectedDigest: liveHead().digest,
-      expectedGeneration: 1,
-      ...overrides,
-    };
+    return rewindBody(db, MATCH_ID, overrides);
   }
 
   /** Full rows, not counts: a rewritten cell with the same count must fail. */
@@ -248,25 +135,17 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
     ).generation;
   }
 
-  async function call(options: {
+  function call(options: {
     readonly bearer?: string;
     readonly body?: unknown;
     readonly method?: 'POST' | 'GET';
     readonly id?: string;
   }) {
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-      method: options.method ?? 'POST',
-      query: { id: options.id ?? MATCH_ID },
+    return callRewindRoute(commitHandler, {
+      ...options,
+      id: options.id ?? MATCH_ID,
       body: options.body ?? body(),
-      ...(options.bearer !== undefined
-        ? { headers: { authorization: `Bearer ${options.bearer}` } }
-        : {}),
     });
-    await commitHandler(req, res);
-    return {
-      status: res._getStatusCode(),
-      json: res._getJSONData() as Record<string, unknown>,
-    };
   }
 
   it('gives the host a committed rewind and advances the effective generation', async () => {
@@ -370,7 +249,7 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
         commandId: 'terminal-outcome',
         actorId: host.playerId,
         expectedRevision: 4,
-        events: [gameEvent(4)],
+        events: [phaseEvent(4, MATCH_ID, AT)],
         combatOutcome: {
           outcomeId: 'outcome-1',
           outcomeVersion: 1,

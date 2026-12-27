@@ -12,7 +12,6 @@ import type {
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 export {
-  REPAIR_KIND_LABEL,
   repairKindDisplayLabel,
   repairWorkLabel,
   unitLocationDisplayLabel,

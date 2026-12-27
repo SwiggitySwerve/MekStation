@@ -1,6 +1,5 @@
 /** Specials lane: tripods, quads, QuadVees and LAMs for the miniature gallery.
  * Original presentation shapes only; left and right are the figure's own.
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
  */
 import { model } from '../recipe';
 

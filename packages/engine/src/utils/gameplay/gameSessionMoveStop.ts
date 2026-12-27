@@ -11,8 +11,8 @@ import type { IMidMove } from './gameSessionMidMoveChecks';
 import type { TerrainBearingMovementStep } from './movement/terrainPsrTriggers';
 
 import { fallOnUnitEvents } from './fallOnUnit';
-import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
+import { appendMovementInterrupted } from './gameSessionMoveRoll';
 import { coordToKey, hexDistance } from './hexMath';
 import { countedWhenStopped } from './movement/kindReached';
 import { hexesMovedSinceGearChange } from './movement/mixedMove';
@@ -163,15 +163,7 @@ export function stopWhereMet(
         coordToKey(at) === coordToKey(declared.to);
       const stopped = complete
         ? failed
-        : appendEvent(
-            failed,
-            createMovementInterruptedEvent({
-              gameId: failed.id,
-              sequence: failed.events.length,
-              turn: failed.currentState.turn,
-              payload: ended,
-            }),
-          );
+        : appendMovementInterrupted(failed, ended);
       const lost = appendLandingLosses(stopped, landing);
       return fallOnUnit?.hit
         ? fallOnUnitEvents(lost, fallOnUnit, { d6Roller, grid }).reduce(

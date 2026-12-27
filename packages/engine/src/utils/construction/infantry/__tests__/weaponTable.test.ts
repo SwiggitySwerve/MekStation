@@ -9,13 +9,6 @@
 import { getInfantryWeaponTable } from '../weaponTable';
 
 describe('infantry weapon table infantryDamage', () => {
-  it('every weapon entry has a defined infantryDamage value', () => {
-    for (const weapon of getInfantryWeaponTable()) {
-      expect(weapon.infantryDamage).toBeDefined();
-      expect(typeof weapon.infantryDamage).toBe('number');
-    }
-  });
-
   it('every infantryDamage value is non-negative', () => {
     for (const weapon of getInfantryWeaponTable()) {
       expect(weapon.infantryDamage).toBeGreaterThanOrEqual(0);

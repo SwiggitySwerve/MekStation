@@ -129,9 +129,9 @@ const LAST_NAMES = [
 
 /**
  * Generate a random pilot name.
- * @param randomFn - Optional random function for seeded PRNG (defaults to Math.random)
+ * @param randomFn - Random source, seeded or not
  */
-function generatePilotName(randomFn: () => number = Math.random): string {
+function generatePilotName(randomFn: () => number): string {
   const firstName = FIRST_NAMES[Math.floor(randomFn() * FIRST_NAMES.length)];
   const lastName = LAST_NAMES[Math.floor(randomFn() * LAST_NAMES.length)];
   return `${firstName} ${lastName}`;

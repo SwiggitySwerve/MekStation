@@ -1,8 +1,6 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { Triangle, Vector3 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { BodyRegion } from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { profileCells } from '@/components/gameplay/miniatureAssets/weapons/podProfile';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
@@ -11,10 +9,7 @@ import {
   invertFrame,
 } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
@@ -31,6 +26,7 @@ import { galleryPrints } from '../gallery/selection';
 import { frontFace, removalShortfall } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { glassDigest } from './glassDigest.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -54,8 +50,6 @@ async function loadPrint() {
 }
 let cached: ReturnType<typeof loadPrint> | undefined;
 const scorpion = () => (cached ??= loadPrint());
-const eyes = (s: IStripResult['surfaces']) =>
-  surfaceDigest(s.filter((p) => p.material === M.Eye));
 const depth = (s: IStripResult['surfaces'], x: number, z: number) =>
   frontFace(stripMesh(s, G.Lower), undefined, x, z, 1).depth;
 
@@ -81,7 +75,7 @@ itWithModels(
       expect(gun!.axis!.reach).toBeGreaterThan(11);
       expect(gun!.axis!.reach).toBeLessThan(12);
       expect(gun!.capTriangles).toBeGreaterThan(0);
-      expect(eyes(strip.surfaces)).toEqual(eyes(original));
+      expect(glassDigest(strip.surfaces)).toEqual(glassDigest(original));
       const [x, y, z] = gun!.center;
       expect(depth(original, x, z)).toBeGreaterThan(15);
       expect(depth(strip.surfaces, x, z)).toBeCloseTo(y, 3);
@@ -139,7 +133,7 @@ itWithModels(
       expect(wellHeights[4] - wellHeights[3]).toBeLessThan(0.05);
       expect(wellHeights[3] - wellHeights[2]).toBeGreaterThan(0.75);
       expect(wellHeights[5] - wellHeights[4]).toBeGreaterThan(0.75);
-      expect(eyes(strip.surfaces)).toEqual(eyes(original));
+      expect(glassDigest(strip.surfaces)).toEqual(glassDigest(original));
       const [x, y, z] = rack!.center;
       for (const lost of [S.RIGHT_TORSO, S.LEFT_TORSO, S.HEAD]) {
         const cuts = cutPlan!.refined.filter((c) => c.section === lost);

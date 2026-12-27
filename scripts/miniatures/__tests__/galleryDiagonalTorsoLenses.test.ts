@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
@@ -119,12 +118,7 @@ itWithModels(
         );
       }
       expect(data.warnings).toEqual([]);
-      expect([
-        ...data.issues,
-        ...data.probeIssues,
-        ...data.customIssues,
-        ...data.sectionIssues,
-      ]).toEqual([]);
+      expect([...data.probeIssues, ...data.customIssues]).toEqual([]);
     }
     expect(record.checks).toMatchObject({
       registration: true,

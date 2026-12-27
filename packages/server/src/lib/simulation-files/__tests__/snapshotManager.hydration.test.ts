@@ -491,6 +491,8 @@ describe('SnapshotManager canonical hydration and compatibility', () => {
       const loaded = manager.loadSnapshot(filepath);
 
       expect(loaded.id).toBe('snapshot-1112');
+      expect(loaded.createdAt).toBeTruthy();
+      expect(loaded.updatedAt).toBeTruthy();
       expect(loaded.units).toEqual([]);
       expect(loaded.currentState.units).toEqual({});
       expect(loaded.currentState.gameId).toBe('snapshot-1112');

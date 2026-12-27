@@ -4,7 +4,6 @@
  * raised center spine, between the two launcher housings.
  * The seat stays owned by the head, so it leaves with the head, and with the
  * center torso above it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';

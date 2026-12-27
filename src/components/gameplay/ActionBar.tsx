@@ -20,8 +20,6 @@ import {
 export interface ActionBarProps {
   /** Current game phase */
   phase: GamePhase;
-  /** Can the player undo the last action? */
-  canUndo: boolean;
   /** Is player currently able to act? */
   canAct: boolean;
   /** GameplayLayout routes Enter through the visible, gated phase button. */
@@ -88,12 +86,11 @@ function ActionButton({
  */
 export function ActionBar({
   phase,
-  canUndo,
   canAct,
   enterOwnedByRail = false,
   onAction,
 }: ActionBarProps): React.ReactElement {
-  const actions = getPhaseActions(phase, canUndo);
+  const actions = getPhaseActions(phase);
 
   // Handle keyboard shortcuts
   React.useEffect(() => {
@@ -116,17 +113,8 @@ export function ActionBar({
         const shortcut = action.shortcut.toLowerCase();
         const key = event.key.toLowerCase();
 
-        // Handle Ctrl+key shortcuts
-        if (shortcut.startsWith('ctrl+')) {
-          const shortcutKey = shortcut.replace('ctrl+', '');
-          if (event.ctrlKey && key === shortcutKey) {
-            event.preventDefault();
-            onAction(action.id);
-            return;
-          }
-        }
         // Handle Enter
-        else if (shortcut === 'enter' && key === 'enter') {
+        if (shortcut === 'enter' && key === 'enter') {
           event.preventDefault();
           onAction(action.id);
           return;

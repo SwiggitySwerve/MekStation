@@ -2,7 +2,6 @@
  * Which guns stand on the extra connection points of a location. An extra
  * point takes only a gun it was measured large enough for. Where the first
  * choice leaves a gun off, the points of that location are chosen again.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISeatHardpoint } from '../miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';

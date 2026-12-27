@@ -1,7 +1,6 @@
 /**
  * A roof-mounted defensive gun sits on a small pivot behind the cockpit.
  * Follow its printed shield, two barrel shells and mounting plate as a unit.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

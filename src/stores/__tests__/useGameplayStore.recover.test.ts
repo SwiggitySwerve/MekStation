@@ -26,10 +26,7 @@ import {
   InteractiveSessionRecoveryCorruptError,
   InteractiveSessionRecoveryNotFoundError,
 } from '@/engine/InteractiveSession.persistence';
-import {
-  flushMatchLogWrites,
-  matchLogStorage,
-} from '@/lib/p2p/matchLogStorage';
+import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { loadSessionLogic } from '@/stores/useGameplayStore.session';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
@@ -263,7 +260,6 @@ function installRecoverableQuickGame(): readonly string[] {
     },
     isLoading: false,
     error: null,
-    isDirty: false,
     seedOverride: 42,
   });
 
@@ -298,7 +294,7 @@ async function persistSessionLog(session: IGameSession): Promise<void> {
     const writes = session.events.map((event) =>
       matchLogStorage.appendEvent(session.id, event),
     );
-    await flushMatchLogWrites();
+    await matchLogStorage.flushPendingWrites();
     await Promise.all(writes);
   } catch (error) {
     const originalError =
@@ -330,7 +326,6 @@ describe('useGameplayStore interactive session recovery', () => {
       game: null,
       isLoading: false,
       error: null,
-      isDirty: false,
       seedOverride: null,
     });
   });
@@ -341,7 +336,6 @@ describe('useGameplayStore interactive session recovery', () => {
       game: null,
       isLoading: false,
       error: null,
-      isDirty: false,
       seedOverride: null,
     });
     matchLogStorage.close();
@@ -530,7 +524,7 @@ describe('useGameplayStore interactive session recovery', () => {
     const corrupt = createGameStartedEvent('sess_corrupt', 0, GameSide.Player);
     expect(corrupt.type).toBe(GameEventType.GameStarted);
     const write = matchLogStorage.appendEvent('sess_corrupt', corrupt);
-    await flushMatchLogWrites();
+    await matchLogStorage.flushPendingWrites();
     await write;
 
     await expect(recoverInteractiveSession('sess_corrupt')).rejects.toThrow(

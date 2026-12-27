@@ -33,22 +33,6 @@ export function isGameEvent(obj: unknown): obj is IGameEvent {
   );
 }
 
-/**
- * Type guard for IGameSession.
- */
-export function isGameSession(obj: unknown): obj is IGameSession {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const session = obj as IGameSession;
-  return (
-    typeof session.id === 'string' &&
-    typeof session.createdAt === 'string' &&
-    typeof session.config === 'object' &&
-    Array.isArray(session.units) &&
-    Array.isArray(session.events) &&
-    typeof session.currentState === 'object'
-  );
-}
-
 // Side Ownership (Networked 1v1)
 
 /**

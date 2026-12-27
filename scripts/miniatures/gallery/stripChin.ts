@@ -1,6 +1,5 @@
 /**
  * Separate head weapons from nearby torso hardware using the cockpit shell.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 

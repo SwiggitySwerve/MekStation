@@ -2,7 +2,6 @@
  * Resolve mirrored shoulder banks and nested chest guns as a single claim.
  * A waist detail must never win a gun simply because it fit the first
  * search. Keep the original proposal on any count or geometry disagreement.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

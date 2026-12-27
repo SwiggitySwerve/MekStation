@@ -33,6 +33,7 @@ import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
+import { scriptedShot } from './catalogSupport.test-helpers';
 import { composerPreview } from './composerPreview';
 import { recordEvent } from './recordEvent';
 import { hasFallen, hasShutDown } from './unitCircumstances';
@@ -91,30 +92,7 @@ describe('Natural Aptitude: Gunnery', () => {
 
   it('keeps them in the simulator too', () => {
     const { battle, laser } = laserBattle(gunner);
-    const live = battle.session.getSession();
-    const { units } = live.currentState;
-    const events: IGameEvent[] = [];
-    const shooter = new BotPlayer(new SeededRandom(1));
-    shooter.playAttackPhase = () => ({
-      type: GameEventType.AttackDeclared,
-      payload: {
-        attackerId: 'attacker',
-        targetId: 'target',
-        weapons: [laser.id],
-      },
-    });
-    runWeaponAttackForUnit({
-      unitId: 'attacker',
-      events,
-      gameId: live.id,
-      grid: createRecoveredGridFromSession(live),
-      currentState: live.currentState,
-      botPlayer: shooter,
-      allAIUnits: [toAIUnitState(units.attacker, battle.attacker.weapons, 4)],
-      d6Roller: dice([1, 2, 6]),
-      weaponsByUnit: new Map([['attacker', battle.attacker.weapons]]),
-      getOrSeedManifest: createWeaponAttackManifestResolver(new Map()),
-    });
+    const { events } = scriptedShot(battle, laser.id, [1, 2, 6]);
     expect(
       payload<IAttackResolvedPayload>(events, GameEventType.AttackResolved),
     ).toMatchObject({ roll: 8, hit: true });

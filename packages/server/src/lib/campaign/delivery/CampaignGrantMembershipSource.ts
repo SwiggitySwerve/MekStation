@@ -81,8 +81,8 @@ export function selectActiveCampaignGrant(
  * Canonical fingerprint of one grant as it participates in the session
  * epoch. grantId keeps two otherwise-identical rows distinct. expired
  * is derived from the injected clock so crossing expiresAt produces a
- * new epoch and drops the resolver cache, the same way a revocation
- * does, without treating expiry as a store write.
+ * new epoch, the same way a revocation does, without treating expiry as
+ * a store write.
  */
 function grantFingerprint(
   grant: ICampaignGrant,
@@ -182,17 +182,5 @@ export class CampaignGrantMembershipSource implements IMembershipSource {
       membershipRevision: epoch,
       active: true,
     };
-  }
-
-  /**
-   * Session epoch from the full grant set (including revoked rows).
-   * An empty set still hashes: issuing the first grant must change
-   * the epoch rather than continue a sentinel.
-   */
-  public async currentMembershipRevision(
-    campaignSessionId: string,
-  ): Promise<number> {
-    const grants = this.grantsFor(campaignSessionId);
-    return membershipRevisionFromGrants(grants, this.clock());
   }
 }

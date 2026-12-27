@@ -22,10 +22,7 @@ import {
   infernoTriples,
   isInfernoShot,
 } from './damage/targetHeat';
-import {
-  createAttackResolvedEvent,
-  createDamageAppliedEvent,
-} from './gameEvents';
+import { createDamageAppliedEvent } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
 import { isPlatoonInOpen, platoonCasualties } from './infantry/platoonDamage';
 import {
@@ -33,38 +30,10 @@ import {
   trooperIndexOf,
   trooperLocation,
 } from './infantry/smallUnitLocations';
+import { reportHit } from './nativeAttackHitReport';
 import { terrainFeaturesAt } from './sessionTerrain';
 import { isTandemChargeBin, TANDEM_CHARGE_KILL_ROLL } from './tandemCharge';
 import { thinAirDamage } from './thinAir';
-
-/** Record that the shot hit, where, and what it did there. */
-function reportHit(
-  input: INativeAttackHit,
-  output: INativeHitEventWriter,
-  location: string | undefined,
-  damage: number,
-  targetHeat?: number,
-): void {
-  output.emit(
-    createAttackResolvedEvent({
-      gameId: output.gameId,
-      sequence: output.nextSequence,
-      turn: output.turn,
-      attackerId: input.attackerId,
-      targetId: input.targetId,
-      weaponId: input.weaponId,
-      roll: input.attackRollTotal,
-      toHitNumber: input.toHitNumber,
-      hit: true,
-      location,
-      damage,
-      targetHeat,
-      heat: input.weaponData.heat,
-      attackerArc: input.attackDirection,
-      ammoBinId: input.ammoBinId ?? null,
-    }),
-  );
-}
 
 /** Record what is left at the location that was hit. */
 function reportDamage(

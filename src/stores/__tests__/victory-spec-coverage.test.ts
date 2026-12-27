@@ -1,19 +1,3 @@
-/**
- * Spec-coverage tests for `add-victory-and-post-battle-summary`.
- *
- * Closes the SHALL scenarios that the existing smoke test
- * (`addVictoryAndPostBattleSummary.smoke.test.ts`) does not yet cover:
- *
- *  - `after-combat-report` "Final tie broken by lexicographic unitId"
- *  - `after-combat-report` "Tie broken by alphabetical designation"
- *  - `after-combat-report` "Unit report contains damage and kill accounting"
- *  - `after-combat-report` "Derivation counts kills from unit_destroyed events"
- *
- * Pure unit tests — no fetch, no DB, no rendering. The persistence
- * surface (POST/GET /api/matches) is exercised by the integration
- * test suite and the API route's own unit harness.
- */
-
 import { describe, it, expect } from '@jest/globals';
 
 import {
@@ -27,10 +11,7 @@ import {
 } from '@/types/gameplay';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
-import {
-  derivePostBattleReport,
-  POST_BATTLE_REPORT_VERSION,
-} from '@/utils/gameplay/postBattleReport';
+import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 const config = {
   mapRadius: 10,
@@ -133,6 +114,25 @@ function appendDamage(
     },
   };
   const events = [...session.events, resolved, dmg];
+  return { ...session, events, currentState: deriveState(session.id, events) };
+}
+
+function appendDestroyed(
+  session: IGameSession,
+  id: string,
+  unitId: string,
+): IGameSession {
+  const destroyed: IGameEvent = {
+    id,
+    gameId: session.id,
+    sequence: session.events.length,
+    timestamp: new Date().toISOString(),
+    type: GameEventType.UnitDestroyed,
+    turn: session.currentState.turn,
+    phase: session.currentState.phase,
+    payload: { unitId } as IUnitDestroyedPayload,
+  };
+  const events = [...session.events, destroyed];
   return { ...session, events, currentState: deriveState(session.id, events) };
 }
 
@@ -277,44 +277,10 @@ describe('IUnitReport kill accounting', () => {
     session = startGame(session, GameSide.Player);
     // killer destroys victim-a (damage attribution + UnitDestroyed)
     session = appendDamage(session, 'killer', 'victim-a', 80);
-    {
-      const destroyed: IGameEvent = {
-        id: 'destroyed-a',
-        gameId: session.id,
-        sequence: session.events.length,
-        timestamp: new Date().toISOString(),
-        type: GameEventType.UnitDestroyed,
-        turn: session.currentState.turn,
-        phase: session.currentState.phase,
-        payload: { unitId: 'victim-a' } as IUnitDestroyedPayload,
-      };
-      const events = [...session.events, destroyed];
-      session = {
-        ...session,
-        events,
-        currentState: deriveState(session.id, events),
-      };
-    }
+    session = appendDestroyed(session, 'destroyed-a', 'victim-a');
     // killer destroys victim-b
     session = appendDamage(session, 'killer', 'victim-b', 80);
-    {
-      const destroyed: IGameEvent = {
-        id: 'destroyed-b',
-        gameId: session.id,
-        sequence: session.events.length,
-        timestamp: new Date().toISOString(),
-        type: GameEventType.UnitDestroyed,
-        turn: session.currentState.turn,
-        phase: session.currentState.phase,
-        payload: { unitId: 'victim-b' } as IUnitDestroyedPayload,
-      };
-      const events = [...session.events, destroyed];
-      session = {
-        ...session,
-        events,
-        currentState: deriveState(session.id, events),
-      };
-    }
+    session = appendDestroyed(session, 'destroyed-b', 'victim-b');
     session = appendGameEnded(session, GameSide.Player, 'destruction');
 
     const report = derivePostBattleReport(session);
@@ -341,19 +307,10 @@ describe('IUnitReport kill accounting', () => {
 // =============================================================================
 
 describe('IPostBattleReport schema', () => {
-  it('reports POST_BATTLE_REPORT_VERSION literal 1', () => {
-    expect(POST_BATTLE_REPORT_VERSION).toBe(1);
-  });
-
   it('every derived report carries version: 1', () => {
     let session = buildDuplicateAtlasSession();
     session = startGame(session, GameSide.Player);
     const report = derivePostBattleReport(session);
     expect(report.version).toBe(1);
-    expect(report.version).toBe(POST_BATTLE_REPORT_VERSION);
   });
 });
-
-// =============================================================================
-// Post-battle schema versioning
-// =============================================================================

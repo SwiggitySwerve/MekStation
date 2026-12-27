@@ -1,15 +1,9 @@
 /**
  * Match Log Service
  *
- * Persistence layer for `IPostBattleReport`. Reads/writes the
- * `match_logs` SQLite table introduced in migration v5. The interactive
- * end-of-match finalize hook POSTs through here.
- *
- * Strict version handshake on read — both an unversioned payload
- * (`version` missing from the JSON blob) AND an unknown version
- * (`version !== POST_BATTLE_REPORT_VERSION`) return 400 from the API
- * route per spec scenarios "Unversioned report rejected on read" and
- * "Unknown-version report rejected on read".
+ * Persistence layer for `IPostBattleReport`, in the `match_logs` table.
+ * A report without a known version is refused. The version inside the
+ * report decides, not the column.
  */
 
 import type Database from 'better-sqlite3';
@@ -22,11 +16,6 @@ import {
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
 
-/**
- * Read-side result discriminator. Lets API consumers distinguish
- * "row missing" from "row exists but version is stale" without
- * passing exception objects through the API boundary.
- */
 export type MatchLogReadResult =
   | { readonly kind: 'ok'; readonly report: IPostBattleReport }
   | { readonly kind: 'not_found' }
@@ -41,17 +30,7 @@ function getMatchLogDatabase(): Database.Database {
   return service.getDatabase();
 }
 
-/**
- * Persist a derived report to `match_logs`. Idempotent: a second
- * insert for the same `matchId` REPLACEs the row. Returns the
- * `matchId` so the caller can echo it back to the UI.
- *
- * Version validation happens BEFORE the INSERT so a deliberately-
- * malformed report (e.g., synthesized in tests) doesn't pollute the
- * table. We trust the `report.version` field here because callers
- * either built the report via `derivePostBattleReport` (canonical) or
- * fetched it via the GET endpoint (already validated).
- */
+/** Saving the same match again replaces the row. */
 export function persistMatchLog(report: IPostBattleReport): string {
   if (report.version !== POST_BATTLE_REPORT_VERSION) {
     throw new Error(
@@ -76,17 +55,7 @@ export function persistMatchLog(report: IPostBattleReport): string {
   return report.matchId;
 }
 
-/**
- * Read a stored report by id. Returns a tagged union so the API
- * route can pick the correct HTTP status (404 for missing, 400 for
- * version mismatch, 200 for ok).
- *
- * Per design D10: version is validated INSIDE the JSON payload as
- * the read-time authority. The denormalized `version` column is a
- * cheap server-side filter for batch operations; we do NOT trust
- * it as the read authority because the column type lacks the
- * type-narrowing the spec demands.
- */
+/** The `version` column is only a filter; the stored report is checked. */
 export function readMatchLog(id: string): MatchLogReadResult {
   const db = getMatchLogDatabase();
   const row = db

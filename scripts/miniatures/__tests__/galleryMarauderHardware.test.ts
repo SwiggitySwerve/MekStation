@@ -12,13 +12,14 @@ import {
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { measureLevel } from '../gallery/measure';
 import { canFitStockAdjustment } from '../gallery/stockAdjustment';
 import { createGalleryVerifier } from '../gallery/verify';
 import { weaponSizeFailures } from '../weaponSizeCheck';
+import { sections } from './galleryGuns.test-support';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -30,16 +31,8 @@ const load = galleryPrintFixture(id);
 async function measure() {
   const { body } = exactGalleryPrint(id).job;
   const print = await load();
-  const { geometry, asset, stockId, stock } = print;
-  const loadouts = stock.map((row) => row.roster.loadout);
-  const input = { asset, geometry, body, stockId, loadouts, views: false };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
+  const { stock } = print;
+  const { studio, board } = await measureBothLevels(body, print);
   return { stock, body, studio, board };
 }
 let cached: ReturnType<typeof measure> | undefined;
@@ -170,16 +163,6 @@ itWithModels(
   'fills every open slot with a full-size Medium Laser, separately and together',
   async () => {
     const { body, studio, board } = await measured();
-    const sections = [
-      [L.HEAD, 1],
-      [L.CENTER_TORSO, 2],
-      [L.LEFT_LEG, 2],
-      [L.RIGHT_LEG, 2],
-      [L.LEFT_ARM, 8],
-      [L.RIGHT_ARM, 8],
-      [L.LEFT_TORSO, 12],
-      [L.RIGHT_TORSO, 12],
-    ] as const;
     const batteries = sections.map(([location, count]) =>
       mounts(location, Array<string>(count).fill('Medium Laser')),
     );

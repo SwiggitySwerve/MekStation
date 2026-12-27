@@ -1,6 +1,6 @@
 /**
  * Logical truncation by moving the live tail into sibling tables
- * (seam 14.4-b). Predicted red on shipped code is named in each row.
+ * (seam 14.4-b).
  * Durable runs on a temp file so open/migrate is the real constructor
  * path; the in-memory twin shares the observable rows.
  */
@@ -98,7 +98,6 @@ describe.each([
   it('appendEvent at the cut sequence does not throw after supersedeFrom', async () => {
     await seedTwoBatches(store);
     await store.supersedeFrom(MATCH_ID, CUT, AT);
-    // Today: MatchStoreSequenceCollisionError on the full PK.
     await expect(
       store.appendEvent(MATCH_ID, event(CUT, 'evt-cut-append')),
     ).resolves.toBeUndefined();
@@ -114,7 +113,6 @@ describe.each([
       events: [event(CUT, 'evt-cut-new')],
     });
     expect(result.kind).toBe('committed');
-    // Today: old rows included (0,1,2,3 plus the new 2).
     const sequences = (await store.getEvents(MATCH_ID)).map(
       (row) => row.sequence,
     );
@@ -124,7 +122,6 @@ describe.each([
   it('getLastCommandReceipt answers the prefix last receipt', async () => {
     await seedTwoBatches(store);
     await store.supersedeFrom(MATCH_ID, CUT, AT);
-    // Today: cmd-tail (highest last_revision on the superseded receipt).
     const receipt = await store.getLastCommandReceipt(MATCH_ID);
     expect(receipt?.commandId).toBe('cmd-prefix');
   });
@@ -160,7 +157,6 @@ describe.each([
       ),
     ).toEqual([0, 1, 2, 3]);
     await store.supersedeFrom(MATCH_ID, CUT, AT);
-    // Today: republished (2 and 3 still pending).
     expect(
       (await store.listPendingPublications(MATCH_ID)).map(
         (row) => row.sequence,
@@ -265,12 +261,14 @@ describe('DurableMatchStore supersession migrate', () => {
     const raw = new Database(dbPath);
     try {
       await seedDeliveryStreams(store);
-      const before = await Promise.all(
-        [MATCH_ID, 'untouched-match'].map(async (matchId) => ({
-          rows: await store.listViewerDeliveryRecords(matchId),
-          ack: await store.getViewerDeliveryAcknowledgement(matchId, 'p1'),
-        })),
-      );
+      const readDeliveries = () =>
+        Promise.all(
+          [MATCH_ID, 'untouched-match'].map(async (matchId) => ({
+            rows: await store.listViewerDeliveryRecords(matchId),
+            ack: await store.getViewerDeliveryAcknowledgement(matchId, 'p1'),
+          })),
+        );
+      const before = await readDeliveries();
       raw.exec(`CREATE TRIGGER fail_vdc_later_receipt_delete
         BEFORE DELETE ON mp_command_receipts
         BEGIN SELECT RAISE(ABORT, 'injected later receipt failure'); END;`);
@@ -281,13 +279,7 @@ describe('DurableMatchStore supersession migrate', () => {
         message: 'injected later receipt failure',
       });
 
-      const after = await Promise.all(
-        [MATCH_ID, 'untouched-match'].map(async (matchId) => ({
-          rows: await store.listViewerDeliveryRecords(matchId),
-          ack: await store.getViewerDeliveryAcknowledgement(matchId, 'p1'),
-        })),
-      );
-      expect(after).toEqual(before);
+      expect(await readDeliveries()).toEqual(before);
       expect(
         (await store.getEvents(MATCH_ID)).map((row) => row.sequence),
       ).toEqual([0, 1, 2, 3]);
@@ -397,18 +389,12 @@ describe('DurableMatchStore supersession migrate', () => {
          VALUES (?, 'active', NULL, ?, ?, '{}')`,
       )
       .run(MATCH_ID, AT, AT);
-    raw
-      .prepare(
-        `INSERT INTO mp_match_events (match_id, sequence, event_json)
+    const insertEvent = raw.prepare(
+      `INSERT INTO mp_match_events (match_id, sequence, event_json)
          VALUES (?, ?, ?)`,
-      )
-      .run(MATCH_ID, 0, JSON.stringify(event(0)));
-    raw
-      .prepare(
-        `INSERT INTO mp_match_events (match_id, sequence, event_json)
-         VALUES (?, ?, ?)`,
-      )
-      .run(MATCH_ID, 1, JSON.stringify(event(1)));
+    );
+    insertEvent.run(MATCH_ID, 0, JSON.stringify(event(0)));
+    insertEvent.run(MATCH_ID, 1, JSON.stringify(event(1)));
     raw.close();
 
     const store = new DurableMatchStore({ path: dbPath });

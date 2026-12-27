@@ -26,11 +26,7 @@ export function processAutoAwards(
   campaign: ICampaign,
   trigger: AutoAwardTrigger,
   stores: ICampaignDayStores,
-  context?: {
-    missionId?: string;
-    scenarioId?: string;
-    participantPilotIds?: readonly string[];
-  },
+  context?: { participantPilotIds?: readonly string[] },
 ): IAwardGrantEvent[] {
   // Roster store is the canonical
   // entry source — no personnel-Map fallback.

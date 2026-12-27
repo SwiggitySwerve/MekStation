@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -41,14 +40,17 @@ async function classicVictor() {
   const source = await readHeldPrint(id, id);
   const status = rosterStatus(source.roster, false);
   const variants = [status.weapons];
+  const others = [];
   for (const suffix of ['9a', '9a1', '9s']) {
     const other = await readGalleryRoster(
       'victor-vtr-' + suffix,
       source.geometry.configuration,
     );
     variants.push(rosterStatus(other, false).weapons);
+    others.push(other);
   }
-  return { ...source, identified: true, stockId: id, status, variants };
+  const alt = others[2];
+  return { ...source, identified: true, stockId: id, status, variants, alt };
 }
 
 itWithModels(
@@ -309,10 +311,6 @@ itWithModels(
     expect(row.clear).toBe(record.variants.length - unclear.length);
     const input = await classicVictor(),
       pair = pairPrint(input);
-    const alt = await readGalleryRoster(
-      'victor-vtr-9s',
-      input.geometry.configuration,
-    );
     for (const level of LEVELS) {
       const { table, surfaceHash } = record.levels[level],
         bodySurfaces = pair[level].strip.surfaces;
@@ -331,7 +329,7 @@ itWithModels(
       }
       for (const [row, style] of [
         [input.roster, 'missile.srm.s1.r4'],
-        [alt, 'missile.srm.s1.r6'],
+        [input.alt, 'missile.srm.s1.r6'],
       ] as const) {
         const run = (section?: S) =>
           assembleCustomMount({

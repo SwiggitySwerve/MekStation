@@ -1,4 +1,3 @@
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
   EngineType,
   VehicleOnlyEngineType,
@@ -52,7 +51,6 @@ it.each([
         turretStructureWeight: 0,
         secondaryTurretEquipmentWeight: 0,
         secondaryTurretStructureWeight: 0,
-        armorType: ArmorTypeEnum.STANDARD,
         armorAllocation: {},
         energyWeaponWeight: 0,
         powerAmpWeight: 0,

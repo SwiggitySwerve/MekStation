@@ -14,6 +14,7 @@ import type {
   IMembershipSource,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
+import { gameUnit } from '@/__tests__/helpers/roster';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SQLiteActionAuditRepository } from '@/lib/events/audit/SQLiteActionAuditRepository';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -30,13 +31,7 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  type IGameUnit,
-} from '@/types/gameplay';
+import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
@@ -113,11 +108,6 @@ class FixtureMembershipSource implements IMembershipSource {
       this.rows.get(JSON.stringify([principalId, campaignSessionId])) ?? null
     );
   }
-
-  /** Session epoch; constant because no test here revokes membership. */
-  public async currentMembershipRevision(): Promise<number> {
-    return PLAYER_A_ROW.membershipRevision;
-  }
 }
 
 /** One deployable mech, shaped the way the engine adapter expects. */
@@ -166,19 +156,6 @@ function adapted(
     runMP: 6,
     jumpMP: 0,
   } as unknown as IAdaptedUnit;
-}
-
-/** Roster entry matching an adapted unit. */
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
 }
 
 /**
@@ -314,14 +291,14 @@ describe('live-path rejection across viewer surfaces', () => {
       grid: createMinimalGrid(6),
       playerUnits: [adapted('unit-A', GameSide.Player, { q: 0, r: 0 })],
       opponentUnits: [adapted('unit-foe', GameSide.Opponent, { q: 0, r: 3 })],
+      // One roster entry for each adapted unit above.
       gameUnits: [
         gameUnit('unit-A', GameSide.Player),
         gameUnit('unit-foe', GameSide.Opponent),
       ],
       diceSeed: 13,
     });
-    await Promise.resolve();
-    await Promise.resolve();
+    await host.whenOpeningSaved();
     socket = makeSocket();
     expect(await host.admitSocket(socket, OWNER, 'conn-a')).not.toBeNull();
 
@@ -1029,15 +1006,7 @@ describe('live-path rejection across viewer surfaces', () => {
     }
   });
 
-  /**
-   * Keys a PLAYER surface forbids on top of the shared base.
-   *
-   * Not base keys, deliberately: the GM's timeline and export carry the
-   * committed revision range legitimately, so a base that banned them
-   * would be wrong for the GM arm and for the wire surfaces the same
-   * scanner guards. This is the same mechanism a snapshot uses to add
-   * `revision` at its own call site.
-   */
+  /** Players must not see the committed range; a GM may. */
   const PLAYER_ONLY_KEYS = ['committedFirstRevision', 'committedLastRevision'];
 
   it('leaks no private field or hidden identifier to either player', async () => {
@@ -1083,9 +1052,6 @@ describe('live-path rejection across viewer surfaces', () => {
   it('proves the sweep is not vacuous on its own vocabulary', async () => {
     await host.handleIntent(refusedIntent('cmd-live-control'), 'conn-a', OWNER);
 
-    // POSITIVE CONTROL 1 - a hand-built object carrying exactly what the
-    // sweep hunts. A scanner that stopped scanning would return [] here
-    // and every negative row above would pass while proving nothing.
     const leaky = {
       opaque_ref: 'ref-should-never-ship',
       committedFirstRevision: 3,
@@ -1120,10 +1086,7 @@ describe('live-path rejection across viewer surfaces', () => {
       committedLastRevision: null,
       committedEventCount: null,
     });
-    // POSITIVE CONTROL 2 - the GM's real export trips the PLAYER key
-    // list. This is what makes PLAYER_ONLY_KEYS a live discriminator
-    // rather than a list of keys nothing ever carries: the same scan
-    // that is empty for both players is non-empty for the GM.
+    // Control: the GM's real export must trip the player key list.
     const gmExport = await history.exportForViewer(
       GM_ROW.principalId,
       SESSION_ID,

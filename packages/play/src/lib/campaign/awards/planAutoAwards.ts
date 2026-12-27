@@ -49,17 +49,8 @@ export interface IAutoAwardInput {
   readonly matchId?: string;
 }
 
-/**
- * Check whether a pilot already has the given award.
- *
- * NPC behavior: SKIP — pilot===null means NPC with no vault identity;
- * treated as never having earned any award (vault-only).
- *
- * @param pilot - vault pilot (PC) or null (NPC)
- * @param awardId - award definition ID to check
- */
-function pilotHasAward(pilot: IPilot | null, awardId: string): boolean {
-  if (pilot === null) return false; // NPCs never have vault awards
+/** Whether the vault pilot already holds the award. */
+function pilotHasAward(pilot: IPilot, awardId: string): boolean {
   // IPilot.awards is IPilotAward[] with awardId property (not a string[])
   return pilot.awards?.some((a) => a.awardId === awardId) ?? false;
 }
@@ -117,7 +108,7 @@ export function getEligiblePersonnel(
  * (AUTO_AWARD_TRIGGER_CATEGORIES), less awards the vault pilot already
  * holds, cut to the best per category when `bestAwardOnly`.
  *
- * NPC behavior: SKIP — each category checker short-circuits when pilot===null.
+ * NPC behavior: SKIP — an NPC with no vault pilot earns nothing.
  */
 export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
   const { campaign, trigger, roster, participantPilotIds } = input;
@@ -156,11 +147,12 @@ export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
     pilotsByPilotId,
     config,
   )) {
+    if (!pilot) continue;
     // Only what they did here and since they were hired counts.
     const hired = new Date(entry.hireDate).getTime();
     const checkerContext: ICheckerContext = {
       currentDate,
-      battles: (pilot?.battleRecords ?? []).filter(
+      battles: (pilot.battleRecords ?? []).filter(
         (record) =>
           (record.campaignId === campaign.id ||
             (origins.has(record.campaignId) &&

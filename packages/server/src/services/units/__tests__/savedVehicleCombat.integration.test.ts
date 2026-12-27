@@ -1,13 +1,6 @@
 /**
- * A player edits a catalog Manticore in the vehicle editor, moving rear armor
- * to the front at the same total, and saves it to the production library.
- * After a restart the server lists it as a combat vehicle, the editor reopens
- * the saved revision unchanged, and the server's pinned-revision reader adapts
- * it. The real engine then plays one full turn: the player's own movement and
- * weapon attack are accepted, and replay rebuilds the same vehicle state.
- *
- * Solo campaign enrollment takes the saved vehicle and pins its revision, as
- * it takes a catalog vehicle.
+ * A catalog Manticore, edited and saved to the production library, is reopened
+ * after a restart, read at its pinned revision, fought and enrolled in Solo.
  */
 import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 
@@ -208,82 +201,54 @@ describe('solo campaign enrollment', () => {
     });
   }
 
-  it('enrolls a saved custom vehicle at its saved revision', () => {
-    const ref = save(bulwarkDefinition(), 'vehicles');
+  type Selected = SoloEnrollment['selectedUnits'][number];
+
+  /** The saved design as the Solo wizard would pick it, at revision 1. */
+  function saved(name: string, unitRef: string): Selected {
     const data = resolveAssignedConstruction(soloDatabase(), {
-      unitRef: ref,
+      unitRef,
       unitSource: 'custom',
       sourceVersion: 1,
     });
-    const access = freshAccess();
-    enrollSoloWorkspace(
-      access,
-      companyWith({
-        id: 'alpha',
-        unitRef: ref,
-        unitSource: 'custom',
-        sourceVersion: 1,
-        name: 'Saved Bulwark',
-        tonnage: JSON.parse(data!).tonnage,
-      }),
-      'snapshot',
-    );
-    const read = readCampaign(access.campaignId);
-    if (read.kind !== 'ok') throw new Error(read.kind);
-    expect(read.record.body.rosterProjection?.units[0]).toMatchObject({
-      unitId: 'alpha',
-      unitRef: ref,
-      unitSource: 'custom',
-    });
-  });
-
-  it('takes a saved custom aerospace fighter and pins its revision', () => {
-    const ref = saveStuka();
-    const data = resolveAssignedConstruction(soloDatabase(), {
-      unitRef: ref,
+    return {
+      id: 'alpha',
+      unitRef,
       unitSource: 'custom',
       sourceVersion: 1,
-    });
-    const access = freshAccess();
-    enrollSoloWorkspace(
-      access,
-      companyWith({
-        id: 'alpha',
-        unitRef: ref,
-        unitSource: 'custom',
-        sourceVersion: 1,
-        name: 'Saved Stuka',
-        tonnage: JSON.parse(data!).tonnage,
-      }),
-      'snapshot',
-    );
-    const read = readCampaign(access.campaignId);
-    if (read.kind !== 'ok') throw new Error(read.kind);
-    expect(read.record.body.rosterProjection?.units[0]).toMatchObject({
-      unitRef: ref,
-      unitSource: 'custom',
-    });
-  });
+      name,
+      tonnage: JSON.parse(data!).tonnage,
+    };
+  }
 
-  it('still enrolls the catalog Manticore in the same company slot', () => {
-    const access = freshAccess();
-    enrollSoloWorkspace(
-      access,
-      companyWith({
+  it.each<[string, () => Selected]>([
+    [
+      'enrolls a saved custom vehicle at its saved revision',
+      () => saved('Saved Bulwark', save(bulwarkDefinition(), 'vehicles')),
+    ],
+    [
+      'takes a saved custom aerospace fighter and pins its revision',
+      () => saved('Saved Stuka', saveStuka()),
+    ],
+    [
+      'still enrolls the catalog Manticore in the same company slot',
+      () => ({
         id: 'alpha',
         unitRef: MANTICORE,
         unitSource: 'canonical',
         name: 'Manticore Heavy Tank',
         tonnage: 60,
       }),
-      'snapshot',
-    );
+    ],
+  ])('%s', (_title, select) => {
+    const unit = select();
+    const access = freshAccess();
+    enrollSoloWorkspace(access, companyWith(unit), 'snapshot');
     const read = readCampaign(access.campaignId);
     if (read.kind !== 'ok') throw new Error(read.kind);
     expect(read.record.body.rosterProjection?.units[0]).toMatchObject({
       unitId: 'alpha',
-      unitRef: MANTICORE,
-      unitSource: 'canonical',
+      unitRef: unit.unitRef,
+      unitSource: unit.unitSource,
     });
   });
 });

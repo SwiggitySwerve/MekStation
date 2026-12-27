@@ -7,13 +7,8 @@
  * not be trusted to decide whether its own view is current. So it sends
  * the head it is holding and the authority answers.
  *
- * WHY THE CLIENT SENDS A HEAD IT WAS GIVEN EARLIER. The head is read once
- * when the campaign page hydrates and held on launch state; the launch
- * sends THAT head, not a freshly read one. Reading it immediately before
- * launching would make the comparison vacuous - it would always match.
- * The gap between hydration and launch is exactly the window in which
- * another client can advance the campaign, and catching that is the
- * point.
+ * The client sends the head it holds (the dashboard keeps the one it hydrated
+ * with) and the server compares it inside the route's read transaction.
  *
  * THE SINGLE-PLAYER PATH HAS NO OWNED FORCES, and that is not a
  * degradation. Force claims are keyed by session, and a campaign with no
@@ -38,7 +33,6 @@ import type {
   IActiveBranchHead,
   IExpectedBranchHead,
 } from '@/lib/events/journal/EventHistoryExpectedHead';
-import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
 
 import {
   evaluateCampaignLaunchProgression,
@@ -193,7 +187,7 @@ function readMissionContext(
 }
 
 /** The durable owned-force ports. Only reachable with SQLite present. */
-function ownedForcePorts(currentRevision: number) {
+function ownedForcePorts() {
   return {
     validateHead: (
       campaignId: string,
@@ -214,9 +208,7 @@ function ownedForcePorts(currentRevision: number) {
       getUnitRepository().getById(unitRef),
     resolveCustomUnitVersion: (unitRef: string, version: number) =>
       getVersionRepository().getVersion(unitRef, version),
-    readAssignedDesign: (campaignId: string, unit: AssignedDesignUnit) =>
-      readAssignedDesign(campaignId, unit),
-    currentRevision,
+    readAssignedDesign,
   };
 }
 
@@ -289,7 +281,7 @@ export default async function handler(
           return;
         }
 
-        const ports = ownedForcePorts(head.revision);
+        const ports = ownedForcePorts();
         if (body.sessionId === undefined) {
           // Head-only gate: validate and stop. No session means no claims.
           const verdict = ports.validateHead(

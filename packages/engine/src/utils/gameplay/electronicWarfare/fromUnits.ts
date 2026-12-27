@@ -19,6 +19,7 @@ import {
   normalizeEquipmentText,
 } from '../gameState/criticalHitPayloadPredicates';
 import { infantryKind } from '../infantry/identity';
+import { getUnitOperability } from '../unitOperability';
 import { EW_EQUIPMENT_ECM_RADIUS } from './constants';
 import { negateECMAtSource } from './countering';
 
@@ -119,9 +120,7 @@ export function electronicWarfareFromUnits(
  */
 function canRunElectronics(unit: IUnitGameState): boolean {
   return (
-    !unit.destroyed &&
-    !unit.hasEjected &&
-    !unit.hasRetreated &&
+    getUnitOperability(unit).onField &&
     unit.shutdown !== true &&
     unit.isAirborne !== true &&
     isRepresentedAerospaceAirborne(unit) !== true

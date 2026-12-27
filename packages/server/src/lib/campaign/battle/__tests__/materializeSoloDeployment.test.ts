@@ -4,6 +4,7 @@ import { battleConditions } from '@/constants/scenario/battleConditions';
 import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { initialRosterPilotEntry } from '@/lib/campaign/wizard/wizardEnrollment';
 import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import { readSoloScenario } from '@/services/campaignPersistence/SoloBattleStore';
 import { getEncounterService } from '@/services/encounter/EncounterService';
@@ -11,8 +12,6 @@ import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
@@ -45,18 +44,7 @@ const lance = ['unit-a', 'unit-b', 'unit-pinned'] as const;
 
 function rosterPilot(pilotId: string, name: string, unitId: string) {
   return {
-    pilotId,
-    pilotName: name,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    hireDate: '3025-01-01',
+    ...initialRosterPilotEntry(pilotId, name, '3025-01-01'),
     assignedUnitId: unitId,
   };
 }

@@ -36,7 +36,9 @@ import {
   resolveIntentHoverPreview,
   resolveWaypointClick,
 } from '@/lib/battle-session/planning/movementIntentRoutes';
-import { Facing, MovementType, TerrainType } from '@/types/gameplay';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
+import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
+import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import {
   setHex,
@@ -55,23 +57,12 @@ const capability: IMovementCapability = {
   movementHeatProfile: 'mek',
 };
 
-const unit: IUnitGameState = {
+const unit: IUnitGameState = createTacticalMapUnitState({
   id: 'unit-a',
-  side: 0 as unknown as IUnitGameState['side'],
+  side: GameSide.Player,
   position: { q: 0, r: 0 },
   facing: Facing.North,
-  heat: 0,
-  movementThisTurn: MovementType.Stationary,
-  hexesMovedThisTurn: 0,
-  armor: {},
-  structure: {},
-  destroyedLocations: [],
-  destroyedEquipment: [],
-  ammo: {},
-  pilotWounds: 0,
-  pilotConscious: true,
-  destroyed: false,
-} as unknown as IUnitGameState;
+});
 
 const budgetContext: IBudgetProjectionContext = {
   capability,
@@ -80,6 +71,26 @@ const budgetContext: IBudgetProjectionContext = {
 };
 
 const EMPTY: IMovementIntentState = { items: [], lockedMode: null };
+
+/** A first Walk leg from the origin facing North, routed with a fresh cache. */
+function walkLegFromOrigin(to: { readonly q: number; readonly r: number }) {
+  const leg = routeLegMemoized(
+    {
+      unitId: 'unit-a',
+      grid,
+      from: { hex: { q: 0, r: 0 }, facing: Facing.North },
+      to,
+      mode: MovementType.Walk,
+      capability,
+      currentHeat: 0,
+      consumedMp: 0,
+      startsMove: true,
+    },
+    new Map(),
+  );
+  if (!leg) throw new Error('no leg');
+  return leg;
+}
 
 /** Max reach cost present in the envelope for a given movement type. */
 function maxCostForMode(
@@ -152,24 +163,10 @@ describe('phase-3 envelope derivation (3.1)', () => {
 
 describe('phase-3 click-adds-waypoint (3.3)', () => {
   it('pops when the current last waypoint is clicked', () => {
-    const cache = new Map();
-    const leg = routeLegMemoized(
-      {
-        unitId: 'unit-a',
-        grid,
-        from: { hex: { q: 0, r: 0 }, facing: Facing.North },
-        to: { q: 2, r: 0 },
-        mode: MovementType.Walk,
-        capability,
-        currentHeat: 0,
-        consumedMp: 0,
-        startsMove: true,
-      },
-      cache,
-    );
+    const leg = walkLegFromOrigin({ q: 2, r: 0 });
     const composed: IMovementIntentState = {
       items: [
-        { kind: 'locomotion', legs: [leg!], finalFacing: Facing.Southeast },
+        { kind: 'locomotion', legs: [leg], finalFacing: Facing.Southeast },
       ],
       lockedMode: null,
     };
@@ -190,21 +187,7 @@ describe('phase-3 click-adds-waypoint (3.3)', () => {
 describe('final facing pricing (row 2.5.27 F2)', () => {
   /** One straight Walk leg North to {0,-2}: arrives facing North. */
   function straightLegIntent(finalFacing: Facing): IMovementIntentState {
-    const leg = routeLegMemoized(
-      {
-        unitId: 'unit-a',
-        grid,
-        from: { hex: { q: 0, r: 0 }, facing: Facing.North },
-        to: { q: 0, r: -2 },
-        mode: MovementType.Walk,
-        capability,
-        currentHeat: 0,
-        consumedMp: 0,
-        startsMove: true,
-      },
-      new Map(),
-    );
-    if (!leg) throw new Error('no leg');
+    const leg = walkLegFromOrigin({ q: 0, r: -2 });
     return setFinalFacingReducer(
       appendWaypointReducer(EMPTY, leg, Facing.North),
       finalFacing,
@@ -228,21 +211,7 @@ describe('final facing pricing (row 2.5.27 F2)', () => {
 
   it('prices the rotation from the end of a leg that turns on its last step', () => {
     // N to {0,-1}, then Northeast into {1,-2}: the path ends facing Northeast.
-    const leg = routeLegMemoized(
-      {
-        unitId: 'unit-a',
-        grid,
-        from: { hex: { q: 0, r: 0 }, facing: Facing.North },
-        to: { q: 1, r: -2 },
-        mode: MovementType.Walk,
-        capability,
-        currentHeat: 0,
-        consumedMp: 0,
-        startsMove: true,
-      },
-      new Map(),
-    );
-    if (!leg) throw new Error('no leg');
+    const leg = walkLegFromOrigin({ q: 1, r: -2 });
     expect(leg.path).toEqual([
       { q: 0, r: -1 },
       { q: 1, r: -2 },
@@ -312,20 +281,20 @@ describe('final facing pricing (row 2.5.27 F2)', () => {
   });
 });
 
-describe('a picked final facing never charges Jump (TurnStep.java:76-79)', () => {
-  const jumper: IMovementCapability = {
-    walkMP: 2,
-    runMP: 3,
-    jumpMP: 3,
-    movementMode: 'walk',
-    movementHeatProfile: 'mek',
-  };
-  const jumpContext: IBudgetProjectionContext = {
-    capability: jumper,
-    currentHeat: 0,
-    movementHeatProfile: 'mek',
-  };
+const shortJumper: IMovementCapability = {
+  walkMP: 2,
+  runMP: 3,
+  jumpMP: 3,
+  movementMode: 'walk',
+  movementHeatProfile: 'mek',
+};
+const shortJumpContext: IBudgetProjectionContext = {
+  capability: shortJumper,
+  currentHeat: 0,
+  movementHeatProfile: 'mek',
+};
 
+describe('a picked final facing never charges Jump (TurnStep.java:76-79)', () => {
   /** Click `to` from the unit, then pick `finalFacing` through the picker's pricing. */
   function composeWithFacing(
     to: { readonly q: number; readonly r: number },
@@ -335,9 +304,9 @@ describe('a picked final facing never charges Jump (TurnStep.java:76-79)', () =>
       intent: EMPTY,
       unit,
       unitId: 'unit-a',
-      capability: jumper,
+      capability: shortJumper,
       grid,
-      budgetContext: jumpContext,
+      budgetContext: shortJumpContext,
       clickedHex: to,
       routeCache: new Map(),
     });
@@ -346,7 +315,7 @@ describe('a picked final facing never charges Jump (TurnStep.java:76-79)', () =>
     return setFinalFacingReducer(
       routed,
       finalFacing,
-      finalFacingTurningMpCost(routed, unit, jumper, finalFacing),
+      finalFacingTurningMpCost(routed, unit, shortJumper, finalFacing),
     );
   }
 
@@ -356,7 +325,7 @@ describe('a picked final facing never charges Jump (TurnStep.java:76-79)', () =>
 
     expect(selectLedgerTotalMp(intent)).toBe(5);
     expect(
-      selectBudgetOptions(intent, jumpContext).map((budget) => [
+      selectBudgetOptions(intent, shortJumpContext).map((budget) => [
         budget.mode,
         budget.ledgerMp,
         budget.affordable,
@@ -380,7 +349,7 @@ describe('a picked final facing never charges Jump (TurnStep.java:76-79)', () =>
         to: declaration.destination,
         facing: declaration.facing,
         movementType: MovementType.Jump,
-        capability: jumper,
+        capability: shortJumper,
         path: declaration.path,
       }),
     ).toMatchObject({ valid: true, mpCost: 3 });
@@ -392,9 +361,9 @@ describe('a picked final facing never charges Jump (TurnStep.java:76-79)', () =>
     const hexes = buildIntentEnvelopeHexes({
       intent,
       unit,
-      capability: jumper,
+      capability: shortJumper,
       grid,
-      budgetContext: jumpContext,
+      budgetContext: shortJumpContext,
       environmentalConditions: undefined,
       optionalRules: [],
     });
@@ -416,9 +385,9 @@ describe('a picked final facing never charges Jump (TurnStep.java:76-79)', () =>
       },
       unit,
       unitId: 'unit-a',
-      capability: jumper,
+      capability: shortJumper,
       grid,
-      budgetContext: jumpContext,
+      budgetContext: shortJumpContext,
       clickedHex: { q: 0, r: -3 },
       routeCache: new Map(),
     });
@@ -434,6 +403,26 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
   const S3 = { q: 0, r: 3 };
   const SE1 = { q: 1, r: 0 };
   const S1_SE = { q: 1, r: 1 };
+  const walk3: IMovementCapability = {
+    walkMP: 3,
+    runMP: 3,
+    jumpMP: 0,
+    movementMode: 'walk',
+    movementHeatProfile: 'mek',
+  };
+  const walk4: IMovementCapability = {
+    walkMP: 4,
+    runMP: 4,
+    jumpMP: 0,
+    movementMode: 'walk',
+    movementHeatProfile: 'mek',
+  };
+  const intactTripod: IUnitGameState = { ...unit, isTripod: true };
+  const damagedTripod: IUnitGameState = {
+    ...unit,
+    isTripod: true,
+    destroyedLocations: ['center_leg'],
+  };
 
   it('routes BattleArmor free turns (Walk 1, 1 hex South) at 1 MP matching Lock In', () => {
     const baCap: IMovementCapability = {
@@ -502,20 +491,6 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
       movementMode: 'walk',
       movementHeatProfile: 'mek',
     };
-    const walk3: IMovementCapability = {
-      walkMP: 3,
-      runMP: 3,
-      jumpMP: 0,
-      movementMode: 'walk',
-      movementHeatProfile: 'mek',
-    };
-    const intactTripod: IUnitGameState = { ...unit, isTripod: true };
-    const damagedTripod: IUnitGameState = {
-      ...unit,
-      isTripod: true,
-      destroyedLocations: ['center_leg'],
-    };
-
     const intactPreview = resolveIntentHoverPreview({
       intent: EMPTY,
       unit: intactTripod,
@@ -585,20 +560,6 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
 
   it('does not serve a stale cached route across tripod leg-damage or standing-state changes', () => {
     const sharedCache = new Map();
-    const walk3: IMovementCapability = {
-      walkMP: 3,
-      runMP: 3,
-      jumpMP: 0,
-      movementMode: 'walk',
-      movementHeatProfile: 'mek',
-    };
-    const intactTripod: IUnitGameState = { ...unit, isTripod: true };
-    const damagedTripod: IUnitGameState = {
-      ...unit,
-      isTripod: true,
-      destroyedLocations: ['center_leg'],
-    };
-
     const first = resolveIntentHoverPreview({
       intent: EMPTY,
       unit: intactTripod,
@@ -625,13 +586,6 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
 
     // Also verify standing-up posture vs non-standing on the same shared cache.
     const standingCache = new Map();
-    const walk4: IMovementCapability = {
-      walkMP: 4,
-      runMP: 4,
-      jumpMP: 0,
-      movementMode: 'walk',
-      movementHeatProfile: 'mek',
-    };
     const standingOutOfRange = resolveIntentHoverPreview({
       intent: EMPTY,
       unit,
@@ -669,18 +623,6 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
 
   it('applies free turns after standing only before the first hex, never on later waypoints or final facing', () => {
     const proneUnit: IUnitGameState = { ...unit, prone: true };
-    const capWalk4Run6: IMovementCapability = {
-      walkMP: 4,
-      runMP: 6,
-      jumpMP: 0,
-      movementMode: 'walk',
-      movementHeatProfile: 'mek',
-    };
-    const ctxWalk4Run6: IBudgetProjectionContext = {
-      capability: capWalk4Run6,
-      currentHeat: 0,
-      movementHeatProfile: 'mek',
-    };
     const withStandUp: IMovementIntentState = {
       items: [{ kind: 'posture', action: 'STAND_UP', mpCost: 2 }],
       lockedMode: null,
@@ -690,9 +632,9 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
     const envelope = buildIntentEnvelopeHexes({
       intent: withStandUp,
       unit: proneUnit,
-      capability: capWalk4Run6,
+      capability,
       grid,
-      budgetContext: ctxWalk4Run6,
+      budgetContext,
       environmentalConditions: undefined,
       optionalRules: [],
     });
@@ -708,9 +650,9 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
       intent: withStandUp,
       unit: proneUnit,
       unitId: proneUnit.id,
-      capability: capWalk4Run6,
+      capability,
       grid,
-      budgetContext: ctxWalk4Run6,
+      budgetContext,
       clickedHex: S1,
       routeCache: new Map(),
     });
@@ -733,7 +675,7 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
       finalFacingTurningMpCost(
         afterLeg1,
         proneUnit,
-        capWalk4Run6,
+        capability,
         Facing.Southeast,
       ),
     ).toBe(1);
@@ -741,7 +683,7 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
       finalFacingTurningMpCost(
         afterLeg1,
         { ...proneUnit, isTripod: true },
-        capWalk4Run6,
+        capability,
         Facing.North,
       ),
     ).toBe(1);
@@ -749,7 +691,7 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
       finalFacingTurningMpCost(
         afterLeg1,
         { ...proneUnit, isTripod: true, destroyedLocations: ['center_leg'] },
-        capWalk4Run6,
+        capability,
         Facing.North,
       ),
     ).toBe(3);
@@ -759,9 +701,9 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
     const preview2 = resolveIntentHoverPreview({
       intent: afterLeg1,
       unit: proneUnit,
-      capability: capWalk4Run6,
+      capability,
       grid,
-      budgetContext: ctxWalk4Run6,
+      budgetContext,
       hoveredHex: S1_SE,
       routeCache: new Map(),
       unitId: proneUnit.id,
@@ -776,9 +718,9 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
       intent: afterLeg1,
       unit: proneUnit,
       unitId: proneUnit.id,
-      capability: capWalk4Run6,
+      capability,
       grid,
-      budgetContext: ctxWalk4Run6,
+      budgetContext,
       clickedHex: S1_SE,
       routeCache: new Map(),
     });
@@ -808,7 +750,7 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
         to: declaration!.destination,
         facing: declaration!.facing,
         movementType: declaration!.movementType,
-        capability: capWalk4Run6,
+        capability,
         path: declaration!.path,
       }),
     ).toMatchObject({ valid: true, mpCost: 5 });
@@ -816,20 +758,13 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
 
   it('accounts for implicit standing cost on empty intent for prone and hull-down Meks, but not hull-down tracked vehicles', () => {
     const proneUnit: IUnitGameState = { ...unit, prone: true };
-    const walk4Only: IMovementCapability = {
-      walkMP: 4,
-      runMP: 4,
-      jumpMP: 0,
-      movementMode: 'walk',
-      movementHeatProfile: 'mek',
-    };
     // Prone Mek without explicit STAND_UP item: S(2) = 2 implicit stand + 0 turn + 2 entries = 4 MP (fits Walk 4).
     const s2Preview = resolveIntentHoverPreview({
       intent: EMPTY,
       unit: proneUnit,
-      capability: walk4Only,
+      capability: walk4,
       grid,
-      budgetContext: { capability: walk4Only, currentHeat: 0 },
+      budgetContext: { capability: walk4, currentHeat: 0 },
       hoveredHex: S2,
       routeCache: new Map(),
       unitId: proneUnit.id,
@@ -843,9 +778,9 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
       intent: EMPTY,
       unit: proneUnit,
       unitId: proneUnit.id,
-      capability: walk4Only,
+      capability: walk4,
       grid,
-      budgetContext: { capability: walk4Only, currentHeat: 0 },
+      budgetContext: { capability: walk4, currentHeat: 0 },
       clickedHex: S3,
       routeCache: new Map(),
     });
@@ -853,19 +788,12 @@ describe('unit-specific ground turn rules and standing-up state (MegaMek 48fcb2f
 
     // Hull-down Mek (Walk 3): SE(1) = 2 exit + 0 free turn + 1 entry = 3 MP -> reachable.
     const hullDownUnit: IUnitGameState = { ...unit, hullDown: true };
-    const mekWalk3: IMovementCapability = {
-      walkMP: 3,
-      runMP: 3,
-      jumpMP: 0,
-      movementMode: 'walk',
-      movementHeatProfile: 'mek',
-    };
     const mekHover = resolveIntentHoverPreview({
       intent: EMPTY,
       unit: hullDownUnit,
-      capability: mekWalk3,
+      capability: walk3,
       grid,
-      budgetContext: { capability: mekWalk3, currentHeat: 0 },
+      budgetContext: { capability: walk3, currentHeat: 0 },
       hoveredHex: SE1,
       routeCache: new Map(),
       unitId: hullDownUnit.id,
@@ -911,10 +839,9 @@ describe('caller movementContext reconciliation, turn-aware preview, and jump pr
     { type: TerrainType.Water, level: 1 },
   ]);
 
-  it('threads movementContext so a real Mek (movementMode walk) cannot Run into water on step 2 or leg 2', () => {
-    const waterGrid = setHex(createHexGrid({ radius: 4 }), N(2), WATER_1, 0);
-    // Straight North through N(2) water would be 1 + 2 + 1 = 4 MP (fits Walk 4, but NOT a legal Run!).
-    // With walkMP: 2, runMP: 4, Walk cannot reach N(3) and Run cannot enter water on step 2.
+  /** A level-1 water hex at N(2), with a Walk 2 / Run 4 Mek and its budget. */
+  function waterRunFixture() {
+    const waterGrid = setHex(createHexGrid({ radius: 4 }), N(2), WATER_1);
     const cap: IMovementCapability = {
       walkMP: 2,
       runMP: 4,
@@ -927,6 +854,13 @@ describe('caller movementContext reconciliation, turn-aware preview, and jump pr
       currentHeat: 0,
       movementHeatProfile: 'mek',
     };
+    return { waterGrid, cap, ctx };
+  }
+
+  it('threads movementContext so a real Mek (movementMode walk) cannot Run into water on step 2 or leg 2', () => {
+    // Straight North through N(2) water would be 1 + 2 + 1 = 4 MP (fits Walk 4, but NOT a legal Run!).
+    // With walkMP: 2, runMP: 4, Walk cannot reach N(3) and Run cannot enter water on step 2.
+    const { waterGrid, cap, ctx } = waterRunFixture();
 
     const preview = resolveIntentHoverPreview({
       intent: EMPTY,
@@ -1047,16 +981,9 @@ describe('caller movementContext reconciliation, turn-aware preview, and jump pr
       hoveredHex: N(1),
       routeCache: sharedCache,
       unitId: unit.id,
-      environmentalConditions: {
+      environmentalConditions: createEnvironmentalConditions({
         light: 'moonless',
-        precipitation: 'none',
-        fog: 'none',
-        blowingSand: false,
-        wind: 'none',
-        gravity: 1,
-        atmosphere: 'standard',
-        temperature: 'normal',
-      },
+      }),
     });
     expect(daylightPreview).toMatchObject({
       unreachable: false,
@@ -1065,19 +992,11 @@ describe('caller movementContext reconciliation, turn-aware preview, and jump pr
     // A moonless night adds +2 MP -> 1 + 2 = 3 MP > Walk/Run 2 -> unreachable.
     expect(nightPreview).toMatchObject({ unreachable: true });
 
-    const waterStep2Grid = setHex(createHexGrid({ radius: 4 }), N(2), WATER_1);
-    const run4Cap: IMovementCapability = {
-      walkMP: 2,
-      runMP: 4,
-      jumpMP: 0,
-      movementMode: 'walk',
-      movementHeatProfile: 'mek',
-    };
-    const run4Ctx: IBudgetProjectionContext = {
-      capability: run4Cap,
-      currentHeat: 0,
-      movementHeatProfile: 'mek',
-    };
+    const {
+      waterGrid: waterStep2Grid,
+      cap: run4Cap,
+      ctx: run4Ctx,
+    } = waterRunFixture();
     const waterCache = new Map();
     const blockedWaterRun = resolveIntentHoverPreview({
       intent: EMPTY,
@@ -1216,25 +1135,13 @@ describe('caller movementContext reconciliation, turn-aware preview, and jump pr
     ).toMatchObject({ unreachable: true });
 
     // Jump hover preview after picking a ground final facing uses Jump's own ledger (not ground turning cost).
-    const smallJumper: IMovementCapability = {
-      walkMP: 2,
-      runMP: 3,
-      jumpMP: 3,
-      movementMode: 'walk',
-      movementHeatProfile: 'mek',
-    };
-    const smallJumpCtx: IBudgetProjectionContext = {
-      capability: smallJumper,
-      currentHeat: 0,
-      movementHeatProfile: 'mek',
-    };
     const firstClick = resolveWaypointClick({
       intent: EMPTY,
       unit,
       unitId: unit.id,
-      capability: smallJumper,
+      capability: shortJumper,
       grid,
-      budgetContext: smallJumpCtx,
+      budgetContext: shortJumpContext,
       clickedHex: N(1),
       routeCache: new Map(),
     });
@@ -1247,9 +1154,9 @@ describe('caller movementContext reconciliation, turn-aware preview, and jump pr
     const jumpHover = resolveIntentHoverPreview({
       intent: withGroundFacing,
       unit,
-      capability: smallJumper,
+      capability: shortJumper,
       grid,
-      budgetContext: smallJumpCtx,
+      budgetContext: shortJumpContext,
       hoveredHex: N(3),
       routeCache: new Map(),
       unitId: unit.id,

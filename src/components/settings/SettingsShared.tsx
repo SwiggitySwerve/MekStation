@@ -5,7 +5,7 @@ import React from 'react';
 import { ACCENT_COLOR_CSS } from '@/constants/appearance';
 import { AccentColor, UITheme } from '@/stores/useAppearanceStore';
 
-import { UI_THEME_INFO } from './SettingsShared.constants';
+import { UI_THEME_NAMES } from './SettingsShared.constants';
 
 /** One of a few choices; the chosen one is framed in the accent. */
 export function ChoiceTile({
@@ -94,7 +94,7 @@ export function UIThemePicker({
   value: UITheme;
   onChange: (theme: UITheme) => void;
 }): React.ReactElement {
-  const themes = Object.keys(UI_THEME_INFO) as UITheme[];
+  const themes = Object.keys(UI_THEME_NAMES) as UITheme[];
 
   return (
     <div>
@@ -106,40 +106,36 @@ export function UIThemePicker({
         stay consistent.
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-        {themes.map((theme) => {
-          const info = UI_THEME_INFO[theme];
-
-          return (
-            <ChoiceTile
-              key={theme}
-              label={info.name}
-              selected={value === theme}
-              onSelect={() => onChange(theme)}
+        {themes.map((theme) => (
+          <ChoiceTile
+            key={theme}
+            label={UI_THEME_NAMES[theme]}
+            selected={value === theme}
+            onSelect={() => onChange(theme)}
+          >
+            <span
+              aria-hidden="true"
+              className={`flex h-6 w-10 shrink-0 gap-0.5 rounded border p-0.5 theme-${theme}`}
+              style={{
+                backgroundColor: 'var(--surface-deep)',
+                borderColor: 'var(--border-default)',
+              }}
             >
               <span
-                aria-hidden="true"
-                className={`flex h-6 w-10 shrink-0 gap-0.5 rounded border p-0.5 ${info.preview}`}
-                style={{
-                  backgroundColor: 'var(--surface-deep)',
-                  borderColor: 'var(--border-default)',
-                }}
-              >
-                <span
-                  className="w-1/4 rounded-sm"
-                  style={{ backgroundColor: 'var(--surface-base)' }}
-                />
-                <span
-                  className="flex-1 rounded-sm"
-                  style={{ backgroundColor: 'var(--surface-raised)' }}
-                />
-                <span
-                  className="w-1 rounded-sm"
-                  style={{ backgroundColor: 'var(--border-strong)' }}
-                />
-              </span>
-            </ChoiceTile>
-          );
-        })}
+                className="w-1/4 rounded-sm"
+                style={{ backgroundColor: 'var(--surface-base)' }}
+              />
+              <span
+                className="flex-1 rounded-sm"
+                style={{ backgroundColor: 'var(--surface-raised)' }}
+              />
+              <span
+                className="w-1 rounded-sm"
+                style={{ backgroundColor: 'var(--border-strong)' }}
+              />
+            </span>
+          </ChoiceTile>
+        ))}
       </div>
     </div>
   );

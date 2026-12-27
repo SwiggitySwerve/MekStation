@@ -1,7 +1,6 @@
 /**
  * A launcher insert measured in the seat's local X/Z plane. The lip may
  * have chamfers and reentrant notches. Each well is a circular opening.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ModuleStyle } from '../miniatureAssets/weapons/styles';
 

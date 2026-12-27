@@ -93,14 +93,8 @@ function unavailable(reason: string): CampaignLaunchHeadRead {
  * coercing - it is a payload this client does not understand, and
  * guessing at it would defeat the comparison it feeds.
  *
- * The `Number.isFinite` halves are DEFENCE IN DEPTH and knowingly
- * unreachable from the transport: `JSON.parse` cannot yield `NaN` or
- * `Infinity`, so no HTTP payload reaches those branches. They are kept
- * because this parser is the only thing standing between an arbitrary
- * object and a head the gate will trust, and a future caller handing it
- * an already-parsed object (a cache, a test fixture, a postMessage) has
- * no such guarantee. There is deliberately no test row for them; a row
- * would have to fabricate a value the network cannot produce.
+ * The `Number.isFinite` halves reject `Infinity`, which `JSON.parse` yields
+ * for an exponent such as `1e400`.
  */
 function parseLaunchHead(payload: unknown): CampaignLaunchHeadRead | null {
   if (typeof payload !== 'object' || payload === null) return null;

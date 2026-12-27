@@ -13,7 +13,6 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 
 import type {
   ICampaignSyncTransport,
-  ICampaignSyncWebSocket,
   IConnectStoredCampaignSyncOptions,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -43,47 +42,17 @@ import {
   createGuestCoopSession,
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
-import { HEARTBEAT_INTERVAL_MS } from '@/types/multiplayer/Protocol';
 
 import { CampaignCoopRouteSurfaceConnected } from '../CampaignCoopRouteSurfaceConnected';
+import {
+  mockCampaignSocket,
+  type IMockCampaignSocket,
+} from './coopSurfaceSocket.test-helpers';
 
-interface IBindSocket extends ICampaignSyncWebSocket {
-  readonly sent: string[];
-  inject(message: unknown): void;
-}
+const mockSockets: IMockCampaignSocket[] = [];
 
-const mockSockets: IBindSocket[] = [];
-
-function mockSocket(): IBindSocket {
-  const socket: IBindSocket = {
-    readyState: 1,
-    onopen: null,
-    onmessage: null,
-    onerror: null,
-    onclose: null,
-    sent: [],
-    send(data: string) {
-      socket.sent.push(data);
-    },
-    close() {
-      clearInterval(beat);
-      socket.readyState = 3;
-      socket.onclose?.({});
-    },
-    inject(message: unknown) {
-      socket.onmessage?.({ data: JSON.stringify(message) });
-    },
-  };
-  // The server beats every socket, so a quiet channel is never a silent one.
-  const beat = setInterval(
-    () =>
-      socket.inject({
-        kind: 'Heartbeat',
-        matchId: MATCH_ID,
-        ts: '3025-01-01T00:00:00.000Z',
-      }),
-    HEARTBEAT_INTERVAL_MS,
-  );
+function mockSocket(): IMockCampaignSocket {
+  const socket = mockCampaignSocket(MATCH_ID);
   mockSockets.push(socket);
   return socket;
 }

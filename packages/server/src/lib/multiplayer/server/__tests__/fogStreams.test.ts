@@ -18,7 +18,6 @@ import {
   newFold,
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
-import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   GameEventType,
   GameSide,
@@ -40,8 +39,10 @@ import {
   heldBy,
   hostOf,
   join,
+  ledByWatcher,
+  MASTER,
   MATCH,
-  NOW,
+  orderFrom,
   publish,
   RED,
   socket,
@@ -247,8 +248,8 @@ describe('a match with hidden information', () => {
 });
 
 describe('somebody who is given another stream', () => {
-  const blueFrames = (until: number) =>
-    framesFor(GameSide.Player, RECORD.slice(0, until)).flatMap((frame) =>
+  const framesOf = (audience: FogAudience, until: number) =>
+    framesFor(audience, RECORD.slice(0, until)).flatMap((frame) =>
       frame ? [frame.changes] : [],
     );
   /** What a device keeps: a marked replay replaces all it had. */
@@ -275,7 +276,7 @@ describe('somebody who is given another stream', () => {
     await publish(host, store, RECORD[OPENING + 1]!);
 
     const got = kept(blue);
-    expect(changesOf(got)).toEqual(blueFrames(OPENING + 2));
+    expect(changesOf(got)).toEqual(framesOf(GameSide.Player, OPENING + 2));
     expect(got.map(({ deliverySequence }) => deliverySequence)).toEqual(
       got.map((_, index) => index),
     );
@@ -299,11 +300,11 @@ describe('somebody who is given another stream', () => {
       ),
     });
     await publish(host, store, RECORD[20]!);
-    expect(changesOf(kept(eyes))).toEqual(blueFrames(21));
+    expect(changesOf(kept(eyes))).toEqual(framesOf(GameSide.Player, 21));
 
     // The same after they come back, by the number they last held.
     const back = delivered(await join(host, EYES));
-    expect(changesOf(back)).toEqual(blueFrames(21));
+    expect(changesOf(back)).toEqual(framesOf(GameSide.Player, 21));
   });
 
   /** RED's seat goes to the watcher, and RED watches instead. */
@@ -328,14 +329,6 @@ describe('somebody who is given another stream', () => {
       })),
     });
   };
-  const eyesFrames = (until: number) =>
-    framesFor('watcher', RECORD.slice(0, until)).flatMap((frame) =>
-      frame ? [frame.changes] : [],
-    );
-  const redFrames = (until: number) =>
-    framesFor(GameSide.Opponent, RECORD.slice(0, until)).flatMap((frame) =>
-      frame ? [frame.changes] : [],
-    );
   const generationOf = ({ sent }: IRecordedSocket) =>
     sent
       .map((text) => JSON.parse(text) as { streamGeneration?: string })
@@ -349,8 +342,8 @@ describe('somebody who is given another stream', () => {
     await swapSeats(store);
     await publish(host, store, RECORD[60]!);
     for (const tab of tabs)
-      expect(changesOf(kept(tab))).toEqual(eyesFrames(61));
-    expect(changesOf(kept(eyes))).toEqual(redFrames(61));
+      expect(changesOf(kept(tab))).toEqual(framesOf('watcher', 61));
+    expect(changesOf(kept(eyes))).toEqual(framesOf(GameSide.Opponent, 61));
   });
 
   it('sends nothing more to an old holder who left the match', async () => {
@@ -378,9 +371,9 @@ describe('somebody who is given another stream', () => {
     const old = await join(host, RED);
     await swapSeats(store);
     await join(host, RED);
-    expect(changesOf(kept(old))).toEqual(eyesFrames(60));
+    expect(changesOf(kept(old))).toEqual(framesOf('watcher', 60));
     await publish(host, store, RECORD[60]!);
-    expect(changesOf(kept(old))).toEqual(eyesFrames(61));
+    expect(changesOf(kept(old))).toEqual(framesOf('watcher', 61));
   });
 
   it('restarts a tab that was away while the seat changed hands', async () => {
@@ -411,7 +404,7 @@ describe('somebody who is given another stream', () => {
       generationOf(away),
     );
     expect(back.sent.join('\n')).toContain('"replacesStream":true');
-    expect(changesOf(delivered(back))).toEqual(eyesFrames(61));
+    expect(changesOf(delivered(back))).toEqual(framesOf('watcher', 61));
 
     // One fresh start, not one at every return: it now names the new stream.
     host.detachSocket(back);
@@ -431,20 +424,12 @@ describe('somebody who is given another stream', () => {
 });
 
 describe('a host who runs the battle without a side', () => {
-  const MASTER = 'game-master';
   const UNSEEN = 'red-1';
 
   /** The match as it is right after `steps` recorded events. */
   async function led(steps: number) {
     const store = await storeWith(RECORD.slice(0, steps));
-    const { seats } = await store.getMatchMeta(MATCH);
-    await store.updateMatchMeta(MATCH, {
-      hostPlayerId: MASTER,
-      seats: addSpectatorSeat(seats!, {
-        playerId: MASTER,
-        displayName: MASTER,
-      }),
-    });
+    await ledByWatcher(store);
     const host = await hostOf(store);
     const sockets = Object.fromEntries(
       await Promise.all(
@@ -454,18 +439,11 @@ describe('a host who runs the battle without a side', () => {
       ),
     );
     const reveal = (playerId: string, unitId = UNSEEN) =>
-      host.handleIntent(
-        {
-          kind: 'Intent',
-          matchId: MATCH,
-          ts: NOW,
-          playerId,
-          intentId: `reveal-by-${playerId}-${unitId}`,
-          intent: { kind: 'RevealUnit', unitId, detail: 'identified' },
-        },
-        playerId,
-        playerId,
-      );
+      orderFrom(host, playerId, `reveal-by-${playerId}-${unitId}`, {
+        kind: 'RevealUnit',
+        unitId,
+        detail: 'identified',
+      });
     return { store, host, sockets, reveal };
   }
 
@@ -529,18 +507,11 @@ describe('a host who runs the battle without a side', () => {
     const store = await storeWith(RECORD.slice(0, OPENING));
     const host = await hostOf(store);
     await join(host, BLUE);
-    const refused = await host.handleIntent(
-      {
-        kind: 'Intent',
-        matchId: MATCH,
-        ts: NOW,
-        playerId: BLUE,
-        intentId: 'reveal-by-a-player',
-        intent: { kind: 'RevealUnit', unitId: UNSEEN, detail: 'exact' },
-      },
-      BLUE,
-      BLUE,
-    );
+    const refused = await orderFrom(host, BLUE, 'reveal-by-a-player', {
+      kind: 'RevealUnit',
+      unitId: UNSEEN,
+      detail: 'exact',
+    });
     expect(refused).toEqual([expect.objectContaining({ kind: 'Error' })]);
   });
 

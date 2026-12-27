@@ -122,27 +122,11 @@ export function withNativeBlkUnitTechnology<T extends IBaseUnit>(
     return unit;
   }
 
-  if (hasNativeBlkHeader(document)) {
-    try {
-      const decoded = readBlkUnitTechnology(document);
-      if (matchesBinaryUnitTechnology(unit, decoded)) {
-        return unit;
-      }
-      return {
-        ...unit,
-        sourceTechnology: Object.freeze({ ...decoded }),
-      };
-    } catch (error) {
-      if (!(error instanceof UnitTechnologyDecodeError)) throw error;
-      return {
-        ...unit,
-        sourceTechnologyError: error.message,
-      };
-    }
-  }
-
+  const native = hasNativeBlkHeader(document);
   try {
-    const decoded = decodeBlkUnitTechnology(document.type, document.year);
+    const decoded = native
+      ? readBlkUnitTechnology(document)
+      : decodeBlkUnitTechnology(document.type, document.year);
     if (matchesBinaryUnitTechnology(unit, decoded)) {
       return unit;
     }
@@ -152,7 +136,11 @@ export function withNativeBlkUnitTechnology<T extends IBaseUnit>(
     };
   } catch (error) {
     if (!(error instanceof UnitTechnologyDecodeError)) throw error;
-    return unit;
+    if (!native) return unit;
+    return {
+      ...unit,
+      sourceTechnologyError: error.message,
+    };
   }
 }
 

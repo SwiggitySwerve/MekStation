@@ -216,16 +216,14 @@ export function verifyJournalSuffix(
     key === undefined ? undefined : state.after.get(key),
     'last_commit_position',
   );
-  const expected = Array.from(
-    { length: positions.length },
-    (_, index) => (start ?? NaN) + index + 1,
-  );
   if (
     key !== undefined &&
     state.changed.length === 1 &&
     start !== undefined &&
     end === start + positions.length &&
-    hashState([...positions].sort((a, b) => a - b)) === hashState(expected)
+    [...positions]
+      .sort((a, b) => a - b)
+      .every((position, index) => position === start + index + 1)
   )
     explain(state, key);
   else report(Code.JournalMismatch, state.table);

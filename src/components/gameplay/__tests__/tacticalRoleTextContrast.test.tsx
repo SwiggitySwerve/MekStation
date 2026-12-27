@@ -22,10 +22,6 @@ import { FriendlyView } from '../TacticalUnitInspector/TacticalUnitInspectorFrie
 import { TargetView } from '../TacticalUnitInspector/TacticalUnitInspectorTargetViews';
 import { buildAttackInput } from './addPhysicalAttackPhaseUI.smoke.test-helpers';
 
-// -----------------------------------------------------------------------------
-// Token measurement
-// -----------------------------------------------------------------------------
-
 const ROOT = path.resolve(__dirname, '../../../..');
 const GLOBALS = fs.readFileSync(
   path.join(ROOT, 'src/styles/globals.css'),
@@ -132,10 +128,6 @@ function minContrast(cls: string): number {
 
 const AA = 4.5;
 
-// -----------------------------------------------------------------------------
-// Fixtures
-// -----------------------------------------------------------------------------
-
 const TARGET = {
   kind: 'target',
   unitId: 'opp-1',
@@ -174,10 +166,6 @@ const FRIENDLY = {
   destroyed: false,
   isWithdrawing: false,
 } as unknown as FriendlyProjection;
-
-// -----------------------------------------------------------------------------
-// Tests
-// -----------------------------------------------------------------------------
 
 describe('tactical role text contrast', () => {
   it('measurement rejects the dark-on-dark classes Fable flagged (negative control)', () => {

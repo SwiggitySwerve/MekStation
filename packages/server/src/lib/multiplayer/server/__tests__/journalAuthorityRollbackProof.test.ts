@@ -1,7 +1,6 @@
 /**
- * End-to-end rollback authority proof (adopt-combat-event-journal-authority
- * task 4.4). These rows use the production SQLite store and recovery entry;
- * corruption is deliberately written through a second SQLite connection.
+ * Rollback authority on the real SQLite store and recovery entry; damage is
+ * written through a second connection.
  */
 
 import Database from 'better-sqlite3';
@@ -19,7 +18,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { DurableMatchStore } from '../DurableMatchStore';
@@ -27,31 +25,9 @@ import { deriveMatchJournalAuthorityStartedHead } from '../matchJournalAuthority
 import { recoverActiveMatches } from '../MatchRecovery';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
+import { digestLockRoster } from './commandDigestLock.test-helpers';
 
 const FIXED_NOW = new Date('2026-08-29T12:00:00.000Z');
-
-function roster(): readonly IGameUnit[] {
-  return [
-    {
-      id: 'lock-player',
-      name: 'lock-player',
-      side: GameSide.Player,
-      unitRef: 'lock-player',
-      pilotRef: 'lock-player-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'lock-opponent',
-      name: 'lock-opponent',
-      side: GameSide.Opponent,
-      unitRef: 'lock-opponent',
-      pilotRef: 'lock-opponent-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
-}
 
 function meta(matchId: string): IMatchMeta {
   return {
@@ -104,19 +80,6 @@ function removeDatabase(dir: string): void {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
-async function awaitBootstrap(
-  store: DurableMatchStore,
-  matchId: string,
-): Promise<void> {
-  const deadline = Date.now() + 1_000;
-  while ((await store.getEvents(matchId)).length < 2) {
-    if (Date.now() > deadline) {
-      throw new Error('host bootstrap events did not persist');
-    }
-    await Promise.resolve();
-  }
-}
-
 async function createHost(
   store: DurableMatchStore,
   matchId: string,
@@ -133,11 +96,11 @@ async function createHost(
     grid: createMinimalGrid(4),
     playerUnits: [],
     opponentUnits: [],
-    gameUnits: roster(),
+    gameUnits: digestLockRoster(),
     diceSeed: 42,
     journalAuthority,
   });
-  await awaitBootstrap(store, matchId);
+  await host.whenOpeningSaved();
   return host;
 }
 
@@ -200,17 +163,9 @@ function hostDigest(host: ServerMatchHost): string {
 }
 
 /**
- * A store whose match streams are REALLY journalled (task 1.3,
- * sub-prefix 3).
- *
- * "Started" is the mirrored effective head, so the rows that assert recovery
- * keeps journal authority need the campaign capability database and a mode
- * at which the mirror runs. The create path seeds the stream (S7-a2),
- * so the head is installed before the first command.
- *
- * The two pre-cutover rows keep their plain stores on purpose: a match
- * admitted with no capability database really has no journal, and
- * proving it still reads legacy is the point of those rows.
+ * Journalled recovery needs the campaign database. The two pre-cutover cases
+ * keep plain stores: without that database a match has no journal and must
+ * still read legacy.
  */
 function openJournalStore(file: string): {
   readonly store: DurableMatchStore;
@@ -269,8 +224,6 @@ describe('journal-authority rollback proof', () => {
   });
 
   it('proves pre-cutover legacy reopen preserves events, receipts, and served frames', async () => {
-    // Combat Rollback Preserves Journal Authority:
-    // Rollback occurs before the first journal command.
     const matchId = 'legacy-reopen';
     const controlFile = databaseFile('legacy-control');
     const restartFile = databaseFile('legacy-restart');
@@ -287,7 +240,6 @@ describe('journal-authority rollback proof', () => {
       await control.handleSessionJoin(controlSocket, 'host-player');
       await reopened.handleSessionJoin(reopenedSocket, 'host-player');
 
-      // Falsification: make recovery select a non-legacy reader before cutover.
       expect(await dump(restartStore, matchId)).toBe(
         await dump(controlStore, matchId),
       );
@@ -302,8 +254,6 @@ describe('journal-authority rollback proof', () => {
   });
 
   it('proves baseline-only rollback compares every persisted baseline tuple field to the durable head', async () => {
-    // Combat Rollback Preserves Journal Authority:
-    // Rollback occurs before the first journal command.
     const matchId = 'baseline-only';
     const target = databaseFile('baseline-only');
     const store = new DurableMatchStore({ path: target.file });
@@ -335,7 +285,6 @@ describe('journal-authority rollback proof', () => {
         advance('command-1', matchId),
       );
 
-      // Falsification: compare only revision, or allow a mismatched baseline.
       expect(response).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -353,8 +302,6 @@ describe('journal-authority rollback proof', () => {
   });
 
   it('proves a crash after the first batch transaction recovers journal authority and appends contiguously', async () => {
-    // Combat Rollback Preserves Journal Authority:
-    // Process stops after the first journal batch commits.
     const matchId = 'crash-first-batch';
     const target = databaseFile('crash-first-batch');
     const opened = openJournalStore(target.file);
@@ -375,7 +322,6 @@ describe('journal-authority rollback proof', () => {
       await reopened.handleIntent(advance('command-2', matchId));
       const secondReceipt = await store.getCommandReceipt(matchId, 'command-2');
 
-      // Falsification: mirror the batch outside its own transaction.
       expect(reopened.isJournalAuthorityEnabled()).toBe(true);
       expect(secondReceipt?.firstRevision).toBe((beforeRevision ?? -1) + 1);
       expect(secondReceipt?.lastRevision).toBe(
@@ -388,8 +334,6 @@ describe('journal-authority rollback proof', () => {
   });
 
   it('proves post-command compatible rollback refolds the recorded head and subsequent commands round-trip', async () => {
-    // Combat Rollback Preserves Journal Authority:
-    // Rollback occurs after a journal command.
     const matchId = 'post-command-compatible';
     const target = databaseFile('post-command-compatible');
     const opened = openJournalStore(target.file);
@@ -431,12 +375,7 @@ describe('journal-authority rollback proof', () => {
   it.each([
     {
       name: 'unsupported effective generation',
-      // Corrupts the journal's OWN effective head now, not the retired
-      // marker: after task 1.3's sub-prefix 3 the head is the only
-      // place an effective generation for this stream comes from, so
-      // that is the row an operator would have to corrupt to produce
-      // this block. Written to the capability database, which is where
-      // the branch tables live.
+      // The effective generation is stored in the campaign database.
       corrupt: (_file: string, matchId: string, campaignFile: string) =>
         sql(
           campaignFile,
@@ -465,8 +404,6 @@ describe('journal-authority rollback proof', () => {
   ])(
     'proves post-command incompatible rollback blocks %s without substitution or admission',
     async ({ corrupt, reason }) => {
-      // Combat Rollback Preserves Journal Authority:
-      // Rollback occurs after a journal command.
       const matchId = `post-command-blocked-${reason}`;
       const target = databaseFile(`post-command-blocked-${reason}`);
       const opened = openJournalStore(target.file);
@@ -487,7 +424,6 @@ describe('journal-authority rollback proof', () => {
           advance('command-2', matchId),
         );
 
-        // Falsification: fall back to the legacy projection or admit one command.
         expect(servedDigest).not.toBe(legacyDigest);
         expect(response).toEqual(
           expect.arrayContaining([

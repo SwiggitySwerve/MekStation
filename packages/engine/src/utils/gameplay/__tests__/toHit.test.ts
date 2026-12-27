@@ -8,7 +8,7 @@ import './toHit.08.aggregatemodifiers.fragment';
 import './toHit.09.getrangebracket.fragment';
 import './toHit.10.formattohitbreakdown.fragment';
 import './toHit.11.edge-cases.fragment';
-import './toHit.12.getterraintohitmodifier.fragment';
+import './toHit.12.calculatepilotwoundmodifier.fragment';
 import './toHit.13.calculatesecondarytargetmodifier.fragment';
 import './toHit.14.calculateindirectfiremodifier.fragment';
 import './toHit.15.calculatetohit-with-phase-10-modifiers.fragment';

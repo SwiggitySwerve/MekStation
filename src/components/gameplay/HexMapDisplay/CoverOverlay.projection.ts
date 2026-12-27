@@ -2,19 +2,12 @@ import type { ICombatRangeHex } from '@/types/gameplay';
 
 import { CoverLevel } from '@/types/gameplay/TerrainTypes';
 
+import { formatBoolean, formatIds } from '../combatProjectionAttributeValues';
 import { appliedCombatCoverModifier } from './HexCell.combatBadgeSummaries';
 
 export type CoverProjectionOverlayAttributes = Readonly<
   Record<string, string | number | undefined>
 >;
-
-function formatBoolean(value: boolean | undefined): string | undefined {
-  return value === undefined ? undefined : value ? 'true' : 'false';
-}
-
-function formatIds(ids: readonly string[]): string | undefined {
-  return ids.length > 0 ? ids.join(',') : undefined;
-}
 
 function formatCoverModifier(combatInfo: ICombatRangeHex): string {
   const appliedModifier = appliedCombatCoverModifier(combatInfo);

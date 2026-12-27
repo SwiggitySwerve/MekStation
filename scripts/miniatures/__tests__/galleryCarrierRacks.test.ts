@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   applyFrame,
@@ -56,7 +55,6 @@ itWithModels(
     await expectListedGaps(record);
     for (const level of [record.levels.studio, record.levels.board]) {
       const { table, stockPlacements } = level;
-      expect(level.sectionIssues).toEqual([]);
       expect(level.registrationIssues).toEqual([]);
       expect(level.customIssues).toEqual([]);
       expect(

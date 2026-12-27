@@ -12,14 +12,13 @@ import {
 import type { LostThisPhase } from '../criticalHitResolution/phaseLosses';
 import type { CriticalSlotManifest } from '../criticalHitResolution/types';
 import type { IResolveDamageResult, IUnitDamageState } from '../damage/types';
-import type { D6Roller } from '../diceTypes';
 import type { CASEProtectionLevel } from './types';
 
 import { buildDefaultComponentDamageState } from '../componentDamage';
 import { getRearArmorLocation } from '../damage/helpers';
 import { resolveInternalDamage } from '../damage/resolve';
 import { structureReach } from '../damage/structureTypes';
-import { roll2d6 } from '../hitLocation';
+import { type D6Roller, roll2d6 } from '../diceTypes';
 import { criticalSlotsNow } from '../weaponExplosion';
 import { cappedExplosionDamage, explosionsAreCapped } from './cappedExplosions';
 

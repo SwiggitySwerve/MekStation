@@ -1,15 +1,6 @@
 /**
- * Prestige & Morale Panel
- *
- * The read-only Prestige & Morale command surface. Shows the company's
- * current `MoraleState`, the recent morale transition history, and the
- * per-unit prestige scores.
- *
- * The surface is strictly read-only — morale and prestige change through
- * day processors and the post-battle prestige step, never the UI. No
- * mutation control is rendered here.
- *
- * @module components/campaign/command/PrestigeMoralePanel
+ * Read only: day processing and battles change morale and prestige, never
+ * this page.
  */
 
 import Link from 'next/link';
@@ -27,10 +18,6 @@ import { Badge, buttonClasses, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { MORALE_STATE_ORDER, PRESTIGE_MAX } from '@/types/campaign/Prestige';
 
-// =============================================================================
-// Morale presentation
-// =============================================================================
-
 /** Human-readable label for a morale state. */
 function moraleLabel(state: MoraleState): string {
   return state.charAt(0).toUpperCase() + state.slice(1);
@@ -38,10 +25,6 @@ function moraleLabel(state: MoraleState): string {
 
 /** Badge colour by rank in `MORALE_STATE_ORDER` — worse states read warmer. */
 const MORALE_VARIANTS = ['red', 'amber', 'slate', 'sky', 'emerald'] as const;
-
-// =============================================================================
-// Morale card
-// =============================================================================
 
 interface MoraleCardProps {
   readonly moraleState: MoraleState;
@@ -114,10 +97,6 @@ function MoraleCard({
   );
 }
 
-// =============================================================================
-// Prestige list
-// =============================================================================
-
 interface PrestigeListProps {
   readonly unitPrestige: readonly IUnitPrestige[];
   /** Unit names by unit id. */
@@ -187,10 +166,6 @@ function PrestigeList({
   );
 }
 
-// =============================================================================
-// Panel
-// =============================================================================
-
 export interface PrestigeMoralePanelProps {
   /** The company's current morale state. */
   readonly moraleState: MoraleState;
@@ -198,7 +173,7 @@ export interface PrestigeMoralePanelProps {
   readonly moraleTransitions: readonly IMoraleTransition[];
   /** Per-unit prestige records. */
   readonly unitPrestige: readonly IUnitPrestige[];
-  /** Unit names by unit id; a unit without one is listed by its id. */
+  /** Unit names by unit id. */
   readonly unitNames?: Readonly<Record<string, string>>;
   readonly campaignHref?: string;
 }

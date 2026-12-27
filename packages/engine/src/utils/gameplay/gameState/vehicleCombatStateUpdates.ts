@@ -147,18 +147,12 @@ export function applyVehicleCriticalToCombatState(
     return unit.combatState;
   }
 
-  const vehicle = cloneVehicleMutableState(unit.combatState.state);
+  const vehicle = unit.combatState.state;
   const handler = VEHICLE_CRITICAL_EFFECT_HANDLERS[payload.effect];
   return {
     kind: 'vehicle',
     state: handler ? handler(vehicle, payload) : vehicle,
   };
-}
-
-function cloneVehicleMutableState(
-  vehicle: IVehicleCombatState,
-): IVehicleCombatState {
-  return { ...vehicle, motive: { ...vehicle.motive } };
 }
 
 function vehicleCauseFromUnitDestroyed(

@@ -1,79 +1,21 @@
 /** One mine blast for a player's battle and the simulator alike. */
-import type {
-  IGameEvent,
-  IRepresentedMinefieldState,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { IGameEvent } from '@/types/gameplay';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
-import { applyMovementMinefieldEffects } from '@/simulation/runner/phases/movementMines';
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { appendUnitFall } from '@/utils/gameplay/unitFall';
 
+import { minedBattle } from './minedBattle.test-helpers';
+
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
+const TRACKED = 'vehicles/Demolisher Heavy Tank (Defensive)';
 
-/** A battle stopped in the Movement phase with a field one hex ahead. */
-function minedBattle(unit: string, minefield: IRepresentedMinefieldState) {
-  const scout = catalogBattle(unit, 6);
-  const start =
-    scout.session.getSession().currentState.units[scout.attacker.id].position;
-  const mined = { q: start.q, r: start.r - 1 };
-  const battle = catalogBattle(unit, 6, undefined, [], {
-    minefields: { [`${mined.q},${mined.r}`]: minefield },
-  });
-  const state = () => battle.session.getSession().currentState;
-  while (state().phase !== GamePhase.Movement) battle.session.advancePhase();
-  const walkIn = (dice: readonly number[]) => {
-    const from = battle.session.getSession().events.length;
-    battle.load(dice);
-    battle.session.applyMovement(
-      battle.attacker.id,
-      mined,
-      state().units[battle.attacker.id].facing,
-      MovementType.Walk,
-    );
-    return battle.session.getSession().events.slice(from);
-  };
-  const simulateIn = (
-    dice: readonly number[],
-    changes: Partial<IUnitGameState> = {},
-  ) => {
-    const queue = [...dice];
-    const events: IGameEvent[] = [];
-    const after = applyMovementMinefieldEffects({
-      currentState: {
-        ...state(),
-        units: {
-          ...state().units,
-          [battle.attacker.id]: {
-            ...state().units[battle.attacker.id],
-            ...changes,
-          },
-        },
-      },
-      events,
-      gameId: battle.session.getSession().id,
-      grid: battle.session.getGrid(),
-      unitId: battle.attacker.id,
-      steps: [
-        {
-          kind: 'forward',
-          index: 0,
-          from: state().units[battle.attacker.id].position,
-          to: mined,
-        },
-      ],
-      d6Roller: () => queue.shift() ?? 3,
-    });
-    return { events, after };
-  };
-  return { battle, mined, state, walkIn, simulateIn };
-}
-
+const ofType = (events: readonly IGameEvent[], type: GameEventType) =>
+  events.filter((event) => event.type === type);
 const crits = (events: readonly IGameEvent[]) =>
-  events.filter((event) => event.type === GameEventType.CriticalHitResolved);
+  ofType(events, GameEventType.CriticalHitResolved);
 
 describe('a blast in the simulator', () => {
   it('rolls the critical hits a player battle rolls', () => {
@@ -185,7 +127,6 @@ describe('a Mech that falls in a mined hex', () => {
 
 describe('a vibrabomb under a vehicle', () => {
   it('hits the vehicle in its hex when a Mech sets it off', () => {
-    const TRACKED = 'vehicles/Demolisher Heavy Tank (Defensive)';
     const scout = catalogBattle(LOCUST, 2, TRACKED);
     const units = scout.session.getSession().currentState.units;
     const tank = units[scout.target.id].position;
@@ -214,21 +155,17 @@ describe('a vibrabomb under a vehicle', () => {
       MovementType.Walk,
     );
 
-    const struck = battle.session
-      .getSession()
-      .events.slice(from)
-      .filter((event) => event.type === GameEventType.DamageApplied)
-      .map((event) => (event.payload as { unitId: string }).unitId);
+    const struck = ofType(
+      battle.session.getSession().events.slice(from),
+      GameEventType.DamageApplied,
+    ).map((event) => (event.payload as { unitId: string }).unitId);
     expect(struck).toContain(battle.target.id);
     expect(struck).not.toContain(battle.attacker.id);
   });
 });
 
-const TRACKED = 'vehicles/Demolisher Heavy Tank (Defensive)';
 const PLATOON = 'infantry/foot-platoon-rifle';
 
-const ofType = (events: readonly IGameEvent[], type: GameEventType) =>
-  events.filter((event) => event.type === type);
 const payloads = (events: readonly IGameEvent[], type: GameEventType) =>
   ofType(events, type).map((event) => event.payload);
 

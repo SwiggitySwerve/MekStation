@@ -1,7 +1,6 @@
 /**
  * A bent elbow can brush the hip while the fingers curl inside the
  * shoulder wall. A clean cap on that wall can still leave floating fingers.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

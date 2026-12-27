@@ -1,11 +1,5 @@
 import {
   GameEventType,
-  GamePhase,
-  GameSide,
-  type IGameEvent,
-  type IGameUnit,
-  type IGameConfig,
-  type IGameCreatedPayload,
   type IDamageAppliedPayload,
   type IHeatPayload,
   type IPilotHitPayload,
@@ -16,65 +10,12 @@ import {
  * Tests for event-sourced game state derivation.
  */
 
-import { createInitialGameState, applyEvent } from '../gameState';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestEvent(overrides: Partial<IGameEvent> = {}): IGameEvent {
-  return {
-    id: 'event-1',
-    gameId: 'game-1',
-    sequence: 1,
-    timestamp: '2024-01-01T00:00:00Z',
-    type: GameEventType.GameCreated,
-    turn: 0,
-    phase: GamePhase.Initiative,
-    payload: {},
-    ...overrides,
-  } as IGameEvent;
-}
-
-// =============================================================================
-// createInitialUnitState Tests
-// =============================================================================
+import { applyEvent } from '../gameState';
+import { createTestEvent, createOneUnitState } from './gameState.test-helpers';
 
 describe('applyEvent - DamageApplied', () => {
   it('should update armor and structure', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     const damageEvent = createTestEvent({
       sequence: 2,
@@ -97,16 +38,7 @@ describe('applyEvent - DamageApplied', () => {
   });
 
   it('should track destroyed locations', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     const damageEvent = createTestEvent({
       sequence: 2,
@@ -127,16 +59,7 @@ describe('applyEvent - DamageApplied', () => {
   });
 
   it('should track critical hits', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     const damageEvent = createTestEvent({
       sequence: 2,
@@ -165,16 +88,7 @@ describe('applyEvent - DamageApplied', () => {
 
 describe('applyEvent - Heat events', () => {
   it('should update heat on HeatGenerated', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     const heatEvent = createTestEvent({
       sequence: 2,
@@ -193,16 +107,7 @@ describe('applyEvent - Heat events', () => {
   });
 
   it('should update heat on HeatDissipated', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    let state = createOneUnitState();
 
     // Set initial heat
     state = {
@@ -236,16 +141,7 @@ describe('applyEvent - Heat events', () => {
 
 describe('applyEvent - PilotHit', () => {
   it('should update pilot wounds', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     const pilotHitEvent = createTestEvent({
       sequence: 2,
@@ -266,16 +162,7 @@ describe('applyEvent - PilotHit', () => {
   });
 
   it('should handle consciousness check failure', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [createTestUnit()],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createOneUnitState();
 
     const pilotHitEvent = createTestEvent({
       sequence: 2,

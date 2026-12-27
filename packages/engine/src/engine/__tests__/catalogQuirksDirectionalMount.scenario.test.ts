@@ -203,7 +203,6 @@ describe('a directional torso mount', () => {
 function struck(location: number[], check: number[], file = unit(BARGHEST)) {
   const battle = catalogBattle(ATLAS, 3, file);
   const { session, attacker, target } = battle;
-  reach(battle, GamePhase.WeaponAttack);
   const laser = attacker.weapons.find(({ name }) => /medium laser/i.test(name));
   session.applyAttack(attacker.id, target.id, [laser!.id]);
   // To hit, then where; the check takes the first of two dice, twice.

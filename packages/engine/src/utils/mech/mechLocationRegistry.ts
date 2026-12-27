@@ -1,9 +1,7 @@
 /**
  * Mech Location Registry
  *
- * Provides a centralized registry for mech locations by configuration type.
- * This is the single source of truth for location lists, eliminating duplicate
- * switch statements across the codebase.
+ * Lists the locations of each 'Mech type.
  *
  * @module utils/mech/mechLocationRegistry
  */

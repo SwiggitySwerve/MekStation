@@ -6,14 +6,9 @@
  * stored payload lacks a `version` field, and 400 if the version
  * doesn't match this build's `POST_BATTLE_REPORT_VERSION`.
  *
- * D-8 reader gate (row 2.1.7): returns 409 with the reload reason, and no
- * log, when the stored log's replay-fidelity version is above the
- * requester's `replayFidelityReaderMax` (absent or invalid means 1).
- *
- * Spec scenarios this satisfies:
- *  - "Unversioned report rejected on read"
- *  - "Unknown-version report rejected on read"
- *  - "Reload reads persisted report"
+ * A stored log whose replay-fidelity version is above the requester's
+ * `replayFidelityReaderMax` (absent or invalid means 1) returns 409 with the
+ * reload reason and no log.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

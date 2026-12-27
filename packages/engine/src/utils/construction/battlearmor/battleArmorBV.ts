@@ -109,8 +109,9 @@ export interface BAManipulatorConfig {
 /**
  * Input for BA BV calculation.
  *
- * BA squads are homogeneous (every trooper has the same loadout), so the
- * calculator accepts a single trooper's configuration plus the squad size.
+ * The calculator takes one trooper's configuration plus the squad size:
+ * personal mounts are averaged over the squad, and native values are also
+ * reported per trooper.
  */
 export interface IBattleArmorBVInput {
   /** Number of troopers (1–6). */
@@ -245,9 +246,7 @@ function resolveWeaponBV(mount: BAWeaponBVMount): number {
   return resolveEquipmentBV(mount.id).battleValue;
 }
 
-/**
- * Resolve ammo BV — uses the shared catalog resolver.
- */
+/** Ammo BV is valued beforehand by the caller. */
 function resolveAmmoMountBV(mount: BAAmmoBVMount): number {
   if (mount.bvOverride !== undefined) return mount.bvOverride;
   // AmmoType.java:17103-17105 requires kgPerShot, absent from this catalog.

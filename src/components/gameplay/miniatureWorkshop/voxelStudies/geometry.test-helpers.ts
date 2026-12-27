@@ -1,7 +1,6 @@
 /**
  * Orthogonal slices of assembled workshop voxels. Include the low edge
  * and exclude the high edge so a touching pair never counts twice.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IMechPart } from '../../tabletop/mechKitParts';
 

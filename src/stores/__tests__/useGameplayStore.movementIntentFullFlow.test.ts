@@ -1,28 +1,7 @@
 /**
- * Full-flow integration test for the intent-first movement composer
- * (change `tactical-movement-intent-composer`, task 5.2).
- *
- * Exercises the canonical spec scenario end-to-end through the REAL store
- * reducers, the REAL `movement-system`-backed budget selectors, and the REAL
- * commit path:
- *
- *   prone, engine-crit unit (Walk 2 / Run 3)
- *     → compose Careful Stand (2 MP, from movement-system posture cost)
- *     → place a Locomotion waypoint (routed leg, terrain-adjusted MP)
- *     → Live Intersection collapses the affordable set to a single budget
- *     → Budget Resolver presents that budget as Forced Mode
- *     → explicit Lock-In commits the whole composed sequence atomically
- *     → composition resets for the next activation
- *
- * The scenario numbers follow the `tactical-movement-intent` spec's Cost Ledger
- * + Forced Mode requirements: with Walk 2 / Run 3, a composed total of 3 MP
- * leaves Walk unaffordable and Run the ONLY affordable budget (Forced Mode Run).
- * The spec's ledger scenario (Careful Stand alone = 2 MP → Walk exhausted / Run
- * 1-spare) plus a 1 MP locomotion leg reaches that exactly-3-MP Forced-Run state
- * — the intent-first flow's Forced Mode outcome, driven only by composer edits.
+ * Intent-first movement through the store reducers: a prone unit with Walk 2 and
+ * Run 3 composes a total of 3 MP, which leaves only Run.
  */
-
-import type { InteractiveSession } from '@/engine/GameEngine';
 
 import {
   addPostureActionReducer,
@@ -36,116 +15,12 @@ import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,
   GameEventType,
-  GamePhase,
-  GameStatus,
   MovementType,
-  type IGameSession,
   type ILocomotionLeg,
   type IMovementCapability,
 } from '@/types/gameplay';
 
-interface RecordedMovement {
-  unitId: string;
-  to: { q: number; r: number };
-  facing: Facing;
-  type: MovementType;
-  path?: readonly { q: number; r: number }[];
-}
-
-/**
- * Fake interactive session with a single prone unit at {0,0} facing North that
- * records `applyMovement` calls and emits a MovementDeclared event so the
- * store's commit path runs to completion (mirrors the commit-test harness).
- */
-function buildFakeSessionWithProneUnit(): {
-  session: InteractiveSession;
-  movements: RecordedMovement[];
-} {
-  const movements: RecordedMovement[] = [];
-  let snapshot: IGameSession = {
-    id: 'full-flow-session',
-    createdAt: '',
-    updatedAt: '',
-    config: {
-      mapRadius: 5,
-      turnLimit: 0,
-      victoryConditions: [],
-      optionalRules: [],
-    },
-    units: [],
-    events: [],
-    currentState: {
-      gameId: 'full-flow-session',
-      status: GameStatus.Active,
-      turn: 1,
-      phase: GamePhase.Movement,
-      activationIndex: 0,
-      units: {
-        'unit-a': {
-          id: 'unit-a',
-          position: { q: 0, r: 0 },
-          facing: Facing.North,
-          isProne: true,
-        },
-      } as unknown as IGameSession['currentState']['units'],
-      turnEvents: [],
-    },
-  };
-
-  const fake = {
-    applyMovement: (
-      unitId: string,
-      to: { q: number; r: number },
-      facing: Facing,
-      type: MovementType,
-      path?: readonly { q: number; r: number }[],
-    ) => {
-      movements.push({
-        unitId,
-        to,
-        facing,
-        type,
-        ...(path !== undefined ? { path } : {}),
-      });
-      snapshot = {
-        ...snapshot,
-        events: [
-          ...snapshot.events,
-          {
-            id: `movement-event-${snapshot.events.length}`,
-            gameId: snapshot.id,
-            sequence: snapshot.events.length,
-            timestamp: '2026-07-01T00:00:00.000Z',
-            type: GameEventType.MovementDeclared,
-            turn: 1,
-            phase: GamePhase.Movement,
-            actorId: unitId,
-            payload: {
-              unitId,
-              from: { q: 0, r: 0 },
-              to,
-              facing,
-              movementType: type,
-              path,
-              mpUsed: path?.length ?? 0,
-              heatGenerated: 0,
-            },
-          },
-        ],
-      };
-    },
-    getSession: () => snapshot,
-    getState: () => snapshot.currentState,
-    isGameOver: () => false,
-    getResult: () => null,
-    advancePhase: () => undefined,
-    runAITurn: () => undefined,
-    getAvailableActions: () => ({ validTargets: [] }),
-    concede: () => undefined,
-  };
-
-  return { session: fake as unknown as InteractiveSession, movements };
-}
+import { buildFakeSessionWithUnit } from './movementIntentFakeSession.test-helpers';
 
 /** One routed locomotion leg (from → to) with its rules-derived MP cost. */
 function routedLeg(
@@ -182,7 +57,9 @@ describe('intent-first movement full flow (task 5.2)', () => {
       jumpMP: 0,
     };
     const budgetContext = { capability, currentHeat: 0 };
-    const { session, movements } = buildFakeSessionWithProneUnit();
+    const { session, movements } = buildFakeSessionWithUnit({
+      isProne: true,
+    });
 
     useGameplayStore.setState({
       interactiveSession: session,
@@ -208,12 +85,6 @@ describe('intent-first movement full flow (task 5.2)', () => {
       budgetMp: 3,
       affordable: true,
     });
-    // Both Walk and Run still afford Careful Stand alone.
-    expect(
-      selectBudgetOptions(composed, budgetContext).filter(
-        (budget) => budget.affordable,
-      ),
-    ).toHaveLength(2);
 
     // --- Compose: a routed 1 MP move leg (unit → {1,0}) ---------------------
     // Placing this waypoint pushes the composed total to 3 MP. The leg cost is

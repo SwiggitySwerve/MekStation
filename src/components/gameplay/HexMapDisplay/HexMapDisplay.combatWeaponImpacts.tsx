@@ -35,11 +35,9 @@ function joinedImpactAttribute(
     : undefined;
 }
 
-function impactTestIdSuffix(
-  impact: ICombatWeaponImpact,
-  index: number,
-): string {
-  return `${impact.weaponId.replace(/[^A-Za-z0-9_-]/g, '-')}-${index}`;
+/** A weapon row's test-id suffix; the index keeps repeated ids apart. */
+export function weaponRowTestIdSuffix(weaponId: string, index: number): string {
+  return `${weaponId.replace(/[^A-Za-z0-9_-]/g, '-')}-${index}`;
 }
 
 export function CombatWeaponImpactRows({
@@ -95,10 +93,7 @@ export function CombatWeaponImpactRows({
         <React.Fragment key={`${impact.weaponId}-${index}`}>
           {index > 0 ? '; ' : ''}
           <span
-            data-testid={`${testId}-impact-${impactTestIdSuffix(
-              impact,
-              index,
-            )}`}
+            data-testid={`${testId}-impact-${weaponRowTestIdSuffix(impact.weaponId, index)}`}
             {...projectionAttributes}
             data-combat-weapon-impact-source-refs={source.sourceRefs}
             data-combat-weapon-impact-rule-refs={source.ruleRefs}

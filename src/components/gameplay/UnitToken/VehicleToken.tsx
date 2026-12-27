@@ -266,12 +266,10 @@ export const VehicleToken = React.memo(function VehicleToken({
         <PassengersBadge count={token.passengersAboard} sideColor={bodyColor} />
       )}
 
-      {/* Designation label below the body */}
       <TokenDesignationLabel y={BODY_H / 2 + 10} fontSize={8}>
         {token.designation}
       </TokenDesignationLabel>
 
-      {/* Destroyed cross overlay */}
       {isDestroyed && (
         <DestroyedCrossOverlay xRadius={14} yRadius={10} strokeWidth={3} />
       )}

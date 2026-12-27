@@ -54,6 +54,25 @@ export interface SlotColorDefinition {
   readonly hoverBg: string;
 }
 
+/** The neutral surface of a fixed system; only the accent border differs. */
+function fixedSystem(
+  border = 'border-border-theme-subtle border-l-2 border-l-slate-400/60',
+): SlotColorDefinition {
+  return {
+    bg: 'bg-surface-base',
+    border,
+    text: 'text-text-theme-secondary',
+    hoverBg: 'hover:bg-surface-raised',
+  };
+}
+
+const UNHITTABLE: SlotColorDefinition = {
+  bg: 'bg-slate-500/40',
+  border: 'border-slate-400 border-dashed',
+  text: 'text-slate-300',
+  hoverBg: 'hover:bg-slate-500/50',
+};
+
 /**
  * System component slot colors
  *
@@ -61,56 +80,22 @@ export interface SlotColorDefinition {
  * Equipment uses stronger category edges; unhittables keep dashed borders.
  */
 export const SLOT_COLORS: Record<SystemComponentType, SlotColorDefinition> = {
-  engine: {
-    bg: 'bg-surface-base',
-    border: 'border-border-theme-subtle border-l-2 border-l-orange-400/35',
-    text: 'text-text-theme-secondary',
-    hoverBg: 'hover:bg-surface-raised',
-  },
-  gyro: {
-    bg: 'bg-surface-base',
-    border: 'border-border-theme-subtle border-l-2 border-l-purple-400/35',
-    text: 'text-text-theme-secondary',
-    hoverBg: 'hover:bg-surface-raised',
-  },
-  actuator: {
-    bg: 'bg-surface-base',
-    border: 'border-border-theme-subtle border-l-2 border-l-blue-400/35',
-    text: 'text-text-theme-secondary',
-    hoverBg: 'hover:bg-surface-raised',
-  },
-  cockpit: {
-    bg: 'bg-surface-base',
-    border: 'border-border-theme-subtle border-l-2 border-l-slate-400/60',
-    text: 'text-text-theme-secondary',
-    hoverBg: 'hover:bg-surface-raised',
-  },
-  lifesupport: {
-    bg: 'bg-surface-base',
-    border: 'border-border-theme-subtle border-l-2 border-l-slate-400/60',
-    text: 'text-text-theme-secondary',
-    hoverBg: 'hover:bg-surface-raised',
-  },
-  sensors: {
-    bg: 'bg-surface-base',
-    border: 'border-border-theme-subtle border-l-2 border-l-slate-400/60',
-    text: 'text-text-theme-secondary',
-    hoverBg: 'hover:bg-surface-raised',
-  },
+  engine: fixedSystem(
+    'border-border-theme-subtle border-l-2 border-l-orange-400/35',
+  ),
+  gyro: fixedSystem(
+    'border-border-theme-subtle border-l-2 border-l-purple-400/35',
+  ),
+  actuator: fixedSystem(
+    'border-border-theme-subtle border-l-2 border-l-blue-400/35',
+  ),
+  cockpit: fixedSystem(),
+  lifesupport: fixedSystem(),
+  sensors: fixedSystem(),
   // Endo Steel - unhittable structural slots (light faded gray with dashed border)
-  structure: {
-    bg: 'bg-slate-500/40',
-    border: 'border-slate-400 border-dashed',
-    text: 'text-slate-300',
-    hoverBg: 'hover:bg-slate-500/50',
-  },
+  structure: { ...UNHITTABLE },
   // Ferro-Fibrous - unhittable armor slots (light faded gray with dashed border)
-  armor: {
-    bg: 'bg-slate-500/40',
-    border: 'border-slate-400 border-dashed',
-    text: 'text-slate-300',
-    hoverBg: 'hover:bg-slate-500/50',
-  },
+  armor: { ...UNHITTABLE },
   empty: {
     bg: 'bg-surface-raised',
     border: 'border-border-theme border-dashed',

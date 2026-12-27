@@ -20,9 +20,9 @@ import path from 'node:path';
 import React from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
+  fundsChangedAnswer,
   previewCorrection,
   withCharge,
 } from '@/components/campaign/gm/__tests__/gmLedger.test-support';
@@ -92,28 +92,10 @@ function heldHostTransport(): {
   };
   const release = (): void => {
     for (const intent of sent) {
-      const payload = intent.payload as {
-        deltaCBills: number;
-        summary: string;
-      };
-      const frame = {
-        kind: 'CampaignEvent',
+      const frame = fundsChangedAnswer(intent, {
+        campaignId: CAMPAIGN_ID,
         matchId: MATCH_ID,
-        ts: '2026-09-26T00:00:00.000Z',
-        event: {
-          type: 'FundsChanged',
-          sequence: 1,
-          campaignId: CAMPAIGN_ID,
-          ts: '2026-09-26T00:00:00.000Z',
-          authorPlayerId: 'pid_host',
-          scope: 'campaign',
-          payload: {
-            delta: payload.deltaCBills,
-            reason: payload.summary,
-            balance: 380_000 + payload.deltaCBills,
-          },
-        },
-      } as unknown as IServerMessage;
+      });
       listeners.forEach((listener) => listener(frame));
     }
   };

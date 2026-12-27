@@ -3,8 +3,6 @@
  * intended support, and the stock roster each approval adapts. A segment
  * through another triangle counts as contact. Bounding-box overlap alone
  * does not.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 import { Box3, Ray, Vector3 } from 'three';
 
@@ -41,12 +39,7 @@ import { isTagDesignatorWeapon } from '@/utils/gameplay/designatorMarkers';
 
 import type { IPlacedSeat, IPreparedLevel } from './assemble';
 
-import {
-  rosterErrors,
-  type IAssembly,
-  type IMountRecipe,
-  type Vec3,
-} from './contract';
+import { rosterErrors, type IAssembly, type IMountRecipe } from './contract';
 import { galleryModel, type ILoadedSource } from './source';
 
 interface IItem {
@@ -234,7 +227,7 @@ export function crosses(a: INode, b: INode): boolean {
 }
 
 /** All edge hits in both directions. Adjacent triangles can share a hit.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+ */
 export function contactPoints(a: INode, b: INode): Vector3[] {
   const points: Vector3[] = [];
   visitContacts(a, b, (point) => {
@@ -245,7 +238,7 @@ export function contactPoints(a: INode, b: INode): Vector3[] {
 }
 
 /** A per-prepared-level cache, so each tree is built once per level. */
-function cached<P extends object, K, T>(
+export function cached<P extends object, K, T>(
   store: WeakMap<P, Map<K, T>>,
   prepared: P,
   key: K,
@@ -272,6 +265,26 @@ const groupTree = (prepared: IPreparedLevel, group: MechPartGroup) =>
     meshTree(prepared.base.filter((t) => t.group === group)),
   );
 
+/** The support shell of the print, mapped to body units: three corners to a
+ * triangle. */
+export function supportTriangles(
+  prepared: IPreparedLevel,
+  source: ILoadedSource,
+  shell: number,
+): Float64Array {
+  const { triangles } = source.shells[shell];
+  const out = new Float64Array(triangles.length * 9);
+  let k = 0;
+  for (const t of triangles)
+    for (let c = 0; c < 3; c++) {
+      const i = 3 * source.indices[t * 3 + c];
+      const p = source.positions;
+      out.set(prepared.toBody([p[i], p[i + 1], p[i + 2]]), k);
+      k += 3;
+    }
+  return out;
+}
+
 /** Does the placed seat touch its intended source support shell and the
  * simplified body of the pose group it moves with (its `parent`)? Both
  * must be true for an accepted fit. Contact with the other group does not
@@ -283,13 +296,7 @@ export function measureContact(
 ): { raw: boolean; prepared: boolean } {
   const key = placed.seat.support;
   const support = cached(supportTrees, prepared, key, () => {
-    const list: number[] = [];
-    for (const t of source.shells[key].triangles)
-      for (let k = 0; k < 3; k++) {
-        const i = 3 * source.indices[t * 3 + k];
-        const p = source.positions;
-        list.push(...prepared.toBody([p[i], p[i + 1], p[i + 2]] as Vec3));
-      }
+    const list = supportTriangles(prepared, source, key);
     return meshTree([
       {
         positions: list,

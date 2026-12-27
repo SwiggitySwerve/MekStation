@@ -2,7 +2,6 @@
  * Recover an identified, closed B-Pod from the two artist meshes. The
  * opposite defensive disc is corroborating geometry only. The equipment
  * roster does not expose it as a weapon and it stays on the original leg.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 import { Vector3 } from 'three';

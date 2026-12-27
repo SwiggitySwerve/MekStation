@@ -1,33 +1,9 @@
 /**
  * Scenario Generation Day Processor
  *
- * Weekly orchestrator that ties together all scenario generation systems
- * (battle chance, scenario type selection, OpFor BV matching, conditions)
- * into a single day processor that runs on Mondays for active contracts.
- *
- * This processor:
- * 1. Checks if it's Monday (weekly execution)
- * 2. Checks if AtB scenarios are enabled
- * 3. Filters for active contracts (status ACTIVE, endDate in future or undefined)
- * 4. For each combat team in each active contract:
- *    - Checks for battle occurrence
- *    - If battle: selects scenario type, calculates OpFor BV, generates conditions
- *    - Emits event with scenario details
- *
- * Per audit finding D-9 (2026-06-09, remediation W3.4): production never
- * populates `campaign.combatTeams`, which made generation unreachable.
- * When no explicit teams exist, teams are now DERIVED from the force
- * structure — every STANDARD-type force with assigned units forms one
- * combat team. This mirrors MekHQ `CombatTeam.recalculateCombatTeams`
- * (walks the TO&E creating a team per eligible standard force) and the
- * `CombatTeam` constructor's role default (FRONTLINE when the force
- * carries no explicit combat role — MekStation forces don't, yet).
- * A role the player assigned (`campaign.combatTeams`) replaces the derived
- * one for that force.
- *
- * Per audit finding D-10 (same wave): the production processor draws its
- * rolls from the campaign's seeded daily stream instead of `Math.random`
- * so Monday scenario generation is replayable.
+ * Weekly (Monday) AtB scenario generation for active contracts. Rolls come
+ * from the campaign's seeded streams, so a replayed Monday generates the same
+ * scenarios.
  *
  * @module campaign/processors/scenarioGenerationProcessor
  */
@@ -54,7 +30,10 @@ import {
   getDayEventsSoFar,
   isMonday,
 } from '@/lib/campaign/dayPipeline';
-import { formatScenarioType } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import {
+  formatScenarioType,
+  type IScenarioGeneratedPayload,
+} from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import {
   BASE_BATTLE_CHANCE,
   checkForBattle,
@@ -73,7 +52,6 @@ import {
   CombatRole,
   MORALE_VALUES,
   type ICombatTeam,
-  type IScenarioConditions,
 } from '@/types/campaign/scenario/scenarioTypes';
 
 /**
@@ -213,62 +191,12 @@ function buildScenarioId(
   return `scn-${contract.id}-${dateKey}-${team.forceId}`;
 }
 
-/**
- * Create scenario generation event data.
- *
- * @param scenarioType - The selected scenario type
- * @param isAttacker - Whether player is attacker
- * @param opForBV - Opposing force BV
- * @param conditions - Scenario conditions
- * @param contract - The contract this scenario is for
- * @param team - The combat team
- * @param scenarioId - Generated scenario id
- * @returns Event data object with scenario details
- */
-function createScenarioEventData({
-  scenarioType,
-  isAttacker,
-  opForBV,
-  conditions,
-  contract,
-  team,
-  scenarioId,
-}: {
-  readonly scenarioType: string;
-  readonly isAttacker: boolean;
-  readonly opForBV: number;
-  readonly conditions: IScenarioConditions;
-  readonly contract: IContract;
-  readonly team: ICombatTeam;
-  readonly scenarioId: string;
-}): Record<string, unknown> {
-  return {
-    scenarioType,
-    isAttacker,
-    opForBV,
-    conditions,
-    teamId: team.forceId,
-    contractId: contract.id,
-    contractName: contract.name,
-    // Scenario + contract ids travel with every generated
-    // event so the encounter created downstream can persist both.
-    scenarioId,
-  };
-}
-
 // Shared Core
 
 /**
- * Run one day of scenario generation against an injected random stream.
- *
- * Single implementation shared by the production processor (seeded daily
- * stream) and the test factory (injected random) — the two previously
- * duplicated bodies had already started to drift, and the D-9 team
- * derivation must behave identically in both.
- *
- * @param campaign - The campaign being processed
- * @param date - The day being processed
- * @param random - Roll source (seeded in production, injected in tests)
+ * Run one day of scenario generation. `random` is the battle stream (seeded in
+ * production, injected in tests); the command-rights and ally rolls always
+ * come from their own seeded streams.
  */
 function runScenarioGeneration(
   campaign: ICampaign,
@@ -280,12 +208,10 @@ function runScenarioGeneration(
   const events: IDayEvent[] = [];
   let missions = campaign.missions;
 
-  // Gate 1: Only run on Mondays
   if (!isMonday(date)) {
     return { events, campaign };
   }
 
-  // Gate 2: Only run if AtB scenarios are enabled
   if (!campaign.options?.useAtBScenarios) {
     return { events, campaign };
   }
@@ -304,35 +230,28 @@ function runScenarioGeneration(
   const activeContracts = selectActiveContracts(campaign);
   for (const contract of activeContracts) {
     // A routed enemy yields no random scenario: the pin's scenario odds are -1
-    // against it (StratConRulesManager.java:4492-4495, e7adc2c). Partial ROUTED
-    // behaviour: the pin also ends a non-garrison contract at once and re-spikes
-    // a garrison one after a rout end date (MHQMorale.java:646-675), which is the
-    // held ROUTED lifecycle. Until that exists, a routed contract simply has no
-    // battles until a monthly check rallies it, or it expires.
+    // against it (StratConRulesManager.java:4492-4495, e7adc2c). What a rout
+    // does to the contract (MHQMorale.java:646-675) belongs to
+    // contractMoraleProcessor: a staged contract is ended or gets a new enemy,
+    // a legacy one only takes the level.
     if (contract.moraleLevel === AtBMoraleLevel.ROUTED) {
       continue;
     }
 
-    // Get combat teams for this contract (explicit or force-derived, D-9)
     const teams = getCombatTeamsForContract(campaign, contract);
     let offering = contract;
 
-    // Check each team for battle
     for (const team of teams) {
-      // Check if battle occurs for this team
       if (!checkForBattle(team, random)) {
         continue;
       }
 
-      // Battle occurs! Generate scenario
       const scenarioResult = selectScenarioType(team.role, random);
 
-      // Calculate OpFor BV
       const playerBV = calculatePlayerBV(team);
       const difficulty = campaign.options?.difficultyMultiplier ?? 1.0;
       const opForBV = calculateOpForBV(playerBV, difficulty, random);
 
-      // Generate conditions
       const conditions = generateRandomConditions(
         random,
         contractPlanetConditions(contract, date),
@@ -342,16 +261,6 @@ function runScenarioGeneration(
       // resulting encounter / session can record it for round-trip
       // attribution back to the contract.
       const scenarioId = buildScenarioId(contract, team, date);
-
-      const eventData = createScenarioEventData({
-        scenarioType: scenarioResult.scenarioType,
-        isAttacker: scenarioResult.isAttacker,
-        opForBV,
-        conditions,
-        contract,
-        team,
-        scenarioId,
-      });
 
       const allies = drawEmployerAllies(
         campaign,
@@ -380,12 +289,22 @@ function runScenarioGeneration(
         dueOn: lastBattleDay(date),
       });
 
-      // Emit event
       events.push({
         type: 'scenario_generated',
         description: `Scenario generated for ${contract.name}: ${formatScenarioType(scenarioResult.scenarioType)}`,
         severity: 'info',
-        data: eventData,
+        data: {
+          scenarioType: scenarioResult.scenarioType,
+          isAttacker: scenarioResult.isAttacker,
+          opForBV,
+          conditions,
+          teamId: team.forceId,
+          contractId: contract.id,
+          contractName: contract.name,
+          // Scenario + contract ids travel with every generated event so the
+          // encounter created downstream can persist both.
+          scenarioId,
+        } satisfies IScenarioGeneratedPayload,
       });
     }
     if (offering !== contract)
@@ -432,10 +351,7 @@ export function createScenarioGenerationProcessor(
   random: RandomFn,
 ): IDayProcessor {
   return {
-    id: 'scenario-generation',
-    phase: DayPhase.EVENTS,
-    displayName: 'Scenario Generation (AtB)',
-
+    ...scenarioGenerationProcessor,
     process(campaign: ICampaign, date: Date): IDayProcessorResult {
       return runScenarioGeneration(campaign, date, random);
     },

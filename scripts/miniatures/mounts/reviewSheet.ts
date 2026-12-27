@@ -3,8 +3,6 @@
  * miniature painter: studio views as in the Workshop gallery, and the board
  * at true play size and at 4x, in both team colours on light and dark ground.
  * A second model is drawn at identical cameras and scale for before/after.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 import { boardScale } from '@/components/gameplay/battleMiniatures/boardScale';
 import { rotateMapPoint } from '@/components/gameplay/HexMapDisplay/projection';

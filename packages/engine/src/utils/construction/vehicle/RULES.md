@@ -657,7 +657,6 @@ summary figures. Six-side hulls reuse BLK_SUPERHEAVY_ARMOR_LOCATIONS
 `armor.ts` totals the union of canonical installed locations once, excluding
 Body and uninstalled turrets. Six-side controls use the existing tank/support
 global armor limit owners; legacy ordinary editor limits remain unchanged.
-The four-side auto-allocation action is not exposed for a six-side layout.
 
 ## Native miscellaneous heat-neutral load
 
@@ -689,10 +688,8 @@ Contract and editor adapters carry the year for the shared Clan PPC gate.
 
 ## Native six-side rear weighting
 
-CombatVehicleBVCalculator.java:123-125 excludes Tank turret
-indices 5/6 even on SuperHeavyTank and LargeSupportTank. Those indices are
-Rear Left/Rear on the six-side layouts, so their weapons keep full BV.
-This preserves the pinned inherited index check, not a physical turret claim.
+The Tank turret-index exception described above (also cited as
+`CombatVehicleBVCalculator.java:123-125`) covers six-side hulls.
 The existing construction owner supplies the hull classification.
 
 Vehicles call weaponLinks.linkMachineGunArrayBVWeapons, the shared

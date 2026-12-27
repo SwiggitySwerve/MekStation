@@ -34,57 +34,10 @@ export function BattleArmorPreviewTab({
   const [paperSize, setPaperSize] = useState<PaperSize>(PaperSize.LETTER);
 
   const source = useBattleArmorStore((s) => s);
-  const id = useBattleArmorStore((s) => s.id);
-  const name = useBattleArmorStore((s) => s.name);
-  const chassis = useBattleArmorStore((s) => s.chassis);
-  const model = useBattleArmorStore((s) => s.model);
-  const techBase = useBattleArmorStore((s) => s.techBase);
-  const rulesLevel = useBattleArmorStore((s) => s.rulesLevel);
-  const year = useBattleArmorStore((s) => s.year);
-  const squadSize = useBattleArmorStore((s) => s.squadSize);
-  const armorPerTrooper = useBattleArmorStore((s) => s.armorPerTrooper);
-  const leftManipulator = useBattleArmorStore((s) => s.leftManipulator);
-  const rightManipulator = useBattleArmorStore((s) => s.rightManipulator);
-  const groundMP = useBattleArmorStore((s) => s.groundMP);
-  const jumpMP = useBattleArmorStore((s) => s.jumpMP);
-  const umuMP = useBattleArmorStore((s) => s.umuMP);
 
   const unitObject = useMemo(
-    () =>
-      buildBattleArmorUnitObject({
-        source,
-        id,
-        name,
-        chassis,
-        model,
-        techBase,
-        rulesLevel,
-        year,
-        squadSize,
-        armorPerTrooper,
-        leftManipulator,
-        rightManipulator,
-        groundMP,
-        jumpMP,
-        umuMP,
-      }),
-    [
-      source,
-      id,
-      name,
-      chassis,
-      model,
-      techBase,
-      rulesLevel,
-      year,
-      squadSize,
-      armorPerTrooper,
-      leftManipulator,
-      rightManipulator,
-      groundMP,
-      jumpMP,
-      umuMP,
-    ],
+    () => buildBattleArmorUnitObject({ ...source, source }),
+    [source],
   );
 
   const toolbarActions = useRecordSheetToolbarActions(

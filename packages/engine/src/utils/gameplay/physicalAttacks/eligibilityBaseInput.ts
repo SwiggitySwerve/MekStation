@@ -82,8 +82,6 @@ function grappleStateFields(
   return {
     attackerGrappledTargetId:
       context.attackerGrappledTargetId ?? attacker.grappledUnitId,
-    targetGrappledTargetId:
-      context.targetGrappledTargetId ?? target.grappledUnitId,
     attackerIsGrappleAttacker:
       context.attackerIsGrappleAttacker ?? attacker.isGrappleAttacker,
     targetIsGrappleAttacker:

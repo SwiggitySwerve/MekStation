@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { readGalleryJobs } from '../gallery/inputs';
 import { parseGalleryArgs } from '../prepareGallery';
 

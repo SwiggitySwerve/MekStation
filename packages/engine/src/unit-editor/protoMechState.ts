@@ -261,7 +261,6 @@ export interface ProtoMechStoreActions
    * leaving the store unchanged, when the engine rating would be invalid.
    */
   setTonnage: (tonnage: number) => void;
-  setPointSize: (size: number) => void;
   /**
    * Set the chassis type. Keeps the tonnage; raises walk to the motive minimum and
    * lowers jump to its limit; resets glidingWings if the new chassis is not Glider.
@@ -275,8 +274,9 @@ export interface ProtoMechStoreActions
   // Movement Actions
   setEngineRating: (rating: number) => void;
   /**
-   * Set base walk MP. Validates against the weight-class cap and re-derives
-   * engine rating. The Myomer Booster changes derived Run, not base Walk.
+   * Set base walk MP within the motive minimum and engine bound, lower jump to
+   * the limit for that walk and re-derive engine rating. The Myomer Booster
+   * changes derived Run, not base Walk.
    */
   setWalkMP: (mp: number) => void;
   setJumpMP: (mp: number) => void;
@@ -284,7 +284,6 @@ export interface ProtoMechStoreActions
   // Structure & Armor Actions
   setArmorType: (type: number) => void;
   setLocationArmor: (location: ProtoMechLocation, points: number) => void;
-  setLocationStructure: (location: ProtoMechLocation, points: number) => void;
   autoAllocateArmor: () => void;
   clearAllArmor: () => void;
 
@@ -294,12 +293,7 @@ export interface ProtoMechStoreActions
   // Special System Actions
   setMyomerBooster: (value: boolean) => void;
   setMagneticClamps: (value: boolean) => void;
-  setExtendedTorsoTwist: (value: boolean) => void;
-  /**
-   * Enable or disable Glider Wings. Only legal when chassisType is GLIDER
-   * (Light class). Storing the value unconditionally lets validation surface
-   * the error rather than silently refusing the set.
-   */
+  /** Store the inert flag; see `glidingWings` on the state. */
   setGlidingWings: (enabled: boolean) => void;
 
   // Metadata Actions
@@ -429,6 +423,20 @@ const STATE_LOC_TO_BV_LOC: Record<ProtoMechLocation, ProtoLocation> = {
   [ProtoMechLocation.MAIN_GUN]: ProtoLocation.MAIN_GUN,
 };
 
+/** Re-key a per-location record for the BV unit, with 0 for a missing entry. */
+function toArmorByLocation(
+  points: IProtoMechArmorAllocation,
+): IProtoArmorByLocation {
+  return {
+    [ProtoLocation.HEAD]: points[ProtoMechLocation.HEAD] ?? 0,
+    [ProtoLocation.TORSO]: points[ProtoMechLocation.TORSO] ?? 0,
+    [ProtoLocation.LEFT_ARM]: points[ProtoMechLocation.LEFT_ARM] ?? 0,
+    [ProtoLocation.RIGHT_ARM]: points[ProtoMechLocation.RIGHT_ARM] ?? 0,
+    [ProtoLocation.LEGS]: points[ProtoMechLocation.LEGS] ?? 0,
+    [ProtoLocation.MAIN_GUN]: points[ProtoMechLocation.MAIN_GUN] ?? 0,
+  };
+}
+
 /**
  * Project the {@link ProtoMechState} store shape onto the canonical
  * {@link IProtoMechUnit} expected by {@link calculateProtoMechBV}.
@@ -439,31 +447,8 @@ const STATE_LOC_TO_BV_LOC: Record<ProtoMechLocation, ProtoLocation> = {
  * the other identity fields with the closest store equivalents.
  */
 function toProtoMechUnit(state: ProtoMechState): IProtoMechUnit {
-  const armorByLocation: IProtoArmorByLocation = {
-    [ProtoLocation.HEAD]: state.armorByLocation[ProtoMechLocation.HEAD] ?? 0,
-    [ProtoLocation.TORSO]: state.armorByLocation[ProtoMechLocation.TORSO] ?? 0,
-    [ProtoLocation.LEFT_ARM]:
-      state.armorByLocation[ProtoMechLocation.LEFT_ARM] ?? 0,
-    [ProtoLocation.RIGHT_ARM]:
-      state.armorByLocation[ProtoMechLocation.RIGHT_ARM] ?? 0,
-    [ProtoLocation.LEGS]: state.armorByLocation[ProtoMechLocation.LEGS] ?? 0,
-    [ProtoLocation.MAIN_GUN]:
-      state.armorByLocation[ProtoMechLocation.MAIN_GUN] ?? 0,
-  };
-  const structureByLocation: IProtoArmorByLocation = {
-    [ProtoLocation.HEAD]:
-      state.structureByLocation[ProtoMechLocation.HEAD] ?? 0,
-    [ProtoLocation.TORSO]:
-      state.structureByLocation[ProtoMechLocation.TORSO] ?? 0,
-    [ProtoLocation.LEFT_ARM]:
-      state.structureByLocation[ProtoMechLocation.LEFT_ARM] ?? 0,
-    [ProtoLocation.RIGHT_ARM]:
-      state.structureByLocation[ProtoMechLocation.RIGHT_ARM] ?? 0,
-    [ProtoLocation.LEGS]:
-      state.structureByLocation[ProtoMechLocation.LEGS] ?? 0,
-    [ProtoLocation.MAIN_GUN]:
-      state.structureByLocation[ProtoMechLocation.MAIN_GUN] ?? 0,
-  };
+  const armorByLocation = toArmorByLocation(state.armorByLocation);
+  const structureByLocation = toArmorByLocation(state.structureByLocation);
 
   const equipment = projectProtoMechEquipment(
     state.equipment,

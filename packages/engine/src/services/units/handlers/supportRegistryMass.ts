@@ -9,11 +9,11 @@ import { isValidWeight } from '@/utils/physical/weightUtils';
 import {
   type IUnitOverweightContext,
   assessUnitWeight,
-  unitOverweightErrors,
 } from '@/utils/validation/unitWeight';
 
 import { mapTechBaseMode } from '../unitLoaderService/componentMappers';
 import { resolveEquipmentId } from '../unitLoaderService/equipmentResolution';
+import { measuredWeightErrors } from './vehicleUnitHandlerWeight';
 
 /**
  * The service-side lookup the pure support payload rule is given: pinned mass
@@ -83,18 +83,7 @@ export function supportVehicleWeightErrors(
     unitType: context.unitType ?? unit.unitType,
     isSupportVehicle: true,
   };
-  const errors = unitOverweightErrors(
-    measured.charge,
-    unit.tonnage,
-    supportContext,
-  );
-  if (unit.totalWeight === measured.charge) return errors;
-  const reported = unitOverweightErrors(
-    unit.totalWeight,
-    unit.tonnage,
-    supportContext,
-  );
-  return [...new Set([...errors, ...reported])];
+  return measuredWeightErrors(unit, measured.charge, supportContext);
 }
 
 /**

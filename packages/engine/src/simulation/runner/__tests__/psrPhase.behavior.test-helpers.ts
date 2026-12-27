@@ -17,18 +17,6 @@ export function fixedRandom(nextValue: number): SeededRandom {
   return { next: () => nextValue } as unknown as SeededRandom;
 }
 
-export function sequenceRandom(values: readonly number[]): SeededRandom {
-  let index = 0;
-  return {
-    next: () => values[Math.min(index++, values.length - 1)] ?? 0,
-  } as unknown as SeededRandom;
-}
-
-export function sequenceD6(values: readonly number[]): () => number {
-  let index = 0;
-  return () => values[Math.min(index++, values.length - 1)] ?? 1;
-}
-
 export function makeUnit(
   overrides: Partial<IUnitGameState> = {},
 ): IUnitGameState {

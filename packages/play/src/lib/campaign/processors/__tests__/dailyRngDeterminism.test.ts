@@ -34,11 +34,9 @@ import {
   usePilotStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
 import { createHealingProcessor } from '../healingProcessor';
+import { makeRosterPilot } from './rosterPilot.test-helpers';
 
 const healingProcessor = createHealingProcessor(campaignDayStores);
-
-/** Widened view of the campaign carrying the (new) persisted seed. */
-type ISeededCampaign = ICampaign & { readonly rngSeed?: number };
 
 /** Builds the fixed campaign the healing runs replay against. */
 function makeCampaign(rngSeed: number): ICampaign {
@@ -59,7 +57,7 @@ function makeCampaign(rngSeed: number): ICampaign {
     updatedAt: '3025-06-14T00:00:00Z',
     unitCombatStates: {},
     rngSeed,
-  } as ISeededCampaign;
+  };
 }
 
 /** One healable injury — the 2d6 medical check decides heal vs no-change. */
@@ -77,40 +75,24 @@ function makeInjury(id: string): IInjury {
 
 /** Builds a wounded patient whose healing outcome is roll-dependent. */
 function makePatient(id: string): ICampaignRosterEntry {
-  return {
-    pilotId: id,
+  return makeRosterPilot(id, {
     pilotName: `Patient ${id}`,
     status: CampaignPilotStatus.Wounded,
     wounds: 2,
     recoveryTime: 10,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
     hireDate: new Date('3025-01-01'),
     injuries: [makeInjury(`inj-${id}`)],
-  };
+  });
 }
 
 /** Builds the doctor whose presence routes patients onto the 2d6 check. */
 function makeDoctor(): ICampaignRosterEntry {
-  return {
-    pilotId: 'doc-1',
+  return makeRosterPilot('doc-1', {
     pilotName: 'Doc Holliday',
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
     primaryRole: CampaignPersonnelRole.DOCTOR,
-    rankIndex: 0,
     hireDate: new Date('3025-01-01'),
     injuries: [],
-  };
+  });
 }
 
 /** Seeds 16 wounded patients + 1 doctor — a 16-way roll-outcome vector. */
@@ -145,14 +127,7 @@ function snapshotHealingState(): ReadonlyArray<{
 
 /** Resets both stores between runs. */
 function clearStores(): void {
-  useCampaignRosterStore.setState({
-    campaignId: null,
-    units: [],
-    pilots: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
+  useCampaignRosterStore.getState().reset();
   usePilotStore.setState({ pilots: [] });
 }
 
@@ -161,12 +136,12 @@ describe('seeded campaign RNG (D-10)', () => {
 
   it('createCampaign stamps an rngSeed that survives the persistence round trip', () => {
     const campaign = createCampaign('Seeded Co.', 'mercenary');
-    const seed = (campaign as ISeededCampaign).rngSeed;
+    const seed = campaign.rngSeed;
     expect(typeof seed).toBe('number');
 
     const serialized = serializeCampaign(campaign);
     const reloaded = deserializeCampaignBody(serialized);
-    expect((reloaded as ISeededCampaign).rngSeed).toBe(seed);
+    expect(reloaded.rngSeed).toBe(seed);
   });
 
   it('same campaign state + same seed → identical healing outcomes twice', () => {
@@ -177,7 +152,6 @@ describe('seeded campaign RNG (D-10)', () => {
     healingProcessor.process(campaign, date);
     const firstRun = snapshotHealingState();
 
-    clearStores();
     seedRoster();
     healingProcessor.process(campaign, date);
     const secondRun = snapshotHealingState();
@@ -192,7 +166,6 @@ describe('seeded campaign RNG (D-10)', () => {
     healingProcessor.process(makeCampaign(1), date);
     const seedOneRun = snapshotHealingState();
 
-    clearStores();
     seedRoster();
     healingProcessor.process(makeCampaign(987654321), date);
     const seedTwoRun = snapshotHealingState();

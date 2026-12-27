@@ -1,19 +1,10 @@
 /**
  * Inventory Projection Processor
  *
- * A `CLEANUP`-phase day processor
- * that runs `projectCampaignInventory` after the battle-effects
- * processor block (`postBattleProcessor` → `salvageProcessor` →
- * `repairQueueBuilderProcessor`) has drained, and attaches the frozen
- * `ICampaignInventory` to the campaign snapshot.
- *
- * Phase: `DayPhase.CLEANUP` (900) — strictly after the battle-effects
- * block (`MISSIONS - 50/-25/-10`), so the projection always reflects
- * post-battle state. The day pipeline's phase ordering guarantees it.
- *
- * The projection is derived: it is recomputed every day and never an
- * independently-mutated store. A campaign with no battles produces an
- * empty `ICampaignInventory` with a zeroed summary.
+ * Attaches the frozen `ICampaignInventory` to the campaign snapshot. It runs
+ * at `DayPhase.CLEANUP`, after the battle-effects processors (post-battle,
+ * salvage, repair queue), so it reflects post-battle state. The projection is
+ * derived: recomputed every day, never mutated on its own.
  *
  * @module lib/campaign/processors/inventoryProjectionProcessor
  */

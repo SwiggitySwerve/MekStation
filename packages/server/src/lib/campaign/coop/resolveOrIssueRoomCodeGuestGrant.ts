@@ -1,9 +1,8 @@
 /**
  * Resolve-or-issue a campaign-scope grant for a room-code co-op guest.
  *
- * Task 2.2 share UI is not shipped, but a grant is still required so
- * the guest can ride the task-3.3 channel. A room-code guest is a
- * shared-ledger participant, never a GM, so this seam issues only
+ * A room-code guest needs a grant to ride the task-3.3 channel, as a
+ * shared-ledger participant and never a GM, so this seam issues only
  * `campaign` scope. Rejoin must not mint a second row: the store's
  * one-active-grant-per-participant-per-campaign pick
  * (selectActiveCampaignGrant) is the idempotency key.

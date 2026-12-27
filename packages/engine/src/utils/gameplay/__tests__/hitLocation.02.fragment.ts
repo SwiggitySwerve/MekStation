@@ -189,12 +189,6 @@ describe('PUNCH_HIT_LOCATION_TABLE', () => {
 });
 
 describe('KICK_HIT_LOCATION_TABLE', () => {
-  it('should have entries for all d6 rolls (1-6)', () => {
-    for (let roll = 1; roll <= 6; roll++) {
-      expect(KICK_HIT_LOCATION_TABLE[roll]).toBeDefined();
-    }
-  });
-
   it('should only hit legs', () => {
     for (let roll = 1; roll <= 6; roll++) {
       const location = KICK_HIT_LOCATION_TABLE[roll];

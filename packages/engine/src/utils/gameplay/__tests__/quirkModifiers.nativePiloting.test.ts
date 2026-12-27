@@ -1,14 +1,9 @@
-import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-  type IComponentDamageState,
-  type IPendingPSR,
-} from '@/types/gameplay';
+import { GameEventType, GameSide, type IPendingPSR } from '@/types/gameplay';
 
 import { createGameSession, startGame } from '../gameSession';
 import { hydrateGameSessionFromEvents } from '../gameSessionCore';
 import { resolvePendingPSRs } from '../gameSessionPSR';
+import { makeComponentDamage } from '../movement/__tests__/reachable.test-helpers';
 import {
   createDamagePSR,
   createKickedPSR,
@@ -17,20 +12,11 @@ import {
   resolvePSR,
 } from '../pilotingSkillRolls';
 import { hasQuirk } from '../quirkModifiers';
+import { withPendingDamagePSR } from './quirkModifiers.pendingDamagePsr.test-helpers';
 
 // MegaMek 48fcb2f64 OptionsConstants.java:62; Entity.java:9989-9995;
 // TWGameManager.java:17878-17888. These are unit design quirks, not pilot SPAs.
-const damage: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-};
+const damage = makeComponentDamage();
 
 function resolve(
   unitQuirks: readonly string[],
@@ -68,13 +54,10 @@ describe('native unit piloting quirk ids', () => {
     },
   );
 
-  it.each([['easy_pilot', 'easy_to_pilot']])(
-    'recognizes %s and %s symmetrically',
-    (native, legacy) => {
-      expect(hasQuirk([native], legacy)).toBe(true);
-      expect(hasQuirk([legacy], native)).toBe(true);
-    },
-  );
+  it('recognizes easy_pilot and easy_to_pilot symmetrically', () => {
+    expect(hasQuirk(['easy_pilot'], 'easy_to_pilot')).toBe(true);
+    expect(hasQuirk(['easy_to_pilot'], 'easy_pilot')).toBe(true);
+  });
 
   it('cancels opposing quirks only when Easy Pilot is eligible', () => {
     expect(
@@ -182,28 +165,12 @@ describe('native unit piloting quirk ids', () => {
         GameSide.Player,
       );
       const replay = hydrateGameSessionFromEvents(session.id, session.events);
-      const next = resolvePendingPSRs(
-        {
-          ...replay,
-          currentState: {
-            ...replay.currentState,
-            phase: GamePhase.PhysicalAttack,
-            units: {
-              ...replay.currentState.units,
-              unit: {
-                ...replay.currentState.units.unit,
-                pendingPSRs: [createDamagePSR('unit')],
-              },
-            },
-          },
-        },
-        () => ({
-          dice: [3, 3],
-          total: 6,
-          isSnakeEyes: false,
-          isBoxcars: false,
-        }),
-      );
+      const next = resolvePendingPSRs(withPendingDamagePSR(replay), () => ({
+        dice: [3, 3],
+        total: 6,
+        isSnakeEyes: false,
+        isBoxcars: false,
+      }));
       expect(
         next.events.find((event) => event.type === GameEventType.PSRResolved)
           ?.payload,

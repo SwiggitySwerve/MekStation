@@ -1,47 +1,21 @@
-import * as H from './damageFeedbackEffects.test-helpers';
-
-const {
+import {
   DebrisCloud,
   EngineFire,
-  Facing,
   GameEventType,
-  GamePhase,
-  GameSide,
-  HexMapDisplay,
   HitLocationFlash,
-  PersistentEffectsLayer,
-  React,
   SmokePuff,
-  TokenUnitType,
   act,
-  armorStateWithDestroyed,
   buildEvent,
   damagePayload,
-  effectAnchorForLocation,
   engineCritPayload,
-  expectedSmokeTransform,
-  hexToPixel,
   locationDestroyedPayload,
-  render,
   screen,
   svgRender,
-  token,
-  uniformBipedLocations,
   unitDestroyedPayload,
-  within,
-} = H;
+  type DamageAppliedPayloadWithTransfer,
+  type IGameEvent,
+} from './damageFeedbackEffects.test-helpers';
 
-type ArmorPipState = H.ArmorPipState;
-type BipedPipLocation = H.BipedPipLocation;
-type DamageAppliedPayloadWithTransfer = H.DamageAppliedPayloadWithTransfer;
-type EffectLocation = H.EffectLocation;
-type ICriticalHitResolvedPayload = H.ICriticalHitResolvedPayload;
-type IDamageAppliedPayload = H.IDamageAppliedPayload;
-type IGameEvent = H.IGameEvent;
-type ILocationDestroyedPayload = H.ILocationDestroyedPayload;
-type IUnitDestroyedPayload = H.IUnitDestroyedPayload;
-type IUnitToken = H.IUnitToken;
-type PipLocationState = H.PipLocationState;
 describe('damage feedback effects primitives', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -116,9 +90,7 @@ describe('damage feedback effects primitives', () => {
 
   it('SmokePuff is pointer-safe and exposes an accessibility title', () => {
     const { container } = svgRender(
-      <>
-        <SmokePuff unitId="u1" location="left_arm" prefersReducedMotion />
-      </>,
+      <SmokePuff unitId="u1" location="left_arm" prefersReducedMotion />,
     );
 
     const smoke = screen.getByTestId('smoke-puff-u1-leftArm');
@@ -138,11 +110,7 @@ describe('damage feedback effects primitives', () => {
       ),
     ];
 
-    svgRender(
-      <>
-        <SmokePuff unitId="u1" events={events} prefersReducedMotion />
-      </>,
-    );
+    svgRender(<SmokePuff unitId="u1" events={events} prefersReducedMotion />);
 
     expect(screen.getByTestId('smoke-puff-u1-rightLeg')).toBeInTheDocument();
   });
@@ -173,9 +141,7 @@ describe('damage feedback effects primitives', () => {
     ];
 
     const { container } = svgRender(
-      <>
-        <EngineFire unitId="u1" events={events} prefersReducedMotion />
-      </>,
+      <EngineFire unitId="u1" events={events} prefersReducedMotion />,
     );
 
     const fire = screen.getByTestId('engine-fire-u1');
@@ -186,17 +152,21 @@ describe('damage feedback effects primitives', () => {
     );
   });
 
-  it('DebrisCloud plays for UnitDestroyed and clears after 800ms', () => {
-    const events: readonly IGameEvent[] = [
-      buildEvent(
-        'destroyed',
-        GameEventType.UnitDestroyed,
-        unitDestroyedPayload(),
-      ),
-    ];
+  const destroyedLog: readonly IGameEvent[] = [
+    buildEvent(
+      'destroyed',
+      GameEventType.UnitDestroyed,
+      unitDestroyedPayload(),
+    ),
+  ];
 
+  it('DebrisCloud plays for UnitDestroyed and clears after 800ms', () => {
     svgRender(
-      <DebrisCloud unitId="u1" events={events} prefersReducedMotion={false} />,
+      <DebrisCloud
+        unitId="u1"
+        events={destroyedLog}
+        prefersReducedMotion={false}
+      />,
     );
 
     expect(screen.getByTestId('debris-cloud-u1')).toHaveAttribute(
@@ -212,16 +182,8 @@ describe('damage feedback effects primitives', () => {
   });
 
   it('reduced-motion debris collapses to a static frame', () => {
-    const events: readonly IGameEvent[] = [
-      buildEvent(
-        'destroyed',
-        GameEventType.UnitDestroyed,
-        unitDestroyedPayload(),
-      ),
-    ];
-
     const { container } = svgRender(
-      <DebrisCloud unitId="u1" events={events} prefersReducedMotion />,
+      <DebrisCloud unitId="u1" events={destroyedLog} prefersReducedMotion />,
     );
 
     expect(screen.getByTestId('debris-cloud-u1')).toHaveAttribute(

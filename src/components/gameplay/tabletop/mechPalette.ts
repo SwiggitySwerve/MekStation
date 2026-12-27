@@ -2,7 +2,6 @@
  * Tabletop mech paint — derives the faceted material colours from the
  * existing miniature team palette, so side colour has one owner.
  *
- *        §Side Tint and Selection Ring
  */
 
 import type { GameSide } from '@/types/gameplay';
@@ -21,31 +20,7 @@ import {
   tabletopHex,
 } from './tabletopColor';
 
-const GUNMETAL = '#4a5468';
-const WEAPON = '#2a303c';
 const IVORY = '#f3eee4';
-const GLINT = '#fffdf6';
-
-/**
- * Armour carries the team hue, limbs and frame stay dark gunmetal for
- * contrast, the helmet is a light ivory tinted toward the team and the eye
- * is a saturated half-and-half of the lit visor and team colours, glowing
- * against the dark visor recess so the near-white glint still pops on it.
- */
-export function mechMaterialPalette(
-  team: IMiniaturePalette,
-): IMechMaterialPalette {
-  return {
-    [MechPartMaterial.Armor]: mix(team.accent, '#1b2433', 0.18),
-    [MechPartMaterial.Trim]: mix(team.accent, '#ffffff', 0.28),
-    [MechPartMaterial.Frame]: mix(GUNMETAL, team.base, 0.25),
-    [MechPartMaterial.Helmet]: mix(IVORY, team.accent, 0.14),
-    [MechPartMaterial.Eye]: mix(team.visor, team.accent, 0.5),
-    [MechPartMaterial.Weapon]: WEAPON,
-    [MechPartMaterial.Glint]: GLINT,
-  };
-}
-
 const GRAPHITE = '#343d4b';
 const STEEL = '#4b515c';
 const DEAD_GLASS = '#1c2129';
@@ -79,7 +54,6 @@ export function sculptPalette(
   const team = miniaturePalette({
     side,
     isDestroyed: false,
-    hasTintOverride: false,
   });
   const cache = wrecked ? wrecks : enamels;
   const existing = cache.get(team);

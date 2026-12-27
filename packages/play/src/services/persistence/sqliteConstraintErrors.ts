@@ -6,24 +6,11 @@
  * `SQLITE_CONSTRAINT_PRIMARYKEY`, or the broader `SQLITE_CONSTRAINT`)
  * and a message of the form "UNIQUE constraint failed: table.column".
  *
- * These predicates deliberately DUCK-TYPE instead of testing
- * `instanceof Error`. A cross-realm error object - the native binding
- * loaded under a different module registry, which a large Jest run
- * produces routinely - fails `instanceof` while carrying a perfectly
- * good `message` and `code`. Gating on `instanceof` therefore lets a
- * genuine constraint violation escape as an untyped raw error at
- * random, which is exactly the intermittent failure this module was
- * extracted to stop. Matching on either `.code` or the message also
- * survives message-phrasing differences between a CI runner's
- * prebuilt binary and a locally compiled one.
+ * These predicates read fields instead of testing `instanceof Error`: an
+ * error from another module registry (large Jest runs) fails `instanceof`.
  */
 
-/**
- * Reads `error.message` from any shape without assuming a realm; empty
- * string when absent. Callers key on it to find the colliding column (for
- * example telling a duplicate-identity collision apart from a
- * sequence-slot collision).
- */
+/** Reads `error.message`; callers key on it to find the colliding column. */
 export function sqliteConstraintMessage(error: unknown): string {
   if (typeof error !== 'object' || error === null) return '';
   const { message } = error as { message?: unknown };
@@ -37,11 +24,7 @@ function codeOf(error: unknown): string {
   return typeof code === 'string' ? code : '';
 }
 
-/**
- * True for any SQLite constraint violation, unique or primary key.
- * Callers that need to distinguish which key collided should pair this
- * with `sqliteConstraintMessage`.
- */
+/** True for any SQLite constraint violation, unique or primary key. */
 export function isSqliteUniqueConstraintError(error: unknown): boolean {
   if (codeOf(error).startsWith('SQLITE_CONSTRAINT')) return true;
   return /UNIQUE constraint failed|PRIMARY KEY/i.test(

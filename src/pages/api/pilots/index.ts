@@ -216,40 +216,28 @@ function createPilot(
       );
       break;
 
-    case 'random':
+    case 'random': {
       if (!body.identity)
         return refuse('Missing required field: identity (for random mode)');
+      let skills: { gunnery: number; piloting: number } | undefined;
       if (body.skills !== undefined) {
-        const skills = body.skills;
+        const given = body.skills;
         if (
-          typeof skills !== 'object' ||
-          skills === null ||
-          !('gunnery' in skills) ||
-          typeof skills.gunnery !== 'number' ||
-          !('piloting' in skills) ||
-          typeof skills.piloting !== 'number'
+          typeof given !== 'object' ||
+          given === null ||
+          !('gunnery' in given) ||
+          typeof given.gunnery !== 'number' ||
+          !('piloting' in given) ||
+          typeof given.piloting !== 'number'
         )
           return refuse(
             'Invalid skills: expected numeric gunnery and piloting',
           );
-        result = pilotService.createRandom(
-          body.identity,
-          undefined,
-          {
-            gunnery: skills.gunnery,
-            piloting: skills.piloting,
-          },
-          id,
-        );
-      } else {
-        result = pilotService.createRandom(
-          body.identity,
-          undefined,
-          undefined,
-          id,
-        );
+        skills = { gunnery: given.gunnery, piloting: given.piloting };
       }
+      result = pilotService.createRandom(body.identity, undefined, skills, id);
       break;
+    }
 
     default:
       return refuse(

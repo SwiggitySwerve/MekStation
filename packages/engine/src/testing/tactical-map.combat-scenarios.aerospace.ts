@@ -8,6 +8,7 @@ import { entryAt } from '@/utils/indexed';
 
 import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
+  tacticalMapAttackCommitInput,
   tacticalMapCombatSession,
   tacticalMapOutOfRangeAttacker,
   tacticalMapOutOfRangeGrid,
@@ -130,17 +131,13 @@ export const tacticalMapAirborneAerospaceIndirectCombatProjection =
   });
 
 export function tacticalMapAirborneAerospaceMinimumRangeCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapAirborneAerospaceMinimumRangeTokens,
-      combatState: tacticalMapAirborneAerospaceMinimumRangeCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapAirborneAerospaceMinimumRangeTokens,
+    combatState: tacticalMapAirborneAerospaceMinimumRangeCombatState,
     targetId: tacticalMapAirborneAerospaceMinimumRangeTargetId,
     weaponIds: tacticalMapAirborneAerospaceMinimumRangeSelectedWeaponIds,
     grid: tacticalMapOutOfRangeGrid,
-  };
+  });
 }
 
 export function tacticalMapAirborneAerospaceIndirectCommitInput(): IApplyAttackInput {

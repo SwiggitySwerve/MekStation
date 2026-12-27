@@ -1,6 +1,5 @@
 /**
  * Recover both deep bores of a rigid quad's single left-torso autocannon.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Triangle, Vector3 } from 'three';
 

@@ -1,14 +1,5 @@
-import {
-  hasAmmoForAI,
-  isAmmoDependent,
-} from '@/utils/gameplay/ammoTracking/weapons';
 /**
- * AI Ammo Runway — turns-of-fire projection.
- *
- * The legacy bot's ammo model is
- * binary — a weapon with `ammo[weaponId] <= 0` is culled, but a weapon with
- * two shots left is treated exactly like one with forty. The bot empties an
- * autocannon early and is left with a dead-weight ton of nothing.
+ * AI Ammo Runway: turns-of-fire projection.
  *
  * `computeAmmoRunway` estimates, for an ammo-dependent weapon, how many turns
  * of fire the remaining ammo supports at the bot's expected per-turn fire rate,
@@ -17,20 +8,22 @@ import {
  * for a higher-value shot. When runway is long the weight is neutral (`1`).
  * Energy weapons report an infinite runway and a neutral weight.
  *
- * The binary "0 ammo = culled" rule is unchanged — runway only modulates
+ * A weapon with no ammo is culled elsewhere: runway only modulates
  * *priority*, never *eligibility*. This module is a pure deterministic
- * function of weapon/ammo state — it never consumes `SeededRandom`.
+ * function of weapon/ammo state and never consumes `SeededRandom`.
  */
+
+import {
+  hasAmmoForAI,
+  isAmmoDependent,
+} from '@/utils/gameplay/ammoTracking/weapons';
 
 import type { IWeapon } from './types';
 
 /**
- * Runway below which a weapon is considered scarce — at or under this many
- * turns of fire the conservation weight starts dropping below neutral.
- *
- * Three turns is the design "few turns of fire remaining" threshold: a
- * weapon that can fire only three more times is rationed; one with four or
- * more turns of fire is treated as abundant and left neutral.
+ * A weapon with strictly fewer turns of fire than this is scarce: its
+ * conservation weight is below neutral. At this many turns or more it is
+ * neutral.
  */
 export const SCARCE_RUNWAY_TURNS = 3;
 
@@ -75,9 +68,10 @@ interface IAmmoRunway {
  * @param weapon         the weapon to project
  * @param ammoRemaining  rounds of ammo available to this weapon; when
  *                       `undefined` the weapon's ammo is unknown and treated
- *                       as abundant (neutral weight) — matching the legacy
- *                       `selectWeapons` behavior where an absent ammo entry
- *                       does not cull the weapon
+ *                       as abundant (neutral weight), as `selectWeapons` does
+ *                       not cull it. A missile launcher with unknown capacity
+ *                       is the exception: `hasAmmoForAI` rejects it and it
+ *                       counts as 0
  * @param shotsPerTurn   expected rounds the weapon fires each turn; defaults
  *                       to `1` (one shot per weapon per turn). Rate-of-fire
  *                       weapons firing in a higher mode pass a larger value.

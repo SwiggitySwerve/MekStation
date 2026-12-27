@@ -35,7 +35,6 @@ import {
 } from '@/utils/gameplay/c3Network';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
-import { getTerrainToHitModifier } from '@/utils/gameplay/toHit';
 
 import type {
   IAIPlayer,
@@ -191,7 +190,7 @@ export function createHex(q: number, r: number, terrain: string) {
 }
 
 export function createGrid(
-  targetTerrain: TerrainType = TerrainType.Clear,
+  targetTerrain: string = TerrainType.Clear,
   interveningTerrain: ReadonlyArray<{
     q: number;
     r: number;
@@ -244,6 +243,11 @@ export function runModifierScenario(options?: {
   state?: IGameState;
   grid?: IHexGrid;
   weapon?: IWeapon;
+  /** Declare one medium laser per id instead of `weapon`. */
+  weaponIds?: readonly string[];
+  /** Target of each weapon id that does not fire at `opponent-1`. */
+  targets?: Readonly<Record<string, string>>;
+  calledShots?: Readonly<Record<string, boolean>>;
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
   environmentalConditions?: IEnvironmentalConditions;
   optionalRules?: readonly string[];
@@ -251,11 +255,19 @@ export function runModifierScenario(options?: {
   const state = options?.state ?? createWeaponAttackState();
   const events: IGameEvent[] = [];
   const violations: IViolation[] = [];
-  const weapon = options?.weapon ?? createMediumLaser();
+  const weapons = options?.weaponIds?.map((id) => createMediumLaser(id)) ?? [
+    options?.weapon ?? createMediumLaser(),
+  ];
 
   runAttackPhase({
     state,
-    botPlayer: new DeclaresWeaponAttackAI(weapon.id),
+    botPlayer: new DeclaresWeaponAttackAI(
+      weapons[0].id,
+      'opponent-1',
+      options?.weaponIds,
+      options?.targets,
+      options?.calledShots,
+    ),
     grid: options?.grid ?? createGrid(),
     environmentalConditions: options?.environmentalConditions,
     invariantRunner: new InvariantRunner(),
@@ -264,8 +276,9 @@ export function runModifierScenario(options?: {
     gameId: state.gameId,
     random: new SeededRandom(12345),
     weaponsByUnit: new Map([
-      ['player-1', [weapon]],
+      ['player-1', weapons],
       ['opponent-1', []],
+      ['opponent-2', []],
     ]),
     manifestsByUnit: options?.manifestsByUnit,
     optionalRules: options?.optionalRules,
@@ -315,7 +328,6 @@ export {
   createEmptyC3State,
   createEnvironmentalConditions,
   calculateLOS,
-  getTerrainToHitModifier,
   SeededRandom,
   InvariantRunner,
   runAttackPhase,

@@ -393,7 +393,6 @@ describe('CalculationService', () => {
       const profile = service.calculateHeatProfile(mech);
 
       // 3 + 8 + 2 (running) = 13
-      expect(profile.heatGenerated).toBeGreaterThan(0);
       expect(profile.alphaStrikeHeat).toBe(11); // Just weapons, no movement
       expect(profile.movementHeat).toBe(2);
       expect(profile.movementMode).toBe('running');

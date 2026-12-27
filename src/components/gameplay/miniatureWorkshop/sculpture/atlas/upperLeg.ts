@@ -1,6 +1,5 @@
 /**
  * Knee hinge and thigh, set deeper than the ankle in the shallow squat.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { Sculpt, M, type XY } from '../sculpt';
 import { sides } from './lowerLeg';

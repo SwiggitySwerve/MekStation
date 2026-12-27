@@ -1,8 +1,7 @@
 /**
- * A Solo company of a platoon and a battle armor squad: the real engine kills
- * some of the troopers, the survivors open the next battle with the armor they
- * have left, and replacements are bought between the two. A platoon without
- * survivors is lost.
+ * A Solo company of a platoon and a battle armor squad. In separate campaigns,
+ * survivors redeploy with the armor they have left or are restored by service,
+ * and a wiped-out platoon stays lost.
  *
  * The campaign date is pinned at enrollment, and the seed is the first whose
  * battle ends as the test needs.

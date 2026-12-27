@@ -35,6 +35,7 @@
  * @module __tests__/integration/fastForwardTestSupport
  */
 
+import type { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import type { IAdaptedUnit } from '@/engine/types';
 import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { IWeapon } from '@/simulation/ai/types';
@@ -44,6 +45,7 @@ import { _resetCombatOutcomeBus } from '@/engine/combatOutcomeBus';
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { runFastForwardBattle } from '@/lib/campaign/fastForward/fastForwardCombatRunner';
+import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { resetEncounterService } from '@/services/encounter/EncounterService';
@@ -86,7 +88,7 @@ export function resetWorld(): void {
 // Catalog-lookup mock (drift correction from task 4.1 — see module doc)
 // =============================================================================
 
-/** Same four canonical refs `fastForwardFixture.ts` deploys, same sheets `fastForwardCombatRunner.test.ts` uses. */
+/** Same four canonical refs `fastForwardFixture.ts` deploys, each with its armor, structure and tonnage. */
 export const CANONICAL_COMBAT_SHEETS: Record<
   string,
   {
@@ -118,14 +120,14 @@ export const CANONICAL_COMBAT_SHEETS: Record<
 };
 
 /** Real weapon data so `runToCompletion` genuinely inflicts damage (task 4.1's drift-correction rationale). */
-function createTestWeapon(id: string): IWeapon {
+function createTestWeapon(id: string, damage: number): IWeapon {
   return {
     id,
     name: 'Medium Laser',
     shortRange: 3,
     mediumRange: 6,
     longRange: 9,
-    damage: 5,
+    damage,
     heat: 3,
     minRange: 0,
     ammoPerTon: -1,
@@ -141,6 +143,7 @@ function createTestWeapon(id: string): IWeapon {
 export function makeAdaptedUnit(
   unitRef: string,
   side: GameSide,
+  damage = 5,
 ): IAdaptedUnit | null {
   const sheet =
     CANONICAL_COMBAT_SHEETS[unitRef] ??
@@ -171,11 +174,23 @@ export function makeAdaptedUnit(
     hasRetreated: false,
     hasEjected: false,
     tonnage: sheet.tonnage,
-    weapons: [createTestWeapon(`${unitRef}-ml-1`)],
+    weapons: [createTestWeapon(`${unitRef}-ml-1`, damage)],
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
   };
+}
+
+/** Fresh world + mock wiring, identical every call — the "full singleton + DB reset between runs" the task text requires. */
+export function primeWorld(
+  adaptUnitMock: jest.MockedFunction<typeof adaptUnit>,
+): void {
+  resetWorld();
+  initializeInProcessApiDatabase();
+  adaptUnitMock.mockReset();
+  adaptUnitMock.mockImplementation(async (unitRef, options) =>
+    makeAdaptedUnit(unitRef, options?.side ?? GameSide.Player),
+  );
 }
 
 // =============================================================================

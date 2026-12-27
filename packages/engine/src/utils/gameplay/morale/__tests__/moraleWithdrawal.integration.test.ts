@@ -15,7 +15,6 @@ import { describe, it, expect } from '@jest/globals';
 import {
   GameEventType,
   GameSide,
-  type IGameConfig,
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay';
@@ -25,48 +24,14 @@ import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 import { checkVictoryConditions } from '@/utils/gameplay/gameState';
 
 import {
-  applyForcedWithdrawalCheck,
-  applyMoralePass,
-  applyWithdrawalEdgeExits,
   declarePlayerWithdrawal,
+  runMoraleAndWithdrawalPass,
 } from '../withdrawalProcessing';
+import { config, gameUnit } from './morale.test-helpers';
 
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
-
-function gameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: 'atlas-as7-d',
-    pilotRef: `pilot-${id}`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
-function config(forcedWithdrawal: boolean): IGameConfig {
-  return {
-    mapRadius: 5,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    forcedWithdrawal,
-  };
-}
-
-/** Edge resolver mirroring the engine's nearest-edge wiring. */
-const nearestEdge = () => 'south' as const;
-
-/** Run the engine-style end-of-phase morale + withdrawal pass. */
-function runMoraleAndWithdrawalPass(session: IGameSession): IGameSession {
-  let next = applyMoralePass(session);
-  next = applyForcedWithdrawalCheck(next, nearestEdge);
-  next = applyWithdrawalEdgeExits(next);
-  return next;
-}
 
 function destroy(session: IGameSession, unitId: string): IGameSession {
   return appendEvent(

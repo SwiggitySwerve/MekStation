@@ -1,8 +1,7 @@
 /**
  * Battle Armor family adapter — unit tests.
  *
- * Covers `selectBattleArmorTemplate` (per-unit block key) and
- * `bindBattleArmor` (catalogued text IDs + typed per-trooper
+ * Covers `bindBattleArmor` (catalogued text IDs + typed per-trooper
  * `PipCounts`).
  */
 
@@ -13,7 +12,6 @@ import type {
 
 import { BATTLEARMOR_TEMPLATE_IDS } from '../../templateElementIds';
 import { bindBattleArmor, computeBattleArmorPipCounts } from '../bindings';
-import { selectBattleArmorTemplate } from '../selectTemplate';
 
 /** Build a Battle Armor trooper fixture. */
 function trooper(index: number, armorPips: number): IBattleArmorTrooper {
@@ -57,12 +55,6 @@ function squad(
   };
 }
 
-describe('selectBattleArmorTemplate', () => {
-  it('returns the per-unit block key, not the multi-slot outer sheet', () => {
-    expect(selectBattleArmorTemplate(squad(5))).toBe('battle_armor_squad');
-  });
-});
-
 describe('computeBattleArmorPipCounts', () => {
   it('produces one entry per trooper with that trooper armorPips', () => {
     const data: IBattleArmorRecordSheetData = {
@@ -97,14 +89,6 @@ describe('computeBattleArmorPipCounts', () => {
 });
 
 describe('bindBattleArmor', () => {
-  it('binds only catalogued template element IDs', () => {
-    const { texts } = bindBattleArmor(squad(5));
-    const catalogIds = new Set<string>(Object.values(BATTLEARMOR_TEMPLATE_IDS));
-    for (const id of Object.keys(texts)) {
-      expect(catalogIds.has(id)).toBe(true);
-    }
-  });
-
   it('binds the header type, role, BV, and squad designation', () => {
     const { texts } = bindBattleArmor(squad(5));
     expect(texts[BATTLEARMOR_TEMPLATE_IDS.type]).toBe('Elemental Standard');

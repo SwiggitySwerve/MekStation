@@ -58,19 +58,13 @@ describe('log version accessor', () => {
   });
 
   it('reads a stamp up to the maximum and refuses above it', () => {
-    expect(readLogReplayFidelityVersion(stamped(2))).toBe(2);
-    expect(readLogReplayFidelityVersion(stamped(3))).toBe(3);
-    expect(() => readLogReplayFidelityVersion(stamped(3), 2)).toThrow(
-      expect.objectContaining({ code: 'reload-required' }),
-    );
-    expect(readLogReplayFidelityVersion(stamped(4))).toBe(4);
-    expect(() => readLogReplayFidelityVersion(stamped(4), 3)).toThrow(
-      expect.objectContaining({ code: 'reload-required' }),
-    );
+    for (const version of [2, 3, 4]) {
+      expect(readLogReplayFidelityVersion(stamped(version))).toBe(version);
+      expect(() =>
+        readLogReplayFidelityVersion(stamped(version), version - 1),
+      ).toThrow(expect.objectContaining({ code: 'reload-required' }));
+    }
     expect(() => readLogReplayFidelityVersion(stamped(futureVersion))).toThrow(
-      expect.objectContaining({ code: 'reload-required' }),
-    );
-    expect(() => readLogReplayFidelityVersion(stamped(2), 1)).toThrow(
       expect.objectContaining({ code: 'reload-required' }),
     );
   });

@@ -22,12 +22,8 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
-import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
 
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { type IViolation } from '../../invariants/types';
-import { runAttackPhase } from '../phases/weaponAttack';
 import { applyAMSInterceptionResult } from '../phases/weaponAttackAMSResolution';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
@@ -53,34 +49,6 @@ function makeAmmoBin(overrides: Partial<IAmmoSlotState> = {}): IAmmoSlotState {
     isExplosive: true,
     ...overrides,
   };
-}
-
-function runAttackPhaseWithManifests(options: {
-  readonly state: ReturnType<typeof buildScenario>['state'];
-  readonly weaponsByUnit: ReturnType<typeof buildScenario>['weaponsByUnit'];
-  readonly botPlayer: IAIPlayer;
-  readonly random: SequenceRandom;
-  readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
-  readonly optionalRules?: readonly string[];
-}): {
-  readonly events: readonly IGameEvent[];
-  readonly state: ReturnType<typeof buildScenario>['state'];
-} {
-  const events: IGameEvent[] = [];
-  const violations: IViolation[] = [];
-  const state = runAttackPhase({
-    state: options.state,
-    botPlayer: options.botPlayer,
-    invariantRunner: new InvariantRunner(),
-    violations,
-    events,
-    gameId: options.state.gameId,
-    random: options.random,
-    weaponsByUnit: options.weaponsByUnit,
-    manifestsByUnit: options.manifestsByUnit,
-    optionalRules: options.optionalRules,
-  });
-  return { events, state };
 }
 
 describe('Simulation Runner reactive AMS handoffs (§1-2)', () => {
@@ -247,7 +215,7 @@ describe('Simulation Runner reactive AMS handoffs (§1-2)', () => {
             ...testCase.targetStateOverride,
           },
         });
-        const result = runAttackPhaseWithManifests({
+        const result = runPhaseWithResult({
           ...scenario,
           botPlayer: new ScriptedAttackAI(lrm.id),
           random: new SequenceRandom([6, 6, 3, 4, 3, 4]),
@@ -375,7 +343,7 @@ describe('Simulation Runner reactive AMS handoffs (§1-2)', () => {
           },
         ],
       ]);
-      const critBinResult = runAttackPhaseWithManifests({
+      const critBinResult = runPhaseWithResult({
         ...critBinScenario,
         botPlayer: new ScriptedAttackAI(lrm.id),
         random: new SequenceRandom([6, 6, 3, 4, 3, 4]),
@@ -496,7 +464,7 @@ describe('Simulation Runner reactive AMS handoffs (§1-2)', () => {
           },
         ],
       ]);
-      const manifestResult = runAttackPhaseWithManifests({
+      const manifestResult = runPhaseWithResult({
         ...manifestScenario,
         botPlayer: new ScriptedAttackAI(lrm.id),
         random: new SequenceRandom([6, 6, 3, 4, 3, 4]),

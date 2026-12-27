@@ -1,9 +1,6 @@
 import {
   Facing,
   GameEventType,
-  GamePhase,
-  GameSide,
-  IDamageAppliedPayload,
   IGameCreatedPayload,
   IGameEvent,
   IHexTerrain,
@@ -11,20 +8,15 @@ import {
   IMovementDeclaredPayload,
   ITerrainChangedPayload,
   IUnitDestroyedPayload,
-  IUnitToken,
   MovementType,
   TerrainType,
   TokenUnitType,
 } from '@/types/gameplay';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { logger } from '@/utils/logger';
 
 import { deriveHexMapStateFromEvents } from '../useHexMapStateFromEvents';
 import {
   makeEvent,
   makeStandardGameCreatedEvent,
-  requireHumanoidArmorPipState,
-  requireMechToken,
 } from './useHexMapStateFromEvents.test-helpers';
 
 describe('deriveHexMapStateFromEvents core scenarios', () => {
@@ -70,7 +62,8 @@ describe('deriveHexMapStateFromEvents core scenarios', () => {
   });
 
   describe('spec scenario: MovementDeclared updates position and facing for the actor', () => {
-    it('updates position to payload.to and facing to payload.facing on the actor token', () => {
+    /** The opening roster after player-1 walks to (3, 5) facing southeast. */
+    function projectPlayerWalk() {
       const movementPayload: IMovementDeclaredPayload = {
         unitId: 'player-1',
         from: { q: 0, r: 0 },
@@ -89,8 +82,11 @@ describe('deriveHexMapStateFromEvents core scenarios', () => {
           actorId: 'player-1',
         }),
       ];
+      return deriveHexMapStateFromEvents(events, 1);
+    }
 
-      const state = deriveHexMapStateFromEvents(events, 1);
+    it('updates position to payload.to and facing to payload.facing on the actor token', () => {
+      const state = projectPlayerWalk();
 
       const playerToken = state.tokens.find((t) => t.unitId === 'player-1');
       expect(playerToken?.position).toEqual({ q: 3, r: 5 });
@@ -98,26 +94,7 @@ describe('deriveHexMapStateFromEvents core scenarios', () => {
     });
 
     it("does not affect other units' positions", () => {
-      const movementPayload: IMovementDeclaredPayload = {
-        unitId: 'player-1',
-        from: { q: 0, r: 0 },
-        to: { q: 3, r: 5 },
-        facing: Facing.Southeast,
-        movementType: MovementType.Walk,
-        mpUsed: 3,
-        heatGenerated: 0,
-      };
-      const events: IGameEvent[] = [
-        makeStandardGameCreatedEvent(),
-        makeEvent({
-          sequence: 1,
-          type: GameEventType.MovementDeclared,
-          payload: movementPayload,
-          actorId: 'player-1',
-        }),
-      ];
-
-      const state = deriveHexMapStateFromEvents(events, 1);
+      const state = projectPlayerWalk();
 
       const opponentToken = state.tokens.find((t) => t.unitId === 'opponent-2');
       expect(opponentToken?.position).toEqual({ q: -2, r: -5 });
@@ -187,17 +164,20 @@ describe('deriveHexMapStateFromEvents core scenarios', () => {
   });
 
   describe('spec scenario: LocationDestroyed on CT flips isDestroyed', () => {
-    it("flips isDestroyed when payload.location === 'CT'", () => {
-      const ctPayload: ILocationDestroyedPayload = {
+    it.each([
+      ["flips isDestroyed when payload.location === 'CT'", 'CT', true],
+      ['does NOT flip isDestroyed for non-CT locations', 'LA', false],
+    ])('%s', (_case, location, isDestroyed) => {
+      const payload: ILocationDestroyedPayload = {
         unitId: 'player-1',
-        location: 'CT',
+        location,
       };
       const events: IGameEvent[] = [
         makeStandardGameCreatedEvent(),
         makeEvent({
           sequence: 1,
           type: GameEventType.LocationDestroyed,
-          payload: ctPayload,
+          payload,
         }),
       ];
 
@@ -205,28 +185,7 @@ describe('deriveHexMapStateFromEvents core scenarios', () => {
 
       expect(
         state.tokens.find((t) => t.unitId === 'player-1')?.isDestroyed,
-      ).toBe(true);
-    });
-
-    it('does NOT flip isDestroyed for non-CT locations', () => {
-      const armPayload: ILocationDestroyedPayload = {
-        unitId: 'player-1',
-        location: 'LA',
-      };
-      const events: IGameEvent[] = [
-        makeStandardGameCreatedEvent(),
-        makeEvent({
-          sequence: 1,
-          type: GameEventType.LocationDestroyed,
-          payload: armPayload,
-        }),
-      ];
-
-      const state = deriveHexMapStateFromEvents(events, 1);
-
-      expect(
-        state.tokens.find((t) => t.unitId === 'player-1')?.isDestroyed,
-      ).toBe(false);
+      ).toBe(isDestroyed);
     });
   });
 

@@ -1,30 +1,18 @@
 /**
- * Integration smoke tests covering the damage → critical-hit pipeline.
+ * Damage → critical-hit checks on the resolvers alone: the payload of one forced
+ * critical, and repeatability of two independent runs on a fixed die sequence.
  *
- * Tasks exercised:
- *   - 14.3 event ordering via the resolver contract: `DamageApplied` →
- *     `CriticalHitResolved` (structure exposed) on a Medium Laser hit.
- *   - 14.5 `ComponentDestroyed` payload well-formed per task 0.5.4.
- *   - 15.2 AC/20 to exposed CT structure cascades into an engine crit
- *     via `resolveDamage` + `resolveCriticalHits`.
- *   - 15.3 side-torso cascade: LT destruction flips LA to destroyed.
- *   - 12.3 replay determinism: identical seeded rolls produce identical
- *     unit state AND identical event stream.
- *
- * These are unit-level integration tests — they exercise the real
- * modules without spinning up a full game session. They stop short of
- * touching `gameSessionAttackResolution.ts` (whose own suite covers the
- * session-shape wiring) to keep the test footprint small and parallel
- * to the safe scope the PR advertises.
+ * They stop below a game session, so they check no session event order, no
+ * `ComponentDestroyed` payload and no side-torso cascade.
  */
 
 import type { CombatLocation } from '@/types/gameplay';
-import type { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { CriticalHitEvent } from '../criticalHitResolution';
 import type { IUnitDamageState } from '../damage';
 import type { D6Roller } from '../diceTypes';
 
+import { buildDefaultComponentDamageState as emptyComponentDamage } from '../componentDamage';
 import {
   buildDefaultCriticalSlotManifest,
   resolveCriticalHits,
@@ -74,20 +62,6 @@ function baseState(
   };
 }
 
-function emptyComponentDamage(): IComponentDamageState {
-  return {
-    engineHits: 0,
-    gyroHits: 0,
-    sensorHits: 0,
-    lifeSupport: 0,
-    cockpitHit: false,
-    actuators: {},
-    weaponsDestroyed: [],
-    heatSinksDestroyed: 0,
-    jumpJetsDestroyed: 0,
-  };
-}
-
 /**
  * Build a seeded d6 roller that consumes from a fixed sequence. Used to
  * drive both `resolveCriticalHits` invocations into identical outcomes
@@ -106,14 +80,6 @@ function seededRoller(sequence: readonly number[]): D6Roller {
     return v;
   };
 }
-
-// ---------------------------------------------------------------------------
-// Task 14.3 — event ordering on a Medium Laser to exposed CT structure
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Task 14.5 — ComponentDestroyed payload shape
-// ---------------------------------------------------------------------------
 
 describe('integrate-damage-pipeline smoke (task 14.5)', () => {
   it('a forced engine crit produces a critical_hit_resolved event carrying componentType + slotIndex', () => {
@@ -150,10 +116,6 @@ describe('integrate-damage-pipeline smoke (task 14.5)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Task 15.3 — side-torso cascade to arm
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // Task 12.3 — replay determinism
 // ---------------------------------------------------------------------------
 
@@ -161,43 +123,29 @@ describe('integrate-damage-pipeline replay determinism (task 12.3)', () => {
   it('identical seeded rollers produce identical unit state AND event streams', () => {
     const sequence = [3, 4, 2, 5, 6, 1, 3, 4, 2, 5];
 
-    // Run 1
-    const state1 = baseState({
-      armor: { ...baseState().armor, center_torso: 0 },
-      structure: { ...baseState().structure, center_torso: 4 },
-    });
-    const { state: s1a, result: r1 } = resolveDamage(
-      state1,
-      'center_torso' as CombatLocation,
-      6,
-    );
-    const crit1 = resolveCriticalHits(
-      'u',
-      'center_torso' as CombatLocation,
-      buildDefaultCriticalSlotManifest(),
-      emptyComponentDamage(),
-      seededRoller(sequence),
-      /* forceCrits */ 2,
-    );
-
-    // Run 2 — same inputs, fresh roller from same seed-sequence.
-    const state2 = baseState({
-      armor: { ...baseState().armor, center_torso: 0 },
-      structure: { ...baseState().structure, center_torso: 4 },
-    });
-    const { state: s2a, result: r2 } = resolveDamage(
-      state2,
-      'center_torso' as CombatLocation,
-      6,
-    );
-    const crit2 = resolveCriticalHits(
-      'u',
-      'center_torso' as CombatLocation,
-      buildDefaultCriticalSlotManifest(),
-      emptyComponentDamage(),
-      seededRoller(sequence),
-      /* forceCrits */ 2,
-    );
+    // Each run gets its own inputs and a fresh roller over the same sequence.
+    const run = () => {
+      const state = baseState({
+        armor: { ...baseState().armor, center_torso: 0 },
+        structure: { ...baseState().structure, center_torso: 4 },
+      });
+      const { state: damaged, result } = resolveDamage(
+        state,
+        'center_torso' as CombatLocation,
+        6,
+      );
+      const crit = resolveCriticalHits(
+        'u',
+        'center_torso' as CombatLocation,
+        buildDefaultCriticalSlotManifest(),
+        emptyComponentDamage(),
+        seededRoller(sequence),
+        /* forceCrits */ 2,
+      );
+      return { damaged, result, crit };
+    };
+    const { damaged: s1a, result: r1, crit: crit1 } = run();
+    const { damaged: s2a, result: r2, crit: crit2 } = run();
 
     // Pipeline output is pure given the inputs → deep equal.
     expect(s1a).toEqual(s2a);

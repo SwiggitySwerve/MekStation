@@ -365,9 +365,7 @@ export function loadCatalogForEquipmentId(
   if (equipment.has(key) || savedMiscAmmoId(key)) return equipment;
   const ammunition = loadAmmunitionCatalog();
   if (ammunition.has(key)) return ammunition;
-  return isAmmunitionEquipmentId(equipmentId)
-    ? loadAmmunitionCatalog()
-    : loadEquipmentCatalog();
+  return isAmmunitionEquipmentId(equipmentId) ? ammunition : equipment;
 }
 
 export function getLoggedUnresolvable(): Set<string> {

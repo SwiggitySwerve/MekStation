@@ -1,19 +1,4 @@
 /**
- * Browser outcome publications (`mekstation-match-log` outcome store). The
- * match-log owner writes a pending publication in the same transaction as
- * the terminal event and acknowledges it after the campaign subscriber
- * consumed the outcome; recovery re-dispatches a pending one and the
- * campaign deduplicates by its pending and processed ledgers. Purging a
- * match removes its events and publications together. So:
- *
- * - pending with no event records: nothing can ever redeliver it (lost);
- * - acknowledged while the match's campaign exists but neither its browser
- *   nor its SQLite ledger holds the match: the outcome was consumed and
- *   then lost before the campaign saved it;
- * - pending while a ledger already holds it: redelivery deduplicates
- *   (counted, valid);
- * - a campaign in no store: listed for review.
- *
  * A terminal-event mismatch inside a present log, unverified items and
  * pending/processed conflicts are already raised by the browser inventory
  * and the reconcile join; publications without a campaign are skirmishes.
@@ -35,13 +20,17 @@ import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 
 import { browserRef, readItemValue } from '../reconcile/reconcileContext';
 import { type IDeliveryContext, report } from './deliveryContext';
-import { DeliveryIssueCode as Code } from './deliveryTypes';
+import {
+  DeliveryIssueCode as Code,
+  type ICopiedDeliveryCounts,
+} from './deliveryTypes';
 
-export interface IBrowserPublicationCounts {
-  readonly publicationsPending: number;
-  readonly publicationsAcknowledged: number;
-  readonly pendingAlreadyApplied: number;
-}
+/** The browser counts before any publication is read. */
+export const NO_PUBLICATIONS: ICopiedDeliveryCounts['browser'] = {
+  publicationsPending: 0,
+  publicationsAcknowledged: 0,
+  pendingAlreadyApplied: 0,
+};
 
 const ledgerKey = (campaignId: string, matchId: string) =>
   JSON.stringify([campaignId, matchId]);
@@ -116,13 +105,9 @@ export function checkBrowserPublications(
   snapshot: IBrowserStoreSnapshot,
 ): {
   readonly proof: string | null;
-  readonly counts: IBrowserPublicationCounts;
+  readonly counts: ICopiedDeliveryCounts['browser'];
 } {
-  const counts = {
-    publicationsPending: 0,
-    publicationsAcknowledged: 0,
-    pendingAlreadyApplied: 0,
-  };
+  const counts = { ...NO_PUBLICATIONS };
   const built = buildBrowserInventory(snapshot);
   if (!built.ok) {
     report(

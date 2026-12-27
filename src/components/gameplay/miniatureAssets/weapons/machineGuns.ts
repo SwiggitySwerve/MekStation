@@ -2,7 +2,6 @@
  * Machine-gun variants, built from the machine gun's parts: a receiver shoe,
  * a sleeve, a ribbed barrel and the shared muzzle. Each adds one feature
  * that tells it apart at close zoom.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   M,

@@ -1,7 +1,6 @@
 /**
  * Restore only the original perimeter of a blind hole. Preserve every
  * shared vertex and reject open, branching, protected or inverted seams.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

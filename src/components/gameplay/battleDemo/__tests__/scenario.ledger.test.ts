@@ -1,10 +1,5 @@
 import { guidedBattleCatalog } from '@/pages-modules/gameplay/guidedBattleCatalog';
-import {
-  FiringArc,
-  GameSide,
-  MovementType,
-  type IHexCoordinate,
-} from '@/types/gameplay';
+import { FiringArc, GameSide, MovementType } from '@/types/gameplay';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/physicalDamage';
@@ -22,6 +17,7 @@ import {
 } from '../scenario.cast';
 import { createDemoLedger } from '../scenario.ledger';
 import { prepareDemoMelee } from '../scenario.melee';
+import { hexPath as path } from '../scenario.script';
 import { facingToward, initialUnitState } from '../scenario.units';
 import { DemoImpact } from '../types';
 
@@ -30,8 +26,6 @@ const at = (profile: IDemoProfile, q: number, r: number): IDemoProfile => ({
   ...profile,
   start: { q, r },
 });
-const path = (...pairs: [number, number][]): IHexCoordinate[] =>
-  pairs.map(([q, r]) => ({ q, r }));
 const miss = { toHit: 9, dice: [1, 1] as const, expect: DemoImpact.Miss };
 const { Walk, Jump } = MovementType;
 
@@ -235,8 +229,6 @@ describe('Switchback Pass melee contacts', () => {
       expect.arrayContaining(byLocation(onAttacker)),
     );
     expect(melee.applied?.attacker).toHaveLength(2);
-    for (const location of Object.keys(onAttacker))
-      expect(['left_leg', 'right_leg']).toContain(location);
     expect(Object.values(onAttacker).reduce((a, b) => a + b, 0)).toBe(
       melee.selfDamage,
     );

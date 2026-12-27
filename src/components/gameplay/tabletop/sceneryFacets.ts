@@ -5,6 +5,7 @@
  */
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 
+import { newell, normalize } from './mechMeshGround';
 import { facetBrightness, SCENERY_VIEW, shadeColor } from './sceneryPalette';
 
 export type V3 = readonly [number, number, number];
@@ -50,21 +51,6 @@ export function format(points: readonly V3[], step: number): string {
     .join(' ');
 }
 
-function newell(points: readonly V3[]): [number, number, number] {
-  let x = 0;
-  let y = 0;
-  let z = 0;
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i];
-    const b = points[(i + 1) % points.length];
-    x += (a[1] - b[1]) * (a[2] + b[2]);
-    y += (a[2] - b[2]) * (a[0] + b[0]);
-    z += (a[0] - b[0]) * (a[1] + b[1]);
-  }
-  const n = Math.hypot(x, y, z) || 1;
-  return [x / n, y / n, z / n];
-}
-
 /**
  * Add one facet of a convex solid. Orients it outward from `center`, culls it
  * when it faces away from the viewer and returns its brightness when drawn.
@@ -76,7 +62,7 @@ export function facet(
   base: string,
   kind: SceneryFaceKind,
 ): number | null {
-  let normal = newell(points);
+  let normal = normalize(newell(points));
   let ordered = points;
   const centroid = points.reduce<[number, number, number]>(
     (sum, v) => [

@@ -1,19 +1,14 @@
 /**
- * Durable store for campaign authority cutover markers.
- *
- * One row per campaign in the `campaign_authority_migration` table
- * (migration 9), payload = the JSON `ICampaignCutoverMarker`. Follows the
- * `CampaignPersistenceService` idiom: tagged-union reads so corrupt JSON
- * surfaces as an explicit variant instead of a throw crossing the API
- * boundary, and the shared `mekstation.db` backend — no new engine.
- *
- * A campaign with no row is in implicit `legacy` state (the pre-migration
- * world); writers persist the first marker when migration begins.
+ * One cutover marker per campaign (`campaign_authority_migration`). A campaign
+ * without a row has not been moved yet; a row that is not JSON reads as corrupt.
  */
 
 import type Database from 'better-sqlite3';
 
-import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
+import type {
+  ICampaignCutoverMarker,
+  ICampaignRepairOrigin,
+} from '@/lib/campaign/authority/campaignCutoverMarker';
 
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
@@ -70,7 +65,10 @@ export function writeCampaignMigrationMarker(
  * marker and XP receipt both survive. Only the first edge refers to the
  * original save version. Later versions belong to their own campaigns.
  */
-export function* campaignRepairLine(db: Database.Database, campaignId: string) {
+export function* campaignRepairLine(
+  db: Database.Database,
+  campaignId: string,
+): Generator<ICampaignRepairOrigin & { readonly name: string | null }, void> {
   const next = db.prepare(`
     SELECT m.rowid AS position, m.campaign_id AS campaignId, c.name, m.payload
       FROM campaign_authority_migration m

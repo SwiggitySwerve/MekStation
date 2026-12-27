@@ -1,9 +1,3 @@
-/**
- * MTF Parser Service Tests
- *
- * Comprehensive tests for parsing MTF (MegaMek Text Format) files into ISerializedUnit format.
- */
-
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
@@ -14,10 +8,6 @@ describe('MTFParserService', () => {
   beforeEach(() => {
     service = new MTFParserService();
   });
-
-  // ============================================================================
-  // mapEngineType()
-  // ============================================================================
 
   describe('parseWeapons()', () => {
     it('should parse weapons list', () => {
@@ -60,26 +50,15 @@ ER PPC, Right Arm
       expect(result.unit?.equipment[1].id).toBe('er-ppc');
     });
 
-    it('should handle empty weapons section', () => {
+    it.each([
+      ['empty', '\nWeapons:0\n'],
+      ['missing', ''],
+    ])('should handle %s weapons section', (_case, section) => {
       const mtf = `
 chassis:Atlas
 model:AS7-D
 mass:100
-
-Weapons:0
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.equipment).toHaveLength(0);
-    });
-
-    it('should handle missing weapons section', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-`;
+${section}`;
 
       const result = service.parse(withRequiredMtfLines(mtf));
 

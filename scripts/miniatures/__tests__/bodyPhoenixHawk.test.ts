@@ -14,7 +14,6 @@ import {
   lerp,
   mul,
   sub,
-  toIndexed,
   unit,
   type Mesh,
   type Vec3,
@@ -25,6 +24,7 @@ import { prepareSculpture, TRIANGLE_TARGETS } from '../convert';
 import { rayHits } from '../gallery/rayHits';
 import { modelTreatment, type IRecipe } from '../recipes';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
+import { expectLegsBelowWaist, meshSurface } from './bodySurface.test-support';
 
 const names = phoenixHawk.parts.map(([name]) => name);
 
@@ -139,11 +139,7 @@ describe('Phoenix Hawk parts', () => {
       'ct-valve',
       'ct-waist-flare',
     ]);
-    for (const name of names.filter((n) => !n.startsWith('ct-')))
-      expect([name, phoenixHawk.finish(name).group]).toEqual([
-        name,
-        /^[lr]l-/.test(name) ? G.Lower : G.Upper,
-      ]);
+    expectLegsBelowWaist(phoenixHawk);
   });
 });
 
@@ -214,12 +210,7 @@ describeBody('phoenixhawk', ({ parts }) => {
       const lip = end(bank);
       expect(lip - end(mesh(side + '-frame-throat'))).toBeGreaterThan(5);
       expect(lip - end(mesh(side + '-box'))).toBeGreaterThan(5);
-      const surface = {
-        group: G.Upper,
-        material: M.Armor,
-        normals: new Float32Array(),
-        ...toIndexed(parts.flatMap((p) => p.mesh)),
-      };
+      const surface = meshSurface(parts.flatMap((p) => p.mesh));
       const ends = bank.flat().filter((p) => lip - dot(p, axis) < 1e-3);
       expect(ends.length).toBeGreaterThan(100);
       const blocked = ends.filter(

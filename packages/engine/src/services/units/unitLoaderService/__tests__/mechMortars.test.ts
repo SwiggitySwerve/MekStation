@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
@@ -9,15 +6,12 @@ import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/plac
 
 import { resolveEquipmentId } from '../equipmentResolution';
 import { UnitLoaderService } from '../unitLoader';
+import { mechJson } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -32,15 +26,7 @@ it.each([
   ['4-clan-invasion/experimental/Crossbow D', 'clan-mech-mortar-8-registry', 5],
   ['6-dark-age/standard/Antlion LK-3D', 'clan-mech-mortar-4', 3.5],
 ])('%s mounts %s on its crit slots at Java’s %d t', (path, id, tons) => {
-  const state = new UnitLoaderService().mapToUnitState(
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/units/battlemechs', `${path}.json`),
-        'utf8',
-      ),
-    ),
-    true,
-  );
+  const state = new UnitLoaderService().mapToUnitState(mechJson(path), true);
   const mounts = state.equipment.filter((item) => item.equipmentId === id);
   expect(mounts.length).toBeGreaterThan(0);
   expect(mounts.every((item) => (item.slots?.length ?? 0) > 0)).toBe(true);

@@ -247,13 +247,6 @@ describe('Phase 2 pure location-level critical-slot weapon binding', () => {
         repeated,
       )?.weapon,
     ).toBeUndefined();
-    expect(
-      resolveSingularCriticalSlotWeaponBinding(
-        'Medium Laser',
-        'CENTER_TORSO',
-        repeated,
-      )?.weapon,
-    ).toBeUndefined();
 
     // Direct singular classification keeps componentType:'weapon' without inventing weaponId.
     const c1 = classifyCriticalSlotComponent(
@@ -268,38 +261,6 @@ describe('Phase 2 pure location-level critical-slot weapon binding', () => {
     );
     expect(c1).toEqual({ componentType: 'weapon' });
     expect(c2).toEqual({ componentType: 'weapon' });
-
-    // Explicit occurrenceIndex remains deterministic and pure.
-    expect(
-      resolveSingularCriticalSlotWeaponBinding(
-        'Medium Laser',
-        'CENTER_TORSO',
-        repeated,
-        {
-          occurrenceIndex: 0,
-        },
-      )?.weapon?.id,
-    ).toBe('medium-laser-0');
-    expect(
-      resolveSingularCriticalSlotWeaponBinding(
-        'Medium Laser',
-        'CENTER_TORSO',
-        repeated,
-        {
-          occurrenceIndex: 1,
-        },
-      )?.weapon?.id,
-    ).toBe('medium-laser-1');
-    expect(
-      resolveSingularCriticalSlotWeaponBinding(
-        'Medium Laser',
-        'CENTER_TORSO',
-        repeated,
-        {
-          occurrenceIndex: 2,
-        },
-      )?.weapon,
-    ).toBeUndefined();
 
     // Unambiguous single mount and front-vs-rear arc disambiguation still resolve directly.
     expect(

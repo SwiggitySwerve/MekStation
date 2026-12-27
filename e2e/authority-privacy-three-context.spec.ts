@@ -8,9 +8,9 @@
  * surface this fixture actually reaches), plus DOM/storage/raw-frame
  * positive controls and negative private-data searches.
  *
- * Honest scope: ViewerHistoryService (readTimeline /
- * exportForViewer) has no HTTP routes yet. The browser cannot exercise
- * those application services. Their three-principal evidence lives in
+ * Honest scope: this fixture covers campaign sync, not
+ * ViewerHistoryService (readTimeline / exportForViewer). The
+ * three-principal evidence for those services lives in
  * packages/server/src/lib/multiplayer/server/history/__tests__/ThreeContextPrivacyEvidence.test.ts
  * over real SQLite + InMemoryEventJournal. There is also no production
  * write surface for private records, so this spec seeds no GM-private
@@ -38,6 +38,10 @@ import {
   createGmTwoPlayerCampaignFixture,
   vaultMintResponse,
 } from './fixtures/gmTwoPlayerCampaign';
+import {
+  campaignIdFromUrl,
+  expectGuestDashboardSynced,
+} from './helpers/coopCampaign';
 
 const GUEST_SPEND_AMOUNT = 50_000;
 const STORAGE_PREFIX = 'mekstation.gm-two-player.fixture.';
@@ -70,7 +74,6 @@ interface ICoopStoredToken {
 
 interface IImpersonationResult {
   readonly frames: string[];
-  readonly closed: boolean;
   readonly openError: string | null;
 }
 
@@ -115,14 +118,6 @@ function clientByRole(
   return found;
 }
 
-function campaignIdFromUrl(page: Page): string {
-  const match = /\/gameplay\/campaigns\/([^/?#]+)/.exec(page.url());
-  if (!match?.[1]) {
-    throw new Error(`Campaign id missing from URL ${page.url()}`);
-  }
-  return decodeURIComponent(match[1]);
-}
-
 async function readRenderedNumber(page: Page, testId: string): Promise<number> {
   const text = (await page.getByTestId(testId).textContent()) ?? '';
   expect(text.toLowerCase()).not.toContain('pending');
@@ -132,25 +127,6 @@ async function readRenderedNumber(page: Page, testId: string): Promise<number> {
     throw new Error(`Unable to parse ${testId} from "${text}"`);
   }
   return numeric;
-}
-
-async function expectGuestDashboardSynced(page: Page): Promise<void> {
-  await expect(page.getByTestId('coop-session-badge')).toContainText(
-    'Co-op session: Guest',
-    { timeout: 20_000 },
-  );
-  await expect(page.getByTestId('guest-mirror-sync-summary')).toBeVisible({
-    timeout: 20_000,
-  });
-  await expect(page.getByTestId('campaign-sync-state')).toHaveAttribute(
-    'data-sync-state',
-    'live',
-    { timeout: 20_000 },
-  );
-  await expect(page.getByTestId('host-gm-review-surface')).toHaveCount(0);
-  await expect(page.getByTestId('host-command-authority-private')).toHaveCount(
-    0,
-  );
 }
 
 function captureSockets(page: Page): ICapturedSocket[] {
@@ -277,14 +253,14 @@ async function sendPlayerMismatchProposal(
     return await new Promise<IImpersonationResult>((resolve) => {
       const frames: string[] = [];
       let settled = false;
-      const finish = (openError: string | null, closed: boolean): void => {
+      const finish = (openError: string | null): void => {
         if (settled) return;
         settled = true;
-        resolve({ frames, closed, openError });
+        resolve({ frames, openError });
       };
       const timer = window.setTimeout(() => {
         ws.close();
-        finish('timeout waiting for AUTH_REJECTED close', true);
+        finish('timeout waiting for AUTH_REJECTED close');
       }, 15_000);
       const ws = new WebSocket(url, protocols);
       ws.addEventListener('message', (event) => {
@@ -316,7 +292,7 @@ async function sendPlayerMismatchProposal(
       });
       ws.addEventListener('close', () => {
         window.clearTimeout(timer);
-        finish(null, true);
+        finish(null);
       });
       ws.addEventListener('error', () => {
         // Close is the typed terminal; keep collecting until it fires.
@@ -327,7 +303,6 @@ async function sendPlayerMismatchProposal(
 
 function assertTypedAuthRejected(result: IImpersonationResult): void {
   expect(result.openError).toBeNull();
-  expect(result.closed).toBe(true);
   const parsed = result.frames
     .map((frame) => {
       try {

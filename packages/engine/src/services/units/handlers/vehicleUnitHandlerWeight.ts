@@ -33,6 +33,7 @@ import {
 } from '@/utils/validation/unitWeight';
 
 import {
+  type CombatVehicleWeightInput,
   type CombatVehicleWeightMeasurement,
   measureCombatVehicleWeight,
 } from './combatVehicleWeightMeasure';
@@ -164,6 +165,25 @@ function unwrapCombatVehicleWeight(
   return measured.allocated;
 }
 
+/**
+ * The overweight errors of the measured mass and, when the unit reports another
+ * total, those of the reported one.
+ */
+export function measuredWeightErrors(
+  unit: { readonly tonnage: number; readonly totalWeight: number },
+  measured: number,
+  context: IUnitOverweightContext,
+): string[] {
+  const errors = unitOverweightErrors(measured, unit.tonnage, context);
+  if (unit.totalWeight === measured) return errors;
+  const reported = unitOverweightErrors(
+    unit.totalWeight,
+    unit.tonnage,
+    context,
+  );
+  return [...new Set([...errors, ...reported])];
+}
+
 function validateCombatVehicleReportedWeight(
   unit: CombatVehicleUnit,
   context: IUnitOverweightContext,
@@ -174,20 +194,8 @@ function validateCombatVehicleReportedWeight(
     unitType: context.unitType ?? unit.unitType,
     isSupportVehicle: false,
   };
-  if (measured.ok) {
-    const errors = unitOverweightErrors(
-      measured.allocated,
-      unit.tonnage,
-      vehicleContext,
-    );
-    if (unit.totalWeight === measured.allocated) return errors;
-    const reported = unitOverweightErrors(
-      unit.totalWeight,
-      unit.tonnage,
-      vehicleContext,
-    );
-    return [...new Set([...errors, ...reported])];
-  }
+  if (measured.ok)
+    return measuredWeightErrors(unit, measured.allocated, vehicleContext);
 
   const reported = unitOverweightErrors(
     unit.totalWeight,
@@ -202,11 +210,73 @@ function validateCombatVehicleReportedWeight(
     return reported;
   }
   return [
-    ...new Set([
-      `Combat vehicle handler weight is incomplete: ${measured.reason}`,
-      ...reported,
-    ]),
+    `Combat vehicle handler weight is incomplete: ${measured.reason}`,
+    ...reported,
   ];
+}
+
+/** What the two combat vehicle families read differently from a live unit. */
+type ILiveFamilyInput = Pick<
+  CombatVehicleWeightInput,
+  | 'unitType'
+  | 'internalStructureType'
+  | 'turret'
+  | 'secondaryTurret'
+  | 'baseChassisTurretWeight'
+  | 'baseChassisSecondaryTurretWeight'
+  | 'hasNoControlSystems'
+> & { readonly structureLocations: readonly string[] | undefined };
+
+/** Project a live unit that passed its family's guards onto the mass owner. */
+function measureLiveUnitWeight(
+  unit: CombatVehicleUnit,
+  readFamily: () => ILiveFamilyInput,
+): CombatUnitWeightMeasurement {
+  const tech = resolveCombatVehicleTechContext(unit);
+  if (!tech) {
+    return {
+      ok: false,
+      kind: 'invalid-term',
+      reason: `invalid techBase ${String(unit.techBase)}`,
+    };
+  }
+  if (!unit.movement || typeof unit.movement !== 'object') {
+    return {
+      ok: false,
+      kind: 'invalid-term',
+      reason: 'missing movement profile',
+    };
+  }
+  const { structureLocations, ...family } = readFamily();
+  const armor = resolveCombatArmorAllocation(unit, structureLocations);
+  if (!armor.ok) return armor;
+
+  return measureCombatVehicleWeight({
+    ...family,
+    tonnage: unit.tonnage,
+    year: unit.metadata?.year,
+    techBase: tech.techBase,
+    techBaseMode: tech.techBaseMode,
+    clanChassis: tech.clanChassis,
+    motionType: unit.motionType,
+    cruiseMP: unit.movement.cruiseMP,
+    engineType: unit.engineType,
+    clanEngine: unit.clanEngine,
+    engineRating: unit.engineRating,
+    armorType: unit.armorType,
+    armorTechLevel: unit.armorTechLevel,
+    armorLayoutError: unit.armorLayoutError,
+    armorSourceError: unit.armorSourceError,
+    totalArmorPoints: unit.totalArmorPoints,
+    armorAllocation: armor.armorAllocation,
+    armorTypeByLocation: unit.armorTypeByLocation,
+    armorByLocation: armor.armorAllocation,
+    isOmni: unit.isOmni,
+    baseChassisSponsonPintleWeight: unit.baseChassisSponsonPintleWeight,
+    equipment: unit.equipment,
+    transporters: unit.transporters,
+    extraCrewSeats: unit.extraCrewSeats,
+  });
 }
 
 /** Measure current combat vehicle mass from live `IVehicle` fields. */
@@ -230,59 +300,16 @@ export function measureVehicleUnitWeight(
       rejectInValidation: true,
     };
   }
-  const tech = resolveCombatVehicleTechContext(unit);
-  if (!tech) {
-    return {
-      ok: false,
-      kind: 'invalid-term',
-      reason: `invalid techBase ${String(unit.techBase)}`,
-    };
-  }
-  if (!unit.movement || typeof unit.movement !== 'object') {
-    return {
-      ok: false,
-      kind: 'invalid-term',
-      reason: 'missing movement profile',
-    };
-  }
-  const armor = resolveCombatArmorAllocation(
-    unit,
-    resolveEffectiveArmorLocations(unit),
-  );
-  if (!armor.ok) return armor;
-
-  return measureCombatVehicleWeight({
+  return measureLiveUnitWeight(unit, () => ({
     unitType: UnitType.VEHICLE,
-    tonnage: unit.tonnage,
-    year: unit.metadata?.year,
-    techBase: tech.techBase,
-    techBaseMode: tech.techBaseMode,
-    clanChassis: tech.clanChassis,
-    motionType: unit.motionType,
-    cruiseMP: unit.movement.cruiseMP,
-    engineType: unit.engineType,
-    clanEngine: unit.clanEngine,
-    engineRating: unit.engineRating,
+    structureLocations: resolveEffectiveArmorLocations(unit),
     internalStructureType: unit.internalStructureType,
-    armorType: unit.armorType,
-    armorTechLevel: unit.armorTechLevel,
-    armorLayoutError: unit.armorLayoutError,
-    armorSourceError: unit.armorSourceError,
-    totalArmorPoints: unit.totalArmorPoints,
-    armorAllocation: armor.armorAllocation,
-    armorTypeByLocation: unit.armorTypeByLocation,
-    armorByLocation: armor.armorAllocation,
     turret: unit.turret,
     secondaryTurret: unit.secondaryTurret,
-    isOmni: unit.isOmni,
     baseChassisTurretWeight: unit.baseChassisTurretWeight,
     baseChassisSecondaryTurretWeight: unit.baseChassisSecondaryTurretWeight,
-    baseChassisSponsonPintleWeight: unit.baseChassisSponsonPintleWeight,
-    equipment: unit.equipment,
-    transporters: unit.transporters,
-    extraCrewSeats: unit.extraCrewSeats,
     hasNoControlSystems: unit.hasNoControlSystems === true,
-  });
+  }));
 }
 
 /** Number-only handler API: returns hundredths-allocated mass or throws honestly. */
@@ -356,63 +383,20 @@ export function measureVTOLUnitWeight(
       reason: `VTOL chinTurret only supports None or Chin configuration, got ${String(typeValue)}`,
     };
   }
-  const tech = resolveCombatVehicleTechContext(unit);
-  if (!tech) {
-    return {
-      ok: false,
-      kind: 'invalid-term',
-      reason: `invalid techBase ${String(unit.techBase)}`,
-    };
-  }
-  if (!unit.movement || typeof unit.movement !== 'object') {
-    return {
-      ok: false,
-      kind: 'invalid-term',
-      reason: 'missing movement profile',
-    };
-  }
-  const armor = resolveCombatArmorAllocation(
-    unit,
-    resolveEffectiveVTOLArmorLocations(unit),
-  );
-  if (!armor.ok) return armor;
-
-  return measureCombatVehicleWeight({
+  return measureLiveUnitWeight(unit, () => ({
     unitType: UnitType.VTOL,
-    tonnage: unit.tonnage,
-    year: unit.metadata?.year,
-    techBase: tech.techBase,
-    techBaseMode: tech.techBaseMode,
-    clanChassis: tech.clanChassis,
-    motionType: unit.motionType,
-    cruiseMP: unit.movement.cruiseMP,
-    engineType: unit.engineType,
-    clanEngine: unit.clanEngine,
-    engineRating: unit.engineRating,
+    structureLocations: resolveEffectiveVTOLArmorLocations(unit),
     // BLKVTOLFile.java:117-121 defaults omitted <internal_type> to Standard (0).
     internalStructureType:
       unit.internalStructureType === undefined ? 0 : unit.internalStructureType,
-    armorType: unit.armorType,
-    armorTechLevel: unit.armorTechLevel,
-    armorLayoutError: unit.armorLayoutError,
-    armorSourceError: unit.armorSourceError,
-    totalArmorPoints: unit.totalArmorPoints,
-    armorAllocation: armor.armorAllocation,
-    armorTypeByLocation: unit.armorTypeByLocation,
-    armorByLocation: armor.armorAllocation,
     turret: unit.chinTurret,
     // BLKVTOLFile.java:132-133,190-196 never installs a secondary turret or reads baseChassisTurret2Weight.
     secondaryTurret: undefined,
-    isOmni: unit.isOmni,
     baseChassisTurretWeight: unit.baseChassisTurretWeight,
     baseChassisSecondaryTurretWeight: undefined,
-    baseChassisSponsonPintleWeight: unit.baseChassisSponsonPintleWeight,
-    equipment: unit.equipment,
-    transporters: unit.transporters,
-    extraCrewSeats: unit.extraCrewSeats,
     // Unlike BLKTankFile.java:268-270, BLKVTOLFile never reads hasNoControlSystems.
     hasNoControlSystems: false,
-  });
+  }));
 }
 
 /** Number-only VTOL handler API: returns hundredths-allocated mass or throws honestly. */

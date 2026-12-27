@@ -1,37 +1,28 @@
 /** Hosted matches with a custom objective: who may say it is met. */
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
+
 import {
   CrewBattle,
   refusals,
   type ICrewOptions,
 } from './coopUnitControl.test-helpers';
 
-// The browser match log does not exist on the server.
-jest.mock('@/lib/p2p/matchLogStorage', () => {
-  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
-    '@/lib/p2p/matchLogStorage',
-  );
-  return {
-    ...actual,
-    matchLogStorage: {
-      ...actual.matchLogStorage,
-      appendEvent: jest.fn(async () => undefined),
-      markMatchCompleted: jest.fn(async () => undefined),
-    },
-  };
-});
-
 let battle: CrewBattle;
 
 const open = async (
   {
     seats: players,
+    config,
     ...options
-  }: ICrewOptions & { readonly seats?: readonly string[] },
+  }: ICrewOptions & {
+    /** Who sits in the seats, in order; null for a record without seats. */
+    readonly seats?: readonly string[] | null;
+    readonly config?: Partial<IMatchMeta['config']>;
+  },
   custom = true,
 ) => {
   battle = await CrewBattle.open({
@@ -51,9 +42,11 @@ const open = async (
           { playerId: players[1]!, side: 'opponent' as const },
         ],
       }),
+      ...(players === null && { seats: undefined }),
       config: {
         ...meta.config,
         ...(custom ? { customObjective: 'Hold the gate.' } : {}),
+        ...config,
       },
     }),
   });
@@ -68,11 +61,13 @@ const say = (
   by: string,
   side: Result['side'],
   winner: Result['winner'],
+  proposalNumber?: number,
 ): Promise<readonly IServerMessage[]> =>
   battle.order(by, {
     kind: 'DeclareResult',
     ...(side ? { side } : {}),
     winner,
+    ...(proposalNumber === undefined ? {} : { proposalNumber }),
   });
 
 describe.each([true, false])(
@@ -219,15 +214,20 @@ const endings = async () =>
     (event) => event.type === GameEventType.GameEnded,
   );
 
+/** A match saved before the journal, reopened where the journal is on. */
+const openBeforeJournal = async () => {
+  await open({ versus: true, authority: false });
+  _setCombatJournalAuthorityModeForTests('enabled');
+  await battle.restart();
+  await battle.join('guest');
+  await battle.join('host');
+  expect(battle.host.isJournalAuthorityEnabled()).toBe(false);
+};
+
 it.each(['player', 'draw'] as const)(
   'binds Agree to the original %s proposal across a pre-journal restart',
   async (winner) => {
-    await open({ versus: true, authority: false });
-    _setCombatJournalAuthorityModeForTests('enabled');
-    await battle.restart();
-    await battle.join('guest');
-    await battle.join('host');
-    expect(battle.host.isJournalAuthorityEnabled()).toBe(false);
+    await openBeforeJournal();
     expect(refusals(await say('host', 'player', winner))).toEqual([]);
     const original = {
       kind: 'Intent',
@@ -274,12 +274,7 @@ it.each(['player', 'draw'] as const)(
 it.each(['player', 'draw'] as const)(
   'keeps a replacement %s when a delayed Decline or Withdraw arrives on an old save',
   async (winner) => {
-    await open({ versus: true, authority: false });
-    _setCombatJournalAuthorityModeForTests('enabled');
-    await battle.restart();
-    await battle.join('guest');
-    await battle.join('host');
-    expect(battle.host.isJournalAuthorityEnabled()).toBe(false);
+    await openBeforeJournal();
     expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
     expect(refusals(await say('host', 'player', null))).toEqual([]);
     expect(refusals(await say('host', 'player', winner))).toEqual([]);
@@ -294,29 +289,11 @@ it.each(['player', 'draw'] as const)(
     ] as const) {
       // A previous guest sent no number. A current guest saw proposal 1.
       expect(refusals(await say(player, side, null))).toHaveLength(1);
-      expect(
-        refusals(
-          await battle.order(player, {
-            kind: 'DeclareResult',
-            side,
-            winner: null,
-            proposalNumber: 1,
-          }),
-        ),
-      ).toHaveLength(1);
+      expect(refusals(await say(player, side, null, 1))).toHaveLength(1);
     }
     expect(await battle.store.getEvents(battle.host.matchId)).toEqual(before);
     expect(battle.state.victoryProposal).toEqual({ by: 'player', winner });
-    expect(
-      refusals(
-        await battle.order('guest', {
-          kind: 'DeclareResult',
-          side: 'opponent',
-          winner: null,
-          proposalNumber: 2,
-        }),
-      ),
-    ).toEqual([]);
+    expect(refusals(await say('guest', 'opponent', null, 2))).toEqual([]);
     expect(battle.state.victoryProposal).toBeUndefined();
     expect(await endings()).toHaveLength(0);
   },
@@ -327,27 +304,13 @@ it('lets an old guest decline the first claim and a current host withdraw a late
   expect(refusals(await say('host', 'player', 'player'))).toEqual([]);
   expect(refusals(await say('guest', 'opponent', null))).toEqual([]);
   expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
-  expect(
-    refusals(
-      await battle.order('host', {
-        kind: 'DeclareResult',
-        side: 'player',
-        winner: null,
-        proposalNumber: 2,
-      }),
-    ),
-  ).toEqual([]);
+  expect(refusals(await say('host', 'player', null, 2))).toEqual([]);
   expect(battle.state.victoryProposal).toBeUndefined();
   expect(await endings()).toHaveLength(0);
 });
 
 it('never turns a late Agree into surrender on a pre-journal save', async () => {
-  await open({ versus: true, authority: false });
-  _setCombatJournalAuthorityModeForTests('enabled');
-  await battle.restart();
-  await battle.join('guest');
-  await battle.join('host');
-  expect(battle.host.isJournalAuthorityEnabled()).toBe(false);
+  await openBeforeJournal();
   expect(refusals(await say('host', 'player', 'player'))).toEqual([]);
   const answer = {
     kind: 'DeclareResult',
@@ -417,14 +380,7 @@ it('refuses a late answer to a draw instead of opening another proposal', async 
 });
 
 it('still takes a claim and agreement after reopening a record without seats', async () => {
-  battle = await CrewBattle.open({
-    versus: true,
-    meta: (meta) => ({
-      ...meta,
-      seats: undefined,
-      config: { ...meta.config, customObjective: 'Hold the gate.' },
-    }),
-  });
+  await open({ versus: true, seats: null });
   await battle.restart();
   await battle.join('guest');
   await battle.join('host');
@@ -435,12 +391,7 @@ it('still takes a claim and agreement after reopening a record without seats', a
 });
 
 it('refuses an unmarked draw answer between withdrawal and a repeated proposal', async () => {
-  await open({ versus: true, authority: false });
-  _setCombatJournalAuthorityModeForTests('enabled');
-  await battle.restart();
-  await battle.join('host');
-  await battle.join('guest');
-  expect(battle.host.isJournalAuthorityEnabled()).toBe(false);
+  await openBeforeJournal();
   expect(refusals(await say('host', 'player', 'draw'))).toEqual([]);
   expect(refusals(await say('host', 'player', null))).toEqual([]);
   await battle.restart();
@@ -493,17 +444,7 @@ it('distinguishes a fresh draw offer from an answer even when both players propo
 it.each([true, false])(
   'preserves the host’s ruling in an existing hidden co-op mission, journal=%s',
   async (authority) => {
-    battle = await CrewBattle.open({
-      authority,
-      meta: (meta) => ({
-        ...meta,
-        config: {
-          ...meta.config,
-          customObjective: 'Hold the gate.',
-          fogOfWar: true,
-        },
-      }),
-    });
+    await open({ authority, config: { fogOfWar: true } });
     _setCombatJournalAuthorityModeForTests('enabled');
     await battle.restart();
     for (const id of ['host', 'guest', 'ally']) await battle.join(id);
@@ -523,19 +464,12 @@ it.each([true, false])(
 it.each([true, false])(
   'keeps the host ruling after reopening a hidden standalone battle against AI, journal=%s',
   async (authority) => {
-    battle = await CrewBattle.open({
+    await open({
       authority,
       versus: true,
       aiGuest: true,
       neverJoined: ['guest'],
-      meta: (meta) => ({
-        ...meta,
-        config: {
-          ...meta.config,
-          customObjective: 'Hold the gate.',
-          fogOfWar: true,
-        },
-      }),
+      config: { fogOfWar: true },
     });
     _setCombatJournalAuthorityModeForTests('enabled');
     await battle.restart();

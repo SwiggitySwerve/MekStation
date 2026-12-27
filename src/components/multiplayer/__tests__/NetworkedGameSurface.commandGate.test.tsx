@@ -1,19 +1,7 @@
 /**
- * The networked surface refuses commands the client cannot vouch for
- * (umbrella 19.2, finding #37 - the reachable half).
- *
- * The dock's gate (3a) landed on a surface the multiplayer routes do not
- * render: `/multiplayer/lobby/[roomCode]` and `/multiplayer/spectate/
- * [matchId]` mount `NetworkedGameSurface`, whose controls live in
- * `NetworkedGameSurface.actionbar`. That bar gated on `blocked` alone -
- * `rebuilding`, `rewound`, `syncing`, `reconnecting` and `behind` all
- * left every control live, which is the silent-retry 19.2 forbids.
- *
- * These rows drive the gate through `NetworkedGameSurface` itself, from
- * the props a live client actually supplies (`clientLifecycle` and
- * `projectionSignal`), rather than passing a ready-made gate in. A guard
- * that cannot see the wiring it guards is the miss this program keeps
- * hitting.
+ * The networked surface disables its orders when its copy of the battle is not
+ * current. These rows drive the real surface with the props a live client
+ * supplies (`clientLifecycle`, `projectionSignal`), so the wiring is tested too.
  */
 
 import '@testing-library/jest-dom';
@@ -176,8 +164,7 @@ describe('networked action bar command gate', () => {
   });
 
   it('names the refusal on every disabled control through a resolvable description', () => {
-    // Finding #42's lesson, applied here before it can be repeated: a
-    // description that names no element in the document reaches nobody.
+    // A description that names no element in the document reaches nobody.
     renderSurface({ projectionSignal: 'PROJECTION_REBUILDING' });
     for (const testId of CONTROL_TEST_IDS) {
       const control = screen.getByTestId(testId);
@@ -203,9 +190,8 @@ describe('networked action bar command gate', () => {
     ['pending', { client: { pendingIntentCount: 1 } }],
     ['live', {}],
   ])('keeps the bar playable in the %s posture', (_state, opts) => {
-    // The carve-out 3a pinned: `pending` is the player's OWN command in
-    // flight, not a stale board. A gate that collapsed to
-    // `!posture.commandsEnabled` would take the bar away here.
+    // `pending` is the player's OWN command in flight, not a stale board. A
+    // gate that collapsed to `!posture.commandsEnabled` would take the bar away.
     // `declare-movement` is excluded deliberately: it is disabled here
     // for want of a map selection, which is not the gate's doing.
     renderSurface(opts);

@@ -40,19 +40,18 @@ function kickState(
     ...base,
     units: {
       ...base.units,
-      'player-2': createUnit(
-        'player-2',
-        GameSide.Player,
-        { q: 2, r: 0 },
-        { facing: Facing.Northwest, piloting: 0 },
-      ),
+      ...(attackers.includes('player-2')
+        ? {
+            'player-2': createUnit(
+              'player-2',
+              GameSide.Player,
+              { q: 2, r: 0 },
+              { facing: Facing.Northwest, piloting: 0 },
+            ),
+          }
+        : {}),
       'player-1': { ...base.units['player-1'], piloting: 0 },
       'opponent-1': { ...base.units['opponent-1'], ...target },
-      ...Object.fromEntries(
-        (['player-1', 'player-2'] as const)
-          .filter((id) => !attackers.includes(id))
-          .map((id) => [id, undefined]),
-      ),
     },
   };
 }
@@ -61,12 +60,9 @@ function kick(
   state: IGameState,
   attackers: readonly ('player-1' | 'player-2')[],
 ): IGameState {
-  const units = Object.fromEntries(
-    Object.entries(state.units).filter(([, unit]) => unit !== undefined),
-  );
   const events: IGameEvent[] = [];
   return runPhysicalAttackPhase({
-    state: { ...state, units },
+    state,
     botPlayer: new DeclaresMappedPhysicalAttackAI(
       Object.fromEntries(
         attackers.map((id) => [

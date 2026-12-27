@@ -22,10 +22,10 @@ import {
   type IPrivateRecordCreate,
   type IPrivateRecordGateInput,
 } from '@/lib/events/privacy/IPrivateRecordRepository';
+import { FakeMembershipSource } from '@/lib/multiplayer/server/__tests__/fakeMembershipSource.test-helpers';
 import {
   AuthorizedViewerResolver,
   type IMembershipRecord,
-  type IMembershipSource,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
 import {
@@ -62,35 +62,6 @@ const PLAYER_ROW: IMembershipRecord = {
   role: 'player',
   ownedForceIds: ['force-1'],
 };
-
-class FakeMembershipSource implements IMembershipSource {
-  public rows = new Map<string, IMembershipRecord>();
-  public revisions = new Map<string, number>();
-
-  /** Records a membership row and its session epoch. */
-  public set(row: IMembershipRecord): void {
-    this.rows.set(
-      JSON.stringify([row.principalId, row.campaignSessionId]),
-      row,
-    );
-    this.revisions.set(row.campaignSessionId, row.membershipRevision);
-  }
-
-  /** Returns the row for the principal/session pair, or null. */
-  async lookupMembership(
-    principalId: string,
-    campaignSessionId: string,
-  ): Promise<IMembershipRecord | null> {
-    return (
-      this.rows.get(JSON.stringify([principalId, campaignSessionId])) ?? null
-    );
-  }
-
-  /** Returns the session epoch, or 0 when the session is unknown. */
-  async currentMembershipRevision(campaignSessionId: string): Promise<number> {
-    return this.revisions.get(campaignSessionId) ?? 0;
-  }
-}
 
 /** Minimal present-record create used by the repository proofs. */
 function createInput(
@@ -174,11 +145,6 @@ describe('SQLite private record repository', () => {
     expect(first.opaqueRef).not.toBe(second.opaqueRef);
     expect(first.opaqueRef).toMatch(/^[0-9a-f]{32}$/);
     expect(second.opaqueRef).toMatch(/^[0-9a-f]{32}$/);
-    const digest = sha256(SECRET);
-    for (const ref of [first.opaqueRef, second.opaqueRef]) {
-      expect(ref).not.toContain(SECRET);
-      expect(ref).not.toContain(digest);
-    }
   });
 
   it('creates a GM-only private record and records its authorized write', async () => {
@@ -265,11 +231,10 @@ describe('SQLite private record repository', () => {
     });
 
     expect(Object.keys(stored).sort()).toEqual(['preview', 'reason']);
-    expect(stored.preview).toBeDefined();
-    if (stored.preview === undefined) {
-      throw new Error('expected GM preview record');
+    if (stored.preview === undefined || stored.reason === undefined) {
+      throw new Error('expected GM preview and reason records');
     }
-    expect(stored.preview.opaqueRef).not.toBe(stored.reason?.opaqueRef);
+    expect(stored.preview.opaqueRef).not.toBe(stored.reason.opaqueRef);
     const preview = await repo.lookupPrivate({
       ...gate(viewResolver, GM_ROW.principalId),
       opaqueRef: stored.preview.opaqueRef,
@@ -285,7 +250,7 @@ describe('SQLite private record repository', () => {
 
     const reason = await repo.lookupPrivate({
       ...gate(viewResolver, GM_ROW.principalId),
-      opaqueRef: stored.reason?.opaqueRef ?? '',
+      opaqueRef: stored.reason.opaqueRef,
     });
     expect(reason.payloadState).toBe('present');
     if (reason.payloadState !== 'present') {
@@ -293,8 +258,6 @@ describe('SQLite private record repository', () => {
     }
     expect(reason.payload).toBe(SECRET);
     for (const record of [stored.preview, stored.reason]) {
-      expect(record).toBeDefined();
-      if (record === undefined) continue;
       expect(repo.listAccessAudit(record.opaqueRef)).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ purpose: 'write', result: 'granted' }),
@@ -408,10 +371,8 @@ describe('SQLite private record repository', () => {
       wrongScopeError,
     ]) {
       expect(
-        leakBlob(error, repo.listAccessAudit(created.opaqueRef)),
+        leakBlob(error, [playerAudit, foreignAudit, absentAudit]),
       ).not.toContain(SECRET);
-      expect(leakBlob(error, foreignAudit)).not.toContain(SECRET);
-      expect(leakBlob(error, absentAudit)).not.toContain(SECRET);
     }
   });
 
@@ -491,11 +452,6 @@ describe('SQLite private record repository', () => {
     ).run('cmd-private', DIGEST_A, CREATED_AT, CREATED_AT);
 
     const snapshot = () => ({
-      auditCount: (
-        db.prepare('SELECT COUNT(*) AS c FROM action_audit').get() as {
-          c: number;
-        }
-      ).c,
       audit: db.prepare('SELECT * FROM action_audit ORDER BY command_id').all(),
       events: db
         .prepare(

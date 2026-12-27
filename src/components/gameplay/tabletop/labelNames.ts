@@ -57,9 +57,7 @@ export function shortDisplayName(name: string, designation: string): string {
 
 function abbreviate(base: string): string {
   const compact = base.replace(/…$/, '');
-  return compact.length <= SHORT_CHARS
-    ? compact
-    : compact.slice(0, SHORT_CHARS).trimEnd();
+  return compact.slice(0, SHORT_CHARS).trimEnd();
 }
 
 /**

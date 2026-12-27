@@ -42,10 +42,7 @@ export function trainSavedPilots(
       )?.traits,
       xpCostMultiplier: stored.options.xpCostMultiplier,
     };
-    const result =
-      skill === 'gunnery'
-        ? service.improveGunnery(pilotId, terms)
-        : service.improvePiloting(pilotId, terms);
+    const result = service.improve(skill, pilotId, terms);
     if (!result.success)
       throw new SavedTrainingError(result.error ?? 'The training failed.');
   }

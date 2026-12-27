@@ -1,4 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
+
+import { useDismissibleMenu } from '../shared/useDismissibleMenu';
 
 interface SlotContextMenuShellProps {
   x: number;
@@ -15,24 +17,7 @@ export function SlotContextMenuShell({
   onClose,
   children,
 }: SlotContextMenuShellProps): React.ReactElement {
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent): void => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        onClose();
-      }
-    };
-    const handleEscape = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [onClose]);
+  const menuRef = useDismissibleMenu(onClose);
 
   return (
     <div

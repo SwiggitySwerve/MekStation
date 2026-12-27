@@ -1,8 +1,5 @@
-import type { IFullUnit } from '@/services/units/CanonicalUnitService';
-
 import {
   GameEventType,
-  GameSide,
   type IGameEvent,
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
@@ -10,50 +7,8 @@ import { deriveState } from '@/utils/gameplay/gameState';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { physicalAttacksSpent } from '@/utils/gameplay/physicalAttacks';
 
-import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import hatchetman from '../../../../../../public/data/units/battlemechs/4-clan-invasion/advanced/Hatchetman HCT-5D.json';
-import { SimulationRunner } from '../SimulationRunner';
-import { type IHydratedUnitData } from '../UnitHydration';
-
-/** Two of one 'Mech, an Atlas unless named; only the player's pilot can be a Street Fighter. */
-function duel(
-  seed: number,
-  abilities: readonly string[],
-  mech: unknown = atlas,
-) {
-  const fullUnit = mech as IFullUnit;
-  const hydration = new Map<string, IHydratedUnitData>(
-    [GameSide.Player, GameSide.Opponent].map((side) => {
-      const id = `${side}-1`;
-      const unit =
-        side === GameSide.Player ? { ...fullUnit, abilities } : fullUnit;
-      return [
-        id,
-        {
-          runnerUnitId: id,
-          side,
-          position: { q: 0, r: 0 },
-          fullUnit: unit,
-          gunnery: 4,
-          piloting: 5,
-        },
-      ];
-    }),
-  );
-  return new SimulationRunner(
-    seed,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    hydration,
-  ).run({
-    seed,
-    turnLimit: 10,
-    unitCount: { player: 1, opponent: 1 },
-    mapRadius: 4,
-  }).events;
-}
+import { duel } from './duel.test-helpers';
 
 const declaredBy = (events: readonly IGameEvent[], attackerId: string) =>
   events.filter(

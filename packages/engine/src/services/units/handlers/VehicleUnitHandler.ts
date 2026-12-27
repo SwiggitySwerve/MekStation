@@ -69,44 +69,14 @@ import {
   withNativeTankWeight,
 } from './vehicleHandlerWeight';
 import {
+  COMBAT_MOTION_TYPES,
+  COMBAT_VEHICLE_LOCATIONS,
+  overStandardVehicleArmor,
+} from './vehicleLayoutShared';
+import {
   calculateVehicleUnitWeight,
   validateVehicleReportedWeight,
 } from './vehicleUnitHandlerWeight';
-
-/**
- * Motion type string to enum mapping
- */
-const MOTION_TYPE_MAP: Record<string, GroundMotionType> = {
-  tracked: GroundMotionType.TRACKED,
-  wheeled: GroundMotionType.WHEELED,
-  hover: GroundMotionType.HOVER,
-  vtol: GroundMotionType.VTOL,
-  naval: GroundMotionType.NAVAL,
-  hydrofoil: GroundMotionType.HYDROFOIL,
-  submarine: GroundMotionType.SUBMARINE,
-  wige: GroundMotionType.WIGE,
-  rail: GroundMotionType.RAIL,
-  maglev: GroundMotionType.MAGLEV,
-};
-
-const VEHICLE_LOCATION_MAP: Record<
-  string,
-  VehicleLocation | SuperHeavyVehicleLocation
-> = {
-  front: VehicleLocation.FRONT,
-  'front right': SuperHeavyVehicleLocation.FRONT_RIGHT,
-  'front left': SuperHeavyVehicleLocation.FRONT_LEFT,
-  'rear right': SuperHeavyVehicleLocation.REAR_RIGHT,
-  'rear left': SuperHeavyVehicleLocation.REAR_LEFT,
-  left: VehicleLocation.LEFT,
-  'left side': VehicleLocation.LEFT,
-  right: VehicleLocation.RIGHT,
-  'right side': VehicleLocation.RIGHT,
-  rear: VehicleLocation.REAR,
-  turret: VehicleLocation.TURRET,
-  'turret 2': VehicleLocation.TURRET_2,
-  body: VehicleLocation.BODY,
-};
 
 // Vehicle Unit Handler
 
@@ -140,7 +110,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
 
     // Motion type
     const motionTypeStr = document.motionType?.toLowerCase() || 'tracked';
-    const motionType = MOTION_TYPE_MAP[motionTypeStr];
+    const motionType = COMBAT_MOTION_TYPES[motionTypeStr];
     if (!motionType) {
       warnings.push(
         `Unknown motion type: ${document.motionType}, defaulting to Tracked`,
@@ -199,13 +169,15 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
       document.tonnage,
       armor,
     );
-    const armorByLocation = this.parseArmorByLocation(placed.byLocation);
+    const armorByLocation = overStandardVehicleArmor(
+      placed.byLocation,
+    ) as IVehicle['armorByLocation'];
     const totalArmorPoints = armor.reduce((sum, val) => sum + val, 0);
 
     // Turret configuration
     const turret = getPrimaryVehicleTurretConfiguration(
       document,
-      this.getStringFromRaw(document.rawTags, 'turrettype'),
+      getRawTagString(document.rawTags, 'turrettype'),
       layoutArmor,
     );
 
@@ -259,7 +231,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
       armorByLocation,
       armorLayoutError,
       totalArmorPoints,
-      maxArmorPoints: this.calculateMaxArmor(document.tonnage),
+      maxArmorPoints: getTankMaxTotalArmor(document.tonnage),
       turret,
       secondaryTurret: getSecondaryVehicleTurretConfiguration(
         turret,
@@ -281,26 +253,6 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
       errors,
       warnings,
     } satisfies Partial<IVehicle> & UnitFieldParseMessages);
-  }
-
-  /**
-   * Armor in MegaMek's layout for this chassis (six sides for SuperHeavy,
-   * Turret 2 for dual turrets), over zeroes for the standard locations
-   */
-  private parseArmorByLocation(
-    layoutArmor: Readonly<Record<string, number>>,
-  ): IVehicle['armorByLocation'] {
-    const result: Record<string, number> = {
-      [VehicleLocation.FRONT]: 0,
-      [VehicleLocation.LEFT]: 0,
-      [VehicleLocation.RIGHT]: 0,
-      [VehicleLocation.REAR]: 0,
-      [VehicleLocation.TURRET]: 0,
-      [VehicleLocation.TURRET_2]: 0,
-      [VehicleLocation.BODY]: 0,
-    };
-
-    return Object.assign(result, layoutArmor) as IVehicle['armorByLocation'];
   }
 
   /**
@@ -330,25 +282,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
   ): VehicleLocation | SuperHeavyVehicleLocation {
     const block = locationKey.replace(/ equipment$/i, '');
     const normalized = blkEquipmentBlockLocation(block).toLowerCase();
-    return VEHICLE_LOCATION_MAP[normalized] || VehicleLocation.BODY;
-  }
-
-  /**
-   * Calculate maximum armor points for vehicle tonnage
-   * (TestTank.java:338: tonnage * 7 / 2 + 40, rounded down)
-   */
-  private calculateMaxArmor(tonnage: number): number {
-    return getTankMaxTotalArmor(tonnage);
-  }
-
-  /**
-   * Get string value from raw tags
-   */
-  private getStringFromRaw(
-    rawTags: Record<string, string | string[]>,
-    key: string,
-  ): string | undefined {
-    return getRawTagString(rawTags, key);
+    return COMBAT_VEHICLE_LOCATIONS[normalized] || VehicleLocation.BODY;
   }
 
   /**
@@ -378,8 +312,6 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
   protected serializeTypeSpecificFields(
     unit: IVehicle,
   ): Partial<ISerializedUnit> {
-    // Vehicle-specific serialization would go here
-    // For now, return empty as full serialization is complex
     return {
       configuration: unit.motionType,
       rulesLevel: String(unit.rulesLevel),
@@ -434,11 +366,6 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
   }
 }
 
-// Registration Helper
-
-/**
- * Create and optionally register the vehicle handler
- */
 export function createVehicleHandler(): VehicleUnitHandler {
   return new VehicleUnitHandler();
 }

@@ -1,18 +1,19 @@
 /**
  * Closed sweep loops become indexed, crease-aware triangle skins. Pure
  * geometry for the sculpting primitives in `./sculpt`.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type {
   IPartMesh,
   Vec3,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { cross } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   normalize,
   type V3,
 } from '@/components/gameplay/tabletop/mechMeshGround';
 
+export { cross };
 export type P = Vec3;
 export type XY = readonly [number, number];
 export type Loop = readonly P[];
@@ -41,13 +42,6 @@ export const add = (a: P, b: P): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a: P, b: P): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const mul = (a: P, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
 const dot = (a: P, b: P): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export function cross(a: P, b: P): V3 {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
-}
 const mean = (p: Loop): V3 =>
   mul(
     p.reduce<V3>((s, q) => add(s, q), [0, 0, 0]),

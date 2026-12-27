@@ -1,4 +1,3 @@
-import { BlkParserService } from '@/services/conversion/BlkParserService';
 import {
   BAWeightClass,
   BA_VALIDATION_RULES,
@@ -9,6 +8,7 @@ import { constructionWeightErrors } from '@/utils/validation/nativeConstructionM
 
 import { assessTrooperMass, validateTrooperMass } from '../mass';
 import { deriveBattleArmorSourceMass } from '../sourceMassAdapter';
+import { makeLightBlk } from './blkFixtures.test-helpers';
 
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
 // (config/reference-policy/derivation.json goalPins.megamek):
@@ -18,34 +18,6 @@ import { deriveBattleArmorSourceMass } from '../sourceMassAdapter';
 // - TestBattleArmor.java:1050-1062 (per-trooper strict check, no squad allowance)
 // - TestBattleArmor.java:1248,1304,1308-1314 (kg component/trooper rounding & squad sum)
 // Approved whole-kg policy compares Battle Armor per-trooper caps via assessWeightCap(..., 'kilogram').
-
-const parser = new BlkParserService();
-
-function makeLightTrooperBlk(targetTrooperKg: number) {
-  // IS Light biped Leg cruiseMP=1 -> structure 100 kg (0.100 t)
-  // IS Standard armor (type 28, tech 1) 6 pts -> 6 * 50 = 300 kg (0.300 t)
-  // Mission Equipment Storage:Body:SIZE:<kg> -> exact kg via roundWeightToNearestKg(size / 1000)
-  const storageKg = targetTrooperKg - 400;
-  const text = [
-    '<UnitType>\nBattleArmor\n</UnitType>',
-    '<Name>\nPrecision Fixture BA\n</Name>',
-    '<year>\n3064\n</year>',
-    '<type>\nIS Level 2\n</type>',
-    '<motion_type>\nLeg\n</motion_type>',
-    '<cruiseMP>\n1\n</cruiseMP>',
-    '<jumpingMP>\n0\n</jumpingMP>',
-    '<armor_type>\n28\n</armor_type>',
-    '<armor_tech>\n1\n</armor_tech>',
-    '<armor>\n6\n</armor>',
-    '<Trooper Count>\n4\n</Trooper Count>',
-    '<weightclass>\n1\n</weightclass>',
-    '<chassis>\nbiped\n</chassis>',
-    `<Squad Equipment>\nMission Equipment Storage:Body:SIZE:${storageKg}\n</Squad Equipment>`,
-  ].join('\n');
-  const parsed = parser.parse(text);
-  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-  return parsed.data.document;
-}
 
 describe('Battle Armor mass precision and editor/native agreement', () => {
   it('enforces whole-kg cap on Light (750 kg max), failing 751..755 kg with measured kg', () => {
@@ -85,23 +57,13 @@ describe('Battle Armor mass precision and editor/native agreement', () => {
     const failHalfKgTie = validateTrooperMass(750.5, BAWeightClass.LIGHT);
     expect(failHalfKgTie.isValid).toBe(false);
 
-    const failAt751 = validateTrooperMass(751, BAWeightClass.LIGHT);
-    expect(failAt751.isValid).toBe(false);
-    expect(failAt751.errors).toEqual([
-      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 751 kg exceeds maximum 750 kg`,
-    ]);
-
-    const failAt754 = validateTrooperMass(754, BAWeightClass.LIGHT);
-    expect(failAt754.isValid).toBe(false);
-    expect(failAt754.errors).toEqual([
-      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 754 kg exceeds maximum 750 kg`,
-    ]);
-
-    const failAt755 = validateTrooperMass(755, BAWeightClass.LIGHT);
-    expect(failAt755.isValid).toBe(false);
-    expect(failAt755.errors).toEqual([
-      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass 755 kg exceeds maximum 750 kg`,
-    ]);
+    for (const kg of [751, 754, 755]) {
+      const fail = validateTrooperMass(kg, BAWeightClass.LIGHT);
+      expect(fail.isValid).toBe(false);
+      expect(fail.errors).toEqual([
+        `${BA_VALIDATION_RULES.VAL_BA_CLASS}: Light class trooper mass ${kg} kg exceeds maximum 750 kg`,
+      ]);
+    }
   });
 
   it('enforces strict whole-kg excess with no 0.25 t squad allowance across every BA weight class', () => {
@@ -109,15 +71,12 @@ describe('Battle Armor mass precision and editor/native agreement', () => {
       const capKg = BA_WEIGHT_CLASS_LIMITS[weightClass].maxMassKg;
       expect(validateTrooperMass(capKg, weightClass).isValid).toBe(true);
 
-      const fail1 = validateTrooperMass(capKg + 1, weightClass);
-      expect(fail1.isValid).toBe(false);
-      expect(fail1.errors[0]).toContain(`${capKg + 1} kg`);
-      expect(fail1.errors[0]).toContain(`maximum ${capKg} kg`);
-
-      const fail4 = validateTrooperMass(capKg + 4, weightClass);
-      expect(fail4.isValid).toBe(false);
-      expect(fail4.errors[0]).toContain(`${capKg + 4} kg`);
-      expect(fail4.errors[0]).toContain(`maximum ${capKg} kg`);
+      for (const delta of [1, 4]) {
+        const fail = validateTrooperMass(capKg + delta, weightClass);
+        expect(fail.isValid).toBe(false);
+        expect(fail.errors[0]).toContain(`${capKg + delta} kg`);
+        expect(fail.errors[0]).toContain(`maximum ${capKg} kg`);
+      }
 
       // Squad 0.25 t (250 kg) allowance must NOT apply to individual troopers.
       expect(validateTrooperMass(capKg + 200, weightClass).isValid).toBe(false);
@@ -146,44 +105,30 @@ describe('Battle Armor mass precision and editor/native agreement', () => {
   });
 
   it('matches native sourceMassAdapter + constructionWeightErrors on 750 kg vs 751 kg / 754 kg while preserving exact per-suit and squad sums', () => {
-    const doc750 = makeLightTrooperBlk(750);
-    const facts750 = deriveBattleArmorSourceMass(doc750);
-    expect(facts750.unresolved).toEqual([]);
-    expect(facts750.quantities.weightDesign).toBe(3);
-    expect(facts750.troopers.map((t) => t.total)).toEqual([
-      0.75, 0.75, 0.75, 0.75,
-    ]);
-    expect(facts750.weightTotal).toBeCloseTo(3, 12);
-    expect(facts750.quantities.weightRounded).toBe(3);
-    expect(
-      constructionWeightErrors(measureBlkSourceMass(doc750)!, 'BattleArmor'),
-    ).toEqual([]);
-    expect(validateTrooperMass(750, BAWeightClass.LIGHT).isValid).toBe(true);
-
-    const doc751 = makeLightTrooperBlk(751);
-    const facts751 = deriveBattleArmorSourceMass(doc751);
-    expect(facts751.unresolved).toEqual([]);
-    expect(facts751.troopers.map((t) => t.total)).toEqual([
-      0.751, 0.751, 0.751, 0.751,
-    ]);
-    expect(facts751.weightTotal).toBeCloseTo(3.004, 12);
-    expect(facts751.quantities.weightRounded).toBe(3.004);
-    expect(
-      constructionWeightErrors(measureBlkSourceMass(doc751)!, 'BattleArmor'),
-    ).toHaveLength(3);
-    expect(validateTrooperMass(751, BAWeightClass.LIGHT).isValid).toBe(false);
-
-    const doc754 = makeLightTrooperBlk(754);
-    const facts754 = deriveBattleArmorSourceMass(doc754);
-    expect(facts754.unresolved).toEqual([]);
-    expect(facts754.troopers.map((t) => t.total)).toEqual([
-      0.754, 0.754, 0.754, 0.754,
-    ]);
-    expect(facts754.weightTotal).toBeCloseTo(3.016, 12);
-    expect(facts754.quantities.weightRounded).toBe(3.016);
-    expect(
-      constructionWeightErrors(measureBlkSourceMass(doc754)!, 'BattleArmor'),
-    ).toHaveLength(3);
-    expect(validateTrooperMass(754, BAWeightClass.LIGHT).isValid).toBe(false);
+    // [suit kg, per-suit t, squad t, rounded t, native errors, editor valid]
+    for (const [kg, suit, total, rounded, errorCount, isValid] of [
+      [750, 0.75, 3, 3, 0, true],
+      [751, 0.751, 3.004, 3.004, 3, false],
+      [754, 0.754, 3.016, 3.016, 3, false],
+    ] as const) {
+      const doc = makeLightBlk(kg);
+      const facts = deriveBattleArmorSourceMass(doc);
+      expect(facts.unresolved).toEqual([]);
+      expect(facts.quantities.weightDesign).toBe(3);
+      expect(facts.troopers.map((t) => t.total)).toEqual([
+        suit,
+        suit,
+        suit,
+        suit,
+      ]);
+      expect(facts.weightTotal).toBeCloseTo(total, 12);
+      expect(facts.quantities.weightRounded).toBe(rounded);
+      expect(
+        constructionWeightErrors(measureBlkSourceMass(doc)!, 'BattleArmor'),
+      ).toHaveLength(errorCount);
+      expect(validateTrooperMass(kg, BAWeightClass.LIGHT).isValid).toBe(
+        isValid,
+      );
+    }
   });
 });

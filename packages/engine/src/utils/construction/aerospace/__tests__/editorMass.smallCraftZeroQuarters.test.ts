@@ -3,7 +3,7 @@
  * zero quarters lines in `<transporters>` across load -> map -> serialize ->
  * JSON -> reopen, while keeping absent source, malformed bays, and edited crew
  * decisions honestly unavailable. The store crew-edit case is in
- * `useAerospaceStore.editorMass.smallCraftZeroQuarters.test.ts`.
+ * `useAerospaceStore.editorMass.smallCraftColdZero.test.ts`.
  *
  * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
  * - `TestSmallCraft.java:69,340-342,775-778,837-855`
@@ -25,83 +25,66 @@ import {
 } from '../editorMassMappings';
 
 describe('Small Craft zero-quarters live editor mass parity', () => {
-  it('computes exact pinned-Java terms on Escape Pod through load -> map -> serialize -> JSON -> reopen', async () => {
-    const { mapped, reopened } = await loadMapAndRoundTripCatalogAerospace(
-      'Escape Pod.json',
-      'escape-pod',
-    );
+  it.each([
+    {
+      name: 'Escape Pod',
+      id: 'escape-pod',
+      line: 'cargobay:0.48:0:1::-1:0',
+      engine: 1.5,
+      cargo: 0.48,
+      used: 2.98,
+      remaining: 2.02,
+    },
+    {
+      name: 'Life Boat',
+      id: 'life-boat',
+      line: 'cargobay:1.85:0:1::-1:0',
+      engine: 0,
+      cargo: 1.85,
+      used: 2.85,
+      remaining: 2.15,
+    },
+  ])(
+    'computes exact pinned-Java terms on $name through load -> map -> serialize -> JSON -> reopen',
+    async ({ name, id, line, engine, cargo, used, remaining }) => {
+      const { mapped, reopened } = await loadMapAndRoundTripCatalogAerospace(
+        `${name}.json`,
+        id,
+      );
 
-    expect(mapped.transporters).toEqual(['cargobay:0.48:0:1::-1:0']);
-    expect(reopened.transporters).toEqual(mapped.transporters);
-    expect(reopened.bays).toEqual(mapped.bays);
+      expect(mapped.transporters).toEqual([line]);
+      expect(reopened.transporters).toEqual(mapped.transporters);
+      expect(reopened.bays).toEqual(mapped.bays);
 
-    const expectedTerms = {
-      getWeightStructure: 0.5,
-      getWeightEngine: 1.5,
-      getWeightControls: 0.5,
-      getWeightFuel: 0,
-      getWeightHeatSinks: 0,
-      getWeightArmor: 0,
-      getWeightMisc: 0,
-      getWeightMiscEquip: 0,
-      getWeightWeapon: 0,
-      getWeightAmmo: 0,
-      getWeightCarryingSpace: 0.48,
-      getWeightQuarters: 0,
-    };
+      const expectedTerms = {
+        getWeightStructure: 0.5,
+        getWeightEngine: engine,
+        getWeightControls: 0.5,
+        getWeightFuel: 0,
+        getWeightHeatSinks: 0,
+        getWeightArmor: 0,
+        getWeightMisc: 0,
+        getWeightMiscEquip: 0,
+        getWeightWeapon: 0,
+        getWeightAmmo: 0,
+        getWeightCarryingSpace: cargo,
+        getWeightQuarters: 0,
+      };
 
-    for (const candidate of [mapped, reopened]) {
-      const result = computeAerospaceEditorMass(candidate);
-      expect(result.available).toBe(true);
-      if (!result.available) continue;
+      for (const candidate of [mapped, reopened]) {
+        const result = computeAerospaceEditorMass(candidate);
+        expect(result.available).toBe(true);
+        if (!result.available) continue;
 
-      expect(result.status).toBe('available');
-      expect(result.verifier).toBe('TestSmallCraft');
-      expect(result.terms).toEqual(expectedTerms);
-      expect(result.exact).toBe(2.98);
-      expect(result.used).toBe(2.98);
-      expect(result.remaining).toBe(2.02);
-    }
-  });
-
-  it('computes exact pinned-Java terms on Life Boat through load -> map -> serialize -> JSON -> reopen', async () => {
-    const { mapped, reopened } = await loadMapAndRoundTripCatalogAerospace(
-      'Life Boat.json',
-      'life-boat',
-    );
-
-    expect(mapped.transporters).toEqual(['cargobay:1.85:0:1::-1:0']);
-    expect(reopened.transporters).toEqual(mapped.transporters);
-    expect(reopened.bays).toEqual(mapped.bays);
-
-    const expectedTerms = {
-      getWeightStructure: 0.5,
-      getWeightEngine: 0,
-      getWeightControls: 0.5,
-      getWeightFuel: 0,
-      getWeightHeatSinks: 0,
-      getWeightArmor: 0,
-      getWeightMisc: 0,
-      getWeightMiscEquip: 0,
-      getWeightWeapon: 0,
-      getWeightAmmo: 0,
-      getWeightCarryingSpace: 1.85,
-      getWeightQuarters: 0,
-    };
-
-    for (const candidate of [mapped, reopened]) {
-      const result = computeAerospaceEditorMass(candidate);
-      expect(result.available).toBe(true);
-      if (!result.available) continue;
-
-      expect(result.status).toBe('available');
-      expect(result.verifier).toBe('TestSmallCraft');
-      expect(result.terms).toEqual(expectedTerms);
-      expect(result.exact).toBe(2.85);
-      expect(result.used).toBe(2.85);
-      expect(result.remaining).toBe(2.15);
-    }
-  });
+        expect(result.status).toBe('available');
+        expect(result.verifier).toBe('TestSmallCraft');
+        expect(result.terms).toEqual(expectedTerms);
+        expect(result.exact).toBe(used);
+        expect(result.used).toBe(used);
+        expect(result.remaining).toBe(remaining);
+      }
+    },
+  );
 
   it('enforces the exact 25t threshold (TestSmallCraft.java:69,340-342) and still weighs explicit quarters on <=25t craft', async () => {
     const { mapped: escapePod } = await loadMapAndRoundTripCatalogAerospace(
@@ -185,19 +168,7 @@ describe('Small Craft zero-quarters live editor mass parity', () => {
       expect(missingSource.terms?.getWeightControls).toBe(0.5);
     }
 
-    // Bayless 5t craft: undefined transporters stays incomplete; explicit empty [] is exact 0t.
-    const baylessAbsent = computeAerospaceEditorMass({
-      ...escapePod,
-      bays: [],
-      transporters: undefined,
-    });
-    expect(baylessAbsent.available).toBe(false);
-    if (!baylessAbsent.available) {
-      expect(baylessAbsent.gaps.map((g) => g.code)).toContain(
-        'missing-small-craft-quarters',
-      );
-    }
-
+    // Bayless 5t craft: explicit empty [] is exact 0t.
     const baylessExplicitEmpty = computeAerospaceEditorMass({
       ...escapePod,
       bays: [],

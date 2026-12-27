@@ -1,13 +1,4 @@
-/**
- * Fenced source materialization of the `campaigns` row.
- *
- * The write itself, split out of `CampaignPersistenceService` so that module
- * keeps describing the whole-envelope PUT path — the `baseVersion` CAS, the
- * D2 gate, and the `sourceReplayFence` guard that rejects a later generic
- * overwrite — while this one owns the borrowed-handle write that STAMPS that
- * fence. The two halves of the fence therefore sit either side of one import
- * rather than inside one 600-line module.
- */
+/** The write that stamps a campaign row with its `sourceReplayFence`. */
 
 import type Database from 'better-sqlite3';
 
@@ -16,43 +7,26 @@ import type {
   SerializedCampaign,
 } from '@/types/campaign/SerializedCampaign';
 
-/** Why a fenced source materialization did not write the row. */
-const STALE_REPLAY_FENCE_REASON = 'stale-replay-fence' as const;
-
 export type CampaignMaterializeResult =
   | { readonly kind: 'ok'; readonly version: number }
   /** The row already stands AT this watermark; a second apply is not a write. */
   | { readonly kind: 'noop'; readonly reason: 'already-at-fence' }
   /** The caller stands BEHIND the row's watermark; applying would regress it. */
-  | {
-      readonly kind: 'refused';
-      readonly reason: typeof STALE_REPLAY_FENCE_REASON;
-    }
+  | { readonly kind: 'refused'; readonly reason: 'stale-replay-fence' }
   /** Something else moved the row since the caller read it. */
   | { readonly kind: 'conflict'; readonly currentVersion: number };
 
 /**
- * Write a source MATERIALIZATION of the campaigns row on a BORROWED handle,
- * under the same compare-and-swap this service already enforces, stamping the
- * durable `sourceReplayFence` the write is judged by next time.
+ * Write a source materialization of the campaigns row, under a compare-and-swap,
+ * stamping the `sourceReplayFence` the write is judged by next time.
  *
- * The handle is the caller's, not one opened here, because the only correct
- * caller is inside the journal's prepared transaction
- * (`SQLiteEventJournalWriter.appendPreparedWithExtension`): the read that
- * authorised the materialization, the append that records it, and this write
- * are one immediate transaction, so no rival PUT has a window between them.
- * Opening a handle here would reintroduce that window while looking identical
- * at the call site — the same trap `readCampaignSourceMarket` documents.
+ * The caller owns the transaction: the handle is inside the journal's prepared
+ * transaction, so no rival write fits between the read, the append and this.
  *
- * ORDER IS LOAD-BEARING: the fence is judged BEFORE the CAS. A replay of a
- * prefix already materialized necessarily carries the version it read before
- * that materialization moved the row, so a CAS-first reading would report
- * `conflict` for the one case that must be a silent no-op.
+ * The fence is judged BEFORE the compare-and-swap, because a replay carries the
+ * version it read before the row moved and must be a silent no-op.
  *
- * The fence is stamped HERE rather than accepted from the caller, for the
- * same reason `buildCampaignSourcePrivateEnvelope` derives its own digest: a
- * caller must not be able to record a watermark that disagrees with the write
- * it actually performed.
+ * The fence is stamped here and never accepted from the caller.
  */
 export function materializeCampaignSourceRow(
   db: Database.Database,
@@ -73,9 +47,7 @@ export function materializeCampaignSourceRow(
     | { readonly version: number; readonly payload: string }
     | undefined;
   if (row === undefined) {
-    // No row to materialize onto. Reported as a conflict at version 0 rather
-    // than as a fence problem: the caller read SOMETHING, so the row was
-    // deleted under it.
+    // The row was deleted since the caller read it.
     return { kind: 'conflict', currentVersion: 0 };
   }
 
@@ -85,7 +57,7 @@ export function materializeCampaignSourceRow(
       return { kind: 'noop', reason: 'already-at-fence' };
     }
     if (storedFence.rootPublicRevision > args.fenceRevision) {
-      return { kind: 'refused', reason: STALE_REPLAY_FENCE_REASON };
+      return { kind: 'refused', reason: 'stale-replay-fence' };
     }
   }
 
@@ -117,18 +89,12 @@ export function materializeCampaignSourceRow(
   return { kind: 'ok', version: stored.version };
 }
 
-/**
- * Drop whatever fence an INCOMING envelope carried. The fence is a
- * server-owned fact like `instanceId` and `authority`: a client echoes it to
- * prove it has seen the materialization, and never gets to set or advance it.
- */
+/** A client may send the fence back but never sets it. */
 export function withoutClientFence(
   record: SerializedCampaign,
 ): SerializedCampaign {
-  const copy = { ...record };
-  delete (copy as { sourceReplayFence?: ICampaignSourceReplayFence })
-    .sourceReplayFence;
-  return copy;
+  const { sourceReplayFence: _, ...rest } = record;
+  return rest;
 }
 
 /**

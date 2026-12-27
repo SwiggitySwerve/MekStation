@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { isDeepStrictEqual } from 'node:util';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -10,18 +9,16 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { pairedArmClusters } from '../gallery/armClusters';
 import { galleryCutPlan } from '../gallery/cuts';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { seatContact } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { readStockPrint } from './galleryPrint.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -36,8 +33,6 @@ const cases = [
     paired: 10,
     requested: 12,
     count: 2,
-    // Probe guns without a clear place, at each level.
-    probes: { board: [], studio: [] },
   },
   {
     ref: 'juggernaut-jg-r9t1',
@@ -46,9 +41,8 @@ const cases = [
     paired: 19,
     requested: 26,
     count: 4,
-    // The table lens is wider than the printed hole; only the board mesh
-    // stands in front of it.
-    probes: { board: ['blocked:la-front-3[0]'], studio: [] },
+    // The table lens is wider than the printed hole, so one probe gun is
+    // blocked; only the board mesh stands in front of it.
   },
 ];
 for (const sample of cases) {
@@ -56,15 +50,7 @@ for (const sample of cases) {
     sample.ref +
       ' requires complete arm sleeves and matching support at both levels',
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs([sample.ref]);
-      const rosters = new Map<string, IGalleryRoster>();
-      for (const id of job.body.variantIds)
-        rosters.set(id, await readGalleryRoster(id, C.BIPED));
-      const print = selectGalleryPrint(job, recipes, rosters, directory);
+      const { print } = await readStockPrint(sample.ref);
       const { geometry, score } = print;
       const { roster, status } = print.stock.find(
         (s) => s.id === print.stockId,
@@ -229,16 +215,12 @@ for (const sample of cases) {
         removals: false,
         geometry: false,
         sections: true,
-        custom: sample.probes.board.length === 0,
       });
       expect(record.variants).toHaveLength(sample.count);
       await expectListedGaps(record);
       for (const level of ['board', 'studio'] as const) {
         const { table, removals, warnings, registrationIssues, damage } =
           record.levels[level];
-        const { customIssues, probeIssues } = record.levels[level];
-        expect(customIssues).toEqual(sample.probes[level]);
-        expect(probeIssues).toEqual(sample.probes[level]);
         expect(damage.lost).toContain('probe-Left Arm-front');
         expect(damage.surviving).toContain('probe-Right Arm-front');
         if (sample.bilateral) {

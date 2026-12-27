@@ -1,7 +1,6 @@
 /**
  * A tripod's high launcher and low firing arm can hinge on the same
  * torso socket. Resolve the two branches together at that socket.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

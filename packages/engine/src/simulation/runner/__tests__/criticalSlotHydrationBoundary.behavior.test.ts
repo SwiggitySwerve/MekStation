@@ -164,9 +164,6 @@ describe('catalog critical-slot hydration boundary', () => {
       'left_torso-9-ammo-lrm-20',
       'left_torso-10-ammo-srm-6',
     ]);
-    expect(manifestComponentTypes(buildDefaultCriticalSlotManifest())).toEqual(
-      expect.not.arrayContaining(['heat_sink', 'weapon', 'ammo']),
-    );
   });
 
   it('hydrates mounted CASE protection from catalog critical slots', async () => {

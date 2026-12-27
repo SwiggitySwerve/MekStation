@@ -156,7 +156,11 @@ async function openBattle(
 }
 
 /** The host's launch; `later`: other forces arrive later in this battle. */
-function launchRequest(battleId: string, later = true, stayHome = false) {
+function launchRequest(
+  battleId: string,
+  later = true,
+  stayHome?: 'guest' | 'host',
+) {
   const body = missionRequest(entryOf());
   return {
     ...body,
@@ -165,13 +169,18 @@ function launchRequest(battleId: string, later = true, stayHome = false) {
       ...body.coopCampaign,
       ...(later && { forcesArriveLater: true }),
       contributions: body.coopCampaign.contributions.map((one) =>
-        stayHome && one.forceId === GUEST_FORCE
+        stayHome &&
+        one.forceId === (stayHome === 'host' ? 'force-host' : GUEST_FORCE)
           ? { ...one, choice: 'command-hq' as const }
           : one,
       ),
     },
     unitBootstrap: body.unitBootstrap.filter(
-      ({ unitId }) => !stayHome || unitId !== 'unit-guest',
+      ({ unitId }) =>
+        !stayHome ||
+        (stayHome === 'host'
+          ? unitId === 'unit-guest'
+          : unitId !== 'unit-guest'),
     ),
   };
 }
@@ -185,7 +194,11 @@ async function opened(reply: Awaited<ReturnType<typeof post>>) {
   return { matchId, units: await launchedUnits(fixture!.store, matchId) };
 }
 
-const ROLLED = { status: 200, body: { rolled: [GUEST_FORCE] } };
+const ROLLED = {
+  status: 200,
+  body: { rolled: [GUEST_FORCE] },
+  headers: expect.anything(),
+};
 
 it('rolls once, saves the result and opens the battle on the next launch', async () => {
   const { id } = await openBattle('late');
@@ -258,7 +271,7 @@ it('leaves a force that was turned back at home, and its player too', async () =
   const refused = await launch(id);
   expect(refused.status).toBe(409);
   expect(JSON.stringify(refused.body)).toContain('turned back');
-  const { units } = await opened(await launch(id, true, true));
+  const { units } = await opened(await launch(id, true, 'guest'));
   expect(units.has('unit-guest')).toBe(false);
 });
 
@@ -283,27 +296,7 @@ it('gives a caught force a battle of its own', async () => {
     },
     { playerId: guest.playerId, forceId: GUEST_FORCE, choice: 'deploy' },
   ]);
-  const body = missionRequest(entry);
-  const { units } = await opened(
-    await post(
-      {
-        ...body,
-        config: { ...body.config, scenarioId: own!.id },
-        coopCampaign: {
-          ...body.coopCampaign,
-          contributions: body.coopCampaign.contributions.map((one) =>
-            one.forceId === 'force-host'
-              ? { ...one, choice: 'command-hq' }
-              : one,
-          ),
-        },
-        unitBootstrap: body.unitBootstrap.filter(
-          ({ unitId }) => unitId === 'unit-guest',
-        ),
-      },
-      fixture!.host,
-    ),
-  );
+  const { units } = await opened(await launch(own!.id, false, 'host'));
   expect(units.get('unit-guest')?.arrivesOnTurn).toBeUndefined();
   expect(units.has('unit-host')).toBe(false);
 });

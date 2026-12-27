@@ -53,7 +53,6 @@ it.each([
         MovementEnhancementType.PARTIAL_WING,
         tonnage,
         techBase,
-        10,
       ),
     ).toBe(criticalSlots);
   },

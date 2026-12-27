@@ -4,11 +4,9 @@ import { EventEmitter, once } from 'node:events';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
 import { readParticipantDeliveryCursor } from '@/lib/campaign/delivery/participantDeliveryCursor';
-import { signCampaignGrantToken } from '@/lib/campaign/grants/campaignGrantToken';
 import * as participation from '@/lib/multiplayer/server/authorizeCampaignParticipation';
 import { RESYNC_SNAPSHOT_GAP } from '@/lib/multiplayer/server/CampaignSyncSession';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { generateKeyPair, toBase64 } from '@/services/vault/IdentityService';
 import { ServerMessageSchema } from '@/types/multiplayer/Protocol';
 
 import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
@@ -25,6 +23,7 @@ import * as grantJoin from '../handleCampaignGrantJoin';
 import {
   framesOf,
   grantJoinEnvelope,
+  issueSignedGrant,
   quietLogger,
 } from './campaignGrantChannel.test-helpers';
 import {
@@ -63,6 +62,13 @@ jest.mock('../handleCampaignGrantAck', () => ({
 const SECRET = 'PRIVATE-PILOT-SENTINEL';
 const signal = () => ({ signal: AbortSignal.timeout(10000) });
 type Path = 'member' | 'room-new' | 'room-returning' | 'fallback';
+
+/** Null when the next frame arrives, otherwise why the wait failed. */
+const settledLaunch = (socket: ObservedSocket) =>
+  nextFrame(socket).then(
+    () => null,
+    (error: unknown) => error,
+  );
 
 // A deadline only bounds a missing signal; it never schedules test progress.
 async function bounded<T>(work: Promise<T>): Promise<T> {
@@ -124,8 +130,6 @@ describe('durable mission launch reconnect', () => {
   const channel = () =>
     createCampaignGrantChannelDepsFromSqlite({
       clock: () => new Date().toISOString(),
-      nowIso: () => new Date().toISOString(),
-      nowMs: () => Date.now(),
     });
 
   async function privateHistory(entry = fixture.entry) {
@@ -240,16 +244,26 @@ describe('durable mission launch reconnect', () => {
     };
   }
 
+  /** Commits more history than a resync replays event by event. */
+  async function commitGap(entry: ICampaignHostRegistryEntry, prefix: string) {
+    await entry.host._commitEventsForTests(
+      Array.from({ length: RESYNC_SNAPSHOT_GAP + 1 }, (_, index) => ({
+        type: 'ParticipantRemoved' as const,
+        campaignId: entry.campaignId,
+        ts: new Date().toISOString(),
+        authorPlayerId: fixture.host.playerId,
+        scope: 'campaign' as const,
+        payload: { participantId: `${prefix}-${index}` },
+      })),
+    );
+  }
+
   async function evidence(
-    row: string,
     socket: ObservedSocket,
     entry: ICampaignHostRegistryEntry,
     before: Awaited<ReturnType<typeof census>>,
   ) {
     const after = await census(entry);
-    process.stdout.write(
-      JSON.stringify({ row, frames: socket.sent, before, after }) + '\n',
-    );
     expect(after).toEqual(before);
     expect(JSON.stringify(socket.sent)).not.toContain(SECRET);
     expect(
@@ -325,12 +339,9 @@ describe('durable mission launch reconnect', () => {
     const entry = await preparePath('member');
     const before = await census(entry);
     const socket = await bind();
-    const launch = nextFrame(socket).then(
-      () => null,
-      (error: unknown) => error,
-    );
+    const launch = settledLaunch(socket);
     await startJoin(socket);
-    await evidence('member-cold', socket, entry, before);
+    await evidence(socket, entry, before);
     expect(await launch).toBeNull();
     expect(launches(socket).map((frame) => frame.event)).toEqual([event]);
     expect(await fixture.census(event.payload.missionMatchId)).toEqual({
@@ -351,12 +362,9 @@ describe('durable mission launch reconnect', () => {
       const entry = await preparePath(path);
       const before = await census(entry);
       const socket = await bind();
-      const launch = nextFrame(socket).then(
-        () => null,
-        (error: unknown) => error,
-      );
+      const launch = settledLaunch(socket);
       await startJoin(socket);
-      await evidence(path, socket, entry, before);
+      await evidence(socket, entry, before);
       expect(entry.syncSession.isPaused()).toBe(true);
       expect(await launch).toBeNull();
       expect(launches(socket).map((frame) => frame.event)).toEqual([event]);
@@ -384,16 +392,7 @@ describe('durable mission launch reconnect', () => {
       let source = getCampaignHostRegistry().get(fixture.entry.matchId)!;
       const first = await createMission(source);
       if (path === 'fallback') {
-        await source.host._commitEventsForTests(
-          Array.from({ length: RESYNC_SNAPSHOT_GAP + 1 }, (_, index) => ({
-            type: 'ParticipantRemoved' as const,
-            campaignId: source.campaignId,
-            ts: new Date().toISOString(),
-            authorPlayerId: fixture.host.playerId,
-            scope: 'campaign' as const,
-            payload: { participantId: `historical-${index}` },
-          })),
-        );
+        await commitGap(source, 'historical');
       }
       source = await preparePath(path);
       if (source.syncSession.isPaused())
@@ -422,10 +421,7 @@ describe('durable mission launch reconnect', () => {
           return captured ?? read(from);
         });
       const socket = await bind(path === 'fallback');
-      const launch = nextFrame(socket).then(
-        () => null,
-        (error: unknown) => error,
-      );
+      const launch = settledLaunch(socket);
       const joined = startJoin(socket, path === 'fallback' ? 0 : undefined);
       try {
         await bounded(entered.promise);
@@ -440,7 +436,7 @@ describe('durable mission launch reconnect', () => {
         release.resolve();
         await joined;
         spy.mockRestore();
-        await evidence(`${path}-${timing}`, socket, source, before);
+        await evidence(socket, source, before);
         expect(await launch).toBeNull();
         expect(launches(socket).map((frame) => frame.event)).toEqual([
           first,
@@ -488,10 +484,7 @@ describe('durable mission launch reconnect', () => {
         return head;
       });
     const socket = await bind();
-    const launch = nextFrame(socket).then(
-      () => null,
-      (error: unknown) => error,
-    );
+    const launch = settledLaunch(socket);
     const joined = startJoin(socket);
     try {
       await bounded(entered.promise);
@@ -499,7 +492,7 @@ describe('durable mission launch reconnect', () => {
       const before = await census(entry);
       release.resolve();
       await joined;
-      await evidence('room-joinHead-gap', socket, entry, before);
+      await evidence(socket, entry, before);
       expect(await launch).toBeNull();
       expect(launches(socket).map((frame) => frame.event.payload)).toEqual([
         expect.objectContaining({ missionMatchId: matchId }),
@@ -514,26 +507,14 @@ describe('durable mission launch reconnect', () => {
   it('adapter-unavailable large-gap resync replays launches without lowering its settled delivery watermark', async () => {
     await privateHistory();
     const event = await createMission();
-    await fixture.entry.host._commitEventsForTests(
-      Array.from({ length: RESYNC_SNAPSHOT_GAP + 1 }, (_, index) => ({
-        type: 'ParticipantRemoved' as const,
-        campaignId: fixture.entry.campaignId,
-        ts: new Date().toISOString(),
-        authorPlayerId: fixture.host.playerId,
-        scope: 'campaign' as const,
-        payload: { participantId: `gap-${index}` },
-      })),
-    );
+    await commitGap(fixture.entry, 'gap');
     const entry = await preparePath('fallback');
     entry.syncSession.retainHydratedParticipant(fixture.guest.playerId, 0);
     const socket = await bind(true);
     const before = await census(entry);
-    const launch = nextFrame(socket).then(
-      () => null,
-      (error: unknown) => error,
-    );
+    const launch = settledLaunch(socket);
     await startJoin(socket, 0);
-    await evidence('fallback-large', socket, entry, before);
+    await evidence(socket, entry, before);
     expect(await launch).toBeNull();
     expect(launches(socket).map((frame) => frame.event)).toEqual([event]);
     expect(
@@ -570,20 +551,13 @@ describe('durable mission launch reconnect', () => {
     const event = await createMission();
     const entry = await reopen();
     const deps = channel();
-    const keys = await generateKeyPair();
-    const signer = {
-      publicKey: toBase64(keys.publicKey),
-      privateKey: toBase64(keys.privateKey),
-    };
-    const grant = deps.projectDeps.grantStore.issueGrant({
+    const { grant, token } = await issueSignedGrant(deps.projectDeps, {
       campaignId: entry.campaignId,
       participantId: fixture.guest.playerId,
-      issuerPublicKey: signer.publicKey,
       scopes: ['campaign'],
       issuedAt: new Date().toISOString(),
       expiresAt: new Date(Date.now() + 3600000).toISOString(),
     });
-    const token = await signCampaignGrantToken(grant, signer);
     const before = await census(entry);
     const join = async (
       cursor: { deliveryEpochId: string; afterSequence: number } | null,
@@ -610,8 +584,7 @@ describe('durable mission launch reconnect', () => {
       return { socket, frames, items: frames.flatMap((frame) => frame.items) };
     };
     const first = await join(null);
-    const expected = { ...event };
-    const { sequence: _sequence, ...projected } = expected;
+    const { sequence: _sequence, ...projected } = event;
     expect(
       first.items
         .filter((item) => item.event.type === LAUNCH)
@@ -666,15 +639,6 @@ describe('durable mission launch reconnect', () => {
     ]);
     await afterLive;
     expect(JSON.stringify(zero.socket.sent)).not.toContain(SECRET);
-    process.stdout.write(
-      JSON.stringify({
-        row: 'grant-cursors',
-        first: first.socket.sent,
-        resumed: resumed.socket.sent,
-        zero: zero.socket.sent,
-        before,
-      }) + '\n',
-    );
   });
 
   it.each(['out-of-scope', 'foreign-campaign'] as const)(
@@ -684,16 +648,10 @@ describe('durable mission launch reconnect', () => {
       await createMission();
       const entry = await reopen();
       const deps = channel();
-      const keys = await generateKeyPair();
-      const signer = {
-        publicKey: toBase64(keys.publicKey),
-        privateKey: toBase64(keys.privateKey),
-      };
-      const grant = deps.projectDeps.grantStore.issueGrant({
+      const { grant, token } = await issueSignedGrant(deps.projectDeps, {
         campaignId:
           control === 'foreign-campaign' ? 'other-campaign' : entry.campaignId,
         participantId: fixture.guest.playerId,
-        issuerPublicKey: signer.publicKey,
         scopes:
           control === 'out-of-scope'
             ? [`player:${fixture.guest.playerId}`]
@@ -701,7 +659,6 @@ describe('durable mission launch reconnect', () => {
         issuedAt: new Date().toISOString(),
         expiresAt: new Date(Date.now() + 3600000).toISOString(),
       });
-      const token = await signCampaignGrantToken(grant, signer);
       const socket = await bind();
       const completed = once(signals, 'grant-joined', signal());
       socket.inbound(
@@ -731,9 +688,6 @@ describe('durable mission launch reconnect', () => {
         expect(framesOf(socket, 'Error')[0]).toMatchObject({
           code: 'AUTH_REJECTED',
         });
-      process.stdout.write(
-        JSON.stringify({ row: control, frames: socket.sent }) + '\n',
-      );
     },
   );
 });

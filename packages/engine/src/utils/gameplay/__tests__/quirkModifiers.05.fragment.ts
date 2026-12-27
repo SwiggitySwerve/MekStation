@@ -1,9 +1,5 @@
 import { hasQuirk } from '../quirkModifiers';
 
-// =============================================================================
-// Targeting Quirks (Task 12.3)
-// =============================================================================
-
 describe('hasQuirk', () => {
   it('returns true when quirk is present', () => {
     expect(hasQuirk(['command_mech', 'stable'], 'stable')).toBe(true);

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { loadStock } from './helpers/customizerStock';
+
 for (const width of [1351, 1055, 768]) {
   test(`loadout actions stay readable and preserve equipment at ${width}px @customizer`, async ({
     page,
@@ -14,20 +16,7 @@ for (const width of [1351, 1055, 768]) {
       nativeDialogs.push(`${dialog.type()}: ${dialog.message()}`);
       await dialog.dismiss();
     });
-    await page.goto('/customizer');
-    await page
-      .getByRole('button', { name: 'Load from Library', exact: true })
-      .click();
-    const library = page.getByRole('dialog', { name: 'Add Unit', exact: true });
-    await library.getByRole('combobox').first().selectOption('canonical');
-    await library
-      .getByPlaceholder('Search by chassis or variant...')
-      .fill('Enforcer ENF-4R');
-    await library.getByText('ENF-4R', { exact: true }).click();
-    await library
-      .getByRole('button', { name: 'Load Unit', exact: true })
-      .click();
-    await library.waitFor({ state: 'hidden' });
+    await loadStock(page, 'Enforcer ENF-4R', 'ENF-4R');
     await page
       .getByRole('tab', { name: 'Critical Slots', exact: true })
       .click();

@@ -167,23 +167,16 @@ function selectRow(
 
 /** The verified record for a row, or `corrupt` when it fails its digest. */
 function toRecord(row: IRow): ICampaignUnitConstruction {
-  const record: ICampaignUnitConstruction =
-    row.source_version === null
-      ? {
-          campaignId: row.campaign_id,
-          unitId: row.unit_id,
-          unitRef: row.unit_ref,
-          unitSource: row.unit_source as RosterUnitSource,
-          data: row.data,
-        }
-      : {
-          campaignId: row.campaign_id,
-          unitId: row.unit_id,
-          unitRef: row.unit_ref,
-          unitSource: row.unit_source as RosterUnitSource,
-          sourceVersion: row.source_version,
-          data: row.data,
-        };
+  const record: ICampaignUnitConstruction = {
+    campaignId: row.campaign_id,
+    unitId: row.unit_id,
+    unitRef: row.unit_ref,
+    unitSource: row.unit_source as RosterUnitSource,
+    ...(row.source_version === null
+      ? {}
+      : { sourceVersion: row.source_version }),
+    data: row.data,
+  };
   if (digestOf(record) !== row.digest) {
     throw new CampaignUnitConstructionError(
       'corrupt',

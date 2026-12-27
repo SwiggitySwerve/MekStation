@@ -2,7 +2,6 @@ import type {
   IExportableForce,
   IExportablePilot,
   IExportableUnit,
-  IShareableBundle,
 } from '@/types/vault';
 
 import { serializeBundle } from '@/services/vault/BundleService';
@@ -12,6 +11,7 @@ import {
 } from '@/stores/useIdentityStore';
 
 import { ExportOptions } from '../useVaultExport';
+import { createMockBundle } from './vaultBundle.test-helpers';
 
 jest.mock('@/stores/useIdentityStore');
 jest.mock('@/services/vault/BundleService');
@@ -28,23 +28,6 @@ export const mockSerializeBundle = serializeBundle as jest.MockedFunction<
 
 export const mockFetch = jest.fn();
 global.fetch = mockFetch;
-
-export const createMockBundle = (): IShareableBundle => ({
-  metadata: {
-    version: '1.0.0',
-    contentType: 'unit',
-    itemCount: 1,
-    author: {
-      displayName: 'Test Author',
-      publicKey: 'abc123',
-      friendCode: 'TEST-1234',
-    },
-    createdAt: '2024-01-01T00:00:00Z',
-    appVersion: '0.1.0',
-  },
-  payload: JSON.stringify([{ id: 'unit-1', name: 'Test Unit' }]),
-  signature: 'test-signature',
-});
 
 export const createMockUnit = (
   overrides: Partial<IExportableUnit> = {},
@@ -90,9 +73,7 @@ const originalCreateObjectURL = URL.createObjectURL;
 const originalRevokeObjectURL = URL.revokeObjectURL;
 export const mockClick = jest.fn();
 export const mockWriteText = jest.fn();
-let createElementSpy: jest.SpyInstance | undefined;
-let appendChildSpy: jest.SpyInstance | undefined;
-let removeChildSpy: jest.SpyInstance | undefined;
+let clickSpy: jest.SpyInstance | undefined;
 
 export const setupVaultExportTest = () => {
   jest.clearAllMocks();
@@ -131,28 +112,9 @@ export const setupVaultExportTest = () => {
   URL.createObjectURL = jest.fn().mockReturnValue('blob:test-url');
   URL.revokeObjectURL = jest.fn();
 
-  const mockAnchor = {
-    href: '',
-    download: '',
-    click: mockClick,
-  } as unknown as HTMLAnchorElement;
-
-  const originalCreateElement = document.createElement.bind(document);
-  createElementSpy = jest.spyOn(document, 'createElement').mockImplementation(((
-    tagName: string,
-  ) => {
-    if (tagName === 'a') {
-      return mockAnchor;
-    }
-    return originalCreateElement(tagName);
-  }) as unknown as jest.Mock) as unknown as jest.SpyInstance;
-
-  appendChildSpy = jest
-    .spyOn(document.body, 'appendChild')
-    .mockImplementation((node) => node);
-  removeChildSpy = jest
-    .spyOn(document.body, 'removeChild')
-    .mockImplementation((node) => node);
+  clickSpy = jest
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(mockClick);
 
   Object.defineProperty(navigator, 'clipboard', {
     value: { writeText: mockWriteText.mockResolvedValue(undefined) },
@@ -164,7 +126,5 @@ export const setupVaultExportTest = () => {
 export const cleanupVaultExportTest = () => {
   URL.createObjectURL = originalCreateObjectURL;
   URL.revokeObjectURL = originalRevokeObjectURL;
-  createElementSpy?.mockRestore();
-  appendChildSpy?.mockRestore();
-  removeChildSpy?.mockRestore();
+  clickSpy?.mockRestore();
 };

@@ -4,6 +4,7 @@
  * vault it expects, and the caller decides whether they reach a store.
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type {
   IAppliedCombatOutcome,
   ICombatOutcome,
@@ -12,6 +13,8 @@ import type {
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
+import { settledRoster } from '@/lib/campaign/battle/settledRoster';
+import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -31,7 +34,10 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
-import type { ICampaignWithBattleState } from '../planBattleOutcome';
+import type {
+  ICampaignWithBattleState,
+  planBattleOutcome,
+} from '../planBattleOutcome';
 
 import { withIdentityManifest } from '../../__tests__/identityBattleUnitManifest';
 
@@ -198,6 +204,42 @@ function activeContract(id: string) {
     targetId: 'liao',
     status: MissionStatus.ACTIVE,
   });
+}
+
+/** A running raid for Davion; the faction names are capitalised on purpose. */
+export const raidContract = () => ({
+  ...createContract({
+    id: 'job',
+    name: 'Raid',
+    employerId: 'Davion',
+    targetId: 'Liao',
+  }),
+  status: MissionStatus.ACTIVE,
+});
+
+/** The roster and `unitId` after a plan's pilot patches are settled. */
+export function settledAfter(
+  units: readonly IRosterUnitProjection[],
+  roster: readonly ICampaignRosterEntry[],
+  plan: Pick<ReturnType<typeof planBattleOutcome>, 'pilotPatches'>,
+  unitId: string,
+) {
+  return settledRoster(
+    {
+      campaignId: 'camp-1',
+      units: [...units],
+      pilots: roster.map(serializeRosterEntry),
+      missions: [],
+      activeMissionId: null,
+      missionCount: 0,
+    },
+    roster.map((entry) => ({
+      ...entry,
+      ...plan.pilotPatches.get(entry.pilotId),
+    })),
+    [unitId],
+    { unitCombatStates: {}, unitMaxStates: {} },
+  );
 }
 
 /** The scenarios the legacy wrapper and the pure planner must agree on. */

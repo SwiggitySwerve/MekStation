@@ -11,8 +11,11 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { loadStarMap } from '@/lib/starmap/starMap';
-import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { createContract } from '@/types/campaign/Mission';
+
+import {
+  makeCampaign as campaign,
+  jsonResponse as json,
+} from './materializeCampaignMissionEncounter.test-helpers';
 
 // The enemy is drawn from the faction tables, loaded with the star map.
 beforeAll(loadStarMap);
@@ -32,27 +35,6 @@ const deleted: IRosterUnitProjection = {
   readiness: 'Ready',
 };
 
-function campaign(): Pick<
-  ICampaign,
-  'id' | 'name' | 'currentDate' | 'missions'
-> {
-  const mission = createContract({
-    id: 'contract-1',
-    name: 'Border Raid',
-    employerId: 'davion',
-    targetId: 'liao',
-    status: MissionStatus.ACTIVE,
-    scenarioIds: [],
-    description: 'Raid across the border.',
-  });
-  return {
-    id: 'campaign-1',
-    name: 'Gray Dawn',
-    currentDate: new Date('3025-06-15T00:00:00.000Z'),
-    missions: new Map([[mission.id, mission]]),
-  };
-}
-
 function admissions(
   verdict: { kind: 'bound' } | { kind: 'refused'; message: string },
   campaignId = 'campaign-1',
@@ -68,14 +50,6 @@ function admissions(
       ],
     ]),
   };
-}
-
-function json(payload: unknown, status = 200): Response {
-  return {
-    ok: status < 300,
-    status,
-    json: async () => payload,
-  } as Response;
 }
 
 function recordingFetch(urls: string[]): typeof fetch {

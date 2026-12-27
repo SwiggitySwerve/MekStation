@@ -4,9 +4,6 @@
  * instanceId survives a simulated process restart.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import { createMocks, type RequestMethod, type Body } from 'node-mocks-http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -18,73 +15,17 @@ import {
   UNKNOWN_AUTHORITY_ROLE_REASON,
 } from '@/lib/campaign/authority/campaignAuthority';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
-import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import idHandler from '@/pages/api/campaigns/[id]';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
-type Mocks = ReturnType<typeof createMocks<NextApiRequest, NextApiResponse>>;
-
-/** Invoke the item route with the same contract as the persistence suite. */
-function callId(
-  method: RequestMethod,
-  id: string,
-  body?: Body,
-): Promise<Mocks> {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method,
-    query: { id },
-    body,
-  });
-  return idHandler(req, res).then(() => ({ req, res }));
-}
-
-/**
- * Build a client envelope for the given campaign id that the genesis
- * projection accepts. A create through the PUT route appends a genesis
- * snapshot whenever journal authority is on, and the projection refuses
- * a unit claimed by two forces (the shared fixture's forces both claim
- * the same units), so each force gets its own unit and every create here
- * answers the same with the flag on or off.
- */
-function envelopeFor(campaignId: string): SerializedCampaign {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
-  return buildSerializedCampaign(
-    {
-      ...campaign,
-      id: campaignId,
-      forces: new Map(
-        forces.map((force, index) => [
-          force.id,
-          { ...force, unitIds: [`unit-${index}`] },
-        ]),
-      ),
-    },
-    'device-test',
-    1,
-  );
-}
-
-/** Read the stored payload JSON for a campaign row. */
-function readStoredPayload(id: string): string {
-  const row = getSQLiteService()
-    .getDatabase()
-    .prepare('SELECT payload FROM campaigns WHERE id = ?')
-    .get(id) as { payload: string };
-  return row.payload;
-}
-
-/** Overwrite a stored payload without going through saveCampaign. */
-function writeStoredPayload(id: string, payload: string): void {
-  getSQLiteService()
-    .getDatabase()
-    .prepare('UPDATE campaigns SET payload = ? WHERE id = ?')
-    .run(payload, id);
-}
+import {
+  callId,
+  envelopeFor,
+  readStoredPayload,
+  writeStoredPayload,
+} from './campaignItemRoute';
 
 describe('Campaign D2 authority API', () => {
   beforeEach(() => {

@@ -15,7 +15,7 @@
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { IEventJournal } from '@/lib/events/journal/EventJournalContract';
-import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
+import type { IErrorCode } from '@/types/multiplayer/Protocol';
 
 import {
   drain,
@@ -36,35 +36,20 @@ import {
   issueTestGrant,
   mintGrantPrincipal,
   openCampaignDeliveryHarness,
+  RecordingSink,
+  framesOf,
 } from './grantProjectionHarness';
 
 const MATCH_ID = 'match-handshake';
 const CAMPAIGN_ID = 'campaign-handshake';
 
-class RecordingSink {
-  readonly sent: IServerMessage[] = [];
-
-  public send = (message: IServerMessage): void => {
-    this.sent.push(message);
-  };
-}
-
 /** Every delivered sequence, in the order it went out on the wire. */
 function deliveredSequences(sink: RecordingSink): number[] {
-  return sink.sent
-    .filter(
-      (
-        message,
-      ): message is Extract<
-        IServerMessage,
-        { kind: 'CampaignGrantDelivery' }
-      > => message.kind === 'CampaignGrantDelivery',
-    )
-    .flatMap((frame) =>
-      (frame.items as ICampaignGrantDeliveryItem[]).map(
-        (item) => item.deliverySequence,
-      ),
-    );
+  return framesOf(sink, 'CampaignGrantDelivery').flatMap((frame) =>
+    (frame.items as ICampaignGrantDeliveryItem[]).map(
+      (item) => item.deliverySequence,
+    ),
+  );
 }
 
 /**
@@ -145,12 +130,6 @@ class WakeOnSubscribeSource {
     return () => {
       this.listeners.delete(listener);
     };
-  }
-
-  public wake(): void {
-    this.listeners.forEach((listener) => {
-      listener();
-    });
   }
 }
 
@@ -243,7 +222,6 @@ describe('grant channel replay/live handshake', () => {
     const sequences = deliveredSequences(sink);
     // The replica absorbs a duplicate silently, which is exactly why
     // nothing downstream would ever report this.
-    expect(sequences).toEqual(Array.from(new Set(sequences)));
     expect(sequences).toEqual([1, 2, 3]);
   });
 
@@ -296,14 +274,7 @@ describe('grant channel replay/live handshake', () => {
       null,
     );
     await drain(() => deliveredSequences(firstSink).length >= 3);
-    const firstFrames = firstSink.sent.filter(
-      (
-        message,
-      ): message is Extract<
-        IServerMessage,
-        { kind: 'CampaignGrantDelivery' }
-      > => message.kind === 'CampaignGrantDelivery',
-    );
+    const firstFrames = framesOf(firstSink, 'CampaignGrantDelivery');
     const epoch = firstFrames[0]?.deliveryEpochId;
     expect(epoch).toBeDefined();
     if (epoch === undefined) return;

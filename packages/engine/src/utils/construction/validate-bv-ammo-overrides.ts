@@ -13,14 +13,11 @@ export const AMMO_BV_FALLBACKS: AmmoOverrideEntry[] = [
   ['mml-7-srm-ammo', 8, 'mml-7'],
   ['mml-9-lrm-ammo', 11, 'mml-9'],
   ['mml-9-srm-ammo', 11, 'mml-9'],
-  ['plasma-rifle-ammo', 26, 'plasma-rifle'],
   ['isplasmarifleammo', 26, 'plasma-rifle'],
   ['heavy-rifle-ammo', 11, 'heavy-rifle'],
   ['medium-rifle-ammo', 6, 'medium-rifle'],
   ['light-rifle-ammo', 3, 'light-rifle'],
-  ['clan-plasma-cannon-ammo', 21, 'plasma-cannon'],
   ['clplasmacannonammo', 21, 'plasma-cannon'],
-  ['streak-srm-ammo', 17, 'streak-srm-2'],
   // Clan Streak SRM (higher BV than IS)
   ['clan-streak-srm-2-ammo', 5, 'streak-srm-2'],
   ['clan-streak-srm-4-ammo', 10, 'streak-srm-4'],
@@ -102,27 +99,16 @@ export const AMMO_BV_FALLBACKS: AmmoOverrideEntry[] = [
   ['clan-protomech-ac-4-ammo', 6, 'protomech-ac-4'],
   ['clan-protomech-ac-8-ammo', 8, 'protomech-ac-8'],
   // Long Tom Cannon
-  ['longtomcannonammo', 41, 'long-tom'],
   ['islongtomcannonammo', 41, 'long-tom'],
-  ['snipercannonammo', 10, 'sniper'],
   ['issnipercannonammo', 10, 'sniper'],
-  ['thumpercannonammo', 5, 'thumper'],
   ['isthumpercannonammo', 5, 'thumper'],
   // Magshot
   ['magshotgr-ammo', 2, 'magshot'],
   // Taser
   ['taser-ammo', 5, 'mech-taser'],
   // Improved Gauss (Clan)
-  ['impgaussammo', 40, 'improved-gauss-rifle'],
   ['climpgaussammo', 40, 'improved-gauss-rifle'],
   // LR/SR Torpedo (IS values)
-  ['ammo-lrtorpedo-5', 6, 'lrm-5'],
-  ['ammo-lrtorpedo-10', 11, 'lrm-10'],
-  ['ammo-lrtorpedo-15', 17, 'lrm-15'],
-  ['ammo-lrtorpedo-20', 23, 'lrm-20'],
-  ['ammo-srtorpedo-2', 3, 'srm-2'],
-  ['ammo-srtorpedo-4', 5, 'srm-4'],
-  ['ammo-srtorpedo-6', 7, 'srm-6'],
   // Clan LRT ammo has higher BV than IS (per MegaMek AmmoType.java)
   ['clan-ammo-lrtorpedo-5', 7, 'lrm-5'],
   ['clan-ammo-lrtorpedo-10', 14, 'lrm-10'],
@@ -140,15 +126,10 @@ export const AMMO_BV_FALLBACKS: AmmoOverrideEntry[] = [
   // (AmmoType.java:5122, :5156). Clan cluster stays 6/12 via the explicit clan-* tuples above.
   ['lb-2-x-cluster-ammo', 5, 'lb-2-x-ac'],
   ['lb-5-x-cluster-ammo', 10, 'lb-5-x-ac'],
-  ['clan-medium-chemical-laser-ammo', 5, 'medium-chemical-laser'],
   ['clan-heavy-flamer-ammo', 1, 'heavy-flamer'],
   ['cl-heavy-flamer-ammo', 1, 'heavy-flamer'],
   ['clan-improved-gauss-ammo', 40, 'improved-gauss-rifle'],
-  ['light-machine-gun-ammo-half', 1, 'light-machine-gun'],
-  ['clan-light-machine-gun-ammo-half', 1, 'light-machine-gun'],
-  ['heavy-machine-gun-ammo-half', 1, 'heavy-machine-gun'],
   ['clan-heavy-machine-gun-ammo-half', 1, 'heavy-machine-gun'],
-  ['machine-gun-ammo-half', 1, 'machine-gun'],
   ['clan-machine-gun-ammo-half', 1, 'machine-gun'],
   ['inarc-ammo', 6, 'improved-narc'],
   ['narc-ammo', 6, 'narc-beacon'],

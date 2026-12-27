@@ -1,11 +1,4 @@
-/**
- * Private-record schema migration contract (authority-audit PR 5).
- *
- * Pins: migration v12 applies and re-applies idempotently; crash-rerun
- * after dropping the v12 record is clean; payload/state CHECK law and
- * opaque-ref shape hold; DELETE is refused; legal present-to-erased
- * updates work; and writes never touch action_audit or journal rows.
- */
+/** What a private record may hold, and that it is never deleted. */
 
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -18,8 +11,6 @@ import {
 } from '@/services/persistence/SQLiteService';
 
 const CREATED_AT = '2026-08-21T21:00:00.000Z';
-const DIGEST_A = 'a'.repeat(64);
-const DIGEST_B = 'b'.repeat(64);
 const OPAQUE = 'c'.repeat(32);
 
 const RECORD_INSERT = `
@@ -31,51 +22,6 @@ const RECORD_INSERT = `
     @payloadState, @retentionClass, @createdAt, @updatedAt
   )`;
 
-const AUDIT_INSERT = `
-  INSERT INTO action_audit (
-    command_id, campaign_session_id, match_id, stream_type, stream_id,
-    command_digest, actor_principal_id, actor_participant_id, actor_role,
-    lifecycle_state, safe_reason_code, correlation_id, created_at, updated_at,
-    published_receipt_id, committed_first_revision, committed_last_revision,
-    committed_event_count
-  ) VALUES (
-    @commandId, @campaignSessionId, @matchId, @streamType, @streamId,
-    @commandDigest, @actorPrincipalId, @actorParticipantId, @actorRole,
-    @lifecycleState, @safeReasonCode, @correlationId, @createdAt, @updatedAt,
-    @publishedReceiptId, @committedFirstRevision, @committedLastRevision,
-    @committedEventCount
-  )`;
-
-const JOURNAL_BATCH_INSERT = `
-  INSERT INTO event_journal_batches (
-    command_id, command_digest, canonicalizer_version,
-    stream_type, stream_id, branch_id, event_count,
-    first_stream_revision, last_stream_revision,
-    first_commit_position, last_commit_position, recorded_at
-  ) VALUES (
-    @commandId, @commandDigest, 1,
-    'campaign', 'campaign-alpha', 'root', 1,
-    1, 1, 1, 1, @recordedAt
-  )`;
-
-const JOURNAL_EVENT_INSERT = `
-  INSERT INTO event_journal_events (
-    event_id, command_id, stream_type, stream_id, branch_id,
-    stream_revision, commit_position, command_index,
-    event_type, event_version, correlation_id,
-    actor_kind, actor_id, authority_type, authority_id,
-    occurred_at, recorded_at, canonicalizer_version,
-    previous_stream_event_digest, event_digest, payload_json
-  ) VALUES (
-    @eventId, @commandId, 'campaign', 'campaign-alpha', 'root',
-    1, 1, 0,
-    'probe_event', 1, 'corr-1',
-    'system', 'migration-test', 'campaign', 'campaign-alpha',
-    @recordedAt, @recordedAt, 1,
-    NULL, @eventDigest, '{"value":"probe"}'
-  )`;
-
-/** Valid present private_record row for CHECK and trigger proofs. */
 function validPresent(overrides: Record<string, unknown> = {}) {
   return {
     opaqueRef: OPAQUE,
@@ -106,42 +52,10 @@ describe('private records SQLite migration', () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  /** Opens the file-backed service and returns the live handle. */
   function database(): Database.Database {
     getSQLiteService({ path: dbPath }).initialize();
     return getSQLiteService().getDatabase();
   }
-
-  it('applies v12, creates the three tables, and re-initializes idempotently', () => {
-    const db = database();
-    const recorded = db
-      .prepare('SELECT version, name FROM migrations WHERE version = 12')
-      .get() as { version: number; name: string } | undefined;
-    expect(recorded).toEqual({ version: 12, name: 'private_records_schema' });
-    const tables = db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'table'
-         AND name IN ('private_record', 'private_access_audit', 'private_retention_state')
-         ORDER BY name`,
-      )
-      .all();
-    expect(tables).toEqual([
-      { name: 'private_access_audit' },
-      { name: 'private_record' },
-      { name: 'private_retention_state' },
-    ]);
-    db.prepare(RECORD_INSERT).run(validPresent());
-    resetSQLiteService();
-    const reopened = database();
-    expect(
-      reopened.prepare('SELECT COUNT(*) AS c FROM private_record').get(),
-    ).toEqual({ c: 1 });
-    expect(
-      reopened
-        .prepare('SELECT COUNT(*) AS c FROM private_retention_state')
-        .get(),
-    ).toEqual({ c: 3 });
-  });
 
   it('crash-rerun after dropping the v12 record is clean', () => {
     const db = database();
@@ -154,12 +68,17 @@ describe('private records SQLite migration', () => {
     const reopened = database();
     expect(
       reopened
-        .prepare('SELECT version FROM migrations WHERE version = 12')
+        .prepare('SELECT version, name FROM migrations WHERE version = 12')
         .get(),
-    ).toEqual({ version: 12 });
+    ).toEqual({ version: 12, name: 'private_records_schema' });
     expect(
       reopened.prepare('SELECT COUNT(*) AS c FROM private_record').get(),
     ).toEqual({ c: 1 });
+    expect(
+      reopened
+        .prepare('SELECT COUNT(*) AS c FROM private_retention_state')
+        .get(),
+    ).toEqual({ c: 3 });
   });
 
   it.each([
@@ -204,55 +123,8 @@ describe('private records SQLite migration', () => {
     ).toThrow(/identity pinned/);
   });
 
-  it('is additive: private writes do not alter action_audit or journal authority', () => {
+  it('declares no foreign key and keeps the payload off the access audit', () => {
     const db = database();
-    db.prepare(JOURNAL_BATCH_INSERT).run({
-      commandId: 'cmd-1',
-      commandDigest: DIGEST_A,
-      recordedAt: CREATED_AT,
-    });
-    db.prepare(JOURNAL_EVENT_INSERT).run({
-      eventId: 'evt-1',
-      commandId: 'cmd-1',
-      eventDigest: DIGEST_B,
-      recordedAt: CREATED_AT,
-    });
-    db.prepare(AUDIT_INSERT).run({
-      commandId: 'cmd-1',
-      campaignSessionId: 'session-1',
-      matchId: 'match-1',
-      streamType: 'campaign',
-      streamId: 'campaign-alpha',
-      commandDigest: DIGEST_A,
-      actorPrincipalId: 'principal-1',
-      actorParticipantId: 'participant-1',
-      actorRole: 'player',
-      lifecycleState: 'rejected',
-      safeReasonCode: 'command-rejected',
-      correlationId: 'corr-1',
-      createdAt: CREATED_AT,
-      updatedAt: CREATED_AT,
-      publishedReceiptId: null,
-      committedFirstRevision: null,
-      committedLastRevision: null,
-      committedEventCount: null,
-    });
-    const snapshot = () => ({
-      audit: db.prepare('SELECT * FROM action_audit ORDER BY command_id').all(),
-      events: db
-        .prepare(
-          'SELECT event_id, event_digest, payload_json FROM event_journal_events ORDER BY commit_position',
-        )
-        .all(),
-      batches: db
-        .prepare(
-          'SELECT command_id, command_digest, last_commit_position FROM event_journal_batches ORDER BY command_id',
-        )
-        .all(),
-    });
-    const before = snapshot();
-    db.prepare(RECORD_INSERT).run(validPresent());
-    expect(snapshot()).toEqual(before);
     expect(db.prepare('PRAGMA foreign_key_list(private_record)').all()).toEqual(
       [],
     );

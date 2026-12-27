@@ -4,21 +4,17 @@
  * log as it was rolled, and a replay keeps the ruling.
  */
 import type {
-  IGameEvent,
   IGmCorrectionAppliedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
 import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
-import { deriveState } from '@/utils/gameplay/gameState';
 import {
   correctableAttacks,
   gmAttackCorrection,
   type IGmAttackRuling,
 } from '@/utils/gameplay/gmAttackCorrection';
-import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import {
   heldDamageValues,
   structureLocationOf,
@@ -26,10 +22,10 @@ import {
 
 import type { InteractiveSession } from '../InteractiveSession';
 
-import { createMinimalGrid } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
+import { expectKept } from './expectKept';
 import { duel, strike } from './meleeBattle';
-import { recordEvent } from './recordEvent';
+import { recordPayload as record } from './recordHit';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const TANK = "vehicles/Manticore Heavy Tank 'The Ballista'";
@@ -74,37 +70,6 @@ function refusal(
 ): string | undefined {
   const result = gmAttackCorrection(session.getSession(), ruling);
   return 'refusal' in result ? result.refusal : undefined;
-}
-
-function record(
-  session: InteractiveSession,
-  type: GameEventType,
-  payload: object,
-): void {
-  recordEvent(
-    session,
-    ({ id, currentState: { turn, phase } }, sequence) =>
-      ({
-        id: `event-${sequence}`,
-        gameId: id,
-        timestamp: '2026-12-25T00:00:00.000Z',
-        sequence,
-        turn,
-        phase,
-        type,
-        payload,
-      }) as IGameEvent,
-  );
-}
-
-/** The live state, a replay of the log and its stored form must all agree. */
-function expectKept(session: InteractiveSession): void {
-  const { id, events, currentState } = session.getSession();
-  const stored = JSON.parse(JSON.stringify(events)) as typeof events;
-  expect(deriveState(id, stored).units).toEqual(currentState.units);
-  expect(hydrateGameSessionFromEvents(id, stored).currentState.units).toEqual(
-    currentState.units,
-  );
 }
 
 describe('GM correction of an attack', () => {

@@ -2,7 +2,6 @@
  * Preview a single weapon on a two-bore artist cradle. Both original
  * mouths must be measured on both prints. The stock location, arm side,
  * removal score and source mismatch all remain explicit.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';

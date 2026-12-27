@@ -21,6 +21,7 @@ import {
   BrokenCampaignGrantStore,
   EXPIRES_AT,
   ISSUED_AT,
+  ISSUER_PUBLIC_KEY,
   PARTICIPANT_GM,
   PARTICIPANT_PLAYER,
   REVOKED_AT,
@@ -109,18 +110,26 @@ describe('CampaignGrantMembershipSource', () => {
     ).toBeNull();
   });
 
+  /** The epoch on a row that outlives the grant under test. */
+  const observedEpoch = async () =>
+    (await harness.membership.lookupMembership(PARTICIPANT_GM, CAMPAIGN_ID))!
+      .membershipRevision;
+
   it('changes the session epoch on revoke and on a differently scoped grant', async () => {
+    issueTestGrant(harness, {
+      campaignId: CAMPAIGN_ID,
+      participantId: PARTICIPANT_GM,
+      scopes: ['gm'],
+    });
     const first = issueTestGrant(harness, {
       campaignId: CAMPAIGN_ID,
       participantId: PARTICIPANT_PLAYER,
       scopes: ['campaign'],
     });
-    const before =
-      await harness.membership.currentMembershipRevision(CAMPAIGN_ID);
+    const before = await observedEpoch();
 
     harness.grantStore.revokeGrant(first.grantId, REVOKED_AT);
-    const afterRevoke =
-      await harness.membership.currentMembershipRevision(CAMPAIGN_ID);
+    const afterRevoke = await observedEpoch();
     expect(afterRevoke).not.toBe(before);
 
     issueTestGrant(harness, {
@@ -128,24 +137,28 @@ describe('CampaignGrantMembershipSource', () => {
       participantId: PARTICIPANT_PLAYER,
       scopes: ['gm', 'campaign'],
     });
-    const afterReissue =
-      await harness.membership.currentMembershipRevision(CAMPAIGN_ID);
+    const afterReissue = await observedEpoch();
     expect(afterReissue).not.toBe(afterRevoke);
     expect(afterReissue).not.toBe(before);
   });
 
   it('changes the session epoch when the injected clock crosses expiry', async () => {
+    harness.grantStore.issueGrant({
+      campaignId: CAMPAIGN_ID,
+      participantId: PARTICIPANT_GM,
+      issuerPublicKey: ISSUER_PUBLIC_KEY,
+      scopes: ['gm'],
+      issuedAt: ISSUED_AT,
+      expiresAt: '9999-01-01T00:00:00.000Z',
+    });
     issueTestGrant(harness, {
       campaignId: CAMPAIGN_ID,
       participantId: PARTICIPANT_PLAYER,
       scopes: ['campaign'],
     });
-    const before =
-      await harness.membership.currentMembershipRevision(CAMPAIGN_ID);
+    const before = await observedEpoch();
     harness.clock.iso = EXPIRES_AT;
-    const after =
-      await harness.membership.currentMembershipRevision(CAMPAIGN_ID);
-    expect(after).not.toBe(before);
+    expect(await observedEpoch()).not.toBe(before);
   });
 
   it('lets the existing resolver mint a viewer only while the grant is active', async () => {
@@ -183,17 +196,11 @@ describe('CampaignGrantMembershipSource', () => {
     await expect(
       broken.lookupMembership(PARTICIPANT_PLAYER, CAMPAIGN_ID),
     ).rejects.toBeInstanceOf(MembershipSourceUnavailableError);
-    await expect(
-      broken.currentMembershipRevision(CAMPAIGN_ID),
-    ).rejects.toBeInstanceOf(MembershipSourceUnavailableError);
   });
 
   it('does not treat a missing campaign as a thrown revocation', async () => {
     expect(
       await harness.membership.lookupMembership(PARTICIPANT_PLAYER, 'absent'),
     ).toBeNull();
-    const revision =
-      await harness.membership.currentMembershipRevision('absent');
-    expect(Number.isSafeInteger(revision)).toBe(true);
   });
 });

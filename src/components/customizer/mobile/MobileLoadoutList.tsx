@@ -29,7 +29,11 @@ import {
 import { useCustomizerConfirmation } from '../dialogs/CustomizerConfirmationProvider';
 import { CategoryFilterBar } from '../equipment/CategoryFilterBar';
 import { splitLoadout } from '../equipment/GlobalLoadoutTray.helpers';
-import { MobileEquipmentRow, MobileEquipmentItem } from './MobileEquipmentRow';
+import {
+  MobileEquipmentRow,
+  type AvailableLocationOption,
+  type MobileEquipmentItem,
+} from './MobileEquipmentRow';
 import { MobileLoadoutStats } from './MobileLoadoutHeader';
 import {
   SectionHeader,
@@ -40,15 +44,6 @@ import {
 // =============================================================================
 // Types
 // =============================================================================
-
-/** Available location for quick assignment */
-interface AvailableLocationForList {
-  location: string;
-  label: string;
-  availableSlots: number;
-  canFit: boolean;
-  reason?: string;
-}
 
 interface MobileLoadoutListProps {
   equipment: MobileEquipmentItem[];
@@ -62,14 +57,10 @@ interface MobileLoadoutListProps {
   /** Quick assign equipment to a location */
   onQuickAssign?: (instanceId: string, location: string) => void;
   /** Get available locations for a specific equipment item */
-  getAvailableLocations?: (instanceId: string) => AvailableLocationForList[];
+  getAvailableLocations?: (instanceId: string) => AvailableLocationOption[];
   onClose: () => void;
   className?: string;
 }
-
-// =============================================================================
-// Section Header Component
-// =============================================================================
 
 export function MobileLoadoutList({
   equipment,
@@ -298,7 +289,6 @@ export function MobileLoadoutList({
                                     instanceId: item.instanceId,
                                   };
                                   onQuickAssign(item.instanceId, location);
-                                  setOpenLocationMenuId(null);
                                 }
                               : undefined
                           }

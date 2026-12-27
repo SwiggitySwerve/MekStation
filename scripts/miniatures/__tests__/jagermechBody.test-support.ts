@@ -1,40 +1,26 @@
 /**
  * The JagerMech body and its final cuts, shared by the real-mesh tests of its
  * side torso cuts. A test that loads it mocks EquipmentFileReader itself.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
-import { readGalleryJobs } from '../gallery/inputs';
-import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
+import { readStockBuild } from './stockBuild.test-support';
 
 const id = 'jagermech-jm6-s';
-async function read() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([], [id]);
-  const roster = await readGalleryRoster(id, C.BIPED);
-  const print = selectGalleryPrint(
-    job,
-    recipes,
-    new Map([[id, roster]]),
-    directory,
-  );
-  const { record } = await prepareBody(job, recipes, directory, false);
-  return { print, record };
-}
-let pending: ReturnType<typeof read> | undefined;
+let pending: ReturnType<typeof readStockBuild> | undefined;
 
-type Loaded = Awaited<ReturnType<typeof read>>;
+export const TORSOS = [S.LEFT_TORSO, S.RIGHT_TORSO];
+/** The waist trim: the lower-group cuts of the side torsos. */
+export const isTrim = (c: ISectionCut) =>
+  c.group === G.Lower && TORSOS.includes(c.section);
+
+type Loaded = Awaited<ReturnType<typeof readStockBuild>>;
 
 export interface IJagermechBody {
   readonly original: Loaded['print'][MountLevel]['original'];
@@ -47,7 +33,7 @@ export interface IJagermechBody {
 export async function loadJagermech(
   level: MountLevel,
 ): Promise<IJagermechBody> {
-  const { print, record } = await (pending ??= read());
+  const { print, record } = await (pending ??= readStockBuild(id));
   expect(record.modelId).toBe('jagermech-rangefinder');
   const body = print[level].strip.surfaces;
   const info = record.levels[level];

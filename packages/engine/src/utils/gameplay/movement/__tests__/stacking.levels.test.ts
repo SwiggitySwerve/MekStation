@@ -1,10 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
-  Facing,
   GameSide,
-  LockState,
-  MovementType,
   type IGameState,
   type IHexGrid,
   type IUnitGameState,
@@ -19,26 +16,10 @@ import {
 } from '@/utils/gameplay/movement/occupancy';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
+import { makeUnitAtOrigin } from './reachable.test-helpers';
+
 function unitState(overrides: Partial<IUnitGameState>): IUnitGameState {
-  return {
-    id: 'unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    ...overrides,
-  };
+  return { ...makeUnitAtOrigin(), id: 'unit', ...overrides };
 }
 
 function vehicle(

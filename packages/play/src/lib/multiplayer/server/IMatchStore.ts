@@ -1,11 +1,7 @@
 /**
  * IMatchStore — pluggable match persistence contract.
  *
- * `InMemoryMatchStore` satisfies this interface so the rest of the
- * multiplayer stack can be built and tested without a production
- * database. The contract is deliberately small and async so that
- * implementations can be transactional / network-backed without leaking
- * persistence details into callers.
+ * Implemented by `InMemoryMatchStore` and `DurableMatchStore`.
  *
  * Key invariants:
  *   - `appendEvent` is all-or-nothing: a sequence collision MUST throw
@@ -611,6 +607,19 @@ export function isMatchNotFound(error: unknown): error is MatchNotFoundError {
   return error instanceof Error && error.name === 'MatchNotFoundError';
 }
 
+/** A match's record, or null when the store holds no such match. */
+export async function findMatchMeta(
+  store: Pick<IMatchStore, 'getMatchMeta'>,
+  matchId: string,
+): Promise<IMatchMeta | null> {
+  try {
+    return await store.getMatchMeta(matchId);
+  } catch (error) {
+    if (isMatchNotFound(error)) return null;
+    throw error;
+  }
+}
+
 export type JournalBatchRecovery =
   | { readonly kind: 'unchanged' | 'recovered' }
   | {
@@ -691,9 +700,9 @@ export interface IMatchStore
 
   /**
    * Persist a brand-new match. Implementations MUST reject if a match
-   * with the same `matchId` already exists.
+   * with the same `matchId` already exists. Metadata and any opening
+   * events commit together, or neither commits.
    */
-  /** Metadata and any opening events commit together, or neither commits. */
   createMatch(
     meta: IMatchMeta,
     initialEvents?: readonly IGameEvent[],
@@ -907,5 +916,3 @@ export interface IMatchStore
   /** Pending completed-match outcomes can be retried without recovering hosts. */
   listPendingOutcomeMatchIds?(): Promise<readonly string[]>;
 }
-
-// Factory type (so production stores can swap in transparently)

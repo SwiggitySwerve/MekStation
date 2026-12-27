@@ -294,10 +294,6 @@ export function MissionCard({
   );
 }
 
-// =============================================================================
-// Main Page Component
-// =============================================================================
-
 export default function MissionsPage(): React.ReactElement {
   const shell = useCampaignPageShell('Missions');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
@@ -307,8 +303,6 @@ export default function MissionsPage(): React.ReactElement {
     session,
   );
 
-  // Hydration fix — see PT-102 (`src/pages/gameplay/campaigns/index.tsx`).
-  // Show loading state during SSR/hydration
   const pending = renderPendingCampaignPage(shell, {
     title: 'Missions',
     subtitle: 'Loading missions...',
@@ -317,8 +311,7 @@ export default function MissionsPage(): React.ReactElement {
 
   const campaign = getLoadedCampaign(shell);
 
-  // Convert Map to array and filter,
-  // with each contract's shares under the options of today.
+  // Each contract's shares follow the options of today.
   const allMissions = Array.from(campaign.missions.values(), (mission) =>
     isContract(mission)
       ? contractUnderOptions(campaign.options, mission)

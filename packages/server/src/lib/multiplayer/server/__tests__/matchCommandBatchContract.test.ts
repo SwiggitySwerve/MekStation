@@ -1,13 +1,4 @@
-/**
- * The command-batch contract rules (adopt-combat-event-journal-authority
- * PR 1a; umbrella section 3 `Atomic Command Event Batches`).
- *
- * These are the two decisions a store must not be free to make
- * differently: what makes two batches the SAME work, and what makes a
- * batch internally well-formed. Both are pure, so every adapter that
- * implements the contract answers them identically rather than each
- * inventing its own idea of "same command".
- */
+/** What makes two command batches the same work, and what makes one valid. */
 
 import type { IMatchCommandBatch } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 

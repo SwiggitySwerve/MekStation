@@ -1,15 +1,4 @@
-/**
- * Seeded version-4 duel and GM rewind for the warm-reconnect suite. Not a
- * test file.
- *
- * `startRewindableDuel` builds the stock 1v1 from the public catalog,
- * saves the opening and drives both units through Movement with the
- * shared hosted turn driver, so `AdvancePhase` is legal and the opening
- * revision (Initiative) is the rewind target. `commitRewind` runs the
- * production GM rewind commit and the host's branch rebuild.
- */
-
-import path from 'node:path';
+/** A seeded version-4 duel and a game master's rewind. Not a test file. */
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
@@ -72,29 +61,6 @@ function duelMeta(guestId: string): IMatchMeta {
 }
 export const warmReconnectMeta = duelMeta(WARM_RECONNECT_GUEST);
 
-/** Catalog reads only: any path that resolves outside public/ throws. */
-function catalogOnlyFetch(): typeof fetch {
-  const serve = publicCatalogFetch();
-  const root = path.join(process.cwd(), 'public') + path.sep;
-  return (async (input: string | URL | Request) => {
-    const url = new URL(String(input), 'http://localhost');
-    const file = path.resolve(root, '.' + decodeURIComponent(url.pathname));
-    if (!file.startsWith(root))
-      throw new Error(`Non-catalog fetch ${url.pathname}`);
-    return serve(url.pathname);
-  }) as typeof fetch;
-}
-
-async function withCatalogFetch<T>(run: () => Promise<T>): Promise<T> {
-  const realFetch = global.fetch;
-  global.fetch = catalogOnlyFetch();
-  try {
-    return await run();
-  } finally {
-    global.fetch = realFetch;
-  }
-}
-
 /**
  * Connect the host's seat with a socket that reads nothing. The host's orders
  * go straight to `handleIntent` here, and a seated player who is not connected
@@ -131,11 +97,17 @@ export async function startRewindableDuel(
 ): Promise<IRewindableDuel> {
   const meta = duelMeta(guestId);
   await store.createMatch(meta);
-  const bootstrap = await withCatalogFetch(() =>
-    buildMatchHostBootstrapFromMeta(meta, {
-      diceSeed: DICE_SEED,
-    }),
-  );
+  const serve = publicCatalogFetch();
+  const catalog = jest
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (input) => {
+      if (decodeURIComponent(String(input)).includes('..'))
+        throw new Error(`Non-catalog fetch ${String(input)}`);
+      return serve(input);
+    });
+  const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
+    diceSeed: DICE_SEED,
+  }).finally(() => catalog.mockRestore());
   const host = ServerMatchHost.create(
     WARM_RECONNECT_MATCH_ID,
     store,

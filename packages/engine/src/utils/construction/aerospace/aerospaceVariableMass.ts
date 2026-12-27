@@ -36,10 +36,7 @@ export function isTargetingComputerEntry(item: {
   readonly category: string;
 }): boolean {
   return (
-    item.category === 'Targeting' ||
-    item.id === 'istargeting-computer-registry' ||
-    item.id === 'cltargeting-computer-registry' ||
-    /targeting[- ]?computer/i.test(item.id)
+    item.category === 'Targeting' || /targeting[- ]?computer/i.test(item.id)
   );
 }
 

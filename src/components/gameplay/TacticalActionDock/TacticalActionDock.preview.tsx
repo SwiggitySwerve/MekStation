@@ -2,16 +2,13 @@ import React from 'react';
 
 import type { ICommandPreview } from '@/types/gameplay';
 
+import { formatSigned } from '../formatSigned';
 import {
   attackTypeLabel,
   dealsNoDamage,
   needsNoRoll,
 } from '../PhysicalAttackPanel.helpers';
 import { RollText } from '../RollText';
-
-function formatSigned(value: number): string {
-  return value > 0 ? `+${value}` : String(value);
-}
 
 export function CommandPreviewPanel({
   preview,
@@ -34,6 +31,13 @@ function MovementCommandPreview({
 }: {
   readonly preview: Extract<ICommandPreview, { kind: 'movement' }>;
 }): React.ReactElement {
+  const costs = [
+    ['Terrain', preview.terrainCost],
+    ['Turning', preview.turningCost],
+    ['Elevation', preview.elevationCost],
+  ]
+    .filter(([, cost]) => cost !== undefined)
+    .map(([name, cost]) => `${name} +${cost}`);
   return (
     <div
       className="border-border-theme bg-surface-raised text-text-theme-primary min-w-48 rounded border px-3 py-2 text-xs shadow"
@@ -55,29 +59,8 @@ function MovementCommandPreview({
           ? ` - Heat ${formatSigned(preview.heatGenerated)}`
           : ''}
       </div>
-      {(preview.terrainCost !== undefined ||
-        preview.turningCost !== undefined ||
-        preview.elevationCost !== undefined) && (
-        <div className="text-text-theme-secondary">
-          {preview.terrainCost !== undefined
-            ? `Terrain +${preview.terrainCost}`
-            : ''}
-          {preview.terrainCost !== undefined &&
-          (preview.turningCost !== undefined ||
-            preview.elevationCost !== undefined)
-            ? ' - '
-            : ''}
-          {preview.turningCost !== undefined
-            ? `Turning +${preview.turningCost}`
-            : ''}
-          {preview.turningCost !== undefined &&
-          preview.elevationCost !== undefined
-            ? ' - '
-            : ''}
-          {preview.elevationCost !== undefined
-            ? `Elevation +${preview.elevationCost}`
-            : ''}
-        </div>
+      {costs.length > 0 && (
+        <div className="text-text-theme-secondary">{costs.join(' - ')}</div>
       )}
       {preview.blockedReason && (
         <div className="text-warning mt-1" data-testid="command-preview-reason">

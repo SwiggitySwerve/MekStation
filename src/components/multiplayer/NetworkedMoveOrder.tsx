@@ -255,7 +255,6 @@ function GroundMoveOrder({
         )}
         <Button
           type="button"
-          size="sm"
           className="min-w-0 flex-1 whitespace-nowrap"
           aria-describedby={describedBy}
           data-testid="declare-movement-button"
@@ -280,7 +279,6 @@ function GroundMoveOrder({
       </div>
       <Button
         type="button"
-        size="sm"
         aria-label="Hold Position"
         aria-describedby={describedBy}
         data-testid="hold-position-button"
@@ -344,7 +342,6 @@ function GroundMoveOrder({
           type="button"
           aria-describedby={describedBy}
           data-testid="stand-button"
-          size="sm"
           disabled={!enabled}
           onClick={() =>
             onSendIntent(standIntent(authorPeerId, { unitId: id }))
@@ -358,7 +355,6 @@ function GroundMoveOrder({
           type="button"
           aria-describedby={describedBy}
           data-testid="turn-while-prone-button"
-          size="sm"
           disabled={!enabled || turnRefusal !== undefined}
           title={turnRefusal}
           onClick={() =>

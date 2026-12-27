@@ -27,6 +27,7 @@ import {
   type BattleArmorUnitHandler,
   createBattleArmorHandler,
 } from '../BattleArmorUnitHandler';
+import { appendTagLine } from './blkTagLines.test-helpers';
 import personnelFixtures from './fixtures/personnel-validity.json';
 
 const parser = new BlkParserService();
@@ -116,14 +117,6 @@ function deepClone<T>(value: T): T {
     return out as T;
   }
   return value;
-}
-
-function appendTagLine(content: string, tagName: string, line: string): string {
-  const closing = `</${tagName}>`;
-  if (content.includes(closing)) {
-    return content.replace(closing, `${line}\n${closing}`);
-  }
-  return `${content.trimEnd()}\n\n<${tagName}>\n${line}\n</${tagName}>\n`;
 }
 
 describe('BattleArmorUnitHandler nativePersonnelConstruction revalidation', () => {
@@ -264,53 +257,9 @@ describe('BattleArmorUnitHandler nativePersonnelConstruction revalidation', () =
       expect(achileus.canSwarm).toBe(true);
       expect(achileus.sourceArmorTech).toBe(3);
 
-      const cleanAssaultBlk = [
-        '<UnitType>',
-        'BattleArmor',
-        '</UnitType>',
-        '<Name>',
-        'Clean Assault BA',
-        '</Name>',
-        '<Model>',
-        'Test',
-        '</Model>',
-        '<year>',
-        '3064',
-        '</year>',
-        '<type>',
-        'IS Level 2',
-        '</type>',
-        '<chassis>',
-        'biped',
-        '</chassis>',
-        '<motion_type>',
-        'Leg',
-        '</motion_type>',
-        '<cruiseMP>',
-        '1',
-        '</cruiseMP>',
-        '<jumpingMP>',
-        '0',
-        '</jumpingMP>',
-        '<armor_type>',
-        '28',
-        '</armor_type>',
-        '<armor>',
-        '18',
-        '</armor>',
-        '<Trooper Count>',
-        '4',
-        '</Trooper Count>',
-        '<weightclass>',
-        '4',
-        '</weightclass>',
-        '<Squad Equipment>',
-        '</Squad Equipment>',
-      ].join('\n');
-
       const replaced: IBattleArmor = {
         ...achileus,
-        nativePersonnelConstruction: parseBlk(cleanAssaultBlk),
+        nativePersonnelConstruction: parseBlk(CLEAN_ASSAULT_BLK),
       };
       const validation = handler.validate(replaced);
       expect(validation.errors).toEqual([]);
@@ -1045,60 +994,16 @@ describe('BattleArmorUnitHandler nativePersonnelConstruction revalidation', () =
     });
 
     it('preserves Assault BA restriction errors when overridden alongside native repair and detects in-place mount mutation', () => {
-      const cleanAssaultBlk = [
-        '<UnitType>',
-        'BattleArmor',
-        '</UnitType>',
-        '<Name>',
-        'Clean Assault BA',
-        '</Name>',
-        '<Model>',
-        'Test',
-        '</Model>',
-        '<year>',
-        '3064',
-        '</year>',
-        '<type>',
-        'IS Level 2',
-        '</type>',
-        '<chassis>',
-        'biped',
-        '</chassis>',
-        '<motion_type>',
-        'Leg',
-        '</motion_type>',
-        '<cruiseMP>',
-        '1',
-        '</cruiseMP>',
-        '<jumpingMP>',
-        '0',
-        '</jumpingMP>',
-        '<armor_type>',
-        '28',
-        '</armor_type>',
-        '<armor>',
-        '18',
-        '</armor>',
-        '<Trooper Count>',
-        '4',
-        '</Trooper Count>',
-        '<weightclass>',
-        '4',
-        '</weightclass>',
-        '<Squad Equipment>',
-        '</Squad Equipment>',
-      ].join('\n');
-
       const brokenAssault = parseBattleArmor(
         handler,
-        appendTagLine(cleanAssaultBlk, 'slotless_equipment', UNKNOWN_TOKEN),
+        appendTagLine(CLEAN_ASSAULT_BLK, 'slotless_equipment', UNKNOWN_TOKEN),
       );
       expect(brokenAssault.canSwarm).toBe(false);
       expect(brokenAssault.canMountOmni).toBe(false);
 
       const assaultTypedOverride = handler.validate({
         ...brokenAssault,
-        nativePersonnelConstruction: parseBlk(cleanAssaultBlk),
+        nativePersonnelConstruction: parseBlk(CLEAN_ASSAULT_BLK),
         canSwarm: true,
         canMountOmni: true,
       });

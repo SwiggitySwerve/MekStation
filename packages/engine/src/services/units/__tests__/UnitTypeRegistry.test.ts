@@ -103,23 +103,25 @@ describe('UnitTypeRegistry', () => {
   });
 
   describe('getHandlerForDocument', () => {
+    const tankDoc = () => ({
+      blockVersion: 1,
+      version: 'MAM0',
+      unitType: 'Tank',
+      mappedUnitType: UnitType.VEHICLE,
+      name: 'Test',
+      model: 'Test',
+      year: 3025,
+      type: 'IS Level 1',
+      tonnage: 50,
+      armor: [],
+      equipmentByLocation: {},
+      rawTags: {},
+    });
+
     it('should find handler for BLK document', () => {
       getUnitTypeRegistry().register(createVehicleHandler());
 
-      const mockDoc = {
-        blockVersion: 1,
-        version: 'MAM0',
-        unitType: 'Tank',
-        mappedUnitType: UnitType.VEHICLE,
-        name: 'Test',
-        model: 'Test',
-        year: 3025,
-        type: 'IS Level 1',
-        tonnage: 50,
-        armor: [],
-        equipmentByLocation: {},
-        rawTags: {},
-      };
+      const mockDoc = tankDoc();
 
       const handler = getUnitTypeRegistry().getHandlerForDocument(
         mockDoc as IBlkDocument,
@@ -130,20 +132,7 @@ describe('UnitTypeRegistry', () => {
 
     it('should return undefined for unsupported document', () => {
       // Don't register any handlers
-      const mockDoc = {
-        blockVersion: 1,
-        version: 'MAM0',
-        unitType: 'Tank',
-        mappedUnitType: UnitType.VEHICLE,
-        name: 'Test',
-        model: 'Test',
-        year: 3025,
-        type: 'IS Level 1',
-        tonnage: 50,
-        armor: [],
-        equipmentByLocation: {},
-        rawTags: {},
-      };
+      const mockDoc = tankDoc();
 
       const handler = getUnitTypeRegistry().getHandlerForDocument(
         mockDoc as IBlkDocument,

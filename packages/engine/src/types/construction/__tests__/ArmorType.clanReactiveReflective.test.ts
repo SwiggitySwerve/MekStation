@@ -1,11 +1,6 @@
 /**
  * Clan Reactive and Clan Reflective armor: the enum members and definitions.
  *
- * Types only. Both members are flagged nativeOnly: the loader still folds the
- * tags REACTIVE_CLAN and REFLECTIVE_CLAN into Standard (componentMappers), the
- * editor lists do not offer them, and the BLK reader keeps decoding codes 2 and
- * 3 to the Inner Sphere members. Mapping them is the identity fix that follows.
- *
  * Constants: MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587.
  *   A = megamek/src/megamek/common/equipment/ArmorType.java
  *   M = megamek/src/megamek/common/equipment/MiscType.java

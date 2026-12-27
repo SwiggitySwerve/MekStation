@@ -6,7 +6,6 @@ import {
   declareAdjacentPhysicalAttack,
   resolveAllPhysicalAttacks,
   resolvePendingPSRs,
-  type IPilotHitPayload,
   type IPSRTriggeredPayload,
 } from './battlemechPhysicalCombat.behavior.test-helpers';
 
@@ -38,14 +37,9 @@ describe('BattleMech physical combat behavior validation lane', () => {
         (entry) => entry.type === GameEventType.UnitFell,
       ),
     ).toBe(true);
-    expect(
-      afterFailedPSR.events.some(
-        (entry) => entry.type === GameEventType.PilotHit,
-      ),
-    ).toBe(true);
     const pilotHit = afterFailedPSR.events.find(
       (entry) => entry.type === GameEventType.PilotHit,
     );
-    expect((pilotHit?.payload as IPilotHitPayload).source).toBe('fall');
+    expect(pilotHit?.payload).toMatchObject({ source: 'fall' });
   });
 });

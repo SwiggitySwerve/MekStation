@@ -1,6 +1,5 @@
 /**
  * Shared evidence for independently replaceable weapons on the arms.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Jest loads this file as CommonJS */
 /**
  * The package each Jest test belongs to. TEST_PACKAGE=engine|play|server|web
  * makes every Jest project keep only that package's tests (jest.config.js);

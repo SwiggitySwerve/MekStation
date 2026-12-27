@@ -10,41 +10,20 @@
  */
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
-import {
-  MovementType,
-  PSRTrigger,
-  type IComponentDamageState,
-  type IPendingPSR,
-} from '@/types/gameplay';
+import { MovementType, PSRTrigger, type IPendingPSR } from '@/types/gameplay';
 import {
   planRunningWithDamagePSR,
   type IRunningDamageMover,
   type RunningDamageStep,
 } from '@/utils/gameplay/movement/runningDamagePsr';
 
-const NO_DAMAGE: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-};
+import { makeComponentDamage as damage } from './reachable.test-helpers';
 
 const THREE_FORWARD_STEPS: readonly RunningDamageStep[] = [
   { kind: 'forward', index: 0 },
   { kind: 'forward', index: 1 },
   { kind: 'forward', index: 2 },
 ];
-
-function damage(
-  overrides: Partial<IComponentDamageState> = {},
-): IComponentDamageState {
-  return { ...NO_DAMAGE, ...overrides };
-}
 
 function plan(
   unit: IRunningDamageMover | undefined,

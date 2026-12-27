@@ -5,9 +5,7 @@
  */
 import assert from 'node:assert/strict';
 
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
-import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { coopUnitIdentity } from '../coopMissionAdmission';
@@ -17,6 +15,8 @@ import {
   openRevisionFixture,
   post,
   type IRevisionFixture,
+  launch,
+  recordAce,
 } from './coopMissionCreate.revisionFixture';
 
 let fixture: IRevisionFixture | undefined;
@@ -38,17 +38,7 @@ it('launches recorded pilots and recruits with their own abilities, also on a re
     ],
     guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
   }));
-  applyCampaignPilotRecords(getSQLiteService().getDatabase(), {
-    campaignId: fixture.campaignId,
-    pilots: [
-      {
-        pilotId: 'pilot-unit-ace',
-        earned: 0,
-        unspent: 0,
-        recruit: { name: 'Ace', gunnery: 1, piloting: 2 },
-      },
-    ],
-  });
+  recordAce(fixture.campaignId);
   const pilots = getPilotRepository();
   assert.ok(
     pilots.addAbility('pilot-unit-ace', 'weapon_specialist', undefined, {
@@ -68,9 +58,7 @@ it('launches recorded pilots and recruits with their own abilities, also on a re
   };
   expect((await post(forged, fixture.host)).status).toBe(400);
 
-  const response = await post(fixture.request, fixture.host);
-  assert.equal(response.status, 201, JSON.stringify(response.body));
-  const { matchId } = CreatedSchema.parse(response.body);
+  const matchId = await launch(fixture);
   const launched = await launchedUnits(fixture.store, matchId);
   expect(launched.get('unit-ace')).toMatchObject({
     abilities: expect.arrayContaining(['weapon_specialist', 'edge_when_tac']),
@@ -110,17 +98,7 @@ it('sends a recorded pilot out with no Edge points when the mission plays withou
     host: [{ unitId: 'unit-ace', unitRef: 'atlas-as7-d' }],
     guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
   }));
-  applyCampaignPilotRecords(getSQLiteService().getDatabase(), {
-    campaignId: fixture.campaignId,
-    pilots: [
-      {
-        pilotId: 'pilot-unit-ace',
-        earned: 0,
-        unspent: 0,
-        recruit: { name: 'Ace', gunnery: 1, piloting: 2 },
-      },
-    ],
-  });
+  recordAce(fixture.campaignId);
   assert.ok(
     getPilotRepository().addAbility('pilot-unit-ace', 'edge_when_tac').success,
   );
@@ -145,9 +123,7 @@ it('sends every crew of a fatigue campaign out with its fatigue', async () => {
     guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
   }));
 
-  const response = await post(fixture.request, fixture.host);
-  assert.equal(response.status, 201, JSON.stringify(response.body));
-  const { matchId } = CreatedSchema.parse(response.body);
+  const matchId = await launch(fixture);
   const launched = await launchedUnits(fixture.store, matchId);
   expect(launched.get('unit-ace')?.crewFatigue).toEqual({ points: 9 });
   expect(launched.get('unit-guest')?.crewFatigue).toEqual({ points: 0 });
@@ -168,9 +144,7 @@ it('sends the pilots of a campaign with Toughness out with their score', async (
     ],
   }));
 
-  const response = await post(fixture.request, fixture.host);
-  assert.equal(response.status, 201, JSON.stringify(response.body));
-  const { matchId } = CreatedSchema.parse(response.body);
+  const matchId = await launch(fixture);
   const launched = Array.from(
     (await launchedUnits(fixture.store, matchId)).values(),
   );
@@ -206,9 +180,7 @@ it("sends host's and guest's crews out with the skills of their unit's trade", a
     guest: [{ ...vehicle, unitId: 'unit-guest' }],
   }));
 
-  const response = await post(fixture.request, fixture.host);
-  assert.equal(response.status, 201, JSON.stringify(response.body));
-  const { matchId } = CreatedSchema.parse(response.body);
+  const matchId = await launch(fixture);
   const launched = await launchedUnits(fixture.store, matchId);
   const asDriver = { gunnery: 6, piloting: 7 };
   expect(launched.get('unit-host')).toMatchObject(asDriver);
@@ -233,9 +205,7 @@ it("sends the named seats of host's and guest's 'Mechs out with their own skills
     ],
   }));
 
-  const response = await post(fixture.request, fixture.host);
-  assert.equal(response.status, 201, JSON.stringify(response.body));
-  const { matchId } = CreatedSchema.parse(response.body);
+  const matchId = await launch(fixture);
   const launched = await launchedUnits(fixture.store, matchId);
   const pilot = { gunnery: 5, piloting: 2 };
   expect(launched.get('unit-guest')).toMatchObject({

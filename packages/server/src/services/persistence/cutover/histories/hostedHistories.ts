@@ -1,13 +1,9 @@
 /**
  * Hosted match histories: each `mp_matches` row with its live
- * `mp_match_events`. The live log is checked by the owners recovery and
- * replay already use: the playable-log sequence predicate, the replay
- * surface gate with the host-restart options, and session hydration. The
- * branch records the campaign store keeps for the match stream are
- * resolved against the live log by the match store's own segment reader.
- * An effective head off that live path is a GM rewind, proved from the
- * copied journal by `proveHostedRewind`. Superseded rows are never read as
- * live history; they are compared only with the cut tails.
+ * `mp_match_events`, checked with the owners that recovery and replay use.
+ * An effective head off the live path is a GM rewind, proved from the copied
+ * journal by `proveHostedRewind`. Superseded rows are never read as live
+ * history; they are compared only with the cut tails.
  */
 import { z } from 'zod';
 
@@ -190,9 +186,8 @@ async function verifyBranch(
   superseded: readonly IStoredEventRow[],
   report: (code: SqliteHistoryIssueCode, detail: string) => void,
 ): Promise<{ branchId: string; generation: number } | null> {
-  const supersededEventCount = superseded.length;
   if (!campaign?.has('event_history_branches')) {
-    if (supersededEventCount > 0)
+    if (superseded.length > 0)
       report(
         SqliteHistoryIssueCode.RewoundBranchUnverified,
         'superseded rows exist but no campaign branch records were supplied',
@@ -209,7 +204,7 @@ async function verifyBranch(
     return null;
   }
   if (head === null) {
-    if (supersededEventCount > 0)
+    if (superseded.length > 0)
       report(
         SqliteHistoryIssueCode.RewoundBranchUnverified,
         'superseded rows exist but the match stream has no effective branch',

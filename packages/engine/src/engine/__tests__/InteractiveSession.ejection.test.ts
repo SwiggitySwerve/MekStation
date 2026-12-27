@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { IWeapon } from '@/simulation/ai/types';
-
+import { makeGameUnits } from '@/__tests__/helpers/roster';
 import {
   _resetCombatOutcomeBus,
   subscribeToCombatOutcome,
@@ -17,7 +16,6 @@ import {
   GameSide,
   LockState,
   MovementType,
-  type IGameUnit,
 } from '@/types/gameplay';
 import { createPhysicalAttackResolvedEvent } from '@/utils/gameplay/gameEvents/statusPhysical';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
@@ -26,23 +24,9 @@ import type { IAdaptedUnit } from '../types';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
+import { makeUnmountedLaser } from './attackSessionFixtures';
 
 const MAP_RADIUS = 5;
-
-function makeWeapon(id: string): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-  };
-}
 
 function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   return {
@@ -65,34 +49,11 @@ function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
     pilotConscious: true,
     destroyed: false,
     lockState: LockState.Pending,
-    weapons: [makeWeapon(`${id}-medium-laser`)],
+    weapons: [makeUnmountedLaser(`${id}-medium-laser`)],
     walkMP: 4,
     runMP: 6,
     jumpMP: 0,
   };
-}
-
-function makeGameUnits(): IGameUnit[] {
-  return [
-    {
-      id: 'unit-player',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-player',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'unit-opponent',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-opponent',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
 }
 
 function makeSession(): InteractiveSession {

@@ -49,13 +49,9 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 import ares from '../../../public/data/units/battlemechs/6-dark-age/experimental/Ares ARS-V1 Zeus.json';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 // Keep the named data dependency readable by the Jest cache key scanner.
@@ -317,9 +313,7 @@ describe('native donor structure mass through persistence', () => {
   });
 
   it('undoes adding metadata back to absence, redoes it, tracks dirty state and restores overrides after material replacement', () => {
-    // Start from Drizella WITHOUT donor metadata: the committed catalog now
-    // carries its native locationTonnage/typeByLocation, so build the
-    // metadata-free base explicitly instead of relying on the catalog file.
+    // Base without donor metadata.
     const structureType = drizella.structure?.type;
     if (!structureType)
       throw new Error('Drizella fixture has no structure type');

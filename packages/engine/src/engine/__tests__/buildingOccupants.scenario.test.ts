@@ -16,7 +16,6 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { createUnitFellEvent } from '@/utils/gameplay/gameEvents';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey, hexLine } from '@/utils/gameplay/hexMath';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import {
@@ -26,6 +25,7 @@ import {
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { expectReplay } from './catalogSupport.test-helpers';
 import { recordEvent } from './recordEvent';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -90,12 +90,6 @@ const hits = (battle: ICatalogBattle) =>
     battle,
     GameEventType.AttackResolved,
   ).map(({ damage }) => damage);
-
-/** The recorded events must still give the state the battle ended in. */
-function expectReplay(battle: ICatalogBattle): void {
-  const { id, events, currentState } = battle.session.getSession();
-  expect(deriveState(id, events)).toEqual(currentState);
-}
 
 /** Fire one weapon at the building the target stands in. */
 function shell(battle: ICatalogBattle, name: string): void {

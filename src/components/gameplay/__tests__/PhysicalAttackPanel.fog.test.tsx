@@ -10,65 +10,21 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
-import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
 import { buildPhysicalAttackOptionsByTargetId } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { createPhysicalAttackLockedEvent } from '@/utils/gameplay/gameEvents/statusPhysical';
 
 import { PhysicalAttackPanel } from '../PhysicalAttackPanel';
+import { rosterUnit, unitState } from './PhysicalAttackPanel.test-helpers';
 
 const ATTACKER = 'attacker';
 const SPOTTER = 'spotter';
 const VISIBLE = 'visible-enemy';
 const CONCEALED = 'concealed-enemy';
-
-function unitState(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-  extra: Record<string, unknown> = {},
-): IUnitGameState {
-  return {
-    id,
-    side,
-    position,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    ...extra,
-  } as IUnitGameState;
-}
-
-function rosterUnit(id: string, name: string, side: GameSide) {
-  return {
-    id,
-    name,
-    side,
-    unitRef: `${id}-ref`,
-    pilotRef: `${id}-pilot`,
-    gunnery: 4,
-    piloting: 5,
-  };
-}
 
 enum MeleeWindow {
   Early = 'early',
@@ -287,15 +243,8 @@ describe('PhysicalAttackPanel rejected-order notices', () => {
     seed(session);
     const lockedSession = {
       ...session,
-      events: [
-        {
-          id: 'locked-1',
-          type: GameEventType.PhysicalAttackLocked,
-          sequence: 1,
-          payload: { unitId: ATTACKER },
-        },
-      ],
-    } as unknown as IGameSession;
+      events: [createPhysicalAttackLockedEvent(session.id, 1, 1, ATTACKER)],
+    };
     usePhysicalAttackPlanStore.setState({
       commitPhysicalAttack: () => lockedSession,
       physicalAttackPlan: {

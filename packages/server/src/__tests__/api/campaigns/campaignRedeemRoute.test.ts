@@ -14,7 +14,6 @@ import { createMocks, type Body } from 'node-mocks-http';
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
-import { canonicalGrantTokenPayload } from '@/lib/campaign/grants/campaignGrantToken';
 import { issueShareGrant } from '@/lib/campaign/grants/campaignShareService';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
@@ -24,10 +23,12 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair, signData } from '@/services/vault/IdentityService';
+import { generateKeyPair } from '@/services/vault/IdentityService';
 
-import { seedRow } from './campaignLifecycleGateFixture';
-import { storedCampaign } from './campaignRouteFixture';
+import {
+  signedGrantToken,
+  storeCampaign,
+} from './campaignLifecycleGateFixture';
 
 const CAMPAIGN_ID = 'campaign-to-redeem';
 const SOURCE_INSTANCE = 'a-different-host-instance';
@@ -42,14 +43,6 @@ function envelope(campaignId: string): SerializedCampaign {
     'device-test',
     1,
   );
-}
-
-/** Stores a campaign row with the given authority. */
-function storeCampaign(
-  campaignId: string,
-  authority: SerializedCampaign['authority'],
-): void {
-  seedRow(storedCampaign(campaignId, authority));
 }
 
 async function call(body: Body): Promise<{ status: number; json: unknown }> {
@@ -110,30 +103,7 @@ describe('campaign redeem route', () => {
     return issued.value;
   }
 
-  async function tokenFor(grant: ICampaignGrant): Promise<unknown> {
-    const payload = canonicalGrantTokenPayload({
-      grantId: grant.grantId,
-      campaignId: grant.campaignId,
-      participantId: grant.participantId,
-      scopes: grant.scopes,
-      issuedAt: grant.issuedAt,
-      expiresAt: grant.expiresAt,
-    });
-    const signature = await signData(
-      new TextEncoder().encode(payload),
-      keys.privateKey,
-    );
-    return {
-      grantId: grant.grantId,
-      campaignId: grant.campaignId,
-      participantId: grant.participantId,
-      scopes: grant.scopes,
-      issuedAt: grant.issuedAt,
-      expiresAt: grant.expiresAt,
-      publicKey: toBase64(keys.publicKey),
-      signature: toBase64(signature),
-    };
-  }
+  const tokenFor = (grant: ICampaignGrant) => signedGrantToken(grant, keys);
 
   it('stores a replica record carrying its provenance', async () => {
     const grant = issueGrantFor(CAMPAIGN_ID);

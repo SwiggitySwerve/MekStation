@@ -1,0 +1,100 @@
+/** Catalog routes can validate requests and report errors without loading saved games. */
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+import { logger } from '@/utils/logger';
+
+export type JsonBody = Record<string, unknown>;
+
+export type ApiErrorResponse = {
+  error: string;
+  code?: string;
+};
+
+export interface ApiDataResponse {
+  success: boolean;
+  data?: unknown;
+  error?: string;
+  count?: number;
+}
+
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
+export function rejectUnexpectedMethod(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  allowed: readonly string[],
+  buildBody: (method: string | undefined) => JsonBody = (method) => ({
+    error: `Method ${method} Not Allowed`,
+  }),
+): boolean {
+  if (allowed.includes(req.method ?? '')) return false;
+  res.setHeader('Allow', allowed);
+  res.status(405).json(buildBody(req.method));
+  return true;
+}
+
+export function rejectNonGetDataRequest(
+  req: NextApiRequest,
+  res: NextApiResponse,
+): boolean {
+  if (req.method === 'GET') return false;
+  res
+    .status(405)
+    .json({ success: false, error: 'Method not allowed. Use GET.' });
+  return true;
+}
+
+/** The whole number a query value starts with, or undefined when there is none. */
+export function parseIntOrUndefined(value: string): number | undefined {
+  const parsed = parseInt(value, 10);
+  return isNaN(parsed) ? undefined : parsed;
+}
+
+export function catalogFlag(
+  value: string | string[] | undefined,
+  fallback: boolean,
+): boolean | undefined {
+  if (value === undefined) return fallback;
+  if (value === 'true' || value === '1') return true;
+  if (value === 'false' || value === '0') return false;
+  return undefined;
+}
+
+export function sendLoggedSuccessApiError(
+  res: NextApiResponse,
+  label: string,
+  error: unknown,
+): void {
+  logger.error(label, error);
+  res.status(500).json({
+    success: false,
+    error: apiErrorMessage(error, 'Internal server error'),
+  });
+}
+
+/**
+ * A refused request, thrown so the transaction it is in stores nothing.
+ * `sendCaughtApiError` answers with it.
+ */
+export class RequestRefusal extends Error {
+  constructor(
+    readonly status: 400 | 403,
+    readonly body: ApiErrorResponse,
+  ) {
+    super(body.error);
+  }
+}
+
+export function sendCaughtApiError(
+  res: NextApiResponse,
+  error: unknown,
+  fallback: string,
+): void {
+  if (error instanceof RequestRefusal) {
+    res.status(error.status).json(error.body);
+    return;
+  }
+  res.status(500).json({ error: apiErrorMessage(error, fallback) });
+}

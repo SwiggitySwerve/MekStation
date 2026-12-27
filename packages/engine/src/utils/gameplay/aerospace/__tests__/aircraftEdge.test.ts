@@ -13,6 +13,7 @@ import { applyEvent } from '@/utils/gameplay/gameState/eventDispatch';
 
 import { aerospaceControlChecks } from '../controlRoll';
 import { AerospaceAttackDirection } from '../state';
+import { dice } from './aircraftDice.test-helpers';
 
 const { FRONT, REAR } = AerospaceAttackDirection;
 const { currentState } = overflown(5).getSession();
@@ -24,13 +25,6 @@ const owning = (trigger: string, extra: Partial<IUnitGameState> = {}) => ({
   edgePointsRemaining: 1,
   ...extra,
 });
-
-/** Dice in order; asking for one more than given fails the test. */
-const dice = (faces: number[]) => () => {
-  const face = faces.shift();
-  if (face === undefined) throw new Error('The test ran out of dice');
-  return face;
-};
 
 /** One point of damage to the nose or aft, after a 12 to hit. */
 function struck(

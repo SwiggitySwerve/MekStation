@@ -6,7 +6,6 @@
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import {
   createViewerHistoryService,
   readMatchHistoryLineage,
@@ -214,9 +213,7 @@ async function toldOf(
     playerId: string,
     intentId: string,
     intent: IIntent['intent'],
-  ) => {
-    return refusals(await running.order(playerId, intent, { intentId }));
-  };
+  ) => refusals(await running.order(playerId, intent, { intentId }));
 
   await comeBack('before');
   if (hidden)

@@ -100,8 +100,6 @@ function SpecialAbilitiesCard({
       <div className="mt-3">
         <SPAList
           abilities={spaEntries}
-          variant="expanded"
-          withTooltip
           ariaLabel="Pilot special abilities (read-only summary)"
         />
       </div>
@@ -147,12 +145,7 @@ export function PilotOverviewTab({
   // What a pilot who cannot advance owns, read only. A pilot who can has
   // the abilities editor.
   const spaEntries: readonly ISPAListEntry[] = useMemo(
-    () =>
-      (pilot.abilities ?? []).map((ref) => ({
-        abilityId: ref.abilityId,
-        designation: ref.designation,
-        xpSpent: ref.xpSpent,
-      })),
+    () => pilot.abilities ?? [],
     [pilot.abilities],
   );
 

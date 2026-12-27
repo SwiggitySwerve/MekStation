@@ -20,7 +20,7 @@ import {
 
 describe('Piloting Skill Rolls', () => {
   describe('calculatePSRModifiers', () => {
-    it('should return empty for undamaged unit with no wounds', () => {
+    it('should return empty for an undamaged unit with no wounds or additional modifier', () => {
       const psr: IPendingPSR = createPlainPSR('unit-1');
       const mods = calculatePSRModifiers({
         psr,
@@ -125,16 +125,6 @@ describe('Piloting Skill Rolls', () => {
       });
     });
 
-    it('should not include zero additional modifier', () => {
-      const psr: IPendingPSR = createPlainPSR('unit-1');
-      const mods = calculatePSRModifiers({
-        psr,
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-      });
-      expect(mods).toHaveLength(0);
-    });
-
     it.each([
       [UNIT_QUIRK_IDS.HARD_TO_PILOT, 1],
       [UNIT_QUIRK_IDS.CRAMPED_COCKPIT, 1],
@@ -158,24 +148,18 @@ describe('Piloting Skill Rolls', () => {
 
     it('suppresses source-backed Cramped Cockpit PSR penalties for Small Pilot', () => {
       const psr: IPendingPSR = createPlainPSR('unit-1');
-      const crampedMods = calculatePSRModifiers({
-        psr,
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
-        pilotAbilities: [],
-        isQuadMek: false,
-        pilotingSkill: 5,
-      });
-      const smallPilotMods = calculatePSRModifiers({
-        psr,
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
-        pilotAbilities: ['small_pilot'],
-        isQuadMek: false,
-        pilotingSkill: 5,
-      });
+      const crampedWith = (pilotAbilities: string[]) =>
+        calculatePSRModifiers({
+          psr,
+          componentDamage: DEFAULT_COMP_DAMAGE,
+          pilotWounds: 0,
+          unitQuirks: [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
+          pilotAbilities,
+          isQuadMek: false,
+          pilotingSkill: 5,
+        });
+      const crampedMods = crampedWith([]);
+      const smallPilotMods = crampedWith(['small_pilot']);
 
       expect(crampedMods).toEqual([
         { name: 'Piloting quirks', source: 'quirk', value: 1 },
@@ -183,33 +167,23 @@ describe('Piloting Skill Rolls', () => {
       expect(smallPilotMods).toHaveLength(0);
     });
 
-    it('should apply Stable only to source-backed kick/push PSRs', () => {
-      const kickedMods = calculatePSRModifiers({
-        psr: createKickedPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.STABLE],
-      });
-      const pushedMods = calculatePSRModifiers({
-        psr: createPushedPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        unitQuirks: [UNIT_QUIRK_IDS.STABLE],
-      });
-      const damageMods = calculatePSRModifiers({
-        psr: createPlainPSR('unit-1'),
+    it.each([
+      ['kick', createKickedPSR, -1],
+      ['push', createPushedPSR, -1],
+      ['plain', createPlainPSR, 0],
+    ])('should apply Stable to a %s PSR as %i', (_label, createPSR, value) => {
+      const mods = calculatePSRModifiers({
+        psr: createPSR('unit-1'),
         componentDamage: DEFAULT_COMP_DAMAGE,
         pilotWounds: 0,
         unitQuirks: [UNIT_QUIRK_IDS.STABLE],
       });
 
-      expect(kickedMods).toEqual([
-        { name: 'Piloting quirks', source: 'quirk', value: -1 },
-      ]);
-      expect(pushedMods).toEqual([
-        { name: 'Piloting quirks', source: 'quirk', value: -1 },
-      ]);
-      expect(damageMods).toHaveLength(0);
+      expect(mods).toEqual(
+        value === 0
+          ? []
+          : [{ name: 'Piloting quirks', source: 'quirk', value }],
+      );
     });
   });
 });

@@ -2,8 +2,8 @@
  * What an employer's standing does to the contracts and units it offers. With
  * standing tracking off, or a faction not met, the values are neutral.
  *
- * MekHQ's recruit effects use the company's own faction. A campaign here has
- * none (its faction id is the campaign type), so they are not applied.
+ * MekHQ's recruit effects, which use the company's own faction, are not
+ * applied.
  *
  * @module campaign/markets/marketStandingIntegration
  */

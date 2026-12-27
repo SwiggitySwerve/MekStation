@@ -3,7 +3,6 @@ import {
   MechPartMaterial,
   type IMechPart,
 } from '../../../tabletop/mechKitParts';
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { bounds, section, top, getBox as box } from '../geometry.test-helpers';
 import { phoenixHawkStudy } from '../phoenixHawk';
 import { shadowHawkStudy } from '../shadowHawk';

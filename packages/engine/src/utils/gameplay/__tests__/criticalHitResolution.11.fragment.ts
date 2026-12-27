@@ -1,4 +1,5 @@
 import {
+  ammoAndHeatSinkTorso,
   CriticalEffectType,
   DEFAULT_COMPONENT_DAMAGE,
   makeDiceRoller,
@@ -57,22 +58,7 @@ describe('equipment slots in manifest', () => {
   });
 
   it('does not spend edge_when_explosion when the pilot lacks the trigger', () => {
-    const manifest = buildCriticalSlotManifest({
-      right_torso: [
-        {
-          slotIndex: 0,
-          componentType: 'ammo',
-          componentName: 'AC/20 Ammo',
-          destroyed: false,
-        },
-        {
-          slotIndex: 1,
-          componentType: 'heat_sink',
-          componentName: 'Heat Sink',
-          destroyed: false,
-        },
-      ],
-    });
+    const manifest = ammoAndHeatSinkTorso();
     const roller = makeDiceRoller([1, 1]);
 
     const result = resolveCriticalHits(

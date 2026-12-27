@@ -1,6 +1,6 @@
 /** Holding and passing in the movement phase, played out for each kind of
  * unit: the controls offer one of them wherever both end the same. */
-import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type { IUnitGameState } from '@/types/gameplay';
 
 import {
   GameEventType,
@@ -8,10 +8,9 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
-import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { stayOrders } from '@/utils/gameplay/movement';
 
-import { catalogBattle, catalogUnitFiles } from './catalogBattle';
+import { catalogBattle, catalogUnitFiles, editUnits } from './catalogBattle';
 
 type Patch = (unit: IUnitGameState) => Partial<IUnitGameState>;
 
@@ -26,19 +25,12 @@ function staying(file: string, order: 'hold' | 'pass', patch?: Patch) {
     if (session.getState().phase === GamePhase.Movement) break;
     session.advancePhase();
   }
-  const held = session as unknown as { session: IGameSession };
-  const { currentState, events } = held.session;
-  const start = currentState.units[attacker.id]!;
+  const { events } = session.getSession();
   if (patch) {
-    const next = {
-      ...currentState,
-      units: {
-        ...currentState.units,
-        [attacker.id]: { ...start, ...patch(start) },
-      },
-    };
-    stampFoldRevision(next, events);
-    held.session = { ...held.session, currentState: next };
+    editUnits(session, (units) => {
+      const start = units[attacker.id]!;
+      units[attacker.id] = { ...start, ...patch(start) };
+    });
   }
   const before = session.getState().units[attacker.id]!;
   if (order === 'hold')

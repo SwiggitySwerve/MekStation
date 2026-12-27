@@ -33,17 +33,10 @@ interface IApplyLegAttackInput {
 }
 
 /**
- * Resolve one BA leg attack from `squadId` against `targetUnitId`.
- *
- * Appends a single `LegAttackResolved` event carrying the pre-resolved
- * outcome. Returns the original session unchanged when the attacking
- * squad or target unit cannot be found.
- *
- * The action handler is intentionally side-effect-free beyond appending
- * the event; damage application to the target's armor pipeline (Mek leg
- * armor or Vehicle arc armor) lives downstream in the dispatch layer
- * that consumes this event. The squad's attack action is considered
- * consumed in BOTH the hit and clean-miss cases.
+ * Records a pre-resolved BA leg attack as one `LegAttackResolved` event; a
+ * missing squad or target returns the session unchanged. It applies no damage
+ * and spends no action: the caller consumes the squad's attack, hit or miss.
+ * Live resolution is in `utils/gameplay/physicalAttacks/legAttack.ts`.
  */
 export function applyInteractiveSessionLegAttack(
   input: IApplyLegAttackInput,

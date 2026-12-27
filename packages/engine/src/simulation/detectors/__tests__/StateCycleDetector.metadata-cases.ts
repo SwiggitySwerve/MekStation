@@ -11,7 +11,7 @@ export function runStateCycleMetadataTests({
   getDetector,
 }: StateCycleDetectorTestContext): void {
   describe('anomaly structure and metadata', () => {
-    it('includes battleId in anomaly', () => {
+    it('fills battle ID, turn, null unit and config key', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
       ]);
@@ -33,82 +33,12 @@ export function runStateCycleMetadataTests({
 
       const anomalies = getDetector().detect(events, battleState, 3);
 
-      expect(anomalies[0].battleId).toBe('game-1');
-    });
-
-    it('includes turn number in anomaly', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1, 2),
-        createTurnEndedEvent('game-1', 2, 3),
-        createTurnEndedEvent('game-1', 3, 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies[0].turn).toBe(3);
-    });
-
-    it('sets unitId to null', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1, 2),
-        createTurnEndedEvent('game-1', 2, 3),
-        createTurnEndedEvent('game-1', 3, 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies[0].unitId).toBeNull();
-    });
-
-    it('includes configKey in anomaly', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1, 2),
-        createTurnEndedEvent('game-1', 2, 3),
-        createTurnEndedEvent('game-1', 3, 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies[0].configKey).toBe('stateCycleThreshold');
+      expect(anomalies[0]).toMatchObject({
+        battleId: 'game-1',
+        turn: 3,
+        unitId: null,
+        configKey: 'stateCycleThreshold',
+      });
     });
   });
 

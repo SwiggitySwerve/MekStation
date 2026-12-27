@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -30,6 +29,7 @@ import { detailComparison, checkRegistration } from '../gallery/registration';
 import { fitGallerySeats, HEEL_INSET } from '../gallery/seats';
 import { addSocketSeats } from '../gallery/sockets';
 import { createGalleryVerifier } from '../gallery/verify';
+import { geometrySurface } from './geometrySurface.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 75;
@@ -53,13 +53,7 @@ const body: IMiniatureSurface[] = [G.Upper, G.Lower].map((group) => {
     group === G.Upper
       ? new BoxGeometry(8, 6, 20).translate(-14, 9, 40)
       : new BoxGeometry(5, 5, 20).translate(0, 0, 10);
-  return {
-    group,
-    material: M.Armor,
-    positions: Float32Array.from(mesh.getAttribute('position').array),
-    normals: Float32Array.from(mesh.getAttribute('normal').array),
-    indices: Uint32Array.from(mesh.getIndex()!.array),
-  };
+  return geometrySurface(mesh, M.Armor, group);
 });
 const root = (z: number): IRemoval => ({
   location: L.LEFT_ARM,
@@ -95,6 +89,22 @@ const assemble = (hardware: typeof seats) => ({
     location: L.LEFT_ARM,
   })),
 });
+
+const neckHead: ISectionCut = {
+  ...cut,
+  section: S.HEAD,
+  plane: { point: [0, 2, 34], normal: [0, 1, 0] },
+  bounds: { lo: [-3.7, -5, 30], hi: [3.7, 7, 40] },
+  clipBounds: true,
+};
+
+/** Table-size guns touch across openings this close; goes with new points. */
+const expectGunsToTouch = (input: ReturnType<typeof assemble>) =>
+  expect(
+    createGalleryVerifier(body, input.table, input.level, TONNAGE).checkLoadout(
+      input.loadout,
+    ),
+  ).toEqual(['collision:la-front[0]/la-front-2[0]']);
 
 describe('independent hardpoints for separate printed sockets', () => {
   const bore = (z: number): IRemoval => ({
@@ -137,15 +147,7 @@ describe('independent hardpoints for separate printed sockets', () => {
     expect(
       checkRegistration(pair, fitted, assembleCustomMount(input).placements),
     ).toEqual([]);
-    expect(
-      createGalleryVerifier(
-        body,
-        input.table,
-        input.level,
-        TONNAGE,
-      ).checkLoadout(input.loadout),
-      // Table-size guns touch across openings this close; goes with new points.
-    ).toEqual(['collision:la-front[0]/la-front-2[0]']);
+    expectGunsToTouch(input);
     for (const invalid of [
       stub(38.9),
       { ...nearby, envelope: undefined },
@@ -170,15 +172,7 @@ describe('independent hardpoints for separate printed sockets', () => {
     const input = assemble(seats);
     const { placements } = assembleCustomMount(input);
     expect(checkRegistration(narrow, seats, placements)).toEqual([]);
-    expect(
-      createGalleryVerifier(
-        body,
-        input.table,
-        input.level,
-        TONNAGE,
-      ).checkLoadout(input.loadout),
-      // Table-size guns touch across openings this close; goes with new points.
-    ).toEqual(['collision:la-front[0]/la-front-2[0]']);
+    expectGunsToTouch(input);
     // Two labels for the same opening, an occluded gun, or an uncorroborated
     // neighboring box must not generate another independently measured seat.
     for (const invalid of [
@@ -259,14 +253,8 @@ describe('independent hardpoints for separate printed sockets', () => {
       ).toEqual(seed);
   });
   it('uses the exact nose boundary for a launcher when the neighboring wall crosses an open seam', () => {
-    const box = new BoxGeometry(16, 10, 20).translate(0, 0, 30);
     const surfaces = [
-      {
-        ...body[0],
-        positions: Float32Array.from(box.getAttribute('position').array),
-        normals: Float32Array.from(box.getAttribute('normal').array),
-        indices: Uint32Array.from(box.getIndex()!.array),
-      },
+      geometrySurface(new BoxGeometry(16, 10, 20).translate(0, 0, 30)),
       {
         ...body[0],
         positions: Float32Array.of(3.82, 5.1, 24, 4.8, 5.1, 24, 4.8, 5.1, 25),
@@ -274,13 +262,6 @@ describe('independent hardpoints for separate printed sockets', () => {
         indices: Uint32Array.of(0, 1, 2),
       },
     ];
-    const head: ISectionCut = {
-      ...cut,
-      section: S.HEAD,
-      plane: { point: [0, 2, 34], normal: [0, 1, 0] },
-      bounds: { lo: [-3.7, -5, 30], hi: [3.7, 7, 40] },
-      clipBounds: true,
-    };
     const torso: ISectionCut = {
       ...cut,
       section: S.RIGHT_TORSO,
@@ -316,9 +297,9 @@ describe('independent hardpoints for separate printed sockets', () => {
       },
     };
     const fit = (...roots: IRemoval[]) =>
-      registerTorsoCollars(surfaces, [head, torso], roots);
-    expect(fit(mount)[1].plane.point[0]).toBe(head.bounds!.hi[0]);
-    expect(fit(mount)[0]).toBe(head);
+      registerTorsoCollars(surfaces, [neckHead, torso], roots);
+    expect(fit(mount)[1].plane.point[0]).toBe(neckHead.bounds!.hi[0]);
+    expect(fit(mount)[0]).toBe(neckHead);
     expect(fit({ ...mount, face: undefined })[1]).toBe(torso);
     expect(
       fit(mount, {
@@ -365,20 +346,9 @@ describe('independent hardpoints for separate printed sockets', () => {
     }
   });
   it('recovers a bare flank shifted across the original contact only when the same plate is visible', () => {
-    const shell = new BoxGeometry(18, 10, 20).translate(0, 0, 30);
-    const armor: IMiniatureSurface = {
-      ...body[0],
-      positions: Float32Array.from(shell.getAttribute('position').array),
-      normals: Float32Array.from(shell.getAttribute('normal').array),
-      indices: Uint32Array.from(shell.getIndex()!.array),
-    };
-    const head: ISectionCut = {
-      ...cut,
-      section: S.HEAD,
-      plane: { point: [0, 2, 34], normal: [0, 1, 0] },
-      bounds: { lo: [-3.7, -5, 30], hi: [3.7, 7, 40] },
-      clipBounds: true,
-    };
+    const armor = geometrySurface(
+      new BoxGeometry(18, 10, 20).translate(0, 0, 30),
+    );
     const torso: ISectionCut = {
       ...cut,
       section: S.LEFT_TORSO,
@@ -403,13 +373,13 @@ describe('independent hardpoints for separate printed sockets', () => {
     const fit = (ref: typeof at, material = M.Armor) =>
       registerTorsoCollars(
         [{ ...armor, material }],
-        [head, torso],
+        [neckHead, torso],
         [],
         C.BIPED,
         [ref],
       );
     const adjusted = fit(at);
-    expect(adjusted[0]).toBe(head);
+    expect(adjusted[0]).toBe(neckHead);
     expect(adjusted[1].plane.point[0]).toBeGreaterThan(-6.2);
     expect(adjusted[1].plane.point[0]).toBeLessThan(-5.5);
     expect(fit(previous(-7, 5))[1]).toBe(torso);

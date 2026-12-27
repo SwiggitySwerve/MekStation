@@ -1,7 +1,6 @@
 /**
  * A shoulder or elbow plane can pass through an open-backed launcher.
  * When the print provides a separate joint, take the complete assembly.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

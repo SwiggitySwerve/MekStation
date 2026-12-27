@@ -186,23 +186,14 @@ function deriveMapBlockedRangeHex(
 
   const details =
     'Unit cannot make follow-up movement from a start hex occupied by another unit';
-  return input.withReservedProjection({
-    hex: input.hex,
-    mpCost: input.reservedCost,
-    terrainCost: undefined,
-    elevationDelta: undefined,
-    elevationCost: undefined,
-    path: [input.origin],
-    heatGenerated: 0,
-    movementMode: input.movementMode,
-    reachable: false,
-    movementType: input.mpType,
-    blockedReason: details,
-    movementInvalidReason: 'InvalidDestination',
-    movementInvalidDetails: details,
-    ...input.standUpProjection,
-    ...input.hullDownExitProjection,
-  });
+  return input.withReservedProjection(
+    refusedRangeHex(input, 'InvalidDestination', details, {
+      mpCost: input.reservedCost,
+      path: [input.origin],
+      ...input.standUpProjection,
+      ...input.hullDownExitProjection,
+    }),
+  );
 }
 
 function derivePostureBlockedRangeHex(
@@ -218,22 +209,13 @@ function derivePostureBlockedRangeHex(
 
   if (input.unit.prone && input.standUpProjection.standUpMode === 'careful') {
     const details = 'Careful stand consumes the movement for this turn';
-    return input.withReservedProjection({
-      hex: input.hex,
-      mpCost: input.reservedCost,
-      terrainCost: undefined,
-      elevationDelta: undefined,
-      elevationCost: undefined,
-      path: [input.origin],
-      heatGenerated: 0,
-      movementMode: input.movementMode,
-      reachable: false,
-      movementType: input.mpType,
-      blockedReason: details,
-      movementInvalidReason: 'InvalidDestination',
-      movementInvalidDetails: details,
-      ...input.standUpProjection,
-    });
+    return input.withReservedProjection(
+      refusedRangeHex(input, 'InvalidDestination', details, {
+        mpCost: input.reservedCost,
+        path: [input.origin],
+        ...input.standUpProjection,
+      }),
+    );
   }
 
   if (input.mpType === MovementType.Jump) {
@@ -257,22 +239,13 @@ function derivePostureBlockedRangeHex(
 
   const details = input.standUpProjection.standUpPsrImpossibleReason;
   if (!details) return null;
-  return input.withReservedProjection({
-    hex: input.hex,
-    mpCost: input.reservedCost,
-    terrainCost: undefined,
-    elevationDelta: undefined,
-    elevationCost: undefined,
-    path: [input.origin, input.hex],
-    heatGenerated: 0,
-    movementMode: input.movementMode,
-    reachable: false,
-    movementType: input.mpType,
-    blockedReason: details,
-    movementInvalidReason: 'InvalidDestination',
-    movementInvalidDetails: details,
-    ...input.standUpProjection,
-  });
+  return input.withReservedProjection(
+    refusedRangeHex(input, 'InvalidDestination', details, {
+      mpCost: input.reservedCost,
+      path: [input.origin, input.hex],
+      ...input.standUpProjection,
+    }),
+  );
 }
 
 function deriveBudgetBlockedRangeHex(
@@ -345,23 +318,44 @@ function reservedBudgetBlockedRangeHex(
   input: IPrePathBlockedRangeHexInput,
 ): IMovementRangeHex {
   const details = `Destination is ${input.dist} hexes away, but max range for ${input.mpType} after ${input.reservedAfterLabel} is ${input.maxPathCost}`;
-  return input.withReservedProjection({
+  return input.withReservedProjection(
+    refusedRangeHex(input, 'InsufficientMP', details, {
+      mpCost: input.dist + input.reservedCost,
+      path: [input.origin, input.hex],
+      ...input.standUpProjection,
+      ...input.hullDownExitProjection,
+    }),
+  );
+}
+
+/** A refusal that prices no terrain or height and makes no heat. */
+function refusedRangeHex(
+  input: IPrePathBlockedRangeHexInput,
+  reason: IMovementRangeHex['movementInvalidReason'],
+  details: string,
+  {
+    mpCost,
+    path,
+    ...posture
+  }: Pick<IMovementRangeHex, 'mpCost' | 'path'> &
+    Partial<StandUpProjection & HullDownExitProjection>,
+): IMovementRangeHex {
+  return {
     hex: input.hex,
-    mpCost: input.dist + input.reservedCost,
+    mpCost,
     terrainCost: undefined,
     elevationDelta: undefined,
     elevationCost: undefined,
-    path: [input.origin, input.hex],
+    path,
     heatGenerated: 0,
     movementMode: input.movementMode,
     reachable: false,
     movementType: input.mpType,
     blockedReason: details,
-    movementInvalidReason: 'InsufficientMP',
+    movementInvalidReason: reason,
     movementInvalidDetails: details,
-    ...input.standUpProjection,
-    ...input.hullDownExitProjection,
-  });
+    ...posture,
+  };
 }
 
 function jumpBlockedRangeHex(

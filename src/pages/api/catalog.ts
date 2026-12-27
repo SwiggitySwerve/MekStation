@@ -22,7 +22,7 @@ import {
 import {
   rejectNonGetDataRequest as rejectCatalogNonGet,
   sendLoggedSuccessApiError,
-} from '@/api-routes/routeHelpers';
+} from '@/api-routes/routeHelpers.http';
 
 export default async function handler(
   req: NextApiRequest,

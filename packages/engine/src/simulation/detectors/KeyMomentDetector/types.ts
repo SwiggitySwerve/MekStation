@@ -21,7 +21,7 @@ export { countOperationalUnits, getUnitName };
 export type { BattleUnit, BattleState };
 
 export type MomentFactory = (
-  type: string,
+  type: KeyMomentType,
   event: IGameEvent,
   description: string,
   relatedUnitIds: string[],
@@ -35,16 +35,6 @@ export type KeyMomentHandler = (
   state: DetectorTrackingState,
   createMoment: MomentFactory,
 ) => IKeyMoment[];
-
-// Event Payload Types
-// Audit 2026-06-09 G (W5.1b): the detector-local payload duplicates
-// (ICriticalHitPayload / IAmmoExplosionPayload / IHeatEffectAppliedPayload /
-// IAttackResolvedExtended) that lived here "until added to
-// GameSessionInterfaces" diverged from the canonical shapes the emitters
-// actually produce (`attackerFacing` vs `attackerArc`, `heat` vs
-// `heatLevel`). The canonical types now exist in
-// `@/types/gameplay/GameSessionInterfaces` and are consumed directly via
-// the typed `getPayload(event, GameEventType.X)` lookup — no local copies.
 
 // Internal Tracking State
 

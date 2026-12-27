@@ -1,16 +1,16 @@
 /**
  * CostLedger
  *
- * Lists every composed Intent Item with its MP cost and a running total,
+ * Lists every composed Intent Item with its MP cost and the supplied total,
  * evaluated against each candidate Movement Budget (Walk / Run / Jump MP as
  * modified by damage + heat, supplied by the `selectBudgetOptions` selector).
  * Per-budget affordability columns show affordable / affordable- exhausted (0
  * MP remaining) / over-budget. A world change that makes the running total
  * exceed a previously-affordable budget flags the ledger and, via
  * `overBudgetUnderEveryBudget`, blocks Lock-In (the resolver reads the same
- * signal). All MP values originate from the movement rules — the ledger
- * performs no cost math beyond summing the rules-derived per-item costs into a
- * total.
+ * signal). All MP values originate from the movement rules: the composer
+ * supplies the rows and the total, and the ledger only subtracts that total
+ * from each budget.
  */
 
 import React from 'react';

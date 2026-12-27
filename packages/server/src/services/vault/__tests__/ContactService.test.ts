@@ -1,12 +1,20 @@
 /**
- * Contact Service Tests
- *
- * Tests for contact management including adding, updating, and removing contacts.
+ * @jest-environment node
  */
 
+import Database from 'better-sqlite3';
+
+import { ContactRepository } from '@/services/vault/ContactRepository';
 import { ContactService } from '@/services/vault/ContactService';
 
-import { MockContactRepository } from './contactService.test-helpers';
+let database: Database.Database;
+
+jest.mock('@/services/persistence', () => ({
+  getSQLiteService: () => ({
+    initialize: jest.fn(),
+    getDatabase: () => database,
+  }),
+}));
 
 const mockIdentityRepo = {
   getActive: jest.fn().mockResolvedValue(null),
@@ -18,13 +26,14 @@ jest.mock('@/services/vault/IdentityRepository', () => ({
 
 describe('ContactService', () => {
   let service: ContactService;
-  let mockRepo: MockContactRepository;
 
   beforeEach(() => {
-    mockRepo = new MockContactRepository();
-    service = new ContactService(mockRepo as never);
+    database = new Database(':memory:');
+    service = new ContactService(new ContactRepository());
     mockIdentityRepo.getActive.mockResolvedValue(null);
   });
+
+  afterEach(() => database.close());
 
   describe('addContact', () => {
     it('should add a contact with valid friend code', async () => {
@@ -147,7 +156,10 @@ describe('ContactService', () => {
       await service.addContact({ friendCode: 'AAAA-AAAA-AAAA-AAA2' });
 
       const contacts = await service.getAllContacts();
-      expect(contacts).toHaveLength(2);
+      expect(contacts.map(({ friendCode }) => friendCode)).toEqual([
+        'AAAA-AAAA-AAAA-AAA2',
+        'ZZZZ-ZZZZ-ZZZZ-ZZZ2',
+      ]);
     });
   });
 

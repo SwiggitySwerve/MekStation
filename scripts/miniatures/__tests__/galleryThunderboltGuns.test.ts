@@ -2,15 +2,11 @@
  * The Thunderbolt gallery fits the primitive casting at heavy weapon size.
  * @spec docs/miniature-weapon-mounts.md
  */
-import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import {
-  LEVELS,
-  MountLevel,
-} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { HardpointFacing } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   SectionId as S,
@@ -23,14 +19,20 @@ import {
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { hangingBacks } from '../gallery/gunBacks';
-import { measureLevel } from '../gallery/measure';
 import { createGalleryVerifier } from '../gallery/verify';
 import { seatHardware, segmentBodySurfaces } from '../meshMemory';
 import { contactPoints, meshTree } from '../mounts/checks';
 import { weaponSizeFailures } from '../weaponSizeCheck';
 import {
+  laserBattery,
+  namedRow,
+  ORDINARY_GUNS,
+  sections,
+} from './galleryGuns.test-support';
+import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -43,62 +45,18 @@ const load = galleryPrintFixture(id);
 async function measure() {
   const { body } = exactGalleryPrint(id).job;
   const print = await load();
-  const { geometry, asset, stockId, stock } = print;
-  const loadouts = stock.map((row) => row.roster.loadout);
-  const input = { asset, geometry, body, stockId, loadouts, views: false };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
+  const { stock } = print;
+  const { studio, board } = await measureBothLevels(body, print);
   return { stock, tonnage: body.tonnage, studio, board };
 }
 
 let cached: ReturnType<typeof measure> | undefined;
 const measured = () => (cached ??= measure());
 
-function guns(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: `${location}:${i}:${name}`,
-    equipmentId: name,
-    name,
-    location,
-    isRearMounted: false,
-  }));
-}
-
 const sides = [L.LEFT_TORSO, L.RIGHT_TORSO];
-const arms = [L.LEFT_ARM, L.RIGHT_ARM];
-const sections = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  ...arms.map((location) => [location, 8] as const),
-  ...sides.map((location) => [location, 12] as const),
-] as const;
 
 const repeat = (name: string, count: number) => Array<string>(count).fill(name);
-const battery = sections.flatMap(([location, slots]) =>
-  guns(location, repeat('Medium Laser', slots)),
-);
-
-// Exercise the largest repeated sets that fit the section, up to four guns.
-const ordinary = [
-  ['Medium Laser', 1],
-  ['Machine Gun', 1],
-  ['SRM 2', 1],
-  ['SRM 4', 1],
-  ['LRM 5', 1],
-  ['Large Laser', 2],
-  ['SRM 6', 2],
-  ['LRM 10', 2],
-  ['PPC', 3],
-  ['AC/5', 4],
-  ['LRM 15', 3],
-] as const;
+const battery = laserBattery(namedRow);
 
 itWithModels(
   'fits all 246 stock guns and the 47-laser battery at table size',
@@ -147,7 +105,7 @@ for (const level of LEVELS) {
       } = await measured();
       const verifier = createGalleryVerifier(surfaces, table, level, tonnage);
       function check(location: L, names: string[]) {
-        const issues = verifier.checkLoadout(guns(location, names));
+        const issues = verifier.checkLoadout(namedRow(location, names));
         expect({ location, names, issues }).toEqual({
           location,
           names,
@@ -155,7 +113,7 @@ for (const level of LEVELS) {
         });
       }
       for (const [location, slots] of sections) {
-        for (const [name, size] of ordinary) {
+        for (const [name, size] of ORDINARY_GUNS) {
           const limit = Math.min(4, Math.floor(slots / size));
           for (let n = 1; n <= limit; n++) check(location, repeat(name, n));
         }
@@ -199,7 +157,7 @@ for (const level of LEVELS) {
           ),
         },
         tonnage,
-        loadout: guns(L.HEAD, ['SRM 4']),
+        loadout: namedRow(L.HEAD, ['SRM 4']),
       });
       expect(rack.placements).toHaveLength(1);
       expect(visor.has).toBe(true);
@@ -221,7 +179,7 @@ for (const level of LEVELS) {
           surfaces,
         },
       } = await measured();
-      const loadout = guns(L.RIGHT_ARM, repeat('Medium Laser', 8));
+      const loadout = namedRow(L.RIGHT_ARM, repeat('Medium Laser', 8));
       const arm = table.hardpoints.filter((s) => s.location === L.RIGHT_ARM);
       expect(arm).toHaveLength(8);
       for (const loss of [S.RIGHT_HAND, S.RIGHT_FOREARM]) {

@@ -10,9 +10,8 @@ import type {
 } from './gameSessionMidMoveChecks';
 import type { walkedTo } from './gameSessionMoveStop';
 
-import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
-import { appendEvent } from './gameSessionEvents';
 import { forceWall } from './gameSessionForcedWall';
+import { appendMovementInterrupted } from './gameSessionMoveRoll';
 
 /** `psr` is absent for a ProtoMech, which rolls nothing and does 1 damage. */
 export type IWallCheck = Omit<Parameters<MidMoveCheckHandler>[1], 'psr'> &
@@ -50,15 +49,7 @@ export function breakThroughWall(walked: typeof walkedTo) {
       ...counted,
     };
     return {
-      session: appendEvent(
-        current,
-        createMovementInterruptedEvent({
-          gameId: current.id,
-          sequence: current.events.length,
-          turn: current.currentState.turn,
-          payload: ended,
-        }),
-      ),
+      session: appendMovementInterrupted(current, ended),
       ended,
     };
   };

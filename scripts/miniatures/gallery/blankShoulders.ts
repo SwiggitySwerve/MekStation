@@ -1,7 +1,6 @@
 /**
  * A flat pair of blank shoulder doors can locate a launcher even when
  * there are no printed bores to remove. Never count a door as a weapon.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3 } from 'three';
 

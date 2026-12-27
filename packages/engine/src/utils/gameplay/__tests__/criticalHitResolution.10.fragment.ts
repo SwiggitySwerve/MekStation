@@ -1,4 +1,5 @@
 import {
+  ammoAndHeatSinkTorso,
   CriticalEffectType,
   DEFAULT_COMPONENT_DAMAGE,
   makeDiceRoller,
@@ -113,22 +114,7 @@ describe('equipment slots in manifest', () => {
   });
 
   it('spends edge_when_explosion to avoid an ammo critical when another slot is hittable', () => {
-    const manifest = buildCriticalSlotManifest({
-      right_torso: [
-        {
-          slotIndex: 0,
-          componentType: 'ammo',
-          componentName: 'AC/20 Ammo',
-          destroyed: false,
-        },
-        {
-          slotIndex: 1,
-          componentType: 'heat_sink',
-          componentName: 'Heat Sink',
-          destroyed: false,
-        },
-      ],
-    });
+    const manifest = ammoAndHeatSinkTorso();
     const roller = makeDiceRoller([1, 1, 1, 2]);
 
     const result = resolveCriticalHits(

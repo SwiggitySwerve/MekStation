@@ -1,7 +1,6 @@
 /**
  * MP-RECOVERY-UNITS-2: real activated-branch boot and legacy custom definitions.
  */
-import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -51,6 +50,7 @@ import {
 } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 const AT = '2026-10-18T00:00:00.000Z';
 let dir: string, store: DurableMatchStore;
@@ -82,9 +82,8 @@ function meta(id: string, unitRef?: string): IMatchMeta {
 }
 
 /**
- * `current`: launched as the host does, with the match's own ID on a
- * producer 3 opening and hosted (seeded) dice. `legacy`: the original bare
- * construction, kept as a retained recording through `logOf`.
+ * `current`: the live writer (release 4) with hosted (seeded) dice.
+ * `legacy`: the bare construction, a retained recording through `logOf`.
  */
 type Producer = 'current' | 'legacy';
 const PRODUCERS: readonly Producer[] = ['current', 'legacy'];
@@ -159,18 +158,7 @@ beforeEach(async () => {
   getSQLiteService({ path: path.join(dir, 'journal.db') }).initialize();
   store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
   _setCombatJournalAuthorityModeForTests('off');
-  global.fetch = (async (input) => {
-    const url = new URL(String(input), 'http://localhost');
-    const data = readFileSync(
-      path.join(process.cwd(), 'public', decodeURIComponent(url.pathname)),
-      'utf8',
-    );
-    return {
-      ok: true,
-      status: 200,
-      json: async () => JSON.parse(data) as unknown,
-    } as Response;
-  }) as typeof fetch;
+  global.fetch = strictCatalogFetch();
 });
 afterEach(async () => {
   jest.restoreAllMocks();

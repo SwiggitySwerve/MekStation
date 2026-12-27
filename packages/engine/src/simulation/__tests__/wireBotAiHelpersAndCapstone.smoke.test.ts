@@ -1,15 +1,6 @@
 /**
- * Per-change smoke test for `wire-bot-ai-helpers-and-capstone`.
- *
- * Asserts the four orphan-wiring fixes:
- *   1. BotPlayer.selectTarget is now called with the attacker, so the
- *      threat-scored target wins (not uniform random).
- *   2. applyHeatBudget trims the fire list in playAttackPhase.
- *   3. RetreatTriggered → unit's `isRetreating` latches; subsequent
- *      `selectMovementType` falls through `retreatMovementType` (Run /
- *      Walk, never Jump).
- *   4. playPhysicalAttackPhase returns null when no targets are in
- *      melee range, and emits PhysicalAttackDeclared when one is.
+ * Smoke test of two BotPlayer paths: a retreating unit's move never jumps, and
+ * the physical attack phase declares an attack only on a live adjacent target.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -18,21 +9,11 @@ import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import {
   DEFAULT_BEHAVIOR,
   type IAIUnitState,
-  type IBotBehavior,
   type IWeapon,
 } from '@/simulation/ai/types';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  Facing,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
-  type IGameSession,
-  type IUnitGameState,
-} from '@/types/gameplay';
+import { Facing, GameEventType, MovementType } from '@/types/gameplay';
+import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 
 function makeAIUnit(
   unitId: string,
@@ -55,84 +36,6 @@ function makeAIUnit(
   };
 }
 
-function makeUnitGameState(
-  id: string,
-  side: GameSide,
-  position: { q: number; r: number },
-  overrides: Partial<IUnitGameState> = {},
-): IUnitGameState {
-  return {
-    id,
-    side,
-    position,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: { head: 9, ct: 12, lt: 10, rt: 10, la: 8, ra: 8, ll: 10, rl: 10 },
-    structure: {
-      head: 3,
-      ct: 8,
-      lt: 6,
-      rt: 6,
-      la: 4,
-      ra: 4,
-      ll: 6,
-      rl: 6,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    ...overrides,
-  };
-}
-
-function makeMockSession(
-  units: IUnitGameState[],
-  overrides: Partial<IGameSession> = {},
-): IGameSession {
-  const unitsRecord: Record<string, IUnitGameState> = {};
-  for (const u of units) unitsRecord[u.id] = u;
-  const config = {
-    mapRadius: 5,
-    turnLimit: 20,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-  };
-  return {
-    id: 'test-session',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    config,
-    units: units.map((u) => ({
-      id: u.id,
-      name: u.id,
-      side: u.side,
-      unitRef: u.id,
-      pilotRef: 'default',
-      gunnery: 4,
-      piloting: 5,
-    })),
-    events: [],
-    currentState: {
-      gameId: 'test-session',
-      status: GameStatus.Active,
-      phase: GamePhase.Movement,
-      turn: 1,
-      activeUnitId: undefined,
-      currentSide: GameSide.Player,
-      initiativeOrder: [],
-      units: unitsRecord,
-      turnEvents: [],
-    },
-    ...overrides,
-  } as IGameSession;
-}
-
 describe('wire-bot-ai-helpers-and-capstone — smoke test', () => {
   describe('RetreatAI wiring in BotPlayer (orphan helper #3)', () => {
     it('selectMovementType returns Run for retreating unit when both walk + run available', () => {
@@ -148,22 +51,7 @@ describe('wire-bot-ai-helpers-and-capstone — smoke test', () => {
         isRetreating: true,
         retreatTargetEdge: 'north',
       });
-      const grid = (() => {
-        const hexes = new Map<string, unknown>();
-        for (let q = -5; q <= 5; q++) {
-          for (let r = -5; r <= 5; r++) {
-            if (Math.abs(q + r) <= 5) {
-              hexes.set(`${q},${r}`, {
-                coord: { q, r },
-                occupantId: null,
-                terrain: 'clear',
-                elevation: 0,
-              });
-            }
-          }
-        }
-        return { config: { radius: 5 }, hexes } as never;
-      })();
+      const grid = createMinimalGrid(5);
       const evt = bot.playMovementPhase(aiUnit, grid, {
         walkMP: 4,
         runMP: 6,

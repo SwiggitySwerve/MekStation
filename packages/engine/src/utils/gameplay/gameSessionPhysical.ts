@@ -27,10 +27,7 @@ import { dislodgeFromDownedFlyers } from './battlearmor/swarmDislodge';
 import { collapseBuildings } from './buildingCollapse';
 import { resolveBuildingStrikes } from './buildingStrike';
 import { d6RollerFromDice, type DiceRoller } from './diceTypes';
-import {
-  createPhysicalAttackDeclaredEvent,
-  createPhysicalAttackResolvedEvent,
-} from './gameEvents';
+import { createPhysicalAttackDeclaredEvent } from './gameEvents';
 import { isActivationComplete } from './gameSessionActivation';
 import {
   appendEvent,
@@ -79,7 +76,6 @@ import {
 } from './physicalAttacks';
 import { physicalAttacksSpent } from './physicalAttacks/actionCount';
 import { limbsOfOrder } from './physicalAttacks/bothArms';
-import { isPhysicalWeaponAttack } from './physicalAttacks/carriedWeapons';
 import { canClub, canFindClub } from './physicalAttacks/clubs';
 import { canGasAttack } from './physicalAttacks/gasAttack';
 import {
@@ -123,27 +119,23 @@ const STANDARD_PHYSICAL_RESTRICTION_RESOLVERS: Partial<
 function restrictionForPhysicalAttack(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {
-  const resolver = STANDARD_PHYSICAL_RESTRICTION_RESOLVERS[input.attackType];
-  if (resolver) {
-    return resolver(input);
-  }
-  if (isPhysicalWeaponAttack(input.attackType)) {
-    return canMeleeWeapon(input);
-  }
-  return { allowed: true };
+  // A type without a resolver of its own is a hand weapon; `canMeleeWeapon`
+  // refuses anything that is not.
+  const resolver =
+    STANDARD_PHYSICAL_RESTRICTION_RESOLVERS[input.attackType] ?? canMeleeWeapon;
+  return resolver(input);
 }
 
-/**
- * Declare a physical
- * attack. Validates restrictions; on rejection emits `AttackInvalid`
- * with the restriction reason. On accept emits
- * `PhysicalAttackDeclared`.
- */
 export type {
   IPhysicalAttackContext,
   IPhysicalAttackOrderContext,
 } from './gameSessionPhysicalHelpers';
 
+/**
+ * Declare a physical attack, which emits `PhysicalAttackDeclared`. A blow the
+ * rules refuse appends `PhysicalAttackResolved` with the reason in `location`,
+ * or returns the session unchanged in a sequenced battle.
+ */
 export function declarePhysicalAttack(
   session: IGameSession,
   attackerId: string,
@@ -261,35 +253,14 @@ function declareBlow(
 
   if (!restriction.allowed) {
     if (session.currentState.sequencedTurns) return session;
-    // Rejections surface as a
-    // `PhysicalAttackResolved { hit:false, roll:0, toHitNumber:Infinity }`
-    // event whose `location` field carries the reason code so replay +
-    // UI can distinguish rejections from rolled misses. A future change
-    // can promote this to a dedicated `PhysicalAttackInvalid` event.
-    const sequence = session.events.length;
-    const { turn } = session.currentState;
-    return appendEvent(
+    // The reason code travels in `location`, so replay and UI can tell a
+    // refusal from a rolled miss.
+    return appendInvalidPhysicalResolution(
       session,
-      createPhysicalAttackResolvedEvent(
-        session.id,
-        sequence,
-        turn,
-        attackerId,
-        targetId,
-        attackType,
-        0,
-        Infinity,
-        false,
-        undefined,
-        buildRestrictionEventReason(restriction),
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        weaponPhase(session),
-      ),
+      session.currentState.turn,
+      { attackerId, targetId, attackType },
+      buildRestrictionEventReason(restriction),
+      weaponPhase(session),
     );
   }
 

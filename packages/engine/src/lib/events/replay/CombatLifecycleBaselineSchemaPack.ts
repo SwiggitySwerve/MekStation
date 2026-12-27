@@ -1,13 +1,10 @@
 /**
  * Combat lifecycle and initiative baseline schema pack.
  *
- * Strict concrete v1 payload schemas for the eight lifecycle/initiative
- * discriminants the frozen schema-pack-inventory row assigns to this pack:
- * `GameCreated`, `GameStarted`, `GameEnded`, `TurnStarted`, `TurnEnded`,
- * `PhaseChanged`, `InitiativeRolled`, `InitiativeOrderSet` — registered at
- * baseline v1 with no transitions, keyed by the RUNTIME `GameEventType`
- * values (`game_created`, ...). The `satisfies` clause makes the pack
- * exhaustive against the local eight-member union at compile time.
+ * Strict concrete v1 payload schemas for the `CombatLifecycleEventType` events,
+ * registered at baseline v1 with no transitions, keyed by the RUNTIME
+ * `GameEventType` values. The `satisfies` clause makes the pack exhaustive
+ * against that union at compile time.
  *
  * Resolved setup/initiative inputs are RETAINED data: `InitiativeRolled`
  * keeps the raw 2d6 values, modifiers, totals, Tactical Genius audit

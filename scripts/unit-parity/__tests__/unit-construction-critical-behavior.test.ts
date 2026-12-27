@@ -1,21 +1,12 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
+import derivation from '../../../config/reference-policy/derivation.json';
 import { BlkParserService } from '../../../packages/engine/src/services/conversion/BlkParserService';
 import { resetEquipmentLoader } from '../../../packages/engine/src/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
   resetEquipmentLookupService,
 } from '../../../packages/engine/src/services/equipment/EquipmentLookupService';
-import {
-  getEquipmentRegistry,
-  resetEquipmentRegistry,
-} from '../../../packages/engine/src/services/equipment/EquipmentRegistry';
-import { resetHandlerInitialization } from '../../../packages/engine/src/services/units/handlers/initializeHandlers';
+import { resetEquipmentRegistry } from '../../../packages/engine/src/services/equipment/EquipmentRegistry';
 import { UnitLoaderService } from '../../../packages/engine/src/services/units/unitLoaderService';
-import { resetUnitTypeRegistry } from '../../../packages/engine/src/services/units/UnitTypeRegistry';
-import { resetUnitValidationRules } from '../../../packages/engine/src/services/validation/initializeUnitValidation';
-import { resetUnitValidationOrchestrator } from '../../../packages/engine/src/services/validation/UnitValidationOrchestrator';
 import { evaluateBlkFailedEquipment } from '../../../packages/engine/src/utils/validation/failedEquipment';
 import {
   getMechValidationTonnage,
@@ -24,11 +15,10 @@ import {
 import {
   BEHAVIOR_CELL_IDS,
   BEHAVIOR_GOAL_PINS,
-  type IValidationOutcome,
 } from '../unit-construction-behavior';
 import {
-  CRITICAL_CONSUMER_CELL_IDS,
   CRITICAL_NON_CONSUMER_CELL_IDS,
+  CRITICAL_CONSUMER_CELL_IDS,
   CRITICAL_RULE_PINS,
   buildSubtypeCriticalProbeDesigns,
   criticalBehaviorLocalSetting,
@@ -47,6 +37,13 @@ import {
 import acceptance from '../unit-construction-settings-acceptance.json';
 import { renderMechCalculations } from '../unit-construction-validity';
 import { captureConstructionWeights } from '../unit-construction-weights';
+import {
+  okOutcome,
+  registerCatalogHooks,
+  VERIFIER_SETTINGS,
+} from './unit-construction-behavior.test-helpers';
+
+const { goalPins } = derivation;
 
 // Equipment catalog reads public/data/equipment/official from disk under jsdom.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -84,49 +81,11 @@ const NON_CONSUMER_CELLS: readonly (readonly [string, string])[] = [
   ['vehicles', 'TestTank'],
 ];
 
-const okOutcome = (
-  isValid: boolean,
-  errors: readonly string[] = isValid ? [] : ['opaque-validation-error'],
-  handlerName = 'InjectedHandler',
-): IValidationOutcome => ({
-  stage: 'ok',
-  isValid,
-  errors,
-  warnings: [],
-  handlerName,
-});
-
-beforeEach(async () => {
-  resetHandlerInitialization();
-  resetUnitTypeRegistry();
-  resetUnitValidationRules();
-  resetUnitValidationOrchestrator();
-  await getEquipmentRegistry().initialize();
-  await getEquipmentLookupService().initialize();
-});
-
-afterEach(() => {
-  resetEquipmentLookupService();
-  resetEquipmentRegistry();
-  resetEquipmentLoader();
-  resetHandlerInitialization();
-  resetUnitTypeRegistry();
-  resetUnitValidationRules();
-  resetUnitValidationOrchestrator();
-});
+registerCatalogHooks();
 
 describe('pinned Java citations, consumer completeness, and module hygiene', () => {
   test('matches goalPins in config/reference-policy/derivation.json and covers every showCorrectCritical consumer in SETTING_SPECS', () => {
-    const raw = fs.readFileSync(
-      path.join(process.cwd(), 'config/reference-policy/derivation.json'),
-      'utf8',
-    );
-    const match = /"goalPins"\s*:\s*\{[\s\S]*?\}/.exec(raw);
-    expect(match).not.toBeNull();
-    const parsed = JSON.parse(`{${match![0]}}`) as {
-      goalPins: Record<string, string>;
-    };
-    expect(BEHAVIOR_GOAL_PINS.megamek).toBe(parsed.goalPins.megamek);
+    expect(BEHAVIOR_GOAL_PINS.megamek).toBe(goalPins.megamek);
 
     const spec = settingSpec('showCorrectCritical');
     expect(spec).toBeDefined();
@@ -145,7 +104,7 @@ describe('pinned Java citations, consumer completeness, and module hygiene', () 
     for (const cls of expectedClasses) {
       const pin = CRITICAL_RULE_PINS[cls];
       expect(pin).toBeDefined();
-      expect(pin.megamekCommit).toBe(parsed.goalPins.megamek);
+      expect(pin.megamekCommit).toBe(goalPins.megamek);
       expect(pin.site).toMatch(/Test\w+\.java:\d+/);
       expect(pin.xmlSite).toMatch(
         /TestXMLOption\.java:\d+|UnitVerifierOptions\.xml:\d+|EntityVerifier\.java:\d+/,
@@ -557,32 +516,7 @@ describe('controls, critical-only error attribution, and adverse detection', () 
 
 describe('integration seam with compareSettings', () => {
   test('plugs criticalBehaviorLocalSetting into LocalSettingFn across all 3 consumers and non-consumers', () => {
-    const baseSettings: Record<string, unknown> = {
-      getWeightCeilingEngine: 'HALF_TON',
-      getWeightCeilingStructure: 'HALF_TON',
-      getWeightCeilingArmor: 'HALF_TON',
-      getWeightCeilingControls: 'HALF_TON',
-      getWeightCeilingWeapons: 'TON',
-      getWeightCeilingTargComp: 'TON',
-      getWeightCeilingGyro: 'HALF_TON',
-      getWeightCeilingTurret: 'HALF_TON',
-      getWeightCeilingLifting: 'HALF_TON',
-      getWeightCeilingPowerAmp: 'HALF_TON',
-      getMaxOverweight: 0,
-      getMinUnderweight: 1,
-      showOverweightedEntity: true,
-      showUnderweightEntity: false,
-      showCorrectArmor: true,
-      showCorrectCritical: true,
-      showFailedEquip: true,
-      showIncorrectIntroYear: true,
-      getIntroYearMargin: 5,
-      skip: false,
-      getTargetingComputerCrits: 0,
-      getPrintSize: 70,
-      gameYear: -1,
-      ammoTechLevel: 1,
-    };
+    const baseSettings: Record<string, unknown> = VERIFIER_SETTINGS;
 
     const rows: ISettingsRow[] = [
       ...CONSUMER_CELLS.map(([family, verifierClass]) => ({

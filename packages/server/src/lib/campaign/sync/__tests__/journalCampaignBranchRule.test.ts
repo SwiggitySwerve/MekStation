@@ -120,45 +120,22 @@ describe('journal campaign branch rule', () => {
     branches.backfillGenesisBranches();
     const store = new JournalCampaignEventStore(journalOf(db), branches);
 
-    await expect(
-      store.appendCommandBatch(CAMPAIGN_ID, {
-        commandId: 'cmd-arbitrary',
-        events: [campaignEvent(1)],
-        expectedPostStateDigest: 'd'.repeat(64),
-        branchId: 'candidate-1',
-      }),
-    ).rejects.toThrow(CampaignStaleBranchError);
+    const refused = store.appendCommandBatch(CAMPAIGN_ID, {
+      commandId: 'cmd-arbitrary',
+      events: [campaignEvent(1)],
+      expectedPostStateDigest: 'd'.repeat(64),
+      branchId: 'candidate-1',
+    });
+    await expect(refused).rejects.toThrow(CampaignStaleBranchError);
+    // The campaign refusal vocabulary keys on this exact code string.
+    await expect(refused).rejects.toMatchObject({
+      code: 'STALE_BRANCH',
+      effectiveBranchId: 'root',
+      requestedBranchId: 'candidate-1',
+    });
 
     // Nothing was written: a refused append is not a partial one.
     expect(storedBranchIds(db)).toStrictEqual(['root']);
-  });
-
-  it('R3c: the refusal carries the code the client door keys on', async () => {
-    const db = database();
-    const seeded = new JournalCampaignEventStore(journalOf(db));
-    await appendCampaignEvent(seeded, CAMPAIGN_ID, campaignEvent(0));
-    const branches = new SQLiteEventHistoryBranchStore(db);
-    branches.backfillGenesisBranches();
-    const store = new JournalCampaignEventStore(journalOf(db), branches);
-
-    const refusal = await store
-      .appendCommandBatch(CAMPAIGN_ID, {
-        commandId: 'cmd-arbitrary',
-        events: [campaignEvent(1)],
-        expectedPostStateDigest: 'd'.repeat(64),
-        branchId: 'candidate-1',
-      })
-      .then(
-        () => null,
-        (error: unknown) => error as CampaignStaleBranchError,
-      );
-
-    // The DISCRIMINANT, not the message and not the class. The campaign
-    // refusal vocabulary keys on this exact string, so a rename here silently stops a client recognising the
-    // refusal while every class-level assertion stays green.
-    expect(refusal?.code).toStrictEqual('STALE_BRANCH');
-    expect(refusal?.effectiveBranchId).toStrictEqual('root');
-    expect(refusal?.requestedBranchId).toStrictEqual('candidate-1');
   });
 
   it('R3b: without a branch store, a non-root id is still refused', async () => {
@@ -261,14 +238,8 @@ describe('journal campaign branch rule', () => {
 
     const store = new JournalCampaignEventStore(journalOf(db), branches);
 
-    // The branch the activation installed is the one the rule now takes:
-    // naming it passes the rule (any later failure is a DIFFERENT, named
-    // one), and naming the superseded branch is refused by the same rule
-    // that refused an arbitrary id before the activation.
-    // Naming the newly effective branch PASSES THE RULE: what comes back
-    // is a typed sequence conflict, not a stale-branch refusal. The
-    // distinction is the whole row - the branch was admitted, and a
-    // different, named thing failed after it.
+    // No expectedRevision here, so this proves branch admission only: the
+    // new branch passes the rule and then hits a typed sequence conflict.
     const onCandidate = await store.appendCommandBatch(CAMPAIGN_ID, {
       commandId: 'cmd-on-candidate',
       events: [campaignEvent(2)],
@@ -276,14 +247,6 @@ describe('journal campaign branch rule', () => {
       branchId: 'candidate-1',
     });
     expect(onCandidate.kind).toBe('sequence-conflict');
-
-    // NOT claimed: a committed append ONTO the new branch. A campaign
-    // sequence is stream-global while a candidate branch is anchored at a
-    // base revision, so the store's `expectedRevision: sequence` is
-    // branch-unaware. Resolving the expected REVISION from the branch
-    // head - as this seam resolved the branch ID - belongs with 16.2,
-    // where a rewind REPLAYS the campaign onto the new branch rather than
-    // appending at its old sequence.
 
     await expect(
       store.appendCommandBatch(CAMPAIGN_ID, {

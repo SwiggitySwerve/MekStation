@@ -128,11 +128,7 @@ export function hasTerrainFeature(
 export function waterDepthFromFeatures(
   terrainFeatures: readonly ITerrainFeature[],
 ): number | undefined {
-  const water = terrainFeatures.find(
-    (feature) => feature.type === TerrainType.Water,
-  );
-  if (!water) return undefined;
-  return Math.max(1, water.level);
+  return terrainLevelFromFeatures(terrainFeatures, TerrainType.Water);
 }
 
 export function terrainLevelFromFeatures(

@@ -36,9 +36,8 @@ import {
 // Configuration
 // =============================================================================
 
-// The auto-resolved quick game runs the full simulation server-side; allow
-// generous time. Heavy r12+ battles regularly take 20-30s wall-clock per
-// run, plus the persistQuickGame POST after.
+// The battle simulates in a worker (with a page fallback): heavy r12+ battles
+// take 20-30s wall-clock, plus the replay save after.
 test.setTimeout(90_000);
 
 interface IScenarioCase {
@@ -330,7 +329,6 @@ test.describe('Phase 2 — replay viewer', { tag: ['@playtest', '@sp'] }, () => 
         page.off('response', captureSave);
       }
       const saveResponse = saveResponses.at(-1);
-      expect(saveResponse).toBeDefined();
       if (!saveResponse)
         throw new Error('Quick Game did not send a replay save');
       expect(saveResponse.status()).toBe(200);

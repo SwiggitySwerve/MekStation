@@ -1,14 +1,12 @@
 import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 import type {
-  IAttackResolvedPayload,
-  IPhysicalAttackResolvedPayload,
-} from '@/types/gameplay';
-import type {
-  AttackEffectPayloadHints,
+  AttackWeaponEffectPayload,
   PhysicalAttackEffectPayload,
 } from '@/utils/effects/weaponEffectMap';
 
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay';
+import { hexAdd } from '@/utils/gameplay/hexMath';
 
 import type { EffectPoint } from './primitives';
 
@@ -16,12 +14,9 @@ interface ClusterVisualHints {
   readonly hitProjectiles?: number;
 }
 
-export type AttackLayerPayload = IAttackResolvedPayload &
-  AttackEffectPayloadHints &
-  ClusterVisualHints;
+export type AttackLayerPayload = AttackWeaponEffectPayload & ClusterVisualHints;
 
-export type PhysicalLayerPayload = IPhysicalAttackResolvedPayload &
-  PhysicalAttackEffectPayload &
+export type PhysicalLayerPayload = PhysicalAttackEffectPayload &
   ClusterVisualHints;
 
 export interface AttackGeometry {
@@ -44,14 +39,11 @@ export interface ProjectileBreakdown {
   readonly missCount: number;
 }
 
-const HEX_DIRECTIONS: readonly IHexCoordinate[] = [
-  { q: 1, r: 0 },
-  { q: 1, r: -1 },
-  { q: 0, r: -1 },
-  { q: -1, r: 0 },
-  { q: -1, r: 1 },
-  { q: 0, r: 1 },
-];
+// The first best direction wins a tie, so this scan order decides where some
+// misses land: SE, NE, N, NW, SW, S.
+const OVERSHOOT_DIRECTIONS = [2, 1, 0, 5, 4, 3].map(
+  (index) => AXIAL_DIRECTION_DELTAS[index],
+);
 
 export function resolveGeometry(
   payload: AttackLayerPayload | PhysicalLayerPayload,
@@ -81,10 +73,10 @@ function overshootHex(
   const target = hexToPixel(to);
   const dx = target.x - start.x;
   const dy = target.y - start.y;
-  let bestDirection = HEX_DIRECTIONS[0];
+  let bestDirection = OVERSHOOT_DIRECTIONS[0];
   let bestDot = Number.NEGATIVE_INFINITY;
 
-  for (const direction of HEX_DIRECTIONS) {
+  for (const direction of OVERSHOOT_DIRECTIONS) {
     const point = hexToPixel(direction);
     const dot = point.x * dx + point.y * dy;
     if (dot > bestDot) {
@@ -93,10 +85,7 @@ function overshootHex(
     }
   }
 
-  return {
-    q: to.q + bestDirection.q,
-    r: to.r + bestDirection.r,
-  };
+  return hexAdd(to, bestDirection);
 }
 
 export function projectileBreakdown(

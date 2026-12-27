@@ -106,37 +106,29 @@ function within(
   );
 }
 
-it.each([false])(
-  'shares the compact top controls when desktop=%s',
-  (desktop) => {
-    const show = jest.fn();
-    within(
-      desktop,
-      <BattleTopControls
-        view={view()}
-        panel={null}
-        show={show}
-        history={null}
-      />,
-    );
-    const status = screen.getByTestId('compact-status');
-    expect(status).toHaveAttribute('aria-controls', 'compact-battle-panel');
-    expect(status).toHaveTextContent('Cripple 50% · 15 Turns');
-    expect(screen.getByTestId('battle-goal')).toHaveAttribute(
-      'title',
-      expect.stringMatching(/A side loses once 50% of its units are crippled/),
-    );
-    for (const id of [
-      'compact-menu',
-      'compact-map',
-      'compact-terrain',
-      'compact-targeting',
-    ])
-      expect(screen.getByTestId(id)).toBeInTheDocument();
-    fireEvent.click(status);
-    expect(show).toHaveBeenCalledWith('roster', status);
-  },
-);
+it('shares the compact top controls when desktop=false', () => {
+  const show = jest.fn();
+  within(
+    false,
+    <BattleTopControls view={view()} panel={null} show={show} history={null} />,
+  );
+  const status = screen.getByTestId('compact-status');
+  expect(status).toHaveAttribute('aria-controls', 'compact-battle-panel');
+  expect(status).toHaveTextContent('Cripple 50% · 15 Turns');
+  expect(screen.getByTestId('battle-goal')).toHaveAttribute(
+    'title',
+    expect.stringMatching(/A side loses once 50% of its units are crippled/),
+  );
+  for (const id of [
+    'compact-menu',
+    'compact-map',
+    'compact-terrain',
+    'compact-targeting',
+  ])
+    expect(screen.getByTestId(id)).toBeInTheDocument();
+  fireEvent.click(status);
+  expect(show).toHaveBeenCalledWith('roster', status);
+});
 
 describe('the count of units left to act', () => {
   const pendingView = (unresolvedUnits: string[], active = 'b') => {

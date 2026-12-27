@@ -363,12 +363,8 @@ describe('non-mech customizers — click through every tab without crashing', ()
   it.each(CUSTOMIZER_FIXTURES.map((f) => [f.label, f] as const))(
     '%s mounts and every tab switch is store-safe',
     (_label, fixture) => {
-      let result: ReturnType<typeof render> | undefined;
-      expect(() => {
-        result = fixture.render();
-      }).not.toThrow();
-
-      const tabs = result!.getAllByRole('tab');
+      const result = fixture.render();
+      const tabs = result.getAllByRole('tab');
       expect(tabs.length).toBeGreaterThan(0);
 
       for (const tab of tabs) {
@@ -377,7 +373,7 @@ describe('non-mech customizers — click through every tab without crashing', ()
             fireEvent.click(tab);
           });
         }).not.toThrow();
-        const panel = result!.getByRole('tabpanel');
+        const panel = result.getByRole('tabpanel');
         expect(tab).toHaveAttribute('aria-controls', panel.id);
         expect(panel).toHaveAttribute('aria-labelledby', tab.id);
         expect(panel).toHaveAccessibleName(tab.getAttribute('aria-label')!);

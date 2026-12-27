@@ -1,53 +1,14 @@
 /**
- * A match's events, read as a branch segment.
+ * A match store's events (`mp_match_events`), read as a branch segment.
  *
- * FINDING #48: combat is journal-authority-CAPABLE - the baseline,
- * branches, correction leases and the command admission all key on
- * `('match', matchId)` - while its EVENTS live in `mp_match_events`.
- * Nothing writes match events to `event_journal_events`, so the journal
- * side is nominal until a combat cutover. `campaignBranchSegmentReader`
- * over a match stream therefore reads an empty history and would let the
- * GM's rewind preview answer "nothing changes" for every match, which is
- * false rather than merely unhelpful. This reader is the seam that makes
- * the branch machinery answer about a REAL match today.
+ * Store sequences start at 0 and revision 0 means nothing has happened, so
+ * `revision = sequence + 1`. Segments are `(fromRevision, throughRevision]`.
+ * The digest chain is computed from the start of the stream and then sliced,
+ * so a truncated read is a prefix of the full one.
  *
- * THE REVISION CONTRACT, and it is not an identity:
- *
- * - `mp_match_events` sequences start at **0** (`DurableMatchStore`
- *   reads `SELECT MAX(sequence)` over the LIVE rows and derives the
- *   next sequence through `nextMatchSequenceAfter`, below).
- * - Branch revision **0 means "nothing has happened yet"**: it is the
- *   root branch's `baseRevision`, and what a stream with no head row
- *   reads as.
- * - So **`revision = sequence + 1`** - the same off-by-one the campaign
- *   side already carries ("`ICampaignEvent.sequence` N lives at journal
- *   `streamRevision` N + 1"). A reader using `revision = sequence` would
- *   silently drop every match's first event and shift every truncation
- *   target by one against the lease guard and the checkpoint read.
- * - Segments are **`(fromRevision, throughRevision]`**: low exclusive,
- *   high inclusive, exactly as `IBranchPathSegment` documents.
- *
- * The digest chain is computed from the START of the stream and then
- * sliced, never from the window. A truncation has to be a PREFIX of the
- * history it truncates - if a shorter read rechained, the same event
- * would digest differently depending on how much of it you asked for,
- * and every comparison between two heads would be meaningless.
- *
- * ONE LINE OF HISTORY, TWO NAMES:
- *
- * An un-rewound match answers on both live-path branch ids - the
- * journal's genesis `root` and `MATCH_BASELINE_BRANCH_ID`, the id
- * `MatchStreamJournalMirror` writes onto when no effective head exists
- * yet - and `LIVE_PATH_BRANCH_IDS` is where that pair is declared. So
- * this reader serves BOTH, with the same events, the same revisions and
- * the same digest chain: two names for the one line the store holds, not
- * two histories. Every other branch id is still refused, because a
- * candidate branch genuinely has no events here.
- *
- * The id a returned event carries is not a free choice. `verifySegment`
- * refuses an event whose `branchId` is not the segment's own, so a read
- * that served the baseline segment while stamping root would only trade
- * `unknown-branch` for `branch-integrity`. The segment's id is echoed.
+ * Both live-path branch ids (`LIVE_PATH_BRANCH_IDS`) give the same events,
+ * stamped with the id the segment named, which `verifySegment` requires. Any
+ * other branch id is refused: the store holds no events for it.
  */
 
 import type { IBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
@@ -62,9 +23,6 @@ import {
   isLivePathBranchId,
 } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { sha256Sync } from '@/utils/events/hashUtils';
-
-/** The sequence a match's first event occupies. */
-const MATCH_FIRST_SEQUENCE = 0;
 
 /** The revision a match event at this sequence occupies. */
 export function revisionForMatchSequence(sequence: number): number {
@@ -82,25 +40,8 @@ export function nextMatchSequenceAfter(
   lastLiveSequence: number | null,
 ): number {
   return lastLiveSequence === null
-    ? MATCH_FIRST_SEQUENCE
+    ? 0
     : revisionForMatchSequence(lastLiveSequence);
-}
-
-/**
- * The journal revision a batch aimed at `nextSequence` must land on.
- *
- * Numerically an identity, and deliberately given a name anyway: the
- * store's next sequence counts the LIVE rows while the journal head
- * counts every revision ever committed, and those two are the same
- * number only while the stream has never been rewound. Callers pass
- * through this function so the assumption has a findable home rather
- * than living in a comment beside an untranslated field.
- * `isLivePathBranchId` is what enforces it at the mirror boundary.
- */
-export function journalHeadRevisionForNextMatchSequence(
-  nextSequence: number,
-): number {
-  return nextSequence;
 }
 
 /** The narrow read this reader needs - `IMatchStore` satisfies it. */

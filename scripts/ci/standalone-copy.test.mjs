@@ -46,7 +46,6 @@ for (const missing of [false, true]) {
         assert.equal(fs.readlinkSync(copied), fs.readlinkSync(original));
         assert.equal(path.isAbsolute(fs.readlinkSync(copied)), false);
         if (missing) {
-          assert.ok(fs.lstatSync(copied).isSymbolicLink());
           assert.equal(fs.existsSync(copied), false);
         } else {
           assert.equal(

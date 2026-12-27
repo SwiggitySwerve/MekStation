@@ -6,8 +6,7 @@ gyro, cockpit and heat sink names (see `MTF_COMPONENT_VOCABULARY.md` there).
 `rulesLevel` in `families/battlemech/names.ts` reads it and adds a few aliases of its
 own. MTF source numbers are one-based: 1 Introductory, 2 Standard,
 3 Advanced, 4 Experimental and 5 Unofficial. Clan and explicit Mixed chassis
-sources start at 2 in the pinned loader. This correction changes decoded rules
-metadata, not construction or BV arithmetic.
+sources start at 2 in the pinned loader.
 
 Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
 `MtfFile.java:828-902` loads these values; `Mek.java:5205-5207` writes the source
@@ -17,7 +16,7 @@ Pinned MegaMekLab `62bf19360382049e2e6a1e8f24e859e27bdc5878`,
 
 The table's existing named aliases and zero alias retain their values. Zero is
 legacy converter compatibility, not a newly accepted pinned MTF source code.
-The existing fallback and default policies are outside this correction.
+The table does not change the existing fallback and default policies.
 The shipped `rulesLevel` values follow this table since 23 December 2026
 (`splice-field.ts`); the files stayed in their older folders, whose names no code
 reads as a level. The strict converter census
@@ -42,10 +41,6 @@ project default: the 4,263 pinned BattleMech sources hold only the ten values
 converter has no per-record diagnostics channel, so a string that matches no token
 is not reported; adding one is a separate change. Matching is case-sensitive, like
 `String.contains`.
-
-Before this change `Tripod OmniMek` fell through a lookup table to `Biped`. The
-shipped catalogs are not regenerated here; the six Ares sources are the only
-converter outputs that move.
 
 # Critical weapon recovery
 
@@ -111,8 +106,7 @@ identity that the TypeScript parser and exporter read too. Each row's
 `mtf.spellings` is the exact set of armor strings the converter accepts; the
 map is their union. An unlisted spelling still raises (`armorType`), as the
 converter has never guessed an armor identity. The TypeScript side accepts a
-different, normalised set; the differences are recorded in the fold's PR and
-neither side was changed. `armorIdentity.test.ts` and `battlemech-names.test.ts` fail
+different, normalised set. `armorIdentity.test.ts` and `battlemech-names.test.ts` fail
 if the owner and the unit contract, the BLK armor codes or this map disagree, and
 they pin the accepted spellings.
 

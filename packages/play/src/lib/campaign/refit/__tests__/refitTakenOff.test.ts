@@ -14,24 +14,17 @@ import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
-import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
-import { createDefaultUnitState } from '@/unit-editor/unitState';
+import { EquipmentCategory } from '@/types/equipment';
 
 import { addInventoryItem } from '../../partsInventory';
 import { listPrice } from '../../repair/supplyPrice';
 import { refitSupply } from '../refitStores';
 import { sparesForStores } from '../refitTakenOff';
 import { refitWork } from '../refitWork';
+import { mount, testDesign } from './refitFixtures.test-helpers';
 
 /** 50 tons, engine 250. */
-const base: UnitState = createDefaultUnitState({
-  id: 'unit',
-  name: 'Test',
-  tonnage: 50,
-  techBase: TechBase.INNER_SPHERE,
-  walkMP: 5,
-});
+const base: UnitState = testDesign();
 const NEW = {
   gyroType: GyroType.XL,
   cockpitType: CockpitType.SMALL,
@@ -163,22 +156,7 @@ describe('weapons, heat sinks, actuators and the engine', () => {
     location: MechLocation,
     slot: number,
     category = EquipmentCategory.ENERGY_WEAPON,
-  ): UnitState['equipment'][number] => ({
-    ...createMountedEquipment(
-      {
-        id,
-        name: id,
-        category,
-        weight: 1,
-        criticalSlots: 1,
-        heat: 3,
-        techBase: TechBase.INNER_SPHERE,
-      } as IEquipmentItem,
-      `${id}-${location}-${slot}`,
-    ),
-    location,
-    slots: [slot],
-  });
+  ) => mount(id, id, location, slot, { category });
   const armed: UnitState = {
     ...base,
     equipment: [

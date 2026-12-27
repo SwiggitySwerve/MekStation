@@ -397,25 +397,6 @@ export function getMissionsByStatus(
 // Factory Functions
 
 /**
- * Creates a new campaign with default values.
- *
- * @param name - Campaign name
- * @param factionId - Player's faction ID
- * @param options - Optional partial campaign options (merged with defaults)
- * @param campaignType - Kind of force
- * @param startDate - First campaign day; 1 January 3025 when not given
- * @returns A new ICampaign instance
- *
- * @example
- * const campaign = createCampaign("Wolf's Dragoons", 'mercenary');
- *
- * @example
- * const campaign = createCampaign("Davion Guards", 'davion', {
- *   startingFunds: 10000000,
- *   salaryMultiplier: 1.5,
- * });
- */
-/**
  * Generates a unique ID with timestamp and random component.
  * @param prefix - Prefix for the ID (e.g., 'campaign', 'force')
  * @returns Unique ID string
@@ -426,6 +407,16 @@ function generateUniqueId(prefix: string): string {
   return `${prefix}-${timestamp}-${random}`;
 }
 
+/**
+ * Creates a new campaign with default values.
+ *
+ * @param name - Campaign name
+ * @param factionId - Player's faction ID
+ * @param options - Optional partial campaign options (merged with defaults)
+ * @param campaignType - Kind of force
+ * @param startDate - First campaign day; 1 January 3025 when not given
+ * @returns A new ICampaign instance
+ */
 export function createCampaign(
   name: string,
   factionId: string,

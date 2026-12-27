@@ -18,7 +18,6 @@ import {
   getProtoWeightClass,
   readSavedProtoChassis,
 } from '@/utils/construction/protomech';
-import { logger } from '@/utils/logger';
 
 import {
   createProtoMechStore,
@@ -37,7 +36,6 @@ const protoMechRegistry = createStoreRegistry<
   createNewStore: createNewProtoMechStore,
   createDefaultState: (options, id) =>
     createDefaultProtoMechState({ ...options, id }),
-  getIdFromState: (state) => state.id,
   // A draft saved with the legacy Ultraheavy chassis reads as the biped it was
   // (readSavedProtoChassis); its fingerprints are unchanged by the unitSaveStateAdapters shim.
   // Weight class is derived from tonnage so drafts saved under pre-parity buckets heal on hydration.
@@ -67,10 +65,6 @@ export function createAndRegisterProtoMech(
   return protoMechRegistry.createAndRegister(options);
 }
 
-export function registerProtoMechStore(store: StoreApi<ProtoMechStore>): void {
-  protoMechRegistry.register(store);
-}
-
 export function hydrateOrCreateProtoMech(
   protoMechId: string,
   fallbackOptions: CreateProtoMechOptions,
@@ -89,24 +83,8 @@ export function clearAllProtoMechStores(clearStorage = false): void {
 export function createProtoMechFromFullState(
   state: ProtoMechState,
 ): StoreApi<ProtoMechStore> {
-  const validId = protoMechRegistry.ensureValidId(
-    state.id,
+  return protoMechRegistry.createFromFullState(
+    state,
     'createProtoMechFromFullState',
   );
-
-  const existing = protoMechRegistry.get(validId);
-  if (existing) {
-    logger.warn(
-      `ProtoMech store ${validId} already exists, returning existing`,
-    );
-    return existing;
-  }
-
-  const store = createProtoMechStore({
-    ...state,
-    id: validId,
-  });
-  protoMechRegistry.register(store);
-  store.setState({ lastModifiedAt: Date.now() });
-  return store;
 }

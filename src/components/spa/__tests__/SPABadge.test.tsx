@@ -69,10 +69,8 @@ describe('SPABadge', () => {
     expect(tooltip).toHaveTextContent(/Source:/);
   });
 
-  it('renders xpSpent badge in expanded variant', () => {
-    render(
-      <SPABadge spaId="weapon_specialist" xpSpent={50} variant="expanded" />,
-    );
+  it('renders the xpSpent label', () => {
+    render(<SPABadge spaId="weapon_specialist" xpSpent={50} />);
     expect(screen.getByText('50 XP')).toBeInTheDocument();
   });
 });

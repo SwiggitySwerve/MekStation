@@ -8,10 +8,6 @@
  * changes.
  */
 import {
-  formatModelCheckFailure,
-  type ModelCheckResult,
-} from '@/test-utils/stateMachineModelChecker';
-import {
   GameEventType,
   GamePhase,
   GameSide as Side,
@@ -21,10 +17,16 @@ import {
 } from '@/types/gameplay';
 
 import {
+  counterexample,
+  expectProved,
+  exploreMutatedModules,
+  type Mutation,
+  type OrderModule,
+  type TimingModule,
+} from './modelCheck.test-helpers';
+import {
   exploreTurnModel,
   type ITurnModelBounds,
-  type ITurnModelState,
-  type TurnAction,
 } from './sequencedTurnModel.test-helpers';
 
 const BOTH_SIDES = [Side.Player, Side.Opponent];
@@ -81,28 +83,21 @@ const NEXT_TURN: ITurnModelBounds = {
   maxDepth: 40,
 };
 
-type Exploration = ReturnType<typeof exploreTurnModel>;
+const CONTROL_SHAPES = {
+  'none:walk': ['ordinary'],
+  'none:evade': ['ordinary'],
+  'none:run': ['early'],
+  'none:jump': ['early'],
+  'p:walk': ['early'],
+  'p:run': ['early'],
+  'p:jump': ['early'],
+  'p:evade': ['early'],
+};
 
-function formatAction(action: TurnAction): string {
-  return Object.values(action).join(':');
-}
-
-function expectProved(result: ModelCheckResult<ITurnModelState, TurnAction>) {
-  if (!result.proved) {
-    throw new Error(formatModelCheckFailure(result, formatAction));
-  }
-  return result;
-}
-
-function failure(result: ModelCheckResult<ITurnModelState, TurnAction>) {
-  if (result.proved || result.reason === 'truncated') {
-    throw new Error(`expected a counterexample, got ${JSON.stringify(result)}`);
-  }
-  return {
-    reason: result.reason,
-    violation: result.violationName,
-    trace: result.counterexample.map(formatAction),
-  };
+/** A search's counterexample without the oracle's wording. */
+function failure(result: Parameters<typeof counterexample>[0]) {
+  const { message: _message, ...found } = counterexample(result);
+  return found;
 }
 
 describe('version 4 turn model (bounded, exhaustive)', () => {
@@ -120,16 +115,7 @@ describe('version 4 turn model (bounded, exhaustive)', () => {
       'initiative > movement > weapon_attack > physical_attack > heat': 4,
       'initiative > movement > physical_attack > weapon_attack > physical_attack > heat': 12,
     });
-    expect(coverage.shapesByConfig).toEqual({
-      'none:walk': ['ordinary'],
-      'none:evade': ['ordinary'],
-      'none:run': ['early'],
-      'none:jump': ['early'],
-      'p:walk': ['early'],
-      'p:run': ['early'],
-      'p:jump': ['early'],
-      'p:evade': ['early'],
-    });
+    expect(coverage.shapesByConfig).toEqual(CONTROL_SHAPES);
   });
 
   it('keeps scheduler, state and rebuilds consistent through shot declarations and both physical windows', () => {
@@ -144,14 +130,7 @@ describe('version 4 turn model (bounded, exhaustive)', () => {
     });
     // Early iff a Street Fighter is seated or p moved with a charge or DFA.
     expect(coverage.shapesByConfig).toEqual({
-      'none:walk': ['ordinary'],
-      'none:evade': ['ordinary'],
-      'none:run': ['early'],
-      'none:jump': ['early'],
-      'p:walk': ['early'],
-      'p:run': ['early'],
-      'p:jump': ['early'],
-      'p:evade': ['early'],
+      ...CONTROL_SHAPES,
       'both:walk': ['early'],
       'both:run': ['early'],
       'both:jump': ['early'],
@@ -201,43 +180,15 @@ describe('version 4 turn model (bounded, exhaustive)', () => {
   });
 });
 
-type TimingModule = typeof import('@/utils/gameplay/physicalTiming');
-type OrderModule = typeof import('@/utils/gameplay/alternatingOrder');
-type WindowMutation =
-  | { readonly order: (actual: OrderModule) => Partial<OrderModule> }
-  | { readonly timing: (actual: TimingModule) => Partial<TimingModule> };
-
-/** Keep each module target explicit and limit the change to one search. */
-function exploreMutatedWindows(mutation: WindowMutation): Exploration {
-  let explored: Exploration | undefined;
-  try {
-    jest.isolateModules(() => {
-      if ('order' in mutation) {
-        jest.doMock('@/utils/gameplay/alternatingOrder', () => {
-          const actual = jest.requireActual<OrderModule>(
-            '@/utils/gameplay/alternatingOrder',
-          );
-          return { ...actual, ...mutation.order(actual) };
-        });
-      } else {
-        jest.doMock('@/utils/gameplay/physicalTiming', () => {
-          const actual = jest.requireActual<TimingModule>(
-            '@/utils/gameplay/physicalTiming',
-          );
-          return { ...actual, ...mutation.timing(actual) };
-        });
-      }
-      const isolated = jest.requireActual<
-        typeof import('./sequencedTurnModel.test-helpers')
-      >('./sequencedTurnModel.test-helpers');
-      explored = isolated.exploreTurnModel(WINDOWS);
-    });
-  } finally {
-    if ('order' in mutation) jest.dontMock('@/utils/gameplay/alternatingOrder');
-    else jest.dontMock('@/utils/gameplay/physicalTiming');
-  }
-  return explored!;
-}
+/** Explores WINDOWS with one production module patched in isolation. */
+const exploreMutatedWindows = (mutation: Mutation) =>
+  exploreMutatedModules(mutation, () =>
+    jest
+      .requireActual<typeof import('./sequencedTurnModel.test-helpers')>(
+        './sequencedTurnModel.test-helpers',
+      )
+      .exploreTurnModel(WINDOWS),
+  );
 
 describe('mutation demonstration', () => {
   it('kills a scheduler that lets the replying side act first', () => {

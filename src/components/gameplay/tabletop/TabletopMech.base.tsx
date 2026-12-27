@@ -4,7 +4,6 @@
  * Drawn in screen-aligned (upright) units and clipped where foreground high
  * ground overlaps it; the figure itself is never clipped.
  *
- *        §Side Tint and Selection Ring
  */
 
 import React from 'react';

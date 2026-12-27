@@ -1,9 +1,4 @@
-/**
- * WaypointLayer render tests (change `tactical-movement-intent-composer`,
- * tactical-map-interface delta ADDED "Waypoint Composition Interaction", task
- * 3.4). Proves per-leg cost chips, pivot indicators with facing-change MP, and
- * the pop affordance limited to the last waypoint.
- */
+/** WaypointLayer render tests. */
 
 import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
@@ -614,22 +609,16 @@ describe('WaypointLayer (3.4)', () => {
         new Map(),
         0,
       );
-      const scale = 1;
       const box = (
         at: { x: number; y: number },
         rect: { x: number; y: number; width: number; height: number },
-      ) => ({
-        x: (at.x + rect.x) * scale,
-        y: (at.y + rect.y) * scale,
-        width: rect.width * scale,
-        height: rect.height * scale,
-      });
+      ) => ({ ...rect, x: at.x + rect.x, y: at.y + rect.y });
       const tipBox = (l: ILocomotionLeg) => {
         const at = tabletop.screen(l.to.hex);
-        const radius = LAST_WAYPOINT_RADIUS * scale + 2;
+        const radius = LAST_WAYPOINT_RADIUS + 2;
         return {
-          x: at.x * scale - radius,
-          y: at.y * scale - radius,
+          x: at.x - radius,
+          y: at.y - radius,
           width: 2 * radius,
           height: 2 * radius,
         };
@@ -645,7 +634,7 @@ describe('WaypointLayer (3.4)', () => {
         const areas = waypointKeepouts(
           { legs: dogleg, zoom: 1, routeTotal: jump },
           tabletop,
-          scale,
+          1,
         )!;
         for (const l of dogleg) {
           expect(areas).toContainEqual(tipBox(l));
@@ -658,7 +647,7 @@ describe('WaypointLayer (3.4)', () => {
         const areas = waypointKeepouts(
           { legs: dogleg, zoom: 1, routeTotal: total },
           tabletop,
-          scale,
+          1,
         )!;
         for (const l of dogleg) {
           expect(areas).toContainEqual(tipBox(l));

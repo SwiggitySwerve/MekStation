@@ -1,13 +1,10 @@
 import type { IGameSession } from '@/types/gameplay';
 
 import { GameStatus } from '@/types/gameplay';
-import {
-  createQuickGameInstance,
-  createQuickGameUnit,
-  QuickGameStep,
-} from '@/types/quickgame';
+import { createQuickGameInstance, QuickGameStep } from '@/types/quickgame';
 
 import { useQuickGameStore } from '../useQuickGameStore';
+import { atlasQuickGameUnit } from './quickGameUnit.test-helpers';
 
 const mockSetSession = jest.fn();
 const mockBattles: ((session?: IGameSession) => void)[] = [];
@@ -41,20 +38,7 @@ beforeEach(() => {
   mockSetSession.mockClear();
   const force = {
     name: 'Force',
-    units: [
-      createQuickGameUnit({
-        sourceUnitId: 'atlas-as7-d',
-        name: 'Atlas AS7-D',
-        chassis: 'Atlas',
-        variant: 'AS7-D',
-        bv: 1897,
-        tonnage: 100,
-        gunnery: 4,
-        piloting: 5,
-        maxArmor: { head: 9 },
-        maxStructure: { head: 3 },
-      }),
-    ],
+    units: [atlasQuickGameUnit()],
     totalBV: 1897,
     totalTonnage: 100,
   };

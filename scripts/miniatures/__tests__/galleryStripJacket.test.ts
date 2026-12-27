@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import {
   BoxGeometry,
   LatheGeometry,
@@ -18,7 +17,15 @@ import type { ICandidate, IProtrusion } from '../gallery/stripCandidates';
 import { supported } from '../gallery/stripCandidates';
 import { nestedTubes } from '../gallery/stripComposite';
 import { mirroredLiner, tripleLiner } from '../gallery/stripJacket';
-import { stripMesh, StripEdits } from '../gallery/stripMesh';
+import { stripMesh, StripEdits, type IStripMesh } from '../gallery/stripMesh';
+import { geometrySurface } from './geometrySurface.test-support';
+
+const shellPart = (mesh: IStripMesh, shell: number): IProtrusion => ({
+  kind: 'shell',
+  shell,
+  lo: mesh.shells[shell].lo,
+  hi: mesh.shells[shell].hi,
+});
 
 function fixtures(sign: number) {
   const surface = (
@@ -26,13 +33,7 @@ function fixtures(sign: number) {
     material = M.Armor,
   ): IMiniatureSurface => {
     if (sign < 0) g.scale(1, -1, 1);
-    return {
-      material,
-      group: G.Upper,
-      positions: Float32Array.from(g.getAttribute('position').array),
-      normals: Float32Array.from(g.getAttribute('normal').array),
-      indices: Uint32Array.from(g.getIndex()!.array),
-    };
+    return geometrySurface(g, material);
   };
   const box = (
     x: number,
@@ -97,12 +98,7 @@ function jacket(sign: number, change = '') {
     }
   }
   const mesh = stripMesh(original, G.Upper);
-  const part = (id: number): IProtrusion => ({
-    kind: 'shell',
-    shell: id,
-    lo: mesh.shells[id].lo,
-    hi: mesh.shells[id].hi,
-  });
+  const part = (id: number) => shellPart(mesh, id);
   const insert = part(4);
   const ledge = supported(mesh, part(1), sign, 44)!;
   const shroud: ICandidate = {
@@ -226,14 +222,7 @@ function twins(sign: number, change = '') {
     original.push(liner, jacket, collar, rail);
   }
   const mesh = stripMesh(original, G.Upper);
-  const barrels = [0, 4].map(
-    (shell): IProtrusion => ({
-      kind: 'shell',
-      shell,
-      lo: mesh.shells[shell].lo,
-      hi: mesh.shells[shell].hi,
-    }),
-  );
+  const barrels = [0, 4].map((shell) => shellPart(mesh, shell));
   const own = supported(mesh, barrels[0], sign, 42)!;
   const ring = { lo: [6, sign * 6, 33], hi: [10, sign * 6, 37] } as const;
   const trim: ICandidate = {

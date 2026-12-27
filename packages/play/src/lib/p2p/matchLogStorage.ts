@@ -64,7 +64,6 @@ export {
 
 export class MatchLogStorage {
   private readonly dbName: string;
-  private readonly dbVersion: number;
   private readonly indexedDBOverride?: IDBFactory;
   private readonly now: () => string;
   private readonly scheduleFlush: (callback: () => void) => void;
@@ -81,7 +80,6 @@ export class MatchLogStorage {
 
   constructor(options: IMatchLogStorageOptions = {}) {
     this.dbName = options.dbName ?? MATCH_LOG_DB_NAME;
-    this.dbVersion = options.dbVersion ?? MATCH_LOG_DB_VERSION;
     this.indexedDBOverride = options.indexedDB;
     this.now = options.now ?? (() => new Date().toISOString());
     // A microtask, not a frame: a hidden or closing page draws none. It still
@@ -407,7 +405,7 @@ export class MatchLogStorage {
     }
 
     this.openPromise = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDBFactory.open(this.dbName, this.dbVersion);
+      const request = indexedDBFactory.open(this.dbName, MATCH_LOG_DB_VERSION);
 
       request.onupgradeneeded = () => {
         migrateMatchLogDatabase(request.result, request.transaction);
@@ -444,17 +442,6 @@ export class MatchLogStorage {
   }
 }
 
-export { migrateMatchLogDatabase } from './matchLogStorage.helpers';
 export { persistMatchEvent } from '@/engine/InteractiveSession.host';
 
-const defaultMatchLogStorage = new MatchLogStorage();
-
-export const matchLogStorage = defaultMatchLogStorage;
-
-export function flushMatchLogWrites(): Promise<void> {
-  return defaultMatchLogStorage.flushPendingWrites();
-}
-
-export function getEventsForMatch(matchId: string): Promise<IGameEvent[]> {
-  return defaultMatchLogStorage.getEventsForMatch(matchId);
-}
+export const matchLogStorage = new MatchLogStorage();

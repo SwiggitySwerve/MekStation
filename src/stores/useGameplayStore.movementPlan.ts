@@ -311,11 +311,7 @@ export function enterHullDownActiveUnitLogic(get: GetFn, set: SetFn): void {
   });
 }
 
-/**
- * Commit MegaMek's 0 MP GO_PRONE posture transition from hull-down to prone.
- * This uses `MovementDeclared` so replay, lock-state, and map state all share
- * the same authoritative path as ordinary movement actions.
- */
+/** Commit MegaMek's 0 MP GO_PRONE transition from hull-down to prone. */
 export function goProneActiveUnitLogic(get: GetFn, set: SetFn): void {
   const { interactiveSession, session, ui } = get();
   if (!interactiveSession || !ui.selectedUnitId) return;

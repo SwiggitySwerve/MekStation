@@ -17,7 +17,7 @@ import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { GameEngine } from '../GameEngine';
 import { createMinimalGrid, toAIUnitState } from '../GameEngine.helpers';
-import { catalogBattle, readCatalogUnit } from './catalogBattle';
+import { catalogBattle, pilot, readCatalogUnit } from './catalogBattle';
 import { flood } from './flood';
 
 jest.mock('@/simulation/runner/SimulationRunnerSupport', () => {
@@ -56,13 +56,8 @@ describe('two Manticores on the bottom of a lake fire only what works there', ()
   it('in a quick battle', () => {
     const { attacker, target } = catalogBattle(TANK, 3, TANK);
     const crew = (id: string, side: GameSide): IGameUnit => ({
-      id,
-      name: id,
-      side,
+      ...pilot(id, side),
       unitRef: TANK,
-      pilotRef: id,
-      gunnery: 4,
-      piloting: 5,
     });
     const { events } = new GameEngine({
       seed: 3,

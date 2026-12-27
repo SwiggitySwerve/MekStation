@@ -10,14 +10,12 @@ import React, { useCallback, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { TechBaseBadge } from '@/components/ui/Badge';
-import { EquipmentCategory } from '@/types/equipment';
 import { getCategoryIndicatorClass } from '@/utils/colors/equipmentColors';
-import {
-  equipmentRowName,
-  type IEquipmentTechSide,
-} from '@/utils/equipment/equipmentTechSide';
+import { equipmentRowName } from '@/utils/equipment/equipmentTechSide';
 import { getLocationShorthand } from '@/utils/mech/locationUtils';
 import { formatTonnage } from '@/utils/physical/tonnage';
+
+import type { LoadoutEquipmentItem } from '../equipment/GlobalLoadoutTray.types';
 
 import { GlobalLoadoutTrayPlacementStatus } from '../equipment/GlobalLoadoutTrayPlacementStatus';
 import { MobileLocationMenu } from './MobileLocationMenu';
@@ -26,31 +24,8 @@ import { MobileLocationMenu } from './MobileLocationMenu';
 // Types
 // =============================================================================
 
-export interface MobileEquipmentItem {
-  instanceId: string;
-  name: string;
-  category: EquipmentCategory;
-  weight: number;
-  criticalSlots: number;
-  heat?: number;
-  damage?: number | string;
-  ranges?: {
-    minimum: number;
-    short: number;
-    medium: number;
-    long: number;
-  };
-  isAllocated: boolean;
-  location?: string;
-  /** The other locations of an item that fills slots in several. */
-  otherLocations?: readonly string[];
-  isRemovable: boolean;
-  isOmniPodMounted?: boolean;
-  /** Whether this weapon is compatible with a Targeting Computer */
-  targetingComputerCompatible?: boolean;
-  /** Set when another technology has an item of the same name. */
-  techTwin?: IEquipmentTechSide;
-}
+/** A loadout item as the mobile list shows it. */
+export type MobileEquipmentItem = Omit<LoadoutEquipmentItem, 'equipmentId'>;
 
 /** Available location for quick assignment */
 export interface AvailableLocationOption {
@@ -67,7 +42,6 @@ interface MobileEquipmentRowProps {
   isOmni?: boolean;
   onSelect?: () => void;
   onRemove?: () => void;
-  onEditLocation?: () => void;
   onUnassign?: () => void;
   /** Quick assign to a location (for unassigned items) */
   onQuickAssign?: (location: string) => void;
@@ -354,7 +328,6 @@ export function MobileEquipmentRow({
   isOmni = false,
   onSelect,
   onRemove,
-  onEditLocation: _onEditLocation,
   onUnassign,
   onQuickAssign,
   availableLocations = [],

@@ -1,7 +1,6 @@
 /**
  * A flat disk at the back of a bore survives reduction better than the
  * outer lip. Measure its actual circle and normal in each artist mesh.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Triangle, Vector3 } from 'three';
 

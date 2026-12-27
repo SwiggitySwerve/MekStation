@@ -45,15 +45,6 @@ const CHASSIS_OPTIONS: readonly ProtoChassis[] = [
   ProtoChassis.GLIDER,
 ];
 
-export const LOCATION_LABELS: Record<ProtoMechLocation, string> = {
-  [ProtoMechLocation.HEAD]: 'Head',
-  [ProtoMechLocation.TORSO]: 'Torso',
-  [ProtoMechLocation.LEFT_ARM]: 'Left Arm',
-  [ProtoMechLocation.RIGHT_ARM]: 'Right Arm',
-  [ProtoMechLocation.LEGS]: 'Legs',
-  [ProtoMechLocation.MAIN_GUN]: 'Main Gun',
-};
-
 /** Tech filtering is deferred by O3; show both pinned ProtoMech armor types. */
 export const PROTO_ARMOR_TYPE_OPTIONS = PROTO_ARMOR_TYPES.map((armor) => ({
   value: armor.code,
@@ -100,7 +91,6 @@ export interface ProtoMechMovementControls {
 
 export interface ProtoMechArmorControls {
   armorByLocation: IProtoMechArmorAllocation;
-  structureByLocation: IProtoMechArmorAllocation;
   armorLocations: readonly ProtoMechLocation[];
   totalArmor: number;
   /** Maximum armor points per location (TestProtoMek.maxArmorFactor). */
@@ -368,7 +358,6 @@ export function useProtoMechArmorControls(
 
   return {
     armorByLocation,
-    structureByLocation,
     armorLocations,
     totalArmor,
     locationLimits: limits.byLocation,

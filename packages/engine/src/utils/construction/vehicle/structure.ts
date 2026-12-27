@@ -103,11 +103,6 @@ const STRUCTURE_TYPE_MULTIPLIER: Record<VehicleStructureType, number> = {
 
 // Structure Weight
 
-/**
- * Compute vehicle structure weight
- *
- * weight = ceil(tonnage × 0.10 / 0.5) × 0.5 × structureMultiplier
- */
 export function computeVehicleStructureWeight(
   tonnage: number,
   structureType: VehicleStructureType = VehicleStructureType.STANDARD,

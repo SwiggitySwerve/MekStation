@@ -5,7 +5,6 @@
  * housing, so an empty `ct-front` closes the trimmed cap with a flush armour
  * cover. A centre-torso weapon still sits in the socket, unchanged, and the
  * cover leaves with that section.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
@@ -46,6 +45,7 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { CLINTS, CT_VARIANTS, EMPTY_CT } from './galleryClint.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 /** A medium mech sizes the guns on the lone test seat. */
@@ -60,17 +60,6 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
  * back about one degree while the seat faces straight ahead, and the trimmed
  * cap itself stands about 0.009 proud of it. The mech is 43 units tall. */
 const FLUSH = 0.06;
-
-const CT_VARIANTS = [
-  'clint-clnt-1-2r',
-  'clint-clnt-2-3t',
-  'clint-clnt-2-3u',
-  'clint-clnt-2-3ul',
-  'clint-clnt-2-4t',
-  'clint-clnt-3-3t',
-  'clint-clnt-5u',
-];
-const EMPTY_CT = 'clint-clnt-6s';
 
 /** The estimated envelope that seats every stock centre-torso laser. It must
  * not move at either level. */
@@ -155,7 +144,7 @@ async function prepared() {
     jobs: [job],
     recipes,
     directory,
-  } = readGalleryJobs([], [...CT_VARIANTS, EMPTY_CT]);
+  } = readGalleryJobs([], CLINTS);
   const result = await prepareBody(job, recipes, directory, false);
   const { record } = result;
   const rosters = new Map(
@@ -198,7 +187,7 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
       const { record, rosters, print, tonnage } = await (source ??= prepared());
       const sizing = { tonnage };
       expect(record.variants.map((v) => v.stockId).sort()).toEqual(
-        [...CT_VARIANTS, EMPTY_CT].sort(),
+        [...CLINTS].sort(),
       );
       await expectListedGaps(record);
       expect(record.checks).toMatchObject({
@@ -296,12 +285,15 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
       expect(hi[1]).toBeGreaterThan(capY + 0.005);
       expect(hi[1] - middle).toBeLessThan(FLUSH);
 
-      const covers = (loadout: readonly IMiniatureMount[]) =>
+      const covers = (
+        loadout: readonly IMiniatureMount[],
+        hardpoints = table,
+      ) =>
         assembleCustomMount({
           tonnage,
           assetId: record.modelId,
           bodySurfaces: body,
-          table,
+          table: hardpoints,
           level,
           loadout,
         });
@@ -353,14 +345,7 @@ for (const level of [MountLevel.Studio, MountLevel.Board])
         const loadout = rosters.get(id)!.loadout;
         expect(loadout.some((m) => m.location === L.CENTER_TORSO)).toBe(true);
         const now = covers(loadout);
-        const old = assembleCustomMount({
-          tonnage,
-          assetId: record.modelId,
-          bodySurfaces: body,
-          table: before,
-          level,
-          loadout,
-        });
+        const old = covers(loadout, before);
         expect([id, now.emptyCovers]).toEqual([id, []]);
         expect(now.placements).toEqual(old.placements);
         expect(now.placements.some((p) => p.hardpointId === 'ct-front')).toBe(

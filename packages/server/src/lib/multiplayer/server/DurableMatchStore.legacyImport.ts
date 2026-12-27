@@ -2,9 +2,7 @@
  * SQLite bulk path for legacy match-event import (task 1.3 event-import
  * half).
  *
- * Lives beside `DurableMatchStore` rather than inside it: the store is
- * already past the file-size guardrail, and this path is a one-time
- * adoption write, not the live command append.
+ * Bulk adoption is a one-time write, separate from the live command append.
  *
  * One transaction covers every event INSERT, the per-event source
  * identity, the global event-id row, and the completion marker. The
@@ -65,7 +63,6 @@ interface IMarkerRow {
   readonly first_revision: number;
   readonly last_revision: number;
   readonly event_count: number;
-  readonly source_label: string;
   readonly imported_at: string;
 }
 
@@ -73,10 +70,8 @@ interface ISourceRow {
   readonly event_id: string;
   readonly match_id: string;
   readonly sequence: number;
-  readonly source_kind: string;
   readonly format_id: string;
   readonly format_version: number;
-  readonly binding: string;
   readonly evidence_digest: string;
   readonly evidence_byte_length: number;
 }

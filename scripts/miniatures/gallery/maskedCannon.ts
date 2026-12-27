@@ -1,7 +1,6 @@
 /**
  * Match a projecting chest cannon with a separate, inset floor disk.
  * Retain the supporting armor and take the contiguous barrel trim with it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';

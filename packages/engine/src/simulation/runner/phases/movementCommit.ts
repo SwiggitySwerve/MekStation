@@ -289,7 +289,6 @@ interface ICommitValidatedMovementOptions {
   mpCost: number;
   heatGenerated: number;
   path?: readonly IHexCoordinate[];
-  pathPlanned?: boolean;
   /** The move carries the order to shake a swarm off, paid for in `mpCost`. */
   shakeOffSwarm?: boolean;
   turnRules?: IGroundTurnRules;
@@ -504,10 +503,7 @@ export function commitValidatedMovement(
       currentState: nextState,
       events,
       gameId,
-      grid,
       unitId,
-      movementType: committedPayload.movementType,
-      steps: decomposition.steps,
       planned: walked.queued,
     });
   }
@@ -532,39 +528,12 @@ function resolveCommittedMovementPath(
   options: ICommitValidatedMovementOptions,
   legContext: IRunnerLegContext,
 ): readonly IHexCoordinate[] {
-  const { grid, unitId, unit, payload, mpCost } = options;
+  const { grid, unit, payload, mpCost } = options;
   const to = payload.to;
   const movementType = payload.movementType;
 
   if (options.path !== undefined) {
     return normalizeMovementEventPath(unit.position, to, options.path);
-  }
-
-  const isGroundMoveWithDisplacement =
-    options.pathPlanned !== true &&
-    movementType !== MovementType.Jump &&
-    movementType !== MovementType.Stationary &&
-    !hexEquals(unit.position, to);
-  if (isGroundMoveWithDisplacement) {
-    const planned = planMovement({
-      grid,
-      position: buildRunnerMovementPosition(unitId, unit),
-      destination: to,
-      newFacing: payload.facing as Facing,
-      movementType,
-      capability: legContext.capability,
-      currentHeat: unit.heat,
-      environmentalConditions: options.environmentalConditions,
-      movementContext: legContext.movementContext,
-      turnRules: legContext.turnRules,
-      startsAfterStanding: legContext.startsAfterStanding,
-      ...(legContext.reservedCost > 0
-        ? { reservedCost: legContext.reservedCost }
-        : {}),
-    });
-    if (planned.valid && planned.path !== undefined) {
-      return normalizeMovementEventPath(unit.position, to, planned.path);
-    }
   }
 
   return buildMovementEventPath({

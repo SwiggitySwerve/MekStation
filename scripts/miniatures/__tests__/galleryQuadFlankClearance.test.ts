@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { Ray, Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -24,6 +23,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { quadFlankClearance } from '../gallery/quadFlankClearance';
 import { fitGallerySeats, seatContact, type IChoice } from '../gallery/seats';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { hitsSurfaces } from './meshRays.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -89,18 +89,7 @@ function hitsLeg(seat: ISeatHardpoint, body: readonly IMiniatureSurface[]) {
     new Vector3(...applyFrame(frame, [-1.78, end, -1.21])),
     new Vector3(...frame.forward),
   );
-  const a = new Vector3(),
-    b = new Vector3(),
-    c = new Vector3(),
-    hit = new Vector3();
-  for (const { positions, indices } of body)
-    for (let i = 0; i < indices.length; i += 3) {
-      a.fromArray(positions, 3 * indices[i]);
-      b.fromArray(positions, 3 * indices[i + 1]);
-      c.fromArray(positions, 3 * indices[i + 2]);
-      if (ray.intersectTriangle(a, b, c, false, hit)) return true;
-    }
-  return false;
+  return hitsSurfaces(body, ray);
 }
 
 itWithModels(

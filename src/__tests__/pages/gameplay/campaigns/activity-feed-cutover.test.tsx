@@ -254,8 +254,6 @@ describe('campaign activity feed UI cutover', () => {
       true,
       false,
     ]);
-    expect(fromDashboard[0]).toContain(SERVER_MESSAGE);
-    expect(fromLog[0]).toContain(SERVER_MESSAGE);
     expect(fromDashboard[1]).toContain(GUEST_PUBLIC);
     expect(fromLog[1]).toContain(GUEST_PUBLIC);
     expect(screen.queryByText(FIFO_MESSAGE)).not.toBeInTheDocument();

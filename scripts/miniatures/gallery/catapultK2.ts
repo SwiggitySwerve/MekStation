@@ -1,7 +1,6 @@
 /**
  * The K2's narrower gun boxes are integral to its own print. Keep the
  * empty collars on the bare hull whenever the stock weapons come off.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';
 

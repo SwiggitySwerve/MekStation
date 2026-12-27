@@ -82,13 +82,6 @@ export function BattleArmorCustomizer({
   readOnly = false,
   className = '',
 }: BattleArmorCustomizerProps): React.ReactElement {
-  const squadSize = useStore(store, (s) => s.squadSize);
-  const weightClass = useStore(store, (s) => s.weightClass);
-  const weightPerTrooper = useStore(store, (s) => s.weightPerTrooper);
-  const armor = useStore(store, (s) => s.armorPerTrooper);
-  const groundMP = useStore(store, (s) => s.groundMP);
-  const jumpMP = useStore(store, (s) => s.jumpMP);
-  const umuMP = useStore(store, (s) => s.umuMP);
   const bv = useStore(store, (s) => s.bvBreakdown?.final);
   const unitName = useStore(store, (s) => s.chassis);
   const { isReady: catalogReady } = useEquipmentRegistry();
@@ -115,6 +108,15 @@ export function BattleArmorCustomizer({
       }),
     ),
   );
+  const {
+    squadSize,
+    weightClass,
+    weightPerTrooper,
+    armorPerTrooper: armor,
+    groundMP,
+    jumpMP,
+    umuMP,
+  } = guidanceInput;
   const guidance = useMemo(
     () => getBattleArmorBuildGuidance({ ...guidanceInput, catalogReady }),
     [guidanceInput, catalogReady],

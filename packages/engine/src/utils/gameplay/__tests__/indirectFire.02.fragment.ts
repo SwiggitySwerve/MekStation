@@ -1,64 +1,16 @@
-import type { IHexGrid, IHex } from '@/types/gameplay/HexGridInterfaces';
-
 import { MovementType } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import {
   isEligibleSpotter,
   calculateSpotterMovementPenalty,
   spotterHasLOS,
   findBestSpotter,
-  type ISpotterCandidate,
 } from '../indirectFire';
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function makeSpotter(
-  overrides: Partial<ISpotterCandidate> = {},
-): ISpotterCandidate {
-  return {
-    entityId: 'spotter-1',
-    teamId: 'team-A',
-    position: { q: 2, r: 0 },
-    movementType: MovementType.Stationary,
-    isOperational: true,
-    ...overrides,
-  };
-}
-
-function makeHex(
-  q: number,
-  r: number,
-  terrain: string = 'clear',
-  elevation: number = 0,
-): IHex {
-  return { coord: { q, r }, occupantId: null, terrain, elevation };
-}
-
-function makeClearGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -5; q <= 10; q++) {
-    for (let r = -5; r <= 10; r++) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
-  return { config: { radius: 10 }, hexes };
-}
-
-function makeBlockedGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -5; q <= 10; q++) {
-    for (let r = -5; r <= 10; r++) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
-  // Light + heavy woods block LOS from (0,0) to (5,0).
-  hexes.set('2,0', makeHex(2, 0, TerrainType.LightWoods));
-  hexes.set('3,0', makeHex(3, 0, TerrainType.HeavyWoods));
-  return { config: { radius: 10 }, hexes };
-}
+import {
+  makeBlockedGrid,
+  makeClearGrid,
+  makeSpotter,
+} from './indirectFire.test-helpers';
 
 // =============================================================================
 // 15.1: LRM Indirect Fire Mode
@@ -71,20 +23,13 @@ describe('Spotter Mechanics', () => {
       expect(isEligibleSpotter(spotter, 'attacker-1', 'team-A')).toBe(true);
     });
 
-    it('should accept walking friendly unit', () => {
-      const spotter = makeSpotter({ movementType: MovementType.Walk });
-      expect(isEligibleSpotter(spotter, 'attacker-1', 'team-A')).toBe(true);
-    });
-
-    it('should accept running spotter', () => {
-      const spotter = makeSpotter({ movementType: MovementType.Run });
-      expect(isEligibleSpotter(spotter, 'attacker-1', 'team-A')).toBe(true);
-    });
-
-    it('should accept jumping spotter', () => {
-      const spotter = makeSpotter({ movementType: MovementType.Jump });
-      expect(isEligibleSpotter(spotter, 'attacker-1', 'team-A')).toBe(true);
-    });
+    it.each([MovementType.Walk, MovementType.Run, MovementType.Jump])(
+      'should accept %s friendly unit',
+      (movementType) => {
+        const spotter = makeSpotter({ movementType });
+        expect(isEligibleSpotter(spotter, 'attacker-1', 'team-A')).toBe(true);
+      },
+    );
 
     it('should reject sprinting or evading spotters', () => {
       expect(

@@ -12,6 +12,8 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 
+import { makeCtx } from '../../__tests__/tacticalCommandFixtures.test-helpers';
+
 function battleMechUnit(
   id: string,
   chassis: string,
@@ -102,13 +104,12 @@ describe('representative BattleMech ejection lifecycle integration', () => {
       (command) => command.id === 'utility.eject',
     );
 
-    expect(
-      ejectCommand?.availability({
-        activeUnitId: player.id,
-        canAct: true,
-      } as never).available,
-    ).toBe(true);
-    expect(ejectCommand?.commit({} as never)).toMatchObject({
+    const context = makeCtx({
+      activeUnitId: player.id,
+      selectedUnitId: player.id,
+    });
+    expect(ejectCommand?.availability(context).available).toBe(true);
+    expect(ejectCommand?.commit(context)).toMatchObject({
       actionId: 'eject',
     });
 

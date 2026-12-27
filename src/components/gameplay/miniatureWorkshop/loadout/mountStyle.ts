@@ -1,9 +1,8 @@
 /**
- * Presentation family for one mount. It reads the catalog identity first, then
- * the display name, then the category, so a stock list (identity only) and a
- * live mount (identity, name and category) normally draw the same part.
+ * Presentation family for one mount. Ammunition draws inside by its category;
+ * otherwise the identity, the name, then the category decide. Callers with only
+ * an identity and a name skip the category.
  * Appearance only: this never feeds equipment rules.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 
@@ -18,6 +17,9 @@ export interface IMountStyleMatch {
 }
 
 type Size = IMountStyle['size'];
+
+/** The fields of a mount that choose its style. */
+type IStyleInput = Pick<IMiniatureMount, 'equipmentId' | 'name' | 'category'>;
 
 /** Lower-case words, with letter/digit boundaries split ("lrm20" -> "lrm 20"). */
 interface IText {
@@ -444,7 +446,7 @@ const CATEGORY_FAMILY: Readonly<Record<EquipmentCategory, IMountStyle>> = {
 };
 
 /** The style and which input decided it. */
-export function describeMountStyle(item: IMiniatureMount): IMountStyleMatch {
+export function describeMountStyle(item: IStyleInput): IMountStyleMatch {
   // Only live mounts carry a category; ammunition must never draw as a weapon.
   if (item.category === EquipmentCategory.AMMUNITION)
     return { style: inside('ammo'), basis: 'category' };
@@ -457,6 +459,6 @@ export function describeMountStyle(item: IMiniatureMount): IMountStyleMatch {
   return { style: inside('utility'), basis: 'fallback' };
 }
 
-export function mountStyle(item: IMiniatureMount): IMountStyle {
+export function mountStyle(item: IStyleInput): IMountStyle {
   return describeMountStyle(item).style;
 }

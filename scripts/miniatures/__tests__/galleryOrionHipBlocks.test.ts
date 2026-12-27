@@ -1,36 +1,17 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { BoxGeometry } from 'three';
-
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
-
 import {
   SectionCutMode as Mode,
   type ISectionCut,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { legDetail } from '../gallery/lightLegDetail';
 import { orionCuts } from '../gallery/orionCuts';
 import { orionHipBlocks } from '../gallery/orionHipBlocks';
 import { stripMesh } from '../gallery/stripMesh';
+import { boxSurface as box } from './geometrySurface.test-support';
 
 const ORION = 'orion-on1-k';
-
-function box(group: G, center: FrameVec3, size: FrameVec3): IMiniatureSurface {
-  const geo = new BoxGeometry(...size).translate(...center);
-  return {
-    group,
-    material: M.Armor,
-    positions: Float32Array.from(geo.getAttribute('position').array),
-    normals: Float32Array.from(geo.getAttribute('normal').array),
-    indices: Uint32Array.from(geo.getIndex()!.array),
-  };
-}
 
 it('takes a loose hip block only below the waist and only with leaving shells', () => {
   const thigh: ISectionCut = {

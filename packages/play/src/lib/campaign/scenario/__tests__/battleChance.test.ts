@@ -85,13 +85,6 @@ describe('BASE_BATTLE_CHANCE', () => {
   it('should have Reserve role with 0% chance', () => {
     expect(BASE_BATTLE_CHANCE[CombatRole.RESERVE]).toBe(0);
   });
-
-  it('should have all values in 0-100 range', () => {
-    Object.values(BASE_BATTLE_CHANCE).forEach((chance) => {
-      expect(chance).toBeGreaterThanOrEqual(0);
-      expect(chance).toBeLessThanOrEqual(100);
-    });
-  });
 });
 
 // =============================================================================

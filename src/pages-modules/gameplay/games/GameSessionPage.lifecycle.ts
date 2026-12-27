@@ -15,6 +15,7 @@ import {
 import { useP2PMirrorStore } from '@/lib/p2p/p2pMirrorStore';
 import { GameStatus } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
+import { decodePathSegment, routeParam } from '@/utils/routeSegments';
 
 interface GameSessionLifecycleParams {
   readonly router: NextRouter;
@@ -47,20 +48,6 @@ export function shouldWarnBeforeInteractiveBattleUnload(params: {
   );
 }
 
-function firstRouteValue(value: string | string[] | undefined): string | null {
-  const candidate = Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
-  if (!candidate || /^\[[^\]]+\]$/.test(candidate)) return null;
-  return candidate;
-}
-
-function decodePathSegment(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
 function gameSessionIdFromPath(asPath: string): string | null {
   const segments = asPath
     .split('?')[0]
@@ -76,7 +63,7 @@ export function resolveGameSessionRouteId(
   routeId: string | string[] | undefined,
   asPath: string,
 ): string | null {
-  return firstRouteValue(routeId) ?? gameSessionIdFromPath(asPath);
+  return routeParam(routeId) ?? gameSessionIdFromPath(asPath);
 }
 
 export function useInteractiveBattleBeforeUnloadWarning(
@@ -98,71 +85,23 @@ export function useInteractiveBattleBeforeUnloadWarning(
   }, [shouldWarn]);
 }
 
-function canPersistCompletedSession(
-  session: IGameSession | null,
-  isCompletedForRedirect: boolean,
-  hasAttempted: boolean,
-  routeId: string | null,
-): session is IGameSession {
-  return Boolean(
-    session &&
-    isCompletedForRedirect &&
-    !hasAttempted &&
-    typeof routeId === 'string' &&
-    routeId !== 'demo',
-  );
-}
-
-type PersistenceStatus = 'pending' | 'saved' | 'failed';
-
 function persistSessionArtifact(
   session: IGameSession,
-  statuses: Map<string, PersistenceStatus>,
+  attempted: Set<string>,
   persist: () => Promise<unknown>,
   failureMessage: string,
 ): void {
-  statuses.set(session.id, 'pending');
+  attempted.add(session.id);
   // Saves belong to the captured session and must settle even after the
   // page has redirected to victory. A rerender must not cancel or repeat them.
   void (async () => {
     try {
       await persist();
-      statuses.set(session.id, 'saved');
     } catch (error) {
-      statuses.set(session.id, 'failed');
       logger.warn(failureMessage, { sessionId: session.id, error });
       toast({ message: failureMessage, variant: 'error' });
     }
   })();
-}
-
-function shouldPersistEncounter(
-  session: IGameSession | null,
-  isCompletedForRedirect: boolean,
-  routeId: string | null,
-  alreadyFired: boolean,
-): session is IGameSession {
-  return Boolean(
-    session &&
-    isCompletedForRedirect &&
-    typeof routeId === 'string' &&
-    routeId !== 'demo' &&
-    session.config.encounterId &&
-    !alreadyFired,
-  );
-}
-
-function shouldRedirectCompletedGame(
-  isCompletedForRedirect: boolean,
-  isCampaignBound: boolean,
-  routeId: string | null,
-): routeId is string {
-  return (
-    isCompletedForRedirect &&
-    !isCampaignBound &&
-    typeof routeId === 'string' &&
-    routeId !== 'demo'
-  );
 }
 
 export function useGameSessionLifecycle({
@@ -176,8 +115,11 @@ export function useGameSessionLifecycle({
   isCampaignBound,
   loadSession,
 }: GameSessionLifecycleParams): void {
-  const matchLogStatuses = useRef(new Map<string, PersistenceStatus>());
-  const encounterReplayStatuses = useRef(new Map<string, PersistenceStatus>());
+  const matchLogAttempts = useRef(new Set<string>());
+  const encounterReplayAttempts = useRef(new Set<string>());
+  // The route whose completed battle is saved and then shown as a victory.
+  const completedRouteId =
+    isCompletedForRedirect && routeId !== 'demo' ? routeId : null;
 
   const redirectReconnectToLobby = useCallback(
     (reconnectMatchId: string, reason: string) => {
@@ -190,10 +132,7 @@ export function useGameSessionLifecycle({
     [router],
   );
 
-  // The verdict has always been produced; nothing ever received it
-  // (finding #62), so a client whose history disagreed with its peer's
-  // discarded its log, kept playing the stale board, and said nothing
-  // (finding #79). Recording it is what lets the dock refuse.
+  // Recording the divergence is what makes the command dock refuse.
   const recordMirrorDivergence = useCallback(
     (verdict: MatchLogPrefixVerdict) => {
       if (!matchId) return;
@@ -207,10 +146,8 @@ export function useGameSessionLifecycle({
     onMirrorPrefixDivergence: recordMirrorDivergence,
   });
 
-  // The reconnect hook above answers "was the host there when I loaded
-  // this page". This one answers "is my peer there NOW" - the case a
-  // player actually hits, and the one nothing watched before umbrella
-  // 19.2. Both write the same store field.
+  // The hook above checks for the host when the page loads; this one checks
+  // for the peer now. Both write the same store field.
   useP2PPeerPresence(matchId);
 
   useInteractiveBattleBeforeUnloadWarning(
@@ -228,40 +165,34 @@ export function useGameSessionLifecycle({
 
   useEffect(() => {
     if (
-      !canPersistCompletedSession(
-        session,
-        isCompletedForRedirect,
-        session ? matchLogStatuses.current.has(session.id) : false,
-        routeId,
-      )
+      !session ||
+      completedRouteId === null ||
+      matchLogAttempts.current.has(session.id)
     ) {
       return;
     }
     persistSessionArtifact(
       session,
-      matchLogStatuses.current,
+      matchLogAttempts.current,
       async () => {
         const { finalize } = await import('@/lib/combat/combatResolution');
         await finalize(session);
       },
       'Failed to save match log. Battle results are still available.',
     );
-  }, [session, isCompletedForRedirect, routeId]);
+  }, [session, completedRouteId]);
 
   useEffect(() => {
     if (
-      !shouldPersistEncounter(
-        session,
-        isCompletedForRedirect,
-        routeId,
-        session ? encounterReplayStatuses.current.has(session.id) : false,
-      )
+      !session?.config.encounterId ||
+      completedRouteId === null ||
+      encounterReplayAttempts.current.has(session.id)
     ) {
       return;
     }
     persistSessionArtifact(
       session,
-      encounterReplayStatuses.current,
+      encounterReplayAttempts.current,
       async () => {
         const { persistEncounterFromSession } =
           await import('@/pages-modules/gameplay/games/persistEncounterFromSession');
@@ -275,17 +206,11 @@ export function useGameSessionLifecycle({
       },
       'Failed to save encounter replay. Battle results are still available.',
     );
-  }, [session, isCompletedForRedirect, routeId]);
+  }, [session, completedRouteId]);
 
   useEffect(() => {
-    if (
-      shouldRedirectCompletedGame(
-        isCompletedForRedirect,
-        isCampaignBound,
-        routeId,
-      )
-    ) {
-      void router.replace(`/gameplay/games/${routeId}/victory`);
+    if (completedRouteId !== null && !isCampaignBound) {
+      void router.replace(`/gameplay/games/${completedRouteId}/victory`);
     }
-  }, [isCompletedForRedirect, isCampaignBound, routeId, router]);
+  }, [completedRouteId, isCampaignBound, router]);
 }

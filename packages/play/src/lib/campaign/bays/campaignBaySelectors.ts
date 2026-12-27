@@ -6,9 +6,8 @@
  *
  * The inventory is attached to the campaign as `campaign.campaignInventory`
  * by the `inventoryProjectionProcessor` (a `CLEANUP`-phase day processor).
- * A campaign with no battles fought has no inventory yet — every selector
- * degrades gracefully to an empty projection so the bay surfaces render an
- * empty state rather than crashing.
+ * The inventory is the daily cached projection; without it the selectors fall
+ * back to live campaign data or an empty projection.
  *
  * These are PURE functions of an `ICampaign` — no store subscription, no
  * mutation. Bay pages call them against `getCampaign()`.

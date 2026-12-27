@@ -1,7 +1,6 @@
 /**
  * The conversion waist can cut a downward pointing barrel. Its lower tip
  * then moves with the legs even after a successful trim of the upper gun.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

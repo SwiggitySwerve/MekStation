@@ -1,11 +1,5 @@
 # Miniature Workshop
 
-@spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
-
-@spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
-
-@spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
-
 The workshop and both battle views share the [stock model catalog](../miniatureAssets/catalog.ts). The [conversion guide](../../../../scripts/miniatures/README.md) describes how to add reviewed source files. The workshop never reads match data.
 
 - Keep appearance choices local to the exact stock design. A fixed sculpture carries its own visible hardware. Inspect mounts and internals on the fitted construction. Use the lighter board file for map comparison and the studio file for inspection. A missing file must leave the fitted controls usable.

@@ -1,12 +1,3 @@
-/**
- * Heat / End-phase command family tests.
- *
- * Verifies the spec's `End phase distinguishes no-op from unresolved
- * actions` scenario — end-phase carries `requiresConfirmation: true`
- * so the host confirm step can intercept and route to the unresolved-
- * action warning.
- */
-
 import { GamePhase, type ITacticalCommandContext } from '@/types/gameplay';
 
 import { buildHeatEndCommands } from '../heatEndCommands';

@@ -23,12 +23,13 @@ import React from 'react';
 
 import type { VehicleState } from '@/unit-editor/vehicleState';
 
+import { stubDialogElement } from '@/components/customizer/__tests__/dialogElement.test-helpers';
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import {
-  useVehicleStore,
-  useVehicleStoreApi,
-  VehicleStore,
+  createVehicleStore,
+  VehicleStoreContext,
+  type VehicleStore,
 } from '@/stores/useVehicleStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
@@ -39,44 +40,61 @@ import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import {
+  createDefaultVehicleState,
+  createEmptyVehicleArmorAllocation,
+} from '@/unit-editor/vehicleState';
 
 import ajax from '../../../../../public/data/units/vehicles/Ajax Assault Tank Prime.json';
 import { VehicleArmorDiagram } from '../VehicleArmorDiagram';
 import { VehicleArmorTab } from '../VehicleArmorTab';
 
-jest.mock('@/stores/useVehicleStore');
-const mockUseVehicleStore = useVehicleStore as jest.MockedFunction<
-  typeof useVehicleStore
->;
+const allocation = {
+  ...createEmptyVehicleArmorAllocation(),
+  Front: 10,
+  Left: 8,
+  Right: 8,
+  Rear: 4,
+};
 
-function makeState(overrides: Record<string, unknown> = {}) {
-  return {
-    motionType: GroundMotionType.TRACKED,
-    unitType: UnitType.VEHICLE,
-    turret: null,
-    armorAllocation: {
-      [VehicleLocation.FRONT]: 10,
-      [VehicleLocation.LEFT]: 8,
-      [VehicleLocation.RIGHT]: 8,
-      [VehicleLocation.REAR]: 4,
-    } as Record<string, number>,
-    tonnage: 50,
+function createStore(overrides: Partial<VehicleState> = {}) {
+  return createVehicleStore({
+    ...createDefaultVehicleState({
+      id: 'armor-confirmation-vehicle',
+      name: 'Confirmation Tank',
+      tonnage: 50,
+      techBase: TechBase.INNER_SPHERE,
+    }),
     armorTonnage: 5,
-    setLocationArmor: jest.fn(),
-    autoAllocateArmor: jest.fn(),
+    armorAllocation: { ...allocation },
     ...overrides,
-  };
+  });
 }
 
-beforeEach(() => {
-  mockUseVehicleStore.mockImplementation((selector) =>
-    selector(makeState() as unknown as VehicleStore),
+function tree(
+  store: StoreApi<VehicleStore>,
+  mounted = true,
+  content: React.ReactNode = <VehicleArmorTab />,
+) {
+  const state = store.getState();
+  return (
+    <CustomizerConfirmationProvider
+      scope={{ unitId: state.id, unitType: state.unitType }}
+    >
+      <VehicleStoreContext.Provider value={store}>
+        {mounted && content}
+      </VehicleStoreContext.Provider>
+    </CustomizerConfirmationProvider>
   );
-});
+}
+
+function renderDiagram(overrides: Partial<VehicleState> = {}) {
+  render(tree(createStore(overrides), true, <VehicleArmorDiagram />));
+}
 
 describe('VehicleArmorDiagram', () => {
   it('renders the 4 base armor location labels', () => {
-    render(<VehicleArmorDiagram />);
+    renderDiagram();
     expect(screen.getByText('Front')).toBeInTheDocument();
     expect(screen.getByText('Left Side')).toBeInTheDocument();
     expect(screen.getByText('Right Side')).toBeInTheDocument();
@@ -84,102 +102,31 @@ describe('VehicleArmorDiagram', () => {
   });
 
   it('shows Turret location when hasTurret', () => {
-    mockUseVehicleStore.mockImplementation((selector) =>
-      selector(
-        makeState({ turret: { type: 'Single' } }) as unknown as VehicleStore,
-      ),
-    );
-    render(<VehicleArmorDiagram />);
+    renderDiagram({ turret: { type: TurretType.SINGLE, rotationArc: 360 } });
     expect(screen.getByText('Turret')).toBeInTheDocument();
   });
 
   it('shows Rotor location when VTOL', () => {
-    mockUseVehicleStore.mockImplementation((selector) =>
-      selector(
-        makeState({
-          motionType: GroundMotionType.VTOL,
-          unitType: UnitType.VTOL,
-        }) as unknown as VehicleStore,
-      ),
-    );
-    render(<VehicleArmorDiagram />);
+    renderDiagram({
+      motionType: GroundMotionType.VTOL,
+      unitType: UnitType.VTOL,
+    });
     expect(screen.getByText('Rotor')).toBeInTheDocument();
   });
 
   it('omits the unarmored Body location for support vehicles, as pinned MML', () => {
-    mockUseVehicleStore.mockImplementation((selector) =>
-      selector(
-        makeState({
-          unitType: UnitType.SUPPORT_VEHICLE,
-        }) as unknown as VehicleStore,
-      ),
-    );
-    render(<VehicleArmorDiagram />);
+    renderDiagram({ unitType: UnitType.SUPPORT_VEHICLE });
     expect(screen.queryByText('Body')).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Body armor/)).not.toBeInTheDocument();
   });
 
   it('does not show Turret when turret is null', () => {
-    render(<VehicleArmorDiagram />);
+    renderDiagram();
     expect(screen.queryByText('Turret')).not.toBeInTheDocument();
   });
 });
 
 describe('VehicleArmorTab Auto-Allocate confirmation with the real store', () => {
-  const actualStore = jest.requireActual<
-    typeof import('@/stores/useVehicleStore')
-  >('@/stores/useVehicleStore');
-  const { createDefaultVehicleState, createEmptyVehicleArmorAllocation } =
-    jest.requireActual<typeof import('@/unit-editor/vehicleState')>(
-      '@/unit-editor/vehicleState',
-    );
-  const originalShow = Object.getOwnPropertyDescriptor(
-    HTMLDialogElement.prototype,
-    'showModal',
-  );
-  const originalClose = Object.getOwnPropertyDescriptor(
-    HTMLDialogElement.prototype,
-    'close',
-  );
-  const allocation = {
-    ...createEmptyVehicleArmorAllocation(),
-    Front: 10,
-    Left: 8,
-    Right: 8,
-    Rear: 4,
-  };
-
-  function createStore(overrides: Partial<VehicleState> = {}) {
-    return actualStore.createVehicleStore({
-      ...createDefaultVehicleState({
-        id: 'armor-confirmation-vehicle',
-        name: 'Confirmation Tank',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-      }),
-      armorTonnage: 5,
-      armorAllocation: { ...allocation },
-      ...overrides,
-    });
-  }
-
-  function tree(
-    store: StoreApi<VehicleStore>,
-    mounted = true,
-    content: React.ReactNode = <VehicleArmorTab />,
-  ) {
-    const state = store.getState();
-    return (
-      <CustomizerConfirmationProvider
-        scope={{ unitId: state.id, unitType: state.unitType }}
-      >
-        <actualStore.VehicleStoreContext.Provider value={store}>
-          {mounted && content}
-        </actualStore.VehicleStoreContext.Provider>
-      </CustomizerConfirmationProvider>
-    );
-  }
-
   function request() {
     fireEvent.click(screen.getByTestId('vehicle-armor-auto-allocate'));
     return screen.getByRole('dialog', { name: 'Auto-allocate armor?' });
@@ -193,37 +140,9 @@ describe('VehicleArmorTab Auto-Allocate confirmation with the real store', () =>
     );
   }
 
-  beforeAll(() => {
-    // JSDOM lifecycle fixture only; does not model UA top-layer or inertness.
-    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      },
-    });
-    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-      },
-    });
-  });
-  afterAll(() => {
-    for (const [key, descriptor] of [
-      ['showModal', originalShow],
-      ['close', originalClose],
-    ] as const) {
-      if (descriptor)
-        Object.defineProperty(HTMLDialogElement.prototype, key, descriptor);
-      else Reflect.deleteProperty(HTMLDialogElement.prototype, key);
-    }
-  });
+  stubDialogElement();
   beforeEach(() => {
     localStorage.removeItem('megamek-vehicle-armor-confirmation-vehicle');
-    mockUseVehicleStore.mockImplementation(actualStore.useVehicleStore);
-    jest
-      .mocked(useVehicleStoreApi)
-      .mockImplementation(actualStore.useVehicleStoreApi);
     jest.spyOn(window, 'confirm').mockReturnValue(false);
   });
   afterEach(() => {
@@ -324,8 +243,6 @@ describe('VehicleArmorTab Auto-Allocate confirmation with the real store', () =>
 
   const turret = {
     type: TurretType.SINGLE,
-    maxWeight: 5,
-
     rotationArc: 360,
   };
   it.each([
@@ -476,7 +393,7 @@ describe('VehicleArmorTab Auto-Allocate confirmation with the real store', () =>
   });
 
   it('opens canonical Ajax armor and accepts edits above the old cap through both controls', () => {
-    const store = actualStore.createVehicleStore(mapToVehicleState(ajax));
+    const store = createVehicleStore(mapToVehicleState(ajax));
     render(tree(store));
     const input = screen.getByRole('spinbutton', {
       name: 'Front armor allocation',

@@ -25,7 +25,6 @@ describe('resolveCriticalHits', () => {
   });
 
   it('resolves 1 crit when roll is 8', () => {
-    // Determination roll: 4+4=8 → 1 crit, then slot selection: 1 → first slot
     const roller = makeDiceRoller([4, 4, 1]);
     const manifest = buildDefaultCriticalSlotManifest();
     const result = resolveCriticalHits(
@@ -40,6 +39,11 @@ describe('resolveCriticalHits', () => {
     expect(result.unitDestroyed).toBe(false);
   });
 
+  /**
+   * MegaMek 48fcb2f64 TWGameManager.criticalEntity never looks at the armor:
+   * special armor acts on the damage and on the roll modifier instead
+   * (TWDamageManager.java:3482-3745, covered by specialArmorDamage.test.ts).
+   */
   it('resolves 2 crits when roll is 10', () => {
     // Determination: 5+5=10 → 2 crits, slot selections: 1, 2
     const roller = makeDiceRoller([5, 5, 1, 2]);
@@ -149,7 +153,7 @@ describe('resolveCriticalHits', () => {
   });
 
   it('marks slots as destroyed in updated manifest', () => {
-    const roller = makeDiceRoller([4, 4, 1]); // Roll 8 = 1 crit, select first slot
+    const roller = makeDiceRoller([4, 4, 1]); // Roll 8 = 1 crit
     const manifest = buildDefaultCriticalSlotManifest();
     const result = resolveCriticalHits(
       'unit-1',

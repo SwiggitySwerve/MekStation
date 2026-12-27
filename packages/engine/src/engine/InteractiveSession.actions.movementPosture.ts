@@ -1,4 +1,3 @@
-import type { IComponentDamageState } from '@/types/gameplay';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
@@ -9,6 +8,7 @@ import {
   type IHexCoordinate,
   type IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
+import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
@@ -19,18 +19,6 @@ import {
   hullDownSupportDestroyedReason,
   isMekStyleHullDownExitCapability,
 } from '@/utils/gameplay/movement';
-
-const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-};
 
 export function hullDownEntryInvalidDetails(input: {
   readonly unit: IGameSession['currentState']['units'][string];

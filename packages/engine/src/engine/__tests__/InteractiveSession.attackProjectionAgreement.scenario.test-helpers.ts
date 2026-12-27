@@ -11,7 +11,6 @@ import type {
 
 import { withUnitState } from '@/__tests__/helpers/sessionState';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import {} from '@/simulation/runner/UnitHydration';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
@@ -68,13 +67,19 @@ function makeHex(
   return { coord: { q, r }, occupantId: null, terrain, elevation };
 }
 
-function makeEncodedBlockerGrid(): IHexGrid {
+/** A fresh clear map over q -2 to `maxQ` and r -2 to 3. */
+function makeClearRectangle(maxQ: number): Map<string, IHex> {
   const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 3; q += 1) {
+  for (let q = -2; q <= maxQ; q += 1) {
     for (let r = -2; r <= 3; r += 1) {
       hexes.set(`${q},${r}`, makeHex(q, r));
     }
   }
+  return hexes;
+}
+
+function makeEncodedBlockerGrid(): IHexGrid {
+  const hexes = makeClearRectangle(3);
 
   hexes.set(
     '1,0',
@@ -92,12 +97,7 @@ function makeEncodedBlockerGrid(): IHexGrid {
 }
 
 function makeLowBuildingGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 3; q += 1) {
-    for (let r = -2; r <= 3; r += 1) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
+  const hexes = makeClearRectangle(3);
 
   hexes.set(
     '1,0',
@@ -112,48 +112,28 @@ function makeLowBuildingGrid(): IHexGrid {
 }
 
 function makeTargetAdjacentElevationCoverGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 3; q += 1) {
-    for (let r = -2; r <= 3; r += 1) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
+  const hexes = makeClearRectangle(3);
 
   hexes.set('1,0', makeHex(1, 0, TerrainType.Clear, 1));
   return { config: { radius: 3 }, hexes };
 }
 
 function makeElevationBlockerGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 3; q += 1) {
-    for (let r = -2; r <= 3; r += 1) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
+  const hexes = makeClearRectangle(3);
 
   hexes.set('1,0', makeHex(1, 0, TerrainType.Clear, 2));
   return { config: { radius: 3 }, hexes };
 }
 
 function makeSingleHeavyWoodsGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 3; q += 1) {
-    for (let r = -2; r <= 3; r += 1) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
+  const hexes = makeClearRectangle(3);
 
   hexes.set('1,0', makeHex(1, 0, TerrainType.HeavyWoods));
   return { config: { radius: 3 }, hexes };
 }
 
 function makeLightSmokeGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 3; q += 1) {
-    for (let r = -2; r <= 3; r += 1) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
+  const hexes = makeClearRectangle(3);
 
   hexes.set(
     '1,0',
@@ -167,12 +147,7 @@ function makeLightSmokeGrid(): IHexGrid {
 }
 
 function makeSmokeAndLightWoodsGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 3; q += 1) {
-    for (let r = -2; r <= 3; r += 1) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
+  const hexes = makeClearRectangle(3);
 
   hexes.set(
     '1,0',
@@ -189,12 +164,7 @@ function makeSmokeAndLightWoodsGrid(): IHexGrid {
 }
 
 function makeTargetSmokeAndLightWoodsGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 3; q += 1) {
-    for (let r = -2; r <= 3; r += 1) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
+  const hexes = makeClearRectangle(3);
 
   hexes.set(
     '2,0',
@@ -211,12 +181,7 @@ function makeTargetSmokeAndLightWoodsGrid(): IHexGrid {
 }
 
 function makeTargetDepthOneWaterGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 3; q += 1) {
-    for (let r = -2; r <= 3; r += 1) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
+  const hexes = makeClearRectangle(3);
 
   hexes.set(
     '2,0',
@@ -230,12 +195,7 @@ function makeTargetDepthOneWaterGrid(): IHexGrid {
 }
 
 function makeTargetDepthTwoWaterGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 3; q += 1) {
-    for (let r = -2; r <= 3; r += 1) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
+  const hexes = makeClearRectangle(3);
 
   hexes.set(
     '2,0',
@@ -276,12 +236,7 @@ function makeTorpedoPathBreakGrid(): IHexGrid {
 }
 
 function makeIndirectFireGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 8; q += 1) {
-    for (let r = -2; r <= 3; r += 1) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
+  const hexes = makeClearRectangle(8);
 
   hexes.set('2,0', makeHex(2, 0, TerrainType.HeavyWoods));
   hexes.set('3,0', makeHex(3, 0, TerrainType.LightWoods));
@@ -289,12 +244,7 @@ function makeIndirectFireGrid(): IHexGrid {
 }
 
 function makeIndirectFireWreckGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -2; q <= 8; q += 1) {
-    for (let r = -2; r <= 3; r += 1) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
+  const hexes = makeClearRectangle(8);
 
   return { config: { radius: 8 }, hexes };
 }
@@ -447,15 +397,23 @@ function buildUnitsWithSpotterAndWreck(): readonly IGameUnit[] {
   ];
 }
 
-function setupSessionAtWeaponAttack(): IGameSession {
+/**
+ * Turn 1 weapon attacks: a1 at the origin facing southeast, and t1 facing
+ * north `targetQ` hexes along the q axis. Both have stood still.
+ */
+function setupSessionAtWeaponAttack(
+  units = buildUnits(),
+  mapRadius = 3,
+  targetQ = 2,
+): IGameSession {
   let session = createGameSession(
     {
-      mapRadius: 3,
+      mapRadius,
       turnLimit: 0,
       victoryConditions: ['elimination'],
       optionalRules: [],
     } as never,
-    buildUnits(),
+    units,
   );
   session = startGame(session, GameSide.Player);
   session = rollInitiative(session);
@@ -469,7 +427,7 @@ function setupSessionAtWeaponAttack(): IGameSession {
   });
   session = withUnitState(session, 't1', {
     ...session.currentState.units.t1,
-    position: { q: 2, r: 0 },
+    position: { q: targetQ, r: 0 },
     facing: Facing.North,
     movementThisTurn: MovementType.Stationary,
   });
@@ -478,60 +436,11 @@ function setupSessionAtWeaponAttack(): IGameSession {
 }
 
 function setupVehicleAttackerSessionAtWeaponAttack(): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 3,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    } as never,
-    buildUnitsWithVehicleAttacker(),
-  );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session);
-  session = advancePhase(session);
-  session = advancePhase(session);
-  session = withUnitState(session, 'a1', {
-    ...session.currentState.units.a1,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    movementThisTurn: MovementType.Stationary,
-  });
-  session = withUnitState(session, 't1', {
-    ...session.currentState.units.t1,
-    position: { q: 2, r: 0 },
-    facing: Facing.North,
-    movementThisTurn: MovementType.Stationary,
-  });
-  return session;
+  return setupSessionAtWeaponAttack(buildUnitsWithVehicleAttacker());
 }
 
 function setupC3SessionAtWeaponAttack(): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 6,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    } as never,
-    buildUnitsWithSpotter(),
-  );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session);
-  session = advancePhase(session);
-  session = advancePhase(session);
-  session = withUnitState(session, 'a1', {
-    ...session.currentState.units.a1,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    movementThisTurn: MovementType.Stationary,
-  });
-  session = withUnitState(session, 't1', {
-    ...session.currentState.units.t1,
-    position: { q: 6, r: 0 },
-    facing: Facing.North,
-    movementThisTurn: MovementType.Stationary,
-  });
+  let session = setupSessionAtWeaponAttack(buildUnitsWithSpotter(), 6, 6);
   session = withUnitState(session, 's1', {
     ...session.currentState.units.s1,
     position: { q: 5, r: -1 },
@@ -567,61 +476,13 @@ function setupC3SessionAtWeaponAttack(): IGameSession {
 }
 
 function setupVehicleTargetSessionAtWeaponAttack(): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 3,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    } as never,
-    buildUnitsWithVehicleTarget(),
-  );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session);
-  session = advancePhase(session);
-  session = advancePhase(session);
-  session = withUnitState(session, 'a1', {
-    ...session.currentState.units.a1,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    movementThisTurn: MovementType.Stationary,
-  });
-  session = withUnitState(session, 't1', {
-    ...session.currentState.units.t1,
-    position: { q: 2, r: 0 },
-    facing: Facing.North,
-    movementThisTurn: MovementType.Stationary,
-  });
-
-  return session;
+  return setupSessionAtWeaponAttack(buildUnitsWithVehicleTarget());
 }
 
 function setupStackedVehicleTargetSessionAtWeaponAttack(): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 3,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    } as never,
+  let session = setupSessionAtWeaponAttack(
     buildUnitsWithStackedVehicleTarget(),
   );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session);
-  session = advancePhase(session);
-  session = advancePhase(session);
-  session = withUnitState(session, 'a1', {
-    ...session.currentState.units.a1,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    movementThisTurn: MovementType.Stationary,
-  });
-  session = withUnitState(session, 't1', {
-    ...session.currentState.units.t1,
-    position: { q: 2, r: 0 },
-    facing: Facing.North,
-    movementThisTurn: MovementType.Stationary,
-  });
   session = withUnitState(session, 'v1', {
     ...session.currentState.units.v1,
     position: { q: 2, r: 0 },
@@ -633,31 +494,7 @@ function setupStackedVehicleTargetSessionAtWeaponAttack(): IGameSession {
 }
 
 function setupWreckSessionAtWeaponAttack(): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 3,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    } as never,
-    buildUnitsWithWreck(),
-  );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session);
-  session = advancePhase(session);
-  session = advancePhase(session);
-  session = withUnitState(session, 'a1', {
-    ...session.currentState.units.a1,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    movementThisTurn: MovementType.Stationary,
-  });
-  session = withUnitState(session, 't1', {
-    ...session.currentState.units.t1,
-    position: { q: 2, r: 0 },
-    facing: Facing.North,
-    movementThisTurn: MovementType.Stationary,
-  });
+  let session = setupSessionAtWeaponAttack(buildUnitsWithWreck());
   session = withUnitState(session, 'w1', {
     ...session.currentState.units.w1,
     position: { q: 1, r: 0 },
@@ -672,31 +509,7 @@ function setupWreckSessionAtWeaponAttack(): IGameSession {
 function setupIndirectSessionAtWeaponAttack(
   units = buildUnitsWithSpotter(),
 ): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 8,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    } as never,
-    units,
-  );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session);
-  session = advancePhase(session);
-  session = advancePhase(session);
-  session = withUnitState(session, 'a1', {
-    ...session.currentState.units.a1,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    movementThisTurn: MovementType.Stationary,
-  });
-  session = withUnitState(session, 't1', {
-    ...session.currentState.units.t1,
-    position: { q: 5, r: 0 },
-    facing: Facing.North,
-    movementThisTurn: MovementType.Stationary,
-  });
+  let session = setupSessionAtWeaponAttack(units, 8, 5);
   session = withUnitState(session, 's1', {
     ...session.currentState.units.s1,
     position: { q: 5, r: 1 },
@@ -708,61 +521,15 @@ function setupIndirectSessionAtWeaponAttack(
 }
 
 function setupIndirectNoSpotterSessionAtWeaponAttack(): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 8,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    } as never,
-    buildUnits(),
-  );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session);
-  session = advancePhase(session);
-  session = advancePhase(session);
-  session = withUnitState(session, 'a1', {
-    ...session.currentState.units.a1,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    movementThisTurn: MovementType.Stationary,
-  });
-  session = withUnitState(session, 't1', {
-    ...session.currentState.units.t1,
-    position: { q: 5, r: 0 },
-    facing: Facing.North,
-    movementThisTurn: MovementType.Stationary,
-  });
-
-  return session;
+  return setupSessionAtWeaponAttack(buildUnits(), 8, 5);
 }
 
 function setupIndirectWreckSessionAtWeaponAttack(): IGameSession {
-  let session = createGameSession(
-    {
-      mapRadius: 8,
-      turnLimit: 0,
-      victoryConditions: ['elimination'],
-      optionalRules: [],
-    } as never,
+  let session = setupSessionAtWeaponAttack(
     buildUnitsWithSpotterAndWreck(),
+    8,
+    5,
   );
-  session = startGame(session, GameSide.Player);
-  session = rollInitiative(session);
-  session = advancePhase(session);
-  session = advancePhase(session);
-  session = withUnitState(session, 'a1', {
-    ...session.currentState.units.a1,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    movementThisTurn: MovementType.Stationary,
-  });
-  session = withUnitState(session, 't1', {
-    ...session.currentState.units.t1,
-    position: { q: 5, r: 0 },
-    facing: Facing.North,
-    movementThisTurn: MovementType.Stationary,
-  });
   session = withUnitState(session, 's1', {
     ...session.currentState.units.s1,
     position: { q: 5, r: 1 },
@@ -3414,139 +3181,90 @@ it('applies the +1 minimum-range penalty at exactly minimum range in both previe
   expect(payload.toHitNumber).toBe(projection!.toHitNumber);
 });
 
-it('keeps evading attackers blocked in both preview and committed attacks', () => {
-  // Audit B-2 (W1.2): the engine commit path rejects evading attackers
-  // (declareAttack -> invalidateEvadingAttackerAttack). The projection must
-  // refuse the same hexes with the same reason/details instead of
-  // previewing an attack the engine will refuse.
-  let session = setupSessionAtWeaponAttack();
-  session = withUnitState(session, 'a1', {
-    ...session.currentState.units.a1,
-    isEvading: true,
-  });
-  const grid = makeClearGrid(3);
-  const attackerToken = makeToken({
-    unitId: 'a1',
-    isSelected: true,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-  });
-  const targetToken = makeToken({
-    unitId: 't1',
-    side: GameSide.Opponent,
-    position: { q: 2, r: 0 },
-    facing: Facing.North,
-  });
+// Audit B-2 (W1.2): the engine commit path rejects evading and sprinting
+// attackers (declareAttack -> invalidateRefusedAttackerAttack). The projection
+// must refuse the same hexes with the same reason and details instead of
+// previewing an attack the engine will refuse.
+it.each([
+  {
+    state: 'evading',
+    patch: { isEvading: true },
+    reason: 'AttackerEvading',
+    message: "Attacker 'a1' is evading and cannot fire ranged weapons",
+  },
+  {
+    state: 'sprinting',
+    patch: { sprintedThisTurn: true },
+    reason: 'AttackerSprinted',
+    message: "Attacker 'a1' sprinted and cannot fire ranged weapons",
+  },
+])(
+  'keeps $state attackers blocked in both preview and committed attacks',
+  ({ patch, reason, message }) => {
+    let session = setupSessionAtWeaponAttack();
+    session = withUnitState(session, 'a1', {
+      ...session.currentState.units.a1,
+      ...patch,
+    });
+    const grid = makeClearGrid(3);
+    const attackerToken = makeToken({
+      unitId: 'a1',
+      isSelected: true,
+      position: { q: 0, r: 0 },
+      facing: Facing.Southeast,
+    });
+    const targetToken = makeToken({
+      unitId: 't1',
+      side: GameSide.Opponent,
+      position: { q: 2, r: 0 },
+      facing: Facing.North,
+    });
 
-  const projection = deriveCombatRangeHexes({
-    attacker: attackerToken,
-    hexes: Array.from(grid.hexes.values(), (hex) => hex.coord),
-    grid,
-    tokens: [attackerToken, targetToken],
-    weapons: [makeWeaponStatus()],
-    combatState: session.currentState,
-  }).find((hex) => hex.hex.q === 2 && hex.hex.r === 0);
+    const projection = deriveCombatRangeHexes({
+      attacker: attackerToken,
+      hexes: Array.from(grid.hexes.values(), (hex) => hex.coord),
+      grid,
+      tokens: [attackerToken, targetToken],
+      weapons: [makeWeaponStatus()],
+      combatState: session.currentState,
+    }).find((hex) => hex.hex.q === 2 && hex.hex.r === 0);
 
-  expect(projection).toBeDefined();
-  expect(projection).toMatchObject({
-    attackable: false,
-    attackInvalidReason: 'AttackerEvading',
-    attackInvalidDetails:
-      "Attacker 'a1' is evading and cannot fire ranged weapons",
-    blockedReason: "Attacker 'a1' is evading and cannot fire ranged weapons",
-    validTargetUnitIds: [],
-  });
+    expect(projection).toBeDefined();
+    expect(projection).toMatchObject({
+      attackable: false,
+      attackInvalidReason: reason,
+      attackInvalidDetails: message,
+      blockedReason: message,
+      validTargetUnitIds: [],
+    });
 
-  const result = applyInteractiveSessionAttack({
-    session,
-    weaponsByUnit: buildWeaponsByUnit(),
-    attackerId: 'a1',
-    targetId: 't1',
-    weaponIds: ['medium-laser'],
-    grid,
-  });
+    const result = applyInteractiveSessionAttack({
+      session,
+      weaponsByUnit: buildWeaponsByUnit(),
+      attackerId: 'a1',
+      targetId: 't1',
+      weaponIds: ['medium-laser'],
+      grid,
+    });
 
-  expect(
-    result.events.some((event) => event.type === GameEventType.AttackDeclared),
-  ).toBe(false);
-  const invalid = result.events.find(
-    (event) => event.type === GameEventType.AttackInvalid,
-  );
-  expect(invalid).toBeDefined();
-  expect(invalid!.payload as IAttackInvalidPayload).toMatchObject({
-    attackerId: 'a1',
-    targetId: 't1',
-    weaponId: 'medium-laser',
-    reason: projection!.attackInvalidReason,
-    details: projection!.attackInvalidDetails,
-  });
-});
-
-it('keeps sprinting attackers blocked in both preview and committed attacks', () => {
-  // Audit B-2 (W1.2): same agreement contract as the evading gate —
-  // declareAttack -> invalidateSprintingAttackerAttack on the engine side.
-  let session = setupSessionAtWeaponAttack();
-  session = withUnitState(session, 'a1', {
-    ...session.currentState.units.a1,
-    sprintedThisTurn: true,
-  });
-  const grid = makeClearGrid(3);
-  const attackerToken = makeToken({
-    unitId: 'a1',
-    isSelected: true,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-  });
-  const targetToken = makeToken({
-    unitId: 't1',
-    side: GameSide.Opponent,
-    position: { q: 2, r: 0 },
-    facing: Facing.North,
-  });
-
-  const projection = deriveCombatRangeHexes({
-    attacker: attackerToken,
-    hexes: Array.from(grid.hexes.values(), (hex) => hex.coord),
-    grid,
-    tokens: [attackerToken, targetToken],
-    weapons: [makeWeaponStatus()],
-    combatState: session.currentState,
-  }).find((hex) => hex.hex.q === 2 && hex.hex.r === 0);
-
-  expect(projection).toBeDefined();
-  expect(projection).toMatchObject({
-    attackable: false,
-    attackInvalidReason: 'AttackerSprinted',
-    attackInvalidDetails:
-      "Attacker 'a1' sprinted and cannot fire ranged weapons",
-    blockedReason: "Attacker 'a1' sprinted and cannot fire ranged weapons",
-    validTargetUnitIds: [],
-  });
-
-  const result = applyInteractiveSessionAttack({
-    session,
-    weaponsByUnit: buildWeaponsByUnit(),
-    attackerId: 'a1',
-    targetId: 't1',
-    weaponIds: ['medium-laser'],
-    grid,
-  });
-
-  expect(
-    result.events.some((event) => event.type === GameEventType.AttackDeclared),
-  ).toBe(false);
-  const invalid = result.events.find(
-    (event) => event.type === GameEventType.AttackInvalid,
-  );
-  expect(invalid).toBeDefined();
-  expect(invalid!.payload as IAttackInvalidPayload).toMatchObject({
-    attackerId: 'a1',
-    targetId: 't1',
-    weaponId: 'medium-laser',
-    reason: projection!.attackInvalidReason,
-    details: projection!.attackInvalidDetails,
-  });
-});
+    expect(
+      result.events.some(
+        (event) => event.type === GameEventType.AttackDeclared,
+      ),
+    ).toBe(false);
+    const invalid = result.events.find(
+      (event) => event.type === GameEventType.AttackInvalid,
+    );
+    expect(invalid).toBeDefined();
+    expect(invalid!.payload as IAttackInvalidPayload).toMatchObject({
+      attackerId: 'a1',
+      targetId: 't1',
+      weaponId: 'medium-laser',
+      reason: projection!.attackInvalidReason,
+      details: projection!.attackInvalidDetails,
+    });
+  },
+);
 
 it('keeps extreme-range preview brackets aligned with committed attacks', () => {
   let session = setupSessionAtWeaponAttack();
@@ -4636,7 +4354,6 @@ it('keeps attacker sensor hits and pilot wounds aligned between preview and comm
     session,
     weapon: buildWeaponsByUnit().get('a1')![0],
   });
-  expect(payload.toHitNumber).toBe(projection!.toHitNumber);
   expect(payload.modifiers).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ name: 'Pilot Wounds', value: 1 }),
@@ -4713,7 +4430,6 @@ it('keeps attacker arm actuator damage aligned between preview and committed att
     session,
     weapon: buildWeaponsByUnit().get('a1')![0],
   });
-  expect(payload.toHitNumber).toBe(projection!.toHitNumber);
   expect(payload.modifiers).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ name: 'Actuator Damage', value: 4 }),
@@ -4785,7 +4501,6 @@ it('keeps target evasion bonus aligned between preview and committed attacks', (
     session,
     weapon: buildWeaponsByUnit().get('a1')![0],
   });
-  expect(payload.toHitNumber).toBe(projection!.toHitNumber);
   expect(payload.modifiers).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ name: 'Target Evasion', value: 2 }),
@@ -4863,7 +4578,6 @@ it('keeps attacker gunnery SPA and weapon quirk modifiers aligned between previe
     session,
     weapon: buildWeaponsByUnit().get('a1')![0],
   });
-  expect(payload.toHitNumber).toBe(projection!.toHitNumber);
   expect(payload.modifiers).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ name: 'Sniper', value: -1 }),

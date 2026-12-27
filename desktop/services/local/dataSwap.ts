@@ -12,6 +12,7 @@ import {
   APP_FILE,
   carryOverSecrets,
   COPIED_REPLAYS_FILE,
+  exists,
   holdsRows,
   LOCAL_DEVICES,
   LOCAL_SEATS,
@@ -247,14 +248,5 @@ async function prepareReplays(
     if (!(await exists(list))) continue;
     await fs.copyFile(list, path.join(staged, COPIED_REPLAYS_FILE));
     return;
-  }
-}
-
-async function exists(file: string): Promise<boolean> {
-  try {
-    await fs.access(file);
-    return true;
-  } catch {
-    return false;
   }
 }

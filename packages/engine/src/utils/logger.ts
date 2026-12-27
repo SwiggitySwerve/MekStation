@@ -125,11 +125,6 @@ export const logger = {
   diagnostic: emitDiagnostic,
 };
 
-export const debug = logger.debug;
-export const info = logger.info;
-export const warn = logger.warn;
-export const error = logger.error;
-
 export function enableTestMode(): void {
   testMode = true;
 }

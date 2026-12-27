@@ -1,16 +1,6 @@
 /**
- * Session-scoped wire-identity persistence for the multiplayer lobby
- * (umbrella 6.4's cold-reload clause).
- *
- * A hard reload mid-match remounts the lobby page with fresh React
- * state, and the minted token lived only in that state - so every
- * reload landed on the password prompt and the live match view never
- * returned. The co-op campaign path already persists its wire token in
- * sessionStorage (coopCampaignAuthTokenStore, the store #1357 moved
- * credentials INTO when they left the URL); this is the same pattern
- * keyed by room code, which the reload URL carries. sessionStorage is
- * per-tab and dies with it - the same custody class the campaign token
- * already accepted.
+ * The multiplayer sign-in, kept in sessionStorage per room code and per tab so
+ * that a reload returns to the match.
  */
 
 import type { MultiplayerTokenState } from '../../lib/multiplayer/client/playerToken';

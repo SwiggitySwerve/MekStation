@@ -20,28 +20,16 @@ import { CatalogPicker, useCanonicalUnitCatalog } from './UnitPicker.parts';
 import { SelectedUnitsList } from './UnitPicker.roster';
 import { SkirmishSavedDesigns } from './UnitPicker.saved';
 
-// =============================================================================
-// Public Props
-// =============================================================================
-
 export interface UnitPickerProps {
   /** Visual identifier (Player vs Opponent) — drives accent color. */
   side: 'player' | 'opponent';
   /** Display title (e.g. "Player Force Roster"). */
   title: string;
-  /** Maximum unit slots for this side. */
   maxUnits: number;
-  /** Currently picked units for this side. */
   selectedUnits: readonly ISkirmishUnitSelection[];
-  /** Add a unit to this side. */
   onAdd: (selection: ISkirmishUnitSelection) => void;
-  /** Remove a unit from this side by `unitId`. */
   onRemove: (unitId: string) => void;
 }
-
-// =============================================================================
-// Component
-// =============================================================================
 
 export function UnitPicker({
   side,

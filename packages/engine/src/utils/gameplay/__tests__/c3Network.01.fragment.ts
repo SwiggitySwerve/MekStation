@@ -233,46 +233,36 @@ describe('Nova CEWS Network Formation', () => {
   });
 });
 
-// =============================================================================
-// Network State Management
-// =============================================================================
-
 describe('C3 Network State Management', () => {
   it('should create empty state', () => {
     const state = createEmptyC3State();
     expect(state.networks).toHaveLength(0);
   });
 
-  it('should add a network to state', () => {
+  function stateWithPair() {
     const network = createC3MasterSlaveNetwork('net1', [
       createC3Unit({ entityId: 'A', teamId: 'team1', role: 'master' }),
       createC3Unit({ entityId: 'B', teamId: 'team1', role: 'slave' }),
     ])!;
 
-    const state = addC3Network(createEmptyC3State(), network);
+    return addC3Network(createEmptyC3State(), network);
+  }
+
+  it('should add a network to state', () => {
+    const state = stateWithPair();
     expect(state.networks).toHaveLength(1);
     expect(state.networks[0].networkId).toBe('net1');
   });
 
   it('should find the network a unit belongs to', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({ entityId: 'A', teamId: 'team1', role: 'master' }),
-      createC3Unit({ entityId: 'B', teamId: 'team1', role: 'slave' }),
-    ])!;
-
-    const state = addC3Network(createEmptyC3State(), network);
+    const state = stateWithPair();
     expect(getUnitNetwork(state, 'A')?.networkId).toBe('net1');
     expect(getUnitNetwork(state, 'B')?.networkId).toBe('net1');
     expect(getUnitNetwork(state, 'C')).toBeNull();
   });
 
   it('should update unit ECM disruption status', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({ entityId: 'A', teamId: 'team1', role: 'master' }),
-      createC3Unit({ entityId: 'B', teamId: 'team1', role: 'slave' }),
-    ])!;
-
-    let state = addC3Network(createEmptyC3State(), network);
+    let state = stateWithPair();
     state = updateC3UnitECMStatus(state, 'A', true);
 
     const member = getUnitNetwork(state, 'A')!.members.find(

@@ -110,6 +110,8 @@ describe('ModalOverlay native ownership', () => {
     expect(screen.getByRole('button', { name: 'First action' })).toHaveFocus();
     await user.tab({ shift: true });
     expect(screen.getByRole('button', { name: 'Last action' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'First action' })).toHaveFocus();
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
     view.unmount();
@@ -434,32 +436,6 @@ describe('ModalOverlay', () => {
 
     rerender(<ModalOverlay {...defaultProps} isOpen={false} />);
     expect(document.body.style.overflow).toBe('');
-  });
-
-  it('should trap focus with Tab key', async () => {
-    const user = userEvent.setup();
-    render(
-      <ModalOverlay {...defaultProps}>
-        <div>
-          <button>First</button>
-          <button>Second</button>
-        </div>
-      </ModalOverlay>,
-    );
-
-    const firstButton = screen.getByText('First');
-    const secondButton = screen.getByText('Second');
-
-    // Focus should start on first button
-    expect(document.activeElement).toBe(firstButton);
-
-    // Tab should move to second
-    await user.tab();
-    expect(document.activeElement).toBe(secondButton);
-
-    // Tab again should wrap to first
-    await user.tab();
-    expect(document.activeElement).toBe(firstButton);
   });
 
   it('should apply custom className', () => {

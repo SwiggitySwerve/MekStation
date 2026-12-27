@@ -1,81 +1,5 @@
-/**
- * Damage Application Tests
- *
- * Comprehensive tests for BattleTech damage application mechanics.
- * Tests all exported functions with high coverage.
- */
-
-import { applyDamageToLocation, type IUnitDamageState } from '../damage';
-
-// =============================================================================
-// Mock Setup
-// =============================================================================
-
-// Mock roll2d6 for deterministic tests
-jest.mock('../hitLocation', () => {
-  const actual =
-    jest.requireActual<typeof import('../hitLocation')>('../hitLocation');
-  return {
-    ...actual,
-    roll2d6: jest.fn(),
-  };
-});
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-/**
- * Create a test unit damage state with standard values for a 50-ton mech.
- */
-function createTestState(
-  overrides: Partial<IUnitDamageState> = {},
-): IUnitDamageState {
-  return {
-    armor: {
-      head: 9,
-      center_torso: 20,
-      left_torso: 15,
-      right_torso: 15,
-      left_arm: 10,
-      right_arm: 10,
-      left_leg: 12,
-      right_leg: 12,
-      // Rear locations have 0 front armor (handled by rearArmor)
-      center_torso_rear: 0,
-      left_torso_rear: 0,
-      right_torso_rear: 0,
-    },
-    rearArmor: {
-      center_torso: 8,
-      left_torso: 6,
-      right_torso: 6,
-    },
-    structure: {
-      head: 3,
-      center_torso: 16,
-      left_torso: 12,
-      right_torso: 12,
-      left_arm: 8,
-      right_arm: 8,
-      left_leg: 12,
-      right_leg: 12,
-      // Rear locations share structure with front
-      center_torso_rear: 16,
-      left_torso_rear: 12,
-      right_torso_rear: 12,
-    },
-    destroyedLocations: [],
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    ...overrides,
-  };
-}
-
-// =============================================================================
-// Structure Table Tests
-// =============================================================================
+import { applyDamageToLocation } from '../damage';
+import { createTestState } from './damage.test-helpers';
 
 describe('applyDamageToLocation', () => {
   describe('damage to armor only', () => {
@@ -96,9 +20,7 @@ describe('applyDamageToLocation', () => {
     });
 
     it('should handle damage equal to armor', () => {
-      const state = createTestState({
-        armor: { ...createTestState().armor, left_arm: 10 },
-      });
+      const state = createTestState();
       const { result } = applyDamageToLocation(state, 'left_arm', 10);
 
       expect(result.armorDamage).toBe(10);
@@ -198,53 +120,28 @@ describe('applyDamageToLocation', () => {
       expect(newState.destroyedLocations).toContain('left_arm');
     });
 
-    it('should transfer damage from right arm to right torso', () => {
-      const state = createTestState({
-        armor: { ...createTestState().armor, right_arm: 0 },
-        structure: { ...createTestState().structure, right_arm: 3 },
-      });
-      const { result } = applyDamageToLocation(state, 'right_arm', 10);
+    it.each([
+      ['right arm to right torso', 'right_arm', 3, 10, 7, 'right_torso'],
+      ['left leg to left torso', 'left_leg', 2, 8, 6, 'left_torso'],
+      ['right leg to right torso', 'right_leg', 4, 10, 6, 'right_torso'],
+      ['side torsos to center torso', 'left_torso', 5, 15, 10, 'center_torso'],
+    ] as const)(
+      'should transfer damage from %s',
+      (_name, location, structure, damage, transferred, target) => {
+        const state = createTestState({
+          armor: { ...createTestState().armor, [location]: 0 },
+          structure: {
+            ...createTestState().structure,
+            [location]: structure,
+          },
+        });
+        const { result } = applyDamageToLocation(state, location, damage);
 
-      expect(result.destroyed).toBe(true);
-      expect(result.transferredDamage).toBe(7);
-      expect(result.transferLocation).toBe('right_torso');
-    });
-
-    it('should transfer damage from left leg to left torso', () => {
-      const state = createTestState({
-        armor: { ...createTestState().armor, left_leg: 0 },
-        structure: { ...createTestState().structure, left_leg: 2 },
-      });
-      const { result } = applyDamageToLocation(state, 'left_leg', 8);
-
-      expect(result.destroyed).toBe(true);
-      expect(result.transferredDamage).toBe(6);
-      expect(result.transferLocation).toBe('left_torso');
-    });
-
-    it('should transfer damage from right leg to right torso', () => {
-      const state = createTestState({
-        armor: { ...createTestState().armor, right_leg: 0 },
-        structure: { ...createTestState().structure, right_leg: 4 },
-      });
-      const { result } = applyDamageToLocation(state, 'right_leg', 10);
-
-      expect(result.destroyed).toBe(true);
-      expect(result.transferredDamage).toBe(6);
-      expect(result.transferLocation).toBe('right_torso');
-    });
-
-    it('should transfer damage from side torsos to center torso', () => {
-      const state = createTestState({
-        armor: { ...createTestState().armor, left_torso: 0 },
-        structure: { ...createTestState().structure, left_torso: 5 },
-      });
-      const { result } = applyDamageToLocation(state, 'left_torso', 15);
-
-      expect(result.destroyed).toBe(true);
-      expect(result.transferredDamage).toBe(10);
-      expect(result.transferLocation).toBe('center_torso');
-    });
+        expect(result.destroyed).toBe(true);
+        expect(result.transferredDamage).toBe(transferred);
+        expect(result.transferLocation).toBe(target);
+      },
+    );
 
     it('should not transfer damage from destroyed head', () => {
       const state = createTestState({

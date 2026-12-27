@@ -12,7 +12,7 @@
  * - Multi-hit attacks (cluster weapons) stack with a 50ms stagger so
  *   the numbers fan upward instead of overlapping.
  * - Structure damage uses a darker red/orange variant; armor damage
- *   uses a brighter red — both render with bold weight + drop shadow
+ *   uses a brighter red — both render with bold weight + a white outline
  *   for legibility on any map tile color (task 9.4).
  * - `pointer-events="none"` so the floater never blocks token clicks.
  *
@@ -200,19 +200,12 @@ export function DamageFloater({
               fontSize={14}
               fontWeight="bold"
               fill={fill}
+              // Outline for legibility on any tile color (task 9.4): SVG
+              // `filter` is not universally supported for tests.
               stroke="#ffffff"
               strokeWidth={0.6}
               paintOrder="stroke"
               pointerEvents="none"
-              style={
-                {
-                  // Drop shadow per task 9.4 (legibility on any tile
-                  // color). SVG `filter` is not universally supported
-                  // for tests, so we rely on stroke + paintOrder for
-                  // the high-contrast outline and an SMIL animation
-                  // below for the rise + fade.
-                } as React.CSSProperties
-              }
             >
               {floater.location
                 ? `-${floater.amount} ${floater.location}`

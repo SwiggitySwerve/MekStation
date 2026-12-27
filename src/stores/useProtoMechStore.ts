@@ -55,14 +55,6 @@ import { createSmallUnitQuirkActions } from '@/utils/serialization/smallUnitQuir
 export type { ProtoMechStore } from '@/unit-editor/protoMechState';
 
 /**
- * Create an isolated Zustand store for a single ProtoMech unit.
- *
- * This factory installs a BV-aware `set` wrapper that refreshes
- * `state.bvBreakdown` whenever a BV-affecting field changes. The recompute
- * is intentionally synchronous so the breakdown is always consistent with
- * the latest state — force-level tools and the parity harness depend on it.
- */
-/**
  * One tonnage range, 2–15 t, for every motive: MegaMekLab's spinner is
  * `SpinnerNumberModel(2, 2, 15, 1)` (PMChassisView.java:79). Ultraheavy is a mass above
  * TestProtoMek.MAX_STD_TONNAGE (9), not a chassis (PMChassisView.java:205-207), so the
@@ -75,9 +67,6 @@ function clampProtoTonnage(tonnage: number): number {
 export function createProtoMechStore(
   initialState: ProtoMechState,
 ): StoreApi<ProtoMechStore> {
-  // Seed the breakdown from the initial state so the store ships a valid BV
-  // from construction time — consumers never see an `undefined` breakdown
-  // during the first render.
   const seededInitialState: ProtoMechState = {
     ...initialState,
     bvBreakdown:
@@ -160,12 +149,6 @@ export function createProtoMechStore(
                 ),
                 ...modificationPatch(),
               };
-            }),
-
-          setPointSize: (pointSize) =>
-            set({
-              pointSize: Math.max(1, Math.min(5, pointSize)),
-              ...modificationPatch(),
             }),
 
           setChassisType: (chassisType) =>
@@ -308,15 +291,6 @@ export function createProtoMechStore(
               ...modificationPatch(),
             })),
 
-          setLocationStructure: (location, points) =>
-            set((state) => ({
-              structureByLocation: {
-                ...state.structureByLocation,
-                [location]: Math.max(0, points),
-              },
-              ...modificationPatch(),
-            })),
-
           autoAllocateArmor: () =>
             set((state) => ({
               armorByLocation: allocateProtoArmor(
@@ -375,9 +349,6 @@ export function createProtoMechStore(
               ),
               ...modificationPatch(),
             })),
-
-          setExtendedTorsoTwist: (hasExtendedTorsoTwist) =>
-            set({ hasExtendedTorsoTwist, ...modificationPatch() }),
 
           setGlidingWings: (glidingWings) =>
             set({ glidingWings, ...modificationPatch() }),
@@ -489,13 +460,7 @@ export const ProtoMechStoreContext =
 export function useProtoMechStore<T>(
   selector: (state: ProtoMechStore) => T,
 ): T {
-  const store = useContext(ProtoMechStoreContext);
-
-  if (!store) {
-    throw new Error('Missing ProtoMechStoreContext provider.');
-  }
-
-  return useStore(store, selector);
+  return useStore(useProtoMechStoreApi(), selector);
 }
 
 /**

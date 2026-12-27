@@ -2,7 +2,6 @@
  * A claw can extend beyond a gun, or fold its thumb back across the palm.
  * Require all three articulated digits, including those outside the set of
  * candidate barrels. A gun must have its own separate forearm attachment.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Triangle, Vector3 } from 'three';
 

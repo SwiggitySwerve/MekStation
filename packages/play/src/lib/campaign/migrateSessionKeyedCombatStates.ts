@@ -60,10 +60,8 @@ export function migrateSessionKeyedCombatStates({
   if (sessionKeys.length === 0) return null;
 
   const outcomes = campaign.recentlyAppliedOutcomes ?? [];
-  const playerStates = Object.entries(states).filter(
-    ([key]) => isSessionKeyedUnitId(key) && key.startsWith('player-'),
-  );
-  const playerKeys = playerStates.map(([key]) => key);
+  const playerKeys = sessionKeys.filter((key) => key.startsWith('player-'));
+  const playerStates = playerKeys.map((key) => [key, states[key]!] as const);
   const prunedOpponentKeys = sessionKeys.filter((key) =>
     key.startsWith('opponent-'),
   );

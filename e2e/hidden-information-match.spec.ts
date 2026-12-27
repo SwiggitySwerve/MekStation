@@ -67,6 +67,27 @@ async function openSeat(browser: Browser): Promise<ISeat> {
   return { page, received, answers };
 }
 
+/** Takes one screenshot per name into this test's output folder. */
+function shotInto(info: TestInfo) {
+  return (page: Page, name: string) =>
+    page.screenshot({
+      animations: 'disabled',
+      path: info.outputPath(`${name}.png`),
+    });
+}
+
+/** Removes the identities a test seeded; its cleanup, so no status check. */
+async function removeIdentities(
+  request: APIRequestContext,
+  ids: readonly string[],
+): Promise<void> {
+  if (ids.length > 0)
+    await request.delete('/api/e2e/vault-identity', {
+      headers: HEADERS,
+      data: { ids },
+    });
+}
+
 async function identity(
   request: APIRequestContext,
   displayName: string,
@@ -236,6 +257,34 @@ async function breakableLine(page: Page): Promise<{ losesOrders: boolean }> {
   return line;
 }
 
+/**
+ * A game master hosts, Bravo and then Alpha join, and the duel is launched.
+ * Each identity is added to `identities` as soon as it exists.
+ */
+async function launchHiddenDuel(
+  request: APIRequestContext,
+  master: ISeat,
+  alpha: ISeat,
+  bravo: ISeat,
+  identities: string[],
+): Promise<void> {
+  identities.push(await identity(request, 'Game Master'));
+  const roomCode = await hostMatch(master.page, 'Game Master');
+  // The first seat is the host's until they leave it.
+  identities.push(await identity(request, 'Player Bravo'));
+  await joinMatch(bravo.page, roomCode);
+  await chooseUnit(bravo.page, 'Bravo 1', 'BattleMaster BLR-1G');
+  await ready(bravo.page, 'bravo-1');
+  await master.page.getByRole('button', { name: 'Leave Seat' }).click();
+  identities.push(await identity(request, 'Player Alpha'));
+  await joinMatch(alpha.page, roomCode);
+  await chooseUnit(alpha.page, 'Alpha 1', 'Warhammer WHM-6R');
+  await ready(alpha.page, 'alpha-1');
+  await master.page.getByRole('button', { name: 'Launch match' }).click();
+  await expect(unit(alpha.page, MINE)).toBeVisible({ timeout: 30_000 });
+  await expect(unit(bravo.page, THEIRS)).toBeVisible({ timeout: 30_000 });
+}
+
 test('each side and a watcher learn of the enemy only by finding it', async ({
   browser,
   request,
@@ -245,11 +294,7 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
   const guest = await openSeat(browser);
   const watcher = await openSeat(browser);
   const identities: string[] = [];
-  const shot = (page: Page, name: string) =>
-    page.screenshot({
-      animations: 'disabled',
-      path: info.outputPath(`${name}.png`),
-    });
+  const shot = shotInto(info);
   const both = async (page: Page, name: string) => {
     await shot(page, `${name}-1440`);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -405,11 +450,7 @@ test('each side and a watcher learn of the enemy only by finding it', async ({
     await Promise.all(
       [host, guest, watcher].map(({ page }) => page.context().close()),
     );
-    if (identities.length > 0)
-      await request.delete('/api/e2e/vault-identity', {
-        headers: HEADERS,
-        data: { ids: identities },
-      });
+    await removeIdentities(request, identities);
   }
 });
 
@@ -421,11 +462,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
   const master = await openSeat(browser);
   const guest = await openSeat(browser);
   const identities: string[] = [];
-  const shot = (page: Page, name: string) =>
-    page.screenshot({
-      animations: 'disabled',
-      path: info.outputPath(`${name}.png`),
-    });
+  const shot = shotInto(info);
   try {
     identities.push(await identity(request, 'Game Master'));
     const roomCode = await hostMatch(master.page, 'Game Master');
@@ -580,11 +617,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     await Promise.all(
       [master, guest].map(({ page }) => page.context().close()),
     );
-    if (identities.length > 0)
-      await request.delete('/api/e2e/vault-identity', {
-        headers: HEADERS,
-        data: { ids: identities },
-      });
+    await removeIdentities(request, identities);
   }
 });
 
@@ -683,11 +716,7 @@ test('three sides hide from each other, and the game master tells one', async ({
     await Promise.all(
       [master, alpha, bravo, charlie].map(({ page }) => page.context().close()),
     );
-    if (identities.length > 0)
-      await request.delete('/api/e2e/vault-identity', {
-        headers: HEADERS,
-        data: { ids: identities },
-      });
+    await removeIdentities(request, identities);
   }
 });
 
@@ -726,21 +755,7 @@ test('a host who only watches corrects a value, and each side reads what it may 
       .first();
   };
   try {
-    identities.push(await identity(request, 'Game Master'));
-    const roomCode = await hostMatch(master.page, 'Game Master');
-    // The first seat is the host's until they leave it.
-    identities.push(await identity(request, 'Player Bravo'));
-    await joinMatch(bravo.page, roomCode);
-    await chooseUnit(bravo.page, 'Bravo 1', 'BattleMaster BLR-1G');
-    await ready(bravo.page, 'bravo-1');
-    await master.page.getByRole('button', { name: 'Leave Seat' }).click();
-    identities.push(await identity(request, 'Player Alpha'));
-    await joinMatch(alpha.page, roomCode);
-    await chooseUnit(alpha.page, 'Alpha 1', 'Warhammer WHM-6R');
-    await ready(alpha.page, 'alpha-1');
-    await master.page.getByRole('button', { name: 'Launch match' }).click();
-    await expect(unit(alpha.page, MINE)).toBeVisible({ timeout: 30_000 });
-    await expect(unit(bravo.page, THEIRS)).toBeVisible({ timeout: 30_000 });
+    await launchHiddenDuel(request, master, alpha, bravo, identities);
 
     await openForm();
     const kind = form.getByLabel('Correction');
@@ -821,11 +836,7 @@ test('a host who only watches corrects a value, and each side reads what it may 
       await both(seat.page, name);
   } finally {
     await Promise.all(seats.map(({ page }) => page.context().close()));
-    if (identities.length > 0)
-      await request.delete('/api/e2e/vault-identity', {
-        headers: HEADERS,
-        data: { ids: identities },
-      });
+    await removeIdentities(request, identities);
   }
 });
 
@@ -855,21 +866,7 @@ test('a host who only watches goes back, and each side sees what it had seen the
     });
   };
   try {
-    identities.push(await identity(request, 'Game Master'));
-    const roomCode = await hostMatch(master.page, 'Game Master');
-    // The first seat is the host's until they leave it.
-    identities.push(await identity(request, 'Player Bravo'));
-    await joinMatch(bravo.page, roomCode);
-    await chooseUnit(bravo.page, 'Bravo 1', 'BattleMaster BLR-1G');
-    await ready(bravo.page, 'bravo-1');
-    await master.page.getByRole('button', { name: 'Leave Seat' }).click();
-    identities.push(await identity(request, 'Player Alpha'));
-    await joinMatch(alpha.page, roomCode);
-    await chooseUnit(alpha.page, 'Alpha 1', 'Warhammer WHM-6R');
-    await ready(alpha.page, 'alpha-1');
-    await master.page.getByRole('button', { name: 'Launch match' }).click();
-    await expect(unit(alpha.page, MINE)).toBeVisible({ timeout: 30_000 });
-    await expect(unit(bravo.page, THEIRS)).toBeVisible({ timeout: 30_000 });
+    await launchHiddenDuel(request, master, alpha, bravo, identities);
 
     await advancePhase(alpha.page, bravo.page);
     const { winner, first } = await deferToOtherSeat(alpha.page, bravo.page);
@@ -919,11 +916,7 @@ test('a host who only watches goes back, and each side sees what it had seen the
     await expect(unit(bravo.page, MINE)).toBeVisible({ timeout: 15_000 });
   } finally {
     await Promise.all(seats.map(({ page }) => page.context().close()));
-    if (identities.length > 0)
-      await request.delete('/api/e2e/vault-identity', {
-        headers: HEADERS,
-        data: { ids: identities },
-      });
+    await removeIdentities(request, identities);
   }
 });
 
@@ -1004,11 +997,7 @@ test('a host who only watches an open battle goes back, and everybody is told', 
     for (const page of [again.first, again.winner]) await walkForward(page);
   } finally {
     await Promise.all(seats.map(({ page }) => page.context().close()));
-    if (identities.length > 0)
-      await request.delete('/api/e2e/vault-identity', {
-        headers: HEADERS,
-        data: { ids: identities },
-      });
+    await removeIdentities(request, identities);
   }
 });
 
@@ -1081,10 +1070,6 @@ test('a playing host proposes a result and the other side can decline or agree',
     await expect.poll(() => battle(host)).toMatch(/"record":/);
   } finally {
     await Promise.all([host, guest].map(({ page }) => page.context().close()));
-    if (identities.length > 0)
-      await request.delete('/api/e2e/vault-identity', {
-        headers: HEADERS,
-        data: { ids: identities },
-      });
+    await removeIdentities(request, identities);
   }
 });

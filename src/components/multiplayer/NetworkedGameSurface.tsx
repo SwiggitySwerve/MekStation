@@ -1,3 +1,8 @@
+/**
+ * The playable surface for a launched networked match. It never resolves an
+ * order itself: the battle changes only when a server event arrives.
+ */
+
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 
 import type {
@@ -10,24 +15,6 @@ import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRe
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
 import type { UnitOwners } from '@/lib/multiplayer/unitCommand';
 import type { FogDetail } from '@/types/gameplay/FogView';
-/**
- * NetworkedGameSurface — the playable client surface for a launched
- * networked match.
- *
- * Per `complete-multiplayer-game-surface`: this component replaces the
- * lobby page's `active`-state placeholder. It renders the tactical map
- * from a client mirror `IGameSession` (D2) built solely from the server
- * `Event` stream, collects the local player's actions as `IGameIntent`s
- * and forwards them over the existing WebSocket (D3), gates the
- * intent-producing controls by turn ownership (D4), tolerates fog-
- * redacted events without crashing (D5), and surfaces the connection-
- * lifecycle states the server broadcasts (D6).
- *
- * The surface NEVER runs engine resolution — the mirror updates only
- * when the server's broadcast `Event` arrives. An out-of-phase or
- * unauthorized action is rejected by the server with an `Error`
- * envelope, surfaced here as a non-fatal toast (D3).
- */
 import type {
   IGameEvent,
   IGameIntent,
@@ -1366,5 +1353,3 @@ function firstOccupiedHumanPlayerId(
       ?.playerId ?? null
   );
 }
-
-export default NetworkedGameSurface;

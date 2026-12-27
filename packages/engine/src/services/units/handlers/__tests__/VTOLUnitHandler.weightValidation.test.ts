@@ -15,9 +15,6 @@
  *   - `data/mekfiles/UnitVerifierOptions.xml:135-137` (`<tank><maxOverweight>0</maxOverweight>`)
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -39,13 +36,9 @@ import { VehicleUnitHandler } from '../VehicleUnitHandler';
 import { VTOLUnitHandler } from '../VTOLUnitHandler';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

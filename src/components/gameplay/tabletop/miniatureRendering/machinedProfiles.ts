@@ -3,7 +3,6 @@
  * bands, glass, and the barrel, emitter, nozzle and tube profiles that
  * `./machinedSurface` assigns to each fitting solid. Profiles are
  * polylines in the host's normalized (r, y) space.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IMechPart } from '../mechKitParts';
 

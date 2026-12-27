@@ -1,12 +1,6 @@
 /**
- * Multiplayer client wrapper tests.
- *
- * Verifies:
- *   - SessionJoin sent on open
- *   - Replay buffering (events between ReplayStart and ReplayEnd are
- *     drained as `event` callbacks AFTER `ready` fires)
- *   - Live events arriving during replay are queued, then flushed
- *   - Reconnect schedules with exponential backoff
+ * Multiplayer client wrapper tests. Timing: replayed events drain first, then
+ * `ready` fires, then the live events queued during the replay.
  */
 
 import type { IPlayerToken } from '@/types/multiplayer/Player';
@@ -66,6 +60,17 @@ interface IReplayReceiptCase {
   readonly recovering: boolean;
   readonly collision?: boolean;
 }
+
+/** The inputs a receipt case has unless it states its own. */
+const RECEIPT_INPUTS = {
+  end: 76,
+  overlap: false,
+  ordered: false,
+  duplicate: false,
+  failed: false,
+  missing: false,
+  live: null,
+};
 
 function makeMockSocketFactory(): {
   factory: (url: string, protocols?: string[]) => IClientWebSocket;
@@ -530,7 +535,6 @@ describe('multiplayer client', () => {
     const kinds = f
       .lastSocket()
       .sentRaw.map((raw) => (JSON.parse(raw) as { kind: string }).kind);
-    expect(kinds).toContain('Heartbeat');
     // At the server's own interval, comfortably inside its timeout.
     expect(kinds.filter((kind) => kind === 'Heartbeat').length).toBeGreaterThan(
       1,
@@ -625,15 +629,7 @@ describe('multiplayer client', () => {
 
     client.send({ kind: 'AdvancePhase' } as never);
 
-    const intents = f
-      .lastSocket()
-      .sentRaw.map(
-        (raw) => JSON.parse(raw) as { kind: string; intentId?: string },
-      )
-      .filter((frame) => frame.kind === 'Intent');
-    expect(intents).toHaveLength(1);
-    expect(typeof intents[0]?.intentId).toBe('string');
-    expect(intents[0]?.intentId ?? '').not.toHaveLength(0);
+    expect(intentIdsOn(f.lastSocket())).toEqual([expect.stringMatching(/./)]);
   });
 
   it('gives a different identity to each distinct intent', () => {
@@ -653,13 +649,7 @@ describe('multiplayer client', () => {
     client.send({ kind: 'AdvancePhase' });
     client.send({ kind: 'Pass', unitId: 'unit' });
 
-    const ids = f
-      .lastSocket()
-      .sentRaw.map(
-        (raw) => JSON.parse(raw) as { kind: string; intentId?: string },
-      )
-      .filter((frame) => frame.kind === 'Intent')
-      .map((frame) => frame.intentId);
+    const ids = intentIdsOn(f.lastSocket());
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(2);
   });
@@ -1026,110 +1016,67 @@ describe('multiplayer client', () => {
 
   it.each<IReplayReceiptCase>([
     {
+      ...RECEIPT_INPUTS,
       name: 'captured authority order',
-      end: 76,
-      overlap: false,
-      ordered: false,
-      duplicate: false,
-      failed: false,
-      missing: false,
-      live: null,
       ack: 76,
       recovering: false,
     },
     {
+      ...RECEIPT_INPUTS,
       name: 'ordered replay',
-      end: 76,
-      overlap: false,
       ordered: true,
-      duplicate: false,
-      failed: false,
-      missing: false,
-      live: null,
       ack: 76,
       recovering: false,
     },
     {
+      ...RECEIPT_INPUTS,
       name: 'duplicate replay',
-      end: 76,
-      overlap: false,
-      ordered: false,
       duplicate: true,
-      failed: false,
-      missing: false,
-      live: null,
       ack: 76,
       recovering: false,
     },
     {
+      ...RECEIPT_INPUTS,
       name: 'failed reducer',
-      end: 76,
-      overlap: false,
-      ordered: false,
-      duplicate: false,
       failed: true,
-      missing: false,
-      live: null,
       ack: 4,
       recovering: true,
     },
     {
+      ...RECEIPT_INPUTS,
       name: 'missing backfill across repeated replay',
-      end: 76,
-      overlap: false,
-      ordered: false,
       duplicate: true,
-      failed: false,
       missing: true,
-      live: null,
       ack: 5,
       recovering: true,
     },
     {
+      ...RECEIPT_INPUTS,
       name: 'concurrent live delivery',
-      end: 76,
-      overlap: false,
-      ordered: false,
-      duplicate: false,
-      failed: false,
-      missing: false,
       live: 77,
       ack: 77,
       recovering: false,
     },
     {
+      ...RECEIPT_INPUTS,
       name: 'concurrent live delivery with a real gap',
-      end: 76,
-      overlap: false,
-      ordered: false,
-      duplicate: false,
-      failed: false,
-      missing: false,
       live: 78,
       ack: 76,
       recovering: true,
     },
     ...[false, true].map((overlap) => ({
+      ...RECEIPT_INPUTS,
       name: `large replay beyond the identity window (overlap=${overlap})`,
       end: 1000,
       overlap,
-      ordered: false,
       duplicate: true,
-      failed: false,
-      missing: false,
-      live: null,
       ack: 1000,
       recovering: false,
     })),
     {
+      ...RECEIPT_INPUTS,
       name: 'large replay refuses a late collision beyond the identity window',
       end: 1000,
-      overlap: false,
-      ordered: false,
-      duplicate: false,
-      failed: false,
-      missing: false,
-      live: null,
       ack: 7,
       recovering: true,
       collision: true,
@@ -1260,10 +1207,9 @@ describe('multiplayer client', () => {
           ? [0, 1, 2, 3, 4, 8]
           : [...replayed, ...(live !== null ? [live] : [])],
       );
-      expect(deliveryAcksOn(f.lastSocket()).slice(-1)).toEqual([ack]);
-      expect(
-        deliveryAcksOn(f.lastSocket()).every((receipt) => receipt <= ack),
-      ).toBe(true);
+      const acks = deliveryAcksOn(f.lastSocket());
+      expect(acks.slice(-1)).toEqual([ack]);
+      expect(acks.every((receipt) => receipt <= ack)).toBe(true);
       expect(client.lifecycle().recoveringFromGap).toBe(recovering);
       expect(client.lifecycle().blockedBySequenceCollision).toBe(collision);
       if (collision) {
@@ -1595,11 +1541,8 @@ describe('multiplayer client', () => {
     ]);
   });
 
-  it('a replace-stream ReplayStart drops the applied stream: the replayed prefix applies again and the next delivery is not a collision', () => {
-    // U22a: after a committed GM rewind the server replays the rebuilt
-    // stream to an open socket with numbering restarted at 0. Without
-    // the marker every item is a duplicate of what this client holds
-    // and the first new frame collides (the control row below).
+  /** A client that has applied a0 to a3, with its callbacks logged afresh. */
+  function replayedStream() {
     const f = makeMockSocketFactory();
     const order: string[] = [];
     const client = connect(
@@ -1613,6 +1556,15 @@ describe('multiplayer client', () => {
     f.lastSocket().fireOpen();
     injectReplay(f, ['a0', 'a1', 'a2', 'a3']);
     order.length = 0;
+    return { f, client, order };
+  }
+
+  it('a replace-stream ReplayStart drops the applied stream: the replayed prefix applies again and the next delivery is not a collision', () => {
+    // U22a: after a committed GM rewind the server replays the rebuilt
+    // stream to an open socket with numbering restarted at 0. Without
+    // the marker every item is a duplicate of what this client holds
+    // and the first new frame collides (the control row below).
+    const { f, client, order } = replayedStream();
 
     injectReplay(f, ['a0', 'a1'], { replacesStream: true });
     expect(order).toEqual(['streamReplaced', 'event:a0', 'event:a1']);
@@ -1624,19 +1576,7 @@ describe('multiplayer client', () => {
   });
 
   it('a ReplayStart without the marker keeps the applied stream (control for the replace-stream row)', () => {
-    const f = makeMockSocketFactory();
-    const order: string[] = [];
-    const client = connect(
-      'ws://localhost/x',
-      'm1',
-      { playerId: 'p1', token: 'tok' },
-      { socketFactory: f.factory, reconnect: false },
-    );
-    client.on('event', (e) => order.push(`event:${(e as { id: string }).id}`));
-    client.on('streamReplaced', () => order.push('streamReplaced'));
-    f.lastSocket().fireOpen();
-    injectReplay(f, ['a0', 'a1', 'a2', 'a3']);
-    order.length = 0;
+    const { f, client, order } = replayedStream();
 
     injectReplay(f, ['a0', 'a1']);
     expect(order).toEqual([]);
@@ -2048,24 +1988,14 @@ describe('multiplayer client', () => {
     finishReplay(f);
     events.length = 0;
 
-    f.lastSocket().inject({
-      kind: 'Event',
-      matchId: 'm1',
-      ts: new Date().toISOString(),
-      event: { id: 'same', type: 'phase_changed' },
-    });
-    f.lastSocket().inject({
-      kind: 'Event',
-      matchId: 'm1',
-      ts: new Date().toISOString(),
-      event: { id: 'same', type: 'phase_changed' },
-    });
-    f.lastSocket().inject({
-      kind: 'Event',
-      matchId: 'm1',
-      ts: new Date().toISOString(),
-      event: { id: 'next', type: 'phase_changed' },
-    });
+    for (const id of ['same', 'same', 'next']) {
+      f.lastSocket().inject({
+        kind: 'Event',
+        matchId: 'm1',
+        ts: new Date().toISOString(),
+        event: { id, type: 'phase_changed' },
+      });
+    }
 
     expect(events.map((event) => event.id)).toEqual(['same', 'next']);
   });
@@ -2454,7 +2384,8 @@ describe('multiplayer client', () => {
     expect(f.socketsCreated).toBe(41);
   });
 
-  it('asks for the answer after many failed tries, under the original id', () => {
+  /** A client whose socket dropped with an order still unanswered. */
+  function droppedWithOrder() {
     const f = makeMockSocketFactory();
     const client = connect(
       'ws://localhost/x',
@@ -2467,44 +2398,33 @@ describe('multiplayer client', () => {
     finishReplay(f);
     client.send({ kind: 'AdvancePhase' });
     first.fireClose();
+    return { f, client, first };
+  }
+
+  it('asks for the answer after many failed tries, under the original id', () => {
+    const { f, client, first } = droppedWithOrder();
     for (let failed = 1; failed <= 5; failed += 1) {
       jest.advanceTimersByTime(RECONNECT_MAX_MS);
       f.lastSocket().fireClose();
     }
     jest.advanceTimersByTime(RECONNECT_MAX_MS);
     f.lastSocket().fireOpen();
-    const orders = (socket: { sentRaw: string[] }) =>
-      socket.sentRaw
-        .map((raw) => JSON.parse(raw) as { kind: string; intentId?: string })
-        .filter((frame) => frame.kind === 'Intent')
-        .map((frame) => frame.intentId);
     // Not before the replay had its chance to answer it.
-    expect(orders(f.lastSocket())).toEqual([]);
+    expect(intentIdsOn(f.lastSocket())).toEqual([]);
     finishReplay(f);
-    expect(orders(first)).toHaveLength(1);
-    expect(orders(f.lastSocket())).toEqual([]);
+    expect(intentIdsOn(first)).toHaveLength(1);
+    expect(intentIdsOn(f.lastSocket())).toEqual([]);
     expect(f.lastSocket().sentRaw.map((raw) => JSON.parse(raw))).toContainEqual(
       expect.objectContaining({
         kind: 'OrderInquiry',
-        intentId: orders(first)[0],
+        intentId: intentIdsOn(first)[0],
       }),
     );
     client.close();
   });
 
   it('goes on trying past sockets that never open, and then sends the waiting order', () => {
-    const f = makeMockSocketFactory();
-    const client = connect(
-      'ws://localhost/x',
-      'm1',
-      { playerId: 'p1', token: 'tok' },
-      { socketFactory: f.factory },
-    );
-    const first = f.lastSocket();
-    first.fireOpen();
-    finishReplay(f);
-    client.send({ kind: 'AdvancePhase' });
-    first.fireClose();
+    const { f, client, first } = droppedWithOrder();
     // One wait and one limit bring at least one new socket each time.
     const hung = [];
     for (let round = 1; round <= 10; round += 1) {
@@ -2527,17 +2447,12 @@ describe('multiplayer client', () => {
     jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS - 1);
     expect(f.socketsCreated).toBe(tries);
     expect(next.readyState).toBe(1);
-    const orders = (socket: { sentRaw: string[] }) =>
-      socket.sentRaw
-        .map((raw) => JSON.parse(raw) as { kind: string; intentId?: string })
-        .filter((frame) => frame.kind === 'Intent')
-        .map((frame) => frame.intentId);
-    expect(orders(first)).toHaveLength(1);
-    expect(orders(next)).toEqual([]);
+    expect(intentIdsOn(first)).toHaveLength(1);
+    expect(intentIdsOn(next)).toEqual([]);
     expect(next.sentRaw.map((raw) => JSON.parse(raw))).toContainEqual(
       expect.objectContaining({
         kind: 'OrderInquiry',
-        intentId: orders(first)[0],
+        intentId: intentIdsOn(first)[0],
       }),
     );
     expect(hung.flatMap(({ sentRaw }) => sentRaw)).toEqual([]);

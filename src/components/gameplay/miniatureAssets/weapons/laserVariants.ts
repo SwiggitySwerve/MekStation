@@ -3,7 +3,6 @@
  * pulse body with stepped focus collars), the laser anti-missile system (the
  * AMS turret with one emitter) and the binary laser (blazer) cannon, two
  * full emitters on one breech.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   M,

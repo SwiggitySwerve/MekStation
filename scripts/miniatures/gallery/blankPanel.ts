@@ -1,7 +1,6 @@
 /**
  * Dimensions are measured on the artist mesh. A blank backing plate
  * describes placement only, never a source bore pattern or removal.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   HEEL_INSET,

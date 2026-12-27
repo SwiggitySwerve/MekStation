@@ -1,3 +1,7 @@
+import {
+  expectLockedAttack,
+  expectRefusedAttack,
+} from './tactical-map.combat-scenarios.assertions';
 import * as combatScenario from './tactical-map.combat-scenarios.test-context';
 
 describe('tactical map combat scenarios', () => {
@@ -29,24 +33,7 @@ describe('tactical map combat scenarios', () => {
       combatScenario.tacticalMapStackedLosCommitInput(),
     );
 
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackDeclared,
-      ),
-    ).toBe(false);
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackLocked,
-      ),
-    ).toBe(false);
-
-    const invalid = result.events.find(
-      (event) => event.type === combatScenario.GameEventType.AttackInvalid,
-    );
-    expect(invalid).toBeDefined();
-    expect(
-      invalid!.payload as combatScenario.IAttackInvalidPayload,
-    ).toMatchObject({
+    expectRefusedAttack(result, {
       attackerId: 'attacker',
       targetId: combatScenario.tacticalMapStackedLosTargetId,
       weaponId: 'medium-laser',
@@ -94,22 +81,7 @@ describe('tactical map combat scenarios', () => {
       combatScenario.tacticalMapElevationCoverCommitInput(),
     );
 
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackInvalid,
-      ),
-    ).toBe(false);
-    expect(
-      result.events.some(
-        (event) => event.type === combatScenario.GameEventType.AttackLocked,
-      ),
-    ).toBe(true);
-
-    const declared = result.events.find(
-      (event) => event.type === combatScenario.GameEventType.AttackDeclared,
-    );
-    expect(declared).toBeDefined();
-    const payload = declared!.payload as combatScenario.IAttackDeclaredPayload;
+    const payload = expectLockedAttack(result);
     expect(payload.targetId).toBe(
       combatScenario.tacticalMapElevationCoverTargetId,
     );

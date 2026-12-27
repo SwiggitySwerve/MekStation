@@ -40,6 +40,7 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { CampaignSaveStatusCard } from '../CampaignSaveStatusCard';
+import { jsonResponse as answer } from './jsonResponse.test-support';
 
 describe('CampaignSaveStatusCard launch resync', () => {
   const base = buildPopulatedCampaign();
@@ -88,14 +89,6 @@ describe('CampaignSaveStatusCard launch resync', () => {
       screen.getByTestId('campaign-launch-conflict'),
     ).not.toHaveTextContent(/Resync to launch/);
   });
-
-  function answer(status: number, body: unknown): Response {
-    return {
-      ok: status >= 200 && status < 300,
-      status,
-      json: async () => body,
-    } as Response;
-  }
 
   const getCampaignStore = useCampaignStore;
   function liveDate(): Date | undefined {
@@ -303,7 +296,12 @@ describe('CampaignSaveStatusCard conflict block', () => {
   function seedConflict(
     conflict: ReturnType<
       typeof useCampaignPersistenceStore.getState
-    >['saveConflict'],
+    >['saveConflict'] = {
+      reason: 'base-state-unavailable',
+      recoveryAction: 'resync-to-active-head',
+      conflictingFields: [],
+      currentVersion: 7,
+    },
   ): void {
     useCampaignPersistenceStore.setState({
       saveState: 'conflict',
@@ -312,12 +310,7 @@ describe('CampaignSaveStatusCard conflict block', () => {
   }
 
   it('says in plain words why nothing was saved and what the choice does', () => {
-    seedConflict({
-      reason: 'base-state-unavailable',
-      recoveryAction: 'resync-to-active-head',
-      conflictingFields: [],
-      currentVersion: 7,
-    });
+    seedConflict();
 
     render(<CampaignSaveStatusCard />);
 
@@ -330,12 +323,7 @@ describe('CampaignSaveStatusCard conflict block', () => {
   });
 
   it('offers exactly one action, and it is not an overwrite', () => {
-    seedConflict({
-      reason: 'base-state-unavailable',
-      recoveryAction: 'resync-to-active-head',
-      conflictingFields: [],
-      currentVersion: 7,
-    });
+    seedConflict();
 
     render(<CampaignSaveStatusCard />);
 
@@ -539,8 +527,7 @@ describe('CampaignSaveStatusCard pending-write conflict', () => {
     ...server,
     currentDate: new Date('3025-09-14T00:00:00.000Z'),
   };
-  const dateText = (value: Date | string) =>
-    formatCampaignDate(new Date(value));
+  const dateText = formatCampaignDate;
 
   beforeEach(() => {
     // The battles of the row before would join the same campaign again.

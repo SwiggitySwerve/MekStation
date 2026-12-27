@@ -86,8 +86,6 @@ export interface ResolvedBACriticalMount {
   readonly isModularEquipmentAdaptor: boolean;
   /** `WeaponType.F_INFANTRY` (infantry AP weapon from catalog `allowedUnitTypes`). */
   readonly isInfantryWeapon: boolean;
-  /** `WeaponType.F_INFANTRY_ATTACK` (`InfantryAttack.java:52`). */
-  readonly isInfantryAttack: boolean;
   /** False when catalog `allowedUnitTypes` explicitly excludes both Battle Armor and Infantry. */
   readonly isValidBaOrInfantryWeapon: boolean | undefined;
   /** `WeaponType.F_TASER` (`ISBATaser.java:85`). */
@@ -117,7 +115,6 @@ const NO_FLAGS = {
   isDwp: false,
   isModularEquipmentAdaptor: false,
   isInfantryWeapon: false,
-  isInfantryAttack: false,
   isValidBaOrInfantryWeapon: undefined,
   isTaserWeapon: false,
   isNarcWeapon: false,
@@ -189,7 +186,6 @@ export function resolveBattleArmorCriticalMount(
         catalogId: lowerName,
         criticalSlots: 0,
         ...NO_FLAGS,
-        isInfantryAttack: true,
         isValidBaOrInfantryWeapon: false,
       },
     };
@@ -347,7 +343,6 @@ export function resolveBattleArmorCriticalMount(
       isDwp,
       isModularEquipmentAdaptor,
       isInfantryWeapon,
-      isInfantryAttack: false,
       isValidBaOrInfantryWeapon,
       isTaserWeapon,
       isNarcWeapon,

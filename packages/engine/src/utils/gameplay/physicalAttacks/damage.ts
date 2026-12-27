@@ -17,15 +17,13 @@ import {
   KICK_DAMAGE_DIVISOR,
   PUNCH_DAMAGE_DIVISOR,
 } from './constants';
-import {
-  getJumpJetAttackDamage,
-  type JumpJetAttackSelectedLeg,
-} from './jumpJetAttackEligibility';
+import { getJumpJetAttackDamage } from './jumpJetAttackEligibility';
 import { kickActuatorDestroyed } from './kickLeg';
 import {
   selectedArmActuatorDown,
   selectedArmLocation,
 } from './restrictionLimbValidationHelpers';
+import { selectedJumpJetAttackLeg } from './restrictionTacOpsValidationHelpers';
 import { spikeChargeDamage } from './spikes';
 import { getThrashAttackDamageForWeight } from './thrashEligibility';
 import {
@@ -367,63 +365,27 @@ export function calculateClubDamage(input: IPhysicalAttackInput): number {
   return strengthenedWeaponDamage(input, Math.floor(input.attackerTonnage / 5));
 }
 
-export function calculateHatchetDamage(input: IPhysicalAttackInput): number {
-  return strengthenedWeaponDamage(
-    input,
-    handWeaponBaseDamage('hatchet', input.attackerTonnage),
-  );
-}
-
-export function calculateSwordDamage(input: IPhysicalAttackInput): number {
-  return strengthenedWeaponDamage(
-    input,
-    handWeaponBaseDamage('sword', input.attackerTonnage),
-  );
-}
-
-export function calculateMaceDamage(input: IPhysicalAttackInput): number {
-  return strengthenedWeaponDamage(
-    input,
-    handWeaponBaseDamage('mace', input.attackerTonnage),
-  );
-}
-
-export function calculateRetractableBladeDamage(
-  input: IPhysicalAttackInput,
-): number {
-  return strengthenedWeaponDamage(
-    input,
-    handWeaponBaseDamage('retractable-blade', input.attackerTonnage),
-  );
-}
-
 /**
- * A fifth of the tonnage (ClubAttackAction.java:114). A charge gets nothing
- * from a lance in Total Warfare (TWRulesPhysical.java:155).
+ * Damage of a hand weapon sized by the attacker's weight; TSM does not
+ * strengthen a flail or a wrecking ball. A lance does a fifth of the tonnage
+ * (ClubAttackAction.java:114), and a charge gets nothing from it in Total
+ * Warfare (TWRulesPhysical.java:155).
  */
-export function calculateLanceDamage(input: IPhysicalAttackInput): number {
-  return strengthenedWeaponDamage(
-    input,
-    handWeaponBaseDamage('lance', input.attackerTonnage),
-  );
-}
-
-export function calculateFlailDamage(input: IPhysicalAttackInput): number {
-  return finishedWeaponDamage(
-    input,
-    handWeaponBaseDamage('flail', input.attackerTonnage) +
-      twoHandedZweihanderDamageBonus(input),
-  );
-}
-
-export function calculateWreckingBallDamage(
+export function calculateHandWeaponDamage(
+  weapon:
+    | 'hatchet'
+    | 'sword'
+    | 'mace'
+    | 'lance'
+    | 'retractable-blade'
+    | 'flail'
+    | 'wrecking-ball',
   input: IPhysicalAttackInput,
 ): number {
-  return finishedWeaponDamage(
-    input,
-    handWeaponBaseDamage('wrecking-ball', input.attackerTonnage) +
-      twoHandedZweihanderDamageBonus(input),
-  );
+  const base = handWeaponBaseDamage(weapon, input.attackerTonnage);
+  return weapon === 'flail' || weapon === 'wrecking-ball'
+    ? finishedWeaponDamage(input, base + twoHandedZweihanderDamageBonus(input))
+    : strengthenedWeaponDamage(input, base);
 }
 
 /**
@@ -472,13 +434,6 @@ export function calculateVibrobladeDamage(input: IPhysicalAttackInput): number {
 
 export function calculateThrashDamage(input: IPhysicalAttackInput): number {
   return getThrashAttackDamageForWeight(input.attackerTonnage);
-}
-
-function selectedJumpJetAttackLeg(
-  input: IPhysicalAttackInput,
-): JumpJetAttackSelectedLeg {
-  if (input.jumpJetAttackSelectedLeg) return input.jumpJetAttackSelectedLeg;
-  return input.limb === 'leftLeg' ? 'left' : 'right';
 }
 
 export function calculateJumpJetAttackDamage(

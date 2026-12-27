@@ -14,8 +14,6 @@ jest.mock('@/utils/construction/bvAdapter', () => {
 });
 
 import Database from 'better-sqlite3';
-import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 
 import {
@@ -33,6 +31,7 @@ import {
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import { getVersionRepository } from '@/services/units/VersionRepository';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import { ForceType, type IForce } from '@/types/force';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
@@ -42,12 +41,10 @@ import { installNodeCanonicalUnitStatsResolver } from '../ForceRepository.helper
 /** More different units than the 128 values the cache used to hold. */
 const DESIGNS = 140;
 
-let dir: string;
 let file: string;
 
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'force-lists-'));
-  file = path.join(dir, 'test.db');
+  file = path.join(makeTempFolder('force-lists-'), 'test.db');
   resetSQLiteService();
   getSQLiteService({ path: file }).initialize();
   resetForceRepository();
@@ -65,7 +62,6 @@ afterEach(() => {
   resetEncounterRepository();
   resetForceRepository();
   resetSQLiteService();
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 function design(variant: string, armor = 47) {

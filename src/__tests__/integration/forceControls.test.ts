@@ -11,14 +11,11 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import {
-  getPilotRepository,
-  resetPilotRepository,
-} from '@/services/pilots/PilotRepository';
+import { resetPilotRepository } from '@/services/pilots/PilotRepository';
 import { useForceStore } from '@/stores/useForceStore';
 import { ForcePosition, ForceType, type IForce } from '@/types/force';
-import { DEFAULT_PILOT_SKILLS, PilotType } from '@/types/pilot';
 
+import { newPilot } from './forcePilot.test-helpers';
 import { appFetch } from './storeApi.test-helpers';
 
 const LOCUST = 'locust-lct-1v';
@@ -32,16 +29,6 @@ async function newForce(forceType = ForceType.Lance): Promise<IForce> {
 
 const reload = (force: IForce): IForce => store().getForce(force.id)!;
 
-function newPilot(name: string): string {
-  return getPilotRepository().create({
-    identity: { name },
-    type: PilotType.Persistent,
-    skills: DEFAULT_PILOT_SKILLS,
-    startingXp: 0,
-    rank: 'MechWarrior',
-  }).id!;
-}
-
 const leads = (force: IForce) =>
   force.assignments
     .filter((slot) => slot.position === ForcePosition.Lead)
@@ -52,25 +39,25 @@ async function warnings(force: IForce): Promise<string[]> {
   return validation!.warnings.map((warning) => warning.code);
 }
 
+const realFetch = global.fetch;
+
+beforeEach(() => {
+  resetForceService();
+  resetForceRepository();
+  resetPilotRepository();
+  resetSQLiteService();
+  getSQLiteService({ path: ':memory:' }).initialize();
+  getForceRepository().initialize();
+  useForceStore.setState({ forces: [], error: null });
+  global.fetch = appFetch as typeof fetch;
+});
+
+afterEach(() => {
+  global.fetch = realFetch;
+  resetSQLiteService();
+});
+
 describe('force controls through the API', () => {
-  const realFetch = global.fetch;
-
-  beforeEach(() => {
-    resetForceService();
-    resetForceRepository();
-    resetPilotRepository();
-    resetSQLiteService();
-    getSQLiteService({ path: ':memory:' }).initialize();
-    getForceRepository().initialize();
-    useForceStore.setState({ forces: [], error: null });
-    global.fetch = appFetch as typeof fetch;
-  });
-
-  afterEach(() => {
-    global.fetch = realFetch;
-    resetSQLiteService();
-  });
-
   it('assigns a pilot and a unit to a slot', async () => {
     const force = await newForce();
     const slot = force.assignments[0].id;
@@ -108,10 +95,7 @@ describe('force controls through the API', () => {
   it('keeps one lead when the position is set to lead', async () => {
     const force = await newForce();
 
-    await store().setAssignmentPosition(
-      force.assignments[1].id,
-      ForcePosition.Lead,
-    );
+    await store().promoteToLead(force.assignments[1].id);
 
     expect(leads(reload(force))).toEqual([2]);
   });
@@ -197,23 +181,6 @@ describe('force controls through the API', () => {
 });
 
 describe('force controls on a solo campaign force', () => {
-  const realFetch = global.fetch;
-
-  beforeEach(() => {
-    resetForceService();
-    resetForceRepository();
-    resetSQLiteService();
-    getSQLiteService({ path: ':memory:' }).initialize();
-    getForceRepository().initialize();
-    useForceStore.setState({ forces: [], error: null });
-    global.fetch = appFetch as typeof fetch;
-  });
-
-  afterEach(() => {
-    global.fetch = realFetch;
-    resetSQLiteService();
-  });
-
   it('does not demote a lead that a solo workspace deployed', async () => {
     const force = await newForce();
     getForceRepository().updateAssignment(force.assignments[0].id, {

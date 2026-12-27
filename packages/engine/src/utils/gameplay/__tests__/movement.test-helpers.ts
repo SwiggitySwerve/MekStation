@@ -1,8 +1,3 @@
-/**
- * Movement Tests
- * Tests for movement calculations.
- */
-
 import { describe, it, expect } from '@jest/globals';
 
 import {
@@ -16,7 +11,6 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '@/utils/gameplay/environmentalModifiers';
 import { createHexGrid, placeUnit } from '@/utils/gameplay/hexGrid';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   applyActiveMPBoosters,
   calculateRunMP,
@@ -31,28 +25,17 @@ import {
   getHexMovementCost,
 } from '@/utils/gameplay/movement';
 
-function setHexTerrain(
-  grid: IHexGrid,
-  coord: IHexCoordinate,
-  terrain: string,
-  elevation: number = 0,
-): IHexGrid {
-  const key = coordToKey(coord);
-  const existingHex = grid.hexes.get(key);
-  if (!existingHex) {
-    throw new Error(`Hex at ${key} does not exist in grid`);
-  }
-
-  const newHexes = new Map(grid.hexes);
-  newHexes.set(key, { ...existingHex, terrain, elevation });
-
-  return {
-    ...grid,
-    hexes: newHexes,
-  };
-}
+import { setHex as setHexTerrain } from '../movement/__tests__/reachable.test-helpers';
 
 describe('movement', () => {
+  const grid = createHexGrid({ radius: 5 });
+  const position: IUnitPosition = {
+    unitId: 'test',
+    coord: { q: 0, r: 0 },
+    facing: Facing.North,
+    prone: false,
+  };
+
   // =========================================================================
   // Movement Point Calculations
   // =========================================================================
@@ -74,17 +57,10 @@ describe('movement', () => {
   describe('applyActiveMPBoosters()', () => {
     it('doubles run MP when either MASC or Supercharger is active', () => {
       const cap = createMovementCapability(4, 0);
+      const doubled = { walkMP: 4, runMP: 8, jumpMP: 0 };
 
-      expect(applyActiveMPBoosters(cap, true, false)).toMatchObject({
-        walkMP: 4,
-        runMP: 8,
-        jumpMP: 0,
-      });
-      expect(applyActiveMPBoosters(cap, false, true)).toMatchObject({
-        walkMP: 4,
-        runMP: 8,
-        jumpMP: 0,
-      });
+      expect(applyActiveMPBoosters(cap, true, false)).toMatchObject(doubled);
+      expect(applyActiveMPBoosters(cap, false, true)).toMatchObject(doubled);
     });
 
     it('uses ceil(walk MP * 2.5) when MASC and Supercharger are both active', () => {
@@ -277,23 +253,20 @@ describe('movement', () => {
   // =========================================================================
 
   describe('validateMovement()', () => {
-    const grid = createHexGrid({ radius: 5 });
     const capability = createMovementCapability(4, 4);
-    const position: IUnitPosition = {
-      unitId: 'test',
-      coord: { q: 0, r: 0 },
-      facing: Facing.North,
-      prone: false,
+    const walkRequest = {
+      grid,
+      position,
+      newFacing: Facing.North,
+      movementType: MovementType.Walk,
+      capability,
     };
+    const heatCapability = { walkMP: 5, runMP: 8, jumpMP: 0 };
 
     it('should validate movement within range', () => {
       const result = validateMovement({
-        grid,
-        position,
+        ...walkRequest,
         destination: { q: 0, r: -2 },
-        newFacing: Facing.North,
-        movementType: MovementType.Walk,
-        capability,
       });
 
       expect(result.valid).toBe(true);
@@ -302,12 +275,9 @@ describe('movement', () => {
 
     it('should reject voluntary movement for stuck units', () => {
       const result = validateMovement({
-        grid,
+        ...walkRequest,
         position: { ...position, isStuck: true },
         destination: { q: 0, r: -1 },
-        newFacing: Facing.North,
-        movementType: MovementType.Walk,
-        capability,
       });
 
       expect(result.valid).toBe(false);
@@ -317,12 +287,8 @@ describe('movement', () => {
 
     it('should reject movement outside grid bounds', () => {
       const result = validateMovement({
-        grid,
-        position,
+        ...walkRequest,
         destination: { q: 10, r: 0 },
-        newFacing: Facing.North,
-        movementType: MovementType.Walk,
-        capability,
       });
 
       expect(result.valid).toBe(false);
@@ -331,12 +297,8 @@ describe('movement', () => {
 
     it('should reject movement beyond MP range', () => {
       const result = validateMovement({
-        grid,
-        position,
+        ...walkRequest,
         destination: { q: 5, r: 0 },
-        newFacing: Facing.North,
-        movementType: MovementType.Walk,
-        capability,
       });
 
       expect(result.valid).toBe(false);
@@ -346,10 +308,8 @@ describe('movement', () => {
     it('should reject jump movement without jump jets', () => {
       const noJumpCap = createMovementCapability(4, 0);
       const result = validateMovement({
-        grid,
-        position,
+        ...walkRequest,
         destination: { q: 2, r: 0 },
-        newFacing: Facing.North,
         movementType: MovementType.Jump,
         capability: noJumpCap,
       });
@@ -361,12 +321,9 @@ describe('movement', () => {
     it('should reject movement to occupied hex', () => {
       const gridWithUnit = placeUnit(grid, { q: 2, r: 0 }, 'blocker');
       const result = validateMovement({
+        ...walkRequest,
         grid: gridWithUnit,
-        position,
         destination: { q: 2, r: 0 },
-        newFacing: Facing.North,
-        movementType: MovementType.Walk,
-        capability,
       });
 
       expect(result.valid).toBe(false);
@@ -377,23 +334,16 @@ describe('movement', () => {
     // validateMovement with currentHeat=15 (penalty 3) + walkMP=5
     // caps effective walkMP at 2 — distance 3 must fail.
     it('rejects walk distance > effective MP when heat penalty applies', () => {
-      const hotGrid = createHexGrid({ radius: 5 });
-      const cap = { walkMP: 5, runMP: 8, jumpMP: 0 };
-      const pos: IUnitPosition = {
-        unitId: 'hot',
-        coord: { q: 0, r: 0 },
-        facing: Facing.North,
-        prone: false,
-      };
+      const pos = { ...position, unitId: 'hot' };
 
       // Distance 3 should fail at heat 15 (effective walk=2)
       const fail = validateMovement({
-        grid: hotGrid,
+        grid,
         position: pos,
         destination: { q: 3, r: 0 },
         newFacing: Facing.North,
         movementType: MovementType.Walk,
-        capability: cap,
+        capability: heatCapability,
         currentHeat: 15, // currentHeat
       });
       expect(fail.valid).toBe(false);
@@ -403,34 +353,27 @@ describe('movement', () => {
 
       // Straight-ahead distance 2 should still succeed.
       const ok = validateMovement({
-        grid: hotGrid,
+        grid,
         position: pos,
         destination: { q: 0, r: -2 },
         newFacing: Facing.North,
         movementType: MovementType.Walk,
-        capability: cap,
+        capability: heatCapability,
         currentHeat: 15,
       });
       expect(ok.valid).toBe(true);
     });
 
     it('accepts walk distance when heat penalty is zero', () => {
-      const cleanGrid = createHexGrid({ radius: 5 });
-      const cap = { walkMP: 5, runMP: 8, jumpMP: 0 };
-      const pos: IUnitPosition = {
-        unitId: 'cold',
-        coord: { q: 0, r: 0 },
-        facing: Facing.North,
-        prone: false,
-      };
+      const pos = { ...position, unitId: 'cold' };
 
       const ok = validateMovement({
-        grid: cleanGrid,
+        grid,
         position: pos,
         destination: { q: 0, r: -4 },
         newFacing: Facing.North,
         movementType: MovementType.Walk,
-        capability: cap,
+        capability: heatCapability,
         currentHeat: 0,
       });
       expect(ok.valid).toBe(true);
@@ -438,52 +381,41 @@ describe('movement', () => {
 
     // Audit 2026-06-09 C-2: jump MP is heat-immune (MegaMek Mek.getJumpMP has
     // no heat term) — a heat-15 unit with jump 4 still validates a 3-hex jump.
-    it('validates jump distance against heat-immune jump MP', () => {
-      const hotGrid = createHexGrid({ radius: 5 });
-      const cap = { walkMP: 5, runMP: 8, jumpMP: 4 };
-      const pos: IUnitPosition = {
-        unitId: 'hot-jumper',
-        coord: { q: 0, r: 0 },
-        facing: Facing.North,
-        prone: false,
-      };
+    // The environmental branch must not subtract the heat penalty either:
+    // gravity and wind are the only jump modifiers.
+    it.each([
+      ['hot-jumper', {}],
+      [
+        'hot-jumper-env',
+        // gravity 1.0, wind none
+        { environmentalConditions: DEFAULT_ENVIRONMENTAL_CONDITIONS },
+      ],
+    ])(
+      'validates jump distance against heat-immune jump MP (%s)',
+      (unitId, conditions) => {
+        const ok = validateMovement({
+          grid,
+          position: { ...position, unitId },
+          destination: { q: 3, r: 0 },
+          newFacing: Facing.North,
+          movementType: MovementType.Jump,
+          capability: { walkMP: 5, runMP: 8, jumpMP: 4 },
+          currentHeat: 15, // penalty 3, which must NOT reduce jump MP
+          ...conditions,
+        });
+        expect(ok.valid).toBe(true);
+      },
+    );
 
-      const ok = validateMovement({
-        grid: hotGrid,
-        position: pos,
-        destination: { q: 3, r: 0 },
+    const jumpTwoHexes = (unitId: string, jumpGrid: IHexGrid) =>
+      validateMovement({
+        grid: jumpGrid,
+        position: { ...position, unitId },
+        destination: { q: 2, r: 0 },
         newFacing: Facing.North,
         movementType: MovementType.Jump,
-        capability: cap,
-        currentHeat: 15, // currentHeat → penalty 3, must NOT reduce jump MP
+        capability: { walkMP: 5, runMP: 8, jumpMP: 4 },
       });
-      expect(ok.valid).toBe(true);
-    });
-
-    // Audit 2026-06-09 C-2: the environmental jump branch must not subtract
-    // the heat penalty either — gravity and wind are the only jump modifiers.
-    it('keeps jump MP heat-immune on the environmental-conditions branch', () => {
-      const hotGrid = createHexGrid({ radius: 5 });
-      const cap = { walkMP: 5, runMP: 8, jumpMP: 4 };
-      const pos: IUnitPosition = {
-        unitId: 'hot-jumper-env',
-        coord: { q: 0, r: 0 },
-        facing: Facing.North,
-        prone: false,
-      };
-
-      const ok = validateMovement({
-        grid: hotGrid,
-        position: pos,
-        destination: { q: 3, r: 0 },
-        newFacing: Facing.North,
-        movementType: MovementType.Jump,
-        capability: cap,
-        currentHeat: 15,
-        environmentalConditions: DEFAULT_ENVIRONMENTAL_CONDITIONS, // gravity 1.0, wind none
-      });
-      expect(ok.valid).toBe(true);
-    });
 
     // Audit 2026-06-09 C-13: the simulation runner validates bot moves solely
     // through validateMovement, whose Jump branch skipped the terrain gates
@@ -494,22 +426,7 @@ describe('movement', () => {
     it('rejects a jump onto an elevation rise above effective jump MP', () => {
       let jumpGrid = createHexGrid({ radius: 5 });
       jumpGrid = setHexTerrain(jumpGrid, { q: 2, r: 0 }, 'clear', 5);
-      const cap = { walkMP: 5, runMP: 8, jumpMP: 4 };
-      const pos: IUnitPosition = {
-        unitId: 'jumper',
-        coord: { q: 0, r: 0 },
-        facing: Facing.North,
-        prone: false,
-      };
-
-      const blocked = validateMovement({
-        grid: jumpGrid,
-        position: pos,
-        destination: { q: 2, r: 0 },
-        newFacing: Facing.North,
-        movementType: MovementType.Jump,
-        capability: cap,
-      });
+      const blocked = jumpTwoHexes('jumper', jumpGrid);
       expect(blocked.valid).toBe(false);
       expect(blocked.error).toContain('Jump elevation rise');
     });
@@ -520,22 +437,7 @@ describe('movement', () => {
     it('rejects a jump over intervening terrain above jump clearance', () => {
       let jumpGrid = createHexGrid({ radius: 5 });
       jumpGrid = setHexTerrain(jumpGrid, { q: 1, r: 0 }, 'clear', 6);
-      const cap = { walkMP: 5, runMP: 8, jumpMP: 4 };
-      const pos: IUnitPosition = {
-        unitId: 'jumper-clearance',
-        coord: { q: 0, r: 0 },
-        facing: Facing.North,
-        prone: false,
-      };
-
-      const blocked = validateMovement({
-        grid: jumpGrid,
-        position: pos,
-        destination: { q: 2, r: 0 },
-        newFacing: Facing.North,
-        movementType: MovementType.Jump,
-        capability: cap,
-      });
+      const blocked = jumpTwoHexes('jumper-clearance', jumpGrid);
       expect(blocked.valid).toBe(false);
       expect(blocked.error).toContain('exceeds jump clearance');
     });
@@ -546,22 +448,7 @@ describe('movement', () => {
       let jumpGrid = createHexGrid({ radius: 5 });
       jumpGrid = setHexTerrain(jumpGrid, { q: 1, r: 0 }, 'clear', 3);
       jumpGrid = setHexTerrain(jumpGrid, { q: 2, r: 0 }, 'clear', 2);
-      const cap = { walkMP: 5, runMP: 8, jumpMP: 4 };
-      const pos: IUnitPosition = {
-        unitId: 'jumper-legal',
-        coord: { q: 0, r: 0 },
-        facing: Facing.North,
-        prone: false,
-      };
-
-      const ok = validateMovement({
-        grid: jumpGrid,
-        position: pos,
-        destination: { q: 2, r: 0 },
-        newFacing: Facing.North,
-        movementType: MovementType.Jump,
-        capability: cap,
-      });
+      const ok = jumpTwoHexes('jumper-legal', jumpGrid);
       expect(ok.valid).toBe(true);
       expect(ok.mpCost).toBe(2);
     });
@@ -626,12 +513,7 @@ describe('movement', () => {
         jumpMP: 0,
         movementMode: 'hover',
       };
-      const pos: IUnitPosition = {
-        unitId: 'hover',
-        coord: { q: 0, r: 0 },
-        facing: Facing.North,
-        prone: false,
-      };
+      const pos = { ...position, unitId: 'hover' };
 
       const result = validateMovement({
         grid: waterGrid,
@@ -655,14 +537,7 @@ describe('movement', () => {
 
   describe('getValidDestinations()', () => {
     it('should return destinations within walk range', () => {
-      const grid = createHexGrid({ radius: 5 });
       const capability = createMovementCapability(2, 0);
-      const position: IUnitPosition = {
-        unitId: 'test',
-        coord: { q: 0, r: 0 },
-        facing: Facing.North,
-        prone: false,
-      };
 
       const destinations = getValidDestinations(
         grid,
@@ -671,7 +546,6 @@ describe('movement', () => {
         capability,
       );
 
-      expect(destinations.length).toBeGreaterThan(0);
       // Should include straight-ahead hexes at movement point costs 0, 1, and 2.
       expect(destinations.some((d) => d.q === 0 && d.r === 0)).toBe(true); // Stay
       expect(destinations.some((d) => d.q === 0 && d.r === -1)).toBe(true); // Cost 1
@@ -679,14 +553,7 @@ describe('movement', () => {
     });
 
     it('should return only current position for stationary', () => {
-      const grid = createHexGrid({ radius: 5 });
       const capability = createMovementCapability(4, 4);
-      const position: IUnitPosition = {
-        unitId: 'test',
-        coord: { q: 0, r: 0 },
-        facing: Facing.North,
-        prone: false,
-      };
 
       const destinations = getValidDestinations(
         grid,
@@ -705,94 +572,45 @@ describe('movement', () => {
   // =========================================================================
 
   describe('getHexMovementCost()', () => {
-    it('should return 1 for clear terrain', () => {
-      const grid = createHexGrid({ radius: 3 });
-      const cost = getHexMovementCost(grid, { q: 0, r: 0 }, 'walk');
-      expect(cost).toBe(1);
-    });
+    it.each([
+      ['clear', undefined, 'walk', 1],
+      ['light woods', TerrainType.LightWoods, 'walk', 2],
+      ['heavy woods', TerrainType.HeavyWoods, 'walk', 3],
+      ['heavy woods', TerrainType.HeavyWoods, 'jump', 1],
+      ['water', TerrainType.Water, 'walk', 2],
+    ] as const)(
+      'should cost %s terrain (%s) with %s at %i',
+      (_label, terrain, mode, expected) => {
+        let grid = createHexGrid({ radius: 3 });
+        if (terrain) grid = setHexTerrain(grid, { q: 0, r: 0 }, terrain);
+        expect(getHexMovementCost(grid, { q: 0, r: 0 }, mode)).toBe(expected);
+      },
+    );
 
-    it('should return 2 for light woods with walk', () => {
-      let grid = createHexGrid({ radius: 3 });
-      grid = setHexTerrain(grid, { q: 0, r: 0 }, TerrainType.LightWoods);
-      const cost = getHexMovementCost(grid, { q: 0, r: 0 }, 'walk');
-      expect(cost).toBe(2);
-    });
-
-    it('should return 3 for heavy woods with walk', () => {
-      let grid = createHexGrid({ radius: 3 });
-      grid = setHexTerrain(grid, { q: 0, r: 0 }, TerrainType.HeavyWoods);
-      const cost = getHexMovementCost(grid, { q: 0, r: 0 }, 'walk');
-      expect(cost).toBe(3);
-    });
-
-    it('should return 1 for heavy woods with jump', () => {
-      let grid = createHexGrid({ radius: 3 });
-      grid = setHexTerrain(grid, { q: 0, r: 0 }, TerrainType.HeavyWoods);
-      const cost = getHexMovementCost(grid, { q: 0, r: 0 }, 'jump');
-      expect(cost).toBe(1);
-    });
-
-    it('should add 1 MP for water with walk', () => {
-      let grid = createHexGrid({ radius: 3 });
-      grid = setHexTerrain(grid, { q: 0, r: 0 }, TerrainType.Water);
-      const cost = getHexMovementCost(grid, { q: 0, r: 0 }, 'walk');
-      expect(cost).toBe(2);
-    });
-
-    it('should add 1 MP for elevation change going up', () => {
-      let grid = createHexGrid({ radius: 3 });
-      grid = setHexTerrain(grid, { q: 0, r: 0 }, TerrainType.Clear, 0);
-      grid = setHexTerrain(grid, { q: 1, r: 0 }, TerrainType.Clear, 1);
-      const cost = getHexMovementCost(grid, { q: 1, r: 0 }, 'walk', {
-        q: 0,
-        r: 0,
-      });
-      expect(cost).toBe(2);
-    });
-
-    it('should add 2 MP for two level elevation change', () => {
-      let grid = createHexGrid({ radius: 3 });
-      grid = setHexTerrain(grid, { q: 0, r: 0 }, TerrainType.Clear, 0);
-      grid = setHexTerrain(grid, { q: 1, r: 0 }, TerrainType.Clear, 2);
-      const cost = getHexMovementCost(grid, { q: 1, r: 0 }, 'walk', {
-        q: 0,
-        r: 0,
-      });
-      expect(cost).toBe(3);
-    });
-
-    it('should return Infinity for >2 level elevation change with walk', () => {
-      let grid = createHexGrid({ radius: 3 });
-      grid = setHexTerrain(grid, { q: 0, r: 0 }, TerrainType.Clear, 0);
-      grid = setHexTerrain(grid, { q: 1, r: 0 }, TerrainType.Clear, 3);
-      const cost = getHexMovementCost(grid, { q: 1, r: 0 }, 'walk', {
-        q: 0,
-        r: 0,
-      });
-      expect(cost).toBe(Infinity);
-    });
-
-    it('should add MP for elevation change going down', () => {
-      let grid = createHexGrid({ radius: 3 });
-      grid = setHexTerrain(grid, { q: 0, r: 0 }, TerrainType.Clear, 2);
-      grid = setHexTerrain(grid, { q: 1, r: 0 }, TerrainType.Clear, 0);
-      const cost = getHexMovementCost(grid, { q: 1, r: 0 }, 'walk', {
-        q: 0,
-        r: 0,
-      });
-      expect(cost).toBe(3);
-    });
-
-    it('should combine terrain and elevation costs', () => {
-      let grid = createHexGrid({ radius: 3 });
-      grid = setHexTerrain(grid, { q: 0, r: 0 }, TerrainType.Clear, 0);
-      grid = setHexTerrain(grid, { q: 1, r: 0 }, TerrainType.LightWoods, 1);
-      const cost = getHexMovementCost(grid, { q: 1, r: 0 }, 'walk', {
-        q: 0,
-        r: 0,
-      });
-      expect(cost).toBe(3);
-    });
+    it.each([
+      ['one level up', 0, 1, TerrainType.Clear, 2],
+      ['two levels up', 0, 2, TerrainType.Clear, 3],
+      ['more than two levels up', 0, 3, TerrainType.Clear, Infinity],
+      ['two levels down', 2, 0, TerrainType.Clear, 3],
+      ['one level up into light woods', 0, 1, TerrainType.LightWoods, 3],
+    ])(
+      'should cost a walk %s',
+      (_label, startElevation, endElevation, terrain, expected) => {
+        let grid = createHexGrid({ radius: 3 });
+        grid = setHexTerrain(
+          grid,
+          { q: 0, r: 0 },
+          TerrainType.Clear,
+          startElevation,
+        );
+        grid = setHexTerrain(grid, { q: 1, r: 0 }, terrain, endElevation);
+        const cost = getHexMovementCost(grid, { q: 1, r: 0 }, 'walk', {
+          q: 0,
+          r: 0,
+        });
+        expect(cost).toBe(expected);
+      },
+    );
 
     it('should return Infinity for invalid hex', () => {
       const grid = createHexGrid({ radius: 3 });
@@ -821,33 +639,31 @@ describe('movement', () => {
   // =========================================================================
 
   describe('findPath()', () => {
-    it('should find path to adjacent hex', () => {
-      const grid = createHexGrid({ radius: 3 });
-      const path = findPath(grid, { q: 0, r: 0 }, { q: 1, r: 0 });
+    it.each([
+      [3, 1, 2],
+      [3, 0, 1],
+      [5, 3, 4],
+    ])(
+      'on a radius %i grid finds a path to q=%i of %i hexes',
+      (radius, q, length) => {
+        const grid = createHexGrid({ radius });
+        const path = findPath({
+          grid,
+          start: { q: 0, r: 0 },
+          end: { q, r: 0 },
+        });
 
-      expect(path).not.toBeNull();
-      expect(path?.length).toBe(2);
-    });
-
-    it('should return single hex for same start and end', () => {
-      const grid = createHexGrid({ radius: 3 });
-      const path = findPath(grid, { q: 0, r: 0 }, { q: 0, r: 0 });
-
-      expect(path).not.toBeNull();
-      expect(path?.length).toBe(1);
-    });
-
-    it('should find longer paths', () => {
-      const grid = createHexGrid({ radius: 5 });
-      const path = findPath(grid, { q: 0, r: 0 }, { q: 3, r: 0 });
-
-      expect(path).not.toBeNull();
-      expect(path!.length).toBe(4);
-    });
+        expect(path).toHaveLength(length);
+      },
+    );
 
     it('should return null for path outside grid', () => {
       const grid = createHexGrid({ radius: 2 });
-      const path = findPath(grid, { q: 0, r: 0 }, { q: 10, r: 0 });
+      const path = findPath({
+        grid,
+        start: { q: 0, r: 0 },
+        end: { q: 10, r: 0 },
+      });
 
       expect(path).toBeNull();
     });

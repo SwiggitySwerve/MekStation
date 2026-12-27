@@ -1,7 +1,6 @@
 /**
  * Measure a four-flanged head and round shaft from the artist triangles.
  * The handle can project forward or cross back over a raised wrist.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

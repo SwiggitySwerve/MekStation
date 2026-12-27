@@ -605,6 +605,7 @@ export function evaluate(
   rules = defaultRules,
 ) {
   const defs = factDefs(measure, family);
+  const gains = [];
   const report = {
     schemaVersion: 1,
     measure,
@@ -613,8 +614,8 @@ export function evaluate(
     exitCode: 0,
     failClosed: [],
     regressions: [],
-    gains: [],
-    unprotectedGains: [],
+    gains,
+    unprotectedGains: gains,
     unbaselined: [],
     removed: [],
     population: { baseline: null, tonight: facts.length, overlap: 0 },
@@ -821,13 +822,7 @@ export function evaluate(
           ...bad,
         });
       else if (rules.better(kind, committed, value)) {
-        report.gains.push({
-          unit: key,
-          fact: name,
-          from: committed,
-          to: value,
-        });
-        report.unprotectedGains.push({
+        gains.push({
           unit: key,
           fact: name,
           from: committed,
@@ -1029,10 +1024,8 @@ export function main(argv = process.argv.slice(2), deps = {}) {
         setsText: read(setsFile),
         lastGreen,
         run: { sha: receipt.repoSha, scope: receipt.scope },
-        isAncestor: (sha) =>
-          (deps.isAncestor ?? ((a) => gitIsAncestor(repo, a, receipt.repoSha)))(
-            sha,
-          ),
+        isAncestor:
+          deps.isAncestor ?? ((a) => gitIsAncestor(repo, a, receipt.repoSha)),
       },
       deps.rules,
     );

@@ -1,7 +1,6 @@
 /** Write an external-tool-friendly GLB with one node per moving group.
  * The model builders and tests call this. No app file imports it, so it stays
  * out of the client bundle.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { GameSide } from '@/types/gameplay';
 

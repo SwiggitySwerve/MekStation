@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import {
   BoxGeometry,
   LatheGeometry,
@@ -30,6 +29,7 @@ import { barrelShells, supported } from '../gallery/stripCandidates';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { pairedArmLenses } from '../gallery/stripPairedLenses';
 import { physicalSectionsForBody } from '../mounts/hardpoints';
+import { geometrySurface } from './geometrySurface.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -39,13 +39,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 function stack(change = '') {
   const original: IMiniatureSurface[] = [];
   const add = (g: BufferGeometry, material = M.Armor) => {
-    original.push({
-      group: G.Upper,
-      material,
-      positions: Float32Array.from(g.getAttribute('position').array),
-      normals: Float32Array.from(g.getAttribute('normal').array),
-      indices: Uint32Array.from(g.getIndex()!.array),
-    });
+    original.push(geometrySurface(g, material));
     return original.length - 1;
   };
   const roles: number[] = [];

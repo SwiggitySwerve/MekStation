@@ -19,6 +19,7 @@ import type {
 
 import { projectRecordSheetLocations } from '@/components/gameplay/recordSheetLiveFacts';
 import { applyLocationDestroyedToPips } from '@/hooks/replay/useHexMapStateFromEvents.pips';
+import { makeUnitState } from '@/utils/gameplay/__tests__/weaponMountFiringArc.integration.test-helpers';
 
 /** Raw location string -> quad pip it destroys, or null when it maps to none. */
 const QUAD_PIP_FOR_LOCATION: ReadonlyArray<
@@ -88,19 +89,10 @@ describe('replay pips place quad legs on the runner slots', () => {
   });
 });
 
-function sheetState(flags: Partial<IUnitGameState>): IUnitGameState {
-  return {
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    ...flags,
-  } as unknown as IUnitGameState;
-}
-
 function sheetLabels(flags: Partial<IUnitGameState>): Record<string, string> {
   const maxima = { head: 9 };
   const projection = projectRecordSheetLocations(
-    sheetState(flags),
+    makeUnitState('sheet', flags),
     maxima,
     maxima,
   );

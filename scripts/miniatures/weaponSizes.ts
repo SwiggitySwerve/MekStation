@@ -1,7 +1,6 @@
 /**
  * Make the committed weapon size data from the reviewed size table.
  * node --import tsx scripts/miniatures/weaponSizes.ts --from <table.json> [--check]
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

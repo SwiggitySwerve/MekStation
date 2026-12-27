@@ -2,8 +2,7 @@
  * Viewer-head admission while one viewer holds withheld history.
  *
  * Covers viewer-head admission and stale-history refusal on a projection
- * that really withholds events. Production refuses hosted fog until each viewer has a reveal
- * projection (B14). Version 4 already withholds a sealed weapon order
+ * that really withholds events. Version 4 already withholds a sealed weapon order
  * on an admitted, fog-off host. The first shooter's
  * `AttackDeclared` stays sealed from the other seat until the final firing
  * order locks, while the store, the journal and the shooter's own stream
@@ -67,23 +66,16 @@ interface ISealedWindow {
 registerViewerHeadMatch();
 
 /** Every game event a viewer's frames carried, live or replayed. */
-function eventsIn(
-  frames: readonly IWireFrame[],
-): { readonly id?: unknown; readonly type?: unknown }[] {
+function eventsIn(frames: readonly IWireFrame[]): { readonly id?: unknown }[] {
   return frames.flatMap((frame) => {
     if (
       frame.kind === 'Event' &&
       frame.event &&
       typeof frame.event === 'object'
     )
-      return [
-        frame.event as { readonly id?: unknown; readonly type?: unknown },
-      ];
+      return [frame.event as { readonly id?: unknown }];
     if (frame.kind === 'ReplayChunk' && Array.isArray(frame.events))
-      return frame.events as {
-        readonly id?: unknown;
-        readonly type?: unknown;
-      }[];
+      return frame.events as { readonly id?: unknown }[];
     return [];
   });
 }

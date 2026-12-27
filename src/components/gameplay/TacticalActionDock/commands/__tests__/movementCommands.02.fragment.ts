@@ -1,6 +1,6 @@
 import * as H from './movementCommands.test-helpers';
 
-const { ActuatorType, buildMovementCommands, makeCtx } = H;
+const { ActuatorType, buildMovementCommands, makeComponentDamage, makeCtx } = H;
 
 describe('movementCommands', () => {
   const commands = buildMovementCommands();
@@ -162,21 +162,12 @@ describe('movementCommands', () => {
       hullDown.availability(
         makeCtx({
           activeUnitProne: true,
-          activeUnitComponentDamage: {
-            engineHits: 0,
-            gyroHits: 0,
-            sensorHits: 0,
-            lifeSupport: 0,
-            cockpitHit: false,
-            actuators: {},
+          activeUnitComponentDamage: makeComponentDamage({
             actuatorsByLocation: {
               right_leg: { [ActuatorType.UPPER_LEG]: true },
               left_leg: { [ActuatorType.HIP]: true },
             },
-            weaponsDestroyed: [],
-            heatSinksDestroyed: 0,
-            jumpJetsDestroyed: 0,
-          },
+          }),
           movementCapability: { walkMP: 2, runMP: 3, jumpMP: 0 },
         }),
       ),

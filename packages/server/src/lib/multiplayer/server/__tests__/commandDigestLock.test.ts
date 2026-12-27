@@ -26,15 +26,13 @@
  * and the launch must differ from it only in those approved fields.
  */
 
-import type { IGameSession } from '@/types/gameplay';
-
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { digestCommandPostState } from '../ServerMatchHostDecision';
 import {
   digestLockRoster,
   expectOnlyApprovedLockDelta,
@@ -42,19 +40,6 @@ import {
 } from './commandDigestLock.test-helpers';
 
 const MATCH_ID = 'match-digest-lock';
-
-/**
- * A unit on each side, so the match stays ACTIVE across the whole
- * command sequence.
- *
- * With an empty roster the engine ends the game on the first advance -
- * neither side has a surviving unit - and every later command is now
- * refused as `match-already-completed`. That would leave this harness
- * driving exactly one real command and asserting a literal about it,
- * which passes while proving nothing. A two-sided roster keeps the
- * sequence meaningful.
- */
-const twoSidedRoster = digestLockRoster;
 
 async function makeHost(): Promise<ServerMatchHost> {
   const store = new InMemoryMatchStore({ quiet: true });
@@ -81,7 +66,16 @@ async function makeHost(): Promise<ServerMatchHost> {
     grid: createMinimalGrid(4),
     playerUnits: [],
     opponentUnits: [],
-    gameUnits: twoSidedRoster(),
+    // A unit on each side, so the match stays ACTIVE across the whole
+    // command sequence.
+    //
+    // With an empty roster the engine ends the game on the first advance -
+    // neither side has a surviving unit - and every later command is now
+    // refused as `match-already-completed`. That would leave this harness
+    // driving exactly one real command and asserting a literal about it,
+    // which passes while proving nothing. A two-sided roster keeps the
+    // sequence meaningful.
+    gameUnits: digestLockRoster(),
     // The DICE seed, which is a different knob from `random` above and
     // is the one initiative actually consumes. Without it the host
     // builds a `CryptoDiceRoller` - correct for a real match, where the
@@ -113,28 +107,6 @@ async function eventSignature(host: ServerMatchHost): Promise<string[]> {
   return events.map((event) => `${event.sequence}:${event.type}`);
 }
 
-function stateDigest(session: IGameSession): string {
-  const state = session.currentState;
-  // A JSON round-trip first, because the canonicalizer refuses
-  // `undefined` ("JCS cannot represent undefined") and real unit records
-  // carry optional fields that are absent. Dropping them is exactly
-  // what a digest of the state should do - an absent field and an
-  // explicitly-undefined one describe the same state - and both sides
-  // of every comparison here get the same treatment.
-  const normalized = JSON.parse(
-    JSON.stringify({
-      status: state.status,
-      turn: state.turn,
-      phase: state.phase,
-      activationIndex: state.activationIndex,
-      initiativeWinner: state.initiativeWinner ?? null,
-      firstMover: state.firstMover ?? null,
-      units: state.units,
-    }),
-  ) as unknown;
-  return digestReplayCheckpointState(normalized);
-}
-
 /** Drives the same commands every time, so two runs are comparable. */
 async function driveCommands(host: ServerMatchHost): Promise<void> {
   await host.handleIntent(intent('lock-1', 'AdvancePhase'));
@@ -142,15 +114,6 @@ async function driveCommands(host: ServerMatchHost): Promise<void> {
   await host.handleIntent(intent('lock-3', 'AdvancePhase'));
 }
 
-/**
- * OBSERVED WHILE LOCKING THIS, and deliberately locked AS IS rather than
- * fixed here: events 6 and 7 are phase advances that land AFTER
- * `game_ended` at 5. Probed directly - the game status is `completed`
- * after the first command, and the next `AdvancePhase` is still accepted
- * and still commits. Characterisation records what the system does; a
- * task about locking behaviour is the wrong place to change it. Filed
- * separately.
- */
 describe('command-to-event and post-state digest lock', () => {
   it('locks the ordered event signature of the driven commands', async () => {
     const host = await makeHost();
@@ -187,7 +150,7 @@ describe('command-to-event and post-state digest lock', () => {
       'lock-3',
     ]);
 
-    expect(stateDigest(control)).toBe(
+    expect(digestCommandPostState(control)).toBe(
       '164f29962e280bee5b09130ed0ff5b37475df5a2afe4d267aca665e76c4b5262',
     );
     expectOnlyApprovedLockDelta(

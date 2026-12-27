@@ -25,79 +25,24 @@ const createMockSVGResponse = (content: string) => {
   } as Response);
 };
 
-// Basic SVG template with pip groups for testing
-const createMockTemplate = (config: 'biped' | 'quad' | 'tripod') => {
-  let groups = '';
+// Location codes of each configuration's pip groups and armor texts
+const BIPED_CODES = ['HD', 'CT', 'LT', 'RT', 'LA', 'RA', 'LL', 'RL'];
+const TEMPLATE_CODES = {
+  biped: BIPED_CODES,
+  quad: ['HD', 'CT', 'LT', 'RT', 'FLL', 'FRL', 'RLL', 'RRL'],
+  tripod: [...BIPED_CODES, 'CL'],
+};
 
-  if (config === 'biped') {
-    groups = `
-      <g id="armorPipsHD"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsCT"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsLT"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRT"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsLA"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRA"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsLL"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRL"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsCTR"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsLTR"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRTR"><rect x="0" y="0" width="50" height="10"/></g>
-      <text id="textArmor_HD"></text>
-      <text id="textArmor_CT"></text>
-      <text id="textArmor_LT"></text>
-      <text id="textArmor_RT"></text>
-      <text id="textArmor_LA"></text>
-      <text id="textArmor_RA"></text>
-      <text id="textArmor_LL"></text>
-      <text id="textArmor_RL"></text>
-    `;
-  } else if (config === 'quad') {
-    groups = `
-      <g id="armorPipsHD"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsCT"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsLT"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRT"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsFLL"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsFRL"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRLL"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRRL"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsCTR"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsLTR"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRTR"><rect x="0" y="0" width="50" height="10"/></g>
-      <text id="textArmor_HD"></text>
-      <text id="textArmor_CT"></text>
-      <text id="textArmor_LT"></text>
-      <text id="textArmor_RT"></text>
-      <text id="textArmor_FLL"></text>
-      <text id="textArmor_FRL"></text>
-      <text id="textArmor_RLL"></text>
-      <text id="textArmor_RRL"></text>
-    `;
-  } else if (config === 'tripod') {
-    groups = `
-      <g id="armorPipsHD"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsCT"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsLT"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRT"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsLA"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRA"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsLL"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRL"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsCL"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsCTR"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsLTR"><rect x="0" y="0" width="50" height="10"/></g>
-      <g id="armorPipsRTR"><rect x="0" y="0" width="50" height="10"/></g>
-      <text id="textArmor_HD"></text>
-      <text id="textArmor_CT"></text>
-      <text id="textArmor_LT"></text>
-      <text id="textArmor_RT"></text>
-      <text id="textArmor_LA"></text>
-      <text id="textArmor_RA"></text>
-      <text id="textArmor_LL"></text>
-      <text id="textArmor_RL"></text>
-      <text id="textArmor_CL"></text>
-    `;
-  }
+// Basic SVG template with pip groups for testing
+const createMockTemplate = (config: keyof typeof TEMPLATE_CODES) => {
+  const codes = TEMPLATE_CODES[config];
+  const groups = [
+    ...[...codes, 'CTR', 'LTR', 'RTR'].map(
+      (code) =>
+        `<g id="armorPips${code}"><rect x="0" y="0" width="50" height="10"/></g>`,
+    ),
+    ...codes.map((code) => `<text id="textArmor_${code}"></text>`),
+  ].join('');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
     <svg xmlns="http://www.w3.org/2000/svg" width="800" height="1100" viewBox="0 0 800 1100">
@@ -224,20 +169,6 @@ describe('SVGRecordSheetRenderer', () => {
   });
 
   describe('loadTemplate', () => {
-    it('should load biped template for biped mech type', async () => {
-      const mockSvg = createMockTemplate('biped');
-      (global.fetch as jest.Mock).mockImplementation(() =>
-        createMockSVGResponse(mockSvg),
-      );
-
-      await renderer.loadTemplate(
-        '/record-sheets/templates_us/mek_biped_default.svg',
-      );
-
-      // Verify fetch was called and template was loaded
-      expect(global.fetch).toHaveBeenCalled();
-    });
-
     it('should throw when template fetch fails', async () => {
       (global.fetch as jest.Mock).mockImplementation(() =>
         Promise.resolve({ ok: false, status: 404 }),

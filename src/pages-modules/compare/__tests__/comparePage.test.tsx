@@ -12,7 +12,6 @@ const router = {
 jest.mock('next/router', () => ({ useRouter: () => router }));
 
 jest.mock('@/pages-modules/compare/StockCompareView', () => ({
-  MAX_STOCK_COMPARE: 4,
   StockCompareView: () => <input aria-label="Search units to compare" />,
 }));
 

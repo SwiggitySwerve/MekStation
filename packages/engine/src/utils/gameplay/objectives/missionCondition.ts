@@ -8,13 +8,13 @@ import { z } from 'zod';
 import type { IGameConfig } from '@/types/gameplay';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
-import { ENCOUNTER_MISSION_KINDS } from '@/types/scenario/BattleMission';
+import { BATTLE_MISSION_KINDS } from '@/types/scenario/BattleMission';
 
 const TOKEN = 'mission:';
 
 /** A mission as a request names it. */
 export const encounterMissionSchema = z.strictObject({
-  kind: z.enum(ENCOUNTER_MISSION_KINDS),
+  kind: z.enum(BATTLE_MISSION_KINDS),
   attacker: z.enum(['player', 'opponent']),
 });
 
@@ -35,7 +35,7 @@ export function recordedMission(
       ?.find((entry) => entry.startsWith(TOKEN))
       ?.slice(TOKEN.length)
       .split(':') ?? [];
-  const kind = ENCOUNTER_MISSION_KINDS.find((each) => each === name);
+  const kind = BATTLE_MISSION_KINDS.find((each) => each === name);
   if (!kind || (side !== 'player' && side !== 'opponent')) return undefined;
   return { kind, attacker: side };
 }

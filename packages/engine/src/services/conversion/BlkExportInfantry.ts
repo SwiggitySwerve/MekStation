@@ -48,10 +48,10 @@ import {
   isNonUnitDivisor,
   resolveNativeHandlerFacts,
   trooperLines,
-  validateLines,
   type ResolvedInfantryBlkFacts,
 } from './BlkExportInfantry.native';
 import { tag } from './BlkExportServiceCore.writers';
+import { validateBlkLines } from './blkLine';
 import {
   exportedInfantryWeaponName,
   exportedItemName,
@@ -80,7 +80,6 @@ function validateProsthetics(
       errors.push('Invalid infantry enhancement value');
       continue;
     }
-    validateBlkLine(key, 'Infantry enhancement tag', errors);
     validateBlkLine(value, 'Infantry enhancement', errors);
     tags[key] = value;
     const count = counts?.[key];
@@ -158,7 +157,7 @@ function resolveFreshDraftFacts(
   const motionStr = motion.ok
     ? motion.motiveType
     : (errors.push(motion.reason), 'Leg');
-  const fieldGuns = validateLines(
+  const fieldGuns = validateBlkLines(
     infantryEditedEquipment(undefined, unit.fieldGuns)
       .filter((m) => m.location === 'FIELD_GUNS')
       .map((m) => exportedItemName(m.id, m.name ?? m.id)),
@@ -265,7 +264,7 @@ export function exportInfantryUnit(
     ] as const) {
       if (value) validateBlkLine(value, label, errors);
     }
-    validateLines(facts.augmentations, 'Infantry augmentation', errors);
+    validateBlkLines(facts.augmentations, 'Infantry augmentation', errors);
     if (errors.length > 0) return { success: false, errors };
 
     writeBlkCommonHeader(lines, 'Infantry', identity, { includeRole: false });

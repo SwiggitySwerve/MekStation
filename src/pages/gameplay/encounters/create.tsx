@@ -20,10 +20,6 @@ import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentit
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { SCENARIO_TEMPLATES, ScenarioTemplateType } from '@/types/encounter';
 
-// =============================================================================
-// Main Page Component
-// =============================================================================
-
 export default function CreateEncounterPage(): React.ReactElement {
   const router = useRouter();
   const createEncounter = useEncounterSelector(
@@ -40,7 +36,6 @@ export default function CreateEncounterPage(): React.ReactElement {
     useState<ScenarioTemplateType | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
 
-  // Handle form submission
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
@@ -79,7 +74,6 @@ export default function CreateEncounterPage(): React.ReactElement {
     ],
   );
 
-  // Handle cancel
   const handleCancel = useCallback(() => {
     router.push('/gameplay/encounters');
   }, [router]);
@@ -91,7 +85,6 @@ export default function CreateEncounterPage(): React.ReactElement {
       maxWidth="default"
     >
       <form onSubmit={handleSubmit}>
-        {/* Basic Info */}
         <Card className="mb-6">
           <CardSection title="Basic Information" className="mb-4" />
 
@@ -154,7 +147,6 @@ export default function CreateEncounterPage(): React.ReactElement {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               className="mt-4"
               onClick={() => setSelectedTemplate(null)}
             >

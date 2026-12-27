@@ -1,10 +1,4 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import {
-  BoxGeometry,
-  LatheGeometry,
-  Vector2,
-  type BufferGeometry,
-} from 'three';
+import { BoxGeometry, LatheGeometry, Vector2 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
@@ -22,29 +16,20 @@ import type { ICandidate, IProtrusion } from '../gallery/stripCandidates';
 import { barrelAxis } from '../gallery/barrelAxis';
 import { pairedBarrel } from '../gallery/barrels';
 import { readGalleryJobs, readGalleryLevel } from '../gallery/inputs';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
+import { readGalleryRoster } from '../gallery/rosters';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontArmBore } from '../gallery/stripArmBore';
 import { barrelShape, supported } from '../gallery/stripCandidates';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { physicalSectionsForBody } from '../mounts/hardpoints';
+import { readStockPrint } from './galleryPrint.test-support';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
 function pitched(change = '') {
-  const surface = (
-    geometry: BufferGeometry,
-    material = M.Armor,
-  ): IMiniatureSurface => ({
-    material,
-    group: G.Upper,
-    positions: Float32Array.from(geometry.getAttribute('position').array),
-    normals: Float32Array.from(geometry.getAttribute('normal').array),
-    indices: Uint32Array.from(geometry.getIndex()!.array),
-  });
   const box = (
     x: number,
     y: number,
@@ -52,7 +37,7 @@ function pitched(change = '') {
     w: number,
     d: number,
     h: number,
-  ) => surface(new BoxGeometry(w, d, h).translate(x, y, z));
+  ) => geometrySurface(new BoxGeometry(w, d, h).translate(x, y, z));
   const x = 16,
     z = 30;
   const body = box(x, 6, z, 7, 8, 10);
@@ -65,7 +50,7 @@ function pitched(change = '') {
     if (change !== 'flat')
       profile.push([0.53, 10], [0.53, change === 'shallow' ? 9.96 : 9.65]);
     profile.push([0, profile.at(-1)![1]]);
-    return surface(
+    return geometrySurface(
       new LatheGeometry(
         profile.map(([r, y]) => new Vector2(r, y)),
         32,
@@ -93,7 +78,7 @@ function pitched(change = '') {
       [0, 14.4],
     ];
     original.push(
-      surface(
+      geometrySurface(
         new LatheGeometry(
           profile.map(([r, y]) => new Vector2(r, y)),
           32,
@@ -167,15 +152,7 @@ for (const [ref, id, tip, reach] of [
   itWithModels(
     'removes only the right-arm cannon on ' + id + ' at both levels',
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs([ref]);
-      const rosters = new Map<string, IGalleryRoster>();
-      for (const variant of job.body.variantIds)
-        rosters.set(variant, await readGalleryRoster(variant, C.BIPED));
-      const print = selectGalleryPrint(job, recipes, rosters, directory);
+      const { print, rosters } = await readStockPrint(ref);
       expect(print.asset.id).toBe(id);
       const { loadout } = rosters.get(print.stockId)!;
       const arm = loadout.filter((m) => m.location === L.RIGHT_ARM);

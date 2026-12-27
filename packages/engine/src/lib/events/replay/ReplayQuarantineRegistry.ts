@@ -21,8 +21,6 @@
  * fixed-root identity checks.
  */
 
-import type { ReplaySchemaRegistry } from './ReplaySchemaRegistry';
-
 import { UnsupportedReplayHistoryError } from './ReplaySchemaRegistry';
 
 export type ReplayQuarantineReason =

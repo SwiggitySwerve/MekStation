@@ -2,7 +2,6 @@
  * A projecting cockpit can share its neck plane with the roof batteries.
  * Leave the chin laser below the visor and assign each complete carrier
  * to the torso on which the artist put its inserts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

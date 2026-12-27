@@ -1,6 +1,8 @@
 import { readFileSync } from 'fs';
 import * as path from 'path';
 
+import { readCatalogIndex } from '@/__tests__/helpers/catalogUnits.test-helpers';
+
 import {
   calculateMountedDefensiveEquipmentBV,
   getDefensiveEquipmentKind,
@@ -45,14 +47,12 @@ it.each(['narc-pods', 'inarc-ecm-pods', 'narc-ammo', 'inarc-ammo'])(
 );
 
 it('preserves the native B-Pod contribution on Wolverine WVR-9K', () => {
-  const base = path.join(process.cwd(), 'public/data/units/battlemechs');
-  const index: { units: { id: string; path: string }[] } = JSON.parse(
-    readFileSync(path.join(base, 'index.json'), 'utf8'),
+  const entry = readCatalogIndex().find(
+    (unit) => unit.id === 'wolverine-wvr-9k',
   );
-  const entry = index.units.find((unit) => unit.id === 'wolverine-wvr-9k');
   if (!entry) throw new Error('Missing Wolverine fixture');
   const source: Parameters<typeof calculateUnitBV>[0] = JSON.parse(
-    readFileSync(path.join(base, entry.path), 'utf8'),
+    readFileSync(path.join(process.cwd(), 'public', entry.filePath), 'utf8'),
   );
   // Two native B-Pods contribute 2 BV each (BPodWeapon.java:79-82).
   // Main 6807d058's separate total gap is 1419 against Java 1420.

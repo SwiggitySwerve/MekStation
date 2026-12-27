@@ -39,9 +39,6 @@ const VEHICLE_TYPES: ReadonlySet<UnitType> = new Set([
   UnitType.SUPPORT_VEHICLE,
 ]);
 
-/**
- * BLK Parser Service
- */
 export class BlkParserService {
   /**
    * Parse raw BLK file content into IBlkDocument
@@ -51,10 +48,8 @@ export class BlkParserService {
     const warnings: string[] = [];
 
     try {
-      // Extract tags through the shared source-text boundary.
       const { tags: rawTags, blockLines } = extractBlkSource(blkContent);
 
-      // Get required fields
       const blockVersion = parseBlkNumber(rawTags['BlockVersion']) ?? 1;
       const version = getBlkString(rawTags['Version']) ?? 'MAM0';
       const unitTypeStr = getBlkString(rawTags['UnitType']);
@@ -123,12 +118,10 @@ export class BlkParserService {
           );
       }
 
-      // Parse equipment blocks
       const equipmentByLocation = parseBlkEquipmentBlocks(rawTags);
       if (VEHICLE_TYPES.has(mappedUnitType))
         warnings.push(...unknownBlkEquipmentBlockWarnings(rawTags));
 
-      // Build document
       const document: IBlkDocument = {
         blockVersion,
         version,
@@ -194,7 +187,7 @@ export class BlkParserService {
         weaponQuirks: parseBlkWeaponQuirks(
           rawTags['weaponQuirks'] ?? rawTags['weapon_quirks'],
         ),
-        // Raw tags for debugging
+        // The native tags, retained as read
         rawTags,
       };
 

@@ -10,6 +10,7 @@ import type {
 import { GameEventType } from '@/types/gameplay';
 
 import { catalogBattle } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 const TRIPOD = 'battlemechs/6-dark-age/experimental/Ares ARS-V1 Zeus';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -32,13 +33,10 @@ function volley(count: number, second = ATLAS) {
     })),
   );
   const events = session.getSession().events.slice(from);
-  const payloads = <T>(wanted: GameEventType) =>
-    events
-      .filter(({ type }) => type === wanted)
-      .map(({ payload }) => payload as T);
   return {
-    refused: payloads<IAttackInvalidPayload>(GameEventType.AttackInvalid),
-    secondary: payloads<IAttackDeclaredPayload>(
+    refused: of<IAttackInvalidPayload>(events, GameEventType.AttackInvalid),
+    secondary: of<IAttackDeclaredPayload>(
+      events,
       GameEventType.AttackDeclared,
     ).map(({ modifiers, weaponAttacks }) =>
       (weaponAttacks?.[0]?.modifiers ?? modifiers).some(

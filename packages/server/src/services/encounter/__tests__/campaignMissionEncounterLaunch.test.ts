@@ -34,32 +34,10 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { PilotType } from '@/types/pilot';
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
-  adaptUnit: jest.fn(async (unitRef: string, options?: { side?: unknown }) => ({
-    id: unitRef,
-    side: options?.side,
-    position: { q: 0, r: 0 },
-    facing: 0,
-    heat: 0,
-    movementThisTurn: 'stationary',
-    hexesMovedThisTurn: 0,
-    heatSinks: 10,
-    heatSinkType: 'single',
-    armor: { head: 9, center_torso: 20 },
-    structure: { head: 3, center_torso: 10 },
-    startingInternalStructure: { head: 3, center_torso: 10 },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: 'pending',
-    tonnage: 50,
-    weapons: [],
-    walkMP: 4,
-    runMP: 6,
-    jumpMP: 0,
-  })),
+  adaptUnit: jest.fn(
+    jest.requireActual<typeof import('./stubAdaptUnit')>('./stubAdaptUnit')
+      .stubAdaptUnit,
+  ),
 }));
 
 function resetDatabaseState(): void {
@@ -138,41 +116,19 @@ function createAssignedLance({
   return createResult.id!;
 }
 
+const PILOTS = [
+  { name: 'Ari Valen', callsign: 'Sable', gunnery: 2, piloting: 3 },
+  { name: 'Ben Novak', callsign: 'Vector', gunnery: 3, piloting: 4 },
+  { name: 'Cyra Holt', callsign: 'Kestrel', gunnery: 4, piloting: 5 },
+  { name: 'Dane Rook', callsign: 'Bulwark', gunnery: 5, piloting: 6 },
+];
+
 describe('campaign mission encounter launch integration', () => {
   beforeEach(initializeTestDatabase);
   afterEach(resetDatabaseState);
 
   it('launches a four-unit campaign encounter into a session with resolved player pilots', async () => {
-    const sablePilotId = createPilot({
-      name: 'Ari Valen',
-      callsign: 'Sable',
-      gunnery: 2,
-      piloting: 3,
-    });
-    const vectorPilotId = createPilot({
-      name: 'Ben Novak',
-      callsign: 'Vector',
-      gunnery: 3,
-      piloting: 4,
-    });
-    const kestrelPilotId = createPilot({
-      name: 'Cyra Holt',
-      callsign: 'Kestrel',
-      gunnery: 4,
-      piloting: 5,
-    });
-    const bulwarkPilotId = createPilot({
-      name: 'Dane Rook',
-      callsign: 'Bulwark',
-      gunnery: 5,
-      piloting: 6,
-    });
-    const pilotIds = [
-      sablePilotId,
-      vectorPilotId,
-      kestrelPilotId,
-      bulwarkPilotId,
-    ];
+    const pilotIds = PILOTS.map(createPilot);
     const playerUnitRefs = [
       'locust-lct-1v',
       'hunchback-hbk-4g',
@@ -182,12 +138,10 @@ describe('campaign mission encounter launch integration', () => {
 
     const playerForceId = createAssignedLance({
       name: 'Wave 3 Player Lance',
-      assignments: [
-        { unitRef: playerUnitRefs[0], pilotId: sablePilotId },
-        { unitRef: playerUnitRefs[1], pilotId: vectorPilotId },
-        { unitRef: playerUnitRefs[2], pilotId: kestrelPilotId },
-        { unitRef: playerUnitRefs[3], pilotId: bulwarkPilotId },
-      ],
+      assignments: playerUnitRefs.map((unitRef, index) => ({
+        unitRef,
+        pilotId: pilotIds[index],
+      })),
     });
     const opponentForceId = createAssignedLance({
       name: 'Wave 3 OpFor Lance',
@@ -227,7 +181,7 @@ describe('campaign mission encounter launch integration', () => {
     expect(
       forceRepo.updateAssignment(assignment.id, {
         unitId: playerUnitRefs[0],
-        pilotId: sablePilotId,
+        pilotId: pilotIds[0],
         rosterUnitId: 'campaign-sable',
         campaignId: 'campaign-1',
       }).success,
@@ -270,23 +224,15 @@ describe('campaign mission encounter launch integration', () => {
     expect(opponentUnits).toHaveLength(4);
     expect(playerUnits.map((unit) => unit.unitRef)).toEqual(playerUnitRefs);
     expect(playerUnits.map((unit) => unit.pilotRef)).toEqual(pilotIds);
-    expect(playerUnits.map((unit) => unit.name)).toEqual([
-      'Sable',
-      'Vector',
-      'Kestrel',
-      'Bulwark',
-    ]);
+    expect(playerUnits.map((unit) => unit.name)).toEqual(
+      PILOTS.map((pilot) => pilot.callsign),
+    );
     expect(
       playerUnits.map((unit) => ({
         gunnery: unit.gunnery,
         piloting: unit.piloting,
       })),
-    ).toEqual([
-      { gunnery: 2, piloting: 3 },
-      { gunnery: 3, piloting: 4 },
-      { gunnery: 4, piloting: 5 },
-      { gunnery: 5, piloting: 6 },
-    ]);
+    ).toEqual(PILOTS.map(({ gunnery, piloting }) => ({ gunnery, piloting })));
     expect(
       getEncounterRepository().getEncounterById(createEncounter.id!),
     ).toMatchObject({ gameSessionId: created.gameId });

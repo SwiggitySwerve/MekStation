@@ -2,19 +2,15 @@
  * The unit lifecycle flag domain and the frozen pre-delegation formulas that
  * the C1 oracle tests compare each site against.
  *
- * Domain: every flag is `boolean | undefined` as declared, and `pilotConscious`
- * also takes `undefined`, which old fixtures omit. Each `before*` helper is a
+ * Domain: sampled boolean flags, an absent `pilotConscious` (old fixtures omit
+ * it) and representative EMP turn counts. Each `before*` helper is a
  * verbatim copy of the inline formula as it stood before the site moved to
  * `getUnitOperability`, so a delegated site can't drift without a red row.
  */
 
-import {
-  Facing,
-  LockState,
-  MovementType,
-  type GameSide,
-  type IUnitGameState,
-} from '@/types/gameplay';
+import type { GameSide, IUnitGameState } from '@/types/gameplay';
+
+import { idleUnitFields } from './idleUnitFields.test-helpers';
 
 export type Flags = Pick<
   IUnitGameState,
@@ -43,7 +39,6 @@ const emp = [undefined, 0, 2] as const;
 
 /** 2 x 3 x 3 x 3 x 3 x 2 x 2 x 3 = 1944 combinations. */
 export const FLAG_DOMAIN: readonly Flags[] = buildFlagDomain();
-export const FLAG_DOMAIN_SIZE = 2 * 3 * 3 * 3 * 3 * 2 * 2 * 3;
 
 function buildFlagDomain(): Flags[] {
   const combos: Flags[] = [];
@@ -81,19 +76,7 @@ export function unitWith(
     id,
     side,
     position,
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
+    ...idleUnitFields(),
     ...flags,
   };
 }

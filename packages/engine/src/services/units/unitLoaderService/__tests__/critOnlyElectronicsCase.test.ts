@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
@@ -25,13 +26,9 @@ import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -50,14 +47,12 @@ const anastasia: unknown = JSON.parse(
     'utf8',
   ),
 );
-type Source = Parameters<typeof parseUnit>[0];
-
 function loadAndReopen(source: unknown): {
   loaded: UnitState;
   reopened: UnitState;
 } {
   const loader = new UnitLoaderService();
-  const loaded = loader.mapToUnitState(parseUnit(source as Source), true);
+  const loaded = loader.mapToUnitState(parseUnit(source), true);
   const saved = serializeCustomUnitState(loaded, {
     id: 'pr-d1-evidence',
     chassis: loaded.chassis,
@@ -174,8 +169,7 @@ describe('Poseidon PSD-V2', () => {
 
 describe('Celerity CLR-03-O', () => {
   it('recovers the C3 slave at Head [5]', () => {
-    // The pinned MTF is a Quad OmniMek; the committed JSON omits isOmni, but its
-    // slots hold pods.
+    // The pinned MTF is a Quad OmniMek and its slots hold pods.
     expectBoth(celerity, 'c3-slave', [mount(L.HEAD, [5], 1, true)]);
   });
 });
@@ -318,6 +312,27 @@ describe('exact identity, never substring', () => {
   });
 });
 
+const placed = (
+  id: string,
+  location: MechLocation,
+  slots: number[],
+  instanceId = `${id}@${location}`,
+) => {
+  const def = getEquipmentLookupService().getById(id)!;
+  return {
+    ...def,
+    instanceId,
+    equipmentId: def.id,
+    location,
+    slots,
+    isRearMounted: false,
+    isRemovable: true,
+    isOmniPodMounted: false,
+    heat: 0,
+    linkedAmmoId: undefined,
+  };
+};
+
 // MtfFile.java:1076-1084 (48fcb2f64): a targeting computer is one mount per
 // type per unit; every TC cell attaches to it (hSharedEquip). PR-D1 recovers
 // it only when the unit's TC cells all sit in one location and their total
@@ -349,22 +364,6 @@ describe('targeting computer: one per unit', () => {
     },
   );
 
-  const lookup = () => getEquipmentLookupService();
-  const placed = (id: string, location: MechLocation, slots: number[]) => {
-    const def = lookup().getById(id)!;
-    return {
-      ...def,
-      instanceId: `${id}@${location}`,
-      equipmentId: def.id,
-      location,
-      slots,
-      isRearMounted: false,
-      isRemovable: true,
-      isOmniPodMounted: false,
-      heat: 0,
-      linkedAmmoId: undefined,
-    };
-  };
   const withOneMediumLaser = (cells: Record<string, string[]>) =>
     restoreCriticalSlotEquipmentWithDiagnostics(
       [{ id: 'medium-laser', slots: [0] }] as never,
@@ -374,7 +373,7 @@ describe('targeting computer: one per unit', () => {
       { RIGHT_ARM: ['ISMediumLaser'], ...cells },
       50,
     );
-  const tcs = (equipment: readonly { equipmentId: string }[]) =>
+  const tcs = (equipment: readonly IMountedEquipmentInstance[]) =>
     equipment.filter((e) => e.equipmentId === 'targeting-computer');
 
   it('recovers no TC when the native cells exceed the computed criticals', () => {
@@ -446,12 +445,9 @@ describe('targeting computer: one per unit', () => {
         },
         50,
       );
-      expect(
-        tcs(result.equipment).map((e) => [
-          (e as { location?: string }).location,
-          (e as { slots?: number[] }).slots,
-        ]),
-      ).toEqual([[L.LEFT_TORSO, [0, 1]]]);
+      expect(tcs(result.equipment).map((e) => [e.location, e.slots])).toEqual([
+        [L.LEFT_TORSO, [0, 1]],
+      ]);
       expect(result.unrecoveredCriticalSlots).toEqual([]);
     },
   );
@@ -496,20 +492,7 @@ describe('grouping', () => {
   it('never duplicates a mount already listed at its cells', () => {
     const listed = restoreCriticalSlotEquipmentWithDiagnostics(
       [{ id: 'guardian-ecm', slots: [0, 1] }],
-      [
-        {
-          ...getEquipmentLookupService().getById('guardian-ecm')!,
-          instanceId: 'listed',
-          equipmentId: 'guardian-ecm',
-          location: L.LEFT_TORSO,
-          slots: [0, 1],
-          isRearMounted: false,
-          isRemovable: true,
-          isOmniPodMounted: false,
-          heat: 0,
-          linkedAmmoId: undefined,
-        },
-      ] as never,
+      [placed('guardian-ecm', L.LEFT_TORSO, [0, 1], 'listed')] as never,
       IS.unitTechBase,
       IS.unitTechBaseMode,
       { LEFT_TORSO: ['ISGuardianECMSuite', 'ISGuardianECMSuite'] },

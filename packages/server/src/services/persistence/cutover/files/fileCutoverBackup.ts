@@ -87,6 +87,13 @@ async function checkRoots(
   return failures.filter((failure) => failure !== null);
 }
 
+/** A failure for each path on which `actual` differs from `expected`. */
+const driftFailures = (
+  expected: IFileInventory,
+  actual: IFileInventory,
+  code: FileCutoverFailureCode,
+) => reconciliationFailures(reconcileInventories(expected, actual), code);
+
 /**
  * Plans an exclusive copy into `root`: absent paths are copied, identical
  * paths are skipped, anything else fails before a single byte is written.
@@ -198,31 +205,20 @@ export async function backupFiles(
 
   const sourceAfter = await inventoryFiles(input.sourceRoot, input.files);
   if (!sourceAfter.ok) return sourceAfter;
-  const sourceDrift = reconcileInventories(
+  const sourceDrift = driftFailures(
     source.inventory,
     sourceAfter.inventory,
+    FileCutoverFailureCode.SourceChanged,
   );
-  if (!sourceDrift.clean) {
-    return {
-      ok: false,
-      failures: reconciliationFailures(
-        sourceDrift,
-        FileCutoverFailureCode.SourceChanged,
-      ),
-    };
-  }
+  if (sourceDrift.length > 0) return { ok: false, failures: sourceDrift };
   const copy = await inventoryFiles(destination, input.files);
   if (!copy.ok) return copy;
-  const copyDrift = reconcileInventories(source.inventory, copy.inventory);
-  if (!copyDrift.clean) {
-    return {
-      ok: false,
-      failures: reconciliationFailures(
-        copyDrift,
-        FileCutoverFailureCode.BackupMismatch,
-      ),
-    };
-  }
+  const copyDrift = driftFailures(
+    source.inventory,
+    copy.inventory,
+    FileCutoverFailureCode.BackupMismatch,
+  );
+  if (copyDrift.length > 0) return { ok: false, failures: copyDrift };
 
   if (!receiptPresent) {
     const failure = await writeNewFile(
@@ -296,16 +292,12 @@ export async function verifyBackup(backupRoot: string): Promise<
     requestsFor(parsed.inventory),
   );
   if (!stored.ok) return stored;
-  const drift = reconcileInventories(parsed.inventory, stored.inventory);
-  if (!drift.clean) {
-    return {
-      ok: false,
-      failures: reconciliationFailures(
-        drift,
-        FileCutoverFailureCode.BackupMismatch,
-      ),
-    };
-  }
+  const drift = driftFailures(
+    parsed.inventory,
+    stored.inventory,
+    FileCutoverFailureCode.BackupMismatch,
+  );
+  if (drift.length > 0) return { ok: false, failures: drift };
   return { ok: true, receipt: parsed, files: stored.files };
 }
 
@@ -339,19 +331,12 @@ export async function restoreFiles(
     requestsFor(backup.receipt.inventory),
   );
   if (!restored.ok) return restored;
-  const drift = reconcileInventories(
+  const drift = driftFailures(
     backup.receipt.inventory,
     restored.inventory,
+    FileCutoverFailureCode.RestoreMismatch,
   );
-  if (!drift.clean) {
-    return {
-      ok: false,
-      failures: reconciliationFailures(
-        drift,
-        FileCutoverFailureCode.RestoreMismatch,
-      ),
-    };
-  }
+  if (drift.length > 0) return { ok: false, failures: drift };
   return {
     ok: true,
     inventory: restored.inventory,

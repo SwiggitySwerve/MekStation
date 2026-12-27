@@ -26,19 +26,22 @@ function makeLoadout(side: string): ILoadout {
   };
 }
 
+function makeReadyLobby(): ILobbyState {
+  return {
+    mode: '1v1',
+    hostPeerId: 'host-peer',
+    guestPeerId: 'guest-peer',
+    hostLoadout: makeLoadout('host'),
+    guestLoadout: makeLoadout('guest'),
+    mapConfig: { radius: 12, terrainPreset: 'woods', turnLimit: 15 },
+    hostReady: true,
+    guestReady: true,
+  };
+}
+
 describe('buildGameSessionFromLobbyState', () => {
   it('creates a session from host and guest loadouts with side owners', () => {
-    const lobby: ILobbyState = {
-      mode: '1v1',
-      hostPeerId: 'host-peer',
-      guestPeerId: 'guest-peer',
-      hostLoadout: makeLoadout('host'),
-      guestLoadout: makeLoadout('guest'),
-      mapConfig: { radius: 12, terrainPreset: 'woods', turnLimit: 15 },
-      hostReady: true,
-      guestReady: true,
-      matchId: 'match-1',
-    };
+    const lobby: ILobbyState = { ...makeReadyLobby(), matchId: 'match-1' };
 
     const session = buildGameSessionFromLobbyState(lobby, 'match-1');
 
@@ -65,17 +68,7 @@ describe('buildGameSessionFromLobbyState', () => {
   });
 
   it('refuses to build a session from a closed lobby', () => {
-    const lobby: ILobbyState = {
-      mode: '1v1',
-      hostPeerId: 'host-peer',
-      guestPeerId: 'guest-peer',
-      hostLoadout: makeLoadout('host'),
-      guestLoadout: makeLoadout('guest'),
-      mapConfig: { radius: 12, terrainPreset: 'woods', turnLimit: 15 },
-      hostReady: true,
-      guestReady: true,
-      closed: true,
-    };
+    const lobby: ILobbyState = { ...makeReadyLobby(), closed: true };
 
     expect(() => buildGameSessionFromLobbyState(lobby, 'match-1')).toThrow(
       'Lobby is not ready to launch',

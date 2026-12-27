@@ -10,6 +10,7 @@ import { GameStatus } from '@/types/gameplay';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import { SoloOperationsScreen } from '../SoloOperationsScreen';
+import { respond } from './jsonReply.test-support';
 
 jest.mock('@/components/gameplay/soloBattle/SoloBattleBoard', () => ({
   SoloBattleBoard: ({ onAction, busy }: ISoloBattleBoardProps) => (
@@ -137,11 +138,6 @@ const battle = (completed = false) => ({
   },
   ...(completed ? { report: { matchId }, openingState: { turn: 1 } } : {}),
 });
-const respond = (data: unknown, status = 200) => ({
-  ok: status === 200,
-  json: async () => data,
-  status,
-});
 const request = jest.fn();
 const initialFetch = globalThis.fetch;
 beforeEach(() => {
@@ -188,28 +184,7 @@ it('opens the campaign roster and history, proposes a subset, then launches the 
   const user = userEvent.setup();
   const current = desk();
   const onOpen = jest.fn();
-  const review = {
-    campaignId,
-    launchId: 'abc',
-    expected: head,
-    selection: { rosterUnitIds: ['one'], forceId: 'alpha' },
-    rulesDigest: rules.digest,
-    rosterDigest: 'roster',
-    scenarioDigest: 'scenario',
-  };
-  const operation = {
-    kind: 'review',
-    request: review,
-    settings: {
-      terrain: 'clear',
-      radius: 5,
-      turnLimit: 10,
-      rosterUnitIds: ['one'],
-      forceId: 'alpha',
-    },
-    offer: current.offers[0],
-    opponents: ['locust-lct-1v'],
-  };
+  const operation = reviewOperation('abc');
   request
     .mockResolvedValueOnce(respond({ desk: current }))
     .mockResolvedValueOnce(respond({ desk: { ...current, operation } }))
@@ -243,7 +218,7 @@ it('opens the campaign roster and history, proposes a subset, then launches the 
   await user.click(
     await screen.findByRole('button', { name: 'Launch Battle' }),
   );
-  expect(command(2)).toEqual({ kind: 'Launch', request: review });
+  expect(command(2)).toEqual({ kind: 'Launch', request: operation.request });
   expect(onOpen).toHaveBeenCalledWith(matchId);
   page.rerender(
     <SoloOperationsScreen
@@ -341,15 +316,27 @@ it('cancels an unpublished choice, then keeps a stale proposal separate while th
     ).getByRole('list', { name: 'Changed Rules' }),
   ).toHaveTextContent('Ranged penalty');
 });
+const reserve = {
+  ...desk().pilots[0],
+  pilotName: 'Robin',
+  pilotId: 'reserve',
+  assignedUnitId: undefined,
+};
+/** Picks the reserve pilot for the one unit and returns that form's queries. */
+async function chooseReserve(user: ReturnType<typeof userEvent.setup>) {
+  const form = within(
+    await screen.findByRole('region', { name: 'Pilot Assignment' }),
+  );
+  await user.selectOptions(form.getByRole('combobox', { name: 'Unit' }), 'one');
+  await user.selectOptions(
+    form.getByRole('combobox', { name: 'Available Pilot' }),
+    'reserve',
+  );
+  return form;
+}
 it('seats a reserve from the desk using only roster ids and the saved head', async () => {
   const user = userEvent.setup();
   const original = desk();
-  const reserve = {
-    ...original.pilots[0],
-    pilotName: 'Robin',
-    pilotId: 'reserve',
-    assignedUnitId: undefined,
-  };
   const updated = desk();
   const unit = updated.units[0];
   request
@@ -369,14 +356,7 @@ it('seats a reserve from the desk using only roster ids and the saved head', asy
       }),
     );
   render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
-  const form = within(
-    await screen.findByRole('region', { name: 'Pilot Assignment' }),
-  );
-  await user.selectOptions(form.getByRole('combobox', { name: 'Unit' }), 'one');
-  await user.selectOptions(
-    form.getByRole('combobox', { name: 'Available Pilot' }),
-    'reserve',
-  );
+  const form = await chooseReserve(user);
   await user.click(button('Assign Pilot'));
   expect(command(1)).toEqual({
     kind: 'AssignPilot',
@@ -392,12 +372,6 @@ it('seats a reserve from the desk using only roster ids and the saved head', asy
 it('refreshes a stale pilot proposal without resubmitting it against a changed roster', async () => {
   const user = userEvent.setup();
   const current = desk();
-  const reserve = {
-    ...current.pilots[0],
-    pilotName: 'Robin',
-    pilotId: 'reserve',
-    assignedUnitId: undefined,
-  };
   request
     .mockResolvedValueOnce(
       respond({ desk: { ...current, pilots: [...current.pilots, reserve] } }),
@@ -417,14 +391,7 @@ it('refreshes a stale pilot proposal without resubmitting it against a changed r
       }),
     );
   render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
-  const form = within(
-    await screen.findByRole('region', { name: 'Pilot Assignment' }),
-  );
-  await user.selectOptions(form.getByRole('combobox', { name: 'Unit' }), 'one');
-  await user.selectOptions(
-    form.getByRole('combobox', { name: 'Available Pilot' }),
-    'reserve',
-  );
+  const form = await chooseReserve(user);
   await user.click(button('Assign Pilot'));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Campaign changed',

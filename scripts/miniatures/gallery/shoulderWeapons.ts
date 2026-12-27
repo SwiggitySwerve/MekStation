@@ -1,7 +1,6 @@
 /**
  * A side gun can sit on a separate plinth or share a casting with the
  * opposite missile drum. Both detail levels must confirm the same bore.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';

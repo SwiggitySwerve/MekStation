@@ -1,13 +1,5 @@
-/**
- * MTF Export Service Tests
- *
- * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- */
-
 import { type ISerializedUnit } from '@/types/unit/UnitSerialization';
 
-// Helper: Create Minimal Valid Unit
-// ============================================================================
 export const createMinimalUnit = (
   overrides?: Partial<ISerializedUnit>,
 ): ISerializedUnit => ({

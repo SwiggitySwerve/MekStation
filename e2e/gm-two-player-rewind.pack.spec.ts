@@ -239,7 +239,6 @@ test('E2E-42 all contexts converge on new head @rewind-pack @E2E-42', async ({
   let identityIds: string[] = [];
   try {
     const launched = await launchOneVersusOne({
-      browser,
       request,
       hostPage,
       guestPage,

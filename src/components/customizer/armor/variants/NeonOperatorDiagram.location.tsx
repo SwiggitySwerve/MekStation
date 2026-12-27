@@ -111,7 +111,7 @@ function NeonRearSections({
         cy={geometry.frontCenterY + 4}
         radius={geometry.frontRingRadius}
         progress={values.frontPercent}
-        color={colors.frontRingColor}
+        color={colors.glowColor}
         strokeWidth={isHovered ? 4 : 3}
       />
 
@@ -258,7 +258,6 @@ export function NeonLocation({
   const values = resolveNeonArmorValues(data, showRear);
   const colors = resolveNeonColors(values, isSelected, isHovered);
   const geometry = resolveNeonGeometry(position, showRear);
-  const frontLabel = showRear ? `${label}-F` : label;
 
   return (
     <ArmorLocationInteractionGroup
@@ -289,7 +288,7 @@ export function NeonLocation({
           values={values}
           colors={colors}
           isHovered={isHovered}
-          frontLabel={frontLabel}
+          frontLabel={`${label}-F`}
         />
       ) : (
         <NeonSingleSection

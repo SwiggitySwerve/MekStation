@@ -49,7 +49,6 @@ export function WreckOffers({
             </span>
             <span className="flex flex-wrap gap-2">
               <Button
-                size="sm"
                 disabled={disabled}
                 aria-label={`Take the Money for ${unitName}`}
                 onClick={() => onChoose(unitId, 'money')}
@@ -57,7 +56,6 @@ export function WreckOffers({
                 Take the Money
               </Button>
               <Button
-                size="sm"
                 variant="secondary"
                 disabled={disabled}
                 aria-label={`Keep the Wreck of ${unitName}`}

@@ -1,16 +1,9 @@
 /**
- * Row 2.3.13 PR3a round 2 (review F1): the pilot store is not persisted, so a
- * campaign page opened after a reload has an empty vault that no load has
- * filled. An outcome applied then must load the vault first, or the roster
- * moves while the career record is lost for good (invariant 1).
- *
- * - Advance Day and the store retry load the vault, then apply: the roster
- *   and the record each move by one, and the record is saved.
- * - A load that fails applies nothing: no day passes, the outcome stays queued,
- *   and neither the roster nor the vault moves. Once the vault loads, the
- *   outcome applies exactly once. The player can choose to go on without the
- *   records; the outcome then stays queued with its error.
- * - A co-op guest loads nothing and writes nothing (2.3.68 W2.3).
+ * The pilot store is not persisted, so a campaign page opened after a reload
+ * has an empty vault that no load has filled. An outcome applied then must load
+ * the vault first or apply nothing, or the roster moves while the career record
+ * is lost for good. The player can choose to go on without the records; the
+ * outcome then stays queued. A co-op guest loads nothing and writes nothing.
  *
  * The stores, the day commit, the post-battle processor and the pilot
  * handlers are the real ones (campaignDayWorld, heldPilotRequests). No sleeps.
@@ -27,19 +20,17 @@ import {
   flush,
   jsonResponse,
   open,
-  serverPilot,
-  vaultPilot,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 
 import {
   BATTLE,
   battleRosterEntry,
-  buildBattleWorld,
+  buildUnloadedWorld,
   pilotPuts,
+  recordIds,
   resetDayWorld,
 } from './campaignDayWorld.test-helpers';
 
@@ -47,18 +38,6 @@ jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 const roster = (pilotId: string): ICampaignRosterEntry =>
   useCampaignRosterStore.getState().pilots.find((p) => p.pilotId === pilotId)!;
-
-const recordIds = (pilotId: string) => ({
-  vault: (vaultPilot(pilotId)?.battleRecords ?? []).map((r) => r.matchId),
-  sqlite: (serverPilot(pilotId)?.battleRecords ?? []).map((r) => r.matchId),
-});
-
-/** The battle queued for the vault pilot, on a page where the vault never loaded. */
-async function buildUnloadedWorld() {
-  const world = await buildBattleWorld('single');
-  usePilotStore.setState({ pilots: [], vaultLoaded: false });
-  return world;
-}
 
 /** The pilot list GET the client sent fails: the API is down. */
 async function failListLoad(held: HeldRequest[]): Promise<void> {
@@ -85,7 +64,7 @@ function expectQueuedAndUntouched(
   expect(pilotPuts(held, pilotId)).toEqual([]);
 }
 
-describe('F1: an outcome applied before the vault loaded loads it first', () => {
+describe('an outcome applied before the vault loaded loads it first', () => {
   beforeEach(resetDayWorld);
   afterEach(resetDayWorld);
 
@@ -119,7 +98,7 @@ describe('F1: an outcome applied before the vault loaded loads it first', () => 
     expect(pilotPuts(held, pilotId)).toHaveLength(1);
   });
 
-  it('2.3.79: the roster XP is the scenario and kill XP either way; the vault holds no XP to lose', async () => {
+  it('the roster XP is the scenario and kill XP either way; the vault holds no XP to lose', async () => {
     const { store, held, pilotId } = await buildUnloadedWorld();
     const options = store.getState().campaign!.options;
     const entry = battleRosterEntry(pilotId);
@@ -139,7 +118,7 @@ describe('F1: an outcome applied before the vault loaded loads it first', () => 
   });
 });
 
-describe('F1: a vault load that fails applies nothing and keeps the outcome queued', () => {
+describe('a vault load that fails applies nothing and keeps the outcome queued', () => {
   beforeEach(resetDayWorld);
   afterEach(resetDayWorld);
 
@@ -206,7 +185,7 @@ describe('F1: a vault load that fails applies nothing and keeps the outcome queu
   });
 });
 
-describe('F1 on a co-op guest: no vault load, no vault write (2.3.68 W2.3)', () => {
+describe('on a co-op guest: no vault load, no vault write', () => {
   beforeEach(resetDayWorld);
   afterEach(resetDayWorld);
 

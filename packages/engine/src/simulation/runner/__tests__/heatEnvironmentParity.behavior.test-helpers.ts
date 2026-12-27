@@ -1,12 +1,3 @@
-/**
- * Behavior-class coverage for heat environment parity boundaries.
- *
- * The event-session heat resolver accepts water/fire providers, and the
- * quick-sim runner heat phase consumes occupied grid terrain for water/fire
- * effects. These tests keep the remaining generic environment boundary explicit
- * so the validation catalog does not overstate runner parity.
- */
-
 import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
 import {
@@ -106,7 +97,6 @@ export function createPpc(id: string): IWeaponAttack {
     shortRange: 6,
     mediumRange: 12,
     longRange: 18,
-    isCluster: false,
   };
 }
 

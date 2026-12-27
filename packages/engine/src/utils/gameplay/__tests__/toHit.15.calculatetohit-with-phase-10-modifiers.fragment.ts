@@ -7,27 +7,29 @@ import {
   createTestTargetState,
 } from './toHit.test-helpers';
 
-// =============================================================================
-// Phase 10: Integration Tests — calculateToHit with new modifiers
-// =============================================================================
-
 describe('calculateToHit with Phase 10 modifiers', () => {
-  it('should apply pilot wound penalty', () => {
-    const attacker = createTestAttackerState({ gunnery: 4, pilotWounds: 2 });
+  // Each attacker fact alone on gunnery 4: the modifier it adds and the total.
+  it.each<
+    [string, Parameters<typeof createTestAttackerState>[0], string, number]
+  >([
+    ['pilot wound penalty', { pilotWounds: 2 }, 'Pilot Wounds', 6],
+    ['sensor damage penalty', { sensorHits: 1 }, 'Sensor Damage', 6],
+    [
+      'targeting computer bonus',
+      // A targeting computer helps a direct-fire weapon only.
+      { targetingComputer: true, weaponType: 'Medium Laser' },
+      'Targeting Computer',
+      3,
+    ],
+    ['attacker prone penalty', { prone: true }, 'Attacker Prone', 6],
+    ['attacker spotting penalty', { isSpotting: true }, 'Attacker Spotting', 5],
+  ])('should apply %s', (_label, facts, name, total) => {
+    const attacker = createTestAttackerState({ gunnery: 4, ...facts });
     const target = createTestTargetState();
     const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-    // Gunnery 4 + wounds 2 = 6
-    expect(result.finalToHit).toBe(6);
-    expect(result.modifiers.some((m) => m.name === 'Pilot Wounds')).toBe(true);
-  });
 
-  it('should apply sensor damage penalty', () => {
-    const attacker = createTestAttackerState({ gunnery: 4, sensorHits: 1 });
-    const target = createTestTargetState();
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-    // Gunnery 4 + sensor 2 = 6
-    expect(result.finalToHit).toBe(6);
-    expect(result.modifiers.some((m) => m.name === 'Sensor Damage')).toBe(true);
+    expect(result.finalToHit).toBe(total);
+    expect(result.modifiers.some((m) => m.name === name)).toBe(true);
   });
 
   it('should apply actuator damage penalty', () => {
@@ -52,47 +54,6 @@ describe('calculateToHit with Phase 10 modifiers', () => {
     // Gunnery 4 + shoulder 4 = 8; the shoulder stands for the whole arm.
     expect(result.finalToHit).toBe(8);
     expect(result.modifiers.some((m) => m.name === 'Actuator Damage')).toBe(
-      true,
-    );
-  });
-
-  it('should apply targeting computer bonus', () => {
-    const attacker = createTestAttackerState({
-      gunnery: 4,
-      targetingComputer: true,
-      // A targeting computer helps a direct-fire weapon only.
-      weaponType: 'Medium Laser',
-    });
-    const target = createTestTargetState();
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-    // Gunnery 4 + TC -1 = 3
-    expect(result.finalToHit).toBe(3);
-    expect(result.modifiers.some((m) => m.name === 'Targeting Computer')).toBe(
-      true,
-    );
-  });
-
-  it('should apply attacker prone penalty', () => {
-    const attacker = createTestAttackerState({ gunnery: 4, prone: true });
-    const target = createTestTargetState();
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-    // Gunnery 4 + prone 2 = 6
-    expect(result.finalToHit).toBe(6);
-    expect(result.modifiers.some((m) => m.name === 'Attacker Prone')).toBe(
-      true,
-    );
-  });
-
-  it('should apply attacker spotting penalty', () => {
-    const attacker = createTestAttackerState({
-      gunnery: 4,
-      isSpotting: true,
-    });
-    const target = createTestTargetState();
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-
-    expect(result.finalToHit).toBe(5);
-    expect(result.modifiers.some((m) => m.name === 'Attacker Spotting')).toBe(
       true,
     );
   });

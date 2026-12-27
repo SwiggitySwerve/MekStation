@@ -15,12 +15,11 @@ import {
   type IGameConfig,
   type IGameSession,
   type IGameState,
+  type IUnitGameState,
   type IGameUnit,
   type IHexCoordinate,
   type IWeaponAttack,
 } from '@/types/gameplay';
-
-import type { IResolveDamageResult } from '../damage';
 
 import {
   buildCriticalSlotManifest,
@@ -196,6 +195,41 @@ function scriptedRoller(): DiceRoller {
   return () => rolls[index++] ?? createDiceRoll(6, 6);
 }
 
+/** What the runner and the live resolver must agree on for one explosion. */
+function explosionSummary(
+  explosion: IAmmoExplosionPayload | undefined,
+  damage: readonly IDamageAppliedPayload[],
+  events: readonly IGameEvent[],
+  target: IUnitGameState,
+  binId: string,
+) {
+  return {
+    explosion: explosion
+      ? {
+          location: explosion.location,
+          binId: explosion.binId,
+          damage: explosion.damage,
+          caseProtection: explosion.caseProtection,
+          source: explosion.source,
+        }
+      : undefined,
+    damage: damage.map((payload) => ({
+      location: payload.location,
+      damage: payload.damage,
+      structureRemaining: payload.structureRemaining,
+      locationDestroyed: payload.locationDestroyed,
+    })),
+    transferCount: events.filter(
+      (event) => event.type === GameEventType.TransferDamage,
+    ).length,
+    pilotHitCount: events.filter(
+      (event) => event.type === GameEventType.PilotHit,
+    ).length,
+    remainingRounds: target.ammoState?.[binId].remainingRounds,
+    destroyedLocations: target.destroyedLocations,
+  };
+}
+
 function runnerCritExplosionSummary(
   sourceState: IGameState,
   location: CombatLocation,
@@ -256,23 +290,13 @@ function runnerCritExplosionSummary(
       },
     },
   ];
-  const damageResult = {
-    state: runnerState.units.target,
-    result: {
-      locationDamages: [],
-      criticalHits: [],
-      unitDestroyed: false,
-    },
-    criticalEvents,
-  } as unknown as IResolveDamageResult;
-
   const result = applyCritAmmoExplosions({
     currentState: runnerState,
     events,
     gameId: runnerState.gameId,
     unitId: 'attacker',
     targetId: 'target',
-    damageResult,
+    damageResult: { criticalEvents },
     d6Roller: () => 6,
     weaponsByUnit: new Map<string, readonly IWeapon[]>([
       ['target', [targetWeapon]],
@@ -288,32 +312,13 @@ function runnerCritExplosionSummary(
     .filter((event) => event.type === GameEventType.DamageApplied)
     .map((event) => event.payload as IDamageAppliedPayload);
 
-  return {
-    explosion: explosion
-      ? {
-          location: explosion.location,
-          binId: explosion.binId,
-          damage: explosion.damage,
-          caseProtection: explosion.caseProtection,
-          source: explosion.source,
-        }
-      : undefined,
-    damage: damage.map((payload) => ({
-      location: payload.location,
-      damage: payload.damage,
-      structureRemaining: payload.structureRemaining,
-      locationDestroyed: payload.locationDestroyed,
-    })),
-    transferCount: events.filter(
-      (event) => event.type === GameEventType.TransferDamage,
-    ).length,
-    pilotHitCount: events.filter(
-      (event) => event.type === GameEventType.PilotHit,
-    ).length,
-    remainingRounds:
-      result.currentState.units.target.ammoState?.[bin.binId].remainingRounds,
-    destroyedLocations: result.currentState.units.target.destroyedLocations,
-  };
+  return explosionSummary(
+    explosion,
+    damage,
+    events,
+    result.currentState.units.target,
+    bin.binId,
+  );
 }
 
 describe('interactive attack critical ammo explosions', () => {
@@ -334,7 +339,6 @@ describe('interactive attack critical ammo explosions', () => {
         shortRange: 3,
         mediumRange: 6,
         longRange: 9,
-        isCluster: false,
       },
     ];
     session = declareAttack(
@@ -425,31 +429,13 @@ describe('interactive attack critical ammo explosions', () => {
       explosionPayload.location,
     );
 
-    const interactiveSummary = {
-      explosion: {
-        location: explosionPayload.location,
-        binId: explosionPayload.binId,
-        damage: explosionPayload.damage,
-        caseProtection: explosionPayload.caseProtection,
-        source: explosionPayload.source,
-      },
-      damage: damageAfterExplosion.map((payload) => ({
-        location: payload.location,
-        damage: payload.damage,
-        structureRemaining: payload.structureRemaining,
-        locationDestroyed: payload.locationDestroyed,
-      })),
-      transferCount: next.events.filter(
-        (event) => event.type === GameEventType.TransferDamage,
-      ).length,
-      pilotHitCount: next.events.filter(
-        (event) => event.type === GameEventType.PilotHit,
-      ).length,
-      remainingRounds:
-        next.currentState.units.target.ammoState?.[explodedBin.binId]
-          .remainingRounds,
-      destroyedLocations: next.currentState.units.target.destroyedLocations,
-    };
+    const interactiveSummary = explosionSummary(
+      explosionPayload,
+      damageAfterExplosion,
+      next.events,
+      next.currentState.units.target,
+      explodedBin.binId,
+    );
     expect(
       runnerCritExplosionSummary(
         session.currentState,

@@ -85,7 +85,6 @@ const PRINCIPAL = {
 
 class FakeMembershipSource implements IMembershipSource {
   public rows = new Map<string, IMembershipRecord>();
-  public revisions = new Map<string, number>();
 
   /** Records a membership row and its session epoch. */
   public set(row: IMembershipRecord): void {
@@ -93,7 +92,6 @@ class FakeMembershipSource implements IMembershipSource {
       JSON.stringify([row.principalId, row.campaignSessionId]),
       row,
     );
-    this.revisions.set(row.campaignSessionId, row.membershipRevision);
   }
 
   /** Returns the row for the principal/session pair, or null. */
@@ -104,13 +102,6 @@ class FakeMembershipSource implements IMembershipSource {
     return (
       this.rows.get(JSON.stringify([principalId, campaignSessionId])) ?? null
     );
-  }
-
-  /** Returns the session epoch, or 0 when the session is unknown. */
-  public async currentMembershipRevision(
-    campaignSessionId: string,
-  ): Promise<number> {
-    return this.revisions.get(campaignSessionId) ?? 0;
   }
 }
 

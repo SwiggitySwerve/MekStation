@@ -10,7 +10,6 @@ import {
   Facing,
   GameEventType,
   GameSide,
-  type IUnitGameState,
   LockState,
   MovementType,
 } from '@/types/gameplay';
@@ -92,8 +91,6 @@ const ATLAS_LIKE_MANIFEST: CriticalSlotManifest = {
 
 function makeOwnedPhysicalSession(options: {
   readonly attackerUnit?: Partial<IGameUnit>;
-  readonly targetUnit?: Partial<IGameUnit>;
-  readonly attackerPos?: { q: number; r: number };
   readonly targetPos?: { q: number; r: number };
   readonly attackerProne?: boolean;
   readonly firedWeaponIdsViaEvent?: readonly string[];
@@ -120,7 +117,6 @@ function makeOwnedPhysicalSession(options: {
       piloting: 5,
       unitRef: 'target',
       pilotRef: 'target-pilot',
-      ...options.targetUnit,
     },
   ];
 
@@ -138,7 +134,7 @@ function makeOwnedPhysicalSession(options: {
   // Advance Initiative -> Movement
   session = advancePhase(session);
   // Movement phase -> place attacker and target cleanly via canonical events
-  const attackerPos = options.attackerPos ?? { q: 0, r: 0 };
+  const attackerPos = { q: 0, r: 0 };
   const targetPos = options.targetPos ?? { q: 1, r: 0 };
   session = declareMovement(
     session,
@@ -211,48 +207,22 @@ function physicalContext(
   };
 }
 
-function makeUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
-    id: 'attacker',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.Southeast,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    gunnery: 4,
-    piloting: 5,
-    armor: {},
-    structure: {},
-    startingInternalStructure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    damageThisPhase: 0,
-    prone: false,
-    shutdown: false,
-    pendingPSRs: [],
-    weaponsFiredThisTurn: [],
-    jammedWeapons: [],
-    ...overrides,
-  };
+function firstRejectionLocation(session: IGameSession): string | undefined {
+  return (
+    session.events.find((e) => e.type === GameEventType.PhysicalAttackResolved)
+      ?.payload as IPhysicalAttackResolvedPayload | undefined
+  )?.location;
 }
 
 describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
   it('resolves weaponLocationById from explicit override, unit state, weapons list, and criticalSlotManifest without dropping missing-map fallback', () => {
     // Missing all sources -> undefined (preserves conservative legacy behavior)
-    expect(
-      resolvePhysicalWeaponLocationById({ unit: makeUnit() }),
-    ).toBeUndefined();
+    expect(resolvePhysicalWeaponLocationById({ unit: {} })).toBeUndefined();
 
     // Manifest hydration fallback (when GameCreated omitted weaponLocationById)
     expect(
       resolvePhysicalWeaponLocationById({
-        unit: makeUnit({ criticalSlotManifest: ATLAS_LIKE_MANIFEST }),
+        unit: { criticalSlotManifest: ATLAS_LIKE_MANIFEST },
       }),
     ).toEqual({
       'ct-ml-1': 'center_torso',
@@ -264,7 +234,7 @@ describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
     // Weapons list via weaponLocationByIdFromWeapons supplements manifest
     expect(
       resolvePhysicalWeaponLocationById({
-        unit: makeUnit({ criticalSlotManifest: ATLAS_LIKE_MANIFEST }),
+        unit: { criticalSlotManifest: ATLAS_LIKE_MANIFEST },
         weapons: ATLAS_LIKE_WEAPONS,
       }),
     ).toMatchObject({
@@ -276,7 +246,7 @@ describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
     // Explicit runtime override wins over unit state and weapons list
     expect(
       resolvePhysicalWeaponLocationById({
-        unit: makeUnit({ weaponLocationById: { 'ct-ml-1': 'CENTER_TORSO' } }),
+        unit: { weaponLocationById: { 'ct-ml-1': 'CENTER_TORSO' } },
         weapons: [{ id: 'ct-ml-1', location: 'RIGHT_TORSO' }],
         weaponLocationById: { 'ct-ml-1': 'LEFT_ARM' },
       }),
@@ -286,10 +256,10 @@ describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
   it('CE-4: CT weapon fire does not lock arms or legs when locations resolve from context, weapons, or criticalSlotManifest', () => {
     // Via criticalSlotManifest (real InteractiveSession battlemech hydration without weaponLocationById)
     const fromManifest = resolveRuntimePhysicalWeaponUsage({
-      unit: makeUnit({
+      unit: {
         weaponsFiredThisTurn: ['ct-ml-1'],
         criticalSlotManifest: ATLAS_LIKE_MANIFEST,
-      }),
+      },
     });
     expect(fromManifest).toMatchObject({
       weaponsFiredThisTurn: ['ct-ml-1'],
@@ -302,7 +272,7 @@ describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
 
     // Via runtime weapons list (reusing weaponLocationByIdFromWeapons)
     const fromWeapons = resolveRuntimePhysicalWeaponUsage({
-      unit: makeUnit({ weaponsFiredThisTurn: ['ct-ml-1'] }),
+      unit: { weaponsFiredThisTurn: ['ct-ml-1'] },
       weapons: ATLAS_LIKE_WEAPONS,
     });
     expect(fromWeapons.weaponsFiredFromLeftArm).toEqual([]);
@@ -525,13 +495,7 @@ describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
       'punch',
       physicalContext({ arm: 'left', limb: 'leftArm' }),
     );
-    expect(
-      (
-        leftPunch.events.find(
-          (e) => e.type === GameEventType.PhysicalAttackResolved,
-        )?.payload as IPhysicalAttackResolvedPayload | undefined
-      )?.location,
-    ).toBe('WeaponFiredThisTurn');
+    expect(firstRejectionLocation(leftPunch)).toBe('WeaponFiredThisTurn');
 
     const leftJJ = declarePhysicalAttack(
       noMapSession,
@@ -545,13 +509,7 @@ describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
         standingAttackerHeightAboveTargetHeight: 1,
       }),
     );
-    expect(
-      (
-        leftJJ.events.find(
-          (e) => e.type === GameEventType.PhysicalAttackResolved,
-        )?.payload as IPhysicalAttackResolvedPayload | undefined
-      )?.location,
-    ).toBe('LegWeaponFiredThisTurn');
+    expect(firstRejectionLocation(leftJJ)).toBe('LegWeaponFiredThisTurn');
 
     // Partial mapping missing the fired id -> still conservatively blocks
     const partialMapSession = makeOwnedPhysicalSession({
@@ -565,19 +523,12 @@ describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
       'punch',
       physicalContext({ arm: 'right', limb: 'rightArm' }),
     );
-    expect(
-      (
-        partialPunch.events.find(
-          (e) => e.type === GameEventType.PhysicalAttackResolved,
-        )?.payload as IPhysicalAttackResolvedPayload | undefined
-      )?.location,
-    ).toBe('WeaponFiredThisTurn');
+    expect(firstRejectionLocation(partialPunch)).toBe('WeaponFiredThisTurn');
   });
 
   it('still blocks thrash and grapple when ANY weapon fired (including CT weapon)', () => {
     const thrashSession = makeOwnedPhysicalSession({
       attackerUnit: { criticalSlotManifest: ATLAS_LIKE_MANIFEST },
-      attackerPos: { q: 0, r: 0 },
       targetPos: { q: 0, r: 0 },
       attackerProne: true,
       firedWeaponIdsViaEvent: ['ct-ml-1'],
@@ -592,13 +543,7 @@ describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
         thrashBlockingTerrains: [],
       }),
     );
-    expect(
-      (
-        thrash.events.find(
-          (e) => e.type === GameEventType.PhysicalAttackResolved,
-        )?.payload as IPhysicalAttackResolvedPayload | undefined
-      )?.location,
-    ).toBe('WeaponFiredThisTurn');
+    expect(firstRejectionLocation(thrash)).toBe('WeaponFiredThisTurn');
 
     const grappleSession = makeOwnedPhysicalSession({
       attackerUnit: { criticalSlotManifest: ATLAS_LIKE_MANIFEST },
@@ -614,13 +559,7 @@ describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
         targetInFrontArc: true,
       }),
     );
-    expect(
-      (
-        grapple.events.find(
-          (e) => e.type === GameEventType.PhysicalAttackResolved,
-        )?.payload as IPhysicalAttackResolvedPayload | undefined
-      )?.location,
-    ).toBe('WeaponFiredThisTurn');
+    expect(firstRejectionLocation(grapple)).toBe('WeaponFiredThisTurn');
   });
 
   it('uses actual defensive interceptions to restrict just the arm that fired', () => {
@@ -640,13 +579,7 @@ describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
         },
       }),
     );
-    expect(
-      (
-        leftPunch.events.find(
-          (e) => e.type === GameEventType.PhysicalAttackResolved,
-        )?.payload as IPhysicalAttackResolvedPayload | undefined
-      )?.location,
-    ).toBe('WeaponFiredThisTurn');
+    expect(firstRejectionLocation(leftPunch)).toBe('WeaponFiredThisTurn');
 
     const rightPunch = declarePhysicalAttack(
       baseSession,
@@ -772,13 +705,7 @@ describe('gameSessionPhysicalWeaponUsage (single pure runtime owner)', () => {
       'punch',
       physicalContext({ limb: 'leftArm' }),
     );
-    expect(
-      (
-        leftPunch.events.find(
-          (e) => e.type === GameEventType.PhysicalAttackResolved,
-        )?.payload as IPhysicalAttackResolvedPayload | undefined
-      )?.location,
-    ).toBe('WeaponFiredThisTurn');
+    expect(firstRejectionLocation(leftPunch)).toBe('WeaponFiredThisTurn');
 
     // Right arm punch is ALLOWED because ra-ac5-1 was rejected (OutOfAmmo) and ct-ml-1 is in CT
     const rightPunch = declarePhysicalAttack(

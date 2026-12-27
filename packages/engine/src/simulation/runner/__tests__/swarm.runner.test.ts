@@ -17,7 +17,6 @@ import { hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import { BotPlayer } from '../../ai/BotPlayer';
 import { DEFAULT_BEHAVIOR } from '../../ai/types';
-import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import {
   runAttackPhase,
@@ -29,16 +28,7 @@ import {
   dropRunnerRiders,
 } from '../phases/swarmTurn';
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
-
-/** Every die shows the same face. */
-class Loaded extends SeededRandom {
-  constructor(public face: number) {
-    super(1);
-  }
-  override next(): number {
-    return (this.face - 0.5) / 6;
-  }
-}
+import { Loaded } from './loadedDice.test-helpers';
 
 const SQUAD = 'squad';
 const HOST = 'host';

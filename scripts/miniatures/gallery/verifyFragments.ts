@@ -1,7 +1,6 @@
 /**
  * Find artist details that belong to one motion group but have their only
  * supporting armor in the other. Never alter the artist surfaces here.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

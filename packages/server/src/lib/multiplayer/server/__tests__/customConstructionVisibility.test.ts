@@ -6,6 +6,7 @@
  * including its public `unitRef`, reaches every audience unchanged.
  */
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
+import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
 import {
   GameEventType,
@@ -38,7 +39,6 @@ const OWNER_ONLY_FIELDS = [
   'rightLegHasTalons',
   'leftArmHasTalons',
   'rightArmHasTalons',
-  'caseProtection',
   'edgePointsRemaining',
   'gyroType',
   'heatSinkType',
@@ -266,13 +266,6 @@ describe('custom construction visibility', () => {
         const own = viewer === 'owner' ? 0 : 1;
         // The viewer keeps its own unit exactly as the server seeded it.
         expect(units[own]).toEqual(sourceUnits[own]);
-        expect(units[own].weaponLocationById).toEqual(
-          own === 0 ? OWNER_WEAPON_LOCATIONS : OPPONENT_WEAPON_LOCATIONS,
-        );
-        expect(units[own].ammoConstruction).toEqual(
-          own === 0 ? OWNER_AMMO : OPPONENT_AMMO,
-        );
-        expect(units[own].criticalSlotManifest).toBeDefined();
         expectRedacted(units[1 - own], sourceUnits[1 - own]);
         expect(JSON.stringify(event)).toBe(original);
       },
@@ -384,13 +377,29 @@ describe('custom construction visibility', () => {
         destroyed: true,
       },
     } as IGameEvent;
-    const replayed = deriveState(event.gameId, [created, crit]);
+    const ammoConsumed = {
+      ...event,
+      id: 'ammo',
+      sequence: 2,
+      type: GameEventType.AmmoConsumed,
+      turn: 1,
+      phase: GamePhase.WeaponAttack,
+      actorId: 'opponent-unit',
+      payload: {
+        unitId: 'opponent-unit',
+        binId: OPPONENT_AMMO[0].binId,
+        weaponType: OPPONENT_AMMO[0].weaponType,
+        roundsConsumed: 1,
+        roundsRemaining: 4,
+      },
+    } as IGameEvent;
+    const replayed = deriveState(event.gameId, [created, crit, ammoConsumed]);
     const enemy = replayed.units['opponent-unit'];
     const own = replayed.units['owner-unit'];
 
     expect(enemy.criticalSlotManifest).toBeUndefined();
     expect(enemy.weaponLocationById).toBeUndefined();
-    expect(Object.keys(enemy.ammoState ?? {})).toEqual([]);
+    expect(enemy.ammoState).toEqual({});
 
     expect(own.criticalSlotManifest).toBeDefined();
     expect(own.weaponLocationById).toEqual(OWNER_WEAPON_LOCATIONS);
@@ -405,6 +414,16 @@ describe('custom construction visibility', () => {
         maxRounds: bin.maxRounds,
       });
     }
+
+    // Gated client mirror replay accepts the redacted GameCreated cleanly.
+    const strangerCreated = filterEventForPlayer(event, 'stranger', state, {
+      fogOfWar: true,
+    }) as IGameEvent;
+    const mirrored = buildMirrorSessionGated([
+      strangerCreated,
+      { ...ammoConsumed, sequence: 1 },
+    ]);
+    expect(mirrored.kind).toBe('session');
   });
 
   it('preserves the existing full-visibility contract when fog is off', () => {

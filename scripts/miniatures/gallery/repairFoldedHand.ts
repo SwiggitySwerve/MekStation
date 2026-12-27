@@ -2,7 +2,6 @@
  * A bent elbow can carry the palm inward past the shoulder. Follow the
  * connected finger, palm, forearm and shoulder shells without cutting
  * into the flank or making the fingers move with a leg.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

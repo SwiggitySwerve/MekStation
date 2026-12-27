@@ -10,7 +10,6 @@ it('labels the room code in view and keeps the preview warning available', () =>
   expect(code).toHaveTextContent('Local Room Code J6UTTY');
   expect(code).toHaveAccessibleDescription('This computer only');
   expect(code).toContainElement(screen.getByText('This computer only'));
-  expect(code).toHaveClass('basis-full');
   expect(
     screen.getByRole('link', { name: 'Back to Multiplayer' }),
   ).toHaveAttribute('href', '/multiplayer');

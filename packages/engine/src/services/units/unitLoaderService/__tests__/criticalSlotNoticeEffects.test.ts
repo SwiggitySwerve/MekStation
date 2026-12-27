@@ -9,18 +9,17 @@ import {
   CRITICAL_SLOT_NOTICE_RULES,
 } from '../criticalSlotNoticeEffects';
 import { groupCriticalSlotNoticeEntries } from '../criticalSlotNoticeGroups';
-import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
-import { draftBeforeFrameSlots } from './criticalSlotSave.test-support';
+import {
+  draftBeforeFrameSlots,
+  sourceOnly,
+} from './criticalSlotSave.test-support';
+import { readMech } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -47,14 +46,7 @@ it.each([
 ] as const)(
   'groups exactly the final missing cells for %s',
   (file, count, expected) => {
-    const source = parseUnit(
-      JSON.parse(
-        readFileSync(
-          join(process.cwd(), 'public/data/units/battlemechs', `${file}.json`),
-          'utf8',
-        ),
-      ),
-    );
+    const source = readMech(file);
     const state = draftBeforeFrameSlots(
       new UnitLoaderService().mapToUnitState(source, true),
     );
@@ -62,9 +54,7 @@ it.each([
     // and reported losses; together they are the residual this table names.
     const entries = [
       ...(state.unrecoveredCriticalSlots ?? []),
-      ...(state.bvContext?.sourceOnlySlots ?? []).map(
-        ({ text, location, slot }) => ({ text, location, slot }),
-      ),
+      ...sourceOnly(state),
     ];
     const groups = groupCriticalSlotNoticeEntries(entries, source);
     const flattened = groups.flatMap((group) =>

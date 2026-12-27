@@ -53,17 +53,15 @@ function readMtfSource(
     return undefined;
   }
   const record = raw as Readonly<Record<string, unknown>>;
+  const noCritLines = readStringArray(record.noCritLines);
+  const failedEquipment = readStringArray(record.failedEquipment);
   return {
     ...(typeof record.text === 'string' ? { text: record.text } : {}),
     ...(typeof record.configuration === 'string'
       ? { configuration: record.configuration }
       : {}),
-    ...(readStringArray(record.noCritLines)
-      ? { noCritLines: readStringArray(record.noCritLines) }
-      : {}),
-    ...(readStringArray(record.failedEquipment)
-      ? { failedEquipment: readStringArray(record.failedEquipment) }
-      : {}),
+    ...(noCritLines ? { noCritLines } : {}),
+    ...(failedEquipment ? { failedEquipment } : {}),
   };
 }
 

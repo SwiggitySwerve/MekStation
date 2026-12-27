@@ -84,8 +84,7 @@ Pinned MegaMek (`48fcb2f64a1b3f2d575707ce5653dad64927b587`) citations:
 
 This owner does not check ammo readiness or quantity. Legacy fallbacks
 for unrecognized names, torpedo names, native multi-SPA precedence and complete
-catalog categories remain open. ID/name-dependent effects (including Weapon
-Specialist and weapon quirks) use the primary weapon for the volley.
+catalog categories remain open.
 
 ## Declared trajectory and family inputs
 

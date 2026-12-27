@@ -1,8 +1,7 @@
 /**
- * Private-record writes require role `gm`. Campaign GMs now emit that
- * role from the durable seat; a tactical host still arrives as
- * `player`. This wrapper remaps the match host for that write only so
- * rewind private records keep working on non-campaign matches.
+ * Gives the match host role `gm` for the routes that need it: the match head,
+ * the private preview and the rewind preview and commit. A tactical host's
+ * seat is otherwise `player`, as ordinary export and fog projection see it.
  */
 
 import type {
@@ -26,9 +25,5 @@ export class HostAsGmMembershipSource implements IMembershipSource {
     );
     if (row === null || principalId !== this.hostPlayerId) return row;
     return { ...row, role: 'gm' };
-  }
-
-  public currentMembershipRevision(campaignSessionId: string): Promise<number> {
-    return this.inner.currentMembershipRevision(campaignSessionId);
   }
 }

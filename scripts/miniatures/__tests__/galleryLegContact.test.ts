@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -24,13 +23,11 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { registerTorsoCollars } from '../gallery/collarBounds';
 import { galleryCutPlan } from '../gallery/cuts';
 import { protectHipSockets } from '../gallery/cutsHip';
-import { readGalleryJobs } from '../gallery/inputs';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -154,15 +151,7 @@ it('leaves absent contacts, ambiguous arms, distal joints and other configuratio
 itWithModels(
   'keeps both Hornet legs intact and removes the whole selected pod on the two artist meshes',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs(['hornet-hnt-151']);
-    const rosters = new Map();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const pick = selectGalleryPrint(job, recipes, rosters, directory);
+    const { print: pick } = await readStockPrint('hornet-hnt-151');
     expect(pick.asset.id).toBe('hornet-hnt-171');
     for (const { original: artist, strip, paired } of [
       pick.board,

@@ -2,7 +2,6 @@
  * The unlabelled predecessor has two short hexagonal housings with
  * circular blind bores below a raised launcher. Their positions and size
  * are measurable. Neither the weapon classes nor the stock variant are.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 

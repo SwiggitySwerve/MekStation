@@ -1,9 +1,3 @@
-/**
- * Contact Repository
- *
- * Handles persistence of vault contacts to SQLite.
- */
-
 import type { IContact, IStoredContact } from '@/types/vault';
 
 import {
@@ -12,9 +6,6 @@ import {
 } from '@/services/core/createSingleton';
 import { getSQLiteService } from '@/services/persistence';
 
-/**
- * Repository for vault contact persistence
- */
 export class ContactRepository {
   private initialized = false;
 
@@ -96,9 +87,6 @@ export class ContactRepository {
     };
   };
 
-  /**
-   * Get contact by ID
-   */
   readonly getById = async (id: string): Promise<IContact | null> => {
     await this.initialize();
     const sqlite = getSQLiteService().getDatabase();
@@ -110,9 +98,6 @@ export class ContactRepository {
     return row ? this.rowToContact(row) : null;
   };
 
-  /**
-   * Get contact by friend code
-   */
   readonly getByFriendCode = async (
     friendCode: string,
   ): Promise<IContact | null> => {
@@ -126,9 +111,6 @@ export class ContactRepository {
     return row ? this.rowToContact(row) : null;
   };
 
-  /**
-   * Get all contacts
-   */
   readonly getAll = async (): Promise<IContact[]> => {
     await this.initialize();
     const sqlite = getSQLiteService().getDatabase();
@@ -142,9 +124,6 @@ export class ContactRepository {
     return rows.map((row) => this.rowToContact(row));
   };
 
-  /**
-   * Update contact nickname
-   */
   readonly updateNickname = async (
     id: string,
     nickname: string | null,
@@ -159,9 +138,6 @@ export class ContactRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Update contact trust status
-   */
   readonly updateTrusted = async (
     id: string,
     isTrusted: boolean,
@@ -176,9 +152,6 @@ export class ContactRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Update contact notes
-   */
   readonly updateNotes = async (
     id: string,
     notes: string | null,
@@ -193,9 +166,6 @@ export class ContactRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Delete a contact
-   */
   readonly delete = async (id: string): Promise<boolean> => {
     await this.initialize();
     const sqlite = getSQLiteService().getDatabase();
@@ -207,9 +177,6 @@ export class ContactRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Convert sqlite row to IContact
-   */
   private rowToContact(row: IStoredContact): IContact {
     return {
       id: row.id,

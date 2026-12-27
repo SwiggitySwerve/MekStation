@@ -8,7 +8,6 @@ import type {
  * A miniature is built from stations, turned fittings and struck plates.
  * Authored dimensions are hundredths of overall height. +X is the machine's
  * right, +Y is forward, +Z is up. Both sides share the same dies.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartMaterial as M,
@@ -45,14 +44,6 @@ interface IFitting {
   mount: IMiniatureMount;
   style: IMountStyle;
 }
-const plain = {
-  id: 'axes',
-  material: M.Frame,
-  group: G.Lower,
-  center: [0, 0, 0] as P,
-  size: [1, 1, 1] as P,
-  bevel: 0,
-};
 
 export class Sculpt {
   constructor(
@@ -76,9 +67,8 @@ export class Sculpt {
     tilt: IPartTilt = {},
     side: 1 | -1 = 1,
   ): Sculpt {
-    const axes = { ...plain, ...tilt };
     const map = (p: P) =>
-      this.transform(add(origin, orient([side * p[0], p[1], p[2]], axes)));
+      this.transform(add(origin, orient([side * p[0], p[1], p[2]], tilt)));
     return this.child(name, map, side < 0);
   }
   child(name: string, map: Map3, mirror = false): Sculpt {
@@ -94,9 +84,6 @@ export class Sculpt {
   }
   map(name: string, map: Map3, mirror = false): Sculpt {
     return this.child(name, (p) => this.transform(map(p)), mirror);
-  }
-  point(p: P): P {
-    return this.transform(p);
   }
   mount(mount: IMiniatureMount, style: IMountStyle): Sculpt {
     return new Sculpt(

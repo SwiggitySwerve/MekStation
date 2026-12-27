@@ -197,7 +197,6 @@ function setMockGameState(game: IQuickGameInstance | null) {
       game,
       isLoading: false,
       error: null,
-      isDirty: false,
     });
   });
 }
@@ -414,16 +413,6 @@ describe('QuickGameResults', () => {
       expect(screen.getByText('Hunchback HBK-4G')).toBeInTheDocument();
     });
 
-    it('shows unit status - Destroyed in red', async () => {
-      const user = userEvent.setup();
-      render(<QuickGameResults />);
-
-      await user.click(screen.getByRole('tab', { name: 'Units' }));
-
-      const destroyedStatus = screen.getAllByText('Destroyed');
-      expect(destroyedStatus.length).toBeGreaterThan(0);
-    });
-
     it('shows pilot names when available', async () => {
       const user = userEvent.setup();
       render(<QuickGameResults />);
@@ -530,14 +519,6 @@ describe('QuickGameResults', () => {
     });
   });
 
-  // ===========================================================================
-  // Replay Library persist effect (Council-approved wire-up).
-  //
-  // The effect POSTs to `/api/replay-library/quick` once per `endedAt`
-  // transition. The route + persist pipeline are exercised by their own
-  // suites — these tests assert ONLY the component contract: fired once
-  // with the right body, footer status reflects the POST result.
-  // ===========================================================================
   describe('Replay Library persist effect', () => {
     let fetchMock: jest.MockedFunction<typeof fetch>;
 

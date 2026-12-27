@@ -4,8 +4,6 @@
  * Comprehensive tests for Infantry BLK parsing, validation, calculations, and serialization
  */
 
-import type { IBlkDocument } from '@/types/formats/BlkFormat';
-
 import {
   InfantryArmorKit,
   InfantrySpecialization,
@@ -32,10 +30,6 @@ describe('InfantryUnitHandler', () => {
     handler = createInfantryHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('parse', () => {
     describe('weapons parsing', () => {
       it('should parse primary weapon', () => {
@@ -50,8 +44,7 @@ describe('InfantryUnitHandler', () => {
         // Create document without primary by spreading without that field
         const { primary: _unused, ...docWithoutPrimary } =
           createMockBlkDocument();
-        const doc = docWithoutPrimary as IBlkDocument;
-        const result = handler.parse(doc);
+        const result = handler.parse(docWithoutPrimary);
 
         expect(result.success).toBe(true);
         expect(result.data?.unit?.primaryWeapon).toBe('Rifle');

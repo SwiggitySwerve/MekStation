@@ -14,8 +14,14 @@ import {
 
 describe('spaModifiers', () => {
   describe('Edge Trigger System', () => {
+    const exhaustedEdge = (): IEdgeState => ({
+      maxPoints: 1,
+      remainingPoints: 0,
+      usageHistory: [],
+    });
+
     it('partitions Edge triggers into represented BattleMech and out-of-scope aerospace lanes', () => {
-      expect(REPRESENTED_BATTLEMECH_EDGE_TRIGGERS).toEqual([
+      expect(REPRESENTED_BATTLEMECH_EDGE_TRIGGERS).toStrictEqual([
         'edge_when_headhit',
         'edge_when_tac',
         'edge_when_ko',
@@ -26,7 +32,7 @@ describe('spaModifiers', () => {
         'edge_when_eject_fails',
         'edge_when_breach',
       ]);
-      expect(BATTLE_EDGE_TRIGGERS).toEqual([
+      expect(BATTLE_EDGE_TRIGGERS).toStrictEqual([
         ...REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
         'edge_when_fire',
         'edge_when_aero_ko',
@@ -34,10 +40,7 @@ describe('spaModifiers', () => {
         'edge_when_aero_explosion',
         'edge_when_aero_lucky_crit',
       ]);
-      // Every trigger a battle leaves out, and no trigger twice.
-      expect(new Set(BATTLE_EDGE_TRIGGERS).size).toBe(
-        BATTLE_EDGE_TRIGGERS.length,
-      );
+      // Every trigger a battle leaves out.
       expect(
         Object.keys(EDGE_TRIGGERS).filter(
           (trigger) =>
@@ -75,20 +78,15 @@ describe('spaModifiers', () => {
 
     it('allows edge use when points remain', () => {
       const state = createEdgeState(1);
-      expect(canUseEdge(state, 'edge_when_tac')).toBe(true);
+      expect(canUseEdge(state)).toBe(true);
     });
 
     it('denies edge use when no points remain', () => {
-      const state: IEdgeState = {
-        maxPoints: 1,
-        remainingPoints: 0,
-        usageHistory: [],
-      };
-      expect(canUseEdge(state, 'edge_when_tac')).toBe(false);
+      expect(canUseEdge(exhaustedEdge())).toBe(false);
     });
 
     it('denies edge use when state is undefined', () => {
-      expect(canUseEdge(undefined, 'edge_when_tac')).toBe(false);
+      expect(canUseEdge(undefined)).toBe(false);
     });
 
     it('consumes an edge point on use', () => {
@@ -114,13 +112,8 @@ describe('spaModifiers', () => {
     });
 
     it('throws when using edge with no points', () => {
-      const state: IEdgeState = {
-        maxPoints: 1,
-        remainingPoints: 0,
-        usageHistory: [],
-      };
       expect(() =>
-        spendEdgePoint(state, 'edge_when_tac', 1, 'unit-1', 'test'),
+        spendEdgePoint(exhaustedEdge(), 'edge_when_tac', 1, 'unit-1', 'test'),
       ).toThrow('No Edge points remaining');
     });
 
@@ -199,11 +192,7 @@ describe('spaModifiers', () => {
     });
 
     it('does not spend BattleMech Edge trigger points when none remain', () => {
-      const edgeState: IEdgeState = {
-        maxPoints: 1,
-        remainingPoints: 0,
-        usageHistory: [],
-      };
+      const edgeState = exhaustedEdge();
       const result = resolveEdgeBattleMechTrigger({
         trigger: 'edge_when_ko',
         edgeState,
@@ -231,20 +220,17 @@ describe('spaModifiers', () => {
   });
 
   describe('Consciousness check modifiers', () => {
-    it('pain-resistance gives -1', () => {
-      expect(getConsciousnessCheckModifier(['pain-resistance'])).toBe(-1);
-    });
-
-    it('iron-man gives no generic consciousness relief', () => {
-      expect(getConsciousnessCheckModifier(['iron-man'])).toBe(0);
-    });
-
-    it('iron-will gives no generic consciousness relief', () => {
-      expect(getConsciousnessCheckModifier(['iron-will'])).toBe(0);
-    });
-
-    it('toughness gives no SPA consciousness relief without numeric RPG Toughness state', () => {
-      expect(getConsciousnessCheckModifier(['toughness'])).toBe(0);
+    it.each([
+      ['pain-resistance gives -1', 'pain-resistance', -1],
+      ['iron-man gives no generic consciousness relief', 'iron-man', 0],
+      ['iron-will gives no generic consciousness relief', 'iron-will', 0],
+      [
+        'toughness gives no SPA consciousness relief without numeric RPG Toughness state',
+        'toughness',
+        0,
+      ],
+    ] as const)('%s', (_label, ability, modifier) => {
+      expect(getConsciousnessCheckModifier([ability])).toBe(modifier);
     });
   });
 });

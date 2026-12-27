@@ -22,7 +22,6 @@ describe('ExportDialog with a locked vault', () => {
       <ExportDialog
         isOpen
         onClose={onClose}
-        contentType="unit"
         content={{
           id: 'atlas',
           name: 'Atlas AS7-D',
@@ -67,7 +66,6 @@ describe('ExportDialog without a password', () => {
       <ExportDialog
         isOpen
         onClose={jest.fn()}
-        contentType="unit"
         content={{
           id: 'atlas',
           name: 'Atlas AS7-D',

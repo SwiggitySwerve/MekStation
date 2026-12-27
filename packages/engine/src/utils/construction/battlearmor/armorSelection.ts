@@ -19,11 +19,11 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 
+import { mapBattleArmorContractArmor } from './battleArmorBVAdapter';
 import {
-  battleArmorContractArmorType,
-  mapBattleArmorContractArmor,
-} from './battleArmorBVAdapter';
-import { syncBattleArmorFromTypedArmor } from './libraryMapping';
+  syncBattleArmorFromTypedArmor,
+  tryResolveArmorCode,
+} from './libraryMapping';
 
 export interface BattleArmorArmorSelectionInput {
   readonly armorType: number;
@@ -45,15 +45,6 @@ const VALID_BA_ARMOR_TYPES: ReadonlySet<string> = new Set(
 const BA_STANDARD_ARMOR_CODE = syncBattleArmorFromTypedArmor(
   BAArmorType.STANDARD,
 ).armorType;
-
-function tryResolveTypedArmorFromCode(code: number): BAArmorType | undefined {
-  try {
-    return mapBattleArmorContractArmor(battleArmorContractArmorType(code))
-      .baArmorType;
-  } catch {
-    return undefined;
-  }
-}
 
 function canonicalCodeForTypedArmor(typed: BAArmorType): number | undefined {
   if (!VALID_BA_ARMOR_TYPES.has(typed)) {
@@ -91,35 +82,30 @@ export function resolveBattleArmorArmorSelection(
   const typed = unit.baArmorType;
   // A new draft holds 0, which is 'Mech standard armor in MegaMek
   // (EquipmentType.java:85). A suit starts as 28 there (BattleArmor.java:369).
-  const normalizeCode = (code: number): number =>
-    code === 0 ? BA_STANDARD_ARMOR_CODE : code;
+  const code = numeric === 0 ? BA_STANDARD_ARMOR_CODE : numeric;
+  const sourceBaseline = tryResolveLibrarySourceArmor(unit.librarySource);
 
   // Native IBattleArmor and numeric-only callers have no typed `baArmorType`.
   if (typed === undefined) {
-    const sourceBaseline = tryResolveLibrarySourceArmor(unit.librarySource);
-    const comparableNumeric = numeric === 0 ? BA_STANDARD_ARMOR_CODE : numeric;
     const changedFromSource =
-      sourceBaseline !== undefined &&
-      comparableNumeric !== sourceBaseline.armorType;
+      sourceBaseline !== undefined && code !== sourceBaseline.armorType;
     return {
-      armorTypeCode: normalizeCode(numeric),
+      armorTypeCode: code,
       armorEdited: changedFromSource,
     };
   }
 
-  const resolvedFromNumeric = tryResolveTypedArmorFromCode(numeric);
+  const resolvedFromNumeric = tryResolveArmorCode(numeric);
   const currentMatchesTyped = resolvedFromNumeric === typed;
-  const sourceBaseline = tryResolveLibrarySourceArmor(unit.librarySource);
 
   // Active librarySource baseline disambiguates typed edits vs legacy numeric edits.
   if (sourceBaseline !== undefined) {
-    const comparableNumeric = numeric === 0 ? BA_STANDARD_ARMOR_CODE : numeric;
-    const numericChanged = comparableNumeric !== sourceBaseline.armorType;
+    const numericChanged = code !== sourceBaseline.armorType;
     const typedChanged = typed !== sourceBaseline.baArmorType;
 
     if (!numericChanged && !typedChanged) {
       return {
-        armorTypeCode: normalizeCode(numeric),
+        armorTypeCode: code,
         armorEdited: false,
       };
     }
@@ -136,7 +122,7 @@ export function resolveBattleArmorArmorSelection(
       ? undefined
       : canonicalCodeForTypedArmor(typed);
     return {
-      armorTypeCode: canonical ?? normalizeCode(numeric),
+      armorTypeCode: canonical ?? code,
       armorEdited: true,
     };
   }
@@ -144,7 +130,7 @@ export function resolveBattleArmorArmorSelection(
   // Detached / draft state (no active librarySource baseline).
   if (currentMatchesTyped) {
     return {
-      armorTypeCode: normalizeCode(numeric),
+      armorTypeCode: code,
       armorEdited: false,
     };
   }
@@ -168,7 +154,7 @@ export function resolveBattleArmorArmorSelection(
     return { armorTypeCode: BA_STANDARD_ARMOR_CODE, armorEdited: true };
   }
 
-  return { armorTypeCode: normalizeCode(numeric), armorEdited: false };
+  return { armorTypeCode: code, armorEdited: false };
 }
 
 /** Whether the squad still has the tech base of the design it came from. */

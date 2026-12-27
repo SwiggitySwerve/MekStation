@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 import type { UnitState } from '@/unit-editor/unitState';
 
 import {
@@ -22,12 +21,10 @@ import {
   serializeCustomUnitState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
-import type { IRawSerializedUnit } from '../types';
-
-import { getCriticalSlotsForLocation } from '../criticalSlotGrid';
 import { groupCriticalSlotNoticeEntries } from '../criticalSlotNoticeGroups';
 import { parseUnit } from '../unitContractAdapter';
 import { UnitLoaderService } from '../unitLoader';
+import { savedCell } from './criticalSlotMarkerResidual.test-helpers';
 import {
   byPosition,
   cells,
@@ -35,15 +32,12 @@ import {
   lostCells,
   sourceOnly,
 } from './criticalSlotSave.test-support';
+import { readMech } from './mechCatalog.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -54,9 +48,7 @@ const BATTLEMECHS = join(process.cwd(), 'public/data/units/battlemechs');
 const loader = new UnitLoaderService();
 
 function load(file: string, isCanonical = true) {
-  const source = parseUnit(
-    JSON.parse(readFileSync(join(BATTLEMECHS, `${file}.json`), 'utf8')),
-  );
+  const source = readMech(file);
   return { source, state: loader.mapToUnitState(source, isCanonical) };
 }
 function saveAndReopen(state: UnitState) {
@@ -82,11 +74,6 @@ function unpreservableRoundTrip(file: string, isCanonical = true) {
   const legacy = legacyCriticalSlots(state);
   return { source, state, legacy, ...saveAndReopen(legacy) };
 }
-const savedCell = (
-  saved: { criticalSlots?: IRawSerializedUnit['criticalSlots'] },
-  { location, slot }: IUnrecoveredCriticalSlot,
-) => getCriticalSlotsForLocation(saved.criticalSlots, location)?.[slot] ?? null;
-
 function metrics(state: UnitState) {
   const input = buildEditableMechBVInput(
     projectEditableMech(
@@ -98,7 +85,6 @@ function metrics(state: UnitState) {
   const bv = calculateUnitBV(input, input.id);
   if (!bv.breakdown) throw new Error('Missing BV evidence breakdown');
   return {
-    input,
     scan,
     movement: deriveBvHeatAndMovement(
       input,

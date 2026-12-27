@@ -1,8 +1,6 @@
 /**
  * Equipment ID Normalization Tests
- *
- * Comprehensive test suite for the normalizeEquipmentId function in equipmentBVResolver.ts.
- * Tests the 6-stage normalization pipeline and known problematic IDs from EC findings.
+ * normalizeEquipmentId over alias, mapping, case and suffix spellings and the EC findings.
  */
 
 import {
@@ -67,11 +65,9 @@ describe('normalizeEquipmentId', () => {
     });
   });
 
-  describe('Stage 4: prefix stripping', () => {
-    it('should normalize ClanERMediumLaser to lowercase concatenated form', () => {
-      const result = normalizeEquipmentId('ClanERMediumLaser');
-      expect(result).toBe('clanermediumlaser');
-    });
+  it('should normalize ClanERMediumLaser to lowercase concatenated form', () => {
+    const result = normalizeEquipmentId('ClanERMediumLaser');
+    expect(result).toBe('clanermediumlaser');
   });
 
   describe('Stage 5: suffix stripping', () => {
@@ -110,29 +106,14 @@ describe('normalizeEquipmentId', () => {
   });
 
   describe('EC-33: Torpedo weapon resolution', () => {
-    it('should resolve lrt-10 to LRM-equivalent BV via DIRECT_ALIAS_MAP', () => {
-      const result = normalizeEquipmentId('lrt-10');
-      expect(result).toBe('lrm-10');
-    });
-
-    it('should resolve lrt-20 to LRM-equivalent BV via DIRECT_ALIAS_MAP', () => {
-      const result = normalizeEquipmentId('lrt-20');
-      expect(result).toBe('lrm-20');
-    });
-
-    it('should resolve srt-6 to srm-6 via DIRECT_ALIAS_MAP', () => {
-      const result = normalizeEquipmentId('srt-6');
-      expect(result).toBe('srm-6');
-    });
-
-    it('should resolve clan-lrt-15 to Clan LRM-equivalent BV via DIRECT_ALIAS_MAP', () => {
-      const result = normalizeEquipmentId('clan-lrt-15');
-      expect(result).toBe('clan-lrm-15');
-    });
-
-    it('should resolve clan-srt-4 to clan-srm-4 via DIRECT_ALIAS_MAP', () => {
-      const result = normalizeEquipmentId('clan-srt-4');
-      expect(result).toBe('clan-srm-4');
+    it.each([
+      ['lrt-10', 'lrm-10'],
+      ['lrt-20', 'lrm-20'],
+      ['srt-6', 'srm-6'],
+      ['clan-lrt-15', 'clan-lrm-15'],
+      ['clan-srt-4', 'clan-srm-4'],
+    ])('should resolve %s to %s via DIRECT_ALIAS_MAP', (input, id) => {
+      expect(normalizeEquipmentId(input)).toBe(id);
     });
   });
 
@@ -217,34 +198,15 @@ describe('normalizeEquipmentId', () => {
   });
 
   describe('Normalization pipeline completeness', () => {
-    it('should handle AC variants with numeric suffixes', () => {
-      const result = normalizeEquipmentId('ac20');
-      expect(result).toBe('ac-20');
-    });
-
-    it('should handle LRM variants with numeric suffixes', () => {
-      const result = normalizeEquipmentId('lrm15');
-      expect(result).toBe('lrm-15');
-    });
-
-    it('should handle SRM variants with numeric suffixes', () => {
-      const result = normalizeEquipmentId('srm6');
-      expect(result).toBe('srm-6');
-    });
-
-    it('should handle Clan UAC variants', () => {
-      const result = normalizeEquipmentId('clan-ultra-ac-20');
-      expect(result).toBe('clan-uac-20');
-    });
-
-    it('should handle LB-X AC variants', () => {
-      const result = normalizeEquipmentId('lbxac10');
-      expect(result).toBe('lb-10-x-ac');
-    });
-
-    it('should handle Streak SRM variants', () => {
-      const result = normalizeEquipmentId('streaksrm4');
-      expect(result).toBe('streak-srm-4');
+    it.each([
+      ['ac20', 'ac-20'],
+      ['lrm15', 'lrm-15'],
+      ['srm6', 'srm-6'],
+      ['clan-ultra-ac-20', 'clan-uac-20'],
+      ['lbxac10', 'lb-10-x-ac'],
+      ['streaksrm4', 'streak-srm-4'],
+    ])('should resolve %s to %s', (input, id) => {
+      expect(normalizeEquipmentId(input)).toBe(id);
     });
   });
 });

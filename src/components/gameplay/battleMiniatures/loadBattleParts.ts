@@ -2,8 +2,6 @@
  * Loads real artist models (or live v2 bare-body hot-swap assemblies) and
  * returns `undefined` when no artist model is available so battle views render
  * clean non-miniature tactical tokens instead of blocky procedural robots.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
 import { getWeightClass } from '@/types/enums/WeightClass';
@@ -409,30 +407,25 @@ export async function loadBattleParts(
 
   // Any other intact stock unit shows the exact approved mount or print.
   if (!request.sectionLoss) {
-    if (acceptedMount) {
+    for (const [asset, warning] of [
+      [
+        acceptedMount,
+        'Could not load the weapon mount. Using the automatic miniature.',
+      ],
+      [
+        galleryAsset,
+        'Could not load the stock miniature. Using the tactical token.',
+      ],
+    ] as const) {
+      if (!asset) continue;
       try {
-        const model = await loadModel(acceptedMount, 'board', signal);
+        const model = await loadModel(asset, 'board', signal);
         if (signal.aborted) return;
         if (model) return boardScale(model, tonnage);
       } catch {
         if (signal.aborted) return;
         onModelUnavailable?.();
-        logger.warn(
-          'Could not load the weapon mount. Using the automatic miniature.',
-        );
-      }
-    }
-    if (galleryAsset) {
-      try {
-        const model = await loadModel(galleryAsset, 'board', signal);
-        if (signal.aborted) return;
-        if (model) return boardScale(model, tonnage);
-      } catch {
-        if (signal.aborted) return;
-        onModelUnavailable?.();
-        logger.warn(
-          'Could not load the stock miniature. Using the tactical token.',
-        );
+        logger.warn(warning);
       }
     }
     return;

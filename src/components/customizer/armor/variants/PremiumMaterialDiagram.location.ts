@@ -1,20 +1,14 @@
-import type { LocationArmorData } from '@/types/construction/LocationArmorData';
-
 import { MechLocation } from '@/types/construction';
 import { getLocationAbbreviation } from '@/types/construction/MechConfigurationSystem';
 
 import type { ResolvedPosition } from '../shared/layout';
 
 import { getArmorFaceStatus } from '../shared/armorFaceStatus';
+import {
+  getArmorValues,
+  type ArmorLocationRenderState,
+} from '../shared/ArmorVariantRenderHelpers';
 import { hasTorsoRear } from '../shared/MechSilhouette';
-
-interface BuildPremiumLocationModelArgs {
-  location: MechLocation;
-  position: ResolvedPosition;
-  data?: LocationArmorData;
-  isSelected: boolean;
-  isHovered: boolean;
-}
 
 interface ArmorValues {
   front: number;
@@ -53,15 +47,6 @@ export interface PremiumLocationModel extends ArmorValues {
   frontBadgeSize: number;
   cornerRivetPoints: CornerRivetPoint[];
   rearBadgeSize: number;
-}
-
-function getArmorValues(data?: LocationArmorData): ArmorValues {
-  return {
-    front: data?.current ?? 0,
-    frontMax: data?.maximum ?? 1,
-    rear: data?.rear ?? 0,
-    rearMax: data?.rearMaximum ?? 1,
-  };
 }
 
 function getFrontLabelY(
@@ -126,11 +111,17 @@ export function buildPremiumLocationModel({
   data,
   isSelected,
   isHovered,
-}: BuildPremiumLocationModelArgs): PremiumLocationModel {
+}: ArmorLocationRenderState): PremiumLocationModel {
   const label = getLocationAbbreviation(location);
   const showRear = hasTorsoRear(location);
   const isHead = location === MechLocation.HEAD;
-  const armorValues = getArmorValues(data);
+  const {
+    current: front,
+    maximum: frontMax,
+    rear,
+    rearMaximum: rearMax,
+  } = getArmorValues(data);
+  const armorValues = { front, frontMax, rear, rearMax };
 
   const frontSectionHeight = showRear ? position.height * 0.6 : position.height;
   const rearSectionHeight = showRear ? position.height * 0.4 : 0;

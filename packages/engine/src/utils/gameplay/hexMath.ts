@@ -138,7 +138,6 @@ export function hexNeighbors(coord: IHexCoordinate): PerFacing<IHexCoordinate> {
 }
 
 /**
- * Get neighbors within a certain range.
  * Returns all hexes at exactly the specified distance.
  */
 export function hexRing(

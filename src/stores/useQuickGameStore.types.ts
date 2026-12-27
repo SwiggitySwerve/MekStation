@@ -6,6 +6,5 @@ export const initialState: IQuickGameState = {
   game: null,
   isLoading: false,
   error: null,
-  isDirty: false,
   seedOverride: null,
 };

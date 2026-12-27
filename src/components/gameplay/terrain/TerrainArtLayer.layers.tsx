@@ -8,9 +8,10 @@ import type {
 import type { TerrainVisualKey } from '@/utils/terrain/terrainVisualMap';
 
 import { HEX_SIZE } from '@/constants/hexMap';
+import { TERRAIN_COLORS } from '@/constants/terrain';
 
 import { hexPath } from '../HexMapDisplay/renderHelpers';
-import { flatFillFor, type TerrainArtStack } from './TerrainArtLayer.model';
+import { type TerrainArtStack } from './TerrainArtLayer.model';
 import {
   type ITerrainRelief,
   featureTextureSymbolId,
@@ -92,7 +93,7 @@ export function TerrainBaseLayer({
   return (
     <path
       d={pathD}
-      fill={flatFillFor(firstFeature) ?? '#f8fafc'}
+      fill={TERRAIN_COLORS[firstFeature.type]}
       data-testid={`terrain-base-fallback-${hex.q}-${hex.r}`}
       data-terrain-fallback="true"
     />
@@ -140,7 +141,6 @@ export function TerrainContourLines({
           strokeLinecap="round"
           pointerEvents="none"
           data-testid={`terrain-contour-${hex.q}-${hex.r}-${segment.edgeIndex}`}
-          data-contour-delta={segment.width}
         />
       ))}
     </>

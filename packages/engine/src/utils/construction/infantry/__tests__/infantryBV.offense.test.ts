@@ -1,23 +1,8 @@
-import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { InfantryUnitHandler } from '@/services/units/handlers/InfantryUnitHandler';
-import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
+import { calculate as offense } from './infantryBlk.test-helpers';
 
-const parser = new BlkParserService();
-const handler = new InfantryUnitHandler();
 // Gameplay tags from pinned TW/Clan Squads/Clan Motorized Squad (Rifle).blk.
 const source = (extra = '', motion = 'Motorized') =>
   `<UnitType>Infantry</UnitType><Name>Clan Motorized Squad</Name><Model>(Rifle)</Model><year>2815</year><type>Clan Level 2</type><motion_type>${motion}</motion_type><squad_size>5</squad_size><squadn>1</squadn><Primary>InfantryAssaultRifle</Primary><Troopers Equipment>Clan Armor Kit (All)</Troopers Equipment>${extra}`;
-function offense(text: string) {
-  const parsed = parser.parse(text);
-  if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
-  const loaded = handler.parse(parsed.data.document);
-  if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
-  const result = calculateBattleValueForUnit(loaded.data.unit);
-  if (result?.kind !== 'infantry') throw new Error('Missing infantry dispatch');
-  expect(handler.calculateBV(loaded.data.unit)).toBe(result.breakdown.final);
-  return result.breakdown;
-}
-
 describe('pinned infantry offensive aggregate', () => {
   it('uses the real motorized squad weapon BV and rounded speed factor', () => {
     expect(offense(source()).platoonBV).toBeCloseTo(12.243, 10);

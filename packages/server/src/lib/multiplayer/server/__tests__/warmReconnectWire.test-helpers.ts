@@ -57,7 +57,7 @@ export interface IWarmReconnectWire {
   readonly close: () => void;
 }
 
-function isSentIntent(frame: IClientMessage): frame is ISentIntent {
+export function isSentIntent(frame: IClientMessage): frame is ISentIntent {
   return frame.kind === 'Intent' && !!frame.intentId;
 }
 

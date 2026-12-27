@@ -44,24 +44,21 @@ export function GlobalLoadoutTrayEquipmentGroup({
   const count = items.length;
   const groupName = `${equipmentRowName(representative.name, representative.techTwin)} in ${location}`;
 
-  if (count === 1) {
-    return (
-      <GlobalLoadoutTrayEquipmentItem
-        item={representative}
-        isOmni={isOmni}
-        isSelected={selectedId === representative.instanceId}
-        onSelect={() =>
-          onSelect(
-            selectedId === representative.instanceId
-              ? null
-              : representative.instanceId,
-          )
-        }
-        onRemove={() => onRemove(representative.instanceId)}
-        onContextMenu={(event) => onContextMenu(event, representative)}
-      />
-    );
-  }
+  const renderItem = (item: LoadoutEquipmentItem, key?: string) => (
+    <GlobalLoadoutTrayEquipmentItem
+      key={key}
+      item={item}
+      isOmni={isOmni}
+      isSelected={selectedId === item.instanceId}
+      onSelect={() =>
+        onSelect(selectedId === item.instanceId ? null : item.instanceId)
+      }
+      onRemove={() => onRemove(item.instanceId)}
+      onContextMenu={(event) => onContextMenu(event, item)}
+    />
+  );
+
+  if (count === 1) return renderItem(representative);
 
   return (
     <div
@@ -121,21 +118,7 @@ export function GlobalLoadoutTrayEquipmentGroup({
 
       {isExpanded && (
         <div className="border-border-theme-subtle/50 border-t px-1 py-1">
-          {items.map((item) => (
-            <GlobalLoadoutTrayEquipmentItem
-              key={item.instanceId}
-              item={item}
-              isOmni={isOmni}
-              isSelected={selectedId === item.instanceId}
-              onSelect={() =>
-                onSelect(
-                  selectedId === item.instanceId ? null : item.instanceId,
-                )
-              }
-              onRemove={() => onRemove(item.instanceId)}
-              onContextMenu={(event) => onContextMenu(event, item)}
-            />
-          ))}
+          {items.map((item) => renderItem(item, item.instanceId))}
         </div>
       )}
     </div>

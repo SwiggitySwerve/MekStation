@@ -243,26 +243,16 @@ function redactHiddenCredit(
 
   const payload: Record<string, unknown> = { ...event.payload };
   for (const field of fields) delete payload[field];
-  return withoutForeignActor(
-    { ...event, payload: payload as GameEventPayload },
-    (actorId) => actorId !== creditedUnitId,
-  );
+  const redacted = { ...event, payload: payload as GameEventPayload };
+  return redacted.actorId === creditedUnitId
+    ? withoutEventActor(redacted)
+    : redacted;
 }
 
 /** The envelope side is derived from the actor, so redact the pair together. */
 export function withoutEventActor(event: IGameEvent): IGameEvent {
   const { actorId: _actor, side: _side, ...withoutActor } = event;
   return withoutActor;
-}
-
-function withoutForeignActor(
-  event: IGameEvent,
-  keep: (actorId: string) => boolean,
-): IGameEvent {
-  if (event.actorId === undefined || keep(event.actorId)) {
-    return event;
-  }
-  return withoutEventActor(event);
 }
 
 /**

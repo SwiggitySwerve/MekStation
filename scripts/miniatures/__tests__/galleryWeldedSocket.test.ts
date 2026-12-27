@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { Ray, Vector3 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -27,13 +26,11 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { IStripMesh } from '../gallery/stripMesh';
 
 import { pairedCappedRack } from '../gallery/cappedRack';
-import { readGalleryJobs } from '../gallery/inputs';
 import { plateRoll } from '../gallery/pods';
-import { readGalleryRoster } from '../gallery/rosters';
 import { HEEL_INSET } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
+import { galleryPrintFixture } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -126,15 +123,7 @@ it.each(LEVELS)(
 itWithModels(
   'pairs the Victor cap without deleting the mixed armor panel',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs(['victor-vtr-9b']);
-    const rosters = new Map();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const pick = selectGalleryPrint(job, recipes, rosters, directory);
+    const pick = await galleryPrintFixture('victor-vtr-9b')();
     expect(pick.asset.id).toBe('victor-vtr-9d');
     for (const [part, removedTriangles, capTriangles] of [
       [pick.studio, 621, 51],
@@ -220,15 +209,7 @@ itWithModels.each([
 ] as const)(
   'retains the tilted face and recesses the web to the original floor on %s',
   async (referenceId, count, roll, pitch, reach) => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs([referenceId]);
-    const rosters = new Map();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const pick = selectGalleryPrint(job, recipes, rosters, directory);
+    const pick = await galleryPrintFixture(referenceId)();
     for (const { strip, paired, original } of [pick.studio, pick.board]) {
       const root = strip.removals.find((r) => r.kind === 'wells')!;
       expect(root?.face?.wells).toHaveLength(count);

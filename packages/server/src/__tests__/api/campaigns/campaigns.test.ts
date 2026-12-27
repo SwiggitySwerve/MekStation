@@ -9,7 +9,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { createMocks, type RequestMethod, type Body } from 'node-mocks-http';
+import { createMocks } from 'node-mocks-http';
 
 import type {
   ICampaignSummary,
@@ -23,84 +23,29 @@ import {
   decodeCampaignListOmissions,
   type ICampaignListOmission,
 } from '@/lib/campaign/persistence';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
-import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import idHandler from '@/pages/api/campaigns/[id]';
 import indexHandler from '@/pages/api/campaigns/index';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
+import {
+  callId,
+  envelopeFor,
+  type Mocks,
+  readStoredPayload,
+  writeStoredPayload,
+} from './campaignItemRoute';
+
 // =============================================================================
 // Helpers
 // =============================================================================
-
-type Mocks = ReturnType<typeof createMocks<NextApiRequest, NextApiResponse>>;
-
-function callId(
-  method: RequestMethod,
-  id: string,
-  body?: Body,
-): Promise<Mocks> {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method,
-    query: { id },
-    body,
-  });
-  return idHandler(req, res).then(() => ({ req, res }));
-}
 
 function callIndex(): Promise<Mocks> {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method: 'GET',
   });
   return indexHandler(req, res).then(() => ({ req, res }));
-}
-
-/**
- * A client envelope for `campaignId` that the genesis projection accepts.
- *
- * Premise, stated rather than left to the journal flag: a create through
- * the PUT route appends a genesis snapshot whenever journal authority is
- * on, and that projection refuses a unit claimed by two forces, which the
- * shared fixture's forces both do. Giving each force its own unit keeps
- * every create in this suite a 200 with the flag on or off.
- */
-function envelopeFor(campaignId: string): SerializedCampaign {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
-  return buildSerializedCampaign(
-    {
-      ...campaign,
-      id: campaignId,
-      forces: new Map(
-        forces.map((force, index) => [
-          force.id,
-          { ...force, unitIds: [`unit-${index}`] },
-        ]),
-      ),
-    },
-    'device-test',
-    1,
-  );
-}
-
-/** Overwrite a stored payload without going through saveCampaign. */
-function writeStoredPayload(id: string, payload: string): void {
-  getSQLiteService()
-    .getDatabase()
-    .prepare('UPDATE campaigns SET payload = ? WHERE id = ?')
-    .run(payload, id);
-}
-
-/** Read the raw stored payload JSON for a campaign row. */
-function readStoredPayload(id: string): string {
-  const row = getSQLiteService()
-    .getDatabase()
-    .prepare('SELECT payload FROM campaigns WHERE id = ?')
-    .get(id) as { payload: string };
-  return row.payload;
 }
 
 /**
@@ -189,9 +134,7 @@ describe('Campaign persistence API', () => {
   });
 
   it('accepts and returns applied outcomes that carry appliedOn, through the PUT guard, the co-op checkpoint projection and storage', async () => {
-    // `appliedOn` is additive: the PUT route checks only campaignId,
-    // schemaVersion and that the body is an object, the checkpoint reads only
-    // balance, forces, standings and the roster, and storage keeps the JSON.
+    // Outcomes with and without `appliedOn` must survive the round trip.
     const envelope = envelopeFor('camp-applied-on');
     const applied = [
       {
@@ -393,8 +336,7 @@ describe('Campaign persistence API', () => {
   it('a saved campaign reloads identically after the local copy is gone', async () => {
     const envelope = envelopeFor('survivor');
     await callId('PUT', 'survivor', { envelope, baseVersion: 0 });
-    // "Clearing local storage" is simulated by simply discarding the
-    // local envelope reference — the server record is the only source.
+    // The GET carries only the id: nothing in the browser feeds the answer.
     const { res } = await callId('GET', 'survivor');
     const reloaded = res._getJSONData() as SerializedCampaign;
     // A new campaign also gains its server-owned battle rules.
@@ -413,20 +355,12 @@ describe('Campaign persistence API', () => {
   // Audit W5.2 (H cluster) — corrupt-row resilience + CURRENT_DATE shadowing
   // ---------------------------------------------------------------------------
 
-  /** Corrupt a stored campaign's payload directly in SQLite. */
-  function corruptPayload(id: string): void {
-    getSQLiteService()
-      .getDatabase()
-      .prepare('UPDATE campaigns SET payload = ? WHERE id = ?')
-      .run('not-json{', id);
-  }
-
   it('a corrupt row is never written over, also not at its version', async () => {
     await callId('PUT', 'camp-repair', {
       envelope: envelopeFor('camp-repair'),
       baseVersion: 0,
     });
-    corruptPayload('camp-repair');
+    writeStoredPayload('camp-repair', 'not-json{');
 
     // `/repair` makes a new campaign from the last good save instead.
     const { res } = await callId('PUT', 'camp-repair', {
@@ -434,13 +368,7 @@ describe('Campaign persistence API', () => {
       baseVersion: 1,
     });
     expect(res._getStatusCode()).toBe(409);
-    expect(
-      getSQLiteService()
-        .getDatabase()
-        .prepare('SELECT payload FROM campaigns WHERE id = ?')
-        .pluck()
-        .get('camp-repair'),
-    ).toBe('not-json{');
+    expect(readStoredPayload('camp-repair')).toBe('not-json{');
   });
 
   it('stores body.currentDate in campaign_date — a column NOT shadowed by the CURRENT_DATE builtin', async () => {

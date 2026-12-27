@@ -2,17 +2,17 @@ import { describe, it, expect } from '@jest/globals';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IMission } from '@/types/campaign/Mission';
 import type { IInjury } from '@/types/campaign/Person';
-import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
-import { Money } from '@/types/campaign/Money';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
+import {
+  createPermanentInjury,
+  createTestCampaign,
+  createTestEntry as createEntry,
+  createTestPilot,
+} from '../../__tests__/turnover.fixtures';
 import {
   getFounderModifier,
   getRecentPromotionModifier,
@@ -25,132 +25,8 @@ import {
   getMissionStatusModifier,
 } from '../index';
 
-function createTestEntry(
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId: 'person-001',
-    pilotName: 'Test Person',
-    status: CampaignPilotStatus.Active,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 100,
-    campaignXpEarned: 200,
-    campaignKills: 3,
-    campaignMissions: 5,
-    hireDate: new Date('3020-01-01'),
-    injuries: [],
-    ...overrides,
-  };
-}
-
-function createTestPilot(overrides: Partial<IPilot> = {}): IPilot {
-  return {
-    id: 'person-001',
-    name: 'Test Person',
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery: 4, piloting: 5 },
-    wounds: 0,
-    abilities: [],
-    createdAt: '3020-01-01T00:00:00Z',
-    updatedAt: '3025-06-15T00:00:00Z',
-    ...overrides,
-  };
-}
-
-function createTestCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
-  return {
-    id: 'campaign-001',
-    name: 'Test Campaign',
-    currentDate: new Date('3025-06-15'),
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'force-root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(0) },
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: {
-      healingRateMultiplier: 1.0,
-      salaryMultiplier: 1.0,
-      healingWaitingPeriod: 1,
-      medicalSystem: MedicalSystem.STANDARD,
-      maxPatientsPerDoctor: 25,
-      doctorsUseAdministration: false,
-      xpPerMission: 1,
-      xpPerKill: 1,
-      xpCostMultiplier: 1.0,
-      trackTimeInService: true,
-      useEdge: true,
-      startingFunds: 0,
-      maintenanceCostMultiplier: 1.0,
-      repairCostMultiplier: 1.0,
-      acquisitionCostMultiplier: 1.0,
-      payForMaintenance: true,
-      payForRepairs: true,
-      payForSalaries: true,
-      payForAmmunition: true,
-      maintenanceCycleDays: 7,
-      useLoanSystem: true,
-      useTaxes: true,
-      taxRate: 10,
-      overheadPercent: 5,
-      useRoleBasedSalaries: false,
-      payForSecondaryRole: true,
-      maxLoanPercent: 50,
-      defaultLoanRate: 5,
-      taxFrequency: 'annually',
-      useFoodAndHousing: true,
-      clanPriceMultiplier: 2.0,
-      mixedTechPriceMultiplier: 1.5,
-      usedEquipmentMultiplier: 0.5,
-      damagedEquipmentMultiplier: 0.33,
-      allowPilotCapture: true,
-      autoEject: true,
-      maxUnitsPerLance: 4,
-      maxLancesPerCompany: 3,
-      enforceFormationRules: false,
-      allowMixedFormations: true,
-      requireForceCommanders: false,
-      useCombatTeams: false,
-      dateFormat: 'yyyy-MM-dd',
-      useFactionRules: false,
-      techLevel: 1,
-      limitByYear: true,
-      allowClanEquipment: false,
-      useRandomEvents: false,
-      enableDayReportNotifications: true,
-      useTurnover: true,
-      turnoverFixedTargetNumber: 3,
-      turnoverCheckFrequency: 'monthly',
-      turnoverCommanderImmune: true,
-      turnoverPayoutMultiplier: 12,
-      trackFactionStanding: true,
-      regardChangeMultiplier: 1.0,
-    },
-    createdAt: '3020-01-01T00:00:00Z',
-    updatedAt: '3025-06-15T00:00:00Z',
-    ...overrides,
-    campaignType: CampaignType.MERCENARY,
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: overrides.unitCombatStates ?? {},
-  };
-}
-
-function createPermanentInjury(id: string): IInjury {
-  return {
-    id,
-    type: 'Broken Bone',
-    location: 'Left Arm',
-    severity: 3,
-    daysToHeal: 0,
-    permanent: true,
-    acquired: new Date('3024-01-01'),
-  };
-}
+const createTestEntry = (overrides: Partial<ICampaignRosterEntry> = {}) =>
+  createEntry({ hireDate: new Date('3020-01-01'), ...overrides });
 
 function createNonPermanentInjury(id: string): IInjury {
   return {
@@ -187,26 +63,6 @@ describe('Turnover Personal Modifiers', () => {
   });
 
   describe('getRecentPromotionModifier', () => {
-    it('should return -1 when promoted within 6 months', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15'),
-      });
-      const entry = createTestEntry({
-        lastPromotionDate: new Date('3025-03-01'),
-      });
-      expect(getRecentPromotionModifier(entry, null, campaign)).toBe(-1);
-    });
-
-    it('should return 0 when promoted more than 6 months ago', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('3025-06-15'),
-      });
-      const entry = createTestEntry({
-        lastPromotionDate: new Date('3024-01-01'),
-      });
-      expect(getRecentPromotionModifier(entry, null, campaign)).toBe(0);
-    });
-
     it('should return 0 when no promotion date exists', () => {
       const campaign = createTestCampaign();
       const entry = createTestEntry();
@@ -225,6 +81,8 @@ describe('Turnover Personal Modifiers', () => {
 
     // MekHQ RetirementDefectionTracker (e7adc2c): whole months, six included.
     it.each([
+      ['within six months', '3025-03-01', '3025-06-15', -1],
+      ['more than six months ago', '3024-01-01', '3025-06-15', 0],
       ['exactly six months ago', '3025-01-15', '3025-07-15', -1],
       ['a day short of seven months ago', '3025-01-15', '3025-08-14', -1],
       ['seven months ago', '3025-01-15', '3025-08-15', 0],
@@ -426,104 +284,29 @@ describe('Turnover Campaign Modifiers', () => {
       expect(getMissionStatusModifier(campaign)).toBe(0);
     });
 
-    it('should return -1 for last mission SUCCESS', () => {
-      const missions = new Map();
-      missions.set('m1', {
-        id: 'm1',
-        name: 'Mission 1',
-        status: MissionStatus.SUCCESS,
-        type: 'mission' as const,
-        systemId: 'test',
-        scenarioIds: [],
-        createdAt: '3025-01-01T00:00:00Z',
-        updatedAt: '3025-01-01T00:00:00Z',
-      });
-      const campaign = createTestCampaign({ missions });
-      expect(getMissionStatusModifier(campaign)).toBe(-1);
+    const mission = (status: MissionStatus, index: number): IMission => ({
+      id: `m${index + 1}`,
+      name: `Mission ${index + 1}`,
+      status,
+      type: 'mission',
+      systemId: 'test',
+      scenarioIds: [],
+      createdAt: `3025-0${index + 1}-01T00:00:00Z`,
+      updatedAt: `3025-0${index + 1}-01T00:00:00Z`,
     });
 
-    it('should return +1 for last mission FAILED', () => {
-      const missions = new Map();
-      missions.set('m1', {
-        id: 'm1',
-        name: 'Mission 1',
-        status: MissionStatus.FAILED,
-        type: 'mission' as const,
-        systemId: 'test',
-        scenarioIds: [],
-        createdAt: '3025-01-01T00:00:00Z',
-        updatedAt: '3025-01-01T00:00:00Z',
-      });
+    it.each([
+      ['a last SUCCESS', [MissionStatus.SUCCESS], -1],
+      ['a last FAILED', [MissionStatus.FAILED], 1],
+      ['a last BREACH', [MissionStatus.BREACH], 2],
+      ['ACTIVE ignored', [MissionStatus.SUCCESS, MissionStatus.ACTIVE], -1],
+      ['the last of two', [MissionStatus.SUCCESS, MissionStatus.FAILED], 1],
+    ])('counts %s', (_name, statuses, expected) => {
+      const missions = new Map(
+        statuses.map(mission).map((entry) => [entry.id, entry]),
+      );
       const campaign = createTestCampaign({ missions });
-      expect(getMissionStatusModifier(campaign)).toBe(1);
-    });
-
-    it('should return +2 for last mission BREACH', () => {
-      const missions = new Map();
-      missions.set('m1', {
-        id: 'm1',
-        name: 'Mission 1',
-        status: MissionStatus.BREACH,
-        type: 'mission' as const,
-        systemId: 'test',
-        scenarioIds: [],
-        createdAt: '3025-01-01T00:00:00Z',
-        updatedAt: '3025-01-01T00:00:00Z',
-      });
-      const campaign = createTestCampaign({ missions });
-      expect(getMissionStatusModifier(campaign)).toBe(2);
-    });
-
-    it('should ignore ACTIVE missions and use last completed', () => {
-      const missions = new Map();
-      missions.set('m1', {
-        id: 'm1',
-        name: 'Mission 1',
-        status: MissionStatus.SUCCESS,
-        type: 'mission' as const,
-        systemId: 'test',
-        scenarioIds: [],
-        createdAt: '3025-01-01T00:00:00Z',
-        updatedAt: '3025-01-01T00:00:00Z',
-      });
-      missions.set('m2', {
-        id: 'm2',
-        name: 'Mission 2',
-        status: MissionStatus.ACTIVE,
-        type: 'mission' as const,
-        systemId: 'test',
-        scenarioIds: [],
-        createdAt: '3025-02-01T00:00:00Z',
-        updatedAt: '3025-02-01T00:00:00Z',
-      });
-      const campaign = createTestCampaign({ missions });
-      expect(getMissionStatusModifier(campaign)).toBe(-1);
-    });
-
-    it('should use the last completed mission when multiple exist', () => {
-      const missions = new Map();
-      missions.set('m1', {
-        id: 'm1',
-        name: 'Mission 1',
-        status: MissionStatus.SUCCESS,
-        type: 'mission' as const,
-        systemId: 'test',
-        scenarioIds: [],
-        createdAt: '3025-01-01T00:00:00Z',
-        updatedAt: '3025-01-01T00:00:00Z',
-      });
-      missions.set('m2', {
-        id: 'm2',
-        name: 'Mission 2',
-        status: MissionStatus.FAILED,
-        type: 'mission' as const,
-        systemId: 'test',
-        scenarioIds: [],
-        createdAt: '3025-02-01T00:00:00Z',
-        updatedAt: '3025-02-01T00:00:00Z',
-      });
-      const campaign = createTestCampaign({ missions });
-      expect(getMissionStatusModifier(campaign)).toBe(1);
+      expect(getMissionStatusModifier(campaign)).toBe(expected);
     });
   });
 });

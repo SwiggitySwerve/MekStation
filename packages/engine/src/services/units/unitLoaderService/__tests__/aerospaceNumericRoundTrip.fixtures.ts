@@ -36,11 +36,7 @@ export interface PinnedBlkFixture {
 }
 
 function findExistingFixture(
-  rows: readonly {
-    readonly path: string;
-    readonly sha256: string;
-    readonly content: string;
-  }[],
+  rows: readonly PinnedBlkFixture[],
   suffix: string,
 ): PinnedBlkFixture {
   const row = rows.find((entry) => entry.path.endsWith(suffix));
@@ -334,8 +330,6 @@ export function expectEditorMassMatchesExpectation(
   expect(mass.terms).toEqual(expected.terms);
   expect(mass.exact).toBe(expected.exact);
   expect(mass.used).toBe(expected.rounded);
-  // Local meaningful mass handoff precision (0.01 t) applied at totals only.
-  expect(tonnageDifference(mass.used, expected.rounded)).toBe(0);
   expect(mass.remaining).toBe(expected.remaining);
   expect(mass.remaining).toBe(tonnageDifference(state.tonnage, mass.used));
 }

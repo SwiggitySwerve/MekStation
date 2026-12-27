@@ -2,7 +2,6 @@
  * The OC's angled cab wraps around the left shoulder. Its visor paint
  * crosses two shared castings. The rear flange belongs to the central
  * casting, while the two posts below the front plate brace the legs.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

@@ -15,6 +15,7 @@ import type {
 } from '@/types/gameplay';
 
 import { HEX_HEIGHT, HEX_SIZE, pixelToHex } from '@/constants/hexMap';
+import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 import {
@@ -22,10 +23,7 @@ import {
   type TerrainVisualKey,
 } from '@/utils/terrain/terrainVisualMap';
 
-import {
-  flatFillFor,
-  resolveTerrainStack,
-} from '../terrain/TerrainArtLayer.model';
+import { resolveTerrainStack } from '../terrain/TerrainArtLayer.model';
 import { projectMapPoint } from './projection';
 import { hexToPixel } from './renderHelpers';
 
@@ -127,8 +125,7 @@ export function stackArtFor(terrain: IHexTerrain | undefined): IStackArt {
   if (stack.base) {
     return { ...stack, fill: TERRAIN_ART_BASE_FILLS[stack.base] };
   }
-  const flat = flatFillFor(features[0]);
-  return flat ? { ...stack, fill: flat } : CLEAR_ART;
+  return { ...stack, fill: TERRAIN_COLORS[features[0].type] };
 }
 
 function stackSignature(art: IStackArt): string {
@@ -365,24 +362,20 @@ function cellFor(
 // -----------------------------------------------------------------------------
 
 /**
- * A repeating patch of hexes drawn from the board's terrain mix. Its size is
- * a whole number of lattice periods and it is placed at the world origin, so
- * the tiled field lines up with the board's hex lattice everywhere.
+ * The far-tile lattice: `artFor` gives each hex of a 12 by 6 patch its art,
+ * and a hex that straddles an edge is drawn again where it wraps around.
  */
-export function boardSurroundTile(
-  hexes: readonly IHexCoordinate[],
-  terrainLookup: ReadonlyMap<string, IHexTerrain>,
+export function wrappedSurroundTile(
+  artFor: (column: number, row: number) => Omit<IBoardSurroundArt, 'x' | 'y'>,
 ): IBoardSurroundTile {
-  const mix = boardMix(hexes, terrainLookup);
   const width = TILE_COLUMNS * 1.5 * HEX_SIZE;
   const height = TILE_ROWS * HEX_HEIGHT;
   const cells: IBoardSurroundArt[] = [];
   for (let column = 0; column < TILE_COLUMNS; column += 1) {
     for (let row = 0; row < TILE_ROWS; row += 1) {
-      const art = pickFromMix(mix, hash01(column, row, 17));
+      const art = artFor(column, row);
       const x = 1.5 * HEX_SIZE * column;
       const y = HEX_HEIGHT * (row + (column % 2) / 2);
-      const variant = variantFor(column, row);
       for (const dx of [-width, 0, width]) {
         for (const dy of [-height, 0, height]) {
           const cx = x + dx;
@@ -395,12 +388,28 @@ export function boardSurroundTile(
           ) {
             continue;
           }
-          cells.push({ ...art, x: cx, y: cy, variant });
+          cells.push({ ...art, x: cx, y: cy });
         }
       }
     }
   }
   return { width, height, cells };
+}
+
+/**
+ * A repeating patch of hexes drawn from the board's terrain mix. Its size is
+ * a whole number of lattice periods and it is placed at the world origin, so
+ * the tiled field lines up with the board's hex lattice everywhere.
+ */
+export function boardSurroundTile(
+  hexes: readonly IHexCoordinate[],
+  terrainLookup: ReadonlyMap<string, IHexTerrain>,
+): IBoardSurroundTile {
+  const mix = boardMix(hexes, terrainLookup);
+  return wrappedSurroundTile((column, row) => ({
+    ...pickFromMix(mix, hash01(column, row, 17)),
+    variant: variantFor(column, row),
+  }));
 }
 
 // -----------------------------------------------------------------------------

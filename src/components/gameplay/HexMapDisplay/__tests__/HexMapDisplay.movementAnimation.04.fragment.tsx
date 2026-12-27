@@ -1,19 +1,16 @@
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
-const { HexMapDisplay, act, fireEvent, render, screen, useAnimationQueue } = H;
+const {
+  HexMapDisplay,
+  act,
+  fireEvent,
+  render,
+  screen,
+  resetAnimationQueueAroundEach,
+} = H;
 
 describe('HexMapDisplay tactical visual layers', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('exposes movement mode legend state and disabled jump reason', () => {
     const { unmount } = render(

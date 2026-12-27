@@ -5,7 +5,7 @@
  */
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 
-import { defaults, OptionGroupId } from './campaignOptionMeta';
+import { defaults } from './campaignOptionMeta';
 import { byKey, type Limits, number, toggle } from './optionMetaBuilders';
 
 const TIMES: Limits = { min: 0, max: 100, step: 0.1 };
@@ -166,7 +166,6 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
   // 1195 has a switch for the share; the flat charge is ours.
   {
     key: 'maintenanceCostMethod',
-    group: OptionGroupId.Financial,
     label: 'Maintenance Cost Method',
     description:
       'What the maintenance of one unit costs. A unit of unknown kind or price costs 100 C-bills a day.',

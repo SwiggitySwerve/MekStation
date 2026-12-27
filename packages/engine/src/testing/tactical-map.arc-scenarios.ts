@@ -8,13 +8,11 @@ import {
   TokenUnitType,
   VehicleMotionType,
 } from '@/types/gameplay';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
-import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
-import { entryAt } from '@/utils/indexed';
 
 import {
+  tacticalMapPivotedChinTurretState,
   tacticalMapAttackerToken,
   tacticalMapCombatProjection,
   tacticalMapCombatStateForTokens,
@@ -167,33 +165,8 @@ export const tacticalMapRightSponsonArcCombatState =
   tacticalMapCombatStateForTokens(tacticalMapRightSponsonArcTokens);
 export const tacticalMapLockedTurretCombatState =
   tacticalMapCombatStateForTokens(tacticalMapLockedTurretTokens);
-const tacticalMapChinTurretPivotBaseCombatState =
-  tacticalMapCombatStateForTokens(tacticalMapChinTurretPivotTokens);
-const tacticalMapChinTurretPivotVehicleState = {
-  ...createVehicleCombatState({
-    unitId: 'attacker',
-    motionType: GroundMotionType.TRACKED,
-    turretType: TurretType.CHIN,
-    originalCruiseMP: 4,
-    armor: {},
-    structure: {},
-  }),
-  turretPivotedThisTurn: true,
-};
-export const tacticalMapChinTurretPivotCombatState: IGameState = {
-  ...tacticalMapChinTurretPivotBaseCombatState,
-  units: {
-    ...tacticalMapChinTurretPivotBaseCombatState.units,
-    attacker: {
-      ...entryAt(tacticalMapChinTurretPivotBaseCombatState.units, 'attacker'),
-      secondaryFacing: Facing.Southwest,
-      combatState: {
-        kind: 'vehicle',
-        state: tacticalMapChinTurretPivotVehicleState,
-      },
-    },
-  },
-};
+export const tacticalMapChinTurretPivotCombatState: IGameState =
+  tacticalMapPivotedChinTurretState(tacticalMapChinTurretPivotTokens);
 
 export const tacticalMapOutOfArcUnitWeapons = tacticalMapUnitWeapons(
   tacticalMapWeapon({

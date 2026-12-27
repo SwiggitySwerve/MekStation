@@ -6,8 +6,7 @@ module.exports = {
   moduleFileExtensions: ['ts', 'js', 'json'],
   // @swc/jest strips types without checking them; `npm run type-check` runs
   // `tsc -p tsconfig.test.json --noEmit` so the tests stay type-checked.
-  // The options mirror tsconfig.json: ES2020, experimentalDecorators,
-  // emitDecoratorMetadata, and CommonJS output for Jest.
+  // The target is tsconfig.json's ES2020, with CommonJS output for Jest.
   transform: {
     '^.+\\.ts$': [
       '@swc/jest',

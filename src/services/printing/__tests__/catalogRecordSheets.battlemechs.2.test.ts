@@ -1,3 +1,3 @@
 import { defineCatalogFamilyParity } from './catalogRecordSheets.helpers';
 
-defineCatalogFamilyParity('battlemechs', 1, 3);
+defineCatalogFamilyParity('battlemechs', 1421, 1, 3);

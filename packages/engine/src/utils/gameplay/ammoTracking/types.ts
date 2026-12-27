@@ -1,21 +1,10 @@
-/**
- * Ammo Tracking Types
- * Type definitions for ammunition tracking, consumption, and explosion systems.
- */
-
 import type {
   IAmmoSlotState,
   IAmmoConsumedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-/**
- * CASE protection level for a location.
- */
 export type CASEProtectionLevel = 'none' | 'case' | 'case_ii';
 
-/**
- * Result of consuming ammo.
- */
 export interface IAmmoConsumeResult {
   /** Updated ammo state (immutable) */
   readonly updatedAmmoState: Record<string, IAmmoSlotState>;
@@ -25,9 +14,6 @@ export interface IAmmoConsumeResult {
   readonly success: boolean;
 }
 
-/**
- * Result of an ammo explosion.
- */
 export interface IAmmoExplosionResult {
   /** Total explosion damage */
   readonly totalDamage: number;

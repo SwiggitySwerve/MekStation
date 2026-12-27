@@ -11,6 +11,7 @@ import {
   type ICompactMovementChip,
 } from './HexCell.compactMovementChip';
 import {
+  formatMovementHoverModeSuffix,
   formatMovementModeLabel,
   formatMovementModeTitleLabel,
   formatMovementOptionCostBadgeLabel,
@@ -64,15 +65,7 @@ export function formatMovementReachBadgeLabel(
 export function formatMovementModeTitle(
   movementInfo: IMovementRangeHex,
 ): string {
-  if (
-    movementInfo.movementMode &&
-    movementInfo.movementMode !== movementInfo.movementType
-  ) {
-    return `${movementInfo.movementType} via ${formatMovementModeTitleLabel(
-      movementInfo.movementMode,
-    )}`;
-  }
-  return movementInfo.movementType;
+  return `${movementInfo.movementType}${formatMovementHoverModeSuffix(movementInfo)}`;
 }
 
 function formatMovementReachBadgeTitle(

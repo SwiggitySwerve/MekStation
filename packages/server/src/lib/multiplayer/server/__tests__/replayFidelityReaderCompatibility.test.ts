@@ -104,19 +104,24 @@ async function fixture(
   return { host, socket, store, seats, detached, reseed };
 }
 
-async function join(
-  f: Awaited<ReturnType<typeof fixture>>,
-  capability?: unknown,
-  extra: Record<string, unknown> = {},
-) {
-  const joined = jest.spyOn(f.host, 'handleSessionJoin');
-  await bindMultiplayerSocketConnection({
+/** Binds the fixture's socket to its host as the verified host player. */
+function bind(f: Awaited<ReturnType<typeof fixture>>): Promise<unknown> {
+  return bindMultiplayerSocketConnection({
     socket: f.socket,
     matchId,
     verifiedPlayerId: 'host',
     registry: { getOrCreate: async () => f.host },
     logger: { log: jest.fn(), warn: jest.fn(), error: jest.fn() },
   });
+}
+
+async function join(
+  f: Awaited<ReturnType<typeof fixture>>,
+  capability?: unknown,
+  extra: Record<string, unknown> = {},
+) {
+  const joined = jest.spyOn(f.host, 'handleSessionJoin');
+  await bind(f);
   f.socket.inbound({
     kind: 'SessionJoin',
     matchId,
@@ -129,8 +134,7 @@ async function join(
       : { replayFidelityReaderMaxVersion: capability }),
     ...extra,
   });
-  // Drain the socket adapter's promise chain without timers or servers.
-  for (let i = 0; i < 100; i += 1) await Promise.resolve();
+  await settle();
   return joined;
 }
 
@@ -141,13 +145,7 @@ describe('reader capability over the serialized socket and real host', () => {
     jest.useFakeTimers();
     const f = await fixture(2);
     try {
-      await bindMultiplayerSocketConnection({
-        socket: f.socket,
-        matchId,
-        verifiedPlayerId: 'host',
-        registry: { getOrCreate: async () => f.host },
-        logger: { log: jest.fn(), warn: jest.fn(), error: jest.fn() },
-      });
+      await bind(f);
       expect(f.socket.sent).toEqual([]);
       jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS);
       expect(f.socket.sent).toEqual([
@@ -235,13 +233,11 @@ describe('reader capability over the serialized socket and real host', () => {
   );
 
   describe('in a build that knows its rules', () => {
-    const own = process.env.NEXT_PUBLIC_RULES_FINGERPRINT;
     beforeEach(() => {
-      process.env.NEXT_PUBLIC_RULES_FINGERPRINT = 'rules-of-the-host';
-    });
-    afterEach(() => {
-      if (own === undefined) delete process.env.NEXT_PUBLIC_RULES_FINGERPRINT;
-      else process.env.NEXT_PUBLIC_RULES_FINGERPRINT = own;
+      jest.replaceProperty(process, 'env', {
+        ...process.env,
+        NEXT_PUBLIC_RULES_FINGERPRINT: 'rules-of-the-host',
+      });
     });
 
     it.each(['other-rules', undefined])(
@@ -266,21 +262,18 @@ describe('reader capability over the serialized socket and real host', () => {
       },
     );
 
-    it.each(['rules-of-the-host'])(
-      'admits a client that names %s',
-      async (rulesFingerprint) => {
-        const f = await fixture(2);
-        try {
-          await join(f, 4, { rulesFingerprint });
-          expect(f.socket.sent.map((message) => message.kind)).toContain(
-            'ReplayChunk',
-          );
-          expect(f.host.socketCount()).toBe(1);
-        } finally {
-          await f.host.closeMatch();
-        }
-      },
-    );
+    it('admits a client that names rules-of-the-host', async () => {
+      const f = await fixture(2);
+      try {
+        await join(f, 4, { rulesFingerprint: 'rules-of-the-host' });
+        expect(f.socket.sent.map((message) => message.kind)).toContain(
+          'ReplayChunk',
+        );
+        expect(f.host.socketCount()).toBe(1);
+      } finally {
+        await f.host.closeMatch();
+      }
+    });
   });
 
   it.each([undefined, 1])(
@@ -370,7 +363,7 @@ describe('reader capability over the serialized socket and real host', () => {
   });
 });
 
-/** Drain the host's async replay and queue tails without timers. */
+/** Drain the socket adapter's and host's promise chains without timers. */
 async function settle(): Promise<void> {
   for (let i = 0; i < 200; i += 1) await Promise.resolve();
 }

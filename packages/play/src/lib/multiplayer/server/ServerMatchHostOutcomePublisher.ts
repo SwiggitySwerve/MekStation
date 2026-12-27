@@ -1,15 +1,8 @@
 /**
- * ServerMatchHostOutcomePublisher — the server-side
- * `CombatOutcomeReady` publish safety net for one `ServerMatchHost`.
- *
- * Why a separate collaborator: outcome publishing is a self-contained
- * responsibility with its own idempotency guard. Extracting it
- * keeps `ServerMatchHost` a thin orchestrator while preserving the
- * exact double-emit protection — the host now owns one of these and
- * calls `tryPublish()` from `closeMatch` and the `ForfeitMatch` path.
- *
- * Behavior is identical to the inline `tryPublishOutcome` method it
- * replaces — pure structural extraction.
+ * ServerMatchHostOutcomePublisher — the server-side `CombatOutcomeReady`
+ * safety net for one `ServerMatchHost`. The engine publishes first
+ * (`InteractiveSession.tryFinalizeAndPublish`); this covers a close that
+ * bypasses it, such as `closeMatch` on a server shutdown, once per match.
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
@@ -21,14 +14,6 @@ import {
 import { logger } from '@/utils/logger';
 
 export class ServerMatchHostOutcomePublisher {
-  /**
-   * Server-side `CombatOutcomeReady` publish guard. The
-   * `InteractiveSession.tryFinalizeAndPublish` is the primary
-   * publisher (already wired) — this host-side guard is the safety net
-   * that fires when the engine path is bypassed (e.g. `closeMatch` on
-   * a server-driven shutdown). Idempotent — once set, no further
-   * publishes happen for this match.
-   */
   private hostOutcomePublished = false;
 
   /**
@@ -47,24 +32,9 @@ export class ServerMatchHostOutcomePublisher {
   }
 
   /**
-   * Defensive `CombatOutcomeReady` publish helper.
-   * `InteractiveSession.tryFinalizeAndPublish` is the primary path and
-   * runs synchronously inside `concede`, `advancePhase`, `applyAttack`,
-   * etc., so by the time the host's `handleIntent` returns the bus has
-   * usually already fired (and this local guard mirrors the engine's
-   * `outcomePublished`). This method exists so the integration test
-   * can prove the bus emits even on the server-side `closeMatch` path,
-   * and so a future code path that bypasses the engine's lifecycle
-   * methods can still feed the campaign store.
-   *
-   * Behavior:
-   *   - Skip if we've already published from this host.
-   *   - Skip if the engine's own guard already published (we mirror
-   *     by reading `hasPublishedOutcome` so we never double-emit).
-   *   - Skip if the session isn't game-over (most common case).
-   *   - Otherwise, lift the outcome via `getOutcome()` and publish.
-   *
-   * Listener errors don't propagate (the bus swallows them).
+   * Publish the outcome if neither this host nor the engine
+   * (`hasPublishedOutcome`) has, and the game is over. Listener errors don't
+   * propagate (the bus swallows them).
    */
   tryPublish(): void {
     if (this.hostOutcomePublished) return;

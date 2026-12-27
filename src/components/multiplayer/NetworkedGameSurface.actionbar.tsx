@@ -1,17 +1,6 @@
 /**
- * NetworkedGameSurface action bar — the intent-producing controls.
- *
- * Per `complete-multiplayer-game-surface` D3 / D4: a player's tactical
- * action is collected here as an `IGameIntent` and handed to the parent
- * surface's `sendGameIntent` forwarder — the controls NEVER resolve an
- * action locally. The whole bar is disabled (and replaced by the
- * passive "waiting for opponent" indicator) when the turn-ownership
- * gate is closed (D4).
- *
- * The bar is deliberately a controlled component: the parent owns the
- * map selection (`selectedUnitId` / `selectedHex` / `targetUnitId`) and
- * passes it down, so the single-source-of-truth for selection stays in
- * the surface and the bar stays a thin, testable presentational unit.
+ * The networked surface's action bar. It only hands intents to the surface's
+ * `sendGameIntent` forwarder and never resolves an order itself.
  */
 
 import React from 'react';

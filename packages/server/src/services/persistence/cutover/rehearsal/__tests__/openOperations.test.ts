@@ -1,12 +1,4 @@
-/**
- * Audit F2 through the whole rehearsal: a suspended solo battle whose open
- * operation review settlement cannot use must make the rehearsal unclean,
- * in snapshot and journal authority. The valid review stays clean. The
- * rehearsal never writes its sources.
- */
 import Database from 'better-sqlite3';
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 
 import { freshAccess } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 
@@ -17,6 +9,7 @@ import {
   openArchive,
 } from '../../campaign/__tests__/campaignArchiveFixture';
 import { SqliteHistoryIssueCode, SqliteHistoryKind } from '../../histories';
+import { fileSha } from '../../histories/__tests__/continuationChecks';
 import { rehearseCutover } from '../rehearseCutover';
 import { makeCopies } from './rehearsalFixture';
 
@@ -25,9 +18,6 @@ beforeEach(async () => {
   sample = await makeCopies();
 });
 afterEach(() => sample.dispose());
-
-const sha = (file: string) =>
-  createHash('sha256').update(readFileSync(file)).digest('hex');
 
 async function rehearse(mode: 'snapshot' | 'journal', sql?: string) {
   const { input } = sample;
@@ -57,12 +47,12 @@ async function rehearse(mode: 'snapshot' | 'journal', sql?: string) {
     db.close();
   }
   const sources = [input.campaign, input.matches];
-  const before = sources.map(sha);
+  const before = sources.map(fileSha);
   const { report } = await rehearseCutover(
     { ...input, files: null, browser: null },
     { getAccess: () => access },
   );
-  expect(sources.map(sha)).toEqual(before);
+  expect(sources.map(fileSha)).toEqual(before);
   const text = JSON.stringify(report);
   for (const secret of [access.credential, ownerId])
     expect(text).not.toContain(secret);

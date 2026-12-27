@@ -2,8 +2,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { createMatch } from './createMatch';
-import { captureMatchCreation, markReady } from './gmTwoPlayerMatchFlow';
+import { captureMatchCreation } from './gmTwoPlayerMatchFlow';
 import { openDoor } from './homeDoor';
+
+export { launchHomeBattle } from './gmTwoPlayerMatchFlow';
 
 export const HOME_PASSWORD = 'HomeDoorPassword123!';
 
@@ -14,16 +16,6 @@ export async function hostHomeLobby(host: Page) {
   const { match } = await captureMatchCreation(host, () => createMatch(host));
   await host.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/);
   return { match, door: await openDoor(host) };
-}
-
-export async function launchHomeBattle(host: Page, game: Page) {
-  await markReady(host, 'alpha-1');
-  await markReady(game, 'bravo-1');
-  await host.getByRole('button', { name: 'Launch match' }).click();
-  for (const page of [host, game])
-    await expect(page.getByTestId('networked-game-surface')).toBeVisible({
-      timeout: 60_000,
-    });
 }
 
 /** Check both displays before the host makes a decision. */

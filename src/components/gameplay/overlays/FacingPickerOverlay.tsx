@@ -10,6 +10,7 @@ import type { Facing, IHexCoordinate } from '@/types/gameplay';
 import { FacingPicker } from '@/components/gameplay/FacingPicker';
 import { useFacingHeading } from '@/components/gameplay/FacingPicker.dial';
 import { FACING_LABELS } from '@/components/gameplay/FacingPicker.model';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { CompactFacingBubble } from './FacingPickerOverlay.compact';
@@ -48,10 +49,6 @@ function proneTurnNote({ mp, speedChosen }: IProneTurnDraft): string {
   return speedChosen ? `${mp} MP` : `${mp} MP. Choose a speed`;
 }
 
-function anchorKey(hex: IHexCoordinate): string {
-  return `${hex.q},${hex.r}`;
-}
-
 export function FacingPickerOverlay({
   anchorHex,
   inPlace = false,
@@ -60,7 +57,7 @@ export function FacingPickerOverlay({
   selected: liveSelected,
 }: FacingPickerOverlayProps): React.ReactElement {
   const surface = useBattleSurface();
-  const key = anchorKey(anchorHex);
+  const key = coordToKey(anchorHex);
   const [turnOpen, setTurnOpen] = useState(false);
   // A pick belongs to one last waypoint: moving the anchor (append / pop)
   // resets the composed facing, so the remembered pick no longer applies.

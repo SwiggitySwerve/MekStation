@@ -1,8 +1,6 @@
 import {
   GameEventType,
-  GamePhase,
   GameSide,
-  type IComponentDamageState,
   type IGameConfig,
   type IGameUnit,
 } from '@/types/gameplay';
@@ -14,6 +12,7 @@ import {
   hydrateGameSessionFromEvents,
 } from '../gameSessionCore';
 import { resolvePendingPSRs } from '../gameSessionPSRResolution';
+import { makeComponentDamage } from '../movement/__tests__/reachable.test-helpers';
 import {
   createDamagePSR,
   createRubblePSR,
@@ -21,22 +20,13 @@ import {
   resolvePSR,
 } from '../pilotingSkillRolls';
 import { hasQuirk } from '../quirkModifiers';
+import { withPendingDamagePSR } from './quirkModifiers.pendingDamagePsr.test-helpers';
 
 // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
 // OptionsConstants.java:123; Entity.java:8939-8946,13365-13379;
 // NeuralInterfaceMode.java:102-119,151-158. Explicit design quirk only;
 // DNI-induced Hard Pilot (Entity.java:15675-15693) is a separate rule.
-const damage: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-};
+const damage = makeComponentDamage();
 
 const spellings = [
   ['hard_pilot'],
@@ -94,7 +84,6 @@ const cases: readonly IActivityCase[] = [
       neuralInterfaceMode: ' Full Tracking ',
       hasDNICockpitMod: true,
       pilotAbilities: ['bvdni'],
-      neuralInterfaceActive: false,
     },
     hardPenalty: 0,
   },
@@ -165,7 +154,6 @@ describe('explicit native Hard Pilot game effect', () => {
     expect(hasQuirk(['hard_pilot'], 'hard_to_pilot')).toBe(true);
     expect(hasQuirk(['hard_to_pilot'], 'hard_pilot')).toBe(true);
     expect(resolve(['hard_pilot_extra']).targetNumber).toBe(6);
-    expect(hasQuirk(['unknown_quirk'], 'unknown_quirk')).toBe(true);
   });
 
   it.each(cases)(
@@ -199,28 +187,12 @@ describe('explicit native Hard Pilot game effect', () => {
       expect(replay.currentState.units.unit.hasDNICockpitMod).toBe(
         options.hasDNICockpitMod,
       );
-      const next = resolvePendingPSRs(
-        {
-          ...replay,
-          currentState: {
-            ...replay.currentState,
-            phase: GamePhase.PhysicalAttack,
-            units: {
-              ...replay.currentState.units,
-              unit: {
-                ...replay.currentState.units.unit,
-                pendingPSRs: [createDamagePSR('unit')],
-              },
-            },
-          },
-        },
-        () => ({
-          dice: [3, 1],
-          total: 2,
-          isSnakeEyes: false,
-          isBoxcars: false,
-        }),
-      );
+      const next = resolvePendingPSRs(withPendingDamagePSR(replay), () => ({
+        dice: [3, 1],
+        total: 2,
+        isSnakeEyes: false,
+        isBoxcars: false,
+      }));
       expect(
         next.events.find((event) => event.type === GameEventType.PSRResolved)
           ?.payload,

@@ -112,6 +112,50 @@ const DEFAULT_AERO_BASE = {
   maxThrust: 6,
 } as const;
 
+// The stacking answers the cases expect.
+const NO_PASS_OR_LEAVE = {
+  canEndGround: true,
+  canEndJump: true,
+  canPassGround: false,
+  canLeaveStart: false,
+} as const;
+const NO_PASS = {
+  canEndGround: true,
+  canEndJump: true,
+  canPassGround: false,
+  canLeaveStart: true,
+} as const;
+const FREE = {
+  canEndGround: true,
+  canEndJump: true,
+  canPassGround: true,
+  canLeaveStart: true,
+} as const;
+const NO_STOP = {
+  canEndGround: false,
+  canEndJump: false,
+  canPassGround: true,
+  canLeaveStart: true,
+} as const;
+const NO_ENTRY = {
+  canEndGround: false,
+  canEndJump: false,
+  canPassGround: false,
+  canLeaveStart: true,
+} as const;
+const STUCK = {
+  canEndGround: false,
+  canEndJump: false,
+  canPassGround: false,
+  canLeaveStart: false,
+} as const;
+const JUMP_ONLY = {
+  canEndGround: false,
+  canEndJump: true,
+  canPassGround: false,
+  canLeaveStart: true,
+} as const;
+
 describe('movement stacking pure rule owner', () => {
   describe('isMovementOccupant', () => {
     it('accepts active on-field ground units including legacy undefined unitType', () => {
@@ -395,18 +439,8 @@ describe('movement stacking pure rule owner', () => {
   describe('Mek, SmallCraft, LAM, QuadVee, and legacy identity stacking', () => {
     it('ignores self (including duplicate entries) and allows empty hexes', () => {
       const mover = stackingUnit({ id: 'm1', side: GameSide.Player });
-      expect(movementStackingDecision(mover, [])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(mover, [mover, mover])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [])).toEqual(FREE);
+      expect(movementStackingDecision(mover, [mover, mover])).toEqual(FREE);
     });
 
     it('distinguishes friendly Mek pass-through from enemy Mek entry block and shared start exit', () => {
@@ -418,20 +452,12 @@ describe('movement stacking pure rule owner', () => {
       const enemyMek = stackingUnit({ id: 'o-mek', side: GameSide.Opponent });
 
       // Friendly Mek: cannot end ground/jump, CAN pass through and leave start.
-      expect(movementStackingDecision(mover, [friendlyMek])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [friendlyMek])).toEqual(NO_STOP);
 
       // Enemy Mek: cannot end ground/jump or pass through, CAN leave start hex.
-      expect(movementStackingDecision(mover, [mover, enemyMek])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [mover, enemyMek])).toEqual(
+        NO_ENTRY,
+      );
     });
 
     it('treats grounded SmallCraft as stacking Meks without LargeSupport start-exit lock', () => {
@@ -447,18 +473,12 @@ describe('movement stacking pure rule owner', () => {
         unitType: UnitType.SMALL_CRAFT,
       });
 
-      expect(movementStackingDecision(mover, [friendlySmallCraft])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(mover, [enemySmallCraft])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [friendlySmallCraft])).toEqual(
+        NO_STOP,
+      );
+      expect(movementStackingDecision(mover, [enemySmallCraft])).toEqual(
+        NO_ENTRY,
+      );
     });
 
     it('exempts grounded LAM in fighter mode from Mek-on-Mek stacking symmetrically', () => {
@@ -483,18 +503,8 @@ describe('movement stacking pure rule owner', () => {
         },
       );
 
-      expect(movementStackingDecision(mek, [fighterLam])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(fighterLam, [mek])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mek, [fighterLam])).toEqual(FREE);
+      expect(movementStackingDecision(fighterLam, [mek])).toEqual(FREE);
     });
 
     it('keeps QuadVee in vehicle mode as a Mek for stacking while dropping its height to 0', () => {
@@ -524,19 +534,9 @@ describe('movement stacking pure rule owner', () => {
       };
 
       // Still a Mek for Mek-on-Mek stacking at elevation 0.
-      expect(movementStackingDecision(quadVee, [friendlyMek])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(quadVee, [friendlyMek])).toEqual(NO_STOP);
       // Height is 0 in vehicle mode, so [0,0] does not overlap VTOL at elevation 1 [1,1].
-      expect(movementStackingDecision(quadVee, [enemyVtolElev1])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(quadVee, [enemyVtolElev1])).toEqual(FREE);
     });
   });
 
@@ -563,24 +563,9 @@ describe('movement stacking pure rule owner', () => {
         unitType: UnitType.VEHICLE,
       });
 
-      expect(movementStackingDecision(mek, [enemyInfantry])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(mek, [enemyBa])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(mek, [enemyTank])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mek, [enemyInfantry])).toEqual(FREE);
+      expect(movementStackingDecision(mek, [enemyBa])).toEqual(FREE);
+      expect(movementStackingDecision(mek, [enemyTank])).toEqual(NO_PASS);
     });
 
     it('blocks non-Meks from passing through enemy Infantry while allowing them to end on enemy units', () => {
@@ -606,32 +591,12 @@ describe('movement stacking pure rule owner', () => {
       });
 
       // Tank vs enemy Infantry: cannot pass through (ignoreInfantry is false for non-Mek).
-      expect(movementStackingDecision(tank, [enemyInfantry])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(tank, [enemyInfantry])).toEqual(NO_PASS);
       // Tank vs enemy Mek: CAN enter & end ground move, CANNOT pass through, CAN leave start.
-      expect(movementStackingDecision(tank, [enemyMek])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(tank, [enemyMek])).toEqual(NO_PASS);
       // ProtoMek is not a Mek: can end with enemy Mek, cannot pass through enemy Infantry.
-      expect(movementStackingDecision(proto, [enemyMek])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(proto, [enemyInfantry])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(proto, [enemyMek])).toEqual(NO_PASS);
+      expect(movementStackingDecision(proto, [enemyInfantry])).toEqual(NO_PASS);
     });
   });
 
@@ -654,26 +619,11 @@ describe('movement stacking pure rule owner', () => {
       });
 
       // 2 total friendly (mover + p1) is legal.
-      expect(movementStackingDecision(mover, [p1])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [p1])).toEqual(FREE);
       // 3 total friendly (mover + p1 + p2) violates friendly limit, but pass-through remains legal.
-      expect(movementStackingDecision(mover, [p1, p2])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [p1, p2])).toEqual(NO_STOP);
       // Deduplicates accidental duplicate occupant entries.
-      expect(movementStackingDecision(mover, [p1, p1])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [p1, p1])).toEqual(FREE);
     });
 
     it('enforces max 4 total overlapping units per hex (2 friendly + 2 enemy legal, 5th total illegal)', () => {
@@ -704,22 +654,14 @@ describe('movement stacking pure rule owner', () => {
       });
 
       // 4 total (mover + pInf + 2 enemy infantry), 2 friendly -> legal!
-      expect(movementStackingDecision(moverMek, [pInf, oInf1, oInf2])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(moverMek, [pInf, oInf1, oInf2])).toEqual(
+        FREE,
+      );
 
       // 5 total (mover + pInf + 3 enemy infantry) -> illegal to end, Mek still passes through infantry!
       expect(
         movementStackingDecision(moverMek, [pInf, oInf1, oInf2, oInf3]),
-      ).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      ).toEqual(NO_STOP);
     });
   });
 
@@ -740,12 +682,9 @@ describe('movement stacking pure rule owner', () => {
 
       // Compute.stackingViolation exempts non-chain-whip grapple (canEndJump: true),
       // while MoveStep.java:4109 still forbids ground Mek entry into an enemy Mek hex.
-      expect(movementStackingDecision(mover, [grappledEnemy])).toEqual({
-        canEndGround: false,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [grappledEnemy])).toEqual(
+        JUMP_ONLY,
+      );
 
       const friendlyGrappled = stackingUnit({
         id: 'p-mek-2',
@@ -753,12 +692,7 @@ describe('movement stacking pure rule owner', () => {
         grappledUnitId: 'p-mek',
         grappleSide: 'both',
       });
-      expect(movementStackingDecision(mover, [friendlyGrappled])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [friendlyGrappled])).toEqual(FREE);
     });
 
     it('rejects chain-whip grapples (explicit flag or single-arm grappleSide) and mismatched grapple ids', () => {
@@ -770,12 +704,9 @@ describe('movement stacking pure rule owner', () => {
         grappledUnitId: 'p-mek',
         isChainWhipGrappled: true,
       });
-      expect(movementStackingDecision(mover, [explicitChainWhip])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [explicitChainWhip])).toEqual(
+        NO_ENTRY,
+      );
 
       const leftSideChainWhip = stackingUnit({
         id: 'o-mek-left',
@@ -783,12 +714,9 @@ describe('movement stacking pure rule owner', () => {
         grappledUnitId: 'p-mek',
         grappleSide: 'left',
       });
-      expect(movementStackingDecision(mover, [leftSideChainWhip])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [leftSideChainWhip])).toEqual(
+        NO_ENTRY,
+      );
 
       const wrongTargetGrapple = stackingUnit({
         id: 'o-mek-other',
@@ -796,12 +724,9 @@ describe('movement stacking pure rule owner', () => {
         grappledUnitId: 'someone-else',
         grappleSide: 'both',
       });
-      expect(movementStackingDecision(mover, [wrongTargetGrapple])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mover, [wrongTargetGrapple])).toEqual(
+        NO_ENTRY,
+      );
     });
   });
 
@@ -825,26 +750,11 @@ describe('movement stacking pure rule owner', () => {
       });
 
       // Friendly Tank cannot end with SuperHeavy Mek, but CAN pass through / leave start.
-      expect(movementStackingDecision(friendlyTank, [shMek])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(friendlyTank, [shMek])).toEqual(NO_STOP);
       // SuperHeavy Mek cannot end with friendly Tank, CAN pass through.
-      expect(movementStackingDecision(shMek, [friendlyTank])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(shMek, [friendlyTank])).toEqual(NO_STOP);
       // Infantry CAN stack with SuperHeavy Mek.
-      expect(movementStackingDecision(friendlyInf, [shMek])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(friendlyInf, [shMek])).toEqual(FREE);
     });
 
     it('blocks non-Infantry pass-through and start exit on LargeSupportTank unless elevated above height 1', () => {
@@ -889,67 +799,29 @@ describe('movement stacking pure rule owner', () => {
       };
 
       for (const lst of [largeSupportExplicit, largeSupportByTonnage]) {
-        expect(movementStackingDecision(friendlyMek, [lst])).toEqual({
-          canEndGround: false,
-          canEndJump: false,
-          canPassGround: false,
-          canLeaveStart: false,
-        });
-        expect(movementStackingDecision(friendlyInf, [lst])).toEqual({
-          canEndGround: true,
-          canEndJump: true,
-          canPassGround: true,
-          canLeaveStart: true,
-        });
+        expect(movementStackingDecision(friendlyMek, [lst])).toEqual(STUCK);
+        expect(movementStackingDecision(friendlyInf, [lst])).toEqual(FREE);
         // VTOL at elev 1 <= LargeSupportTank.height() (1): blocked.
-        expect(movementStackingDecision(vtolElev1, [lst])).toEqual({
-          canEndGround: false,
-          canEndJump: false,
-          canPassGround: false,
-          canLeaveStart: false,
-        });
+        expect(movementStackingDecision(vtolElev1, [lst])).toEqual(STUCK);
         // VTOL at elev 2 > LargeSupportTank.height() (1): clear!
-        expect(movementStackingDecision(vtolElev2, [lst])).toEqual({
-          canEndGround: true,
-          canEndJump: true,
-          canPassGround: true,
-          canLeaveStart: true,
-        });
+        expect(movementStackingDecision(vtolElev2, [lst])).toEqual(FREE);
       }
 
       // Symmetric LargeSupportTank mover: blocked by non-Infantry, allowed with Infantry.
       expect(
         movementStackingDecision(largeSupportExplicit, [friendlyMek]),
-      ).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: false,
-      });
+      ).toEqual(STUCK);
       expect(
         movementStackingDecision(largeSupportExplicit, [friendlyInf]),
-      ).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      ).toEqual(FREE);
 
       // Medium support tank and SupportVTOL are NOT LargeSupportTank.
-      expect(movementStackingDecision(friendlyMek, [mediumSupport])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(friendlyMek, [mediumSupport])).toEqual(
+        FREE,
+      );
       expect(
         movementStackingDecision(friendlyMek, [superHeavySupportVtol]),
-      ).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      ).toEqual(FREE);
     });
 
     it('enforces grounded DropShip height clearance (4 aerodyne / 9 spheroid) and ignores airborne DropShips', () => {
@@ -987,71 +859,38 @@ describe('movement stacking pure rule owner', () => {
         unitType: UnitType.INFANTRY,
       });
 
-      expect(movementStackingDecision(friendlyMek, [aerodyneDs])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: false,
-      });
-      expect(movementStackingDecision(friendlyInf, [aerodyneDs])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(friendlyMek, [aerodyneDs])).toEqual(
+        STUCK,
+      );
+      expect(movementStackingDecision(friendlyInf, [aerodyneDs])).toEqual(FREE);
       // VTOL elevation 4 <= 4 blocked; elevation 5 > 4 clear for Aerodyne DropShip.
       expect(
         movementStackingDecision(
           { unit: vtolState('p-vtol-4', GameSide.Player, 4) },
           [aerodyneDs],
         ),
-      ).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: false,
-      });
+      ).toEqual(STUCK);
       expect(
         movementStackingDecision(
           { unit: vtolState('p-vtol-5', GameSide.Player, 5) },
           [aerodyneDs],
         ),
-      ).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      ).toEqual(FREE);
       // Spheroid DropShip height 9: elevation 9 blocked, elevation 10 clear.
       expect(
         movementStackingDecision(
           { unit: vtolState('p-vtol-9', GameSide.Player, 9) },
           [spheroidDs],
         ),
-      ).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: false,
-      });
+      ).toEqual(STUCK);
       expect(
         movementStackingDecision(
           { unit: vtolState('p-vtol-10', GameSide.Player, 10) },
           [spheroidDs],
         ),
-      ).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      ).toEqual(FREE);
       // Airborne DropShip does not interfere with ground movement.
-      expect(movementStackingDecision(friendlyMek, [airborneDs])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(friendlyMek, [airborneDs])).toEqual(FREE);
     });
   });
 
@@ -1095,48 +934,24 @@ describe('movement stacking pure rule owner', () => {
       };
 
       // Standing Mek [0,1] overlaps VTOL elev 1 [1,1] (blocks pass-through), clears elev 2 [2,2].
-      expect(movementStackingDecision(standingMek, [enemyVtol1])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(standingMek, [enemyVtol2])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(standingMek, [enemyVtol1])).toEqual(
+        NO_PASS,
+      );
+      expect(movementStackingDecision(standingMek, [enemyVtol2])).toEqual(FREE);
 
       // Prone Mek [0,0] clears VTOL elev 1 [1,1] despite capability.unitHeight === 1.
-      expect(movementStackingDecision(proneMek, [enemyVtol1])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(proneMek, [enemyVtol1])).toEqual(FREE);
 
       // Standing SuperHeavy Mek [0,2] overlaps VTOL elev 2 [2,2] (blocks end & pass), clears elev 3 [3,3].
-      expect(movementStackingDecision(standingShMek, [enemyVtol2])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(standingShMek, [enemyVtol3])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(standingShMek, [enemyVtol2])).toEqual(
+        NO_ENTRY,
+      );
+      expect(movementStackingDecision(standingShMek, [enemyVtol3])).toEqual(
+        FREE,
+      );
 
       // Prone SuperHeavy Mek [0,0] clears VTOL elev 1 [1,1].
-      expect(movementStackingDecision(proneShMek, [enemyVtol1])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(proneShMek, [enemyVtol1])).toEqual(FREE);
     });
 
     it('uses runtime LAM AirMek elevation, Glider ProtoMek altitude, and mounted infantry height', () => {
@@ -1169,31 +984,16 @@ describe('movement stacking pure rule owner', () => {
 
       // AirMek elev 1 [1,1] overlaps standing Mek [0,1].
       expect(movementStackingDecision(standingMek, [enemyAirMekElev1])).toEqual(
-        {
-          canEndGround: false,
-          canEndJump: false,
-          canPassGround: false,
-          canLeaveStart: true,
-        },
+        NO_ENTRY,
       );
       // AirMek elev 2 [2,2] clears standing Mek [0,1].
       expect(movementStackingDecision(standingMek, [enemyAirMekElev2])).toEqual(
-        {
-          canEndGround: true,
-          canEndJump: true,
-          canPassGround: true,
-          canLeaveStart: true,
-        },
+        FREE,
       );
       // Stale lamAirMekAltitude in Mek mode is ignored (stays at elevation 0).
       expect(
         movementStackingDecision(standingMek, [staleAirMekInMekMode]),
-      ).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      ).toEqual(NO_ENTRY);
 
       // Glider ProtoMek at altitude 2 clears standing Mek [0,1].
       const enemyGlider2 = stackingUnit({
@@ -1212,12 +1012,9 @@ describe('movement stacking pure rule owner', () => {
           }),
         },
       });
-      expect(movementStackingDecision(standingMek, [enemyGlider2])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(standingMek, [enemyGlider2])).toEqual(
+        FREE,
+      );
 
       // Mounted infantry (height 1 via capability profile) overlaps VTOL elev 1; dismounted (height 0) clears it.
       const mountCap: IMovementCapability = {
@@ -1249,18 +1046,12 @@ describe('movement stacking pure rule owner', () => {
         unit: vtolState('o-vtol-1', GameSide.Opponent, 1),
       };
 
-      expect(movementStackingDecision(mountedInf, [enemyVtol1])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(dismountedInf, [enemyVtol1])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mountedInf, [enemyVtol1])).toEqual(
+        NO_PASS,
+      );
+      expect(movementStackingDecision(dismountedInf, [enemyVtol1])).toEqual(
+        FREE,
+      );
     });
 
     it('collapses vertical stacking band to 1 level inside buildings per Compute.java:609,652', () => {
@@ -1285,12 +1076,7 @@ describe('movement stacking pure rule owner', () => {
       // Outdoors Mek [0,1] overlaps both friendly VTOLs [1,1] -> 3 friendly > 2 -> stacking violation.
       expect(
         movementStackingDecision(mekOutdoors, [friendlyVtol1a, friendlyVtol1b]),
-      ).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      ).toEqual(NO_STOP);
 
       // Building Mek [0,0] does NOT overlap VTOLs [1,1] -> no stacking violation!
       expect(
@@ -1298,12 +1084,7 @@ describe('movement stacking pure rule owner', () => {
           friendlyVtol1a,
           friendlyVtol1b,
         ]),
-      ).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      ).toEqual(FREE);
 
       // Friendly LAM AirMek at elev 1 [1,1] also clears a Mek inside a building [0,0].
       const friendlyAirMek1 = stackingUnit({
@@ -1315,12 +1096,7 @@ describe('movement stacking pure rule owner', () => {
       });
       expect(
         movementStackingDecision(mekInBuilding, [friendlyAirMek1]),
-      ).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      ).toEqual(FREE);
 
       // Symmetrically, a friendly VTOL at elev 1 clears a Mek occupant inside a building [0,0],
       // while an enemy VTOL at elev 1 still triggers Compute.isEnemyIn (uses getHeight(), [0,1] vs [1,1]).
@@ -1328,19 +1104,11 @@ describe('movement stacking pure rule owner', () => {
         unit: vtolState('o-vtol-1', GameSide.Opponent, 1),
       };
       expect(movementStackingDecision(friendlyVtol1a, [mekInBuilding])).toEqual(
-        {
-          canEndGround: true,
-          canEndJump: true,
-          canPassGround: true,
-          canLeaveStart: true,
-        },
+        FREE,
       );
-      expect(movementStackingDecision(mekInBuilding, [enemyVtol1])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(mekInBuilding, [enemyVtol1])).toEqual(
+        NO_PASS,
+      );
     });
 
     it('distinguishes SuperHeavy VTOL height 1 (>30t), WiGE vehicle elevation, and high VTOL above LargeSupportTank', () => {
@@ -1360,29 +1128,14 @@ describe('movement stacking pure rule owner', () => {
       // Standard VTOL [0,0] clears enemy VTOL at elev 1 [1,1].
       expect(
         movementStackingDecision(standardVtolGround, [enemyVtol1]),
-      ).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      ).toEqual(FREE);
       // SuperHeavy VTOL (>30t) has height 1 ([0,1]), so it overlaps elev 1 [1,1] and clears elev 2 [2,2].
       expect(
         movementStackingDecision(superHeavyVtolGround, [enemyVtol1]),
-      ).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      ).toEqual(NO_PASS);
       expect(
         movementStackingDecision(superHeavyVtolGround, [enemyVtol2]),
-      ).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      ).toEqual(FREE);
 
       // WiGE vehicle at relative elevation 2 clears standing Mek [0,1]; elev 1 overlaps.
       const standingMek = stackingUnit({ id: 'p-mek', side: GameSide.Player });
@@ -1418,18 +1171,10 @@ describe('movement stacking pure rule owner', () => {
           }),
         },
       });
-      expect(movementStackingDecision(standingMek, [enemyWige1])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(standingMek, [enemyWige2])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(standingMek, [enemyWige1])).toEqual(
+        NO_PASS,
+      );
+      expect(movementStackingDecision(standingMek, [enemyWige2])).toEqual(FREE);
 
       // LargeSupportTank (height 1) cannot stop under a VTOL at elev 1 but can
       // under one at elev 2; it may move on from neither (MoveStep.java:4142-4146).
@@ -1444,18 +1189,12 @@ describe('movement stacking pure rule owner', () => {
       const friendlyVtol2: IMovementStackingUnit = {
         unit: vtolState('p-vtol-2', GameSide.Player, 2),
       };
-      expect(movementStackingDecision(largeSupport, [friendlyVtol1])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: false,
-      });
-      expect(movementStackingDecision(largeSupport, [friendlyVtol2])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: false,
-        canLeaveStart: false,
-      });
+      expect(movementStackingDecision(largeSupport, [friendlyVtol1])).toEqual(
+        STUCK,
+      );
+      expect(movementStackingDecision(largeSupport, [friendlyVtol2])).toEqual(
+        NO_PASS_OR_LEAVE,
+      );
     });
   });
 
@@ -1481,24 +1220,15 @@ describe('movement stacking pure rule owner', () => {
         side: GameSide.Opponent,
       });
 
-      expect(movementStackingDecision(moverBoardA, [enemyBoardB])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(moverBoardA, [enemyBoardA])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
-      expect(movementStackingDecision(moverBoardA, [enemyNoBoard])).toEqual({
-        canEndGround: false,
-        canEndJump: false,
-        canPassGround: false,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(moverBoardA, [enemyBoardB])).toEqual(
+        FREE,
+      );
+      expect(movementStackingDecision(moverBoardA, [enemyBoardA])).toEqual(
+        NO_ENTRY,
+      );
+      expect(movementStackingDecision(moverBoardA, [enemyNoBoard])).toEqual(
+        NO_ENTRY,
+      );
     });
 
     it('exempts airborne aerospace movers and ignores non-occupants in the occupants list', () => {
@@ -1514,12 +1244,7 @@ describe('movement stacking pure rule owner', () => {
         side: GameSide.Opponent,
         unitType: UnitType.DROPSHIP,
       });
-      expect(movementStackingDecision(airborneMover, [enemyDs])).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(airborneMover, [enemyDs])).toEqual(FREE);
 
       const groundMek = stackingUnit({ id: 'p-mek', side: GameSide.Player });
       const ghosts: readonly IMovementStackingUnit[] = [
@@ -1540,12 +1265,7 @@ describe('movement stacking pure rule owner', () => {
         },
       ];
 
-      expect(movementStackingDecision(groundMek, ghosts)).toEqual({
-        canEndGround: true,
-        canEndJump: true,
-        canPassGround: true,
-        canLeaveStart: true,
-      });
+      expect(movementStackingDecision(groundMek, ghosts)).toEqual(FREE);
     });
 
     it('does not mutate mover or occupant inputs', () => {

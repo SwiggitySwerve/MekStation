@@ -44,9 +44,9 @@ const args = (commit = fixture.head) => [
   '--commit',
   commit,
 ];
-const loadRows = () =>
-  inventory()
-    .entries.filter((entry) => entry.kind === 'source')
+const loadRows = (report = inventory()) =>
+  report.entries
+    .filter((entry) => entry.kind === 'source')
     .map((entry) => ({
       path: entry.path,
       sha256: entry.sha256,
@@ -228,16 +228,8 @@ describe('source inventory', () => {
       createHash('sha256').update('Config:Biped\n').digest('hex'),
     );
     expect(report.summary.archiveMembers).toBe(1);
-    const rows = report.entries
-      .filter((entry) => entry.kind === 'source')
-      .map((entry) => ({
-        path: entry.path,
-        sha256: entry.sha256,
-        status: 'loaded',
-        entityClass: 'Fixture',
-        chassis: entry.path,
-        model: '',
-      }));
-    expect(reconcileInventory(report, rows).totals.archiveMembers).toBe(1);
+    expect(
+      reconcileInventory(report, loadRows(report)).totals.archiveMembers,
+    ).toBe(1);
   });
 });

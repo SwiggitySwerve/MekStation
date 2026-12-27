@@ -11,11 +11,13 @@ import { describe, expect, it } from '@jest/globals';
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { applyScenarioEncounterBridge } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
-import { Money } from '@/types/campaign/Money';
+import {
+  applyScenarioEncounterBridge,
+  type ICampaignWithBridgeState,
+} from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import { EncounterStatus } from '@/types/encounter';
+
+import { makeProcessorCampaign } from './processorCampaign.test-helpers';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -23,21 +25,9 @@ import { EncounterStatus } from '@/types/encounter';
 
 function makeCampaign(overrides?: Partial<ICampaign>): ICampaign {
   return {
+    ...makeProcessorCampaign(),
     id: 'campaign-cb-1',
     name: 'Combat Loop Test Co.',
-    currentDate: new Date('3025-06-15T00:00:00Z'),
-    factionId: 'mercenary',
-    forces: new Map(),
-    rootForceId: 'root',
-    missions: new Map(),
-    finances: { transactions: [], balance: Money.ZERO },
-    factionStandings: {},
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
-    shoppingList: { items: [] },
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-    unitCombatStates: {},
     ...overrides,
   };
 }
@@ -75,23 +65,11 @@ describe('applyScenarioEncounterBridge', () => {
 
     const result = applyScenarioEncounterBridge(campaign, events, CREATED_AT);
 
-    const updated = result.campaign as ICampaign & {
-      bridgedEncounters?: Record<string, unknown>;
-      bridgedScenarioIds?: readonly string[];
-    };
+    const updated = result.campaign as ICampaignWithBridgeState;
     const encounters = updated.bridgedEncounters ?? {};
     expect(Object.keys(encounters)).toHaveLength(1);
 
-    const encounter = encounters['scn-c1-3025-06-15-force-alpha'] as {
-      id: string;
-      campaignMeta?: {
-        campaignId: string;
-        contractId: string;
-        scenarioId: string;
-      };
-      victoryConditions: readonly unknown[];
-      opForConfig?: { targetBV?: number };
-    };
+    const encounter = encounters['scn-c1-3025-06-15-force-alpha'];
     expect(encounter.id).toBe('enc-scn-c1-3025-06-15-force-alpha');
     expect(encounter.campaignMeta).toEqual({
       campaignId: 'campaign-cb-1',
@@ -127,10 +105,7 @@ describe('applyScenarioEncounterBridge', () => {
       CREATED_AT,
     );
 
-    const updated = second.campaign as ICampaign & {
-      bridgedEncounters?: Record<string, unknown>;
-      bridgedScenarioIds?: readonly string[];
-    };
+    const updated = second.campaign as ICampaignWithBridgeState;
     // Still exactly one encounter, scenario id present exactly once.
     expect(Object.keys(updated.bridgedEncounters ?? {})).toHaveLength(1);
     expect(updated.bridgedScenarioIds).toEqual(['scn-dup-1']);
@@ -157,11 +132,8 @@ describe('applyScenarioEncounterBridge', () => {
       [scenarioEvent('scn-noforce', 'contract-1')],
       CREATED_AT,
     );
-    const draftEnc = (
-      noForce.campaign as ICampaign & {
-        bridgedEncounters?: Record<string, { status: EncounterStatus }>;
-      }
-    ).bridgedEncounters?.['scn-noforce'];
+    const draftEnc = (noForce.campaign as ICampaignWithBridgeState)
+      .bridgedEncounters?.['scn-noforce'];
     expect(draftEnc?.status).toBe(EncounterStatus.Draft);
 
     // Force present → Ready.
@@ -187,11 +159,8 @@ describe('applyScenarioEncounterBridge', () => {
       [scenarioEvent('scn-withforce', 'contract-1')],
       CREATED_AT,
     );
-    const readyEnc = (
-      readyResult.campaign as ICampaign & {
-        bridgedEncounters?: Record<string, { status: EncounterStatus }>;
-      }
-    ).bridgedEncounters?.['scn-withforce'];
+    const readyEnc = (readyResult.campaign as ICampaignWithBridgeState)
+      .bridgedEncounters?.['scn-withforce'];
     expect(readyEnc?.status).toBe(EncounterStatus.Ready);
   });
 
@@ -204,9 +173,7 @@ describe('applyScenarioEncounterBridge', () => {
       ],
       CREATED_AT,
     );
-    const updated = result.campaign as ICampaign & {
-      bridgedEncounters?: Record<string, unknown>;
-    };
+    const updated = result.campaign as ICampaignWithBridgeState;
     expect(Object.keys(updated.bridgedEncounters ?? {}).sort()).toEqual([
       'scn-multi-a',
       'scn-multi-b',

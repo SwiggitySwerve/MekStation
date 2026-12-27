@@ -2,12 +2,11 @@ import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 
-import { defaults, OptionGroupId } from './campaignOptionMeta';
+import { defaults } from './campaignOptionMeta';
 
 export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   healingRateMultiplier: {
     key: 'healingRateMultiplier',
-    group: OptionGroupId.Personnel,
     label: 'Healing Speed',
     description:
       'Days of recovery a wounded pilot makes up each day. 1 is normal, 0.5 is every other day.',
@@ -19,7 +18,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   salaryMultiplier: {
     key: 'salaryMultiplier',
-    group: OptionGroupId.Personnel,
     label: 'Salary Multiplier',
     description: 'Multiplies every salary. 1 is normal.',
     type: 'number',
@@ -30,7 +28,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   healingWaitingPeriod: {
     key: 'healingWaitingPeriod',
-    group: OptionGroupId.Personnel,
     label: 'Healing Waiting Period',
     description:
       "Days between a doctor's checks on an injury, counted from the day it happened. At 1 the doctor checks every day; the days between count as rest.",
@@ -42,7 +39,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   medicalSystem: {
     key: 'medicalSystem',
-    group: OptionGroupId.Medical,
     label: 'Medical System',
     description:
       'Standard heals a wound in about a week, sooner with a doctor. Advanced injuries take weeks, a doctor treats each one once for better or worse, and neglect can stall them. Alternate rolls for every injury every day with a doctor, on Mondays without, and a bad last roll leaves it permanent.',
@@ -52,7 +48,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   tougherHealing: {
     key: 'tougherHealing',
-    group: OptionGroupId.Medical,
     label: 'Tougher Healing',
     description:
       'A doctor finds each injury harder to heal for every injury beyond two.',
@@ -61,7 +56,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useToughness: {
     key: 'useToughness',
-    group: OptionGroupId.Medical,
     label: 'Toughness',
     description:
       'One person in 36 is tougher than others and one is frailer. It counts on every roll to stay awake in battle and on Alternate healing rolls, and the tough need fewer days for Advanced and Alternate injuries.',
@@ -70,7 +64,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useTradeSkills: {
     key: 'useTradeSkills',
-    group: OptionGroupId.Personnel,
     label: 'Skills For Each Trade',
     description:
       'A trade somebody learns has its own Gunnery and Piloting: it starts at 8, costs less to learn and is trained by itself. Trades learned before keep their values until they are trained. While this is off, everybody uses the same skills in every trade, and the values stay stored.',
@@ -79,7 +72,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useSupportEdge: {
     key: 'useSupportEdge',
-    group: OptionGroupId.Medical,
     label: 'Edge For Doctors',
     description:
       'Doctors can buy Edge and use it to roll a treatment that went wrong again. Points they have bought are kept while this is off, and count again when it is on. Edge in battle has its own option, Use Edge.',
@@ -88,7 +80,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   maxPatientsPerDoctor: {
     key: 'maxPatientsPerDoctor',
-    group: OptionGroupId.Medical,
     label: 'Patients Per Doctor',
     description: 'How many patients one doctor can treat at a time.',
     type: 'number',
@@ -99,7 +90,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   doctorsUseAdministration: {
     key: 'doctorsUseAdministration',
-    group: OptionGroupId.Medical,
     label: 'Doctors Use Administration',
     description:
       'An experienced doctor can treat more patients, a green one fewer.',
@@ -108,7 +98,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useMASHTheatres: {
     key: 'useMASHTheatres',
-    group: OptionGroupId.Medical,
     label: 'Doctors Need MASH Theaters',
     description:
       'On contract and planetside, doctors treat only as many patients as the MASH theaters in your forces have beds for.',
@@ -117,7 +106,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   mashTheatreCapacity: {
     key: 'mashTheatreCapacity',
-    group: OptionGroupId.Medical,
     label: 'Beds Per MASH Theater',
     description: 'Patients one MASH theater has beds for.',
     type: 'number',
@@ -128,7 +116,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   xpPerMission: {
     key: 'xpPerMission',
-    group: OptionGroupId.Personnel,
     label: 'XP Per Mission',
     description: 'XP awarded per mission',
     type: 'number',
@@ -139,7 +126,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   xpPerKill: {
     key: 'xpPerKill',
-    group: OptionGroupId.Personnel,
     label: 'XP Per Kill',
     description: 'XP awarded per kill',
     type: 'number',
@@ -150,7 +136,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   xpCostMultiplier: {
     key: 'xpCostMultiplier',
-    group: OptionGroupId.Personnel,
     label: 'Skill Cost Multiplier',
     description: 'Multiplies the experience a better skill costs. 1 is normal.',
     type: 'number',
@@ -161,7 +146,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   trackTimeInService: {
     key: 'trackTimeInService',
-    group: OptionGroupId.Personnel,
     label: 'Show Time In Service',
     description: 'Shows how long each person has served on their Service tab.',
     type: 'boolean',
@@ -169,7 +153,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useEdge: {
     key: 'useEdge',
-    group: OptionGroupId.Personnel,
     label: 'Use Edge',
     description:
       "Pilots bring their Edge points into this campaign's battles. Off, they start every battle with none.",
@@ -178,7 +161,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   rankSystemCode: {
     key: 'rankSystemCode',
-    group: OptionGroupId.Personnel,
     label: 'Rank System',
     description:
       'What ranks are called, who counts as an officer and what a rank pays.',
@@ -187,7 +169,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   permanentInjuries: {
     key: 'permanentInjuries',
-    group: OptionGroupId.Medical,
     label: 'Permanent Injuries',
     description:
       'One in six injuries that heal without a doctor stays until surgery.',
@@ -196,7 +177,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   useShareSystem: {
     key: 'useShareSystem',
-    group: OptionGroupId.Financial,
     label: 'Profit Shares',
     description:
       'People get a share of every contract payment, and officers more.',
@@ -205,7 +185,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   sharesPercent: {
     key: 'sharesPercent',
-    group: OptionGroupId.Financial,
     label: 'Shared Part',
     description: 'Percent of each contract payment that is shared out.',
     type: 'number',
@@ -216,7 +195,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   automaticAwards: {
     key: 'automaticAwards',
-    group: OptionGroupId.Personnel,
     label: 'Automatic Awards',
     description: 'Medals and ribbons are given as soon as someone earns them.',
     type: 'boolean',
@@ -224,7 +202,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   },
   awardVeterancyAbilities: {
     key: 'awardVeterancyAbilities',
-    group: OptionGroupId.XpProgression,
     label: 'Abilities For Veterans',
     description: 'A pilot who becomes a veteran gains one ability for free.',
     type: 'boolean',

@@ -6,19 +6,15 @@ import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
 import { isObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
-function marker(overrides: Partial<IObjectiveMarker> = {}): IObjectiveMarker {
-  return {
-    id: 'objective-1',
-    hexKey: '0,0',
-    objectiveType: 'capture',
-    owningSide: 'neutral',
+import { marker as baseMarker } from './objective.test-helpers';
+
+const marker = (overrides: Partial<IObjectiveMarker> = {}) =>
+  baseMarker({
     controlSide: 'player',
-    controlRule: 'sole-occupancy',
     holdTurnsRequired: 3,
     holdProgress: 2,
     ...overrides,
-  };
-}
+  });
 
 describe('isObjectiveMarker', () => {
   it('accepts a well-formed marker', () => {

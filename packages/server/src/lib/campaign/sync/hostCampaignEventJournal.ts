@@ -1,11 +1,10 @@
 /**
  * Read-only IEventJournal over a CampaignMatchHost event log.
  *
- * Production co-op still stores the live ledger in the host's
- * ICampaignEventStore (in-memory until journal cutover). The grant
- * projector reads IEventJournal, so the room-code guest path adapts
- * the host log into stored envelopes without dual-writing the source
- * journal. Append is refused: this adapter is a projection source,
+ * The grant projector reads IEventJournal, while a host serves its ledger
+ * through ICampaignEventStore whatever backs it, so the room-code guest
+ * path adapts that log into stored envelopes without dual-writing the
+ * source journal. Append is refused: this adapter is a projection source,
  * never a second writer.
  */
 

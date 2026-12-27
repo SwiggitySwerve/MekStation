@@ -5,7 +5,7 @@ import type {
 
 import { hashState } from '@/utils/events/hashUtils';
 
-import { isRecord, readString } from './gmInterventionHelpers';
+import { isRecord, readRecord, readString } from './gmInterventionHelpers';
 
 export function capturePreviewFreshness(
   state: unknown,
@@ -58,7 +58,7 @@ export function validatePreviewFreshness(
   preview: Pick<IGmCascadePreview, 'domainPayload'>,
   state: unknown,
 ): string | undefined {
-  const correction = readCorrection(preview.domainPayload);
+  const correction = readRecord(preview.domainPayload, 'correction');
   if (!correction) return undefined;
 
   const baseUpdatedAt = readString(correction, 'baseUpdatedAt');
@@ -78,12 +78,6 @@ export function validatePreviewFreshness(
   }
 
   return undefined;
-}
-
-function readCorrection(value: unknown): Record<string, unknown> | undefined {
-  if (!isRecord(value)) return undefined;
-  const correction = value.correction;
-  return isRecord(correction) ? correction : undefined;
 }
 
 function readDateIso(value: unknown, key: string): string | undefined {

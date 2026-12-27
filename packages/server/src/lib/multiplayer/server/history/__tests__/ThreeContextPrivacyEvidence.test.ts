@@ -1,13 +1,6 @@
 /**
- * Three-principal privacy evidence at the history/timeline/export
- * service boundary (authority-audit PR 10, tasks 10.1-10.2, design D5).
- *
- * Honest scope: ViewerHistoryService is a server application service.
- * It has no HTTP routes and no socket binding in this wave. The browser
- * cannot exercise readTimeline / exportForViewer. This
- * suite is the three-principal evidence for those surfaces: real SQLite
- * file DB + InMemoryEventJournal, composed the same way as
- * ViewerHistoryService.test.ts.
+ * Timeline and export for two players and a GM: who sees what. Real SQLite
+ * file and InMemoryEventJournal.
  *
  * Live action, rejection, reconnect, replay, DOM, and browser storage
  * are covered by e2e/authority-privacy-three-context.spec.ts.
@@ -20,27 +13,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IActionAuditInsert } from '@/lib/events/audit/IActionAuditRepository';
-import type {
-  EventJournalAppendResult,
-  IEventJournal,
-  IStoredEvent,
-} from '@/lib/events/journal/EventJournalContract';
-import type {
-  IMembershipRecord,
-  IMembershipSource,
-} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import type { IStoredEvent } from '@/lib/events/journal/EventJournalContract';
+import type { IMembershipRecord } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import type { IViewerAudienceProjectorDefinition } from '@/lib/multiplayer/server/projection/ViewerAudienceProjector';
 import type { JsonValue } from '@/lib/multiplayer/server/projection/ViewerProjectionTypes';
 
 import { SQLiteActionAuditRepository } from '@/lib/events/audit/SQLiteActionAuditRepository';
-import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import {
-  HumanActionAuthorizationError,
-  authorizeHumanAction,
-} from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
+import { authorizeHumanAction } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { ViewerHistoryService } from '@/lib/multiplayer/server/history/ViewerHistoryService';
 import { ViewerAudienceProjectorRegistry } from '@/lib/multiplayer/server/projection/ViewerAudienceProjector';
 import { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
@@ -48,6 +30,9 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+
+import { FakeMembershipSource } from '../../__tests__/fakeMembershipSource.test-helpers';
+import { historyAppender } from './viewerHistory.test-helpers';
 
 const CREATED_AT = '2026-08-22T06:00:00.000Z';
 const RECORDED_AT = '2026-08-22T05:30:00.000Z';
@@ -113,37 +98,6 @@ const RAW_FIELD_NAMES = [
   'previousStreamEventDigest',
 ] as const;
 
-class FakeMembershipSource implements IMembershipSource {
-  public rows = new Map<string, IMembershipRecord>();
-  public revisions = new Map<string, number>();
-
-  /** Records a membership row and its session epoch. */
-  public set(row: IMembershipRecord): void {
-    this.rows.set(
-      JSON.stringify([row.principalId, row.campaignSessionId]),
-      row,
-    );
-    this.revisions.set(row.campaignSessionId, row.membershipRevision);
-  }
-
-  /** Returns the row for the principal/session pair, or null. */
-  public async lookupMembership(
-    principalId: string,
-    campaignSessionId: string,
-  ): Promise<IMembershipRecord | null> {
-    return (
-      this.rows.get(JSON.stringify([principalId, campaignSessionId])) ?? null
-    );
-  }
-
-  /** Returns the session epoch, or 0 when the session is unknown. */
-  public async currentMembershipRevision(
-    campaignSessionId: string,
-  ): Promise<number> {
-    return this.revisions.get(campaignSessionId) ?? 0;
-  }
-}
-
 function copyField(payload: unknown, key: string): JsonValue {
   if (typeof payload !== 'object' || payload === null) return { [key]: '' };
   const record = payload as { readonly [field: string]: unknown };
@@ -207,49 +161,12 @@ function seatedResolver(): AuthorizedViewerResolver {
   return new AuthorizedViewerResolver(source);
 }
 
-function committed(result: EventJournalAppendResult): IStoredEvent[] {
-  if (result.kind !== 'committed') {
-    throw new Error(`expected committed append, got ${result.kind}`);
-  }
-  return [...result.events];
-}
-
-/** Appends one journal event and returns the stored row. */
-async function appendEvent(
-  journal: IEventJournal,
-  spec: {
-    readonly expectedRevision: number;
-    readonly eventType: string;
-    readonly payload: { readonly [key: string]: string };
-    readonly commandId: string;
-  },
-): Promise<IStoredEvent> {
-  const rows = committed(
-    await journal.append({
-      streamType: STREAM_TYPE,
-      streamId: SESSION_ID,
-      expectedBranchId: ROOT_EVENT_BRANCH_ID,
-      expectedRevision: spec.expectedRevision,
-      commandId: spec.commandId,
-      principal: JOURNAL_PRINCIPAL,
-      events: [
-        {
-          eventId: `${spec.commandId}-event`,
-          eventType: spec.eventType,
-          eventVersion: 1,
-          correlationId: `correlation-${spec.commandId}`,
-          causationEventIds: [],
-          occurredAt: OCCURRED_AT,
-          payload: spec.payload,
-          entityRefs: [],
-        },
-      ],
-    }),
-  );
-  const stored = rows[0];
-  if (stored === undefined) throw new Error('append produced no event');
-  return stored;
-}
+const appendEvent = historyAppender({
+  streamType: STREAM_TYPE,
+  streamId: SESSION_ID,
+  principal: JOURNAL_PRINCIPAL,
+  occurredAt: OCCURRED_AT,
+});
 
 function leakBlob(value: unknown): string {
   return JSON.stringify(value);
@@ -264,19 +181,11 @@ function exportRequest(privateRefs: readonly string[]) {
 }
 
 function assertAbsent(blob: string, fragments: readonly string[]): void {
-  for (let index = 0; index < fragments.length; index += 1) {
-    const fragment = fragments[index];
-    if (fragment === undefined) continue;
-    expect(blob).not.toContain(fragment);
-  }
+  for (const fragment of fragments) expect(blob).not.toContain(fragment);
 }
 
 function assertPresent(blob: string, fragments: readonly string[]): void {
-  for (let index = 0; index < fragments.length; index += 1) {
-    const fragment = fragments[index];
-    if (fragment === undefined) continue;
-    expect(blob).toContain(fragment);
-  }
+  for (const fragment of fragments) expect(blob).toContain(fragment);
 }
 
 describe('three-context privacy evidence (service boundary)', function () {
@@ -300,13 +209,7 @@ describe('three-context privacy evidence (service boundary)', function () {
     return getSQLiteService().getDatabase();
   }
 
-  function makeWorld(): {
-    readonly history: ViewerHistoryService;
-    readonly journal: InMemoryEventJournal;
-    readonly audit: SQLiteActionAuditRepository;
-    readonly privateRepo: SQLitePrivateRecordRepository;
-    readonly resolver: AuthorizedViewerResolver;
-  } {
+  function makeWorld() {
     const db = database();
     const journal = new InMemoryEventJournal(recordedAt);
     const resolver = seatedResolver();
@@ -324,21 +227,7 @@ describe('three-context privacy evidence (service boundary)', function () {
     return { history, journal, audit, privateRepo, resolver };
   }
 
-  async function seedWorld(): Promise<{
-    readonly history: ViewerHistoryService;
-    readonly journal: InMemoryEventJournal;
-    readonly audit: SQLiteActionAuditRepository;
-    readonly privateRepo: SQLitePrivateRecordRepository;
-    readonly resolver: AuthorizedViewerResolver;
-    readonly stored: {
-      readonly publicEvent: IStoredEvent;
-      readonly ownerA: IStoredEvent;
-      readonly ownerB: IStoredEvent;
-      readonly gmOnly: IStoredEvent;
-      readonly hidden: IStoredEvent;
-    };
-    readonly privateRef: string;
-  }> {
+  async function seedWorld() {
     const world = makeWorld();
     const publicEvent = await appendEvent(world.journal, {
       expectedRevision: 0,
@@ -432,11 +321,7 @@ describe('three-context privacy evidence (service boundary)', function () {
     });
 
     return {
-      history: world.history,
-      journal: world.journal,
-      audit: world.audit,
-      privateRepo: world.privateRepo,
-      resolver: world.resolver,
+      ...world,
       stored: { publicEvent, ownerA, ownerB, gmOnly, hidden },
       privateRef: created.opaqueRef,
     };
@@ -568,39 +453,23 @@ describe('three-context privacy evidence (service boundary)', function () {
         SESSION_ID,
         exportRequest([world.privateRef]),
       );
-      const playerBytes = Buffer.from(JSON.stringify(playerExport), 'utf8');
-      expect(playerBytes.includes(Buffer.from(PRIVATE_MARKER, 'utf8'))).toBe(
-        false,
-      );
-      expect(playerBytes.includes(Buffer.from(HIDDEN_MARKER, 'utf8'))).toBe(
-        false,
-      );
-      expect(
-        playerBytes.includes(
-          Buffer.from(world.stored.hidden.eventDigest, 'utf8'),
-        ),
-      ).toBe(false);
-      expect(
-        playerBytes.includes(
-          Buffer.from(world.stored.gmOnly.eventDigest, 'utf8'),
-        ),
-      ).toBe(false);
-      expect(playerBytes.includes(Buffer.from(OWNER_A_MARKER, 'utf8'))).toBe(
-        true,
-      );
+      const playerText = leakBlob(playerExport);
+      assertAbsent(playerText, [
+        PRIVATE_MARKER,
+        HIDDEN_MARKER,
+        world.stored.hidden.eventDigest,
+        world.stored.gmOnly.eventDigest,
+      ]);
+      assertPresent(playerText, [OWNER_A_MARKER]);
 
       const gmDefault = await world.history.exportForViewer(
         GM_ROW.principalId,
         SESSION_ID,
         exportRequest([world.privateRef]),
       );
-      const gmDefaultBytes = Buffer.from(JSON.stringify(gmDefault), 'utf8');
-      expect(gmDefaultBytes.includes(Buffer.from(PRIVATE_MARKER, 'utf8'))).toBe(
-        false,
-      );
-      expect(gmDefaultBytes.includes(Buffer.from(GM_ONLY_MARKER, 'utf8'))).toBe(
-        true,
-      );
+      const gmDefaultText = leakBlob(gmDefault);
+      assertAbsent(gmDefaultText, [PRIVATE_MARKER]);
+      assertPresent(gmDefaultText, [GM_ONLY_MARKER]);
 
       const gmPrivate = await world.history.exportForViewer(
         GM_ROW.principalId,
@@ -613,13 +482,9 @@ describe('three-context privacy evidence (service boundary)', function () {
           privateRefs: [world.privateRef],
         },
       );
-      const gmPrivateBytes = Buffer.from(JSON.stringify(gmPrivate), 'utf8');
-      expect(gmPrivateBytes.includes(Buffer.from(PRIVATE_MARKER, 'utf8'))).toBe(
-        true,
-      );
-      expect(gmPrivateBytes.includes(Buffer.from(HIDDEN_MARKER, 'utf8'))).toBe(
-        false,
-      );
+      const gmPrivateText = leakBlob(gmPrivate);
+      assertPresent(gmPrivateText, [PRIVATE_MARKER]);
+      assertAbsent(gmPrivateText, [HIDDEN_MARKER]);
       expect(world.privateRepo.listAccessAudit(world.privateRef)).toEqual([
         expect.objectContaining({
           purpose: 'export-attempt',
@@ -635,9 +500,8 @@ describe('three-context privacy evidence (service boundary)', function () {
     it('playerA claiming playerB participant/force is typed scope-escalation', async function () {
       const world = await seedWorld();
 
-      let refusal: HumanActionAuthorizationError | null = null;
-      try {
-        await authorizeHumanAction(
+      await expect(
+        authorizeHumanAction(
           world.resolver,
           PLAYER_A_ROW.principalId,
           SESSION_ID,
@@ -646,22 +510,12 @@ describe('three-context privacy evidence (service boundary)', function () {
             claimedParticipantId: PLAYER_B_ROW.participantId,
             claimedForceIds: [...PLAYER_B_ROW.ownedForceIds],
           },
-        );
-      } catch (error) {
-        if (error instanceof HumanActionAuthorizationError) {
-          refusal = error;
-        } else {
-          throw error;
-        }
-      }
-      expect(refusal).not.toBeNull();
-      if (refusal === null) {
-        throw new Error('expected HumanActionAuthorizationError');
-      }
-      expect(refusal.code).toBe('scope-escalation');
-      expect(refusal.message).toBe('Authorization refused');
-      expect(refusal.message).not.toContain(PLAYER_B_ROW.principalId);
-      expect(refusal.message).not.toContain(PLAYER_B_ROW.participantId);
+        ),
+      ).rejects.toMatchObject({
+        name: 'HumanActionAuthorizationError',
+        code: 'scope-escalation',
+        message: 'Authorization refused',
+      });
 
       const ownCommand = await authorizeHumanAction(
         world.resolver,

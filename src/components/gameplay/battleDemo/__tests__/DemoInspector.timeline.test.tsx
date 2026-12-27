@@ -7,16 +7,12 @@ import type { IMechToken } from '@/types/gameplay';
 import { guidedBattleCatalog } from '@/pages-modules/gameplay/guidedBattleCatalog';
 import { Facing, GamePhase, GameSide, TokenUnitType } from '@/types/gameplay';
 
-import type {
-  IDemoPlayback,
-  IDemoScenario,
-  IDemoStep,
-  IDemoUnit,
-} from '../types';
+import type { IDemoScenario, IDemoStep, IDemoUnit } from '../types';
 
 import { DemoEffectPicker, DemoTimelinePanel } from '../DemoInspector.timeline';
 import { demoStage } from '../DemoPhaseRail';
 import { createDemoScenario } from '../scenario';
+import { demoPlayback } from './demoBoard.fixture';
 
 function unit(unitId: string, name: string, side: GameSide): IDemoUnit {
   const token: IMechToken = {
@@ -74,25 +70,12 @@ const scenario: IDemoScenario = {
   ],
 };
 
-function playback(playStep = jest.fn()): IDemoPlayback {
-  return {
+const playback = (playStep = jest.fn()) =>
+  demoPlayback({
     clock: { subscribe: () => () => undefined, getSnapshot: () => 0 },
     index: 0,
-    playing: false,
-    speed: 1,
-    loop: false,
-    pauseAtStepEnd: false,
-    ended: false,
-    reducedMotion: false,
-    toggle: jest.fn(),
-    setLoop: jest.fn(),
-    setPauseAtStepEnd: jest.fn(),
-    setSpeed: jest.fn(),
     playStep,
-    seek: jest.fn(),
-    restart: jest.fn(),
-  };
-}
+  });
 
 describe('the guided battle timeline', () => {
   it('names every weapon beside the targeting icon and again on its individual shot', () => {

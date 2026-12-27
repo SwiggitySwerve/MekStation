@@ -3,8 +3,6 @@ import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 /**
  * Canonical BattleMech anatomical section hierarchy, cascade omission
  * resolver, and effective-section mapping for hardpoints and fitted parts.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { combatLocationToMechLocation } from '@/types/gameplay/CombatAttackTypes';

@@ -322,7 +322,7 @@ it('reports a rejected shot privately instead of acknowledging the invalid event
   const turns = createHostedTurnDriver(MATCH_ID);
   await turns.driveTo(host, 'fog', GamePhase.WeaponAttack);
   const before = await recorded();
-  const answer = await gm.submit(
+  const shot = () =>
     gm.envelope(
       'invalid-shot',
       {
@@ -332,8 +332,8 @@ it('reports a rejected shot privately instead of acknowledging the invalid event
         weaponIds: ['no-such-weapon'],
       },
       gm.head(),
-    ),
-  );
+    );
+  const answer = await gm.submit(shot());
   expect(
     (await store.getEvents(MATCH_ID)).slice(before).map((event) => event.type),
   ).toEqual(['attack_invalid']);
@@ -352,18 +352,7 @@ it('reports a rejected shot privately instead of acknowledging the invalid event
     result: 'refused',
     reason: expect.stringMatching(/weapon/i),
   });
-  const replayed = await gm.submit(
-    gm.envelope(
-      'invalid-shot',
-      {
-        kind: 'Attack',
-        attackerId: 'player-1-atlas-as7-d',
-        targetId: 'opponent-1-marauder-mad-3r',
-        weaponIds: ['no-such-weapon'],
-      },
-      gm.head(),
-    ),
-  );
+  const replayed = await gm.submit(shot());
   expect(replayed.sent).toEqual([
     expect.objectContaining({ kind: 'Error', code: 'INVALID_INTENT' }),
   ]);

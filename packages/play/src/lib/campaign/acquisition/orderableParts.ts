@@ -93,8 +93,8 @@ const levelOf = (part: EquipmentCatalogEntry, year?: number): number =>
   RULES_LEVEL_ORDER[parseRulesLevel(part.rulesLevel ?? '')];
 
 /**
- * The Mackie. A new campaign starts on the real date (`createCampaign`), long
- * before it, and the year limit would leave such a campaign nothing to order.
+ * The Mackie. The year limit does not apply to a campaign dated before it,
+ * older saves among them: it would leave nothing to order.
  */
 const FIRST_BATTLEMECH_YEAR = 2439;
 

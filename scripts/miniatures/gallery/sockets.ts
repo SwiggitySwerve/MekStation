@@ -1,7 +1,6 @@
 /**
  * A pair of printed barrels can have distinct contact patches on one arm.
  * Keep those plugs independent so a twin fit needn't halve both weapons.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';

@@ -102,17 +102,7 @@ export function resolveDesignatorHit(
       )?.payload as { location?: string } | undefined;
       location = hit?.location;
     } else {
-      const rolled = resolveBattleMechHitLocation({
-        session,
-        payload: input.payload,
-        targetId,
-        weaponData: input.weaponData,
-        firingArc: input.firingArc,
-        targetState: input.targetState,
-        turn,
-        diceRoller: input.diceRoller,
-        criticalD6Roller: input.criticalD6Roller,
-      });
+      const rolled = resolveBattleMechHitLocation(input);
       absorbed = rolled.absorbedByPartialCover;
       location = podAttachLocation(
         input.targetState.destroyedLocations,

@@ -3,7 +3,6 @@
  * front vent beside the neck and no hairline of loose belt plate at the
  * waist. The general section checks pass with both in place, so these
  * assert the finished cut list and that the fit stops when it cannot apply.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

@@ -1,12 +1,3 @@
-/**
- * Campaign-grant schema migration contract (design D5, task 2.1).
- *
- * Pins: migration v14 applies and re-applies idempotently; crash-rerun
- * after dropping the v14 record is clean; no foreign key into other
- * tables; CHECK laws; the one-way revoke trigger (an UPDATE that
- * changes scopes or un-revokes ABORTS); no-delete.
- */
-
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -37,7 +28,6 @@ const GRANT_INSERT = `
     @issuedAt, @expiresAt, @revokedAt, @createdAt
   )`;
 
-/** Valid active campaign_grant row for CHECK and trigger proofs. */
 function validGrant(overrides: Record<string, unknown> = {}) {
   return {
     grantId: GRANT_A,
@@ -68,34 +58,10 @@ describe('campaign grants SQLite migration', () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  /** Opens the file-backed service and returns the live handle. */
   function database(): Database.Database {
     getSQLiteService({ path: dbPath }).initialize();
     return getSQLiteService().getDatabase();
   }
-
-  it('applies v14, creates the table, and re-initializes idempotently', () => {
-    const db = database();
-    const recorded = db
-      .prepare('SELECT version, name FROM migrations WHERE version = 14')
-      .get() as { version: number; name: string } | undefined;
-    expect(recorded).toEqual({
-      version: 14,
-      name: 'campaign_grants_schema',
-    });
-    const tables = db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'campaign_grant'`,
-      )
-      .all();
-    expect(tables).toEqual([{ name: 'campaign_grant' }]);
-    db.prepare(GRANT_INSERT).run(validGrant());
-    resetSQLiteService();
-    const reopened = database();
-    expect(
-      reopened.prepare('SELECT COUNT(*) AS c FROM campaign_grant').get(),
-    ).toEqual({ c: 1 });
-  });
 
   it('crash-rerun after dropping the v14 record is clean', () => {
     const db = database();
@@ -110,9 +76,9 @@ describe('campaign grants SQLite migration', () => {
     const reopened = database();
     expect(
       reopened
-        .prepare('SELECT version FROM migrations WHERE version = 14')
+        .prepare('SELECT version, name FROM migrations WHERE version = 14')
         .get(),
-    ).toEqual({ version: 14 });
+    ).toEqual({ version: 14, name: 'campaign_grants_schema' });
     expect(
       reopened.prepare('SELECT COUNT(*) AS c FROM campaign_grant').get(),
     ).toEqual({ c: 1 });
@@ -141,12 +107,13 @@ describe('campaign grants SQLite migration', () => {
     ).toThrow(/inserts must be active/);
   });
 
-  it('allows the one-way revoke and refuses delete, un-revoke, and scope rewrite', () => {
+  it('allows the one-way revoke and refuses delete, re-revoke, un-revoke, and scope rewrite', () => {
     const db = database();
     db.prepare(GRANT_INSERT).run(validGrant());
-    db.prepare(
+    const revoke = db.prepare(
       `UPDATE campaign_grant SET revoked_at = ? WHERE grant_id = ?`,
-    ).run(REVOKED_AT, GRANT_A);
+    );
+    revoke.run(REVOKED_AT, GRANT_A);
     expect(
       db
         .prepare(
@@ -154,6 +121,10 @@ describe('campaign grants SQLite migration', () => {
         )
         .get(GRANT_A),
     ).toEqual({ r: REVOKED_AT });
+    // The first timestamp stays the audit fact.
+    expect(() => revoke.run('2026-08-22T18:00:00.000Z', GRANT_A)).toThrow(
+      /identity columns are immutable|revoke an active grant/,
+    );
     expect(() =>
       db
         .prepare(
@@ -172,25 +143,5 @@ describe('campaign grants SQLite migration', () => {
     expect(
       db.prepare('SELECT COUNT(*) AS c FROM campaign_grant').get(),
     ).toEqual({ c: 1 });
-  });
-
-  it('refuses re-revoke UPDATE so the first timestamp stays the audit fact', () => {
-    const db = database();
-    db.prepare(GRANT_INSERT).run(validGrant());
-    db.prepare(
-      `UPDATE campaign_grant SET revoked_at = ? WHERE grant_id = ?`,
-    ).run(REVOKED_AT, GRANT_A);
-    expect(() =>
-      db
-        .prepare(`UPDATE campaign_grant SET revoked_at = ? WHERE grant_id = ?`)
-        .run('2026-08-22T18:00:00.000Z', GRANT_A),
-    ).toThrow(/identity columns are immutable|revoke an active grant/);
-  });
-
-  it('declares no foreign key from campaign_grant to another table', () => {
-    const db = database();
-    expect(db.prepare('PRAGMA foreign_key_list(campaign_grant)').all()).toEqual(
-      [],
-    );
   });
 });

@@ -418,27 +418,10 @@ export function checkGroundObjectLiftCapacity({
 }
 
 /**
- * Maneuvering Ace: -1 to the movement-before-skid PSR modifier.
+ * Maneuvering Ace: -1 to the movement-before-skid PSR modifier, to represented
+ * out-of-control control rolls and to flanking-and-turning side-slip checks.
  */
-export function getManeuveringAceSkidModifier(
-  abilities: readonly string[],
-): number {
-  return hasSPA(abilities, 'maneuvering_ace') ? -1 : 0;
-}
-
-/**
- * Maneuvering Ace: -1 to represented out-of-control control rolls.
- */
-export function getManeuveringAceOutOfControlModifier(
-  abilities: readonly string[],
-): number {
-  return hasSPA(abilities, 'maneuvering_ace') ? -1 : 0;
-}
-
-/**
- * Maneuvering Ace: -1 to flanking-and-turning side-slip checks.
- */
-export function getManeuveringAceFlankingTurningModifier(
+export function getManeuveringAceModifier(
   abilities: readonly string[],
 ): number {
   return hasSPA(abilities, 'maneuvering_ace') ? -1 : 0;

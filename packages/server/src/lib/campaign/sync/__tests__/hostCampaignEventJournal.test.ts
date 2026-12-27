@@ -72,13 +72,7 @@ describe('createHostCampaignEventJournal', () => {
     const journal = createHostCampaignEventJournal(CAMPAIGN_ID, function () {
       return store.getEvents(CAMPAIGN_ID, 0);
     });
-    const page = await journal.readStream({
-      streamType: CAMPAIGN_STREAM_TYPE,
-      streamId: CAMPAIGN_ID,
-      branchId: ROOT_EVENT_BRANCH_ID,
-      afterRevision: 0,
-      limit: 50,
-    });
+    const page = await journal.readStream(pageAfter(0, 50));
     expect(page).toHaveLength(1);
     expect(page[0]?.payload.campaignEvent.type).toBe('CampaignDayAdvanced');
     expect(page[0]?.streamRevision).toBe(1);
@@ -114,17 +108,7 @@ describe('createHostCampaignEventJournal', () => {
     const journal = createHostCampaignEventJournal(
       CAMPAIGN_ID,
       async function () {
-        return [
-          freezeCampaignEvent({
-            type: 'CampaignDayAdvanced',
-            sequence: 0,
-            campaignId: CAMPAIGN_ID,
-            ts: TS,
-            authorPlayerId: 'pid_host',
-            scope: 'campaign',
-            payload: { newDay: 1 },
-          }),
-        ];
+        return [dayAdvanced(0)];
       },
     );
     const page = await journal.readStream({

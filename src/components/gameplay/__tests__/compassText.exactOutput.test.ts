@@ -5,11 +5,9 @@
 import type { IUnitToken } from '@/types/gameplay';
 
 import { tabletopLabelAccessibleName } from '@/components/gameplay/tabletop/TabletopLabels';
+import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
-import {
-  getFacingAbbreviation,
-  getFacingName,
-} from '@/utils/gameplay/unitPosition';
+import { getFacingName } from '@/utils/gameplay/unitPosition';
 
 const VALID = [0, 1, 2, 3, 4, 5] as const;
 const INVALID = [6, 7, -1, 1.5, Number.NaN, undefined] as const;
@@ -38,8 +36,8 @@ const NAME = {
 };
 
 describe('hex6 compass text exact output', () => {
-  it('getFacingAbbreviation and getFacingName keep exact text and undefined fallbacks', () => {
-    expect(ALL.map(getFacingAbbreviation)).toEqual([
+  it('HEX6_LABELS and getFacingName keep exact text and undefined fallbacks', () => {
+    expect(ALL.map((facing) => HEX6_LABELS[facing])).toEqual([
       'N',
       'NE',
       'SE',

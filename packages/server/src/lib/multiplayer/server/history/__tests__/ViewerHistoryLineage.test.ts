@@ -1,10 +1,4 @@
-/**
- * Red-first rows for viewer-projected branch lineage (seam 18.1).
- *
- * Seeds through the shipped branch store (test creation seam) and
- * activates via EventHistoryActivation so the projection reads the
- * same supersession / head / manifest rows production writes.
- */
+/** The line of corrections that a GM and a player are shown. */
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -88,14 +82,18 @@ describe('ViewerHistoryLineage', () => {
     });
   }
 
-  function seedRoot(): void {
+  function plantHead(branchId: string, revision: number, digest: string): void {
     db()
       .prepare(
         `INSERT INTO event_journal_stream_heads
            (stream_type, stream_id, branch_id, stream_revision, event_digest)
-         VALUES (?, ?, 'root', 4, ?)`,
+         VALUES (?, ?, ?, ?, ?)`,
       )
-      .run(STREAM.streamType, STREAM.streamId, DIGEST);
+      .run(STREAM.streamType, STREAM.streamId, branchId, revision, digest);
+  }
+
+  function seedRoot(): void {
+    plantHead('root', 4, DIGEST);
     expect(stores().branches.backfillGenesisBranches()).toBe(1);
   }
 
@@ -180,18 +178,7 @@ describe('ViewerHistoryLineage', () => {
     });
     // The candidate's journal head one revision past its base: where the
     // first command after a rewind leaves it.
-    db()
-      .prepare(
-        `INSERT INTO event_journal_stream_heads
-           (stream_type, stream_id, branch_id, stream_revision, event_digest)
-         VALUES (?, ?, 'candidate-1', ?, ?)`,
-      )
-      .run(
-        STREAM.streamType,
-        STREAM.streamId,
-        BASE_REVISION + 1,
-        'c'.repeat(64),
-      );
+    plantHead('candidate-1', BASE_REVISION + 1, 'c'.repeat(64));
     // The read GET /head answers from (matchHeadRoute) and the lease makes.
     const journalHead = readEffectiveStreamHead(
       db(),
@@ -234,13 +221,7 @@ describe('ViewerHistoryLineage', () => {
     // The candidate's journal head at its base, as the candidate build
     // plants it (seedCandidateJournalHead); activate() only creates the
     // branch row.
-    db()
-      .prepare(
-        `INSERT INTO event_journal_stream_heads
-           (stream_type, stream_id, branch_id, stream_revision, event_digest)
-         VALUES (?, ?, 'candidate-1', ?, ?)`,
-      )
-      .run(STREAM.streamType, STREAM.streamId, BASE_REVISION, 'b'.repeat(64));
+    plantHead('candidate-1', BASE_REVISION, 'b'.repeat(64));
     const gm = project('gm');
     expect(gm.effectiveHead).toEqual({
       branchId: 'candidate-1',
@@ -309,23 +290,10 @@ describe('ViewerHistoryLineage', () => {
       generation: 2,
     });
     const gm = project('gm');
-    expect(gm.transitions.map((row) => row.toBranchId)).toEqual([
-      'candidate-1',
-      'candidate-2',
+    expect(gm.transitions).toMatchObject([
+      { toBranchId: 'candidate-1', reason: REASON },
+      { toBranchId: 'candidate-2', reason: REASON_TWO },
     ]);
-    const first = gm.transitions[0];
-    const second = gm.transitions[1];
-    // reason is GM-only; the union base must not grow that key.
-    if (
-      first === undefined ||
-      second === undefined ||
-      !('reason' in first) ||
-      !('reason' in second)
-    ) {
-      throw new Error('expected two GM lineage transitions');
-    }
-    expect(first.reason).toBe(REASON);
-    expect(second.reason).toBe(REASON_TWO);
     expect(gm.effectiveHead?.branchId).toBe('candidate-2');
   });
 });

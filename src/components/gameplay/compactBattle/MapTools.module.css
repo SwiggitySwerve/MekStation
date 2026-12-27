@@ -1,8 +1,5 @@
 /* The right strip selects a group. Only the selected buttons extend onto
    the field, in another vertical strip that wraps on short screens. */
-.tools {
-  padding: 6px;
-}
 .tools [data-testid='zoom-controls'] {
   position: static;
   background: transparent;
@@ -131,19 +128,13 @@ section.flyout[data-battle-panel] {
 }
 .flyout
   .tools
-  :is(
-    [data-map-toolbar],
-    [data-testid='overlay-toggles'],
-    [data-testid='isometric-rotation-controls'],
-    [role='group']
-  ),
+  :is([data-map-toolbar], [data-testid='overlay-toggles'], [role='group']),
 .flyout .tools > div,
 .flyout .actions > [role='group'],
 .flyout .danger > div {
   display: contents;
 }
 .flyout .tools [data-testid='projection-tabletop'] span,
-.flyout .tools [data-testid='isometric-rotation-heading'],
 .flyout .tools [data-map-toolbar] > [aria-hidden='true'],
 .flyout .tools [data-testid='overlay-toggles'] > [aria-hidden='true'] {
   display: none;

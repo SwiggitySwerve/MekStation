@@ -2,7 +2,6 @@
  * Follow a pair of matching launcher plates down a rigid quad's sloping
  * shoulder. Its outer plate can straddle the nominal waist but must be
  * attached to the inner plate's actual carrier, above the moving legs.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

@@ -2,7 +2,11 @@
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
 import { firstFace } from './bodyDisplay.test-support';
-import { describeBodyLosses } from './bodyLosses.test-support';
+import {
+  describeBodyLosses,
+  legLosses,
+  UPPER_LOSSES,
+} from './bodyLosses.test-support';
 
 const fingers = '(palm|thumb|finger|hand-plate|frame-wrist|wrist-bearing)';
 const grip =
@@ -93,20 +97,11 @@ describeBodyLosses('battlemaster', {
     },
   },
   losses: [
-    [S.HEAD, /^hd-/],
-    [S.LEFT_TORSO, /^l[ta]-/],
-    [S.RIGHT_TORSO, /^r[ta]-/],
-    [S.LEFT_UPPER_ARM, /^la-/],
-    [S.RIGHT_UPPER_ARM, /^ra-/],
+    ...UPPER_LOSSES,
     [S.LEFT_FOREARM, RegExp('^la-(' + sleeve + '|' + fingers + ')')],
     [S.RIGHT_FOREARM, RegExp('^ra-(' + sleeve + '|' + rightHand + ')')],
     [S.LEFT_HAND, RegExp('^la-' + fingers)],
     [S.RIGHT_HAND, RegExp('^ra-' + rightHand)],
-    [S.LEFT_THIGH, /^ll-/],
-    [S.RIGHT_THIGH, /^rl-/],
-    [S.LEFT_SHIN, RegExp('^ll-' + shin)],
-    [S.RIGHT_SHIN, RegExp('^rl-' + shin)],
-    [S.LEFT_FOOT, RegExp('^ll-' + boot)],
-    [S.RIGHT_FOOT, RegExp('^rl-' + boot)],
+    ...legLosses(shin, boot),
   ],
 });

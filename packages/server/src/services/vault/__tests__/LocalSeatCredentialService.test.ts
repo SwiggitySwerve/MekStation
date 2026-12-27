@@ -1,11 +1,7 @@
 /**
- * LSC-1S: operator provisioning service with real crypto and the real
- * migrated schema. Covers the bound policy numbers (CF-LSC0-15), the
- * route-wide operator window before key derivation, duplicate delivery
- * that is still throttled and authenticated (CF-LSC0-17), operation-id
- * refusal and generation CAS, revoke-keeps / re-provision-clears the
- * lock (CF-LSC0-8), secret-free errors and logs (CF-LSC0-6) and the real
- * primary-vault check that never switches the active row.
+ * Operator provisioning service with real key handling and the real migrated
+ * schema. The primary vault identity is real too, and its active row is never
+ * switched.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -43,6 +39,29 @@ jest.mock('@/services/vault/IdentityService', () => {
   };
 });
 
+/** Points the mocked key functions back at the real ones. */
+function useRealCrypto(): void {
+  const actual = jest.requireActual<typeof identityCrypto>(
+    '@/services/vault/IdentityService',
+  );
+  jest
+    .mocked(identityCrypto.generateKeyPair)
+    .mockReset()
+    .mockImplementation(actual.generateKeyPair);
+  jest
+    .mocked(identityCrypto.encryptWithPassword)
+    .mockReset()
+    .mockImplementation(actual.encryptWithPassword);
+  jest
+    .mocked(identityCrypto.decryptWithPassword)
+    .mockReset()
+    .mockImplementation(actual.decryptWithPassword);
+  jest
+    .mocked(identityCrypto.signData)
+    .mockReset()
+    .mockImplementation(actual.signData);
+}
+
 describe('LSC-1 prospective runtime survivors', () => {
   let dir: string;
   let clock: number;
@@ -51,25 +70,7 @@ describe('LSC-1 prospective runtime survivors', () => {
   const PASSWORD2 = 'seat-two-pass';
 
   beforeEach(async () => {
-    const actual = jest.requireActual<typeof identityCrypto>(
-      '@/services/vault/IdentityService',
-    );
-    jest
-      .mocked(identityCrypto.generateKeyPair)
-      .mockReset()
-      .mockImplementation(actual.generateKeyPair);
-    jest
-      .mocked(identityCrypto.encryptWithPassword)
-      .mockReset()
-      .mockImplementation(actual.encryptWithPassword);
-    jest
-      .mocked(identityCrypto.decryptWithPassword)
-      .mockReset()
-      .mockImplementation(actual.decryptWithPassword);
-    jest
-      .mocked(identityCrypto.signData)
-      .mockReset()
-      .mockImplementation(actual.signData);
+    useRealCrypto();
     dir = await mkdtemp(path.join(tmpdir(), 'lsc-1-runtime-red-'));
     resetSQLiteService();
     getSQLiteService({ path: path.join(dir, 'seats.db') }).initialize();
@@ -194,14 +195,8 @@ describe('LSC-1 prospective runtime survivors', () => {
   it.each(['decrypt', 'sign'] as const)(
     'R2-11: revoke during %s returns no token and clears the request key',
     async (phase) => {
-      let enter!: () => void;
-      let release!: () => void;
-      const entered = new Promise<void>((resolve) => {
-        enter = resolve;
-      });
-      const gate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
+      const entered = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
       const actual = jest.requireActual<typeof identityCrypto>(
         '@/services/vault/IdentityService',
       );
@@ -211,8 +206,8 @@ describe('LSC-1 prospective runtime survivors', () => {
           .mocked(identityCrypto.decryptWithPassword)
           .mockImplementationOnce(async (...args) => {
             privateKey = await actual.decryptWithPassword(...args);
-            enter();
-            await gate;
+            entered.resolve();
+            await gate.promise;
             return privateKey;
           });
       else
@@ -220,19 +215,19 @@ describe('LSC-1 prospective runtime survivors', () => {
           .mocked(identityCrypto.signData)
           .mockImplementationOnce(async (...args) => {
             const signature = await actual.signData(...args);
-            enter();
-            await gate;
+            entered.resolve();
+            await gate.promise;
             return signature;
           });
       const pending = mint();
-      await entered;
+      await entered.promise;
       await subject.revoke({
         operatorPassword: OPERATOR,
         seatId: 'local-seat-1',
         expectedGeneration: 1,
         operationId: `revoke-${phase}`,
       });
-      release();
+      gate.resolve();
       await expect(pending).rejects.toMatchObject({
         code: 'invalid-credentials',
       });
@@ -241,32 +236,26 @@ describe('LSC-1 prospective runtime survivors', () => {
   );
 
   it('CF-LSC1S-3: a second in-flight mint is refused before its KDF', async () => {
-    let enter!: () => void;
-    let release!: () => void;
-    const entered = new Promise<void>((resolve) => {
-      enter = resolve;
-    });
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const entered = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
     const actual = jest.requireActual<typeof identityCrypto>(
       '@/services/vault/IdentityService',
     );
     jest
       .mocked(identityCrypto.decryptWithPassword)
       .mockImplementationOnce(async (...args) => {
-        enter();
-        await gate;
+        entered.resolve();
+        await gate.promise;
         return actual.decryptWithPassword(...args);
       });
     const pending = mint('local-seat-1', 'wrong');
     const settled = expect(pending).rejects.toMatchObject({
       code: 'invalid-credentials',
     });
-    await entered;
+    await entered.promise;
     await expect(mint()).rejects.toMatchObject({ code: 'throttled' });
     expect(identityCrypto.decryptWithPassword).toHaveBeenCalledTimes(1);
-    release();
+    gate.resolve();
     await settled;
     expect(
       new LocalSeatCredentialRepository().get('local-seat-1')?.failedAttempts,
@@ -439,21 +428,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
     });
 
   beforeEach(async () => {
-    const actual = jest.requireActual<typeof identityCrypto>(
-      '@/services/vault/IdentityService',
-    );
-    jest
-      .mocked(identityCrypto.generateKeyPair)
-      .mockReset()
-      .mockImplementation(actual.generateKeyPair);
-    jest
-      .mocked(identityCrypto.encryptWithPassword)
-      .mockReset()
-      .mockImplementation(actual.encryptWithPassword);
-    jest
-      .mocked(identityCrypto.decryptWithPassword)
-      .mockReset()
-      .mockImplementation(actual.decryptWithPassword);
+    useRealCrypto();
     dir = await mkdtemp(path.join(tmpdir(), 'local-seat-service-'));
     resetSQLiteService();
     getSQLiteService({ path: path.join(dir, 'seats.db') }).initialize();
@@ -709,9 +684,7 @@ describe('LocalSeatCredentialService operator writes (LSC-1S)', () => {
   it('stores the seat key only as ciphertext under the seat password', async () => {
     make();
     await provision('local-seat-1');
-    const row = new LocalSeatCredentialRepository().get('local-seat-1');
-    expect(row).not.toBeNull();
-    if (!row) throw new Error('Missing provisioned seat');
+    const row = new LocalSeatCredentialRepository().get('local-seat-1')!;
     const key = await identityCrypto.decryptWithPassword(
       row.encryptedPrivateKey,
       SEAT_PASSWORD,

@@ -8,11 +8,6 @@ import {
 } from '@/components/customizer/tabs/CustomizerTabs';
 import { createEmptyValidationCounts } from '@/utils/validation/validationNavigation';
 
-// Mock keyboard navigation hook
-jest.mock('@/hooks/useKeyboardNavigation', () => ({
-  useTabKeyboardNavigation: jest.fn(() => jest.fn()),
-}));
-
 describe('CustomizerTabs', () => {
   const defaultProps = {
     tabs: DEFAULT_CUSTOMIZER_TABS,

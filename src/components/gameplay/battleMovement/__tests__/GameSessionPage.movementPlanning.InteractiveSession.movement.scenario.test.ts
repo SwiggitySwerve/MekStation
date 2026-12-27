@@ -1,5 +1,5 @@
 /**
- * The game page's run overlay and movement plan commit what they preview.
+ * The game page's run overlay commits what it previews.
  */
 import { withUnitState } from '@/__tests__/helpers/sessionState';
 import {
@@ -9,10 +9,7 @@ import {
   capability,
 } from '@/engine/__tests__/InteractiveSession.movement.fixtures.test-helpers';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions';
-import {
-  buildMovementPlan,
-  mergeRunMovementRangeHexes,
-} from '@/lib/battle-session/planning/movementPlan';
+import { mergeRunMovementRangeHexes } from '@/lib/battle-session/planning/movementPlan';
 import {
   Facing,
   GameEventType,
@@ -20,6 +17,7 @@ import {
   type IMovementDeclaredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { facingForPathEnd } from '@/utils/gameplay/movement/eventPath';
 import { deriveReachableHexes } from '@/utils/gameplay/movement/reachable';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
@@ -66,29 +64,15 @@ it('commits a run-overlay walk fallback as walking when water blocks running', (
     heatGenerated: 1,
   });
 
-  const plan = buildMovementPlan({
-    hex: { q: 2, r: 0 },
-    selectedUnitState: unit,
-    movementRangeLookup: new Map([['2,0', projected!]]),
-    movementType: MovementType.Run,
-  });
-
-  expect(plan).toMatchObject({
-    movementType: MovementType.Walk,
-    mpCost: projected!.mpCost,
-    heatGenerated: projected!.heatGenerated,
-    path: projected!.path,
-  });
-
   const result = applyInteractiveSessionMovement({
     session,
     grid,
     movementByUnit,
     unitId: 'm1',
-    to: plan!.destination,
-    facing: plan!.facing,
-    movementType: plan!.movementType,
-    path: plan!.path,
+    to: projected!.hex,
+    facing: facingForPathEnd(projected!.path!, unit.facing),
+    movementType: projected!.movementType!,
+    path: projected!.path,
   });
 
   expect(

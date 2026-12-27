@@ -1,23 +1,9 @@
-import type { RulesLevel } from '@/types/enums/RulesLevel';
-import type { TechBase } from '@/types/enums/TechBase';
 import type { WeightClass } from '@/types/enums/WeightClass';
+import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
 import type { UnitTechLabel } from '@/utils/unit/unitTechLabel';
 
-export interface UnitEntry {
-  id: string;
-  chassis: string;
-  variant: string;
-  tonnage: number;
-  techBase: TechBase;
-  isMixedTech?: true;
-  era: string;
-  rulesLevel: RulesLevel;
-  unitType: string;
-  weightClass: WeightClass;
-  currentVersion: number;
-  createdAt: string;
-  updatedAt: string;
-}
+/** A saved design as the list API sends it; its era is read as plain text. */
+export type UnitEntry = Omit<ICustomUnitIndexEntry, 'era'> & { era: string };
 
 export interface FilterState {
   search: string;

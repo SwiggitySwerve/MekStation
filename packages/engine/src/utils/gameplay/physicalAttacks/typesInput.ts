@@ -74,10 +74,7 @@ export interface IPhysicalAttackInput {
   readonly frenzy?: IFrenzyFacts;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
-  /**
-   * Source-backed push legality: a BattleMech needs both arm locations
-   * present to push.
-   */
+  /** Push needs both arm locations present. */
   readonly attackerDestroyedLocations?: readonly string[];
   /**
    * Construction-side unit-type discriminators. Undefined preserves legacy
@@ -89,18 +86,11 @@ export interface IPhysicalAttackInput {
   readonly attackerConversionMode?: string | number;
   readonly attackerIsAirborneVTOLOrWiGE?: boolean;
   readonly attackerVehicleCrewStunned?: boolean;
-  /**
-   * Source-backed push legality: quad BattleMechs cannot push.
-   */
+  /** A quad BattleMech cannot push. */
   readonly attackerIsQuad?: boolean;
-  /**
-   * Source-backed push legality: airborne AirMek/VTOL/WIGE attackers cannot
-   * push.
-   */
+  /** An airborne AirMek, VTOL or WIGE attacker cannot push. */
   readonly attackerIsAirborne?: boolean;
-  /**
-   * Source-backed push legality: rear-flipped arms cannot push.
-   */
+  /** Rear-flipped arms cannot push. */
   readonly attackerArmsFlipped?: boolean;
   readonly targetUnitType?: string;
   /**
@@ -108,15 +98,9 @@ export interface IPhysicalAttackInput {
    * (MegaMek 48fcb2f64 `TripodMek.java:673-722`).
    */
   readonly targetIsTripod?: boolean;
-  /**
-   * Source-backed DFA to-hit: MegaMek applies attacker piloting minus target
-   * piloting as a piloting-skill differential modifier.
-   */
+  /** DFA adds attacker piloting minus target piloting. */
   readonly targetPilotingSkill?: number;
-  /**
-   * Source-backed shared physical legality: an attacker that is evading
-   * cannot make normal physical attacks.
-   */
+  /** An evading attacker makes no normal physical attack. */
   readonly attackerEvading?: boolean;
   /** An attacker that sprinted makes no physical attack. */
   readonly attackerSprinted?: boolean;
@@ -380,9 +364,7 @@ export interface IPhysicalAttackInput {
   readonly tacOpsTripAttackEnabled?: boolean;
   readonly tacOpsGrapplingEnabled?: boolean;
   readonly grappleSide?: GrappleAttackSide;
-  readonly commonPhysicalImpossibleReasonCode?: 'LockedInGrapple' | 'Other';
   readonly attackerGrappledTargetId?: string;
-  readonly targetGrappledTargetId?: string;
   readonly attackerIsGrappleAttacker?: boolean;
   readonly targetIsGrappleAttacker?: boolean;
   readonly attackerChainWhipGrappled?: boolean;

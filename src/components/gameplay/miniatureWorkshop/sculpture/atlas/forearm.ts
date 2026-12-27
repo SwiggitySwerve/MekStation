@@ -1,7 +1,6 @@
 /**
  * Forearm casting, wrist bearing and the articulated hand. Built in the
  * forearm frame that `./arms` lays along the wrist-to-elbow bone.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { M, Sculpt, type Station } from '../sculpt';
 

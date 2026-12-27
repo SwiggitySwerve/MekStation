@@ -3,7 +3,6 @@
  * reduced mesh loses most of the recess and moves its backing plate.
  * Recover roll from the two complete floors, then require both reduced
  * front caps and each actual support, including the one below each bore.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

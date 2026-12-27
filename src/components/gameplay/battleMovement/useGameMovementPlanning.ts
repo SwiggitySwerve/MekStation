@@ -15,7 +15,6 @@ import { useFlightDraft } from '@/components/gameplay/FlightOrders/useFlightDraf
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { composerHoverMovementInfo } from '@/lib/battle-session/planning/movementIntentRoutes.followOn';
 import {
-  appendHoveredMovementProjection,
   buildMovementLegendState,
   canProjectMovementForSelectedUnit,
   getEffectiveMovementMps,
@@ -25,19 +24,14 @@ import {
 import {
   buildMovementGrid,
   buildMovementRangeLookup,
-  buildReachableKeySet,
   buildSelectedMovementModePlan,
   deriveBaseMovementRangeHexes,
   deriveHoveredMovementProjection,
-  getHoverMpCost,
   getHoveredMovementRangeHex,
-  getHoveredPath,
-  getHoverUnreachable,
   getRawMovementCapability,
   getSelectedUnitInfo,
   getSelectedUnitState,
   resolveMovementCapability,
-  selectMovementPlan,
   shouldClearPlannedMovement,
 } from '@/lib/battle-session/planning/movementRange';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
@@ -85,14 +79,10 @@ interface MovementPlanningResult {
   readonly mpLegend: MapMovementPointLegendState | undefined;
   readonly handleHexClick: (hex: IHexCoordinate) => void;
   readonly handleMovementModeSelect: (mode: MapMovementKind) => void;
-  /**
-   * Intent-first (tactical-movement-intent-composer, phase 3) outputs. When the
-   * composer is active for the selected unit these drive the map's Waypoint
-   * Layer and pop affordance; they are inert (empty / null) otherwise so the
-   * legacy path is untouched.
-   */
   /** The selected unit is an aircraft that takes flight orders. */
   readonly flying: boolean;
+  // Intent-first composer outputs follow. Gate what the map renders from them
+  // on `composerActive`.
   readonly composerActive: boolean;
   readonly budgetOptions: readonly IBudgetOption[] | undefined;
   /** The composed Locomotion Path legs so the Waypoint Layer can render markers. */
@@ -237,15 +227,11 @@ export function useGameMovementPlanning({
     [baseMovementRangeHexes],
   );
 
-  const baseReachableKeySet = useMemo(
-    () => buildReachableKeySet(baseMovementRangeHexes),
-    [baseMovementRangeHexes],
-  );
-
-  /** Legacy single-mode hover projection, as derived before perf P2. */
-  const resolveLegacyHover = useCallback(
-    (hoveredHex: IHexCoordinate | null) => {
-      const hoveredMovementProjection = deriveHoveredMovementProjection({
+  /** The single-mode reading of one hovered hex, priced from the unit's start. */
+  const resolveLegacyHoverInfo = useCallback(
+    (hoveredHex: IHexCoordinate | null) =>
+      getHoveredMovementRangeHex(hoveredHex, baseMovementRangeLookup) ??
+      deriveHoveredMovementProjection({
         hoveredHex,
         interactiveSession,
         selectedUnitState: mover.unit,
@@ -257,53 +243,18 @@ export function useGameMovementPlanning({
         environmentalConditions,
         optionalRules,
         hasJustStood,
-      });
-      const movementRangeHexes = appendHoveredMovementProjection(
-        baseMovementRangeHexes,
-        hoveredMovementProjection,
-      );
-      const isBaseRange = movementRangeHexes === baseMovementRangeHexes;
-      const reachableKeySet = isBaseRange
-        ? baseReachableKeySet
-        : buildReachableKeySet(movementRangeHexes);
-      const movementRangeLookup = isBaseRange
-        ? baseMovementRangeLookup
-        : buildMovementRangeLookup(movementRangeHexes);
-      const hoveredMovementRangeHex = getHoveredMovementRangeHex(
-        hoveredHex,
-        movementRangeLookup,
-      );
-      return {
-        movementRangeHexes,
-        hoveredMovementRangeHex,
-        hoveredPath: getHoveredPath(
-          hoveredMovementRangeHex,
-          selectedUnitState,
-          phase,
-        ),
-        hoverMpCost: getHoverMpCost(hoveredMovementRangeHex),
-        hoverUnreachable: getHoverUnreachable({
-          canProjectMovement,
-          hoveredHex,
-          movementRangeHexes,
-          reachableKeySet,
-        }),
-      };
-    },
+      }) ??
+      undefined,
     [
       interactiveSession,
-      selectedUnitState,
       mover,
       movementGrid,
       canProjectMovement,
       movementType,
-      baseMovementRangeHexes,
       baseMovementRangeLookup,
-      baseReachableKeySet,
       environmentalConditions,
       optionalRules,
       hasJustStood,
-      phase,
     ],
   );
 
@@ -323,15 +274,6 @@ export function useGameMovementPlanning({
     phase,
   ]);
 
-  // -------------------------------------------------------------------------
-  // Intent-first flow (tactical-movement-intent-composer, phase 3)
-  //
-  // When the composer is active for the selected unit, the map is driven by the
-  // `movementIntent` slice: simultaneous affordable-mode envelopes recomputed
-  // against remaining MP, a hover preview re-anchored at the last waypoint, and
-  // click-adds-waypoint. All costs come from `movement-system` via phase-1/2.
-  // The wiring lives in `useIntentComposerMap` to keep this hook focused.
-  // -------------------------------------------------------------------------
   const composerActive = Boolean(
     canProjectMovement && capability && selectedUnitState && movementGrid,
   );
@@ -347,9 +289,6 @@ export function useGameMovementPlanning({
     hasJustStood,
   });
 
-  // Effective map outputs: intent-first when the composer owns the map, legacy
-  // single-mode projection otherwise (so the legacy dock / legend still work
-  // until phase 4 removes them).
   const { envelopeHexes, resolveHoverPreview, composedLegs } = intentComposer;
   const envelopeRangeLookup = useMemo(
     () => buildMovementRangeLookup(envelopeHexes),
@@ -357,8 +296,9 @@ export function useGameMovementPlanning({
   );
   const resolveMovementHover = useCallback(
     (hoveredHex: IHexCoordinate | null): IGameplayMovementHover => {
-      // The path of the drafted flight stands on the map, hover or not.
-      if (flier)
+      // The path of the drafted flight stands on the map, hover or not. With
+      // the composer inactive there is no range or hovered cell to show.
+      if (flier || !composerActive)
         return {
           movementRange: baseMovementRangeHexes,
           hoverMovementInfo: undefined,
@@ -366,16 +306,6 @@ export function useGameMovementPlanning({
           hoverMpCost: undefined,
           hoverUnreachable: false,
         };
-      if (!composerActive) {
-        const legacy = resolveLegacyHover(hoveredHex);
-        return {
-          movementRange: legacy.movementRangeHexes,
-          hoverMovementInfo: legacy.hoveredMovementRangeHex,
-          highlightPath: legacy.hoveredPath,
-          hoverMpCost: legacy.hoverMpCost,
-          hoverUnreachable: legacy.hoverUnreachable,
-        };
-      }
       const hoverPreview = resolveHoverPreview(hoveredHex);
       const hoverMovementInfo = composerHoverMovementInfo({
         hoveredHex,
@@ -385,8 +315,7 @@ export function useGameMovementPlanning({
           envelopeRangeLookup,
         ),
         hasWaypoint: composedLegs.length > 0,
-        resolveLegacyInfo: () =>
-          resolveLegacyHover(hoveredHex).hoveredMovementRangeHex,
+        resolveLegacyInfo: () => resolveLegacyHoverInfo(hoveredHex),
       });
       return {
         movementRange: envelopeHexes,
@@ -408,7 +337,7 @@ export function useGameMovementPlanning({
       envelopeHexes,
       envelopeRangeLookup,
       resolveHoverPreview,
-      resolveLegacyHover,
+      resolveLegacyHoverInfo,
     ],
   );
 
@@ -423,21 +352,6 @@ export function useGameMovementPlanning({
         return;
       }
 
-      // The composer is inactive here, so no hover projection exists (it
-      // needs the same unit, capability, grid and projection gate) and the
-      // hover-inclusive lookup equals the base lookup.
-      const plan = selectMovementPlan({
-        hex,
-        canProjectMovement,
-        selectedUnitState,
-        movementRangeLookup: baseMovementRangeLookup,
-        movementType,
-      });
-      if (plan) {
-        setPlannedMovement(plan);
-        return;
-      }
-
       if (interactiveSession) {
         handleInteractiveHexClick(hex);
       } else {
@@ -448,12 +362,7 @@ export function useGameMovementPlanning({
       flier,
       composerActive,
       intentComposer,
-      canProjectMovement,
-      selectedUnitState,
-      baseMovementRangeLookup,
-      movementType,
       interactiveSession,
-      setPlannedMovement,
       handleInteractiveHexClick,
     ],
   );

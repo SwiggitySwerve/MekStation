@@ -2,7 +2,6 @@
  * A flush laser on a single casting can leave a cylindrical recess in a
  * square end plate. Recover the roll from its corners and the aim from its
  * rim. The floor of the recess slopes across the bore.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

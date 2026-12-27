@@ -7,8 +7,7 @@
  * `ICampaignInventory` the bay UI (CP2a) renders.
  *
  * The projection is derived and recomputed each day — it is never an
- * independently-mutated store. A campaign with no battles fought
- * produces an empty inventory with a zeroed summary.
+ * independently-mutated store.
  *
  * @module lib/campaign/inventory/projectCampaignInventory
  */
@@ -112,9 +111,6 @@ function mapInjuryLevel(
 ): IMedicalBayItem['injuryLevel'] {
   switch (status) {
     case CampaignPilotStatus.Wounded:
-      // A wounded pilot's severity scales with wound count at the
-      // caller; the base mapping treats Wounded as `light`/`serious`
-      // via the wound count refinement in `projectMedicalBay`.
       return 'light';
     case CampaignPilotStatus.Critical:
       return 'critical';
@@ -123,8 +119,6 @@ function mapInjuryLevel(
       return 'serious';
     case CampaignPilotStatus.KIA:
       return 'kia';
-    case CampaignPilotStatus.Active:
-    case CampaignPilotStatus.OnLeave:
     default:
       return 'none';
   }

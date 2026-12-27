@@ -15,10 +15,16 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import {
+  getCanonicalUnitService,
+  resetCanonicalUnitService,
+} from '@/services/units/CanonicalUnitService';
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
 import { unitNameValidator } from '@/services/units/UnitNameValidator';
 import { resetUnitRepository } from '@/services/units/UnitRepository';
 import { resetVersionRepository } from '@/services/units/VersionRepository';
+import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 
 import { saveUnitToLibrary } from '../unitLibrarySave';
@@ -26,13 +32,9 @@ import { loadUnitIntoTab } from '../useMultiUnitTabsController.helpers';
 import { clearSaveFamilies } from './saveStateFamilies.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 jest.mock('@/utils/logger', () => ({
   logger: {
@@ -121,6 +123,74 @@ export async function save(tabId: string, variant: string) {
     getTab,
     renameTab: useTabManagerStore.getState().renameTab,
   });
+}
+
+/** Opens a stock BattleMech through the load dialog's helper. */
+export async function openCanonical(
+  id: string,
+  missing = `Missing catalog design ${id}`,
+): Promise<TabInfo> {
+  const index = await getCanonicalUnitService().getIndex({
+    family: 'battlemechs',
+    strict: true,
+  });
+  const entry = index.find((unit) => unit.id === id);
+  if (!entry) throw new Error(missing);
+  return open(entry, 'canonical');
+}
+
+/** Opens a library design again in a new tab, keeping every cache. */
+export async function reopen(libraryId: string): Promise<string> {
+  const entry = (await customUnitApiService.list()).find(
+    (item) => item.id === libraryId,
+  );
+  if (!entry) throw new Error('Library entry missing');
+  return (await open(mapCustomUnitIndexEntry(entry), 'custom')).id;
+}
+
+/** Drop every editor store, tab, draft and repository cache; keep the database. */
+export async function coldReopen(customId: string): Promise<TabInfo> {
+  clearSaveFamilies();
+  useTabManagerStore.setState({ tabs: [], activeTabId: null });
+  localStorage.clear();
+  resetUnitRepository();
+  resetVersionRepository();
+  resetCanonicalUnitService();
+  const listed = (await customUnitApiService.list()).find(
+    (row) => row.id === customId,
+  );
+  if (!listed) throw new Error(`${customId} missing from the library`);
+  return open(mapCustomUnitIndexEntry(listed), 'custom');
+}
+
+/** The BattleMech editor store of a tab. */
+export function editor(
+  tabId: string,
+): NonNullable<ReturnType<typeof getUnitStore>> {
+  const store = getUnitStore(tabId);
+  if (!store) throw new Error(`no editor for ${tabId}`);
+  return store;
+}
+
+/** A save that must write; anything else fails with the outcome. */
+export async function saveOrThrow(tabId: string, variant: string) {
+  const outcome = await save(tabId, variant);
+  if (outcome.kind !== 'saved') throw new Error(JSON.stringify(outcome));
+  return outcome;
+}
+
+export async function libraryId(variant: string): Promise<string> {
+  const entry = (await customUnitApiService.list()).find(
+    (item) => item.variant === variant,
+  );
+  if (!entry) throw new Error(`Library entry ${variant} missing`);
+  return entry.id;
+}
+
+export async function recorded(id: string) {
+  const record = await customUnitApiService.getById(id);
+  if (!record) throw new Error(`Saved design ${id} missing`);
+  return record as unknown as Record<string, unknown>;
 }
 
 beforeAll(async () => {

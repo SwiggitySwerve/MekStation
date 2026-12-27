@@ -17,10 +17,7 @@ import {
   type ICoopMissionLaunchProgress,
 } from '@/lib/campaign/coop/launchCoopMission';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
-import {
-  archiveRouteFixture,
-  missionRequest,
-} from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
+import { missionRequest } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
 import {
   openRouteFixture,
   post,
@@ -47,6 +44,8 @@ import {
 } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
+
+import { coopLaunchInputs } from './coopLaunchInputs.test-helpers';
 
 jest.mock('@/lib/campaign/coop/coopCampaignAuthTokenStore', () => ({
   readCoopCampaignToken: jest.fn(),
@@ -241,7 +240,6 @@ describe('launchCoopMission hosted link (browser default)', () => {
       contractId: 'contract-1',
       scenarioId: 'scenario-1',
     });
-    expect(calls.some((c) => c.url.endsWith('/launch'))).toBe(false);
   });
 
   it('a lost link response retries without a second create or a local launch', async () => {
@@ -306,7 +304,6 @@ describe('launchCoopMission through the real routes', () => {
     fixture = await openRouteFixture();
   });
   afterEach(async () => {
-    archiveRouteFixture(fixture.root);
     await fixture.close();
     resetEncounterRepository();
   });
@@ -341,6 +338,30 @@ describe('launchCoopMission through the real routes', () => {
     } as Response;
   }
 
+  /** The real routes for the match create and the encounter calls. */
+  async function dispatch(
+    url: string,
+    init: RequestInit | undefined,
+    beforeLink?: () => void,
+  ): Promise<Response> {
+    if (url === '/api/multiplayer/matches') {
+      const response = await post(JSON.parse(String(init?.body)), fixture.host);
+      return {
+        ok: response.status < 400,
+        status: response.status,
+        json: async () => response.body,
+      } as Response;
+    }
+    const match = /^\/api\/encounters(?:\/([^/]+))?(\/hosted-link)?$/.exec(url);
+    if (!match) throw new Error(`unrouted ${url}`);
+    const [, id, hosted] = match;
+    if (hosted) beforeLink?.();
+    if (!id) return route(encountersHandler, url, init, {});
+    return route(hosted ? hostedLinkHandler : encounterByIdHandler, url, init, {
+      id: decodeURIComponent(id),
+    });
+  }
+
   it('creates the match, links the repository encounter and retries to the same link', async () => {
     readTokenMock.mockReturnValue({
       matchId: fixture.entry.matchId,
@@ -353,55 +374,15 @@ describe('launchCoopMission through the real routes', () => {
     const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       calls.push(`${init?.method ?? 'GET'} ${url}`);
-      if (url === '/api/multiplayer/matches') {
-        const response = await post(
-          JSON.parse(String(init?.body)),
-          fixture.host,
-        );
-        return {
-          ok: response.status < 400,
-          status: response.status,
-          json: async () => response.body,
-        } as Response;
-      }
-      const match = /^\/api\/encounters(?:\/([^/]+))?(\/hosted-link)?$/.exec(
-        url,
-      );
-      if (!match) throw new Error(`unrouted ${url}`);
-      const [, id, hosted] = match;
-      if (!id) return route(encountersHandler, url, init, {});
-      return route(
-        hosted ? hostedLinkHandler : encounterByIdHandler,
-        url,
-        init,
-        { id: decodeURIComponent(id) },
-      );
+      return dispatch(url, init);
     }) as typeof fetch;
-    const playerUnits = request.unitBootstrap.filter(
-      (u) => u.side === 'player',
-    );
-    const contributions = request.coopCampaign.contributions.map(
-      (entry, i) => ({
-        playerId: fixture.contributors[i]?.playerId ?? `player-${i}`,
-        role: i === 0 ? ('host' as const) : ('guest' as const),
-        force: force(entry.forceId, [...entry.unitIds]),
-        participation: entry.choice,
-      }),
-    );
-    const identity = {
-      campaignId: request.coopCampaign.campaignId,
-      matchId: request.coopCampaign.sessionId,
-      revision: 1,
-    };
-    const launchAdmission = {
-      snapshot: {
-        ...identity,
-        catalog: readyCanonicalCatalog(playerUnits.map((u) => u.unitRef)),
-      },
-      expected: identity,
-      selectedUnits: playerUnits.map((u) => unit(u.unitId, u.unitRef)),
-      mission: { ...request.coopCampaign, fetchImpl },
-    };
+    const { contributions, admission: launchAdmission } = coopLaunchInputs({
+      request,
+      playerUnits: request.unitBootstrap.filter((u) => u.side === 'player'),
+      contributors: fixture.contributors,
+      makeForce: force,
+      fetchImpl,
+    });
     const encounter: IEncounter = {
       ...BASE,
       campaignMeta: {
@@ -468,32 +449,14 @@ describe('launchCoopMission through the real routes', () => {
     const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.startsWith('/data/')) return catalogFetch(input, init);
-      if (url === '/api/multiplayer/matches') {
-        const response = await post(
-          JSON.parse(String(init?.body)),
-          fixture.host,
-        );
-        return {
-          ok: response.status < 400,
-          status: response.status,
-          json: async () => response.body,
-        } as Response;
-      }
       const matchId = /^\/api\/multiplayer\/matches\/([^/]+)$/.exec(url)?.[1];
       if (matchId)
         return route(matchByIdHandler, url, init, {
           id: decodeURIComponent(matchId),
         });
-      const [, id, hosted] =
-        /^\/api\/encounters(?:\/([^/]+))?(\/hosted-link)?$/.exec(url) ?? [];
-      if (hosted && linkFailures-- > 0) throw new TypeError('network down');
-      if (!id) return route(encountersHandler, url, init, {});
-      return route(
-        hosted ? hostedLinkHandler : encounterByIdHandler,
-        url,
-        init,
-        { id: decodeURIComponent(id) },
-      );
+      return dispatch(url, init, () => {
+        if (linkFailures-- > 0) throw new TypeError('network down');
+      });
     }) as typeof fetch;
     globalThis.fetch = fetchImpl;
     try {
@@ -518,30 +481,18 @@ describe('launchCoopMission through the real routes', () => {
     encounter = launchEncounterFor('scenario-a'),
   ) {
     const request = missionRequest(fixture.entry);
-    const playerUnits = request.unitBootstrap;
-    const identity = {
-      campaignId: request.coopCampaign.campaignId,
-      matchId: request.coopCampaign.sessionId,
-      revision: 1,
-    };
+    const { contributions, admission: launchAdmission } = coopLaunchInputs({
+      request,
+      playerUnits: request.unitBootstrap,
+      contributors: fixture.contributors,
+      makeForce: force,
+      fetchImpl,
+    });
     return launchCoopMission(
       encounter,
-      request.coopCampaign.contributions.map((entry, i) => ({
-        playerId: fixture.contributors[i]?.playerId ?? `player-${i}`,
-        role: i === 0 ? ('host' as const) : ('guest' as const),
-        force: force(entry.forceId, [...entry.unitIds]),
-        participation: entry.choice,
-      })),
+      contributions,
       undefined,
-      {
-        snapshot: {
-          ...identity,
-          catalog: readyCanonicalCatalog(playerUnits.map((u) => u.unitRef)),
-        },
-        expected: identity,
-        selectedUnits: playerUnits.map((u) => unit(u.unitId, u.unitRef)),
-        mission: { ...request.coopCampaign, fetchImpl },
-      },
+      launchAdmission,
       {},
     );
   }

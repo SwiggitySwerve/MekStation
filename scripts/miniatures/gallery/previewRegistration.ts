@@ -1,7 +1,6 @@
 /**
  * A simplified plate can leave no board contact close enough to the
  * studio anchor. Look for one neighboring ray supported by both meshes.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

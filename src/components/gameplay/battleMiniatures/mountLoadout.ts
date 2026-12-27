@@ -2,7 +2,6 @@
  * The mount list the board hands to the assembler. A saved unit and a
  * disclosed roster carry no weapon tonnage. The customizer has it from its
  * unit store, so the board reads it from the same catalog.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';

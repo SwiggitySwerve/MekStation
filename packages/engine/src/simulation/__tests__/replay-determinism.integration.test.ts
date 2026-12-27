@@ -10,55 +10,16 @@
  *     - THEN result1.events.length MUST equal result2.events.length
  *     - AND JSON.stringify(result1.events) MUST equal JSON.stringify(result2.events)
  *
- * History:
- *   These tests were `it.skip`'d after CI observed a divergence (103 vs
- *   516 events on the seed=42 Atlas mirror at the full turn ceiling) and
- *   the investigation was deferred to an `add-engine-determinism-audit`
- *   follow-on. That follow-on is now done: the divergence was three
- *   un-seeded `Math.random` consumers in the engine's damage path — the
- *   physical-attack `resolveDamage` call and the pilot-consciousness roll
- *   it reaches were not threaded with the runner's seeded `D6Roller`. A
- *   failed consciousness roll ends the battle early, producing exactly
- *   the observed event-count divergence. The fix threads the seeded
- *   roller end-to-end; the third test below is a permanent tripwire that
- *   throws if any code on the engine path consumes `Math.random`.
+ * The two runs are compared event by event, and a run must not call
+ * `Math.random`.
  */
 
-import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
-import { GameSide } from '@/types/gameplay';
-
 import type { ISimulationConfig, ISimulationResult } from '../core/types';
-import type { IHydratedUnitData } from '../runner/UnitHydration';
 
 import { SimulationRunner } from '../runner/SimulationRunner';
+import { buildAtlasMirrorHydration } from './atlasMirror.test-helpers';
 
 jest.setTimeout(60_000);
-
-async function buildAtlasMirrorHydration(): Promise<
-  ReadonlyMap<string, IHydratedUnitData>
-> {
-  const atlas = catalogUnitById('atlas-as7-d');
-  if (!atlas) throw new Error('Atlas catalog miss');
-
-  const map = new Map<string, IHydratedUnitData>();
-  map.set('player-1', {
-    runnerUnitId: 'player-1',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    fullUnit: atlas,
-    gunnery: 4,
-    piloting: 5,
-  });
-  map.set('opponent-1', {
-    runnerUnitId: 'opponent-1',
-    side: GameSide.Opponent,
-    position: { q: 0, r: 0 },
-    fullUnit: atlas,
-    gunnery: 4,
-    piloting: 5,
-  });
-  return map;
-}
 
 /**
  * Strip the `durationMs` and `timestamp` fields before comparison —
@@ -108,7 +69,7 @@ describe('Event log replay determinism audit', () => {
    */
   it('seed=42 Atlas mirror produces identical event logs at full turnLimit', async () => {
     const seed = 42;
-    const hydration = await buildAtlasMirrorHydration();
+    const hydration = buildAtlasMirrorHydration();
     const config: ISimulationConfig = {
       seed,
       turnLimit: 200, // clamped to MAX_TURNS internally
@@ -153,7 +114,7 @@ describe('Event log replay determinism audit', () => {
    * hydration runs first and is outside the determinism contract.
    */
   it('seed=42 Atlas mirror consumes zero Math.random entropy on the engine path', async () => {
-    const hydration = await buildAtlasMirrorHydration();
+    const hydration = buildAtlasMirrorHydration();
     const config: ISimulationConfig = {
       seed: 42,
       turnLimit: 200, // clamped to MAX_TURNS internally

@@ -2,7 +2,6 @@
  * Some bipeds have a broad shoulder yoke above a chin launcher, with one
  * arm and the opposite leg mirrored inward. Keep the source under review
  * even when the new seams can be closed on the actual artist castings.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

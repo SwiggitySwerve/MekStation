@@ -86,7 +86,6 @@ export function deriveGroundRangeHex(
   const allowedCost = allowedPathCostFor(
     input.grid,
     path,
-    input.movementMode,
     input.pathBudget,
     input.maxPathCost,
   );

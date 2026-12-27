@@ -136,12 +136,10 @@ import { useEncounterStore } from '@/stores/useEncounterStore';
 // Render helper — flushes the mount-effect before returning.
 // =============================================================================
 
-async function renderPage(): Promise<ReturnType<typeof render>> {
-  let result: ReturnType<typeof render>;
+async function renderPage(): Promise<void> {
   await act(async () => {
-    result = render(<EncountersListPage />);
+    render(<EncountersListPage />);
   });
-  return result!;
 }
 
 // =============================================================================

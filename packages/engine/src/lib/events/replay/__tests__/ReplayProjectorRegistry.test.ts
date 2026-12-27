@@ -211,39 +211,27 @@ describe('replay projector registry', () => {
   });
 
   it('a projector deciding every supported discriminant passes the gate', () => {
-    const complete = new ReplayProjector<ICountState>({
-      projectorId: 'test.gate-probe',
-      projectorVersion: 1,
-      initialState: () => ({ applied: 0, lastEventType: null }),
-      decisions: REPLAY_BASELINE_CANONICAL_EVENT_TYPES.map((eventType) => ({
-        eventType,
-        decision: {
-          kind: 'no-state-change' as const,
-          reason:
-            'gate probe: synthetic decision proving the completeness gate',
-        },
-      })),
-    });
+    const gateProbe = (eventTypes: readonly string[]) =>
+      new ReplayProjector<ICountState>({
+        projectorId: 'test.gate-probe',
+        projectorVersion: 1,
+        initialState: () => ({ applied: 0, lastEventType: null }),
+        decisions: eventTypes.map((eventType) => ({
+          eventType,
+          decision: {
+            kind: 'no-state-change' as const,
+            reason: 'gate probe: synthetic decision',
+          },
+        })),
+      });
+    const complete = gateProbe(REPLAY_BASELINE_CANONICAL_EVENT_TYPES);
     expect(() =>
       assertReplayProjectorCompleteness(
         complete,
         REPLAY_BASELINE_CANONICAL_EVENT_TYPES,
       ),
     ).not.toThrow();
-    const partial = new ReplayProjector<ICountState>({
-      projectorId: 'test.gate-probe-partial',
-      projectorVersion: 1,
-      initialState: () => ({ applied: 0, lastEventType: null }),
-      decisions: REPLAY_BASELINE_CANONICAL_EVENT_TYPES.slice(1).map(
-        (eventType) => ({
-          eventType,
-          decision: {
-            kind: 'no-state-change' as const,
-            reason: 'gate probe: synthetic decision',
-          },
-        }),
-      ),
-    });
+    const partial = gateProbe(REPLAY_BASELINE_CANONICAL_EVENT_TYPES.slice(1));
     const error = expectProjectionError(() =>
       assertReplayProjectorCompleteness(
         partial,

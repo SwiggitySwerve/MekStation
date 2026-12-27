@@ -2,16 +2,8 @@
  * Tests for Hash Utilities
  */
 
-import { EventCategory, type IBaseEvent } from '@/types/events';
-
-import { resetSequence } from '../eventFactory';
 // Jest globals are available
-import {
-  toCanonicalJson,
-  sha256Sync,
-  hashEvent,
-  hashState,
-} from '../hashUtils';
+import { toCanonicalJson, sha256Sync, hashState } from '../hashUtils';
 
 describe('toCanonicalJson', () => {
   it('should sort object keys alphabetically', () => {
@@ -45,52 +37,6 @@ describe('sha256Sync', () => {
     expect(sha256Sync('The quick brown fox jumps over the lazy dog')).toBe(
       'd7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592',
     );
-  });
-});
-
-describe('hashEvent', () => {
-  beforeEach(() => {
-    resetSequence();
-  });
-
-  it('should produce consistent hash for same event', () => {
-    const event: IBaseEvent = {
-      id: 'e1',
-      sequence: 1,
-      timestamp: '2026-01-20T00:00:00.000Z',
-      category: EventCategory.Game,
-      type: 'test',
-      payload: { data: 'test' },
-      context: { gameId: 'g1' },
-    };
-
-    const hash1 = hashEvent(event);
-    const hash2 = hashEvent(event);
-    expect(hash1).toBe(hash2);
-  });
-
-  it('should produce different hash for different events', () => {
-    const event1: IBaseEvent = {
-      id: 'e1',
-      sequence: 1,
-      timestamp: '2026-01-20T00:00:00.000Z',
-      category: EventCategory.Game,
-      type: 'test',
-      payload: {},
-      context: {},
-    };
-
-    const event2: IBaseEvent = {
-      id: 'e2',
-      sequence: 2,
-      timestamp: '2026-01-20T00:00:00.000Z',
-      category: EventCategory.Game,
-      type: 'test',
-      payload: {},
-      context: {},
-    };
-
-    expect(hashEvent(event1)).not.toBe(hashEvent(event2));
   });
 });
 

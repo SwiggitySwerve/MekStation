@@ -15,7 +15,6 @@ import { GameEngine } from '@/engine/GameEngine';
 import {
   GameEventType,
   GameSide,
-  type IDamageAppliedPayload,
   type IGameEndedPayload,
   type IGameEvent,
   type IGameSession,
@@ -28,6 +27,8 @@ import {
   derivePostBattleReport,
   victoryReasonLabel,
 } from '@/utils/gameplay/postBattleReport';
+
+import { seededHit } from './seededHit.test-helpers';
 
 const config = {
   mapRadius: 10,
@@ -68,54 +69,39 @@ function injectDamageEvent(
   targetId: string,
   damage: number,
 ): IGameSession {
-  const baseSeq = session.events.length;
-  const turn = session.currentState.turn;
-  const phase = session.currentState.phase;
-
-  // Need an AttackResolved first so the report can attribute damage.
-  const resolvedEvent: IGameEvent = {
-    id: `seed-resolved-${baseSeq}`,
-    gameId: session.id,
-    sequence: baseSeq,
-    timestamp: new Date().toISOString(),
-    type: GameEventType.AttackResolved,
-    turn,
-    phase,
-    actorId: attackerId,
-    payload: {
-      attackerId,
-      targetId,
-      weaponId: 'ml-1',
-      roll: 10,
-      toHitNumber: 4,
-      hit: true,
-      location: 'center_torso',
-      damage,
-    },
-  };
-  const damageEvent: IGameEvent = {
-    id: `seed-damage-${baseSeq + 1}`,
-    gameId: session.id,
-    sequence: baseSeq + 1,
-    timestamp: new Date().toISOString(),
-    type: GameEventType.DamageApplied,
-    turn,
-    phase,
-    actorId: targetId,
-    payload: {
-      unitId: targetId,
-      location: 'center_torso',
-      damage,
-      armorRemaining: 10,
-      structureRemaining: 10,
-      locationDestroyed: false,
-    } as IDamageAppliedPayload,
-  };
-  const newEvents = [...session.events, resolvedEvent, damageEvent];
+  const hit = seededHit(session, attackerId, targetId, damage, {
+    armorRemaining: 10,
+    structureRemaining: 10,
+    locationDestroyed: false,
+  });
+  const newEvents = [...session.events, ...hit];
   return {
     ...session,
     events: newEvents,
     currentState: deriveState(session.id, newEvents),
+  };
+}
+
+/** The session with a hand-made `GameEnded` that the player side won. */
+function endedForPlayer(
+  session: IGameSession,
+  reason: IGameEndedPayload['reason'],
+): IGameSession {
+  const endedEvent: IGameEvent = {
+    id: 'seed-ended',
+    gameId: session.id,
+    sequence: session.events.length,
+    timestamp: new Date().toISOString(),
+    type: GameEventType.GameEnded,
+    turn: session.currentState.turn,
+    phase: session.currentState.phase,
+    payload: { winner: GameSide.Player, reason } as IGameEndedPayload,
+  };
+  const events = [...session.events, endedEvent];
+  return {
+    ...session,
+    events,
+    currentState: deriveState(session.id, events),
   };
 }
 
@@ -177,26 +163,9 @@ describe('add-victory-and-post-battle-summary — smoke test', () => {
       session = startGame(session, GameSide.Player);
       session = injectDamageEvent(session, 'attacker', 'target', 20);
 
-      // Manually inject a GameEnded for the player side so MVP picks
-      // attacker (the only damage-dealing player unit).
-      const endedEvent: IGameEvent = {
-        id: 'seed-ended',
-        gameId: session.id,
-        sequence: session.events.length,
-        timestamp: new Date().toISOString(),
-        type: GameEventType.GameEnded,
-        turn: session.currentState.turn,
-        phase: session.currentState.phase,
-        payload: {
-          winner: GameSide.Player,
-          reason: 'destruction',
-        } as IGameEndedPayload,
-      };
-      session = {
-        ...session,
-        events: [...session.events, endedEvent],
-        currentState: deriveState(session.id, [...session.events, endedEvent]),
-      };
+      // The player side wins, so MVP picks attacker (the only
+      // damage-dealing player unit).
+      session = endedForPlayer(session, 'destruction');
 
       const report = derivePostBattleReport(session);
       expect(report.winner).toBe(GameSide.Player);
@@ -207,24 +176,7 @@ describe('add-victory-and-post-battle-summary — smoke test', () => {
       let session = createGameSession(config, units);
       session = startGame(session, GameSide.Player);
       // Player wins via concede with zero damage on the field.
-      const endedEvent: IGameEvent = {
-        id: 'seed-ended',
-        gameId: session.id,
-        sequence: session.events.length,
-        timestamp: new Date().toISOString(),
-        type: GameEventType.GameEnded,
-        turn: session.currentState.turn,
-        phase: session.currentState.phase,
-        payload: {
-          winner: GameSide.Player,
-          reason: 'concede',
-        } as IGameEndedPayload,
-      };
-      session = {
-        ...session,
-        events: [...session.events, endedEvent],
-        currentState: deriveState(session.id, [...session.events, endedEvent]),
-      };
+      session = endedForPlayer(session, 'concede');
 
       const report = derivePostBattleReport(session);
       expect(report.mvpUnitId).toBeNull();
@@ -240,29 +192,20 @@ describe('add-victory-and-post-battle-summary — smoke test', () => {
     });
 
     it('does not blame one opponent in a free-for-all', () => {
-      const report = derivePostBattleReport(
-        createGameSession(
-          {
-            mapRadius: 5,
-            turnLimit: 0,
-            victoryConditions: [],
-            optionalRules: [],
-          },
-          [],
-        ),
-      );
-      const [unit] = [
-        { side: GameSide.Player },
-      ] as unknown as typeof report.units;
-      const conceded = { ...report, reason: 'concede' as const };
-      const third = { ...unit!, side: Object.values(GameSide)[2]! };
-      expect(battleEndLabel({ ...conceded, units: [unit!, third] })).toBe(
+      const conceded = {
+        reason: 'concede' as const,
+        winner: 'draw' as const,
+        log: [],
+      };
+      const player = { side: GameSide.Player };
+      const third = { side: GameSide.Third };
+      expect(battleEndLabel({ ...conceded, units: [player, third] })).toBe(
         'Last side standing',
       );
       expect(
-        battleEndLabel({ ...conceded, units: [unit!, third] }, 'defeat'),
+        battleEndLabel({ ...conceded, units: [player, third] }, 'defeat'),
       ).toBe('Last side standing');
-      expect(battleEndLabel({ ...conceded, units: [unit!] })).toBe(
+      expect(battleEndLabel({ ...conceded, units: [player] })).toBe(
         'Opponent conceded',
       );
     });

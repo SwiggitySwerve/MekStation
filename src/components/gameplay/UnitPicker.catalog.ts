@@ -3,6 +3,7 @@
 import type { IUnitIndexEntry } from '@/services/core/types';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
+import { getUnitIndexWeightClass } from '@/services/units/unitWeightClass';
 import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isVehicleUnitType } from '@/utils/construction/vehicle/weightClass';
@@ -14,14 +15,6 @@ import { modelBody } from './miniatureAssets/catalog';
 
 export type TonnageFilter = 'all' | 'light' | 'medium' | 'heavy' | 'assault';
 
-const TONNAGE_FILTERS: Record<TonnageFilter, (tonnage: number) => boolean> = {
-  all: () => true,
-  light: (tonnage) => tonnage <= 35,
-  medium: (tonnage) => tonnage > 35 && tonnage <= 55,
-  heavy: (tonnage) => tonnage > 55 && tonnage <= 75,
-  assault: (tonnage) => tonnage > 75,
-};
-
 /**
  * Vehicles filter by their index class, which the index mapper takes from the
  * vehicle owner (3.2.9; support size needs the motion type the row carries).
@@ -31,13 +24,18 @@ function matchesTonnageFilter(
   entry: IUnitIndexEntry,
   filter: TonnageFilter,
 ): boolean {
+  if (filter === 'all') return true;
   // The filter is hidden for these families, so an old choice is ignored.
   if (entry.family === 'protomechs' || infantryKind({ unitType: entry.family }))
     return true;
-  if (filter === 'all' || !isVehicleUnitType(entry.unitType)) {
-    return TONNAGE_FILTERS[filter](entry.tonnage);
+  if (isVehicleUnitType(entry.unitType)) {
+    return mapWeightClass(entry.weightClass).toLowerCase() === filter;
   }
-  return mapWeightClass(entry.weightClass).toLowerCase() === filter;
+  const tonnage = Number(entry.tonnage);
+  return (
+    !Number.isNaN(tonnage) &&
+    getUnitIndexWeightClass(tonnage).toLowerCase() === filter
+  );
 }
 
 export function toSelection(entry: IUnitIndexEntry): ISkirmishUnitSelection {
@@ -89,7 +87,6 @@ export function filterCatalog({
   readonly page?: number;
 }): ICatalogFilterResult {
   const selectedIds = new Set(selectedUnits.map((unit) => unit.unitId));
-  const query = searchQuery.trim().toLowerCase();
 
   const matches = catalog
     .filter((entry) => isSkirmishFamily(entry.family))
@@ -97,7 +94,7 @@ export function filterCatalog({
     .filter(
       (entry) => !selectedIds.has(formatUnitReference(entry.id, entry.family)),
     )
-    .filter((entry) => matchesSearch(entry, query))
+    .filter((entry) => unitNameIncludes(entry, searchQuery))
     .filter((entry) => matchesTonnageFilter(entry, tonnageFilter));
   const lastPage = Math.max(
     0,
@@ -110,8 +107,4 @@ export function filterCatalog({
     page: current,
     total: matches.length,
   };
-}
-
-function matchesSearch(entry: IUnitIndexEntry, query: string): boolean {
-  return unitNameIncludes(entry, query);
 }

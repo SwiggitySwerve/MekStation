@@ -102,14 +102,14 @@ export function referenceMoveCandidates(
       if (distance > 0 && isOccupied(grid, destination)) continue;
       const path =
         movementType !== MovementType.Jump && distance > 0
-          ? findPath(
+          ? findPath({
               grid,
-              position.coord,
-              destination,
-              Infinity,
-              groundMode,
-              movementContext,
-            )
+              start: position.coord,
+              end: destination,
+              maxCost: Infinity,
+              movementType: groundMode,
+              context: movementContext,
+            })
           : null;
       if (movementType !== MovementType.Jump && distance > 0 && !path) continue;
 

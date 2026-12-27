@@ -17,6 +17,8 @@ import {
   resolveCapitalDriveCoreType,
 } from '@/utils/construction/aerospace/sourceFamily';
 
+export { CAPITAL_DESIGN_TYPES } from '@/services/units/unitLoaderService/capitalShipConstructionSource';
+
 /** How a caller reads one file's blocks. */
 export interface ICapitalBlocks {
   /** Whether the file has the block. */
@@ -149,12 +151,6 @@ export function defaultCapitalDesignCode(unitType: UnitType): number {
     unitType === UnitType.DROPSHIP || unitType === UnitType.WARSHIP,
   );
 }
-
-/** BLKFile `designtype` (Aero.java:437-438). */
-export const CAPITAL_DESIGN_TYPES: ReadonlyMap<number, string> = new Map([
-  [0, 'CIVILIAN'],
-  [1, 'MILITARY'],
-]);
 
 /** Only a DropShip states its motion; `spheroid` in any case is spheroid. */
 export function capitalMotionType(

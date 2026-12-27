@@ -364,9 +364,6 @@ describe('Construction Rules', () => {
     });
   });
 
-  // ============================================================================
-  // Structural weight
-  // ============================================================================
   describe('structural weight', () => {
     it('should sum all structural component weights', () => {
       const config = createValidConfig();
@@ -404,9 +401,6 @@ describe('Construction Rules', () => {
     });
   });
 
-  // ============================================================================
-  // validateConstruction (full validation)
-  // ============================================================================
   describe('validateConstruction', () => {
     it('should validate a proper mech configuration', () => {
       const config = createValidConfig();

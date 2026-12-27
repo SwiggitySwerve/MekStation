@@ -1,13 +1,9 @@
 /**
  * Combat ranged and indirect attack baseline schema pack.
  *
- * Strict concrete v1 payload schemas for the fourteen ranged/indirect
- * discriminants the frozen schema-pack-inventory row assigns to this
- * pack: `AttackDeclared`, `AttackInvalid`, `AttackLocked`,
- * `AttacksRevealed`, `AttackResolved`, `SpottingDeclared`, the four
- * indirect-fire payloads, `AmmoConsumed`, `AMSInterception`,
- * `DesignatorMarkerApplied`, and `WeaponJamChanged` — registered at baseline v1 with no
- * transitions, keyed by the RUNTIME `GameEventType` values.
+ * Strict concrete v1 payload schemas for the `CombatRangedEventType` events,
+ * registered at baseline v1 with no transitions, keyed by the RUNTIME
+ * `GameEventType` values.
  *
  * `attack_resolved` is a UNION of the public payload and the fog-of-war
  * redacted form (`IRedactedAttackResolvedPayload` — attacker/weapon

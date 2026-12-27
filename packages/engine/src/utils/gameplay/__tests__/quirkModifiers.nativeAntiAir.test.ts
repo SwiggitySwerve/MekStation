@@ -1,4 +1,3 @@
-import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type {
   IAttackerState,
   ITargetState,
@@ -37,6 +36,7 @@ import {
 } from '../gameState/__tests__/initialization.combatState.fixtures';
 import { hasQuirk, QUIRK_CATALOG, UNIT_QUIRK_IDS } from '../quirkModifiers';
 import { calculateToHit } from '../toHit';
+import { catalogQuirkSource } from './quirkModifiers.prototypeRanged.fixtures';
 
 // MegaMek48fcb2f64 Quirks.java:75; OptionsConstants.java:44;
 // ComputeAbilityMods.java:64-68. The merged airborne owner supplies the fact.
@@ -172,16 +172,7 @@ describe('native unit Anti-Air game effect', () => {
   });
 
   it('consumes the real converted Orion native key through the public source hydrator', () => {
-    const source: IFullUnit = {
-      id: orion.id,
-      chassis: orion.chassis,
-      variant: orion.model,
-      tonnage: orion.tonnage,
-      techBase: orion.techBase,
-      era: orion.era,
-      unitType: orion.unitType,
-      quirks: orion.quirks,
-    };
+    const source = catalogQuirkSource(orion);
     const quirks = hydrateUnitQuirksFromFullUnit(source);
     expect(quirks).toContain('anti_air');
     const context = { ...target, isAirborne: true };
@@ -214,7 +205,6 @@ const weapon: IWeaponAttack = {
   shortRange: 20,
   mediumRange: 30,
   longRange: 40,
-  isCluster: false,
 };
 const scenarios: readonly {
   name: string;

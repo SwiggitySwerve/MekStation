@@ -134,19 +134,9 @@ export interface IImpactBetweenHeadsInput {
 }
 
 /**
- * The comparison itself, with nothing around it: no database, no branch
- * store, no seal, and no possibility of a write.
- *
- * Extracted so the GM's PREVIEW of a rewind and the ACTIVATION that
- * follows it run the same comparison rather than two implementations
- * that agree until one is edited. The preview is only trustworthy if it
- * reports what activation would actually do, and the cheapest way to
- * guarantee that is for there to be one derivation.
- *
- * The impure halves stay outside deliberately: materialising the two
- * heads and reading the checkpoint rows are the caller's job, because
- * they are what differs between a sealed candidate (read through its
- * branch row) and a preview (read as a truncation of the prior branch).
+ * The comparison itself: no database, no branch store, no write. The GM's
+ * PREVIEW of a rewind and the ACTIVATION both run it, so they cannot differ.
+ * Callers supply both histories and the checkpoint rows they read.
  */
 export function deriveImpactBetween(
   input: IImpactBetweenHeadsInput,

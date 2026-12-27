@@ -3,7 +3,6 @@
  * jump jet and weapon add-on cells it cannot place as source-only cells
  * (`bvContext.sourceOnlySlots`). Draw them only where each cell is one real,
  * unambiguous installation, and never change the loaded state.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { ISourceOnlyCriticalSlot } from '@/services/units/unitLoaderService/criticalSlotRecognitionTypes';
 import type { UnitState } from '@/unit-editor/unitState';

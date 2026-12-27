@@ -10,7 +10,6 @@ import { isP2PMatchId } from '@/hooks/useP2PReconnectSession.defaults';
 export const GAMES_ROUTE = '/gameplay/games';
 const LOCAL_BATTLE_ROUTE = '/gameplay/games/[id]';
 
-/** One row of the battle menu. */
 export const BATTLE_MENU_ITEM = `border-tactical-border bg-tactical-surface-raised text-tactical-text hover:bg-tactical-surface-hover min-h-11 w-full cursor-pointer rounded-md border px-3 text-left text-sm font-medium transition-colors ${FOCUS_RING}`;
 
 /**

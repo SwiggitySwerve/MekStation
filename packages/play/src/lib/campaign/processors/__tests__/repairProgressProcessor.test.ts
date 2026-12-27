@@ -1,9 +1,6 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
-import type {
-  IUnitCombatState,
-  IUnitMaxState,
-} from '@/types/campaign/UnitCombatState';
+import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -12,22 +9,16 @@ import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import { repairProgressProcessor } from '../repairProgressProcessor';
 
-interface ITestPartsInventoryItem {
-  readonly inventoryId: string;
-  readonly partId: string;
-  readonly partName: string;
-  readonly quantity: number;
-  readonly source: 'salvage' | 'acquisition' | 'manual' | 'repair-return';
-  readonly acquiredAt: string;
-}
-
-type ICampaignWithRepairProgress = ICampaign & {
-  readonly partsInventory?: readonly ITestPartsInventoryItem[];
-  readonly repairQueue?: readonly IRepairTicket[];
-  readonly unitMaxStates?: Readonly<Record<string, IUnitMaxState>>;
-};
-
 const TEST_DATE = new Date('3025-03-01T00:00:00.000Z');
+
+const TWO_PLATES = {
+  inventoryId: 'part-bin-1',
+  partId: 'standard-armor-plate',
+  partName: 'Standard armor plate',
+  quantity: 2,
+  source: 'salvage',
+  acquiredAt: '3025-02-25T00:00:00.000Z',
+} as const;
 
 function makeCombatState(): IUnitCombatState {
   return {
@@ -58,9 +49,7 @@ function makeTicket(overrides: Partial<IRepairTicket> = {}): IRepairTicket {
   };
 }
 
-function makeCampaign(
-  overrides: Partial<ICampaignWithRepairProgress> = {},
-): ICampaignWithRepairProgress {
+function makeCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
   return {
     id: 'camp-1',
     name: 'Repair Test',
@@ -139,7 +128,7 @@ describe('repairProgressProcessor', () => {
     const campaign = makeCampaign({ repairQueue: [makeTicket()] });
 
     const result = repairProgressProcessor.process(campaign, TEST_DATE);
-    const updated = result.campaign as ICampaignWithRepairProgress;
+    const updated = result.campaign;
 
     expect(updated.repairQueue?.[0].status).toBe('completed');
     expect(updated.repairQueue?.[0].remainingHours).toBe(0);
@@ -163,7 +152,7 @@ describe('repairProgressProcessor', () => {
     });
 
     const result = repairProgressProcessor.process(campaign, TEST_DATE);
-    const updated = result.campaign as ICampaignWithRepairProgress;
+    const updated = result.campaign;
 
     expect(updated.repairQueue?.[0].status).toBe('parts-needed');
     expect(
@@ -182,20 +171,11 @@ describe('repairProgressProcessor', () => {
     });
     const campaign = makeCampaign({
       repairQueue: [ticket],
-      partsInventory: [
-        {
-          inventoryId: 'part-bin-1',
-          partId: 'standard-armor-plate',
-          partName: 'Standard armor plate',
-          quantity: 2,
-          source: 'salvage',
-          acquiredAt: '3025-02-25T00:00:00.000Z',
-        },
-      ],
+      partsInventory: [TWO_PLATES],
     });
 
     const result = repairProgressProcessor.process(campaign, TEST_DATE);
-    const updated = result.campaign as ICampaignWithRepairProgress;
+    const updated = result.campaign;
 
     expect(updated.repairQueue?.[0].status).toBe('completed');
     expect(updated.partsInventory).toEqual([]);
@@ -267,20 +247,11 @@ describe('repairProgressProcessor', () => {
     });
     const campaign = makeCampaign({
       repairQueue: [earlier, later],
-      partsInventory: [
-        {
-          inventoryId: 'part-bin-1',
-          partId: 'standard-armor-plate',
-          partName: 'Standard armor plate',
-          quantity: 2,
-          source: 'salvage',
-          acquiredAt: '3025-02-25T00:00:00.000Z',
-        },
-      ],
+      partsInventory: [TWO_PLATES],
     });
 
     const result = repairProgressProcessor.process(campaign, TEST_DATE);
-    const queue = (result.campaign as ICampaignWithRepairProgress).repairQueue;
+    const queue = result.campaign.repairQueue;
 
     expect(queue?.map((ticket) => ticket.ticketId)).toEqual([
       'earlier-priority-1',

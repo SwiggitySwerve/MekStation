@@ -73,11 +73,12 @@ export type CatalogCheckFn = () => ICatalogCheckResult;
 
 export interface IBaseSubtypeObservation<
   TStatus extends string = Exclude<BehaviorProbeStatus, 'inapplicable'>,
+  TValue = boolean,
 > {
   readonly subtype: string;
   readonly owner: string;
   readonly status: TStatus;
-  readonly observed: boolean | null;
+  readonly observed: TValue | null;
   readonly reason: string | null;
 }
 
@@ -85,12 +86,13 @@ export interface ICellProbeResult<
   TKey extends string,
   TStatus extends string,
   TObs,
+  TValue = boolean,
 > {
   readonly key: TKey;
   readonly family: string;
   readonly verifierClass: string;
   readonly status: TStatus;
-  readonly value: boolean | null;
+  readonly value: TValue | null;
   readonly owner: string | null;
   readonly javaPin: IRulePin | null;
   readonly reason: string | null;
@@ -119,7 +121,7 @@ export function emptyCellResult<TKey extends string, TStatus extends string>(
   status: TStatus,
   javaPin: IRulePin | null,
   reason: string,
-): ICellProbeResult<TKey, TStatus, never> {
+): ICellProbeResult<TKey, TStatus, never, never> {
   return {
     key,
     family,
@@ -139,7 +141,7 @@ export function checkCatalogForCell<TKey extends string>(
   verifierClass: string,
   javaPin: IRulePin,
   checkCatalog: CatalogCheckFn,
-): ICellProbeResult<TKey, 'unsupported-fallback', never> | null {
+): ICellProbeResult<TKey, 'unsupported-fallback', never, never> | null {
   const catalog = checkCatalog();
   if (catalog.ok) return null;
   return emptyCellResult(
@@ -153,7 +155,7 @@ export function checkCatalogForCell<TKey extends string>(
 }
 
 export function classifyOutcomeIntegrity(
-  outcome: IValidationOutcome,
+  outcome: Pick<IValidationOutcome, 'stage' | 'isValid' | 'errors' | 'failure'>,
   label: string,
 ): { readonly status: 'refusal' | 'drift'; readonly reason: string } | null {
   if (outcome.stage === 'handler-drift') {
@@ -207,7 +209,7 @@ export function checkValidControlOutcome(
 export function aggregateCellObservations<
   TKey extends string,
   TNonInapplicableStatus extends string,
-  TObs extends IBaseSubtypeObservation<TNonInapplicableStatus>,
+  TObs extends IBaseSubtypeObservation<TNonInapplicableStatus, unknown>,
 >(
   key: TKey,
   family: string,
@@ -216,9 +218,14 @@ export function aggregateCellObservations<
   observations: readonly TObs[],
   options: {
     readonly statusPrecedence?: readonly TNonInapplicableStatus[];
-    readonly requiredValue?: boolean;
+    readonly requiredValue?: NonNullable<TObs['observed']>;
   } = {},
-): ICellProbeResult<TKey, TNonInapplicableStatus | 'inapplicable', TObs> {
+): ICellProbeResult<
+  TKey,
+  TNonInapplicableStatus | 'inapplicable',
+  TObs,
+  NonNullable<TObs['observed']>
+> & { readonly javaPin: IRulePin } {
   const precedence = (options.statusPrecedence ??
     BASE_STATUS_PRECEDENCE) as readonly TNonInapplicableStatus[];
   const nonObserved = observations.filter((obs) => obs.status !== 'observed');
@@ -246,6 +253,7 @@ export function aggregateCellObservations<
   const values = new Set(observations.map((obs) => obs.observed));
   if (
     values.size !== 1 ||
+    observations[0]?.observed === null ||
     (options.requiredValue !== undefined &&
       observations[0]?.observed !== options.requiredValue)
   ) {
@@ -265,27 +273,12 @@ export function aggregateCellObservations<
     };
   }
 
-  const value = observations[0]?.observed ?? null;
-  if (value === null) {
-    return {
-      key,
-      family,
-      verifierClass,
-      status: 'drift' as TNonInapplicableStatus,
-      value: null,
-      owner: null,
-      javaPin,
-      reason: `no subtype observations produced for ${family}/${verifierClass}`,
-      observations,
-    };
-  }
-
   return {
     key,
     family,
     verifierClass,
     status: 'observed' as TNonInapplicableStatus,
-    value,
+    value: observations[0].observed as NonNullable<TObs['observed']>,
     owner: combineOwners(observations.map((obs) => obs.owner)),
     javaPin,
     reason: null,
@@ -299,7 +292,7 @@ export function toBehaviorLocalSetting(
   verifierClass: string,
   result: {
     readonly status: string;
-    readonly value: boolean | null;
+    readonly value: boolean | number | string | null;
     readonly owner: string | null;
     readonly reason: string | null;
   },

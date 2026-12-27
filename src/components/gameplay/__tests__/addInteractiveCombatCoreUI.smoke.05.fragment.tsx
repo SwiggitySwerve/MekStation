@@ -2,18 +2,11 @@ import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 const {
   GameEventType,
-  GameSide,
-  GameplayLayout,
-  createDemoHeatSinks,
-  createDemoMaxArmor,
-  createDemoMaxStructure,
-  createDemoPilotNames,
   createDemoSession,
-  createDemoUnitSpas,
-  createDemoWeapons,
   fireEvent,
   renderLayout,
   screen,
+  layoutElement,
 } = H;
 
 type IDamageAppliedPayload = H.IDamageAppliedPayload;
@@ -57,22 +50,7 @@ describe('12.3 Damage event adds an entry to the event log', () => {
       events: [...session.events, damageEvent],
     };
 
-    initial.rerender(
-      <GameplayLayout
-        session={updatedSession}
-        selectedUnitId={null}
-        onUnitSelect={jest.fn()}
-        onAction={jest.fn()}
-        isPlayerTurn={true}
-        unitWeapons={createDemoWeapons()}
-        maxArmor={createDemoMaxArmor()}
-        maxStructure={createDemoMaxStructure()}
-        pilotNames={createDemoPilotNames()}
-        heatSinks={createDemoHeatSinks()}
-        unitSpas={createDemoUnitSpas()}
-        playerSide={GameSide.Player}
-      />,
-    );
+    initial.rerender(layoutElement({ session: updatedSession }));
 
     const rows = screen.getAllByTestId('event-row');
     // The newest is on top, and it takes over the empty turn's row.

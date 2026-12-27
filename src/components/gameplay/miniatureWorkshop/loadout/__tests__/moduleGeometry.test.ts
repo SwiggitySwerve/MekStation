@@ -1,6 +1,5 @@
 import type { IMountStyle, MiniatureFamily, VoxelDetail } from '../types';
 
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import {
   MechPartMaterial,
   type IMechPart,
@@ -50,21 +49,26 @@ function outline(input: IMountStyle, detail: VoxelDetail) {
   return projectedOutline(volume(moduleGeometry(input, detail)));
 }
 
+/** Every size grows with detail; returns the count of distinct outlines. */
+function grownProfiles(family: MiniatureFamily, variant?: string): number {
+  const profiles = new Set<string>();
+  for (const size of sizes) {
+    const input = style(family, size, undefined, variant);
+    let previousVolume = 0;
+    for (const detail of details) {
+      const cells = checkShape(input, detail);
+      expect(cells.size).toBeGreaterThan(previousVolume);
+      previousVolume = cells.size;
+      profiles.add(outline(input, detail).join('/'));
+    }
+  }
+  return profiles.size;
+}
+
 it.each(families)(
   '%s is a connected, merged model with three sizes and three physical detail levels',
   (family) => {
-    const profiles = new Set<string>();
-    for (const size of sizes) {
-      const input = style(family, size);
-      let previousVolume = 0;
-      for (const detail of details) {
-        const cells = checkShape(input, detail);
-        expect(cells.size).toBeGreaterThan(previousVolume);
-        previousVolume = cells.size;
-        profiles.add(outline(input, detail).join('/'));
-      }
-    }
-    expect(profiles.size).toBe(9);
+    expect(grownProfiles(family)).toBe(9);
   },
 );
 
@@ -129,8 +133,7 @@ it.each(numbered)(
     for (const detail of details) {
       const signatures = ratings.map((rating) => {
         const input = { ...base, rating };
-        checkShape(input, detail);
-        return outline(input, detail).join('/');
+        return projectedOutline(checkShape(input, detail)).join('/');
       });
       expect(new Set(signatures).size).toBe(ratings.length);
     }
@@ -230,18 +233,7 @@ it.each(sculpted)(
   'sculpts each named %s as a connected model that grows with size and detail',
   (family, subtypes) => {
     for (const variant of subtypes) {
-      const profiles = new Set<string>();
-      for (const size of sizes) {
-        const input = style(family, size, undefined, variant);
-        let previousVolume = 0;
-        for (const detail of details) {
-          const cells = checkShape(input, detail);
-          expect(cells.size).toBeGreaterThan(previousVolume);
-          previousVolume = cells.size;
-          profiles.add(outline(input, detail).join('/'));
-        }
-      }
-      expect([variant, profiles.size]).toEqual([variant, 9]);
+      expect([variant, grownProfiles(family, variant)]).toEqual([variant, 9]);
     }
   },
 );

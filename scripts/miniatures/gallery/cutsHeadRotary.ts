@@ -1,7 +1,6 @@
 /**
  * Keep an independently identified roof pivot or optical collar on the
  * same side of the head cut as the visor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

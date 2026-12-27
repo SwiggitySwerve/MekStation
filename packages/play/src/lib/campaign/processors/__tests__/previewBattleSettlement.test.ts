@@ -8,6 +8,7 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
+import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import {
   PilotFinalStatus,
   UnitFinalStatus,
@@ -19,7 +20,6 @@ import type { IPlanBattleOutcomeInput } from '../planBattleOutcome';
 
 import {
   campaignDayStores,
-  useCampaignRosterStore,
   usePilotStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
 import { DayPipelineRegistry } from '../../dayPipeline';
@@ -37,6 +37,7 @@ import {
   unitDelta,
   vaultPilot,
 } from './planBattleOutcome.scenarios';
+import { seedBattleRoster } from './postBattleFixtures.test-helpers';
 
 const MATCH = 'match-preview';
 
@@ -49,15 +50,7 @@ function battle(): IPlanBattleOutcomeInput {
     targetId: 'liao',
     status: MissionStatus.ACTIVE,
     salvageRights: 'Integrated',
-    paymentTerms: {
-      ...createContract({
-        id: 'terms',
-        name: 'terms',
-        employerId: 'davion',
-        targetId: 'liao',
-      }).paymentTerms,
-      salvagePercent: 60,
-    },
+    paymentTerms: createPaymentTerms({ salvagePercent: 60 }),
   });
   return {
     campaign: campaignFixture({
@@ -118,14 +111,7 @@ const work = (tickets: readonly IRepairTicket[] = []) =>
     }));
 
 function seedStores({ roster, pilots }: IPlanBattleOutcomeInput): void {
-  useCampaignRosterStore.setState({
-    campaignId: 'camp-1',
-    units: [],
-    pilots: [...roster],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
+  seedBattleRoster(roster);
   usePilotStore.setState({ pilots: [...pilots], vaultLoaded: true });
 }
 

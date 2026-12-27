@@ -1,7 +1,6 @@
 /**
  * Side tabs widen a tall arm launcher at its middle only. Retain the
  * measured columns on the main plate and center a short last row.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   podBounds,

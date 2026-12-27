@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { plural } from '@/utils/formatting/plural';
 
 import { GroupingMode } from './GlobalLoadoutTray.helpers';
 
@@ -17,11 +18,6 @@ const GROUPING_LABEL: Record<GroupingMode, string> = {
   category: 'Category',
   location: 'Location',
 };
-
-/** "1 item", "22 items". */
-function loadoutItemsLabel(count: number): string {
-  return `${count} ${count === 1 ? 'item' : 'items'}`;
-}
 
 interface LoadoutTrayHeaderProps {
   equipmentCount: number;
@@ -66,9 +62,9 @@ export function GlobalLoadoutTrayHeader({
           {equipmentCount > 0 && (
             <span
               className="border-border-theme bg-surface-raised text-text-theme-secondary rounded-full border px-1 py-0.5 text-[12px] whitespace-nowrap tabular-nums"
-              title={`${loadoutItemsLabel(equipmentCount)} in loadout`}
+              title={`${plural(equipmentCount, 'item')} in loadout`}
             >
-              {loadoutItemsLabel(equipmentCount)}
+              {plural(equipmentCount, 'item')}
             </span>
           )}
         </div>

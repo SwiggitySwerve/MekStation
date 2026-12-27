@@ -1,53 +1,34 @@
-import * as H from './damageFeedbackEffects.test-helpers';
+import type { IMechToken } from '@/types/gameplay';
 
-const {
-  DebrisCloud,
-  EngineFire,
-  Facing,
+import { uniformBipedLocations } from '../../sprites/__tests__/uniformBipedLocations.test-helpers';
+import {
   GameEventType,
-  GamePhase,
   GameSide,
   HexMapDisplay,
-  HitLocationFlash,
-  PersistentEffectsLayer,
-  React,
-  SmokePuff,
-  TokenUnitType,
   act,
-  armorStateWithDestroyed,
   buildEvent,
   damagePayload,
-  effectAnchorForLocation,
-  engineCritPayload,
-  expectedSmokeTransform,
-  hexToPixel,
-  locationDestroyedPayload,
   render,
   screen,
-  svgRender,
   token,
-  uniformBipedLocations,
-  unitDestroyedPayload,
-  within,
-} = H;
+  type IGameEvent,
+} from './damageFeedbackEffects.test-helpers';
 
-type ArmorPipState = H.ArmorPipState;
-type BipedPipLocation = H.BipedPipLocation;
-type DamageAppliedPayloadWithTransfer = H.DamageAppliedPayloadWithTransfer;
-type EffectLocation = H.EffectLocation;
-type ICriticalHitResolvedPayload = H.ICriticalHitResolvedPayload;
-type IDamageAppliedPayload = H.IDamageAppliedPayload;
-type IGameEvent = H.IGameEvent;
-type ILocationDestroyedPayload = H.ILocationDestroyedPayload;
-type IUnitDestroyedPayload = H.IUnitDestroyedPayload;
-type IUnitToken = H.IUnitToken;
-type PipLocationState = H.PipLocationState;
 /** A battle's log is never empty: what follows this event is news. */
 const battleStart = buildEvent(
   'battle-start',
   GameEventType.GameStarted,
   { firstSide: GameSide.Player },
   0,
+);
+
+const map = (mapToken: IMechToken, log: readonly IGameEvent[]) => (
+  <HexMapDisplay
+    radius={2}
+    tokens={[mapToken]}
+    events={log}
+    selectedHex={null}
+  />
 );
 
 describe('damage feedback battlefield integration', () => {
@@ -71,14 +52,7 @@ describe('damage feedback battlefield integration', () => {
   it('sets a container transform only while a screen shake is live', () => {
     const mapToken = token();
     const container = () => screen.getByTestId('hex-map-container');
-    const { rerender } = render(
-      <HexMapDisplay
-        radius={2}
-        tokens={[mapToken]}
-        events={[battleStart]}
-        selectedHex={null}
-      />,
-    );
+    const { rerender } = render(map(mapToken, [battleStart]));
     expect(container().style.transform).toBe('');
     // Without the rest transform, isolate keeps the container a stacking
     // context, so its z-10/z-40 children never paint over map-panel overlays.
@@ -89,14 +63,7 @@ describe('damage feedback battlefield integration', () => {
       GameEventType.DamageApplied,
       damagePayload({ location: 'CT', damage: 25 }),
     );
-    rerender(
-      <HexMapDisplay
-        radius={2}
-        tokens={[mapToken]}
-        events={[battleStart, heavyHit]}
-        selectedHex={null}
-      />,
-    );
+    rerender(map(mapToken, [battleStart, heavyHit]));
     expect(container().style.transform).toBe('translate3d(8px, 8px, 0)');
 
     act(() => {
@@ -125,16 +92,8 @@ describe('damage feedback battlefield integration', () => {
     });
     const events = [battleStart, damageEvent] as const;
 
-    const map = (log: readonly IGameEvent[]) => (
-      <HexMapDisplay
-        radius={2}
-        tokens={[mapToken]}
-        events={log}
-        selectedHex={null}
-      />
-    );
-    const { rerender } = render(map([battleStart]));
-    rerender(map(events));
+    const { rerender } = render(map(mapToken, [battleStart]));
+    rerender(map(mapToken, events));
 
     act(() => {
       jest.advanceTimersByTime(0);

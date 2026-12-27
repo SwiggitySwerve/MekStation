@@ -7,7 +7,6 @@
  *
  * Writes `<name>.png` and `<name>.json`. The reference defaults to the
  * nearest registered style of the same family.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

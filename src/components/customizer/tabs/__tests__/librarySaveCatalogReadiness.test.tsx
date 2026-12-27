@@ -14,8 +14,6 @@ import {
   DEFERRED_SAVE_TIMEOUT_MESSAGE,
   DEFERRED_SAVE_WAITING_MESSAGE,
 } from '@/components/customizer/dialogs/useDeferredSave';
-import { TargetedSaveUnitDialog } from '@/components/customizer/tabs/MultiUnitTabs';
-import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabsController.dialogs';
 import { resetEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
@@ -45,6 +43,7 @@ import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import madCat from '../../../../../public/data/units/battlemechs/6-dark-age/experimental/Mad Cat Mk IV (Prime).json';
+import { Harness } from './readinessHarness.test-support';
 
 // A reloaded page fetches the catalog while the restored draft is already
 // open. The gate holds those reads, as a slow runner's network does.
@@ -85,26 +84,6 @@ jest.mock('@/hooks/useUnitValidation', () => ({
   }),
 }));
 
-function Harness({ tab }: { tab: TabInfo }) {
-  const handlers = useDialogHandlers(jest.fn(), jest.fn(), () => tab);
-  return (
-    <>
-      <button onClick={() => handlers.openSaveDialog(tab.id)}>
-        Begin save
-      </button>
-      <TargetedSaveUnitDialog
-        isOpen={handlers.saveDialog.isOpen}
-        isSaving={handlers.isSaving}
-        currentUnitId={handlers.saveDialog.tabId ?? undefined}
-        initialChassis={handlers.saveDialog.chassis}
-        initialVariant={handlers.saveDialog.variant}
-        onSave={handlers.handleSaveDialogSave}
-        onCancel={handlers.handleSaveDialogCancel}
-      />
-    </>
-  );
-}
-
 afterEach(() => {
   catalogGate = Promise.resolve();
   mockCatalogFails = false;
@@ -115,7 +94,8 @@ afterEach(() => {
   useTabManagerStore.setState({ tabs: [], activeTabId: null });
 });
 
-it('holds a library save clicked before the equipment catalog loads, then writes catalog tokens', async () => {
+/** The initialized Mad Cat in an active tab, whose create returns `receiptId`. */
+async function openMadCat(receiptId: string) {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
   const state = new UnitLoaderService().mapToUnitState(parseUnit(madCat), true);
@@ -135,9 +115,44 @@ it('holds a library save clicked before the equipment catalog loads, then writes
   });
   jest
     .mocked(customUnitApiService.create)
-    .mockResolvedValue({ success: true, id: 'new-library', version: 1 });
+    .mockResolvedValue({ success: true, id: receiptId, version: 1 });
+  return { store, tab };
+}
 
-  // Reload: the draft is restored, the catalog is still loading.
+/** A 60 t Carrier registered in the active tab, with a name check that passes. */
+function openCarrier(id: string, model: string) {
+  const store = createVehicleStore(
+    createDefaultVehicleState({
+      id,
+      name: `Carrier ${model}`,
+      tonnage: 60,
+      techBase: TechBase.INNER_SPHERE,
+      unitType: UnitType.VEHICLE,
+    }),
+  );
+  store.setState({ chassis: 'Carrier', model });
+  registerVehicleStore(store);
+  const tab = {
+    id: store.getState().id,
+    name: `Carrier ${model}`,
+    tonnage: 60,
+    techBase: TechBase.INNER_SPHERE,
+    unitType: UnitType.VEHICLE,
+  };
+  useTabManagerStore.setState({ tabs: [tab], activeTabId: tab.id });
+  jest.mocked(unitNameValidator.validateUnitName).mockResolvedValue({
+    isValid: true,
+    isCanonicalConflict: false,
+    isCustomConflict: false,
+  });
+  return tab;
+}
+
+/**
+ * Holds the catalog as a reload would, then opens the save dialog. The caller
+ * clicks Save and releases the catalog.
+ */
+async function openSaveOnLoadingCatalog(tab: TabInfo) {
   let releaseCatalog!: () => void;
   catalogGate = new Promise((resolve) => {
     releaseCatalog = resolve;
@@ -150,6 +165,14 @@ it('holds a library save clicked before the equipment catalog loads, then writes
   fireEvent.click(screen.getByRole('button', { name: 'Begin save' }));
   const save = await screen.findByRole('button', { name: 'Save' });
   await waitFor(() => expect(save).toBeEnabled());
+  return { save, releaseCatalog };
+}
+
+it('holds a library save clicked before the equipment catalog loads, then writes catalog tokens', async () => {
+  const { store, tab } = await openMadCat('new-library');
+
+  // Reload: the draft is restored, the catalog is still loading.
+  const { save, releaseCatalog } = await openSaveOnLoadingCatalog(tab);
   fireEvent.click(save);
   // The click is queued, not submitted from the half-loaded page.
   expect(
@@ -194,46 +217,12 @@ it('holds a library save clicked before the equipment catalog loads, then writes
 });
 
 it('holds a non-mech library save until the equipment catalog loads', async () => {
-  const store = createVehicleStore(
-    createDefaultVehicleState({
-      id: '55555555-5555-4555-8555-555555555555',
-      name: 'Carrier C',
-      tonnage: 60,
-      techBase: TechBase.INNER_SPHERE,
-      unitType: UnitType.VEHICLE,
-    }),
-  );
-  store.setState({ chassis: 'Carrier', model: 'C' });
-  registerVehicleStore(store);
-  const tab = {
-    id: store.getState().id,
-    name: 'Carrier C',
-    tonnage: 60,
-    techBase: TechBase.INNER_SPHERE,
-    unitType: UnitType.VEHICLE,
-  };
-  useTabManagerStore.setState({ tabs: [tab], activeTabId: tab.id });
-  jest.mocked(unitNameValidator.validateUnitName).mockResolvedValue({
-    isValid: true,
-    isCanonicalConflict: false,
-    isCustomConflict: false,
-  });
+  const tab = openCarrier('55555555-5555-4555-8555-555555555555', 'C');
   jest
     .mocked(customUnitApiService.create)
     .mockResolvedValue({ success: true, id: 'carrier-library', version: 1 });
 
-  let releaseCatalog!: () => void;
-  catalogGate = new Promise((resolve) => {
-    releaseCatalog = resolve;
-  });
-  resetEquipmentLoader();
-  resetEquipmentRegistry();
-  resetEquipmentLookupService();
-
-  render(<Harness tab={tab} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Begin save' }));
-  const save = await screen.findByRole('button', { name: 'Save' });
-  await waitFor(() => expect(save).toBeEnabled());
+  const { save, releaseCatalog } = await openSaveOnLoadingCatalog(tab);
   fireEvent.click(save);
   expect(customUnitApiService.create).not.toHaveBeenCalled();
 
@@ -246,26 +235,7 @@ it('holds a non-mech library save until the equipment catalog loads', async () =
 });
 
 it('blocks a library save while the equipment catalog has failed, then saves once after it loads', async () => {
-  await getEquipmentRegistry().initialize();
-  await getEquipmentLookupService().initialize();
-  const state = new UnitLoaderService().mapToUnitState(parseUnit(madCat), true);
-  createUnitFromFullState(state);
-  const tab = {
-    id: state.id,
-    name: state.name,
-    tonnage: state.tonnage,
-    techBase: state.techBase,
-    unitType: state.unitType,
-  };
-  useTabManagerStore.setState({ tabs: [tab], activeTabId: tab.id });
-  jest.mocked(unitNameValidator.validateUnitName).mockResolvedValue({
-    isValid: true,
-    isCanonicalConflict: false,
-    isCustomConflict: false,
-  });
-  jest
-    .mocked(customUnitApiService.create)
-    .mockResolvedValue({ success: true, id: 'after-retry', version: 1 });
+  const { tab } = await openMadCat('after-retry');
 
   // Reload with the catalog failing.
   mockCatalogFails = true;
@@ -303,30 +273,7 @@ it('blocks a library save while the equipment catalog has failed, then saves onc
 });
 
 it('blocks a non-mech library save while the equipment catalog has failed', async () => {
-  const store = createVehicleStore(
-    createDefaultVehicleState({
-      id: '66666666-6666-4666-8666-666666666666',
-      name: 'Carrier D',
-      tonnage: 60,
-      techBase: TechBase.INNER_SPHERE,
-      unitType: UnitType.VEHICLE,
-    }),
-  );
-  store.setState({ chassis: 'Carrier', model: 'D' });
-  registerVehicleStore(store);
-  const tab = {
-    id: store.getState().id,
-    name: 'Carrier D',
-    tonnage: 60,
-    techBase: TechBase.INNER_SPHERE,
-    unitType: UnitType.VEHICLE,
-  };
-  useTabManagerStore.setState({ tabs: [tab], activeTabId: tab.id });
-  jest.mocked(unitNameValidator.validateUnitName).mockResolvedValue({
-    isValid: true,
-    isCanonicalConflict: false,
-    isCustomConflict: false,
-  });
+  const tab = openCarrier('66666666-6666-4666-8666-666666666666', 'D');
 
   mockCatalogFails = true;
   resetEquipmentLoader();

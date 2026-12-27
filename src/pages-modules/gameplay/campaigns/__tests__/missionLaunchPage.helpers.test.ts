@@ -2,7 +2,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
-import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
+import { TerrainPreset } from '@/types/encounter';
 
 import {
   buildLaunchEncounter,
@@ -11,6 +11,7 @@ import {
   routeParam,
   searchParam,
 } from '../missionLaunchPage.helpers';
+import { BOARD } from './lakesBoard.test-support';
 
 describe('missionLaunchPage.helpers', () => {
   it('uses the first route param value', () => {
@@ -71,23 +72,17 @@ describe('missionLaunchPage.helpers', () => {
       ...own,
       terrain: TerrainPreset.Urban,
     });
-    const board: IImportedBoard = {
-      name: 'Lakes',
-      radius: 5,
-      width: 11,
-      height: 11,
-      hexesOutside: 0,
-      hexes: [],
-      leftOut: [],
-      simplified: [],
-    };
     // The weather stays; only the ground is the board's.
-    expect(missionMap(battle, { board })).toEqual({ ...own, radius: 5, board });
+    expect(missionMap(battle, { board: BOARD })).toEqual({
+      ...own,
+      radius: 5,
+      board: BOARD,
+    });
     // A large force fights on a larger map, but a chosen board keeps its size.
     expect(missionMap(battle, null, 8).radius).toBe(8);
     expect(missionMap(battle, null, 16)).toEqual({ ...own, radius: 12 });
     expect(missionMap(undefined, null, 24).radius).toBe(15);
-    expect(missionMap(battle, { board }, 24).radius).toBe(5);
+    expect(missionMap(battle, { board: BOARD }, 24).radius).toBe(5);
   });
 
   it('gives the employer’s units room on the map', () => {

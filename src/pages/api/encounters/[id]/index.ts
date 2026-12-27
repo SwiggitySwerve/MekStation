@@ -8,7 +8,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
+import type { IEncounterOperationResult } from '@/services/encounter/encounterOperationResult';
 import type { IEncounter, IUpdateEncounterInput } from '@/types/encounter';
 
 import { readableEncounters } from '@/api-routes/doorGuest';

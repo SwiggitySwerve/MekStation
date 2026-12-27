@@ -27,7 +27,7 @@ function applyWithTransfer(
 ): IDamageWithTransferResult {
   const results: IDamageWithTransferResult['results'] = [];
   let currentState = state;
-  let currentLocation: CombatLocation | null = location;
+  let currentLocation: CombatLocation | undefined = location;
   let currentDamage = damage;
 
   while (currentLocation && currentDamage > 0) {
@@ -38,13 +38,8 @@ function applyWithTransfer(
     );
     currentState = newState;
     results.push(result);
-
-    if (result.transferredDamage > 0 && result.transferLocation) {
-      currentLocation = result.transferLocation;
-      currentDamage = result.transferredDamage;
-    } else {
-      break;
-    }
+    currentLocation = result.transferLocation;
+    currentDamage = result.transferredDamage;
   }
 
   return {

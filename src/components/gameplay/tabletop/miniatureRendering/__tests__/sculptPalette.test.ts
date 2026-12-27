@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { GameSide } from '@/types/gameplay';
 
 import { miniaturePalette } from '../../../sprites/mechMiniatureProfiles';
@@ -21,7 +20,6 @@ it('keeps blue and orange distinct in deep enamel with readable trim, visor and 
     const team = miniaturePalette({
       side,
       isDestroyed: false,
-      hasTintOverride: false,
     });
     expect(brightness(live[M.Armor])).toBeLessThan(
       brightness(team.accent) - 15,

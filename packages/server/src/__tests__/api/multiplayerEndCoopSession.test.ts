@@ -36,9 +36,9 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import { callId } from './campaigns/campaignJournalEffectsFixture';
+import { coopCreateBody } from './multiplayerCoopHosting.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: jest.fn(),
@@ -103,21 +103,9 @@ async function savedCampaign(): Promise<string> {
   return campaign.id;
 }
 
-const hosting = (campaignId: string) => ({
-  config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
-  layout: '1v1',
-  hostSeatKind: 'spectator',
-  displayName: 'Host',
-  coopCampaign: {
-    campaignId,
-    state: createEmptyCampaignState(campaignId),
-    arbitrationMode: 'host-review',
-  },
-});
-
 async function hostSession(campaignId: string): Promise<string> {
   const created = await call(createHandler, 'POST', {
-    body: hosting(campaignId),
+    body: coopCreateBody(campaignId),
   });
   expect(created.status).toBe(201);
   return String(created.json.matchId);
@@ -219,7 +207,7 @@ describe('DELETE /api/multiplayer/matches/:id on a co-op campaign session', () =
     // A friend's device that comes back finds the old session over.
     expect(await getCampaignHostRegistry().getOrCreate(old)).toBeNull();
     const again = await call(createHandler, 'POST', {
-      body: hosting(campaignId),
+      body: coopCreateBody(campaignId),
     });
     expect(again).toMatchObject({
       status: 409,

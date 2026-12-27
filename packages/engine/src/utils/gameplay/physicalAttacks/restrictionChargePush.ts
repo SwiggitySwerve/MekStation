@@ -10,10 +10,13 @@ import {
   chargeTargetClassRestriction,
   chargeTargetStateRestriction,
 } from './restrictionChargeValidationHelpers';
-import { bothArmsCarryingCargo } from './restrictionLimbValidationHelpers';
+import {
+  bothArmsCarryingCargo,
+  eitherArmDestroyed,
+} from './restrictionLimbValidationHelpers';
 import {
   DEFAULT_STANDING_MEK_HEIGHT,
-  PUSH_BLOCKED_TARGET_OBJECT_TYPES,
+  BUILDING_TARGETS,
   blocked,
   chargeDfaDisplacementStateRestriction,
   chargeDfaTargetObjectRestriction,
@@ -40,33 +43,20 @@ export function canDFA(
   }
 
   if (input.attackerUsedMechanicalJumpBooster) {
-    return {
-      allowed: false,
-      reason: 'DFA cannot use mechanical jump boosters',
-      reasonCode: 'MechanicalJumpBooster',
-    };
+    return blocked(
+      'DFA cannot use mechanical jump boosters',
+      'MechanicalJumpBooster',
+    );
   }
 
   if (input.attackerJumpedThisTurn === false) {
-    return {
-      allowed: false,
-      reason: 'DFA requires a jump this turn',
-      reasonCode: 'NoJumpThisTurn',
-    };
+    return blocked('DFA requires a jump this turn', 'NoJumpThisTurn');
   }
   if (infantryUnitType(input.attackerUnitType)) {
-    return {
-      allowed: false,
-      reason: 'Infantry cannot DFA',
-      reasonCode: 'AttackerInfantry',
-    };
+    return blocked('Infantry cannot DFA', 'AttackerInfantry');
   }
   if (input.attackerProne) {
-    return {
-      allowed: false,
-      reason: 'Cannot DFA while prone',
-      reasonCode: 'AttackerProne',
-    };
+    return blocked('Cannot DFA while prone', 'AttackerProne');
   }
   // DfaAttackAction.java:264-268. A caller that knows no jump MP does not ask.
   const { attackerJumpMP } = input;
@@ -148,11 +138,7 @@ function pushAttackerCapabilityRestriction(
     return blocked('Cannot push with arms flipped to the rear', 'ArmsFlipped');
   }
 
-  const destroyedLocations = input.attackerDestroyedLocations ?? [];
-  if (
-    destroyedLocations.includes('left_arm') ||
-    destroyedLocations.includes('right_arm')
-  ) {
+  if (eitherArmDestroyed(input)) {
     return blocked('Both arms must be present to push', 'LimbMissing');
   }
 
@@ -166,10 +152,7 @@ function pushAttackerCapabilityRestriction(
 function pushTargetRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
-  if (
-    input.targetObjectType &&
-    PUSH_BLOCKED_TARGET_OBJECT_TYPES.has(input.targetObjectType)
-  ) {
+  if (input.targetObjectType && BUILDING_TARGETS.has(input.targetObjectType)) {
     return blocked(
       'Push cannot target buildings or fuel tanks',
       'TargetBuilding',

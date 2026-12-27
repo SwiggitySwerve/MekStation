@@ -506,11 +506,6 @@ export function deriveUnitCombatDeltas(
   );
 }
 
-/**
- * Pure derivation of `ICombatOutcome` from a session. Reuses
- * `derivePostBattleReport` for the UI-compatible shape and adds
- * the per-unit `IUnitCombatDelta[]` plus contract / scenario linkage.
- */
 export function deriveCombatOutcome(
   session: IGameSession,
   options: IDeriveCombatOutcomeOptions = {},

@@ -430,8 +430,7 @@ describe('real client against a real fog-of-war server', () => {
 
     // Emitted events carry the client's LOCAL stamp - the delivery
     // number, this mirror's log position - never the authority
-    // sequence. Ascending and duplicate-free is the property; the raw
-    // wire frames carried no sequence at all (asserted above).
+    // sequence; the raw wire frames carried none at all (asserted above).
     const localSequences = applied.map((event) => event.sequence);
     expect(localSequences.every((value) => typeof value === 'number')).toBe(
       true,

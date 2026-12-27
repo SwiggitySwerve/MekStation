@@ -3,28 +3,12 @@ import path from 'node:path';
 
 import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
-import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { InfantryUnitHandler } from '@/services/units/handlers/InfantryUnitHandler';
-import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { getLoggedUnresolvable } from '@/utils/construction/equipmentBV/catalogLoader';
 import { resolveInfantryOffenseSource } from '@/utils/construction/infantry/platoonComposition';
-const parser = new BlkParserService(),
-  handler = new InfantryUnitHandler();
-function load(text: string) {
-  const parsed = parser.parse(text);
-  if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
-  const loaded = handler.parse(parsed.data.document);
-  if (!loaded.success) throw new Error(JSON.stringify(loaded.error));
-  return loaded.data.unit;
-}
-function calculate(text: string) {
-  const unit = load(text),
-    result = calculateBattleValueForUnit(unit);
-  if (result?.kind !== 'infantry') throw new Error('Missing infantry BV');
-  expect(handler.calculateBV(unit)).toBe(result.breakdown.final);
-  return result.breakdown;
-}
+
+import { calculate, handler, load } from './infantryBlk.test-helpers';
+
 const source = (mounts: string) =>
   `<UnitType>Infantry</UnitType><Name>Field Gun Platoon</Name><year>3067</year><type>IS Level 2</type><motion_type>Leg</motion_type><squad_size>7</squad_size><squadn>4</squadn><Primary>InfantryAssaultRifle</Primary><Field Guns Equipment>${mounts}</Field Guns Equipment>`;
 it('ignores blank field gun lines and keeps actual unknown names visible', () => {

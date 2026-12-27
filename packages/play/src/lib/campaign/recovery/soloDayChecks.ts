@@ -186,13 +186,12 @@ function previewDayCare(
     for (const doctor of doctorsAtWork(entries, clinicPatientOf(ordered)))
       doctors.add(doctor.pilotName);
   });
-  if (doctors.size && healsByRolls(campaign))
+  if (doctors.size)
     lines.push(
-      `${[...doctors].join(', ')} ${doctors.size === 1 ? 'treats' : 'treat'} the wounded on these days.`,
-    );
-  else if (doctors.size)
-    lines.push(
-      `${[...doctors].join(', ')} ${doctors.size === 1 ? 'treats' : 'treat'} the wounded on these days. A doctor's checks are rolled when you accept and may shorten or lengthen the recovery quoted here.`,
+      `${[...doctors].join(', ')} ${doctors.size === 1 ? 'treats' : 'treat'} the wounded on these days.` +
+        (healsByRolls(campaign)
+          ? ''
+          : " A doctor's checks are rolled when you accept and may shorten or lengthen the recovery quoted here."),
     );
   const wounded = roster.pilots.filter(isRosterPilotRecovering);
   const named = (isChecked: boolean): string =>
@@ -513,7 +512,6 @@ export function runSoloDayChecks({
             status: entry.status,
             departureReason: entry.departureReason,
           };
-    if (entry === before) return rested;
     const earned = (entry.xp ?? 0) - (before.xp ?? 0);
     if (earned > 0)
       notes.push(

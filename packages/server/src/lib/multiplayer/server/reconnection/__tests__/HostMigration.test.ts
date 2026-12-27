@@ -1,66 +1,31 @@
-/**
- * HostMigration — campaign GM must not be promoted away from hostPlayerId.
- *
- * Predicted red before the product edit: GM-seat refusal and same-GM
- * projection. Control rows (non-GM host, co-op with no GM row) stay
- * green because they take the existing D4 successor path.
- */
+/** A campaign's game master stays host when they drop. */
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
-import { bindCampaignGmHostProbe } from '@/lib/multiplayer/server/reconnection/campaignGmHostProbe';
 import {
   migrateHostIfNeeded,
   type IHostMigrationContext,
 } from '@/lib/multiplayer/server/reconnection/HostMigration';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
 
-const MATCH_ID = 'match-gm-host';
+import {
+  WARM_RECONNECT_GM,
+  WARM_RECONNECT_GUEST,
+  WARM_RECONNECT_MATCH_ID,
+  warmReconnectMeta,
+} from '../../__tests__/warmReconnectMatch.test-helpers';
+
 const CAMPAIGN_ID = 'camp-gm-host';
-const HOST_ID = 'pid_host';
-const OPP_ID = 'pid_opp';
-
-/** Occupied 1v1 seats so pickSuccessor has a surviving human. */
-function occupiedSeats() {
-  return defaultSeats('1v1').map((seat) => {
-    if (seat.slotId === 'alpha-1') {
-      return {
-        ...seat,
-        occupant: { playerId: HOST_ID, displayName: 'Host' },
-        ready: true,
-      };
-    }
-    if (seat.slotId === 'bravo-1') {
-      return {
-        ...seat,
-        occupant: { playerId: OPP_ID, displayName: 'Opp' },
-        ready: true,
-      };
-    }
-    return seat;
-  });
-}
+const MATCH_ID = WARM_RECONNECT_MATCH_ID;
+const HOST_ID = WARM_RECONNECT_GM;
+const OPP_ID = WARM_RECONNECT_GUEST;
 
 /** Active 1v1 meta. WHY: D4 only migrates in-flight matches. */
 function baseMeta(coop: boolean): IMatchMeta {
-  const now = '2026-09-03T00:00:00.000Z';
   return {
-    matchId: MATCH_ID,
-    hostPlayerId: HOST_ID,
-    playerIds: [HOST_ID, OPP_ID],
-    sideAssignments: [
-      { playerId: HOST_ID, side: 'player' },
-      { playerId: OPP_ID, side: 'opponent' },
-    ],
-    status: 'active',
-    createdAt: now,
-    updatedAt: now,
-    config: { mapRadius: 4, turnLimit: 5 },
-    layout: '1v1',
-    seats: occupiedSeats(),
+    ...warmReconnectMeta,
     ...(coop
       ? {
           coopCampaign: {
@@ -72,10 +37,6 @@ function baseMeta(coop: boolean): IMatchMeta {
   };
 }
 
-/**
- * Build a migration context over an in-memory store.
- * WHY: unit tests pin persist + broadcast without standing up a host.
- */
 async function makeCtx(options: {
   readonly coop: boolean;
   readonly bindGm: boolean;
@@ -103,7 +64,6 @@ async function makeCtx(options: {
     broadcast: (message) => {
       broadcasts.push(message);
     },
-    campaignGmHost: bindCampaignGmHostProbe(store),
   };
   return { store, ctx, broadcasts };
 }

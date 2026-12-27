@@ -1,16 +1,10 @@
 import type { ICombatRangeHex } from '@/types/gameplay';
 
+import { formatBoolean, formatIds } from '../combatProjectionAttributeValues';
+
 export type FiringArcCombatProjectionAttributes = Readonly<
   Record<string, string | number | undefined>
 >;
-
-function formatBoolean(value: boolean | undefined): string | undefined {
-  return value === undefined ? undefined : value ? 'true' : 'false';
-}
-
-function formatIds(ids: readonly string[]): string | undefined {
-  return ids.length > 0 ? ids.join(',') : undefined;
-}
 
 export function formatRangeBracket(
   rangeBracket: ICombatRangeHex['rangeBracket'],
@@ -18,7 +12,7 @@ export function formatRangeBracket(
   return rangeBracket.replace(/_/g, ' ');
 }
 
-function formatDistance(distance: number): string {
+export function formatDistance(distance: number): string {
   return distance === 1 ? '1 hex' : `${distance} hexes`;
 }
 

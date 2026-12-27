@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -12,34 +11,15 @@ import {
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { readGalleryJobs } from '../gallery/inputs';
-import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { readStockBuild } from './stockBuild.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
 const id = 'warhammer-whm-6r';
-async function read() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([], [id]);
-  const roster = await readGalleryRoster(id, C.BIPED);
-  const print = selectGalleryPrint(
-    job,
-    recipes,
-    new Map([[id, roster]]),
-    directory,
-  );
-  const { record } = await prepareBody(job, recipes, directory, false);
-  return { print, record };
-}
-let pending: ReturnType<typeof read> | undefined;
+let pending: ReturnType<typeof readStockBuild> | undefined;
 
 /** Highest upper-group vertex between the head box and the side wall. */
 function shoulder(mesh: readonly IMiniatureSurface[], a: number, b: number) {
@@ -62,7 +42,7 @@ for (const level of LEVELS)
   itWithModels(
     'leaves no fixture tab on the Warhammer shoulders on ' + level,
     async () => {
-      const { print, record } = await (pending ??= read());
+      const { print, record } = await (pending ??= readStockBuild(id));
       expect(record.modelId).toBe('warhammer-primitive');
       const body = print[level].strip.surfaces;
       const info = record.levels[level];

@@ -288,7 +288,6 @@ async function seedCompletedMatchLog(
     data: buildPostBattleReport(matchId),
   });
   expect(response.status()).toBe(201);
-  await expect(response).toBeOK();
   const body = (await response.json()) as { matchId?: string };
   expect(body.matchId).toBe(matchId);
 }

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
@@ -12,16 +11,15 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { fitBarrels, matchesBarrel } from '../gallery/barrels';
-import { readGalleryJobs } from '../gallery/inputs';
 import { pairPrint } from '../gallery/pairedPrint';
 import { checkRegistration, detailComparison } from '../gallery/registration';
-import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
+import { rosterStatus } from '../gallery/rosters';
 import { fitGallerySeats, seatContact } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { addSocketSeats } from '../gallery/sockets';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
+import { readStockPrint } from './galleryPrint.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 35;
@@ -31,15 +29,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 );
 
 async function pick() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs(['jaguar-unknown']);
-  const rosters = new Map();
-  for (const id of job.body.variantIds)
-    rosters.set(id, await readGalleryRoster(id, C.QUAD));
-  const print = selectGalleryPrint(job, recipes, rosters, directory);
+  const { print } = await readStockPrint('jaguar-unknown', C.QUAD);
   return {
     ...print,
     source: print.stock.find((row) => row.id === print.stockId)!,

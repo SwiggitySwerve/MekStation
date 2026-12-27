@@ -391,7 +391,6 @@ describe('Cover eligibility — non-Mech targets in building hexes & Mek hull-do
         ]),
       );
 
-      expect(getHexCoverInfo(buildingHex, options).partialCover).toBe(false);
       expect(getHexCoverInfo(buildingHex, options)).toMatchObject({
         terrain: TerrainType.Building,
         coverLevel: CoverLevel.None,

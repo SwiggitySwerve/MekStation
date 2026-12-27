@@ -158,6 +158,17 @@ it('sells gear and rounds of battle armor and ProtoMechs, not foot soldiers', ()
   expect(sold).not.toContain('antimekgear-registry');
 });
 
+const ppc = {
+  id: 'new',
+  partId: 'clan-er-ppc',
+  partName: 'ER PPC (Clan)',
+  quantity: 1,
+  availability: AvailabilityRating.D,
+  isConsumable: false,
+  status: 'pending' as const,
+  attempts: 0,
+};
+
 describe('a campaign from before the limits counted', () => {
   // What every such save holds; nobody chose it.
   const old = campaign({
@@ -170,20 +181,10 @@ describe('a campaign from before the limits counted', () => {
 
   it('orders Advanced, Clan and later parts, on the server too', () => {
     const saved = reload({ ...old, currentDate: '3025-01-01T00:00:00.000Z' });
-    const order = {
-      id: 'new',
-      partId: 'clan-er-ppc',
-      partName: 'ER PPC (Clan)',
-      quantity: 1,
-      availability: AvailabilityRating.D,
-      isConsumable: false,
-      status: 'pending' as const,
-      attempts: 0,
-    };
     for (const id of ['clan-er-ppc', 'angel-ecm', 'mml-3'])
       expect(partOrderRefusal(saved, id)).toBeUndefined();
     expect(
-      savedOrderRefusal(saved, { ...saved, shoppingList: { items: [order] } }),
+      savedOrderRefusal(saved, { ...saved, shoppingList: { items: [ppc] } }),
     ).toBeUndefined();
   });
 
@@ -271,20 +272,16 @@ it('refuses a saved order in a group closed before the save', () => {
 it('takes the units found for a stored order, whatever the options say now', () => {
   const stored = {
     ...campaign({ allowClanEquipment: false }),
-    shoppingList: { items: [{ id: 'a', partId: 'clan-er-ppc' }] },
+    currentDate: '3025-01-01T00:00:00.000Z',
+    shoppingList: { items: [{ ...ppc, id: 'a' }] },
   };
   const save = (splitFrom: string) =>
-    savedOrderRefusal(
-      stored as never,
-      {
-        ...stored,
-        shoppingList: {
-          items: [
-            { id: 'b', partId: 'clan-er-ppc', splitFrom, status: 'in_transit' },
-          ],
-        },
-      } as never,
-    );
+    savedOrderRefusal(stored, {
+      ...stored,
+      shoppingList: {
+        items: [{ ...ppc, id: 'b', splitFrom, status: 'in_transit' as const }],
+      },
+    });
   expect(save('a')).toBeUndefined();
   expect(save('never-ordered')).toMatch(/Clan/);
 });

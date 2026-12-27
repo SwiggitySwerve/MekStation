@@ -1,10 +1,6 @@
 import type { TabInfo } from '@/stores/useTabManagerStore';
 
-import {
-  clearAllStores,
-  getUnitStore,
-  hasUnitStore,
-} from '@/stores/unitStoreRegistry';
+import { clearAllStores, getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -63,7 +59,7 @@ describe('useTabManagerStore picks the store family from the tab (W2.2-selecttab
       selectTab(OTHER_ID);
 
       expect(useTabManagerStore.getState().activeTabId).toBe(OTHER_ID);
-      expect(hasUnitStore(OTHER_ID)).toBe(false);
+      expect(getUnitStore(OTHER_ID)).toBeUndefined();
       expect(getUnitStore(MECH_ID)?.getState().name).toBe('Atlas AS7-D');
     },
   );
@@ -102,7 +98,7 @@ describe('useTabManagerStore picks the store family from the tab (W2.2-selecttab
         activeTabId: OTHER_ID,
         isLoading: false,
       });
-      expect(hasUnitStore(OTHER_ID)).toBe(false);
+      expect(getUnitStore(OTHER_ID)).toBeUndefined();
     },
   );
 });

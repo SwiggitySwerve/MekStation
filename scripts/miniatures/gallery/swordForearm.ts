@@ -1,7 +1,6 @@
 /**
  * Exchange the Firestarter OR's twin gun pod for the OE's original
  * forearm and closed fist at the shared upper-arm casting.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 import { Triangle, Vector3 } from 'three';

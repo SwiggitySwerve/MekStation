@@ -1,6 +1,7 @@
 import type { EngineType } from '@/types/construction/EngineType';
 
 import type { EquipmentCatalogEntry } from '../equipmentBV/types';
+import type { SupportRegistryMass } from '../vehicle/supportPayload';
 import type { ParsedAerospaceBlkLine } from './aerospacePayloadTokens';
 import type {
   AerospaceChassisFamily as AerospacePayloadFamily,
@@ -8,10 +9,7 @@ import type {
 } from './sourceFamily';
 
 /** Optional service-layer registry mass lookup (same seam as `SupportRegistryMass`). */
-export type AerospaceRegistryMass = (
-  equipmentId: string,
-  name?: string,
-) => number | undefined;
+export type AerospaceRegistryMass = SupportRegistryMass;
 
 export interface AerospacePayloadContext {
   /** Override the family derived from `document.unitType`. */

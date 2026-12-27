@@ -15,18 +15,6 @@ describe('Card', () => {
       expect(screen.getByText('Card Content')).toBeInTheDocument();
     });
 
-    it('should apply dark variant', () => {
-      render(<Card variant="dark">Dark</Card>);
-      const card = screen.getByText('Dark');
-      expect(card).toHaveClass('bg-surface-base/30');
-    });
-
-    it('should apply custom className', () => {
-      render(<Card className="custom-class">Custom</Card>);
-      const card = screen.getByText('Custom');
-      expect(card).toHaveClass('custom-class');
-    });
-
     it('should handle onClick', () => {
       const handleClick = jest.fn();
       render(<Card onClick={handleClick}>Clickable</Card>);

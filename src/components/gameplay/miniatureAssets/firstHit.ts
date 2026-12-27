@@ -1,7 +1,6 @@
 /**
  * The distance along a ray to the nearest of a set of triangles. The model
  * builders and tests call this. No app file imports it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

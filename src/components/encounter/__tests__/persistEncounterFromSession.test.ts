@@ -46,36 +46,20 @@ import {
  */
 function makeEncounterSession(
   overrides: {
-    readonly gameId?: string;
-    readonly encounterId?: string | null;
     readonly winner?: GameSide | 'draw' | null;
-    readonly meta?: {
-      readonly encounterId?: string;
-      readonly encounterName?: string;
-      readonly templateType?: string | null;
-      readonly playerForceSummary?: string;
-      readonly opponentSummary?: string;
-    };
     readonly omitMeta?: boolean;
-    readonly extraEvents?: ReadonlyArray<unknown>;
   } = {},
 ): IGameSession {
-  const gameId = overrides.gameId ?? 'enc-session-42';
-  const encounterId = overrides.encounterId ?? 'enc-1';
+  const gameId = 'enc-session-42';
+  const encounterId = 'enc-1';
   const meta = overrides.omitMeta
     ? undefined
     : {
-        encounterId: overrides.meta?.encounterId ?? 'enc-1',
-        encounterName: overrides.meta?.encounterName ?? 'Test Encounter',
-        templateType:
-          overrides.meta?.templateType === undefined
-            ? 'duel'
-            : overrides.meta.templateType,
-        playerForceSummary:
-          overrides.meta?.playerForceSummary ??
-          'Lance Alpha (4500 BV, 4 units)',
-        opponentSummary:
-          overrides.meta?.opponentSummary ?? 'Generated OpFor (~3000 BV)',
+        encounterId,
+        encounterName: 'Test Encounter',
+        templateType: 'duel',
+        playerForceSummary: 'Lance Alpha (4500 BV, 4 units)',
+        opponentSummary: 'Generated OpFor (~3000 BV)',
       };
 
   const gameCreatedEvent = {
@@ -112,7 +96,7 @@ function makeEncounterSession(
       encounterId,
     },
     units: [],
-    events: [gameCreatedEvent, ...(overrides.extraEvents ?? [])],
+    events: [gameCreatedEvent],
     currentState: {
       gameId,
       turn: 5,

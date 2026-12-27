@@ -1,9 +1,6 @@
 /**
- * Characterizes the real official-loader/readJsonFile failure boundary.
- *
- * The fetch responses are controlled so this test can exercise missing and
- * malformed indexed files without modifying the checked-in equipment corpus.
- * The loader and reader themselves are intentionally unmocked.
+ * Characterizes the official loader's failure boundary: a controlled reader
+ * simulates missing or malformed catalog files without editing the corpus.
  */
 
 import { disableTestMode, enableTestMode } from '@/utils/logger';

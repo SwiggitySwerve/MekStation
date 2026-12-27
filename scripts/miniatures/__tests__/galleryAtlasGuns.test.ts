@@ -30,6 +30,13 @@ import {
   weaponSizeFailures,
   withRosters,
 } from '../weaponSizeCheck';
+import {
+  checkOrdinaryGuns,
+  laser,
+  laserBattery,
+  row as guns,
+  sections as slots,
+} from './galleryGuns.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -52,29 +59,7 @@ async function measure() {
 let cached: ReturnType<typeof measure> | undefined;
 const measured = () => (cached ??= measure());
 
-const slots = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
-const laser = 'Medium Laser';
-function guns(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: location + '-' + i,
-    name,
-    equipmentId: name,
-    location,
-    isRearMounted: false,
-  }));
-}
-const battery = slots.flatMap(([location, count]) =>
-  guns(location, Array(count).fill(laser)),
-);
+const battery = laserBattery();
 
 /** Use the artist's cut planes to distinguish a wrist contact from a hand
  * contact. A volume containing a child includes the child's armor too. */
@@ -256,58 +241,14 @@ for (const level of LEVELS) {
         level,
         record.tonnage,
       );
-      for (const [location, count] of slots) {
-        const check = (names: readonly string[]) => {
-          expect([
-            location,
-            names,
-            verifier.checkLoadout(guns(location, names)),
-          ]).toEqual([location, names, []]);
-        };
-        for (const [name, cost] of [
-          [laser, 1],
-          ['Machine Gun', 1],
-          ['SRM 2', 1],
-          ['SRM 4', 1],
-          ['LRM 5', 1],
-          ['SRM 6', 2],
-          ['LRM 10', 2],
-          ['Large Laser', 2],
-          ['LRM 15', 3],
-          ['PPC', 3],
-          ['AC/5', 4],
-        ] as const) {
-          for (
-            let n = 1;
-            n <= Math.min(name === laser ? count : 4, Math.floor(count / cost));
-            n++
-          )
-            check(Array(n).fill(name));
+      checkOrdinaryGuns(verifier);
+      // Its wider sections also carry longer rows of lasers.
+      for (const [location, count] of slots)
+        for (let n = 5; n <= count; n++) {
+          const names = Array<string>(n).fill(laser);
+          const issues = verifier.checkLoadout(guns(location, names));
+          expect([location, names, issues]).toEqual([location, names, []]);
         }
-        if (count >= 2) {
-          const mixed = [laser, 'SRM 4', 'Machine Gun'].slice(0, count);
-          check(mixed);
-          check([...mixed].reverse());
-        }
-        if (count < 8) continue;
-        for (let mask = 0; mask < 16; mask++)
-          check([0, 1, 2, 3].map((i) => (mask & (1 << i) ? 'SRM 4' : laser)));
-        for (const third of ['SRM 2', 'SRM 4', 'SRM 6', 'LRM 5', 'LRM 10']) {
-          for (let i = 0; i < 3; i++) {
-            const names = ['LRM 15', 'LRM 15'];
-            names.splice(i, 0, third);
-            check(names);
-          }
-        }
-        for (const names of [
-          ['LRM 10', 'Large Laser', 'SRM 2', 'LRM 5'],
-          ['AC/5', 'PPC', laser],
-          ['LRM 15', laser, 'SRM 4', 'LRM 10'],
-        ]) {
-          check(names);
-          check([...names].reverse());
-        }
-      }
     },
     240_000,
   );

@@ -1,26 +1,3 @@
-/**
- * SimulationRunner — replaySource post-stamp tests
- *
- * Per `add-replay-library` PR 4 (game-event-system delta —
- * "Event Envelope Replay Source Discriminator"):
- *
- *   - Every IGameEvent emitted by the swarm runner SHALL carry
- *     `replaySource: ReplaySource.Swarm` on the envelope.
- *
- *   - The runner stamps the discriminator at the boundary right before
- *     `events` leaves `run()` (post-stamp pattern). Threading
- *     `replaySource` through the 30+ `createGameEvent` callsites would
- *     be a mechanical churn comparable in size to the rest of the PR;
- *     the post-stamp keeps the contract intact at the consumer surface
- *     (NDJSON writers, manifest builders, scenario tests) without
- *     touching every emit site.
- *
- *   - The post-stamp respects an existing non-undefined `replaySource`
- *     (e.g. a future emitter that calls into the runner from a
- *     non-swarm context); only undefined fields are back-filled with
- *     `ReplaySource.Swarm`.
- */
-
 import { GameEventType, type IGameEvent, ReplaySource } from '@/types/gameplay';
 
 import type { ISimulationConfig } from '../../core/types';

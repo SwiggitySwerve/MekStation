@@ -269,6 +269,8 @@ describe('MTF component names', () => {
     ['Prototype Rocket Launcher 10', 'clrocketlauncher10prototype'],
     ['Prototype Rocket Launcher 15', 'clrocketlauncher15prototype'],
     ['Primitive Prototype Autocannon/10', 'ac-10p'],
+    ['ER PPC (Clan)', 'er-ppc-clan'],
+    ['Rifle (Cannon, Heavy)', 'heavy-rifle'],
   ])('keeps the catalog id of %s', (name, id) => {
     expect(equipmentId(name)).toBe(id);
   });

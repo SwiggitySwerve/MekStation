@@ -21,6 +21,7 @@ import React from 'react';
 
 import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
+import { stubDialogElement } from '@/components/customizer/__tests__/dialogElement.test-helpers';
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import {
   useAerospaceStore,
@@ -36,6 +37,10 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { AerospaceArmorDiagram } from '../AerospaceArmorDiagram';
 import { AerospaceArmorTab } from '../AerospaceArmorTab';
+import {
+  confirmAutoAllocate,
+  requestAutoAllocate,
+} from './aerospaceArmorDialog.test-helpers';
 
 jest.mock('@/stores/useAerospaceStore');
 const mockUseAerospaceStore = useAerospaceStore as jest.MockedFunction<
@@ -112,9 +117,7 @@ describe('AerospaceArmorDiagram', () => {
 });
 
 describe('AerospaceArmorDiagram — subType propagation', () => {
-  // Regression guard (council audit 2026-05-15): the diagram's per-arc caps
-  // must be driven by the store's aerospaceSubType. If the subType wire is
-  // lost or hardcoded, arc caps silently diverge from the unit's actual type.
+  // No fighter or small craft arc has its own cap; only the arc labels differ.
   it.each([
     AerospaceSubType.AEROSPACE_FIGHTER,
     AerospaceSubType.CONVENTIONAL_FIGHTER,
@@ -156,14 +159,6 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
     jest.requireActual<typeof import('@/unit-editor/aerospaceState')>(
       '@/unit-editor/aerospaceState',
     );
-  const originalShow = Object.getOwnPropertyDescriptor(
-    HTMLDialogElement.prototype,
-    'showModal',
-  );
-  const originalClose = Object.getOwnPropertyDescriptor(
-    HTMLDialogElement.prototype,
-    'close',
-  );
   const allocation = {
     ...createEmptyAerospaceArmorAllocation(),
     Nose: 8,
@@ -199,44 +194,7 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
     );
   }
 
-  function request() {
-    fireEvent.click(screen.getByTestId('aerospace-armor-auto-allocate'));
-    return screen.getByRole('dialog', { name: 'Auto-allocate armor?' });
-  }
-
-  function confirm() {
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Auto-Allocate',
-      }),
-    );
-  }
-
-  beforeAll(() => {
-    // JSDOM lifecycle fixture only; does not model UA top-layer or inertness.
-    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      },
-    });
-    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-      configurable: true,
-      value: function (this: HTMLDialogElement) {
-        this.removeAttribute('open');
-      },
-    });
-  });
-  afterAll(() => {
-    for (const [key, descriptor] of [
-      ['showModal', originalShow],
-      ['close', originalClose],
-    ] as const) {
-      if (descriptor)
-        Object.defineProperty(HTMLDialogElement.prototype, key, descriptor);
-      else Reflect.deleteProperty(HTMLDialogElement.prototype, key);
-    }
-  });
+  stubDialogElement();
   beforeEach(() => {
     localStorage.removeItem('megamek-aerospace-armor-confirmation-aerospace');
     mockUseAerospaceStore.mockImplementation(actualStore.useAerospaceStore);
@@ -254,7 +212,7 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
   it('asks in the named app dialog before overwriting a nonzero allocation', () => {
     const store = createStore();
     render(tree(store));
-    expect(request().tagName).toBe('DIALOG');
+    expect(requestAutoAllocate().tagName).toBe('DIALOG');
     expect(store.getState().armorAllocation).toEqual(allocation);
     expect(window.confirm).not.toHaveBeenCalled();
   });
@@ -264,7 +222,7 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
     const before = store.getState();
     const allocate = jest.spyOn(before, 'autoAllocateArmor');
     render(tree(store));
-    request();
+    requestAutoAllocate();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(store.getState()).toBe(before);
     expect(allocate).not.toHaveBeenCalled();
@@ -275,7 +233,7 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
     const store = createStore();
     const allocate = jest.spyOn(store.getState(), 'autoAllocateArmor');
     render(tree(store));
-    request();
+    requestAutoAllocate();
     const button = within(screen.getByRole('dialog')).getByRole('button', {
       name: 'Auto-Allocate',
     });
@@ -298,13 +256,13 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
     const store = createStore();
     const allocate = jest.spyOn(store.getState(), 'autoAllocateArmor');
     render(tree(store));
-    request();
+    requestAutoAllocate();
     act(() => {
       store.getState().setArcArmor(AerospaceLocation.NOSE, 9);
       store.getState().setArcArmor(AerospaceLocation.LEFT_WING, 5);
     });
     const changed = store.getState();
-    confirm();
+    confirmAutoAllocate();
     expect(
       changed.armorAllocation.Nose + changed.armorAllocation['Left Wing'],
     ).toBe(14);
@@ -319,7 +277,7 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
       const store = createStore();
       const allocate = jest.spyOn(store.getState(), 'autoAllocateArmor');
       render(tree(store));
-      request();
+      requestAutoAllocate();
       act(() =>
         store.setState({
           armorAllocation: {
@@ -329,7 +287,7 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
         }),
       );
       const changed = store.getState();
-      confirm();
+      confirmAutoAllocate();
       expect(store.getState()).toBe(changed);
       expect(allocate).not.toHaveBeenCalled();
     },
@@ -341,10 +299,10 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
     });
     const allocate = jest.spyOn(store.getState(), 'autoAllocateArmor');
     render(tree(store));
-    request();
+    requestAutoAllocate();
     act(() => store.setState({ armorAllocation: { ...allocation } }));
     const changed = store.getState();
-    confirm();
+    confirmAutoAllocate();
     expect(store.getState()).toBe(changed);
     expect(allocate).not.toHaveBeenCalled();
   });
@@ -362,10 +320,10 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
       const store = createStore();
       const allocate = jest.spyOn(store.getState(), 'autoAllocateArmor');
       render(tree(store));
-      request();
+      requestAutoAllocate();
       act(() => store.setState(patch));
       const changed = store.getState();
-      confirm();
+      confirmAutoAllocate();
       expect(store.getState()).toBe(changed);
       expect(allocate).not.toHaveBeenCalled();
     },
@@ -377,9 +335,9 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
     const firstAllocate = jest.spyOn(first.getState(), 'autoAllocateArmor');
     const secondAllocate = jest.spyOn(second.getState(), 'autoAllocateArmor');
     const view = render(tree(first));
-    request();
+    requestAutoAllocate();
     view.rerender(tree(second));
-    confirm();
+    confirmAutoAllocate();
     expect(first.getState().armorAllocation).toEqual(allocation);
     expect(second.getState().armorAllocation).toEqual(allocation);
     expect(firstAllocate).not.toHaveBeenCalled();
@@ -390,7 +348,7 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
     const store = createStore();
     const currentAllocate = jest.fn(store.getState().autoAllocateArmor);
     const view = render(tree(store));
-    request();
+    requestAutoAllocate();
     act(() =>
       store.setState({
         armorAllocation: { ...store.getState().armorAllocation },
@@ -400,7 +358,7 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
       }),
     );
     view.rerender(tree(store));
-    confirm();
+    confirmAutoAllocate();
     expect(currentAllocate).toHaveBeenCalledTimes(1);
     expect(store.getState().armorAllocation).toEqual({
       Nose: 28,
@@ -414,10 +372,10 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
     const store = createStore();
     const allocate = jest.spyOn(store.getState(), 'autoAllocateArmor');
     render(tree(store));
-    request();
+    requestAutoAllocate();
     act(() => {
       store.setState({ armorTonnage: 6 });
-      confirm();
+      confirmAutoAllocate();
     });
     expect(store.getState().armorTonnage).toBe(6);
     expect(store.getState().armorAllocation).toEqual(allocation);
@@ -455,7 +413,7 @@ describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () 
     const store = createStore();
     const allocate = jest.spyOn(store.getState(), 'autoAllocateArmor');
     const view = render(tree(store));
-    request();
+    requestAutoAllocate();
     view.rerender(tree(store, false));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(store.getState().armorAllocation).toEqual(allocation);

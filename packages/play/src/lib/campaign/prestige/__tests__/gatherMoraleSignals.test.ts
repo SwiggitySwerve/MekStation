@@ -1,7 +1,3 @@
-/**
- * Tests for the morale signal gatherer.
- */
-
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 

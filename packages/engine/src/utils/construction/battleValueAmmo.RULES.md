@@ -68,9 +68,9 @@ canonical launcher inputs, including torpedo Meks.
   once. The ammunition is nonexplosive (`AmmoType.java:13310-13360`,
   `NailRivetGunWeapon.java:60-78`, `BVCalculator.java:1189-1242`).
 
-`getCatalogAmmoBVGroup` owns the closed large-craft catalog type/rack subset,
-reused by vehicle grouping; vehicle-specific group extensions do not expand
-large-craft admission. Catalog family derivation
+`getCatalogAmmoBVGroup` owns the closed catalog type/rack subset for vehicle
+grouping and fixed-wing slots; large craft use `getLargeAerospaceAmmoBVGroup`.
+Catalog family derivation
 (`extractWeaponTypeFromAmmoId`) and live weapon-key normalization belong to this
 owner too. A terminal bin-size suffix is removed before the ammunition suffix:
 physical bin size does not change the cap family.

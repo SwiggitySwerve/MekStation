@@ -4,16 +4,17 @@
  * Comprehensive tests for game event factory functions and serialization utilities.
  */
 
-import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  type IInitiativeRolledPayload,
+} from '@/types/gameplay';
 
 import {
   createInitiativeOrderSetEvent,
   createInitiativeRolledEvent,
 } from '../gameEvents';
-
-// =============================================================================
-// generateEventId Tests
-// =============================================================================
 
 describe('Initiative Event Factories', () => {
   describe('createInitiativeRolledEvent', () => {
@@ -45,12 +46,7 @@ describe('Initiative Event Factories', () => {
         GameSide.Player,
         GameSide.Player,
       );
-      const payload = event.payload as {
-        playerRoll: number;
-        opponentRoll: number;
-        winner: GameSide;
-        movesFirst: GameSide;
-      };
+      const payload = event.payload as IInitiativeRolledPayload;
 
       expect(payload.playerRoll).toBe(10);
       expect(payload.opponentRoll).toBe(7);
@@ -68,50 +64,32 @@ describe('Initiative Event Factories', () => {
         GameSide.Opponent,
         GameSide.Player,
       );
-      const payload = event.payload as {
-        winner: GameSide;
-        movesFirst: GameSide;
-      };
+      const payload = event.payload as IInitiativeRolledPayload;
 
       expect(payload.winner).toBe(GameSide.Opponent);
       expect(payload.movesFirst).toBe(GameSide.Player);
     });
 
-    it('should handle edge case dice rolls', () => {
-      // Minimum roll (2)
-      const minEvent = createInitiativeRolledEvent(
-        'game-1',
-        1,
-        1,
-        2,
-        12,
-        GameSide.Opponent,
-        GameSide.Player,
-      );
-      const minPayload = minEvent.payload as {
-        playerRoll: number;
-        opponentRoll: number;
-      };
-      expect(minPayload.playerRoll).toBe(2);
-      expect(minPayload.opponentRoll).toBe(12);
-
-      // Maximum roll (12)
-      const maxEvent = createInitiativeRolledEvent(
-        'game-1',
-        1,
-        1,
-        12,
-        2,
-        GameSide.Player,
-        GameSide.Opponent,
-      );
-      const maxPayload = maxEvent.payload as {
-        playerRoll: number;
-        opponentRoll: number;
-      };
-      expect(maxPayload.playerRoll).toBe(12);
-      expect(maxPayload.opponentRoll).toBe(2);
-    });
+    it.each([
+      [2, 12, GameSide.Opponent, GameSide.Player],
+      [12, 2, GameSide.Player, GameSide.Opponent],
+    ])(
+      'should handle edge case dice rolls (%i against %i)',
+      (playerRoll, opponentRoll, winner, movesFirst) => {
+        const event = createInitiativeRolledEvent(
+          'game-1',
+          1,
+          1,
+          playerRoll,
+          opponentRoll,
+          winner,
+          movesFirst,
+        );
+        const payload = event.payload as IInitiativeRolledPayload;
+        expect(payload.playerRoll).toBe(playerRoll);
+        expect(payload.opponentRoll).toBe(opponentRoll);
+      },
+    );
   });
 
   describe('createInitiativeOrderSetEvent', () => {

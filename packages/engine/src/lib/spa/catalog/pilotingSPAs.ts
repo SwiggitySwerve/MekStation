@@ -154,6 +154,5 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
     source: 'ATOW',
     isOriginOnly: true,
     xpCost: 40,
-    pipelines: ['psr'],
   }),
 ];

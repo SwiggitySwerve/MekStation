@@ -1,7 +1,6 @@
 /**
  * Author carrier primitives (cradles, joints, yokes, faces, covers) from
  * recipe data, in seat coordinates and native module units.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { Sculpt } from '@/components/gameplay/miniatureWorkshop/sculpture/sculpt';
 

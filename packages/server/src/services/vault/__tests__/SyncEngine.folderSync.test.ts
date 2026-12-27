@@ -6,46 +6,17 @@
  * sync state management, and folder-level sync operations.
  */
 
-import type {
-  IChangeLogEntry,
-  ISyncConflict,
-  ShareableContentType,
-  ChangeType,
-} from '@/types/vault';
-
+import { SyncEngine } from '../SyncEngine';
 import {
-  SyncEngine,
-  getSyncEngine,
-  resetSyncEngine,
-  type ContentHashFn,
-} from '../SyncEngine';
-
-// =============================================================================
-// Mock Setup
-// =============================================================================
-
-// Mock the ChangeLogRepository
-const mockRecordChange = jest.fn();
-const mockGetChangesSince = jest.fn();
-const mockGetUnsynced = jest.fn();
-const mockGetCurrentVersion = jest.fn();
-const mockGetLatestForItem = jest.fn();
-const mockMarkSynced = jest.fn();
-const mockRecordConflict = jest.fn();
-const mockGetPendingConflicts = jest.fn();
-const mockResolveConflict = jest.fn();
-
-const mockChangeLogRepository = {
-  recordChange: mockRecordChange,
-  getChangesSince: mockGetChangesSince,
-  getUnsynced: mockGetUnsynced,
-  getCurrentVersion: mockGetCurrentVersion,
-  getLatestForItem: mockGetLatestForItem,
-  markSynced: mockMarkSynced,
-  recordConflict: mockRecordConflict,
-  getPendingConflicts: mockGetPendingConflicts,
-  resolveConflict: mockResolveConflict,
-};
+  createMockChangeLogEntry,
+  freshSyncEngine,
+  mockChangeLogRepository,
+  mockNoLocalChange,
+  mockGetChangesSince,
+  mockGetUnsynced,
+  mockGetLatestForItem,
+  mockRecordConflict,
+} from './syncEngine.test-helpers';
 
 jest.mock('../ChangeLogRepository', () => ({
   ChangeLogRepository: jest
@@ -54,59 +25,12 @@ jest.mock('../ChangeLogRepository', () => ({
   getChangeLogRepository: jest.fn(() => mockChangeLogRepository),
 }));
 
-// =============================================================================
-// Test Data Helpers
-// =============================================================================
-
-const createMockChangeLogEntry = (
-  overrides: Partial<IChangeLogEntry> = {},
-): IChangeLogEntry => ({
-  id: `change-${Math.random().toString(36).slice(2, 11)}`,
-  changeType: 'create',
-  contentType: 'unit',
-  itemId: 'unit-atlas-1',
-  timestamp: '2024-01-15T10:00:00.000Z',
-  version: 1,
-  contentHash: 'hash123',
-  data: '{"name":"Atlas AS7-D"}',
-  synced: false,
-  sourceId: null,
-  ...overrides,
-});
-
-const _createMockSyncConflict = (
-  overrides: Partial<ISyncConflict> = {},
-): ISyncConflict => ({
-  id: 'conflict-test-123',
-  contentType: 'unit',
-  itemId: 'unit-atlas-1',
-  itemName: 'Atlas AS7-D',
-  localVersion: 1,
-  localHash: 'localhash123',
-  remoteVersion: 2,
-  remoteHash: 'remotehash456',
-  remotePeerId: 'PEER-1234',
-  detectedAt: '2024-01-15T10:00:00.000Z',
-  resolution: 'pending',
-  ...overrides,
-});
-
-// =============================================================================
-// Tests
-// =============================================================================
-
 describe('SyncEngine', () => {
   let syncEngine: SyncEngine;
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    resetSyncEngine();
-    syncEngine = new SyncEngine(mockChangeLogRepository as never);
+    syncEngine = freshSyncEngine();
   });
-
-  // ===========================================================================
-  // Constructor
-  // ===========================================================================
 
   describe('getFolderChangesForPeer', () => {
     it('should get folder changes since last sync with peer', async () => {
@@ -128,8 +52,7 @@ describe('SyncEngine', () => {
 
     it('should use peer sync state for fromVersion', async () => {
       // Set up sync state for peer
-      mockGetLatestForItem.mockResolvedValue(null);
-      mockRecordChange.mockResolvedValue(createMockChangeLogEntry());
+      mockNoLocalChange();
       await syncEngine.applyRemoteChanges('PEER-456', [
         createMockChangeLogEntry({ version: 20 }),
       ]);
@@ -166,8 +89,7 @@ describe('SyncEngine', () => {
         data: null,
       });
 
-      mockGetLatestForItem.mockResolvedValue(null);
-      mockRecordChange.mockResolvedValue(createMockChangeLogEntry());
+      mockNoLocalChange();
 
       const result = await syncEngine.applyFolderChanges(
         'folder-123',
@@ -185,8 +107,7 @@ describe('SyncEngine', () => {
         data: JSON.stringify({ folderId: 'folder-123' }),
       });
 
-      mockGetLatestForItem.mockResolvedValue(null);
-      mockRecordChange.mockResolvedValue(createMockChangeLogEntry());
+      mockNoLocalChange();
 
       const result = await syncEngine.applyFolderChanges(
         'folder-123',
@@ -344,8 +265,7 @@ describe('SyncEngine', () => {
     });
 
     it('should use peer sync state for last sync time', async () => {
-      mockGetLatestForItem.mockResolvedValue(null);
-      mockRecordChange.mockResolvedValue(createMockChangeLogEntry());
+      mockNoLocalChange();
       await syncEngine.applyRemoteChanges('PEER-456', [
         createMockChangeLogEntry({ version: 5 }),
       ]);
@@ -371,8 +291,4 @@ describe('SyncEngine', () => {
       expect(result.pendingOutbound).toBe(0);
     });
   });
-
-  // ===========================================================================
-  // Singleton Functions
-  // ===========================================================================
 });

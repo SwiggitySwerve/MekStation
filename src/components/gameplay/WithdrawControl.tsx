@@ -17,10 +17,6 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 /** The four map edges a unit can withdraw toward. */
 export type WithdrawEdge = 'north' | 'south' | 'east' | 'west';
 
@@ -49,10 +45,6 @@ export interface WithdrawControlProps {
    */
   readonly onDeclareWithdrawal: (unitId: string, edge: WithdrawEdge) => void;
 }
-
-// =============================================================================
-// Component
-// =============================================================================
 
 /**
  * Renders an edge picker (radio-style segmented buttons) plus a

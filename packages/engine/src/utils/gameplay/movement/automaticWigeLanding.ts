@@ -21,7 +21,6 @@ const AUTOMATIC_WIGE_LANDING_REASON =
 
 interface IAutomaticWigeLandingOwner {
   readonly kind: 'vehicle' | 'proto' | 'lam';
-  readonly altitude: number;
   readonly minimumDistance: number;
 }
 
@@ -37,6 +36,17 @@ interface IAutomaticWigeLandingOptions {
   readonly movementMode?: string;
 }
 
+/** The owner, when its altitude puts it off the ground. */
+function airborneOwner(
+  kind: IAutomaticWigeLandingOwner['kind'],
+  altitude: number | undefined,
+  minimumDistance: number,
+): IAutomaticWigeLandingOwner | undefined {
+  return normalizeNonNegativeInteger(altitude) > 0
+    ? { kind, minimumDistance }
+    : undefined;
+}
+
 function automaticWigeLandingOwner(
   unit: IUnitGameState,
 ): IAutomaticWigeLandingOwner | undefined {
@@ -44,31 +54,18 @@ function automaticWigeLandingOwner(
     unit.combatState?.kind === 'vehicle' &&
     unit.combatState.state.motionType === GroundMotionType.WIGE
   ) {
-    const altitude = normalizeNonNegativeInteger(
-      unit.combatState.state.altitude,
-    );
-    return altitude > 0
-      ? { kind: 'vehicle', altitude, minimumDistance: 5 }
-      : undefined;
+    return airborneOwner('vehicle', unit.combatState.state.altitude, 5);
   }
 
   if (
     unit.combatState?.kind === 'proto' &&
     unit.combatState.state.chassisType === ProtoChassis.GLIDER
   ) {
-    const altitude = normalizeNonNegativeInteger(
-      unit.combatState.state.altitude,
-    );
-    return altitude > 0
-      ? { kind: 'proto', altitude, minimumDistance: 4 }
-      : undefined;
+    return airborneOwner('proto', unit.combatState.state.altitude, 4);
   }
 
   if (isLamAirMekConversionMode(unit)) {
-    const altitude = normalizeNonNegativeInteger(unit.lamAirMekAltitude);
-    return altitude > 0
-      ? { kind: 'lam', altitude, minimumDistance: 5 }
-      : undefined;
+    return airborneOwner('lam', unit.lamAirMekAltitude, 5);
   }
 
   return undefined;
@@ -83,10 +80,6 @@ function pathHexesMoved(
   return hexDistance(origin, destination);
 }
 
-function isHoverExemptMovement(options: IAutomaticWigeLandingOptions): boolean {
-  return options.movementMode === 'hover';
-}
-
 export function automaticWigeLandingContext(
   unit: IUnitGameState,
   movementType: MovementType,
@@ -97,7 +90,7 @@ export function automaticWigeLandingContext(
   const owner = automaticWigeLandingOwner(unit);
   if (!owner) return undefined;
   if (movementType === MovementType.Jump) return undefined;
-  if (isHoverExemptMovement(options)) return undefined;
+  if (options.movementMode === 'hover') return undefined;
   if (pendingAltitudeControlMovementCost(unit).stepCount > 0) return undefined;
 
   const distance =

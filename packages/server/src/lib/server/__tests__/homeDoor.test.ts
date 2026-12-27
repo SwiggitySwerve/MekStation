@@ -39,6 +39,7 @@ import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 import { createHomeDoor, type IHomeDoor } from '../homeDoor';
 import { awayGuests } from '../homeDoorDevices';
+import { cookiesOf, send, type IReply } from './homeDoor.test-helpers';
 
 let mockGameOver: (() => void) | undefined;
 jest.mock('../homeDoorGameOver', () => ({
@@ -63,12 +64,6 @@ const sharedDesign = {
   filename: 'Archer.mtf',
   text: 'chassis:Archer\n',
 };
-
-interface IReply {
-  status: number;
-  headers: IncomingMessage['headers'];
-  body: string;
-}
 
 let door: IHomeDoor;
 let served: string[];
@@ -109,39 +104,22 @@ async function open(
     campaignId,
   });
   if (!result.ok) throw new Error(result.error);
+  return openStatus();
+}
+
+function openStatus() {
   const status = door.status();
   if (!status.open) throw new Error('not open');
   return status;
 }
 
-function send(
+const join = (
   port: number,
-  method: string,
-  path: string,
+  code: string,
+  name = 'Robin',
+  cookie = '',
   headers: Record<string, string> = {},
-  body?: string,
-): Promise<IReply> {
-  return new Promise((resolve, reject) => {
-    const req = request(
-      { host: '127.0.0.1', port, method, path, headers, agent: false },
-      (res) => {
-        let text = '';
-        res.on('data', (chunk) => (text += chunk));
-        res.on('end', () =>
-          resolve({
-            status: res.statusCode ?? 0,
-            headers: res.headers,
-            body: text,
-          }),
-        );
-      },
-    );
-    req.on('error', reject);
-    req.end(body);
-  });
-}
-
-const join = (port: number, code: string, name = 'Robin', cookie = '') =>
+) =>
   send(
     port,
     'POST',
@@ -149,6 +127,7 @@ const join = (port: number, code: string, name = 'Robin', cookie = '') =>
     {
       'Content-Type': 'application/x-www-form-urlencoded',
       ...(cookie ? { Cookie: cookie } : {}),
+      ...headers,
     },
     new URLSearchParams({ code, name }).toString(),
   );
@@ -161,8 +140,7 @@ async function session(
 ) {
   const reply = await join(port, code, name, earlier);
   expect(reply.status).toBe(303);
-  const cookies = reply.headers['set-cookie'] ?? [];
-  return cookies.map((cookie) => cookie.split(';')[0]).join('; ');
+  return cookiesOf(reply);
 }
 
 async function identity(port: number, cookie: string) {
@@ -400,16 +378,7 @@ describe('home door without a session', () => {
     ];
     for (const headers of refused) {
       expect((await send(port, 'GET', '/', headers)).status).toBe(403);
-      const reply = await send(
-        port,
-        'POST',
-        '/door',
-        {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          ...headers,
-        },
-        `code=${code}&name=Robin`,
-      );
+      const reply = await join(port, code, 'Robin', '', headers);
       expect(reply.status).toBe(403);
       expect(reply.headers['set-cookie']).toBeUndefined();
     }
@@ -661,8 +630,6 @@ describe('home door session', () => {
   });
 });
 
-export {};
-
 describe('designs shared with a link', () => {
   const design = (unitId: string) => ({
     unitId,
@@ -671,13 +638,8 @@ describe('designs shared with a link', () => {
     filename: `Archer ${unitId}.mtf`,
     text: `chassis:Archer ${unitId}\n`,
   });
-  const shared = () => {
-    const status = door.status();
-    if (!status.open) throw new Error('not open');
-    return status;
-  };
   const linkPath = (index = 0) =>
-    new URL(shared().designs[index]!.url).pathname;
+    new URL(openStatus().designs[index]!.url).pathname;
 
   it('open the door for the file alone, with nothing to join', async () => {
     expect(await door.share(design('a'), '192.168.7.7')).toEqual({
@@ -688,8 +650,8 @@ describe('designs shared with a link', () => {
     expect(await door.share(design('a'), LOOPBACK.address)).toEqual({
       ok: true,
     });
-    const { port } = shared();
-    expect(shared()).toMatchObject({ code: '', roomCode: '', guests: [] });
+    const { port } = openStatus();
+    expect(openStatus()).toMatchObject({ code: '', roomCode: '', guests: [] });
 
     // A link opened from a chat page comes from another site.
     const page = await send(port, 'GET', linkPath(), {
@@ -716,13 +678,8 @@ describe('designs shared with a link', () => {
 
   it('refuse a match socket while there is no game', async () => {
     await door.share(design('a'), LOOPBACK.address);
-    const socket = new WebSocket(
-      `ws://127.0.0.1:${shared().port}/api/multiplayer/socket?matchId=match-1`,
-    );
-    const [error] = await new Promise<Error[]>((resolve) =>
-      socket.on('error', (problem) => resolve([problem])),
-    );
-    expect(error?.message).toContain('403');
+    const path = '/api/multiplayer/socket?matchId=match-1';
+    expect(await socket(openStatus().port, path, '', 'nonsense')).toBe(403);
     expect(accepted).toEqual([]);
   });
 
@@ -734,7 +691,7 @@ describe('designs shared with a link', () => {
     expect((await send(port, 'GET', link)).status).toBe(200);
     await door.close();
     await open();
-    expect(shared().designs).toEqual([]);
+    expect(openStatus().designs).toEqual([]);
   });
 
   it('close the door with the last one, but never a game', async () => {
@@ -742,7 +699,7 @@ describe('designs shared with a link', () => {
     await door.share(design('b'), '');
     const link = linkPath();
     await door.unshare('a');
-    expect((await send(shared().port, 'GET', link)).status).toBe(404);
+    expect((await send(openStatus().port, 'GET', link)).status).toBe(404);
     await door.unshare('b');
     expect(door.status()).toEqual({ open: false });
 
@@ -796,25 +753,18 @@ describe('Allow on the home network', () => {
       { 'Content-Type': 'application/x-www-form-urlencoded', Cookie },
       new URLSearchParams(fields).toString(),
     );
-  const cookies = (reply: IReply) =>
-    reply.headers['set-cookie']?.map((c) => c.split(';')[0]).join('; ') ?? '';
-  const status = () => {
-    const result = door.status();
-    if (!result.open) throw new Error('closed');
-    return result;
-  };
   async function ask(name: string, cookie = '') {
     const reply = await post('ask', { name }, cookie);
     expect(reply.status).toBe(303);
     const wait = reply.headers.location!;
-    expect(wait).toBe(`/door/wait?game=${status().matchId}`);
-    const Cookie = cookies(reply);
+    expect(wait).toBe(`/door/wait?game=${openStatus().matchId}`);
+    const Cookie = cookiesOf(reply);
     const waiting = await send(port, 'GET', wait, { Cookie });
     expect(waiting.status).toBe(200);
-    const request = status().requests?.find((r) => r.displayName === name);
+    const request = openStatus().requests?.find((r) => r.displayName === name);
     if (!request) throw new Error('missing request');
     expect(waiting.body).toContain(`<strong>${request.word}</strong>`);
-    expect(JSON.stringify(status())).not.toContain(
+    expect(JSON.stringify(openStatus())).not.toContain(
       Cookie.split(';')[0].split('=')[1],
     );
     return { Cookie, requestId: request.requestId, wait };
@@ -836,7 +786,7 @@ describe('Allow on the home network', () => {
     async (path) => {
       const choice = await post(path, {
         name: 'Bea',
-        code: status().code,
+        code: openStatus().code,
         returnMatchId: 'previous',
       });
       expect(choice.status).toBe(412);
@@ -855,7 +805,7 @@ describe('Allow on the home network', () => {
         status: 'lobby',
       });
       await door.open({ address: LOOPBACK.address, ...next });
-      port = status().port;
+      port = openStatus().port;
       const retry = await post('ask', {
         name: 'Bea',
         ...(selected && { returnMatchId: selected }),
@@ -864,7 +814,7 @@ describe('Allow on the home network', () => {
         selected: matchId,
         status: 412,
       });
-      expect(status()).toMatchObject({
+      expect(openStatus()).toMatchObject({
         matchId: next.matchId,
         guests: [],
         requests: [],
@@ -879,13 +829,13 @@ describe('Allow on the home network', () => {
     });
     expect(refused.status).toBe(412);
     expect(refused.headers['set-cookie']).toBeUndefined();
-    expect(status().requests).toEqual([]);
+    expect(openStatus().requests).toEqual([]);
     const current = await post('ask', {
       name: 'Robin',
       returnMatchId: matchId,
     });
     expect(current.status).toBe(303);
-    expect(status().requests).toHaveLength(1);
+    expect(openStatus().requests).toHaveLength(1);
   });
 
   it.each([
@@ -914,7 +864,7 @@ describe('Allow on the home network', () => {
       let form = initial;
       if (pending && page.startsWith('Enter Code')) {
         const waiting = await send(port, 'GET', pending.headers.location!, {
-          Cookie: cookies(pending),
+          Cookie: cookiesOf(pending),
         });
         const enter = /<a href="([^"]+)">Enter Code/.exec(waiting.body)?.[1];
         if (!enter) throw new Error('Missing code link');
@@ -924,11 +874,11 @@ describe('Allow on the home network', () => {
 
       await door.close();
       await door.share(sharedDesign, LOOPBACK.address);
-      port = status().port;
+      port = openStatus().port;
       const refused =
         pending && page === 'waiting page'
           ? await send(port, 'GET', pending.headers.location!, {
-              Cookie: cookies(pending),
+              Cookie: cookiesOf(pending),
             })
           : page === 'Enter Code then Join Game'
             ? await post('return', {
@@ -949,14 +899,17 @@ describe('Allow on the home network', () => {
         status: 'lobby',
       });
       await door.open({ address: LOOPBACK.address, ...next });
-      port = status().port;
+      port = openStatus().port;
       const retry = await send(port, 'GET', link);
       const result = await askFrom(retry);
       expect({ link, status: result.status }).toEqual({
         link: `/?game=${matchId}`,
         status: 412,
       });
-      expect(status()).toMatchObject({ matchId: next.matchId, requests: [] });
+      expect(openStatus()).toMatchObject({
+        matchId: next.matchId,
+        requests: [],
+      });
     },
   );
 
@@ -978,12 +931,15 @@ describe('Allow on the home network', () => {
           status: 'lobby',
         });
         await door.open({ address: LOOPBACK.address, ...game });
-        port = status().port;
+        port = openStatus().port;
       };
       const approve = async () => {
         const { Cookie, requestId } = await ask('Bea');
         expect(
-          await door.decide(status().matchId, { action: 'allow', requestId }),
+          await door.decide(openStatus().matchId, {
+            action: 'allow',
+            requestId,
+          }),
         ).toEqual({ ok: true });
         const picked = await send(port, 'GET', '/door/wait', { Cookie });
         return { Cookie, picked };
@@ -995,10 +951,10 @@ describe('Allow on the home network', () => {
       const entry = async () => {
         if (mode === 'Allow') return (await approve()).picked;
         if (remembered) return post('ask', { name: 'Bea' }, remembered);
-        const joined = await join(port, status().code, 'Bea');
+        const joined = await join(port, openStatus().code, 'Bea');
         if (mode === 'code') return joined;
         return send(port, 'GET', mode === 'bookmark' ? page : '/', {
-          Cookie: cookies(joined),
+          Cookie: cookiesOf(joined),
         });
       };
       const reply = await entry();
@@ -1006,16 +962,16 @@ describe('Allow on the home network', () => {
       expect(reply.headers.location).toBe(page + '?game=' + chosen);
       await openLobby({ matchId: 'another', roomCode: 'GHJ789' });
       const reload = await send(port, 'GET', reply.headers.location!, {
-        Cookie: cookies(reply),
+        Cookie: cookiesOf(reply),
       });
       expect(reload.status).toBe(403);
       expect(reload.body).toContain(`href="/?game=${chosen}"`);
-      expect(status()).toMatchObject({ requests: [], guests: [] });
+      expect(openStatus()).toMatchObject({ requests: [], guests: [] });
     },
   );
 
   it('requires a choice before retrying a spent one-use link at another game', async () => {
-    const Cookie = await session(port, status().code);
+    const Cookie = await session(port, openStatus().code);
     const reply = await send(port, 'POST', '/api/door/pass', { Cookie });
     const link = '/door/enter?pass=' + JSON.parse(reply.body).pass;
     const enter = () =>
@@ -1025,21 +981,21 @@ describe('Allow on the home network', () => {
       const expired = await enter();
       expect(expired.status).toBe(403);
       expect(expired.body).toContain('Open the Current Game');
-      if (status().matchId)
-        expect(expired.body).toContain(`href="/?game=${status().matchId}"`);
+      if (openStatus().matchId)
+        expect(expired.body).toContain(`href="/?game=${openStatus().matchId}"`);
       expect(expired.body).not.toContain('<form');
     };
     await check();
     await door.close();
     await door.share(sharedDesign, LOOPBACK.address);
-    port = status().port;
+    port = openStatus().port;
     await check();
     await door.open({
       address: LOOPBACK.address,
       matchId: 'another',
       roomCode: 'DEF567',
     });
-    port = status().port;
+    port = openStatus().port;
     await check();
   });
 
@@ -1056,7 +1012,7 @@ describe('Allow on the home network', () => {
       await checkLink();
       await door.close();
       await door.share(sharedDesign, LOOPBACK.address);
-      port = status().port;
+      port = openStatus().port;
       await checkLink();
     },
   );
@@ -1064,7 +1020,7 @@ describe('Allow on the home network', () => {
   it('keeps the selected game on a scanned link while only designs are shared', async () => {
     await door.close();
     await door.share(sharedDesign, LOOPBACK.address);
-    port = status().port;
+    port = openStatus().port;
     const reply = await send(port, 'GET', '/?code=ABC23456&game=earlier', {
       'Sec-Fetch-Site': 'cross-site',
     });
@@ -1074,14 +1030,14 @@ describe('Allow on the home network', () => {
   });
 
   it('keeps a selected battle on the request after code entry finds it in progress', async () => {
-    const cookie = await session(port, status().code, 'Visitor');
+    const cookie = await session(port, openStatus().code, 'Visitor');
     await getDefaultMatchStore().updateMatchMeta(matchId, {
       status: 'active',
       roomCode: null,
     });
     const byCode = await post('return', {
       name: 'Robin',
-      code: status().code,
+      code: openStatus().code,
       returnMatchId: matchId,
     });
     const byLink = await send(port, 'GET', '/?game=earlier', {
@@ -1101,7 +1057,7 @@ describe('Allow on the home network', () => {
     const empty = await post('ask', { ...form, name: '' });
     const first = await post('ask', form);
     const waiting = await send(port, 'GET', '/door/wait', {
-      Cookie: cookies(first),
+      Cookie: cookiesOf(first),
     });
     for (let i = 1; i < 8; i++) await post('ask', form);
     const full = await post('ask', form);
@@ -1122,7 +1078,7 @@ describe('Allow on the home network', () => {
   });
 
   it('offers a connected player only once the battle has marked them away and rechecks before Allow', async () => {
-    const held = await session(port, status().code, 'Robin');
+    const held = await session(port, openStatus().code, 'Robin');
     const { playerId } = await identity(port, held);
     const store = getDefaultMatchStore();
     await store.updateMatchMeta(matchId, {
@@ -1163,13 +1119,13 @@ describe('Allow on the home network', () => {
   it.each([1, 7])(
     'keeps the approved guest’s place on a code retry beside %i namesakes',
     async (count) => {
-      const { code } = status();
+      const { code } = openStatus();
       for (let i = 0; i < count; i++) await session(port, code, 'Bea');
       const { Cookie, requestId, wait } = await ask('Bea');
       expect(
         await door.decide(matchId, { action: 'allow', requestId }),
       ).toEqual({ ok: true });
-      const before = status().guests;
+      const before = openStatus().guests;
       expect(before).toHaveLength(count + 1);
       const approved = before[count];
       jest.spyOn(Date, 'now').mockReturnValue(Date.now() + DEVICE_PICKUP_MS);
@@ -1186,14 +1142,14 @@ describe('Allow on the home network', () => {
       const joined = await retry(code);
       expect(joined.status).toBe(303);
       expect(joined.headers.location).toBe(BOARD);
-      expect(status().guests).toEqual(before);
-      expect((await identity(port, cookies(joined))).playerId).toBe(
+      expect(openStatus().guests).toEqual(before);
+      expect((await identity(port, cookiesOf(joined))).playerId).toBe(
         approved.playerId,
       );
       // The device alone cannot replace the guest once the place is collected.
       const other = await retry(code);
       expect(other.status).toBe(count === 7 ? 429 : 303);
-      expect((await identity(port, cookies(joined))).playerId).toBe(
+      expect((await identity(port, cookiesOf(joined))).playerId).toBe(
         approved.playerId,
       );
     },
@@ -1227,12 +1183,12 @@ describe('Allow on the home network', () => {
     const admitted = await send(port, 'GET', '/door/wait', { Cookie });
     expect(admitted.status).toBe(303);
     expect(admitted.headers.location).toBe(BOARD);
-    const held = cookies(admitted);
+    const held = cookiesOf(admitted);
     const { token } = await identity(port, held);
     const again = await post('ask', { name: 'Bea' }, Cookie + '; ' + held);
-    expect(cookies(again)).toBe(held);
+    expect(cookiesOf(again)).toBe(held);
     expect(again.headers.location).toBe(BOARD);
-    expect(status().guests).toHaveLength(1);
+    expect(openStatus().guests).toHaveLength(1);
     const ws = new WebSocket(
       `ws://127.0.0.1:${port}/api/multiplayer/socket?matchId=${matchId}`,
       [...credentialProtocols(token)],
@@ -1240,22 +1196,22 @@ describe('Allow on the home network', () => {
     );
     await once(ws, 'open');
     const closed = once(ws, 'close');
-    expect(status().guests).toMatchObject([
+    expect(openStatus().guests).toMatchObject([
       { displayName: 'Bea', connected: true },
     ]);
-    const deviceId = status().devices![0].deviceId;
+    const deviceId = openStatus().devices![0].deviceId;
     expect(await door.decide(matchId, { action: 'forget', deviceId })).toEqual({
       ok: true,
     });
     // The Forget reply contains this snapshot, before the close event arrives.
-    expect(status().guests).toMatchObject([
+    expect(openStatus().guests).toMatchObject([
       { displayName: 'Bea', connected: false },
     ]);
     await closed;
     expect(
       (await send(port, 'POST', '/api/door/identity', { Cookie: held })).status,
     ).toBe(403);
-    expect(status().devices).toEqual([]);
+    expect(openStatus().devices).toEqual([]);
     expect((await post('ask', { name: 'Bea' }, Cookie)).headers.location).toBe(
       `/door/wait?game=${matchId}`,
     );
@@ -1264,7 +1220,7 @@ describe('Allow on the home network', () => {
   it('rejects declined, expired and cross-origin requests, and bounds unapproved arrivals', async () => {
     const a = await ask('Bea');
     const b = await ask('Sam');
-    expect(new Set(status().requests?.map((r) => r.word)).size).toBe(2);
+    expect(new Set(openStatus().requests?.map((r) => r.word)).size).toBe(2);
     expect(
       (
         await door.decide(matchId, {
@@ -1308,9 +1264,9 @@ describe('Allow on the home network', () => {
     ).toBe(403);
     for (let i = 0; i < 12; i++) await post('ask', { name: 'New' + i });
     expect((await post('ask', { name: 'One more' })).status).toBe(429);
-    expect(status().requests!.length).toBeLessThanOrEqual(8);
+    expect(openStatus().requests!.length).toBeLessThanOrEqual(8);
     jest.spyOn(Date, 'now').mockReturnValue(Date.now() + DEVICE_REQUEST_MS);
-    expect(status().requests).toEqual([]);
+    expect(openStatus().requests).toEqual([]);
     // The answer is kept no longer than the request would have been.
     const late = await send(port, 'GET', a.wait, { Cookie: a.Cookie });
     expect(late.status).toBe(403);
@@ -1324,11 +1280,11 @@ describe('Allow on the home network', () => {
   it('offers only the public seat of each away guest with a matching name', async () => {
     const first = await identity(
       port,
-      await session(port, status().code, 'Bea'),
+      await session(port, openStatus().code, 'Bea'),
     );
     const second = await identity(
       port,
-      await session(port, status().code, 'Bea'),
+      await session(port, openStatus().code, 'Bea'),
     );
     const guest = warmReconnectMeta.seats![1]!;
     const seats = [first, second].map(({ playerId }, i) => ({
@@ -1375,7 +1331,7 @@ describe('Allow on the home network', () => {
   });
 
   it('moves only an away guest, retires its passes, cookie and token before releasing the replacement', async () => {
-    const held = await session(port, status().code, 'Robin');
+    const held = await session(port, openStatus().code, 'Robin');
     const { playerId, token } = await identity(port, held);
     const pass = JSON.parse(
       (await send(port, 'POST', '/api/door/pass', { Cookie: held })).body,
@@ -1425,7 +1381,7 @@ describe('Allow on the home network', () => {
     );
     const granted = await send(port, 'GET', '/door/wait', { Cookie });
     expect(granted.headers.location).toBe(BOARD);
-    const replacement = cookies(granted);
+    const replacement = cookiesOf(granted);
     const current = await identity(port, replacement);
     expect(current).toMatchObject({ playerId, displayName: 'Robin' });
     expect(await socket(port, path, held, token)).toBe(403);
@@ -1444,7 +1400,7 @@ describe('Allow on the home network', () => {
       action: 'allow',
       requestId: first.requestId,
     });
-    const old = cookies(
+    const old = cookiesOf(
       await send(port, 'GET', first.wait, { Cookie: first.Cookie }),
     );
     const { playerId } = await identity(port, old);
@@ -1463,7 +1419,7 @@ describe('Allow on the home network', () => {
         playerId,
       }),
     ).resolves.toEqual({ ok: true });
-    expect(status().devices).toHaveLength(2);
+    expect(openStatus().devices).toHaveLength(2);
     // The old device needs the host again to come back to this battle.
     await ask('Robin', first.Cookie);
 
@@ -1474,10 +1430,10 @@ describe('Allow on the home network', () => {
       status: 'lobby',
     });
     await door.open({ address: LOOPBACK.address, ...later });
-    ({ port } = new URL(status().url) as never);
+    ({ port } = new URL(openStatus().url) as never);
     const joined = await post('ask', { name: 'Robin' }, first.Cookie);
-    expect(status().requests).toEqual([]);
-    const lobby = cookies(joined);
+    expect(openStatus().requests).toEqual([]);
+    const lobby = cookiesOf(joined);
     expect((await identity(port, lobby)).playerId).not.toBe(playerId);
   });
 
@@ -1515,13 +1471,13 @@ describe('Allow on the home network', () => {
     expect(sent.status).toBe(202);
     expect((await post('request', signed)).status).toBe(403);
     const { ticket, word } = JSON.parse(sent.body);
-    const request = status().requests![0];
+    const request = openStatus().requests![0];
     expect(request).toMatchObject({
       word,
       kind: 'mekstation',
       displayName: name,
     });
-    expect(JSON.stringify(status())).not.toContain(ticket);
+    expect(JSON.stringify(openStatus())).not.toContain(ticket);
     expect((await post('check', { ticket })).status).toBe(202);
     expect(
       (
@@ -1534,19 +1490,23 @@ describe('Allow on the home network', () => {
     const granted = await post('check', { ticket });
     expect(granted.status).toBe(303);
     expect((await post('check', { ticket })).status).toBe(403);
-    expect((await identity(port, cookies(granted))).displayName).toBe(name);
+    expect((await identity(port, cookiesOf(granted))).displayName).toBe(name);
     // The friend's app sends its saved cookies with a new signed request.
-    const retry = await post('request', await signRequest(), cookies(granted));
-    expect(cookies(retry)).toBe(cookies(granted));
-    expect(status().guests).toHaveLength(1);
+    const retry = await post(
+      'request',
+      await signRequest(),
+      cookiesOf(granted),
+    );
+    expect(cookiesOf(retry)).toBe(cookiesOf(granted));
+    expect(openStatus().guests).toHaveLength(1);
     const another = await signRequest();
     expect((await post('request', another)).status).toBe(303);
-    expect(status().requests).toEqual([]);
+    expect(openStatus().requests).toEqual([]);
 
-    const [{ deviceId }] = status().devices!;
+    const [{ deviceId }] = openStatus().devices!;
     await door.decide(matchId, { action: 'forget', deviceId });
     const asked = await post('request', await signRequest());
-    const [{ requestId }] = status().requests!;
+    const [{ requestId }] = openStatus().requests!;
     await door.decide(matchId, { action: 'decline', requestId });
     const declined = await post('check', {
       ticket: JSON.parse(asked.body).ticket,

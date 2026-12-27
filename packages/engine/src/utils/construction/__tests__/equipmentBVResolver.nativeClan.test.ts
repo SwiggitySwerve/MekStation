@@ -11,29 +11,21 @@ import {
   getEquipmentEntry,
   normalizeEquipmentId,
   resetCatalogCache,
-  resolveEquipmentBV,
 } from '../equipmentBVResolver';
+import { itResolvesClanNames } from './equipmentBVResolver.test-helpers';
 
 afterEach(resetCatalogCache);
 
 describe.each(nativeClanWeapons)(
   '$native',
   ({ native, names, expected, heat, damage }) => {
-    it.each(
-      names.flatMap((name) => [name, name.toLowerCase(), name.toUpperCase()]),
-    )('resolves native %s', (name) => {
-      expect(normalizeEquipmentId(name)).toBe(expected.id);
-      expect(getEquipmentEntry(name)).toMatchObject({
-        id: expected.id,
-        techBase: 'CLAN',
-        battleValue: expected.battleValue,
-      });
-      expect(resolveEquipmentBV(name)).toEqual({
-        resolved: true,
-        battleValue: expected.battleValue,
-        heat,
-      });
-    });
+    itResolvesClanNames(
+      'resolves native %s',
+      names,
+      expected.id,
+      expected.battleValue,
+      heat,
+    );
 
     it('contributes native type BV without altering mounts', () => {
       const unit = buildProto({

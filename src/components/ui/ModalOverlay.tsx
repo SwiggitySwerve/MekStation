@@ -1,6 +1,6 @@
 /** The frame under `Dialog`: focus trap, Escape, scroll lock and focus return. */
 
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 interface ModalOverlayProps {
@@ -33,10 +33,7 @@ function acquireBodyScrollLock(): () => void {
   }
   lock.count += 1;
   body.style.overflow = 'hidden';
-  let released = false;
   return () => {
-    if (released) return;
-    released = true;
     lock.count -= 1;
     if (lock.count === 0) {
       body.style.overflow = lock.overflow;
@@ -143,23 +140,6 @@ function CenteredModalOverlay({
 }: ModalOverlayProps): React.ReactElement | null {
   const modalRef = useRef<HTMLDivElement>(null);
   useModalLifecycle(modalRef, isOpen, false);
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (
-        event.key === 'Escape' &&
-        !event.defaultPrevented &&
-        !preventClose &&
-        modalRef.current?.contains(document.activeElement) &&
-        !document.querySelector('dialog[open]')
-      ) {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [isOpen, onClose, preventClose]);
   if (!isOpen) return null;
   const content = (
     <div

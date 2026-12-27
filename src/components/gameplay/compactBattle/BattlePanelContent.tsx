@@ -49,6 +49,9 @@ export function BattlePanelContent({
 }): React.ReactElement {
   const { view, dock, passControl, inspectSheet, fullscreen } = game;
   const { compact, controls, session } = view;
+  const minimapLabel = controls.minimapVisible
+    ? 'Hide minimap'
+    : 'Show minimap';
   const { currentState } = session;
   const finished = currentState.status === GameStatus.Completed;
   const {
@@ -323,10 +326,8 @@ export function BattlePanelContent({
           {surface.mapSection === 'View' && !controls.view3d.active && (
             <button
               type="button"
-              title={controls.minimapVisible ? 'Hide minimap' : 'Show minimap'}
-              aria-label={
-                controls.minimapVisible ? 'Hide minimap' : 'Show minimap'
-              }
+              title={minimapLabel}
+              aria-label={minimapLabel}
               aria-pressed={controls.minimapVisible}
               onClick={controls.handleToggleMinimap}
             >

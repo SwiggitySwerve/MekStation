@@ -10,13 +10,10 @@ import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionAttackE
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
-  LockState,
-  MovementType,
   type IGameEvent,
   type IGameState,
   type IHex,
@@ -43,7 +40,10 @@ import type { IViolation } from '../../invariants/types';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { runAttackPhase } from '../phases/weaponAttack';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
+import {
+  createAmmoBin,
+  createUnit as createEventsUnit,
+} from './weaponAttackEvents.test-helpers';
 
 export const AC20_WEAPON_ID = 'ac-20-test';
 export const LRM15_WEAPON_ID = 'lrm-15-1';
@@ -113,70 +113,15 @@ export function createLRM15(): IWeapon {
   };
 }
 
-export function createAmmoBin(options: {
-  binId?: string;
-  weaponType: string;
-  remainingRounds: number;
-}): IAmmoSlotState {
-  return {
-    binId: options.binId ?? `${options.weaponType}-bin-1`,
-    weaponType: options.weaponType,
-    location: 'right_torso',
-    remainingRounds: options.remainingRounds,
-    maxRounds: 20,
-    isExplosive: true,
-  };
-}
+export { createAmmoBin };
 
 export function createUnit(
   id: string,
   side: GameSide,
   position: { q: number; r: number },
 ): IUnitGameState {
-  return {
-    id,
-    side,
-    position,
-    facing: side === GameSide.Player ? Facing.South : Facing.North,
-    heat: 3,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {
-      head: 9,
-      center_torso: 47,
-      left_torso: 32,
-      right_torso: 32,
-      left_arm: 34,
-      right_arm: 34,
-      left_leg: 41,
-      right_leg: 41,
-    },
-    structure: {
-      head: 3,
-      center_torso: 31,
-      left_torso: 21,
-      right_torso: 21,
-      left_arm: 17,
-      right_arm: 17,
-      left_leg: 21,
-      right_leg: 21,
-    },
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    componentDamage: DEFAULT_COMPONENT_DAMAGE,
-    prone: false,
-    shutdown: false,
-    pendingPSRs: [],
-    damageThisPhase: 0,
-    weaponsFiredThisTurn: [],
-    gunnery: 4,
-    piloting: 5,
-  };
+  // Starting heat, so the no-side-effects check has a value to compare.
+  return { ...createEventsUnit(id, side, position), heat: 3 };
 }
 
 export function createHex(
@@ -188,184 +133,105 @@ export function createHex(
   return { coord: { q, r }, occupantId: null, terrain, elevation };
 }
 
-export function createBlockedGrid(): IHexGrid {
-  const hexes = new Map();
-  for (let q = -2; q <= 8; q++) {
-    for (let r = -2; r <= 2; r++) {
+/** Clear hexes from q -2 and r `rMin` up to the bounds, with `changed` laid over. */
+function gridWith(
+  changed: readonly IHex[],
+  { qMax = 8, rMin = -2, rMax = 2 } = {},
+): IHexGrid {
+  const hexes = new Map<string, IHex>();
+  for (let q = -2; q <= qMax; q++) {
+    for (let r = rMin; r <= rMax; r++) {
       hexes.set(`${q},${r}`, createHex(q, r));
     }
   }
-
-  hexes.set('2,0', createHex(2, 0, TerrainType.LightWoods));
-  hexes.set('3,0', createHex(3, 0, TerrainType.HeavyWoods));
+  for (const hex of changed) {
+    hexes.set(`${hex.coord.q},${hex.coord.r}`, hex);
+  }
   return { config: { radius: 8 }, hexes };
 }
 
-export function createGroundedDropShipBlockedGrid(): IHexGrid {
-  const hexes = new Map<string, ReturnType<typeof createHex>>();
-  for (let q = -2; q <= 8; q++) {
-    for (let r = -2; r <= 2; r++) {
-      hexes.set(`${q},${r}`, createHex(q, r));
-    }
-  }
+const SHORT = { qMax: 4 };
+const DIVIDED = { qMax: 4, rMin: -5, rMax: 1 };
 
-  hexes.set('2,0', {
-    ...createHex(2, 0),
-    occupantId: 'dropship-1',
-  });
-  return { config: { radius: 8 }, hexes };
+export function createBlockedGrid(): IHexGrid {
+  return gridWith([
+    createHex(2, 0, TerrainType.LightWoods),
+    createHex(3, 0, TerrainType.HeavyWoods),
+  ]);
+}
+
+export function createGroundedDropShipBlockedGrid(): IHexGrid {
+  return gridWith([{ ...createHex(2, 0), occupantId: 'dropship-1' }]);
 }
 
 export function createLandToUnderwaterGrid(targetPosition: {
   q: number;
   r: number;
 }) {
-  const hexes = new Map();
-  for (let q = -2; q <= 8; q++) {
-    for (let r = -2; r <= 2; r++) {
-      hexes.set(`${q},${r}`, createHex(q, r));
-    }
-  }
-
-  hexes.set(
-    `${targetPosition.q},${targetPosition.r}`,
-    createHex(targetPosition.q, targetPosition.r, 'water:2'),
-  );
-  return { config: { radius: 8 }, hexes };
+  return gridWith([createHex(targetPosition.q, targetPosition.r, 'water:2')]);
 }
 
 export function createUnderwaterSeparatedByClearGrid(targetPosition: {
   q: number;
   r: number;
 }): IHexGrid {
-  const hexes = new Map<string, ReturnType<typeof createHex>>();
-  for (let q = -2; q <= 8; q++) {
-    for (let r = -2; r <= 2; r++) {
-      hexes.set(`${q},${r}`, createHex(q, r));
-    }
-  }
+  const water = Array.from({ length: targetPosition.q + 1 }, (_, q) =>
+    createHex(q, targetPosition.r, 'water:2'),
+  );
+  return gridWith([...water, createHex(2, 0, TerrainType.Clear, 2)]);
+}
 
-  for (let q = 0; q <= targetPosition.q; q++) {
-    hexes.set(
-      `${q},${targetPosition.r}`,
-      createHex(q, targetPosition.r, 'water:2'),
-    );
-  }
-  hexes.set('2,0', createHex(2, 0, TerrainType.Clear, 2));
-
-  return { config: { radius: 8 }, hexes };
+function warehouseTerrain(): string {
+  const sameBuilding: ITerrainFeature[] = [
+    { type: TerrainType.Building, level: 1, buildingId: 'warehouse-a' },
+  ];
+  return JSON.stringify(sameBuilding);
 }
 
 export function createSameBuildingBlockedGrid(): IHexGrid {
-  const hexes = new Map<string, ReturnType<typeof createHex>>();
-  for (let q = -2; q <= 8; q++) {
-    for (let r = -2; r <= 2; r++) {
-      hexes.set(`${q},${r}`, createHex(q, r));
-    }
-  }
-
-  const sameBuilding: ITerrainFeature[] = [
-    { type: TerrainType.Building, level: 1, buildingId: 'warehouse-a' },
-  ];
-  const terrain = JSON.stringify(sameBuilding);
-  for (let q = 0; q <= 4; q++) {
-    hexes.set(`${q},0`, createHex(q, 0, terrain));
-  }
-
-  return { config: { radius: 8 }, hexes };
+  const terrain = warehouseTerrain();
+  return gridWith([0, 1, 2, 3, 4].map((q) => createHex(q, 0, terrain)));
 }
 
 export function createSameBuildingLevelBlockedGrid(): IHexGrid {
-  const hexes = new Map<string, ReturnType<typeof createHex>>();
-  for (let q = -2; q <= 8; q++) {
-    for (let r = -2; r <= 2; r++) {
-      hexes.set(`${q},${r}`, createHex(q, r));
-    }
-  }
+  const terrain = warehouseTerrain();
+  return gridWith(
+    [0, 1, 2, 3].map((q) => createHex(q, 0, terrain, q === 3 ? 1 : 0)),
+  );
+}
 
-  const sameBuilding: ITerrainFeature[] = [
-    { type: TerrainType.Building, level: 1, buildingId: 'warehouse-a' },
+function tallBuildingTerrain(): string {
+  const elevatedBuilding: ITerrainFeature[] = [
+    { type: TerrainType.Building, level: 3, constructionFactor: 40 },
   ];
-  const terrain = JSON.stringify(sameBuilding);
-  hexes.set('0,0', createHex(0, 0, terrain, 0));
-  hexes.set('1,0', createHex(1, 0, terrain, 0));
-  hexes.set('2,0', createHex(2, 0, terrain, 0));
-  hexes.set('3,0', createHex(3, 0, terrain, 1));
-
-  return { config: { radius: 8 }, hexes };
+  return JSON.stringify(elevatedBuilding);
 }
 
 export function createBuildingHeightBlockedGrid(): IHexGrid {
-  const hexes = new Map<string, ReturnType<typeof createHex>>();
-  for (let q = -2; q <= 4; q++) {
-    for (let r = -2; r <= 2; r++) {
-      hexes.set(`${q},${r}`, createHex(q, r));
-    }
-  }
-
-  const elevatedBuilding: ITerrainFeature[] = [
-    { type: TerrainType.Building, level: 3, constructionFactor: 40 },
-  ];
-  hexes.set('1,0', createHex(1, 0, JSON.stringify(elevatedBuilding)));
-
-  return { config: { radius: 8 }, hexes };
+  return gridWith([createHex(1, 0, tallBuildingTerrain())], SHORT);
 }
 
 export function createSinglePathElevationBlockedGrid(): IHexGrid {
-  const hexes = new Map<string, ReturnType<typeof createHex>>();
-  for (let q = -2; q <= 4; q++) {
-    for (let r = -2; r <= 2; r++) {
-      hexes.set(`${q},${r}`, createHex(q, r));
-    }
-  }
-
-  hexes.set('1,0', createHex(1, 0, TerrainType.Clear, 2));
-
-  return { config: { radius: 8 }, hexes };
+  return gridWith([createHex(1, 0, TerrainType.Clear, 2)], SHORT);
 }
 
 export function createDividedLosBlockedGrid(): IHexGrid {
-  const hexes = new Map<string, ReturnType<typeof createHex>>();
-  for (let q = -2; q <= 4; q++) {
-    for (let r = -5; r <= 1; r++) {
-      hexes.set(`${q},${r}`, createHex(q, r));
-    }
-  }
-
-  const elevatedBuilding: ITerrainFeature[] = [
-    { type: TerrainType.Building, level: 3, constructionFactor: 40 },
-  ];
-  hexes.set('0,-1', createHex(0, -1, JSON.stringify(elevatedBuilding)));
-
-  return { config: { radius: 8 }, hexes };
+  return gridWith([createHex(0, -1, tallBuildingTerrain())], DIVIDED);
 }
 
 export function createDividedElevationBlockedGrid(): IHexGrid {
-  const hexes = new Map<string, ReturnType<typeof createHex>>();
-  for (let q = -2; q <= 4; q++) {
-    for (let r = -5; r <= 1; r++) {
-      hexes.set(`${q},${r}`, createHex(q, r));
-    }
-  }
-
-  hexes.set('0,-1', createHex(0, -1, TerrainType.Clear, 2));
-
-  return { config: { radius: 8 }, hexes };
+  return gridWith([createHex(0, -1, TerrainType.Clear, 2)], DIVIDED);
 }
 
 export function createDiagramOnlyHeavyWoodsGrid(): IHexGrid {
-  const hexes = new Map<string, ReturnType<typeof createHex>>();
-  for (let q = -2; q <= 4; q++) {
-    for (let r = -2; r <= 2; r++) {
-      hexes.set(`${q},${r}`, createHex(q, r));
-    }
-  }
-
-  hexes.set('0,0', createHex(0, 0, TerrainType.Clear, 3));
-  hexes.set('1,0', createHex(1, 0, TerrainType.HeavyWoods, 1));
-  hexes.set('2,0', createHex(2, 0));
-
-  return { config: { radius: 8 }, hexes };
+  return gridWith(
+    [
+      createHex(0, 0, TerrainType.Clear, 3),
+      createHex(1, 0, TerrainType.HeavyWoods, 1),
+      createHex(2, 0),
+    ],
+    SHORT,
+  );
 }
 
 export function createWeaponAttackState(targetPosition: {

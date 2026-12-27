@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -28,6 +27,7 @@ import { legContacts } from '../gallery/cutsLegSeams';
 import { registerQuadRackDamage } from '../gallery/quadRackDamage';
 import { stripMesh } from '../gallery/stripMesh';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
+import { geometrySurface } from './geometrySurface.test-support';
 
 function block(
   center: FrameVec3,
@@ -35,13 +35,7 @@ function block(
   material = M.Armor,
 ): IMiniatureSurface {
   const g = new BoxGeometry(...size).translate(...center);
-  return {
-    group: G.Lower,
-    material,
-    indices: Uint32Array.from(g.getIndex()!.array),
-    positions: Float32Array.from(g.getAttribute('position').array),
-    normals: Float32Array.from(g.getAttribute('normal').array),
-  };
+  return geometrySurface(g, material, G.Lower);
 }
 
 function corners(surfaces: readonly IMiniatureSurface[]) {

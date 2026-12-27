@@ -141,10 +141,7 @@ describe('vehicleHitLocation', () => {
     });
 
     it('uses the normal rear table when a non-backed hull-down vehicle is hit from behind', () => {
-      const diceRoller = jest
-        .fn()
-        .mockReturnValueOnce(6)
-        .mockReturnValueOnce(6);
+      const diceRoller = jest.fn(() => 6);
 
       const result = determineVehicleHitLocation('rear', diceRoller, {
         hasTurret: true,

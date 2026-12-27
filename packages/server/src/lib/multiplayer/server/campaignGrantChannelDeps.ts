@@ -20,8 +20,6 @@ import type { ICampaignGrantChannelDeps } from './handleCampaignGrantJoin';
 
 export interface ICreateCampaignGrantChannelDepsArgs {
   readonly clock: CampaignGrantClock;
-  readonly nowMs: () => number;
-  readonly nowIso: () => string;
 }
 
 /**
@@ -41,8 +39,8 @@ export function createCampaignGrantChannelDepsFromSqlite(
   );
   const deliveryStore = new SQLiteDeliveryEpochStore(db, args.clock);
   return {
-    nowMs: args.nowMs,
-    nowIso: args.nowIso,
+    nowMs: () => Date.parse(args.clock()),
+    nowIso: args.clock,
     // The cursor store writes to the SAME borrowed handle, so a resume
     // reads exactly what the delivery path wrote - no second connection
     // with its own view of an in-flight transaction.

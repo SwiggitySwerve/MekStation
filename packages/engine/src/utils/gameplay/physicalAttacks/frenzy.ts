@@ -19,6 +19,7 @@ import {
   blocked,
   sharedPhysicalTargetRestriction,
 } from './restrictionValidationShared';
+import { modifiedToHit, refusedToHit } from './toHitResult';
 import {
   appendCommonModifiers,
   appendDarknessPhysicalModifiers,
@@ -79,14 +80,7 @@ export function calculateFrenzyToHit(
 ): IPhysicalToHitResult {
   const restriction = canFrenzy(input);
   if (!restriction.allowed) {
-    return {
-      baseToHit: FRENZY_BASE_TO_HIT,
-      finalToHit: Infinity,
-      modifiers: [],
-      allowed: false,
-      restrictionReason: restriction.reason,
-      restrictionReasonCode: restriction.reasonCode,
-    };
+    return refusedToHit(restriction, FRENZY_BASE_TO_HIT);
   }
   const modifiers: IPhysicalModifier[] = [];
   appendCommonModifiers(modifiers, {
@@ -99,15 +93,7 @@ export function calculateFrenzyToHit(
   });
   appendPilotAdvantageModifiers(modifiers, input);
   appendDarknessPhysicalModifiers(modifiers, input);
-  return {
-    baseToHit: FRENZY_BASE_TO_HIT,
-    finalToHit: modifiers.reduce(
-      (sum, { value }) => sum + value,
-      FRENZY_BASE_TO_HIT,
-    ),
-    modifiers,
-    allowed: true,
-  };
+  return modifiedToHit(FRENZY_BASE_TO_HIT, modifiers);
 }
 
 /**

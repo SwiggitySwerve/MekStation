@@ -1,13 +1,16 @@
 import type { UnitHydrationMap } from '@/simulation/runner/SimulationRunnerState';
 
 import { SimulationRunner } from '@/simulation/runner/SimulationRunner';
-import { GameSide, type IGameEvent } from '@/types/gameplay';
+import { GameSide, type IGameEvent, type IGameUnit } from '@/types/gameplay';
 
 import { catalogBattle, readCatalogUnit } from './catalogBattle';
 
-/** A catalog unit and another of its kind, as the simulator receives them. */
-export function duelHydration(file: string): UnitHydrationMap {
-  const { units } = catalogBattle(file, 4, file).session.getSession();
+/** A catalog unit a side, as the simulator receives them. */
+export function catalogHydration(
+  files: readonly [string, string],
+  units: readonly IGameUnit[],
+  gunnery: number,
+): UnitHydrationMap {
   return new Map(
     [GameSide.Player, GameSide.Opponent].map((side, index) => {
       const runnerUnitId = `${side}-1`;
@@ -17,8 +20,8 @@ export function duelHydration(file: string): UnitHydrationMap {
           runnerUnitId,
           side,
           position: { q: 0, r: index === 0 ? -2 : 2 },
-          fullUnit: readCatalogUnit(file),
-          gunnery: 4,
+          fullUnit: readCatalogUnit(files[index]),
+          gunnery,
           piloting: 5,
           sourceUnit: units[index],
         },
@@ -27,10 +30,16 @@ export function duelHydration(file: string): UnitHydrationMap {
   );
 }
 
-/** A simulated battle of a catalog unit against another of its kind. */
-export function simulatedDuel(
+/** A catalog unit and another of its kind, as the simulator receives them. */
+export function duelHydration(file: string): UnitHydrationMap {
+  const { units } = catalogBattle(file, 4, file).session.getSession();
+  return catalogHydration([file, file], units, 4);
+}
+
+/** Eight turns of the simulator between the two hydrated units. */
+export function simulatedEvents(
   seed: number,
-  file: string,
+  hydration: UnitHydrationMap,
 ): readonly IGameEvent[] {
   return new SimulationRunner(
     seed,
@@ -38,11 +47,19 @@ export function simulatedDuel(
     undefined,
     undefined,
     undefined,
-    duelHydration(file),
+    hydration,
   ).run({
     seed,
     mapRadius: 5,
     turnLimit: 8,
     unitCount: { player: 1, opponent: 1 },
   }).events;
+}
+
+/** A simulated battle of a catalog unit against another of its kind. */
+export function simulatedDuel(
+  seed: number,
+  file: string,
+): readonly IGameEvent[] {
+  return simulatedEvents(seed, duelHydration(file));
 }

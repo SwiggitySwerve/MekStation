@@ -27,10 +27,7 @@ export const COMPACT_RAIL_WIDTH = 52;
  * and a battle goal that wraps to two lines.
  */
 export const COMPACT_PHASE_BAND_HEIGHT = 68;
-/**
- * Default width assumed for the centred round/phase band. Hosts that know
- * their band's measured width pass it instead.
- */
+/** Width assumed for the centred round/phase band. */
 const COMPACT_PHASE_BAND_WIDTH = 144;
 /** Inset top edge when it clears the phase band beside it. */
 export const COMPACT_INSET_TOP = 8;
@@ -90,7 +87,6 @@ function fitBoardInBox(
 export function compactInsetPlacement(
   bounds: IWorldBounds,
   host?: { readonly width: number; readonly height: number },
-  phaseBandWidth: number = COMPACT_PHASE_BAND_WIDTH,
 ): ICompactInsetPlacement | null {
   if (!host || host.width <= 0 || host.height <= 0) {
     return {
@@ -104,11 +100,7 @@ export function compactInsetPlacement(
   if (box.width < COMPACT_INSET_MIN_WIDTH) return null;
   const frame = fitBoardInBox(bounds, box);
 
-  // Must also stay clear of the right rail on any host.
-  const rightLimit = host.width - COMPACT_RAIL_WIDTH - COMPACT_INSET_GAP;
-  if (COMPACT_INSET_LEFT + frame.width > rightLimit) return null;
-
-  const phaseLeft = host.width / 2 - phaseBandWidth / 2;
+  const phaseLeft = host.width / 2 - COMPACT_PHASE_BAND_WIDTH / 2;
   const belowPhase =
     COMPACT_INSET_LEFT + frame.width + COMPACT_INSET_GAP > phaseLeft;
   const top = belowPhase

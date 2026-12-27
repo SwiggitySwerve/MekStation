@@ -1,22 +1,14 @@
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
 import * as engine from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameEventType, GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-import {
-  nowIso,
-  type IIntent,
-  type IServerMessage,
-} from '@/types/multiplayer/Protocol';
+import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
 import { viewerHeadFromFrames } from '../../../../../../../e2e/helpers/gmTwoPlayerViewerHead';
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-import { createPersistedHost } from './matchHostPersistence.test-helpers';
+import { appendUnreadable, refusalHost } from './hostRefusal.test-helpers';
+import { RecordingSocket } from './recordingSocket.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/ServerMatchHostEngineDispatch', () => {
   const actual = jest.requireActual<
@@ -25,28 +17,8 @@ jest.mock('@/lib/multiplayer/server/ServerMatchHostEngineDispatch', () => {
   return { ...actual, dispatchToEngine: jest.fn(actual.dispatchToEngine) };
 });
 
-class Socket implements IMatchSocket {
-  readonly frames: IServerMessage[] = [];
-  readyState = 1;
-  send(data: string): void {
-    this.frames.push(JSON.parse(data) as IServerMessage);
-  }
-  close(): void {
-    this.readyState = 3;
-  }
-}
-
-const originalNodeEnv = process.env.NODE_ENV;
-
 afterEach(() => {
   jest.restoreAllMocks();
-  if (originalNodeEnv === undefined) {
-    // @ts-expect-error Next types NODE_ENV as a required readonly key; restore its absence.
-    delete process.env.NODE_ENV;
-  } else {
-    // @ts-expect-error Next types NODE_ENV as readonly; restore the saved value.
-    process.env.NODE_ENV = originalNodeEnv;
-  }
   _setCombatJournalAuthorityModeForTests(null);
 });
 
@@ -55,47 +27,11 @@ describe('unreadable accepted engine command is refused by the host', () => {
     'preserves store, both mirrors, live state and accepted IDs (journal=%s)',
     async (journalAuthority) => {
       _setCombatJournalAuthorityModeForTests('off');
-      const store = new InMemoryMatchStore({ quiet: true });
       const matchId = `unreadable-intent-${journalAuthority}`;
-      await store.createMatch({
-        matchId,
-        hostPlayerId: 'p1',
-        playerIds: ['p1', 'p2'],
-        sideAssignments: [
-          { playerId: 'p1', side: 'player' },
-          { playerId: 'p2', side: 'opponent' },
-        ],
-        status: 'active',
-        createdAt: nowIso(),
-        updatedAt: nowIso(),
-        config: { mapRadius: 4, turnLimit: 5 },
-      });
-      const host = await createPersistedHost(() =>
-        ServerMatchHost.create(matchId, store, {
-          mapRadius: 4,
-          turnLimit: 5,
-          random: new SeededRandom(42),
-          diceSeed: 42,
-          grid: createMinimalGrid(4),
-          playerUnits: [],
-          opponentUnits: [],
-          journalAuthority,
-          gameUnits: [GameSide.Player, GameSide.Opponent].map(
-            (side, index) => ({
-              id: `unit-${index}`,
-              name: `Unit ${index}`,
-              unitRef: `unit-${index}`,
-              side,
-              pilotRef: `pilot-${index}`,
-              gunnery: 4,
-              piloting: 5,
-            }),
-          ),
-        }),
-      );
+      const { host, store } = await refusalHost(matchId, journalAuthority);
       expect(host.isJournalAuthorityEnabled()).toBe(journalAuthority);
-      const sender = new Socket();
-      const peer = new Socket();
+      const sender = new RecordingSocket();
+      const peer = new RecordingSocket();
       try {
         expect(await host.admitSocket(sender, 'p1', 'sender')).not.toBeNull();
         expect(await host.admitSocket(peer, 'p2', 'peer')).not.toBeNull();
@@ -137,27 +73,12 @@ describe('unreadable accepted engine command is refused by the host', () => {
             // Inject a writer defect after an otherwise accepted real command;
             // no store/reader seam is bypassed by this producer fault.
             dispatch(session, command);
-            const current = session.getSession();
-            session.appendEvent({
-              id: 'unreadable-output',
-              gameId: current.id,
-              sequence: current.events.length,
-              timestamp: nowIso(),
-              type: GameEventType.PSRResolved,
-              turn: current.currentState.turn,
-              phase: current.currentState.phase,
-              payload: {
-                unitId: 'unit-0',
-                targetNumber: Infinity,
-                roll: 0,
-                modifiers: 0,
-                passed: false,
-                reason: 'Gyro destroyed - automatic failure',
-              },
-            });
+            appendUnreadable(session, 'unreadable-output');
           });
-        // @ts-expect-error Next types NODE_ENV as readonly; this test needs the production path.
-        process.env.NODE_ENV = 'production';
+        jest.replaceProperty(process, 'env', {
+          ...process.env,
+          NODE_ENV: 'production',
+        });
         const envelope: IIntent = {
           kind: 'Intent',
           matchId,

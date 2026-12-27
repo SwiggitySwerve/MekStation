@@ -29,8 +29,8 @@ It emits every current fixed cell from topology, spelled by MTFVocabulary.
 
 This is transport, not engine placement or BV calculation. The topology owner
 remains slotOperations/topology.ts. Old documents are not rebuilt on load.
-In particular, preserving source XXL cells must not infer engine technology or
-change the BV consumer: C1 owns retiring the side-torso cell-count inference.
+In particular, source XXL cells never decide the engine technology: BV reads the
+typed engine, not the cells.
 A minimal older save loads exactly as stored and becomes complete on its next
 save. The loader reads either spelling of a fixed cell as that system, never as
 a mount, and typed fields alone choose the engine, gyro and cockpit.

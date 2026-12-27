@@ -13,8 +13,7 @@ import {
   type IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 
-import { DurableMatchStore } from '../DurableMatchStore';
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { bothMatchStores } from './bothMatchStores.test-helpers';
 
 const TRANSITION_ERROR = { name: 'InvalidMatchStatusTransitionError' };
 
@@ -50,27 +49,7 @@ async function matchIn(
   if (status === 'completed') await store.closeMatch(matchId);
 }
 
-describe.each([
-  [
-    'InMemoryMatchStore',
-    () => ({
-      store: new InMemoryMatchStore({ quiet: true }) as IMatchStore,
-      db: null as Database.Database | null,
-      close: () => undefined,
-    }),
-  ],
-  [
-    'DurableMatchStore',
-    () => {
-      const durable = new DurableMatchStore({ path: ':memory:' });
-      return {
-        store: durable as IMatchStore,
-        db: durable.getDatabase(),
-        close: () => durable.close(),
-      };
-    },
-  ],
-])('%s match status guard', (_name, build) => {
+describe.each(bothMatchStores)('%s match status guard', (_name, build) => {
   let store: IMatchStore;
   let db: Database.Database | null;
   let close: () => void;

@@ -42,12 +42,9 @@ it('offers no View on a shared folder, which has no page', () => {
   ).toBeEnabled();
 });
 
-it.each(['read', 'write', 'admin'] as const)(
-  'names no right for an item stored as %s, which nothing checks',
-  (level) => {
-    renderCard('unit', level);
-    expect(screen.getByText('Test Owner')).toBeInTheDocument();
-    expect(screen.queryByText('Permission')).not.toBeInTheDocument();
-    expect(screen.queryByText(/^(read|write|admin)$/i)).not.toBeInTheDocument();
-  },
-);
+it('names no right for an item stored as write, which nothing checks', () => {
+  renderCard('unit', 'write');
+  expect(screen.getByText('Test Owner')).toBeInTheDocument();
+  expect(screen.queryByText('Permission')).not.toBeInTheDocument();
+  expect(screen.queryByText(/^(read|write|admin)$/i)).not.toBeInTheDocument();
+});

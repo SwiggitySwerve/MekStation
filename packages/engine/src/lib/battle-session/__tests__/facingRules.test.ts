@@ -1,12 +1,4 @@
-/**
- * Tests for the facing helpers.
- */
-
 import { hex6ToRotationDeg, velocityVectorEndpoint } from '../facingRules';
-
-// =============================================================================
-// hex6ToRotationDeg — 6 canonical hex facings
-// =============================================================================
 
 describe('hex6ToRotationDeg', () => {
   const cases: Array<{ facing: number; expectedDeg: number; label: string }> = [
@@ -37,10 +29,6 @@ describe('hex6ToRotationDeg', () => {
     expect(hex6ToRotationDeg(-1)).toBe(300);
   });
 });
-
-// =============================================================================
-// velocityVectorEndpoint — heading × velocity × scale
-// =============================================================================
 
 describe('velocityVectorEndpoint', () => {
   // Tolerance for floating-point comparison (±0.001).
@@ -100,7 +88,3 @@ describe('velocityVectorEndpoint', () => {
     expect(y).toBeLessThan(0);
   });
 });
-
-// =============================================================================
-// Label array integrity checks
-// =============================================================================

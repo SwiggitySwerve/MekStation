@@ -11,12 +11,6 @@
  *     (`centerOn`) gets the "animate" flag right once. Every consumer
  *     that calls `centerOn` gets snap-instead-of-ease for free when
  *     the player prefers reduced motion.
- *
- * The hook does NOT own any state of its own — it forwards actions
- * to an underlying `MapInteractionState` passed in by the map host.
- * That keeps the camera state single-sourced (inside the map hook)
- * while still letting the minimap and the GameplayLayout call the
- * same actions.
  */
 
 import { useCallback, useMemo } from 'react';
@@ -64,11 +58,6 @@ export function useCameraControls(
 ): CameraControls {
   const prefersReducedMotion = usePrefersReducedMotion();
 
-  const panBy = useCallback(
-    (dx: number, dy: number) => interaction.panBy(dx, dy),
-    [interaction],
-  );
-
   const panByHex = useCallback(
     (dir: 'up' | 'down' | 'left' | 'right') => {
       // One hex width per keystroke per task 3.1. Up/down use the
@@ -108,12 +97,12 @@ export function useCameraControls(
 
   return useMemo<CameraControls>(
     () => ({
-      panBy,
+      panBy: interaction.panBy,
       panByHex,
       zoomIn,
       zoomOut,
       centerOn,
     }),
-    [panBy, panByHex, zoomIn, zoomOut, centerOn],
+    [interaction.panBy, panByHex, zoomIn, zoomOut, centerOn],
   );
 }

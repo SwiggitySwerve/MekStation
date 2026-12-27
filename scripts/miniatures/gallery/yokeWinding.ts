@@ -1,7 +1,6 @@
 /**
  * Recover the outside of an open shoulder casting without filling its holes.
  * Only the preview of an already measured mirrored pair can use this path.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

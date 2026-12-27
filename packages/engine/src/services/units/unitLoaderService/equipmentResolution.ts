@@ -50,8 +50,7 @@ export function getMountedAmmoSourceToken(
   techBase: TechBase,
   mode: TechBaseMode,
 ): string | undefined {
-  if (mount.category !== EquipmentCategory.AMMUNITION || !token)
-    return undefined;
+  if (mount.category !== EquipmentCategory.AMMUNITION) return undefined;
   return getMountedEquipmentSourceToken(mount, token, techBase, mode);
 }
 
@@ -442,7 +441,8 @@ function resolveMegaMekName(
 
 /**
  * Attempt to resolve an equipment ID using multiple strategies.
- * Returns the equipment definition if found, or undefined.
+ * Always returns a resolvedId (the normalized id on a miss), with equipmentDef
+ * only when a definition was found.
  */
 export function resolveEquipmentId(
   id: string,

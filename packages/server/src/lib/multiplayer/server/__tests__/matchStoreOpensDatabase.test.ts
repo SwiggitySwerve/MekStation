@@ -92,8 +92,7 @@ it('a store made by a copy that never opened the database accepts a command', as
     opponentUnits: [],
     gameUnits: [unit('own', GameSide.Player), unit('foe', GameSide.Opponent)],
   });
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
   const before = (await store.getEvents(MATCH_ID, 0)).length;
 
   const answer = await host.handleIntent({

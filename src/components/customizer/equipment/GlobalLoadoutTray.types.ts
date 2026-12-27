@@ -24,6 +24,7 @@ export interface LoadoutEquipmentItem {
   otherLocations?: readonly string[];
   isRemovable: boolean;
   isOmniPodMounted?: boolean;
+  /** Whether this weapon is compatible with a Targeting Computer */
   targetingComputerCompatible?: boolean;
   /** Set when another technology has an item of the same name. */
   techTwin?: IEquipmentTechSide;

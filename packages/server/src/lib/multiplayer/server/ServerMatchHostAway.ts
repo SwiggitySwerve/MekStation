@@ -47,28 +47,21 @@ import { updateMatchSeats } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
 import { countsAsHere, isAtTheTable } from './playerPresence';
 
-export type AwayIntent = Extract<
-  IIntent['intent'],
-  {
-    readonly kind:
-      | 'TakeOver'
-      | 'MarkSeatAi'
-      | 'MarkAway'
-      | 'EndAway'
-      | 'DeclineConcede';
-  }
->;
-
-const AWAY_INTENT_KINDS: readonly string[] = [
+const AWAY_INTENT_KINDS = [
   'TakeOver',
   'MarkSeatAi',
   'MarkAway',
   'EndAway',
   'DeclineConcede',
-] satisfies readonly AwayIntent['kind'][];
+] as const satisfies readonly IIntent['intent']['kind'][];
+
+export type AwayIntent = Extract<
+  IIntent['intent'],
+  { readonly kind: (typeof AWAY_INTENT_KINDS)[number] }
+>;
 
 export const isAwayIntent = (intent: IIntent['intent']): intent is AwayIntent =>
-  AWAY_INTENT_KINDS.includes(intent.kind);
+  (AWAY_INTENT_KINDS as readonly string[]).includes(intent.kind);
 
 const NOBODY_AWAY: IAwayState = { marked: [], votes: [] };
 

@@ -74,52 +74,22 @@ export const UNIT_TYPE_CONFIG: Record<string, UnitTypeDisplay> = {
   },
 };
 
-export const WEIGHT_CLASS_CONFIG: Record<
-  WeightClass,
-  { label: string; color: string }
-> = {
-  [WeightClass.ULTRALIGHT]: {
-    label: 'Ultralight',
-    color: 'text-text-theme-secondary',
-  },
-  [WeightClass.LIGHT]: { label: 'Light', color: 'text-green-400' },
-  [WeightClass.MEDIUM]: { label: 'Medium', color: 'text-yellow-400' },
-  [WeightClass.HEAVY]: { label: 'Heavy', color: 'text-orange-400' },
-  [WeightClass.ASSAULT]: { label: 'Assault', color: 'text-red-400' },
-  [WeightClass.SUPERHEAVY]: { label: 'Superheavy', color: 'text-rose-500' },
-  [WeightClass.SMALL_CRAFT]: { label: 'Small Craft', color: 'text-indigo-400' },
-  [WeightClass.SMALL_DROPSHIP]: {
-    label: 'Small DropShip',
-    color: 'text-fuchsia-400',
-  },
-  [WeightClass.MEDIUM_DROPSHIP]: {
-    label: 'Medium DropShip',
-    color: 'text-fuchsia-400',
-  },
-  [WeightClass.LARGE_DROPSHIP]: {
-    label: 'Large DropShip',
-    color: 'text-fuchsia-400',
-  },
-  [WeightClass.SMALL_CAPITAL]: {
-    label: 'Small Capital Ship',
-    color: 'text-purple-400',
-  },
-  [WeightClass.LARGE_CAPITAL]: {
-    label: 'Large Capital Ship',
-    color: 'text-purple-400',
-  },
-  [WeightClass.SMALL_SUPPORT]: {
-    label: 'Small Support Vehicle',
-    color: 'text-green-400',
-  },
-  [WeightClass.MEDIUM_SUPPORT]: {
-    label: 'Medium Support Vehicle',
-    color: 'text-yellow-400',
-  },
-  [WeightClass.LARGE_SUPPORT]: {
-    label: 'Large Support Vehicle',
-    color: 'text-orange-400',
-  },
+const WEIGHT_CLASS_COLORS: Record<WeightClass, string> = {
+  [WeightClass.ULTRALIGHT]: 'text-text-theme-secondary',
+  [WeightClass.LIGHT]: 'text-green-400',
+  [WeightClass.MEDIUM]: 'text-yellow-400',
+  [WeightClass.HEAVY]: 'text-orange-400',
+  [WeightClass.ASSAULT]: 'text-red-400',
+  [WeightClass.SUPERHEAVY]: 'text-rose-500',
+  [WeightClass.SMALL_CRAFT]: 'text-indigo-400',
+  [WeightClass.SMALL_DROPSHIP]: 'text-fuchsia-400',
+  [WeightClass.MEDIUM_DROPSHIP]: 'text-fuchsia-400',
+  [WeightClass.LARGE_DROPSHIP]: 'text-fuchsia-400',
+  [WeightClass.SMALL_CAPITAL]: 'text-purple-400',
+  [WeightClass.LARGE_CAPITAL]: 'text-purple-400',
+  [WeightClass.SMALL_SUPPORT]: 'text-green-400',
+  [WeightClass.MEDIUM_SUPPORT]: 'text-yellow-400',
+  [WeightClass.LARGE_SUPPORT]: 'text-orange-400',
 };
 
 export function getUnitTypeDisplay(unitType: string): UnitTypeDisplay {
@@ -132,10 +102,8 @@ export function getWeightClassDisplay(weightClass: WeightClass): {
   label: string;
   color: string;
 } {
-  return (
-    WEIGHT_CLASS_CONFIG[weightClass] || {
-      label: weightClass,
-      color: 'text-text-theme-secondary',
-    }
-  );
+  return {
+    label: weightClass === WeightClass.SUPERHEAVY ? 'Superheavy' : weightClass,
+    color: WEIGHT_CLASS_COLORS[weightClass] || 'text-text-theme-secondary',
+  };
 }

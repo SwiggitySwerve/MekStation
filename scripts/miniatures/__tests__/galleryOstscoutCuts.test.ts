@@ -1,10 +1,8 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionId as S,
   sectionSubtree,
@@ -15,79 +13,39 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
 import { clearArmShards } from '../gallery/cutsShard';
-import { repairLegs } from '../gallery/repairLegs';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
-import { exactGalleryPrint } from './galleryPrint.test-support';
+import { pointsIn } from './meshPoints.test-support';
+import { readOstscoutJump, repairedJump } from './ostscoutJump.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-const id = 'ostscout-ott-7j';
-async function read() {
-  const { job, recipes, directory } = exactGalleryPrint(
-    id,
-    'ostscout-mid-jump',
-  );
-  const roster = await readGalleryRoster(id, C.BIPED);
-  return selectGalleryPrint(
-    { ...job, body: { ...job.body, variantIds: [id] } },
-    recipes,
-    new Map([[id, roster]]),
-    directory,
-  );
-}
-let source: ReturnType<typeof read> | undefined;
+let source: ReturnType<typeof readOstscoutJump> | undefined;
 
 type Body = readonly IMiniatureSurface[];
-function points(
-  body: Body,
-  include: (x: number, y: number, z: number) => boolean,
-) {
-  const keys = new Set<string>();
-  for (const { positions: p, indices } of body)
-    for (const i of indices) {
-      const x = p[i * 3],
-        y = p[i * 3 + 1],
-        z = p[i * 3 + 2];
-      if (include(x, y, z)) keys.add(pointKey(x, y, z));
-    }
-  return keys;
-}
-
 for (const level of ['studio', 'board'] as const)
   itWithModels(
     'removes the jumping Ostscout shoulder and full antenna only with the matching torso on ' +
       level,
     async () => {
-      const print = await (source ??= read());
-      const {
-        strip: { surfaces: raw },
-        paired,
-      } = print[level];
-      const seed = fitGalleryCuts(raw, print.geometry);
-      const prepared = repairLegs(
-        raw,
-        refineGalleryCuts(raw, print.geometry, seed),
-        C.BIPED,
-      )!;
+      const print = await (source ??= readOstscoutJump());
+      const { paired } = print[level];
+      const prepared = repairedJump(print, level);
       const body = prepared.surfaces,
         cuts = clearArmShards(body, prepared.cuts, C.BIPED, paired);
       const original = surfaceDigest(body);
       const eye = (surfaces: Body) =>
         surfaceDigest(surfaces.filter((s) => s.material === M.Eye));
-      const fixed = points(
+      const fixed = pointsIn(
         body,
         (x, y, z) => z < 24 || (Math.abs(x) < 1.3 && y > 11 && z < 32),
       );
       const witness = (sign: number) => ({
-        antenna: points(body, (x, _y, z) => sign * x > 0 && z > 44),
-        grille: points(
+        antenna: pointsIn(body, (x, _y, z) => sign * x > 0 && z > 44),
+        grille: pointsIn(
           body,
           (x, y, z) =>
             y < 6.1 &&
@@ -95,7 +53,7 @@ for (const level of ['studio', 'board'] as const)
             z < 42.8 &&
             (sign < 0 ? x < -3.55 : x > 0.95),
         ),
-        shoulder: points(
+        shoulder: pointsIn(
           body,
           (x, y, z) => sign * x > 5 && y > 4 && y < 9 && z > 33 && z < 37.4,
         ),
@@ -119,7 +77,7 @@ for (const level of ['studio', 'board'] as const)
         for (const root of [side, arm]) {
           const gone = sectionSubtree(root, C.BIPED);
           const result = segmentBodySurfaces(body, gone, cuts);
-          const rest = points(result.surfaces, () => true);
+          const rest = pointsIn(result.surfaces, () => true);
           check(own.antenna, rest, root === arm);
           check(own.grille, rest, root === arm);
           if (root === side) check(own.shoulder, rest, false);

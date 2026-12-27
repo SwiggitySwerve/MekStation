@@ -1,18 +1,6 @@
-/**
- * What an intent payload CLAIMS, read off the wire.
- *
- * Split out of `ServerMatchHostIntent` when the rejection-audit wiring
- * pushed that module past the file-size budget. These four functions
- * were always one concern and never referenced host state: they read
- * optional, client-supplied fields off an intent payload so the
- * authorization gate and the unit-ownership guard can compare a CLAIM
- * against server-derived truth. Nothing here grants anything - a claim
- * read here is an input to a check, never the result of one.
- */
+/** A claim read off an intent payload is an input to a check and grants nothing. */
 
 import type { IIntent } from '@/types/multiplayer/Protocol';
-
-import type { IHumanActionRequest } from './authorization/HumanActionAuthorizationGate';
 
 /**
  * The unit a command ACTS WITH, which is the only one ownership
@@ -26,37 +14,6 @@ export function readActorUnitId(intent: IIntent['intent']): string | null {
     readOptionalStringField(intent, 'attackerId') ??
     null
   );
-}
-
-/**
- * Builds the command-kind gate request from fields the intent payload
- * actually named. Unknown keys are ignored; unit ids are not force ids.
- */
-export function commandRequestFromIntent(
-  intent: IIntent['intent'],
-): IHumanActionRequest {
-  const claimedForceIds = readClaimedForceIds(intent);
-  const claimedParticipantId = readOptionalStringField(intent, 'participantId');
-  if (claimedParticipantId === undefined) {
-    return { kind: 'command', claimedForceIds };
-  }
-  return { kind: 'command', claimedForceIds, claimedParticipantId };
-}
-
-/**
- * Collects forceId / forceIds claims from an intent payload. Missing
- * fields yield an empty list (no force-scope escalation to check).
- */
-function readClaimedForceIds(intent: IIntent['intent']): readonly string[] {
-  const ids: string[] = [];
-  const forceId = readOptionalStringField(intent, 'forceId');
-  if (forceId !== undefined) ids.push(forceId);
-  const listed = Reflect.get(intent, 'forceIds');
-  if (!Array.isArray(listed)) return ids;
-  for (const item of listed) {
-    if (typeof item === 'string' && item.length > 0) ids.push(item);
-  }
-  return ids;
 }
 
 /**

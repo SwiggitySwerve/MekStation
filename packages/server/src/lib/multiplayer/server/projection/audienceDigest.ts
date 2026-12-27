@@ -55,12 +55,7 @@ type MatchAudience = {
   readonly viewerClass: 'gm' | 'player';
 };
 
-/**
- * Exported so the combat viewer probe names the SAME audiences the
- * digest does. Restating the `'gm'` / `'player:<id>'` mapping in a
- * second place is how the two would eventually disagree about who a
- * viewer id refers to.
- */
+/** Shared with the combat viewer probe, so both name the same audiences. */
 export function audiencesFor(
   input: IMatchAudienceInput,
 ): readonly MatchAudience[] {

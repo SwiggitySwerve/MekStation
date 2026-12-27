@@ -13,9 +13,8 @@
  *     catalog BV per shooter.
  *   - A weapon that resolves nowhere is an `UnresolvedInfantryWeaponError`.
  *   - Secondary weapon is optional — omitted when the state has no secondary.
- *   - Field-gun ammo bins are synthesized from `ammoRounds` via a conventional
- *     id pattern; concrete projects wire real ammo ids via the field-gun
- *     catalog as they expand coverage.
+ *   - Records without `fieldGunEquipment` get one synthesized ammo bin per
+ *     field gun with `ammoRounds`.
  */
 
 import type {
@@ -23,13 +22,10 @@ import type {
   InfantryArmorKit,
 } from '@/types/unit/PersonnelInterfaces';
 
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   INFANTRY_ARMOR_FLAG_TAGS,
-  type IInfantryFieldGun,
-} from '@/types/unit/InfantryInterfaces';
-import {
   InfantryMotive,
+  type IInfantryFieldGun,
   type IPlatoonComposition,
 } from '@/types/unit/InfantryInterfaces';
 
@@ -49,6 +45,7 @@ import {
   infantrySourceFieldGuns,
 } from './infantrySourceMounts';
 import { resolveInfantryWeapon } from './infantryWeaponResolver';
+import { infantryMotiveForMotionType } from './libraryMappingHelpers';
 import {
   getInfantryKitDivisor,
   resolveInfantryArmorFlags,
@@ -117,34 +114,7 @@ function trooperWeapon(
  * the conventional IS ammo id so the equipment catalog resolver can supply
  * a BV. When the resolver fails, the adapter gracefully emits a 0-BV entry.
  */
-const FIELD_GUN_AMMO_IDS = {
-  mg: 'isammomg',
-  ac2: 'isammoac2',
-  ac5: 'isammoac5',
-  ac10: 'isammoac10',
-  ac20: 'isammoac20',
-  srm2: 'isammosrm2',
-  srm4: 'isammosrm4',
-  srm6: 'isammosrm6',
-  lrm5: 'isammolrm5',
-  lrm10: 'isammolrm10',
-  lrm15: 'isammolrm15',
-  lrm20: 'isammolrm20',
-  flamer: 'isammoflamer',
-} as const satisfies Readonly<Record<string, string>>;
-
-type FieldGunAmmoWeaponId = keyof typeof FIELD_GUN_AMMO_IDS;
-
-function isKnownFieldGunAmmoWeaponId(
-  gunId: string,
-): gunId is FieldGunAmmoWeaponId {
-  return Object.prototype.hasOwnProperty.call(FIELD_GUN_AMMO_IDS, gunId);
-}
-
 function ammoIdForFieldGun(gunId: string): string {
-  if (isKnownFieldGunAmmoWeaponId(gunId)) {
-    return FIELD_GUN_AMMO_IDS[gunId];
-  }
   return `isammo${gunId.replace(/[^a-z0-9]/gi, '')}`;
 }
 
@@ -239,40 +209,6 @@ export function computeInfantryBVFromState(
 // IInfantry (handler-shape) adapter
 
 /**
- * Map a handler-layer `SquadMotionType` to the BV-layer `InfantryMotive`.
- *
- * The handler uses the coarser `SquadMotionType` enum (Foot / Jump / Motorized /
- * Mechanized / Wheeled / Tracked / Hover / VTOL / Beast), while the BV
- * calculator needs the more granular `InfantryMotive` (which distinguishes the
- * four Mechanized sub-types used by the multiplier table).
- *
- * When the handler carries the plain `MECHANIZED` value (BLK files that did not
- * specify a hull sub-type), we fall back to `MECHANIZED_TRACKED` — all four
- * mechanized multipliers are 1.15, so the exact sub-type does not change the
- * numeric result. `WHEELED`/`TRACKED`/`HOVER`/`VTOL` map to their granular
- * mechanized counterparts. `UMU` and `BEAST` have no BV-layer equivalent and
- * map to `FOOT` (1.0×) — the safest baseline.
- */
-const SQUAD_MOTION_TO_INFANTRY_MOTIVE = {
-  [SquadMotionType.FOOT]: InfantryMotive.FOOT,
-  [SquadMotionType.JUMP]: InfantryMotive.JUMP,
-  [SquadMotionType.MOTORIZED]: InfantryMotive.MOTORIZED,
-  [SquadMotionType.MECHANIZED]: InfantryMotive.MECHANIZED_TRACKED,
-  [SquadMotionType.TRACKED]: InfantryMotive.MECHANIZED_TRACKED,
-  [SquadMotionType.WHEELED]: InfantryMotive.MECHANIZED_WHEELED,
-  [SquadMotionType.HOVER]: InfantryMotive.MECHANIZED_HOVER,
-  [SquadMotionType.VTOL]: InfantryMotive.MECHANIZED_VTOL,
-  [SquadMotionType.UMU]: InfantryMotive.FOOT,
-  [SquadMotionType.BEAST]: InfantryMotive.FOOT,
-} as const satisfies Readonly<Record<SquadMotionType, InfantryMotive>>;
-
-function mapSquadMotionToInfantryMotive(
-  motion: SquadMotionType,
-): InfantryMotive {
-  return SQUAD_MOTION_TO_INFANTRY_MOTIVE[motion] ?? InfantryMotive.FOOT;
-}
-
-/**
  * Compute the infantry BV breakdown from the handler-shape `IInfantry` unit.
  *
  * The handler populates `IInfantry` from parsed BLK documents; this adapter
@@ -291,7 +227,9 @@ export function calculateInfantryBVFromUnit(
       infantryCatalogState(catalog, resolveInfantryProtection(catalog.tags)),
       options,
     );
-  const motive = mapSquadMotionToInfantryMotive(unit.motionType);
+  // Plain MECHANIZED (no hull sub-type) reads as tracked: all four mechanized
+  // multipliers are 1.15, so the sub-type does not change the result.
+  const motive = infantryMotiveForMotionType(unit.motionType);
   const platoonComposition: IPlatoonComposition = {
     squads: unit.numberOfSquads,
     troopersPerSquad: unit.squadSize,

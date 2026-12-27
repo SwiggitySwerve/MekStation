@@ -23,20 +23,18 @@ import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IPlayerTokenScope } from '@/types/multiplayer/Player';
-import type { IVaultIdentity } from '@/types/vault';
 
 import { SQLiteCampaignGrantStore } from '@/lib/campaign/grants/SQLiteCampaignGrantStore';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import grantsHandler from '@/pages/api/campaigns/[id]/grants';
 import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import { type IHolder, mintHolder } from './campaignRouteFixture';
 
 const CAMPAIGN_ID = 'campaign-grants-route';
 const PUBLIC_KEY = 'dGVzdC1wdWJsaWMta2V5LWJhc2U2NA==';
@@ -47,26 +45,9 @@ const SCOPED_MATCH_ID = 'match-grants-scoped';
 /** Earlier than the default seat time, so ordering cannot do the refusing. */
 const PLAYER_BOUND_AT = '2026-08-22T00:00:00.000Z';
 
-/** One self-issued bearer token plus the principal it names. */
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-/** Mints a real signed token, optionally bound to a session scope. */
-async function mintHolder(scope?: IPlayerTokenScope): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: 'identity-grants-route',
-    displayName: 'Grants Route',
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: '2026-08-23T00:00:00.000Z',
-  };
-  const token = await issuePlayerToken(identity, scope ? { scope } : undefined);
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
+/** A real signed token, optionally bound to a session scope. */
+const grantsHolder = (scope?: IPlayerTokenScope) =>
+  mintHolder('Grants Route', scope ? { scope } : undefined);
 
 /** Writes a campaign row carrying the given D2 authority. */
 function storeCampaign(
@@ -151,7 +132,7 @@ describe('campaign grants route', () => {
   beforeEach(async () => {
     resetSQLiteService();
     getSQLiteService({ path: ':memory:' }).initialize();
-    gm = await mintHolder();
+    gm = await grantsHolder();
   });
 
   afterEach(() => {
@@ -311,7 +292,7 @@ describe('campaign grants route', () => {
   it('refuses a seated PLAYER every verb - finding #21 at the route', async () => {
     storeCampaign(CAMPAIGN_ID, { role: 'source' });
     seat(CAMPAIGN_ID, gm.playerId, 'gm');
-    const player = await mintHolder();
+    const player = await grantsHolder();
     seat(CAMPAIGN_ID, player.playerId, 'player');
     const issued = await call('POST', { id: CAMPAIGN_ID }, issueBody, gm.wire);
     const grant = issued.json as ICampaignGrant;
@@ -350,8 +331,8 @@ describe('campaign grants route', () => {
   it('refuses a scoped, seated PLAYER every verb - the finding #21 population', async () => {
     storeCampaign(SCOPED_CAMPAIGN_ID, { role: 'source' }, SCOPED_MATCH_ID);
     const scoped = { kind: 'campaign-session', id: SCOPED_MATCH_ID } as const;
-    const sessionGm = await mintHolder(scoped);
-    const player = await mintHolder(scoped);
+    const sessionGm = await grantsHolder(scoped);
+    const player = await grantsHolder(scoped);
     // The player is bound BEFORE the GM so that a seat filter which let
     // a player through would resolve to THIS row: `bound_at` ordering
     // must not be what refuses them.
@@ -412,11 +393,11 @@ describe('campaign grants route', () => {
 
   it('binds a scoped token to the campaign OWN session, not one the caller names', async () => {
     storeCampaign(SCOPED_CAMPAIGN_ID, { role: 'source' }, SCOPED_MATCH_ID);
-    const right = await mintHolder({
+    const right = await grantsHolder({
       kind: 'campaign-session',
       id: SCOPED_MATCH_ID,
     });
-    const wrong = await mintHolder({
+    const wrong = await grantsHolder({
       kind: 'campaign-session',
       id: 'match-somewhere-else',
     });

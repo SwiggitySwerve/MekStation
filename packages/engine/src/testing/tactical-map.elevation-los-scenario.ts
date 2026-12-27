@@ -8,14 +8,12 @@ import type {
 } from '@/types/gameplay';
 
 import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { entryAt } from '@/utils/indexed';
 
+import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
-  requireCombatProjection,
-  tacticalMapCombatSession,
+  tacticalMapAttackCommitInput,
   tacticalMapSelectedWeapons,
-  tacticalMapWeaponsByUnit,
 } from './tactical-map.combat-scenarios';
 import {
   createTacticalMapMechToken,
@@ -196,107 +194,68 @@ if (!tacticalMapWoodsLosAttacker) {
 }
 
 export const tacticalMapElevationLosCombatProjection: ICombatRangeHex =
-  requireCombatProjection(
-    deriveCombatRangeHexes({
-      attacker: tacticalMapElevationLosAttacker,
-      targetUnitId: tacticalMapElevationLosTargetId,
-      hexes: Array.from(
-        tacticalMapElevationLosGrid().hexes.values(),
-        (hex) => hex.coord,
-      ),
-      grid: tacticalMapElevationLosGrid(),
-      tokens: tacticalMapElevationLosTokens,
-      weapons: tacticalMapSelectedWeapons(
-        tacticalMapElevationLosSelectedWeaponIds,
-      ),
-      combatState: tacticalMapElevationLosCombatState,
-    }).find(
-      (projection) =>
-        projection.hex.q === tacticalMapElevationLosTargetHex.q &&
-        projection.hex.r === tacticalMapElevationLosTargetHex.r,
+  tacticalMapCombatProjection({
+    attacker: tacticalMapElevationLosAttacker,
+    targetUnitId: tacticalMapElevationLosTargetId,
+    targetHex: tacticalMapElevationLosTargetHex,
+    grid: tacticalMapElevationLosGrid(),
+    tokens: tacticalMapElevationLosTokens,
+    weapons: tacticalMapSelectedWeapons(
+      tacticalMapElevationLosSelectedWeaponIds,
     ),
-  );
+    combatState: tacticalMapElevationLosCombatState,
+  });
 
 export const tacticalMapElevationCoverCombatProjection: ICombatRangeHex =
-  requireCombatProjection(
-    deriveCombatRangeHexes({
-      attacker: tacticalMapElevationLosAttacker,
-      targetUnitId: tacticalMapElevationCoverTargetId,
-      hexes: Array.from(
-        tacticalMapElevationLosGrid().hexes.values(),
-        (hex) => hex.coord,
-      ),
-      grid: tacticalMapElevationLosGrid(),
-      tokens: tacticalMapElevationLosTokens,
-      weapons: tacticalMapSelectedWeapons(
-        tacticalMapElevationLosSelectedWeaponIds,
-      ),
-      combatState: tacticalMapElevationLosCombatState,
-    }).find(
-      (projection) =>
-        projection.hex.q === tacticalMapElevationCoverTargetHex.q &&
-        projection.hex.r === tacticalMapElevationCoverTargetHex.r,
+  tacticalMapCombatProjection({
+    attacker: tacticalMapElevationLosAttacker,
+    targetUnitId: tacticalMapElevationCoverTargetId,
+    targetHex: tacticalMapElevationCoverTargetHex,
+    grid: tacticalMapElevationLosGrid(),
+    tokens: tacticalMapElevationLosTokens,
+    weapons: tacticalMapSelectedWeapons(
+      tacticalMapElevationLosSelectedWeaponIds,
     ),
-  );
+    combatState: tacticalMapElevationLosCombatState,
+  });
 
 export const tacticalMapWoodsLosCombatProjection: ICombatRangeHex =
-  requireCombatProjection(
-    deriveCombatRangeHexes({
-      attacker: tacticalMapWoodsLosAttacker,
-      targetUnitId: tacticalMapWoodsLosTargetId,
-      hexes: Array.from(
-        tacticalMapWoodsLosGrid().hexes.values(),
-        (hex) => hex.coord,
-      ),
-      grid: tacticalMapWoodsLosGrid(),
-      tokens: tacticalMapWoodsLosTokens,
-      weapons: tacticalMapSelectedWeapons(tacticalMapWoodsLosSelectedWeaponIds),
-      combatState: tacticalMapWoodsLosCombatState,
-    }).find(
-      (projection) =>
-        projection.hex.q === tacticalMapWoodsLosTargetHex.q &&
-        projection.hex.r === tacticalMapWoodsLosTargetHex.r,
-    ),
-  );
+  tacticalMapCombatProjection({
+    attacker: tacticalMapWoodsLosAttacker,
+    targetUnitId: tacticalMapWoodsLosTargetId,
+    targetHex: tacticalMapWoodsLosTargetHex,
+    grid: tacticalMapWoodsLosGrid(),
+    tokens: tacticalMapWoodsLosTokens,
+    weapons: tacticalMapSelectedWeapons(tacticalMapWoodsLosSelectedWeaponIds),
+    combatState: tacticalMapWoodsLosCombatState,
+  });
 
 export function tacticalMapElevationLosCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapElevationLosTokens,
-      combatState: tacticalMapElevationLosCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapElevationLosTokens,
+    combatState: tacticalMapElevationLosCombatState,
     targetId: tacticalMapElevationLosTargetId,
     weaponIds: tacticalMapElevationLosSelectedWeaponIds,
     grid: tacticalMapElevationLosGrid(),
-  };
+  });
 }
 
 export function tacticalMapWoodsLosCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapWoodsLosTokens,
-      combatState: tacticalMapWoodsLosCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapWoodsLosTokens,
+    combatState: tacticalMapWoodsLosCombatState,
     targetId: tacticalMapWoodsLosTargetId,
     weaponIds: tacticalMapWoodsLosSelectedWeaponIds,
     grid: tacticalMapWoodsLosGrid(),
-  };
+  });
 }
 
 export function tacticalMapElevationCoverCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapElevationLosTokens,
-      combatState: tacticalMapElevationLosCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapElevationLosTokens,
+    combatState: tacticalMapElevationLosCombatState,
     targetId: tacticalMapElevationCoverTargetId,
     weaponIds: tacticalMapElevationLosSelectedWeaponIds,
     grid: tacticalMapElevationLosGrid(),
-  };
+  });
 }

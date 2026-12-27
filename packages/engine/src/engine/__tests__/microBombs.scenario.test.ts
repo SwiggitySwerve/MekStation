@@ -7,7 +7,6 @@ import {
   GameEventType,
   GamePhase,
   type IDamageAppliedPayload,
-  type IGameEvent,
   type IGameSession,
   type IHexAttackDeclaredPayload,
   type IHexAttackResolvedPayload,
@@ -19,8 +18,10 @@ import {
 } from '@/utils/gameplay/hexAttack';
 import { resolveHexAttacks } from '@/utils/gameplay/hexAttackResolution';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { createDiceRoll } from '@/utils/gameplay/hitLocation';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { of as payloads } from './catalogSupport.test-helpers';
 
 const SYLPH = 'battlearmor/Sylph Battle Armor (Sqd4)';
 
@@ -31,10 +32,6 @@ const roundsLeft = (session: IGameSession) =>
   Object.values(squadIn(session).ammoState ?? {}).map(
     ({ remainingRounds }) => remainingRounds,
   );
-const payloads = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events
-    .filter((event) => event.type === type)
-    .map(({ payload }) => payload as T);
 const harmed = (session: IGameSession) =>
   payloads<IDamageAppliedPayload>(
     session.events,
@@ -84,12 +81,7 @@ const drop = (
     declare(battle),
     () => {
       const [a, b] = left.shift() ?? [3, 4];
-      return {
-        dice: [a, b],
-        total: a + b,
-        isSnakeEyes: a + b === 2,
-        isBoxcars: a + b === 12,
-      };
+      return createDiceRoll(a, b);
     },
     battle.session.getGrid(),
   );

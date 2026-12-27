@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -23,13 +22,12 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
 import { protectHipSockets } from '../gallery/cutsHip';
-import { readGalleryJobs } from '../gallery/inputs';
 import { repairLegs } from '../gallery/repairLegs';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { attached, fragmentTree } from '../gallery/verifyFragments';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { readStockPrint } from './galleryPrint.test-support';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -42,14 +40,11 @@ function box(
   dimensions: FrameVec3,
   material = M.Armor,
 ): IMiniatureSurface {
-  const mesh = new BoxGeometry(...dimensions).translate(...center);
-  return {
-    group,
+  return geometrySurface(
+    new BoxGeometry(...dimensions).translate(...center),
     material,
-    positions: new Float32Array(mesh.getAttribute('position').array),
-    normals: new Float32Array(mesh.getAttribute('normal').array),
-    indices: new Uint32Array(mesh.getIndex()!.array),
-  };
+    group,
+  );
 }
 
 const sides = [
@@ -145,15 +140,7 @@ const hasClaw = (body: Body, sign: number) =>
 itWithModels(
   'keeps both Hermit Crab hip joints attached to the hull when either forward claw or side torso is lost',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs(['hermit-crab-hmc-13']);
-    const rosters = new Map();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const pick = selectGalleryPrint(job, recipes, rosters, directory);
+    const { print: pick } = await readStockPrint('hermit-crab-hmc-13');
     expect(pick.asset.id).toBe('hermit-crab-reinforced-joints');
     const { geometry } = pick;
     for (const { strip } of [pick.studio, pick.board]) {

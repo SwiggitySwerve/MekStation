@@ -1,40 +1,13 @@
 /**
- * What a GM would be approving if they rewound this match.
+ * What a rewind of this match to revision N would invalidate, for the GM to
+ * approve. Reads only: no candidate row is written, sealed or activated. It
+ * compares with `deriveImpactBetween`, as sealing does, so preview and
+ * activation cannot disagree. Truncation only: the route refuses replacement
+ * events.
  *
- * The GM asks "what breaks if I take this match back to revision N?" and
- * gets the answer WITHOUT anything being created, sealed, or activated.
- * Non-mutating is not a nice property here, it is the entire point: an
- * operator cannot be asked to approve a blast radius that the act of
- * showing it to them has already committed to.
- *
- * The truncation is materialised as the PRIOR branch read only as far as
- * the target - `resolveBranchPath(store, stream, priorHead.branchId,
- * targetRevision)`. No candidate row is written, so nothing has to be
- * cleaned up when the GM says no, and a GM who previews ten targets
- * leaves exactly as much behind as one who previews none.
- *
- * The comparison itself is `deriveImpactBetween`, the same function the
- * sealing path runs. A preview computed by a second implementation would
- * agree with activation right up until somebody edited one of them, and
- * the failure mode is an operator approving a radius that was never the
- * real one.
- *
- * REWIND IS TRUNCATION ONLY. Replacement events wait for the journal's
- * root-branch pin to be widened by its own change; a request carrying
- * them is refused rather than silently truncated to the part we can do.
- *
- * THE CAMPAIGN BOUNDARY, and why receipt-presence is the precise
- * rule rather than a revision comparison: a combat outcome is derived
- * from the match's FINAL state. Once a campaign has received that
- * outcome, there is no revision of this match a combat-only truncation
- * could honestly keep - every revision contributed to the number the
- * campaign already spent, salvaged and repaired against. So the question
- * is not "which revisions are safe" but "has the campaign taken
- * delivery", and the answer is the presence of a receipt.
- *
- * The match store records completion and the current outcome id. The
- * campaign inbox lives in the journal database. CombatRewindBoundary
- * resolves both sources, including legacy deliveries by match id.
+ * A combat outcome comes from the match's final state, so once a campaign has
+ * received it no revision can be rewound. `CombatRewindBoundary` decides that
+ * from the match store and the campaign inbox (legacy deliveries by match id).
  */
 
 import type Database from 'better-sqlite3';
@@ -42,6 +15,7 @@ import type Database from 'better-sqlite3';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
+import type { IActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryImpactDerivation';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import type {
@@ -82,7 +56,7 @@ export function matchStreamRef(matchId: string): IEventHistoryStreamRef {
  * Whether a rewind to `targetRevision` asks for more than the branch holds:
  * a revision below the branch's base, or below 1, the first recorded one.
  */
-export function isBelowRewindFloor(
+function isBelowRewindFloor(
   targetRevision: number,
   baseRevision: number,
 ): boolean {
@@ -111,56 +85,111 @@ export interface IGmCombatRewindPreviewDeps extends IRewindMatchReaders {
   readonly learned?: readonly ISideLearned[];
 }
 
+type IRewindRefusal = Extract<GmCombatRewindPreviewResult, { kind: 'refused' }>;
+
 function refuse(
   reason: GmCombatRewindPreviewRefusal,
   detail: string,
-): GmCombatRewindPreviewResult {
+): IRewindRefusal {
   return Object.freeze({ kind: 'refused', reason, detail });
 }
 
+/** Why `actorId` may not take this match back as its GM, or null. */
+export function rewindAuthorityRefusal(
+  authority: IGmAuthorityContext,
+  actorId: string,
+  matchId: string,
+): IRewindRefusal | null {
+  const decision = evaluateGmInterventionAuthority(authority, {
+    domain: 'combat',
+    kind: 'undo',
+    actorId,
+    targetRefs: [`game:${matchId}`],
+  });
+  return decision.status === 'rejected'
+    ? refuse(decision.code as GmCombatRewindPreviewRefusal, decision.reason)
+    : null;
+}
+
+/** Refuses a match whose stream has no effective head, or null. */
+export function missingHistoryRefusal(
+  branches: SQLiteEventHistoryBranchStore,
+  matchId: string,
+): IRewindRefusal | null {
+  return branches.readEffectiveHead(matchStreamRef(matchId)) === null
+    ? refuse(
+        'no-authoritative-history',
+        `Match '${matchId}' has no authoritative history to rewind; nothing has been recorded against its stream`,
+      )
+    : null;
+}
+
 /**
- * Derive what a rewind to `targetRevision` would invalidate. Reads only.
- *
- * The order of the refusals is deliberate. Authorization comes first and
- * the probe is never invoked before it passes - a refused caller must
- * not learn the impact through a side channel, which is the whole reason
- * a preview needs a gate at all. The campaign boundary is asked before
- * the expected head, because it is a fact about this match that does not
- * depend on how fresh the GM's view is: a GM holding a stale head should
- * still be told the real reason this rewind can never happen.
+ * The head a rewind to `targetRevision` would replace, or why that target is
+ * refused: not below the head, below its branch's base, or inside an order.
+ */
+export function readRewindTarget(
+  deps: Pick<
+    IGmCombatRewindPreviewDeps,
+    'db' | 'branches' | 'priorHeadRevision'
+  >,
+  matchId: string,
+  targetRevision: number,
+): IActiveBranchHead | IRewindRefusal {
+  const stream = matchStreamRef(matchId);
+  const priorHead = readActiveBranchHead(
+    deps.branches,
+    stream,
+    deps.priorHeadRevision,
+  );
+  if (targetRevision >= deps.priorHeadRevision) {
+    return refuse(
+      'rewind-target-above-head',
+      `Revision ${targetRevision} is not below the head at ${deps.priorHeadRevision}; there is nothing to take back`,
+    );
+  }
+  const branch = deps.branches.requireBranch(stream, priorHead.branchId);
+  if (isBelowRewindFloor(targetRevision, branch.baseRevision)) {
+    return refuse(
+      'rewind-target-below-branch-base',
+      `Revision ${targetRevision} precedes branch '${branch.branchId}' base revision ${branch.baseRevision}`,
+    );
+  }
+  if (
+    splitsAnOrder(
+      deps.db,
+      deps.branches,
+      stream,
+      branch.branchId,
+      targetRevision,
+    )
+  ) {
+    return refuse(
+      'rewind-target-inside-order',
+      `Revision ${targetRevision} lies inside an order`,
+    );
+  }
+  return priorHead;
+}
+
+/**
+ * Derive what a rewind to `targetRevision` would invalidate. Reads only. The
+ * caller is authorized before the probe can run, so a refused caller learns no
+ * impact, and the campaign boundary is asked before the expected head, so a GM
+ * holding a stale head is still told the real reason.
  */
 export async function previewGmCombatRewind(
   deps: IGmCombatRewindPreviewDeps,
   authority: IGmAuthorityContext,
   request: IGmCombatRewindPreviewRequest,
 ): Promise<GmCombatRewindPreviewResult> {
-  // `kind: 'undo'` is the closed-set member a rewind is; the domain is
-  // open. The command's actor is taken FROM the branded authority
-  // context, never from the request - which is also why this caller
-  // cannot itself produce `actor-mismatch`, even though the shared rule
-  // can and the closed set below still names it.
-  const decision = evaluateGmInterventionAuthority(authority, {
-    domain: 'combat',
-    kind: 'undo',
-    actorId: authority.actorId,
-    targetRefs: [`game:${request.matchId}`],
-  });
-  if (decision.status === 'rejected') {
-    return refuse(
-      decision.code as GmCombatRewindPreviewRefusal,
-      decision.reason,
-    );
-  }
-
-  // Truncation only. Refused rather than trimmed: a caller that sent
-  // replacement events and got a preview back would believe they had
-  // been previewed.
-  if ('replacementEvents' in request) {
-    return refuse(
-      'replacement-events-unsupported',
-      'This rewind truncates history; replacement events are not yet supported',
-    );
-  }
+  // The actor comes from the authority context, never from the request.
+  const denied = rewindAuthorityRefusal(
+    authority,
+    authority.actorId,
+    request.matchId,
+  );
+  if (denied) return denied;
 
   const stream = matchStreamRef(request.matchId);
 
@@ -178,17 +207,9 @@ export async function previewGmCombatRewind(
   );
   if (refusal) return refusal;
 
-  // A stream without an effective head has no authoritative history to
-  // preview, regardless of the process mode. The first journal append
-  // installs genesis; this read does not backfill an unrecorded stream.
-  // Check absence before expected-head validation so it is a typed answer
-  // rather than that validation's missing-head exception.
-  if (deps.branches.readEffectiveHead(stream) === null) {
-    return refuse(
-      'no-authoritative-history',
-      `Match '${request.matchId}' has no authoritative history to rewind; nothing has been recorded against its stream`,
-    );
-  }
+  // Asked before the expected head, whose validation throws on a missing one.
+  const missing = missingHistoryRefusal(deps.branches, request.matchId);
+  if (missing) return missing;
 
   const verdict = validateExpectedBranchHead(
     deps.branches,
@@ -207,42 +228,13 @@ export async function previewGmCombatRewind(
     );
   }
 
-  const priorHead = readActiveBranchHead(
-    deps.branches,
-    stream,
-    deps.priorHeadRevision,
+  const priorHead = readRewindTarget(
+    deps,
+    request.matchId,
+    request.targetRevision,
   );
-  if (request.targetRevision >= deps.priorHeadRevision) {
-    return refuse(
-      'rewind-target-above-head',
-      `Revision ${request.targetRevision} is not below the head at ${deps.priorHeadRevision}; there is nothing to take back`,
-    );
-  }
-  const branch = deps.branches.requireBranch(stream, priorHead.branchId);
-  if (isBelowRewindFloor(request.targetRevision, branch.baseRevision)) {
-    return refuse(
-      'rewind-target-below-branch-base',
-      `Revision ${request.targetRevision} precedes branch '${branch.branchId}' base revision ${branch.baseRevision}`,
-    );
-  }
-  if (
-    splitsAnOrder(
-      deps.db,
-      deps.branches,
-      stream,
-      branch.branchId,
-      request.targetRevision,
-    )
-  ) {
-    return refuse(
-      'rewind-target-inside-order',
-      `Revision ${request.targetRevision} lies inside an order`,
-    );
-  }
+  if ('kind' in priorHead) return priorHead;
 
-  // Both heads come off the SAME branch: the full prior history, and the
-  // same history read only as far as the target. That is what makes this
-  // a truncation and what lets it need no candidate row.
   const priorEvents = await materializeBranchPath(
     deps.reader,
     resolveBranchPath(

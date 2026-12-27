@@ -13,7 +13,7 @@
  * at `goalPins.megamek` = `48fcb2f64a1b3f2d575707ce5653dad64927b587`).
  */
 
-import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
+import type { IPilot } from '@/types/pilot';
 
 import { CANONICAL_SPA_CATALOG, resolveSPAId } from '@/lib/spa';
 import { ForcePosition } from '@/types/force/ForceInterfaces';
@@ -200,17 +200,13 @@ export function projectAssignedPilotAbilities(
     return {};
   }
 
-  const trustedRefs: IPilotAbilityRef[] = [];
-  const rawIds: string[] = [];
-  for (const ref of pilot.abilities) {
-    if (!ref || !isTrustedPilotAbilityId(ref.abilityId)) {
-      continue;
-    }
-    trustedRefs.push(ref);
-    rawIds.push(ref.abilityId);
-  }
+  const trustedRefs = pilot.abilities.filter(
+    (ref) => ref && isTrustedPilotAbilityId(ref.abilityId),
+  );
 
-  const abilities = projectTrustedPilotAbilityIds(rawIds);
+  const abilities = projectTrustedPilotAbilityIds(
+    trustedRefs.map((ref) => ref.abilityId),
+  );
   if (!abilities) {
     return {};
   }

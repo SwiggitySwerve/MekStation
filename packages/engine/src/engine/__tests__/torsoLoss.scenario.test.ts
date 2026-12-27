@@ -53,17 +53,21 @@ function nextHit(unit: IUnitGameState, location: CombatLocation) {
   ]);
 }
 
-/** The unit after the battle's own events took `location`. */
-function lostInBattle(location: CombatLocation): IUnitGameState {
-  const session = battle();
-  const unit = session.getState().units.target;
-  const { result } = resolveDamage(
+/** The first hit, which destroys `location` whatever armor it has. */
+const destroy = (unit: IUnitGameState, location: CombatLocation) =>
+  resolveDamage(
     buildDamageState(unit, GamePhase.WeaponAttack),
     location,
     lethal(unit, location),
     () => 3,
     NO_CRITICALS,
   );
+
+/** The unit after the battle's own events took `location`. */
+function lostInBattle(location: CombatLocation): IUnitGameState {
+  const session = battle();
+  const unit = session.getState().units.target;
+  const { result } = destroy(unit, location);
   for (const hit of result.locationDamages)
     recordEvent(session, ({ id, currentState: { turn } }, sequence) =>
       createDamageAppliedEvent({
@@ -85,13 +89,7 @@ function lostInBattle(location: CombatLocation): IUnitGameState {
 function lostInRunner(location: CombatLocation): IUnitGameState {
   const state: IGameState = battle().getState();
   const unit = state.units.target;
-  const { state: damaged, result } = resolveDamage(
-    buildDamageState(unit, GamePhase.WeaponAttack),
-    location,
-    lethal(unit, location),
-    () => 3,
-    NO_CRITICALS,
-  );
+  const { state: damaged, result } = destroy(unit, location);
   return applyDamageResultToState(state, 'target', damaged, result).units
     .target;
 }
@@ -115,13 +113,7 @@ describe.each(CASES)('%s destroyed', (lost, otherArc, inward, arm) => {
 
   it('takes both arcs within one volley', () => {
     const { target } = battle().getState().units;
-    const { state } = resolveDamage(
-      buildDamageState(target, GamePhase.WeaponAttack),
-      lost,
-      lethal(target, lost),
-      () => 3,
-      NO_CRITICALS,
-    );
+    const { state } = destroy(target, lost);
     const next = resolveDamage(state, otherArc, 10, () => 3, NO_CRITICALS);
 
     expect(next.result.locationDamages.at(-1)).toMatchObject({

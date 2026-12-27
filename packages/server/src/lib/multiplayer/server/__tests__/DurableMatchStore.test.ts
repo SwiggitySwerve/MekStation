@@ -8,9 +8,8 @@
  * durability behaviors: survives a re-open, transactional append,
  * and active-match enumeration.
  *
- * Every store in this suite is opened at `:memory:` so the tests never
- * touch disk; `:memory:` still exercises the full SQLite transactional
- * path including the `(match_id, sequence)` unique constraint.
+ * Cases use `:memory:` stores, which keep the transactional path and the
+ * `(match_id, sequence)` constraint; durability cases reopen files on disk.
  */
 
 import Database from 'better-sqlite3';
@@ -23,7 +22,6 @@ import {
   MatchNotFoundError,
   MatchStoreSequenceCollisionError,
   type IMatchMeta,
-  type IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 import { makeTempFolder } from '@/test-utils/tempFolders';
 import {
@@ -203,7 +201,6 @@ describe('DurableMatchStore', () => {
     // was. The dangerous failure is not the throw; it is a half-written
     // command that a later reader cannot distinguish from a command
     // which legitimately produced fewer events.
-    const path = await import('node:path');
     const dbPath = path.join(makeTempFolder('mp-durable-crash-'), 'matches.db');
 
     const first = new DurableMatchStore({ path: dbPath });
@@ -272,7 +269,6 @@ describe('DurableMatchStore', () => {
     // event, outbox, and receipt inserts and BEFORE the head update.
     // Everything above it must roll back - a receipt without a head
     // bump would be a command a later reader half-believes happened.
-    const path = await import('node:path');
     const dbPath = path.join(
       makeTempFolder('mp-durable-head-crash-'),
       'matches.db',
@@ -336,11 +332,8 @@ describe('DurableMatchStore', () => {
     // The outcome INSERT runs after the event INSERTs. A duplicate
     // outcome therefore proves the transaction, not just the row:
     // reopen must retain the first batch and none of the doomed one.
-    const fs = await import('node:fs');
-    const os = await import('node:os');
-    const path = await import('node:path');
     const dbPath = path.join(
-      fs.mkdtempSync(path.join(os.tmpdir(), 'mp-outcome-outbox-')),
+      mkdtempSync(path.join(tmpdir(), 'mp-outcome-outbox-')),
       'matches.db',
     );
     const matchId = 'outcome-atomic';
@@ -399,12 +392,11 @@ describe('DurableMatchStore', () => {
       ).toEqual(expect.any(String));
     } finally {
       reopened.close();
-      fs.rmSync(path.dirname(dbPath), { recursive: true, force: true });
+      rmSync(path.dirname(dbPath), { recursive: true, force: true });
     }
   });
 
   it('survives a process restart (re-open) with the full event log intact', async () => {
-    const path = await import('node:path');
     const dbPath = path.join(makeTempFolder('mp-durable-'), 'matches.db');
 
     const first = new DurableMatchStore({ path: dbPath });
@@ -442,10 +434,6 @@ describe('DurableMatchStore', () => {
     ]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// P2CG1C prepared create and progression reservation
-// ---------------------------------------------------------------------------
 
 describe.each(['memory', 'durable'] as const)(
   '%s room-code ownership',

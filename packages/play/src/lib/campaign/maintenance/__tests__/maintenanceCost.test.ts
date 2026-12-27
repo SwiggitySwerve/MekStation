@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { IForce } from '@/types/campaign/Force';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
@@ -15,6 +14,7 @@ import { usedPriceShare } from '@/types/campaign/options/usedPrices';
 import { allCampaignOptionSections } from '@/types/campaign/options/workingOptions';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
+import { createTestForce } from '../../__tests__/marketCampaign.test-helpers';
 import { selectDailyCostProjection } from '../../dailyCostProjection';
 import { processDailyCosts } from '../../dailyCostsProcessing';
 import { unitMaxStateFromAdapted } from '../../maxState/unitMaxStateResolver';
@@ -44,12 +44,13 @@ function company(
   arrivesOn?: string,
 ): ICampaign {
   const base = createCampaign('Test', 'davion', {}, CampaignType.MERCENARY);
-  const root = {
-    id: base.rootForceId,
-    name: 'Company',
-    subForceIds: [],
-    unitIds: ['unit'],
-  } as unknown as IForce;
+  const root = createTestForce(
+    base.rootForceId,
+    'Company',
+    undefined,
+    [],
+    ['unit'],
+  );
   return {
     ...base,
     currentDate: new Date('3025-01-01T00:00:00.000Z'),

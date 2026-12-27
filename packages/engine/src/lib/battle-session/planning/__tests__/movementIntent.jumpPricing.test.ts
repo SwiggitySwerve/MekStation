@@ -20,7 +20,6 @@ import type {
   ILocomotionLeg,
   IMovementCapability,
   IMovementIntentState,
-  IUnitGameState,
 } from '@/types/gameplay';
 
 import {
@@ -31,22 +30,12 @@ import {
   selectLedgerTotalMpForMode,
   setFinalFacingReducer,
 } from '@/lib/battle-session/planning/movementIntent';
-import { Facing, MovementType } from '@/types/gameplay';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
+import { Facing, GameSide, MovementType } from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { calculateMovementHeat } from '@/utils/gameplay/movement/modifiers';
 
-function groundLeg(
-  from: IHexCoordinate,
-  path: readonly IHexCoordinate[],
-  mpCost: number,
-): ILocomotionLeg {
-  return {
-    from: { hex: from, facingChange: 0 },
-    to: { hex: path[path.length - 1], facingChange: 0 },
-    path,
-    mpCost,
-  };
-}
+import { groundLeg, wolverine } from './movementIntent.test-helpers';
 
 function budgets(
   state: IMovementIntentState,
@@ -69,14 +58,16 @@ function budgets(
   );
 }
 
-/** WVR-6R: Walk 5 / Run 8 / Jump 5. */
-const wolverine: IMovementCapability = {
-  walkMP: 5,
-  runMP: 8,
-  jumpMP: 5,
-  movementMode: 'walk',
-  movementHeatProfile: 'mek',
-};
+function twoNorth(mpCost: number): ILocomotionLeg {
+  return groundLeg(
+    { q: 0, r: 0 },
+    [
+      { q: 0, r: -1 },
+      { q: 0, r: -2 },
+    ],
+    mpCost,
+  );
+}
 
 describe('Jump ledger prices legs by hex distance', () => {
   it('prices the ground route from -3,-2 to -2,-4 plus the final turn separately from Jump', () => {
@@ -120,14 +111,7 @@ describe('Jump ledger prices legs by hex distance', () => {
     };
     const state = appendWaypointReducer(
       INITIAL_MOVEMENT_INTENT_STATE,
-      groundLeg(
-        { q: 0, r: 0 },
-        [
-          { q: 0, r: -1 },
-          { q: 0, r: -2 },
-        ],
-        6,
-      ),
+      twoNorth(6),
       Facing.North,
     );
 
@@ -163,25 +147,13 @@ describe('Jump ledger prices legs by hex distance', () => {
 
     const jump = budgets(state, wolverine)[MovementType.Jump];
     expect(jump.ledgerMp).toBe(4);
-    expect(jump.heat).toBe(
-      calculateMovementHeat(MovementType.Jump, 4, {
-        movementHeatProfile: 'mek',
-      }),
-    );
     expect(jump.heat).toBe(4);
   });
 
   it('budgets both legs of a dogleg and reports the separate landing charge', () => {
     const first = appendWaypointReducer(
       INITIAL_MOVEMENT_INTENT_STATE,
-      groundLeg(
-        { q: 0, r: 0 },
-        [
-          { q: 0, r: -1 },
-          { q: 0, r: -2 },
-        ],
-        2,
-      ),
+      twoNorth(2),
       Facing.North,
     );
     const dogleg = appendWaypointReducer(
@@ -199,17 +171,14 @@ describe('Jump ledger prices legs by hex distance', () => {
 
     expect(selectLedgerTotalMpForMode(dogleg, MovementType.Walk)).toBe(6);
     expect(selectLedgerTotalMpForMode(dogleg, MovementType.Jump)).toBe(4);
-    const unit = {
+    const unit = createTacticalMapUnitState({
       id: 'wvr',
+      side: GameSide.Player,
       position: { q: 0, r: 0 },
       facing: Facing.North,
-      heat: 0,
       prone: false,
       hullDown: false,
-      movementThisTurn: MovementType.Stationary,
-      destroyedLocations: [],
-      destroyedEquipment: [],
-    } as unknown as IUnitGameState;
+    });
     const context = {
       unit,
       unitId: unit.id,
@@ -252,16 +221,7 @@ describe('Jump ledger prices legs by hex distance', () => {
         { kind: 'posture', action: 'STAND_UP', mpCost: 2 },
         {
           kind: 'locomotion',
-          legs: [
-            groundLeg(
-              { q: 0, r: 0 },
-              [
-                { q: 0, r: -1 },
-                { q: 0, r: -2 },
-              ],
-              5,
-            ),
-          ],
+          legs: [twoNorth(5)],
           finalFacing: Facing.Northeast,
           finalFacingMpCost: 1,
         },

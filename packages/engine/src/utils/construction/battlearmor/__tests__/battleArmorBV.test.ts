@@ -157,7 +157,6 @@ describe('IBABreakdown shape', () => {
     const after = calculateBattleArmorBV(
       baseInput({ weapons: [{ id: 'srm-2', bvOverride: 21 }] }),
     ).perTrooper.offensive.total;
-    expect(after).toBeGreaterThan(before);
     expect(after - before).toBeCloseTo(11.34, 10); // 21 * speed factor 0.54 at MP 1.
   });
 });
@@ -196,7 +195,6 @@ it('dispatches loaded BA and shares the handler calculator', () => {
 
 it('matches the pinned Achileus defensive aggregate, independent of weapons', () => {
   const result = calculateBattleValueForUnit(load(achileus));
-  expect(result?.kind).toBe('battlearmor');
   if (result?.kind !== 'battlearmor') throw new Error('Missing BA dispatch');
   // BattleArmorBVCalculator.java:84-111,257-278: (1 + 6*2.5) * 1.6.
   expect(result.breakdown.perTrooper.defensive.total).toBeCloseTo(25.6, 10);
@@ -638,17 +636,13 @@ it('counts only the first ECM and one bonus per sensor kind', () => {
 // values. BV movement: BattleArmor.java:446-567, Infantry.java:301-308 and
 // BVCalculator.java:307-343 under MPCalculationSetting.BV_CALCULATION.
 const movementSource = (tags: Record<string, string>) =>
-  Object.entries({
-    UnitType: 'BattleArmor',
-    Name: 'Fixture',
+  blk({
     year: '3145',
     armor_type: '28',
     'Trooper Count': '4',
     chassis: 'biped',
     ...tags,
-  })
-    .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
-    .join('\n');
+  });
 it.each([
   // battlearmor/3075/Afreet Med BA (JF) (Sqd4).blk: jump booster, jump 3 -> 4.
   [

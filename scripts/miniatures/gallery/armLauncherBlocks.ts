@@ -2,7 +2,6 @@
  * A Viking laser casting has three left sleeves and one right sleeve with
  * an insert. Only remove them when the original laser cores identify the
  * entire group and every sleeve is backed by the same arm block.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

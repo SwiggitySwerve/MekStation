@@ -45,9 +45,7 @@ export function applyPhaseChanged(
   const startsNextTurn =
     payload.toPhase === GamePhase.Initiative && event.turn > state.turn;
   // Pods come off before this turn's new ones go on.
-  const phaseState = startsNextTurn
-    ? applyTurnStarted(sweepINarcPods(state, payload.sweptINarcPods), event)
-    : state;
+  const phaseState = startsNextTurn ? applyTurnStarted(state, event) : state;
   const entersMovement = payload.toPhase === GamePhase.Movement;
   const units = { ...phaseState.units };
   for (const [unitId, held] of Object.entries(units)) {
@@ -138,12 +136,7 @@ export function applyTurnStarted(
   const { sweptINarcPods } = event.payload as { sweptINarcPods?: string[] };
   const units = { ...sweepINarcPods(state, sweptINarcPods).units };
   for (const [unitId, held] of Object.entries(units)) {
-    // Clear any PSRs that
-    // survived the prior turn's End phase (a defensive reset — the
-    // End phase's `resolvePendingPSRs` should have drained them, but
-    // if a caller advanced past End without resolving, a stale queue
-    // would carry into a fresh turn). TW p.52: PSRs do not persist
-    // across turn boundaries.
+    // Checks do not carry into a new turn (TW p.52).
     // advanceVehicleCrewStun (C14) and aircraftNewRound are once-per-round
     // steps of their own, not part of the shared per-turn unit fields.
     units[unitId] = advanceVehicleCrewStun(

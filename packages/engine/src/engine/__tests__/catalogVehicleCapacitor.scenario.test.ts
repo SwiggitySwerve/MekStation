@@ -14,6 +14,7 @@ import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** Six light PPCs in the turret, three of them with a capacitor. */
@@ -29,9 +30,6 @@ const session = ({ session: battle }: ICatalogBattle) => battle.getSession();
 
 const ppcs = (unit: ICatalogBattle['attacker']): readonly string[] =>
   unit.weapons.filter(({ name }) => /ppc/i.test(name)).map(({ id }) => id);
-
-const of = <T>(events: readonly IGameEvent[], type: GameEventType) =>
-  events.filter((event) => event.type === type).map((e) => e.payload as T);
 
 const damage = (events: readonly IGameEvent[]) =>
   of<IDamageAppliedPayload>(events, GameEventType.DamageApplied).map(

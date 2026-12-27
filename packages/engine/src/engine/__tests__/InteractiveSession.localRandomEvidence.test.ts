@@ -41,6 +41,7 @@ import { GameEngine } from '../GameEngine';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
 import { LocalRandomRecorder } from '../InteractiveSession.localRandom';
+import { decided, drive, step } from './localRandomDrive.test-helpers';
 
 const SEED = 42;
 
@@ -132,17 +133,6 @@ const launch = (): InteractiveSession =>
     turnLimit: 6,
   }).createInteractiveSession(players, opponents, gameUnits);
 
-function step(session: InteractiveSession): void {
-  session.runAITurn(GameSide.Player);
-  session.runAITurn(GameSide.Opponent);
-  session.advancePhase();
-}
-
-function drive(session: InteractiveSession, steps: number): InteractiveSession {
-  for (let i = 0; i < steps && !session.isGameOver(); i++) step(session);
-  return session;
-}
-
 type Payload = Record<string, unknown>;
 const payloadOf = (event: IGameEvent): Payload =>
   event.payload as unknown as Payload;
@@ -160,28 +150,6 @@ function recorded(
     ...hydrateGameSessionFromEvents(session.getSession().id, events),
     ...extra,
   };
-}
-
-/** Events without ids, wall clock or local stamps: what any continuation decides. */
-function decided(events: readonly IGameEvent[]): unknown {
-  return events.map(
-    ({ id: _id, timestamp: _t, gameId: _g, payload, ...rest }) => {
-      const {
-        aiDraws,
-        rolls,
-        diceDraws: _dice,
-        localBatchSize: _size,
-        ...canonical
-      } = payload as unknown as Payload;
-      return {
-        ...rest,
-        payload:
-          aiDraws === undefined && rolls !== undefined
-            ? { ...canonical, rolls }
-            : canonical,
-      };
-    },
-  );
 }
 
 interface IHeldStreams {

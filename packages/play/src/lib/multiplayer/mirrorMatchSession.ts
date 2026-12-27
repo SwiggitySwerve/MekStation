@@ -51,21 +51,7 @@ import {
   type IFogViewStream,
 } from './fogMirrorSession';
 
-// Event coercion
-
-/**
- * Coerce a raw broadcast payload into an `IGameEvent` if it structurally
- * qualifies, otherwise `null`. The WebSocket layer types `event` as
- * `unknown` (the wire schema keeps the engine event shape opaque), so
- * the mirror builder validates each candidate before applying it.
- *
- * Lifecycle envelopes (`LobbyUpdated`, `MatchPaused`, ...) carry a
- * `kind` discriminant and NO `sequence`/`type` engine fields, so
- * `isGameEvent` rejects them — they never enter the mirror.
- */
-export function asGameEvent(raw: unknown): IGameEvent | null {
-  return isGameEvent(raw) ? raw : null;
-}
+// Event ordering
 
 /**
  * Filter + sort an arbitrary list of broadcast payloads into the ordered
@@ -76,16 +62,19 @@ export function asGameEvent(raw: unknown): IGameEvent | null {
  *
  * Duplicate sequences (a replayed event the client also saw live during
  * a reconnect race) are de-duplicated — the first occurrence wins.
+ *
+ * The wire types `event` as `unknown`, so each candidate is checked. Lifecycle
+ * envelopes (`LobbyUpdated`, `MatchPaused`, ...) carry a `kind` and no engine
+ * fields, so `isGameEvent` rejects them and they never enter the mirror.
  */
 export function orderGameEvents(raw: readonly unknown[]): IGameEvent[] {
   const seen = new Set<number>();
   const events: IGameEvent[] = [];
   for (const candidate of raw) {
-    const event = asGameEvent(candidate);
-    if (!event) continue;
-    if (seen.has(event.sequence)) continue;
-    seen.add(event.sequence);
-    events.push(event);
+    if (!isGameEvent(candidate)) continue;
+    if (seen.has(candidate.sequence)) continue;
+    seen.add(candidate.sequence);
+    events.push(candidate);
   }
   events.sort((left, right) => left.sequence - right.sequence);
   return events;

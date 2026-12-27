@@ -2,7 +2,6 @@
  * A wide turret cannon and its insert can each cross the conversion waist.
  * Match both rims before measuring the intact shaft. Commit neither half
  * if the sleeve, insert or their common backing cannot be identified.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

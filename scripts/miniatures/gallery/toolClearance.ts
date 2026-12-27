@@ -1,7 +1,6 @@
 /**
  * A conservative all-yaw check for hand-held equipment. This is independent
  * of the six standing game poses checked by clearsLegs.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

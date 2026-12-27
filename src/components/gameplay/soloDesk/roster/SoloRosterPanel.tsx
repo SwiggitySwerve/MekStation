@@ -1,9 +1,6 @@
 /**
  * Read-only roster, readiness and repair overview for the campaign desk.
  * Deployment choices, rules and finances live in their own panels.
- * Solo Operations has no repair time yet, so open tickets never advance and
- * destroyed units cannot be restored; the panel says so instead of implying
- * active work.
  */
 import { useId, useMemo, type ReactElement } from 'react';
 
@@ -13,10 +10,10 @@ import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { repairStatusDisplayLabel } from '@/components/campaign/campaignStatusLabels';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   buildRosterView,
-  plural,
   variantSuffix,
   type IRosterView,
 } from './soloRosterModel';

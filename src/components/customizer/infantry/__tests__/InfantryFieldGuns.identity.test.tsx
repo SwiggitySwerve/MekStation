@@ -16,8 +16,6 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import fs from 'fs';
-import path from 'path';
 
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import {
@@ -32,6 +30,7 @@ import {
   type InfantryState,
 } from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+import { loadCatalogInfantry } from '@/utils/construction/infantry/__tests__/carryingWeight.test-helpers';
 import { FIELD_GUN_CATALOG } from '@/utils/construction/infantry/fieldGuns';
 import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
@@ -44,12 +43,8 @@ import {
 import { InfantryCustomizer } from '../InfantryCustomizer';
 import { InfantryFieldGunsTab } from '../InfantryFieldGunsTab';
 
-const INFANTRY_DIR = 'public/data/units/infantry';
-
-function loadCatalogState(filename: string): InfantryState {
-  const doc: IUnitContract = UnitContract.parse(
-    JSON.parse(fs.readFileSync(path.join(INFANTRY_DIR, filename), 'utf8')),
-  );
+function loadCatalogState(id: string): InfantryState {
+  const doc = loadCatalogInfantry(id);
   const mapped = mapInfantryDefinition(doc);
   return { ...createDefaultInfantryState(mapped), ...mapped };
 }
@@ -102,10 +97,9 @@ function getFieldGunsPanel(): HTMLElement {
   return panel;
 }
 
-function getFieldGunRemoveButtons(): HTMLButtonElement[] {
-  return within(getFieldGunsPanel()).queryAllByRole('button', {
-    name: 'Remove',
-  }) as HTMLButtonElement[];
+function getFieldGunRemoveButtons() {
+  const panel = within(getFieldGunsPanel());
+  return panel.queryAllByRole('button', { name: 'Remove' });
 }
 
 function getAddFieldGunSelect(): HTMLSelectElement {
@@ -145,7 +139,7 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
   // Pinned MegaMek 48fcb2f64: BLKInfantryFile.java:229-230; TestInfantry.java:657-658.
   it('renders duplicate catalog AC/5 rows without duplicate keys, removes one selected row while retaining siblings and ammo, then clears ammo on final removal', () => {
     const store = createInfantryStore(
-      loadCatalogState('clan-field-gun-point-motorized-ac5-basic.json'),
+      loadCatalogState('clan-field-gun-point-motorized-ac5-basic'),
     );
     const initialIds = store.getState().fieldGuns.map((g) => g.assignmentId);
     expect(initialIds).toEqual(['inf-mount-1', 'inf-mount-3', 'inf-mount-5']);
@@ -256,7 +250,7 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
   // Pinned MegaMek 48fcb2f64: ConvInfantry.java:2059-2068; TestInfantry.java:276-299,361-363,657-658.
   it('renders duplicate native CLLBXAC10 rows without duplicate keys, preserves allowed-motive add restriction, removes one row while retaining sibling and ammo, then clears ammo on final removal', () => {
     const store = createInfantryStore(
-      loadCatalogState('clan-field-gun-point-tracked-clbx10-advanced.json'),
+      loadCatalogState('clan-field-gun-point-tracked-clbx10-advanced'),
     );
     expect(store.getState().fieldGuns.map((g) => g.assignmentId)).toEqual([
       'inf-mount-1',
@@ -344,7 +338,7 @@ describe('InfantryFieldGunsTab — per-instance field gun identity and removal',
 
   it('removes native assigned ISThumper artillery and prunes orphaned ISThumperAmmo', () => {
     const store = createInfantryStore(
-      loadCatalogState('mechanized-field-artillery-71st-mechanized.json'),
+      loadCatalogState('mechanized-field-artillery-71st-mechanized'),
     );
     renderFieldGunView(store);
 

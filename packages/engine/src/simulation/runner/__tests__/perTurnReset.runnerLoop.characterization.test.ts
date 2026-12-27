@@ -2,29 +2,16 @@
  * C7 characterization (state-machine audit, Wave 2 #16): the runner's turn
  * loop against the reducer, using the real `SimulationRunner.run`.
  *
- * Pins two things the field-level file cannot:
- *   - DIVERGENCE D5: WHEN the reset runs. MegaMek 48fcb2f64 calls
- *     `resetEntityRound` on every INITIATIVE phase including round 1
- *     (TWPhasePreparationManager.java:77-84), so `Entity.newRound` runs before
- *     round 1. The runner resets before turn 1; the reducer has no turn-1
- *     boundary and first resets at turn 2.
- *   - A WEAK replay smoke check: a stand-still runner log folds through the
- *     reducer (`deriveState`) without error and lands on cleared per-turn
- *     fields. It proves the log is replayable. It does NOT prove replay
- *     fidelity, because with `StandStillAIPlayer` nothing is ever dirtied, so
- *     every field is cleared on both sides by construction.
- *
- * The real-bot corpus is in SimulationRunner.replayScope.test.ts, and
- * runnerLogFold.test.ts compares the fold with the running state at every
- * phase boundary. This smoke check normalizes cleared values, so it hides key
- * shape, and deterministic playback does not establish runner-private state
- * equality or authoritative resume.
+ * Pins what the field-level file cannot, DIVERGENCE D5: WHEN the reset runs.
+ * MegaMek 48fcb2f64 calls `resetEntityRound` on every INITIATIVE phase
+ * including round 1 (TWPhasePreparationManager.java:77-84), so `Entity.newRound`
+ * runs before round 1. The runner resets before turn 1; the reducer has no
+ * turn-1 boundary and first resets at turn 2.
  *
  * The runner is driven by `StandStillAIPlayer`, so nothing but the reset
- * itself touches per-turn fields; this is an ordering and replay-smoke test,
- * not a combat test. Full trajectory equality with `GameEngine.runToCompletion`
- * is deliberately not asserted: `InteractiveSession` isolates its AI RNG from
- * the dice roller (`random` vs `d6Roller`), so one seed gives different actions.
+ * itself touches per-turn fields. The real-bot corpus is in
+ * SimulationRunner.replayScope.test.ts, and runnerLogFold.test.ts compares the
+ * fold with the running state at every phase boundary.
  */
 
 import {
@@ -33,16 +20,13 @@ import {
   MovementType,
   type IGameState,
   type IPendingPSR,
-  type IUnitGameState,
 } from '@/types/gameplay';
 import { createPhaseChangedEvent } from '@/utils/gameplay/gameEvents/turnPhase';
-import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
+import { applyEvent } from '@/utils/gameplay/gameState';
 import {
   runtimeMovementUnit,
   stateWithUnit,
 } from '@/utils/gameplay/gameState/__tests__/runtimeMovementState.helpers';
-
-import type { IInvariant } from '../../invariants/types';
 
 import { StandStillAIPlayer } from '../../ai/StandStillAIPlayer';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
@@ -61,50 +45,13 @@ const CONFIG = {
   mapRadius: 5,
 };
 
-const PER_TURN_FIELDS: readonly (keyof IUnitGameState)[] = [
-  'movementThisTurn',
-  'hexesMovedThisTurn',
-  'movedBackwardThisTurn',
-  'usedMechanicalJumpBoosterThisTurn',
-  'sprintedThisTurn',
-  'isEvading',
-  'activeMASC',
-  'weaponsFiredThisTurn',
-  'pendingPSRs',
-  'damageThisPhase',
-  'tagDesignated',
-  'externalHeatThisTurn',
-  'pendingExternalHeat',
-];
-
 function runThreeStandStillTurns() {
-  const endOfTurnStates: IGameState[] = [];
-  const recorder: IInvariant = {
-    name: 'record-end-of-turn-state',
-    description: 'Captures the runner state handed to the End-phase check',
-    severity: 'warning',
-    check: (state) => {
-      if (state.phase === GamePhase.End) endOfTurnStates.push(state);
-      return [];
-    },
-  };
-  const invariantRunner = new InvariantRunner();
-  invariantRunner.register(recorder);
-  const runner = new SimulationRunner(
+  new SimulationRunner(
     CONFIG.seed,
-    invariantRunner,
+    new InvariantRunner(),
     undefined,
     () => new StandStillAIPlayer(),
-  );
-  const result = runner.run(CONFIG);
-  return { result, endOfTurnStates };
-}
-
-/** Treat absent, false, 0 and [] as the same "cleared" value. */
-function cleared(value: unknown): unknown {
-  if (value === undefined || value === false || value === 0) return 'clear';
-  if (Array.isArray(value) && value.length === 0) return 'clear';
-  return value;
+  ).run(CONFIG);
 }
 
 describe('runner turn loop vs reducer: DIVERGENCE D5 (turn-1 reset)', () => {
@@ -162,27 +109,5 @@ describe('runner turn loop vs reducer: DIVERGENCE D5 (turn-1 reset)', () => {
       empShutdownTurns: 1,
       pendingPSRs: [],
     });
-  });
-});
-
-describe('runner event log replayed through the reducer (weak smoke check, stand-still units only)', () => {
-  it('a stand-still runner log replays through deriveState to the same (all-cleared) per-turn fields; says nothing about dirtied units', () => {
-    const { result, endOfTurnStates } = runThreeStandStillTurns();
-    const runnerEnd = endOfTurnStates[endOfTurnStates.length - 1];
-    const derived = deriveState(`sim-${CONFIG.seed}`, result.events);
-
-    expect(endOfTurnStates).toHaveLength(3);
-    expect(Object.keys(derived.units).sort()).toEqual(
-      Object.keys(runnerEnd.units).sort(),
-    );
-    for (const id of Object.keys(runnerEnd.units)) {
-      for (const field of PER_TURN_FIELDS) {
-        expect([id, field, cleared(derived.units[id][field])]).toEqual([
-          id,
-          field,
-          cleared(runnerEnd.units[id][field]),
-        ]);
-      }
-    }
   });
 });

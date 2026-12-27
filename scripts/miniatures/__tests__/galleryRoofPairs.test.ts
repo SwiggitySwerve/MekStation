@@ -1,6 +1,4 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
@@ -8,20 +6,17 @@ import {
   SectionId as S,
   sectionSubtree,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { readGalleryJobs } from '../gallery/inputs';
 import { pairPrint } from '../gallery/pairedPrint';
 import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
+import { rosterStatus } from '../gallery/rosters';
 import { frontFace } from '../gallery/stripCandidates';
 import { galleryEyes, stripMesh } from '../gallery/stripMesh';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
+import { readStockPrint } from './galleryPrint.test-support';
+import { glassDigest } from './glassDigest.test-support';
 import { wristIssues } from './lightrayWrist.test-support';
 import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
@@ -33,16 +28,11 @@ itWithModels(
   'keeps both Lightray SRM-2s on the right, both roof lasers on the left and the chin gun with the center torso',
   async () => {
     const id = 'lightray-lgh-4y';
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs([id]);
     const { configuration } = checkedGalleryUnit(id);
-    const rosters = new Map();
-    for (const v of job.body.variantIds)
-      rosters.set(v, await readGalleryRoster(v, configuration));
-    const print = selectGalleryPrint(job, recipes, rosters, directory);
+    const { job, recipes, directory, print } = await readStockPrint(
+      id,
+      configuration,
+    );
     expect(print.score).toMatchObject({
       identified: true,
       modelId: id,
@@ -71,9 +61,7 @@ itWithModels(
       const { table } = record.levels[level];
       const before = stripMesh(original, G.Upper),
         after = stripMesh(strip.surfaces, G.Upper);
-      const glass = (parts: typeof original) =>
-        surfaceDigest(parts.filter((s) => s.material === M.Eye));
-      expect(glass(strip.surfaces)).toBe(glass(original));
+      expect(glassDigest(strip.surfaces)).toBe(glassDigest(original));
       expect(before.shells.length - after.shells.length).toBe(6);
       const { eye } = galleryEyes(original, G.Upper);
       const damage = (part: S) =>

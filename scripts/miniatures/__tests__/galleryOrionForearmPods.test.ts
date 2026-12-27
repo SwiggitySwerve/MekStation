@@ -3,7 +3,6 @@
  * top of the forearms, on stock and custom builds alike, at full size and on
  * the armor. Those of the left torso stand on its two printed bays. Every
  * section has a place for each of its open slots.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
@@ -30,11 +29,12 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { isArmLocation } from '@/types/construction/mechConfigHelpers';
 
-import { measureLevel } from '../gallery/measure';
 import { createGalleryVerifier } from '../gallery/verify';
+import { sections as OPEN_SLOTS } from './galleryGuns.test-support';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -73,17 +73,6 @@ const PAIRS = [
   ['MRM 40', 'MRM 20'],
 ];
 
-/** Slots left for guns in each section of a standard mech. */
-const OPEN_SLOTS = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
 /** The guns most builds use, with their slots. */
 const ORDINARY = [
   ['Medium Laser', 1],
@@ -110,16 +99,8 @@ const load = galleryPrintFixture(id);
 async function measure() {
   const { body } = exactGalleryPrint(id).job;
   const print = await load();
-  const { geometry, asset, stockId, stock } = print;
-  const loadouts = stock.map((row) => row.roster.loadout);
-  const input = { asset, geometry, body, stockId, loadouts, views: false };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
+  const { stock } = print;
+  const { studio, board } = await measureBothLevels(body, print);
   return { stock, [MountLevel.Studio]: studio, [MountLevel.Board]: board };
 }
 let cached: ReturnType<typeof measure> | undefined;

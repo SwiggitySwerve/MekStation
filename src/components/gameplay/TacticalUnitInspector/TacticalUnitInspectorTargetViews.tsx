@@ -4,9 +4,10 @@ import type { TargetProjection } from './TacticalUnitInspectorViewPrimitives';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import {
+  ExactStatRows,
   InfoRow,
   StatusFlags,
-  heatStatusColor,
+  conditionBadges,
 } from './TacticalUnitInspectorViewPrimitives';
 
 export const TARGET_BAND_LABEL: Record<TargetProjection['damageBand'], string> =
@@ -43,7 +44,7 @@ function TargetHeader({
         >
           {projection.name}
         </div>
-        {loss && <TargetStatusFlags projection={projection} />}
+        {loss && <StatusFlags badges={conditionBadges(projection)} />}
       </div>
       {projection.chassis !== null && (
         <div
@@ -89,61 +90,6 @@ function DamageBandRow({
   );
 }
 
-function TargetExactFields({
-  projection,
-}: {
-  readonly projection: TargetProjection;
-}): React.ReactElement | null {
-  if (!projection.isExact) return null;
-
-  const heat = projection.heat ?? 0;
-  return (
-    <>
-      <InfoRow
-        label="Heat"
-        testId="inspector-heat"
-        valueClassName={heatStatusColor(heat)}
-      >
-        {projection.heat}
-      </InfoRow>
-      <InfoRow label="Armor" testId="inspector-armor">
-        {projection.totalArmorRemaining}
-      </InfoRow>
-      <InfoRow label="Structure" testId="inspector-structure">
-        {projection.totalStructureRemaining}
-      </InfoRow>
-    </>
-  );
-}
-
-function TargetStatusFlags({
-  projection,
-}: {
-  readonly projection: TargetProjection;
-}): React.ReactElement {
-  return (
-    <StatusFlags
-      badges={[
-        {
-          show: projection.destroyed,
-          label: 'Destroyed',
-          variant: 'red',
-        },
-        {
-          show: projection.shutdown !== null && projection.shutdown,
-          label: 'Shutdown',
-          variant: 'slate',
-        },
-        {
-          show: projection.prone,
-          label: 'Prone',
-          variant: 'yellow',
-        },
-      ]}
-    />
-  );
-}
-
 export function TargetView({
   projection,
   smallUnit,
@@ -168,12 +114,10 @@ export function TargetView({
       <TargetHeader projection={projection} loss={loss} />
       {shockSigns}
       <DamageBandRow projection={projection} smallUnit={!!smallUnit} />
-      {smallUnit ? (
-        projection.isExact && smallUnit
-      ) : (
-        <TargetExactFields projection={projection} />
-      )}
-      {!loss && <TargetStatusFlags projection={projection} />}
+      {smallUnit
+        ? projection.isExact && smallUnit
+        : projection.isExact && <ExactStatRows projection={projection} />}
+      {!loss && <StatusFlags badges={conditionBadges(projection)} />}
       {statusLines.length > 0 && (
         <p className="text-xs font-medium" data-testid="inspector-swarm">
           {statusLines.join(' · ')}

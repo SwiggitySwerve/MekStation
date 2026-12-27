@@ -30,8 +30,7 @@ describe('aerospace forward/rear weapon pool parity', () => {
   };
 
   it('Sabre SB-27b-EC counts all four native prototype lasers forward', () => {
-    // Catalog boundary fixture only: this native prototype is still absent
-    // from production data. CLERLaserMediumPrototype.java:63-80: heat 5, BV 62.
+    // Injected catalog fixture: CLERLaserMediumPrototype.java:63-80, heat 5, BV 62.
     initializeCatalog([
       {
         id: 'clermediumlaserprototype',

@@ -112,6 +112,8 @@ describe('ground object carry actions', () => {
 
   it('rejects overweight pickup without appending an event or changing state', () => {
     const session = makeSession(16);
+    const eventCount = session.events.length;
+    const stateBefore = session.currentState;
 
     const result = declareGroundObjectPickup(session, CARRIER_ID, OBJECT_ID);
 
@@ -120,14 +122,8 @@ describe('ground object carry actions', () => {
       reason: 'object-too-heavy',
     });
     expect(result.session).toBe(session);
-    expect(result.session.events).toHaveLength(session.events.length);
-    expect(result.session.currentState).toEqual(session.currentState);
-    expect(result.session.currentState.groundObjects?.[OBJECT_ID]).toEqual(
-      session.currentState.groundObjects?.[OBJECT_ID],
-    );
-    expect(result.session.currentState.units[CARRIER_ID]).toEqual(
-      session.currentState.units[CARRIER_ID],
-    );
+    expect(result.session.events).toHaveLength(eventCount);
+    expect(result.session.currentState).toEqual(stateBefore);
   });
 
   it('event-sources drop after pickup and clears carried object state', () => {

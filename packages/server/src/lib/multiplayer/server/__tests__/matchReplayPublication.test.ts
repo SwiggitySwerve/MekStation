@@ -34,6 +34,7 @@ import {
 import { retryUnsavedReplays } from '../publishMatchReplay';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
 import {
   headOf,
   recordingSocket,
@@ -51,17 +52,9 @@ const repository = process.cwd();
 
 beforeEach(async () => {
   // The unit catalog is fetched; serve it from the repository.
-  const realFetch = globalThis.fetch;
-  jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const { pathname } = new URL(String(input), 'http://localhost');
-    const data: unknown = JSON.parse(
-      await readFile(
-        path.join(repository, 'public', decodeURIComponent(pathname)),
-        'utf8',
-      ),
-    );
-    return { ...(await realFetch(input, init)), json: async () => data };
-  });
+  jest
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(strictCatalogFetch(repository));
   library = await mkdtemp(path.join(tmpdir(), 'match-replay-'));
   resetSQLiteService();
   resetUnitRepository();

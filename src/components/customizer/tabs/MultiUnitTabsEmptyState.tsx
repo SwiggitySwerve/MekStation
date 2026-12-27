@@ -1,49 +1,32 @@
 import React from 'react';
 
-import {
-  UnitLoadDialog,
-  LoadUnitSource,
-} from '@/components/customizer/dialogs/UnitLoadDialog';
+import { LoadUnitSource } from '@/components/customizer/dialogs/UnitLoadDialog';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { IUnitIndexEntry } from '@/services/core/types';
 
 import type { CreateUnit } from './NewTabModal.constants';
 
-import { NewTabModal } from './NewTabModal';
 import { QuickStartUnits } from './QuickStartUnits';
 import { UnitSetupForm } from './UnitSetupForm';
 
 interface MultiUnitTabsEmptyStateProps {
   className: string;
-  onOpenNewTabModal: () => void;
-  onCreateBlankUnit: () => void;
   onOpenLoadDialog: () => void;
-  isNewTabModalOpen: boolean;
-  onCloseNewTabModal: () => void;
   onCreateUnit: CreateUnit;
-  isLoadDialogOpen: boolean;
   isLoadingUnit: boolean;
-  unitLoadError: string | null;
-  onSelectionChange: () => void;
   onLoadUnit: (unit: IUnitIndexEntry, source: LoadUnitSource) => Promise<void>;
-  onCloseLoadDialog: () => void;
+  /** The dialogs the empty state can open. */
+  children: React.ReactNode;
 }
 
 export function MultiUnitTabsEmptyState({
   className,
-  onOpenNewTabModal,
-  onCreateBlankUnit,
   onOpenLoadDialog,
-  isNewTabModalOpen,
-  onCloseNewTabModal,
   onCreateUnit,
-  isLoadDialogOpen,
   isLoadingUnit,
-  unitLoadError,
-  onSelectionChange,
   onLoadUnit,
-  onCloseLoadDialog,
+  children,
 }: MultiUnitTabsEmptyStateProps): React.ReactElement {
   return (
     <div
@@ -92,22 +75,7 @@ export function MultiUnitTabsEmptyState({
         </div>
       </div>
 
-      <NewTabModal
-        isOpen={isNewTabModalOpen}
-        onClose={onCloseNewTabModal}
-        onCreateUnit={onCreateUnit}
-      />
-
-      <UnitLoadDialog
-        onCreateBlankUnit={onCreateBlankUnit}
-        onConfigureNewUnit={onOpenNewTabModal}
-        isOpen={isLoadDialogOpen}
-        isLoadingUnit={isLoadingUnit}
-        unitLoadError={unitLoadError}
-        onSelectionChange={onSelectionChange}
-        onLoadUnit={onLoadUnit}
-        onCancel={onCloseLoadDialog}
-      />
+      {children}
     </div>
   );
 }

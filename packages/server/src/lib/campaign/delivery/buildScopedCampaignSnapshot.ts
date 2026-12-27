@@ -7,20 +7,10 @@
  * Out-of-scope material is absent because those items never enter the
  * fold, not because a second filter redacts them afterwards.
  *
- * Restricted-grant ICampaignAuthoritativeState handling:
- *   campaignId     copied from the grant (identity, not a count)
- *   day            last in-scope CampaignDayAdvanced, else 0
- *   balance        last in-scope FundsChanged.balance, else 0
- *   rosterUnits    only units written by in-scope RosterUnitChanged /
- *                  SalvageAllocated recoveredUnit; GM-only units absent
- *   forceUnits     never written by any current reducer; stays {}
- *   pilots         only in-scope PilotHired; GM-only pilots absent
- *   contracts      only in-scope ContractAccepted
- *   factionStanding never written by any current reducer; stays {}
- *   salvagePool    last in-scope SalvageAllocated.poolRemaining, else 0
- * Empty maps and zero counters are the empty ledger, not a withheld
- * count: two streams that differ only in withheld events serialize to
- * the same restricted snapshot after id normalization.
+ * An admitted snapshot replaces the ledger state, then visible deltas
+ * apply (`applyCampaignEvent`). Empty maps and zero counters are the empty
+ * ledger, not a withheld count: two streams that differ only in withheld
+ * events serialize to the same restricted snapshot after id normalization.
  *
  * The one addition is `houseRules`: the committed battle rules at the cut,
  * which are public to every admitted viewer even when the baseline law
@@ -131,11 +121,7 @@ function snapshotScopeFromGrant(grant: ICampaignGrant): CampaignEventScope {
   return first;
 }
 
-/**
- * Pure snapshot construction from an already-projected page. Callers
- * that already have a page (the channel join) must use this rather than
- * projecting a second time over a moving journal.
- */
+/** Takes one projected page, so the snapshot prefix and tail agree. */
 function scopedSnapshotFromProjectedPage(args: {
   readonly grant: ICampaignGrant;
   readonly page: IProjectCampaignStreamPage;

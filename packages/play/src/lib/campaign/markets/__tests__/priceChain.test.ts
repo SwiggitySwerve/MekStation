@@ -5,15 +5,16 @@
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
-import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { maintenanceToday } from '@/lib/finances/FinanceService';
 import { unitSaleValue } from '@/lib/finances/unitSaleValue';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
-import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
+import {
+  createPaymentTerms,
+  type IPaymentTerms,
+} from '@/types/campaign/PaymentTerms';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
@@ -22,6 +23,12 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { IOutcomeUnitWritePlan } from '../../battleUnitManifest';
 
 import { offerBattleLosses } from '../../contracts/battleLossCompensation';
+import { makeForce } from '../../coop/__tests__/coopForce.test-helpers';
+import {
+  campaignFixture,
+  outcomeFixture,
+  unitDelta,
+} from '../../processors/__tests__/planBattleOutcome.scenarios';
 import { applySalvage } from '../../processors/salvageProcessor';
 import { orderRefund } from '../../repair/orderPayment';
 import {
@@ -53,17 +60,12 @@ const options = {
   payForRepairs: true,
 };
 
-const campaign = {
+const campaign: ICampaign = campaignFixture({
   id: 'campaign-chain',
-  currentDate: new Date('3025-06-15T00:00:00Z'),
-  campaignType: CampaignType.MERCENARY,
-  forces: new Map([['root', { id: 'root', unitIds: [] }]]),
-  rootForceId: 'root',
-  missions: new Map(),
+  forces: new Map([['root', makeForce('root', [])]]),
   finances: { transactions: [], balance: new Money(10_000_000) },
   options,
-  unitCombatStates: {},
-} as unknown as ICampaign;
+});
 
 /** A Locust LCT-1V, list price 1,512,400. */
 const locust = UNIT_MARKET_DESIGNS[0]!;
@@ -91,9 +93,7 @@ const used = (centerTorso: number): ICampaign => ({
   ...campaign,
   unitCombatStates: { 'unit-1': state(centerTorso) },
   unitMaxStates: maxStates,
-  unitMaintenance: {
-    'unit-1': { quality: PartQuality.C },
-  } as unknown as ICampaign['unitMaintenance'],
+  unitMaintenance: { 'unit-1': { quality: PartQuality.C, cycleDays: 0 } },
 });
 
 it('the market offer and what it charges', () => {
@@ -135,27 +135,22 @@ it('a part order, its cancellation and its sale', () => {
   expect(partSalePrice(stored, 'medium-laser', 4)).toBe(237_120);
 });
 
-const destroyed = {
-  unitId: 'unit-1',
+const destroyed = unitDelta('unit-1', {
   side: GameSide.Opponent,
   destroyed: true,
   finalStatus: UnitFinalStatus.Destroyed,
   internalsRemaining: { center_torso: 0 },
   armorRemaining: {},
-  destroyedLocations: [],
   destroyedComponents: ['Medium Laser'],
   ammoRemaining: {},
   heatEnd: 0,
-  pilotState: {},
-};
+});
 
-const outcome = {
-  matchId: 'match-1',
+const outcome = outcomeFixture({
   contractId: 'contract-1',
   capturedAt: '3025-06-15T00:00:00Z',
-  report: { winner: GameSide.Player, log: [], units: [] },
   unitDeltas: [destroyed],
-} as unknown as ICombatOutcome;
+});
 
 it('salvage values', () => {
   const salvage = (priceOptions?: ICampaign['options']) =>
@@ -174,7 +169,8 @@ it('salvage values', () => {
   expect(salvage()).toEqual([1_080_000, 40_000]);
 });
 
-it('the employer payment for a lost unit', () => {
+/** A contract whose support step 13 pays half of a lost unit. */
+function lossContract(paymentTerms?: IPaymentTerms) {
   const steps = {
     pay: 7,
     support: 13,
@@ -182,20 +178,26 @@ it('the employer payment for a lost unit', () => {
     salvage: 5,
     command: 7,
   };
-  const contract = {
+  return {
     ...createContract({
       id: 'contract-1',
       name: 'Hold the Line',
       employerId: 'davion',
       targetId: 'liao',
-      paymentTerms: createPaymentTerms({
-        basePayment: new Money(400),
-        successPayment: new Money(600),
-        failurePayment: new Money(50),
-      }),
+      paymentTerms,
     }),
     terms: { offered: steps, agreed: steps, fullPay: 1_000_000 },
   };
+}
+
+it('the employer payment for a lost unit', () => {
+  const contract = lossContract(
+    createPaymentTerms({
+      basePayment: new Money(400),
+      successPayment: new Money(600),
+      failurePayment: new Money(50),
+    }),
+  );
   const before = {
     ...campaign,
     missions: new Map([[contract.id, contract]]),
@@ -269,14 +271,14 @@ it('refit has no price group, and maintenance by price has its unit one', () => 
 });
 
 /** The Locust again, taken damaged and not destroyed. */
-const damaged = {
+const damaged: IUnitCombatDelta = {
   ...destroyed,
   unitRef: 'locust-lct-1v',
   destroyed: false,
   finalStatus: UnitFinalStatus.Damaged,
   internalsRemaining: { center_torso: 6 },
   destroyedComponents: ['Medium Laser'],
-} as unknown as IUnitCombatDelta;
+};
 const newPrices = { 'locust-lct-1v': newPrice };
 
 it('salvage of a design by its new price', () => {
@@ -329,22 +331,7 @@ it('salvage paid as a share or in cash is one number', () => {
 });
 
 it('the employer payment for a unit whose group has its own price', () => {
-  const steps = {
-    pay: 7,
-    support: 13,
-    transport: 7,
-    salvage: 5,
-    command: 7,
-  };
-  const contract = {
-    ...createContract({
-      id: 'contract-1',
-      name: 'Hold the Line',
-      employerId: 'davion',
-      targetId: 'liao',
-    }),
-    terms: { offered: steps, agreed: steps, fullPay: 1_000_000 },
-  };
+  const contract = lossContract();
   const before = {
     ...campaign,
     options: grouped,

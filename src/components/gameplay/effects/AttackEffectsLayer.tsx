@@ -100,9 +100,6 @@ export function AttackEffectsLayer({
       const effect = resolveAttackEventEffect(event);
       if (!effect) return;
 
-      const geometry = resolveGeometry(entry.payload, tokenById, hexCenter);
-      if (!geometry) return;
-
       const breakdown = projectileBreakdown(
         entry.payload,
         effect.projectileCount,
@@ -134,15 +131,7 @@ export function AttackEffectsLayer({
       schedule(complete, durationMs);
       return complete;
     },
-    [
-      completeAnimation,
-      effectEvents,
-      enqueueAnimation,
-      hexCenter,
-      mapId,
-      reducedMotion,
-      tokenById,
-    ],
+    [completeAnimation, effectEvents, enqueueAnimation, mapId, reducedMotion],
   );
   // A shot whose end drops off the map is over: drawn again when the end comes
   // back, it would start from the beginning.

@@ -6,10 +6,6 @@
  * were the states a stuck user actually meets: no saved forces, a save
  * that fails, a request already in flight, and an invalid side.
  *
- * The empty state matters most. `force-selection-empty-state` existed in
- * the page and appeared in no test or spec anywhere, so nothing would
- * have noticed if the one screen a blocked user lands on stopped
- * rendering — and that user has, by definition, no other way forward.
  */
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -92,9 +88,6 @@ beforeEach(() => {
 
 describe('encounter force selection', () => {
   it('shows the recovery empty state when no forces exist', async () => {
-    // The screen a blocked user lands on. Nothing referenced this
-    // testid anywhere before, so the one path out of being stuck was
-    // entirely unguarded.
     render(<SelectForcePage />);
 
     expect(
@@ -205,9 +198,7 @@ describe('encounter force selection', () => {
 
   it('refuses an invalid side instead of guessing one', async () => {
     // Guarded BEFORE the label is derived, so `?type=garbage` cannot
-    // render an opponent picker whose buttons silently do nothing. This
-    // row exists because a review of mine claimed the opposite - the
-    // early return was there all along.
+    // render an opponent picker whose buttons silently do nothing.
     setRoute('garbage');
     forceState.getForceSummaries.mockReturnValue([force('f1')]);
     render(<SelectForcePage />);

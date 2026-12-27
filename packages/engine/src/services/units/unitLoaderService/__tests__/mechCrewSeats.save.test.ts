@@ -1,6 +1,7 @@
 /**
- * Authored Tripod/QuadVee crew seats survive the real save path: serializer,
- * unit contract, SQLite custom_units row and the production loader.
+ * Authored Tripod/QuadVee crew seats survive the serializer, unit contract and
+ * production loader. The SQLite custom_units row is covered in
+ * packages/server/src/services/units/__tests__/UnitRepository.mechCrewSeats.save.test.ts.
  */
 
 import { CockpitType } from '@/types/construction/CockpitType';

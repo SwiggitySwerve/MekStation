@@ -9,7 +9,7 @@ import { AWARD_CATALOG, getAutoGrantableAwards } from '../AwardCatalog';
 
 describe('AwardCatalog', () => {
   describe('Catalog Structure', () => {
-    it('should preserve all 54 existing awards', () => {
+    it('should preserve the existing awards', () => {
       const existingAwardIds = [
         // Combat Awards (11)
         'first-blood',
@@ -51,11 +51,9 @@ describe('AwardCatalog', () => {
         'no-quarter',
       ];
 
-      for (const id of existingAwardIds) {
-        const award = AWARD_CATALOG.find((a) => a.id === id);
-        expect(award).toBeDefined();
-        expect(award?.id).toBe(id);
-      }
+      expect(AWARD_CATALOG.map((a) => a.id)).toEqual(
+        expect.arrayContaining(existingAwardIds),
+      );
     });
 
     it('should have no duplicate award IDs', () => {
@@ -65,301 +63,68 @@ describe('AwardCatalog', () => {
     });
   });
 
-  describe('Auto-Grant Kill Awards', () => {
-    it('should have 4 new kill awards at thresholds 50, 100, 250, 500', () => {
-      const killAwards = AWARD_CATALOG.filter(
-        (a) => a.autoGrantCriteria?.category === AutoAwardCategory.KILL,
-      );
-      expect(killAwards.length).toBeGreaterThanOrEqual(10); // 6 existing + 4 new
+  describe('Auto-Grant Criteria', () => {
+    const { KILL, SCENARIO, TIME, INJURY, RANK, SKILL } = AutoAwardCategory;
+    const countIn = (category: AutoAwardCategory): number =>
+      AWARD_CATALOG.filter((a) => a.autoGrantCriteria?.category === category)
+        .length;
+
+    it('should have the expected number of awards in each category', () => {
+      expect(countIn(KILL)).toBeGreaterThanOrEqual(10); // 6 existing + 4 new
+      expect(countIn(SCENARIO)).toBeGreaterThanOrEqual(6); // 3 existing + 3 new
+      expect(countIn(TIME)).toBe(6);
+      expect(countIn(INJURY)).toBe(4);
+      expect(countIn(RANK)).toBe(3);
+      expect(countIn(SKILL)).toBe(6);
     });
 
-    it('should have destroyer award at 50 kills', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'destroyer');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(50);
-      expect(award?.autoGrantCriteria?.category).toBe(AutoAwardCategory.KILL);
-    });
-
-    it('should have centurion-kills award at 100 kills', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'centurion-kills');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(100);
-    });
-
-    it('should have warlord award at 250 kills', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'warlord');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(250);
-    });
-
-    it('should have extinction-event award at 500 kills', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'extinction-event');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(500);
-    });
-  });
-
-  describe('Auto-Grant Scenario Awards', () => {
-    it('should have 3 new scenario awards at thresholds 5, 50, 100', () => {
-      const scenarioAwards = AWARD_CATALOG.filter(
-        (a) => a.autoGrantCriteria?.category === AutoAwardCategory.SCENARIO,
-      );
-      expect(scenarioAwards.length).toBeGreaterThanOrEqual(6); // 3 existing + 3 new
-    });
-
-    it('should have mission-runner award at 5 missions', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'mission-runner');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(5);
-      expect(award?.autoGrantCriteria?.category).toBe(
-        AutoAwardCategory.SCENARIO,
-      );
-    });
-
-    it('should have campaign-legend award at 50 missions', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'campaign-legend');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(50);
-    });
-
-    it('should have centurion-missions award at 100 missions', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'centurion-missions');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(100);
-    });
-  });
-
-  describe('Auto-Grant Time Awards', () => {
-    it('should have 6 time awards at thresholds 1, 2, 5, 10, 20, 30 years', () => {
-      const timeAwards = AWARD_CATALOG.filter(
-        (a) => a.autoGrantCriteria?.category === AutoAwardCategory.TIME,
-      );
-      expect(timeAwards.length).toBe(6);
-    });
-
-    it('should have one-year-service award', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'one-year-service');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(1);
-      expect(award?.autoGrantCriteria?.thresholdType).toBe('years');
-    });
-
-    it('should have two-year-service award', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'two-year-service');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(2);
-    });
-
-    it('should have five-year-service award', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'five-year-service');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(5);
-    });
-
-    it('should have ten-year-service award', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'ten-year-service');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(10);
-    });
-
-    it('should have twenty-year-service award', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'twenty-year-service');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(20);
-    });
-
-    it('should have thirty-year-service award', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'thirty-year-service');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(30);
-    });
-  });
-
-  describe('Auto-Grant Injury Awards', () => {
-    it('should have 4 injury awards at thresholds 1, 3, 5, 10', () => {
-      const injuryAwards = AWARD_CATALOG.filter(
-        (a) => a.autoGrantCriteria?.category === AutoAwardCategory.INJURY,
-      );
-      expect(injuryAwards.length).toBe(4);
-    });
-
-    it('should have purple-heart award at 1 injury', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'purple-heart');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(1);
-      expect(award?.autoGrantCriteria?.category).toBe(AutoAwardCategory.INJURY);
-    });
-
-    it('should have battle-scarred award at 3 injuries', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'battle-scarred');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(3);
-    });
-
-    it('should have iron-constitution award at 5 injuries', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'iron-constitution');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(5);
-    });
-
-    it('should have unkillable award at 10 injuries', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'unkillable');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(10);
-    });
-  });
-
-  describe('Auto-Grant Rank Awards', () => {
-    it('should have 3 rank awards at thresholds 3, 6, 9', () => {
-      const rankAwards = AWARD_CATALOG.filter(
-        (a) => a.autoGrantCriteria?.category === AutoAwardCategory.RANK,
-      );
-      expect(rankAwards.length).toBe(3);
-    });
-
-    it('should have officer-commission award at rank level 3', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'officer-commission');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(3);
-      expect(award?.autoGrantCriteria?.category).toBe(AutoAwardCategory.RANK);
-      expect(award?.autoGrantCriteria?.rankMode).toBe('inclusive');
-    });
-
-    it('should have senior-officer award at rank level 6', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'senior-officer');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(6);
-    });
-
-    it('should have command-rank award at rank level 9', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'command-rank');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(9);
-    });
-  });
-
-  describe('Auto-Grant Skill Awards', () => {
-    it('should have 6 skill awards (3 gunnery + 3 piloting)', () => {
-      const skillAwards = AWARD_CATALOG.filter(
-        (a) => a.autoGrantCriteria?.category === AutoAwardCategory.SKILL,
-      );
-      expect(skillAwards.length).toBe(6);
-    });
-
-    it('should have expert-marksman gunnery award at skill level 3', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'expert-marksman');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(3);
-      expect(award?.autoGrantCriteria?.category).toBe(AutoAwardCategory.SKILL);
-      expect(award?.autoGrantCriteria?.skillId).toBe('gunnery');
-    });
-
-    it('should have master-marksman gunnery award at skill level 2', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'master-marksman');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(2);
-      expect(award?.autoGrantCriteria?.skillId).toBe('gunnery');
-    });
-
-    it('should have elite-marksman gunnery award at skill level 0', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'elite-marksman');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(0);
-      expect(award?.autoGrantCriteria?.skillId).toBe('gunnery');
-    });
-
-    it('should have expert-pilot piloting award at skill level 3', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'expert-pilot');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(3);
-      expect(award?.autoGrantCriteria?.skillId).toBe('piloting');
-    });
-
-    it('should have master-pilot piloting award at skill level 2', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'master-pilot');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(2);
-      expect(award?.autoGrantCriteria?.skillId).toBe('piloting');
-    });
-
-    it('should have elite-pilot piloting award at skill level 0', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'elite-pilot');
-      expect(award).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(0);
-      expect(award?.autoGrantCriteria?.skillId).toBe('piloting');
-    });
-  });
-
-  describe('Existing Awards with Auto-Grant Criteria', () => {
-    it('should have autoGrantCriteria on first-blood', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'first-blood');
-      expect(award?.autoGrantCriteria).toBeDefined();
-      expect(award?.autoGrantCriteria?.category).toBe(AutoAwardCategory.KILL);
-      expect(award?.autoGrantCriteria?.threshold).toBe(1);
-    });
-
-    it('should have autoGrantCriteria on warrior', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'warrior');
-      expect(award?.autoGrantCriteria).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(3);
-    });
-
-    it('should have autoGrantCriteria on ace', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'ace');
-      expect(award?.autoGrantCriteria).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(5);
-    });
-
-    it('should have autoGrantCriteria on double-ace', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'double-ace');
-      expect(award?.autoGrantCriteria).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(10);
-    });
-
-    it('should have autoGrantCriteria on triple-ace', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'triple-ace');
-      expect(award?.autoGrantCriteria).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(15);
-    });
-
-    it('should have autoGrantCriteria on legend', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'legend');
-      expect(award?.autoGrantCriteria).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(25);
-    });
-
-    it('should have autoGrantCriteria on campaign-initiate', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'campaign-initiate');
-      expect(award?.autoGrantCriteria).toBeDefined();
-      expect(award?.autoGrantCriteria?.category).toBe(
-        AutoAwardCategory.SCENARIO,
-      );
-      expect(award?.autoGrantCriteria?.threshold).toBe(1);
-    });
-
-    it('should have autoGrantCriteria on campaign-veteran', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'campaign-veteran');
-      expect(award?.autoGrantCriteria).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(10);
-    });
-
-    it('should have autoGrantCriteria on campaign-elite', () => {
-      const award = AWARD_CATALOG.find((a) => a.id === 'campaign-elite');
-      expect(award?.autoGrantCriteria).toBeDefined();
-      expect(award?.autoGrantCriteria?.threshold).toBe(25);
+    it.each([
+      ['destroyer', KILL, 50, {}],
+      ['centurion-kills', KILL, 100, {}],
+      ['warlord', KILL, 250, {}],
+      ['extinction-event', KILL, 500, {}],
+      ['mission-runner', SCENARIO, 5, {}],
+      ['campaign-legend', SCENARIO, 50, {}],
+      ['centurion-missions', SCENARIO, 100, {}],
+      ['one-year-service', TIME, 1, { thresholdType: 'years' }],
+      ['two-year-service', TIME, 2, {}],
+      ['five-year-service', TIME, 5, {}],
+      ['ten-year-service', TIME, 10, {}],
+      ['twenty-year-service', TIME, 20, {}],
+      ['thirty-year-service', TIME, 30, {}],
+      ['purple-heart', INJURY, 1, {}],
+      ['battle-scarred', INJURY, 3, {}],
+      ['iron-constitution', INJURY, 5, {}],
+      ['unkillable', INJURY, 10, {}],
+      ['officer-commission', RANK, 3, { rankMode: 'inclusive' }],
+      ['senior-officer', RANK, 6, {}],
+      ['command-rank', RANK, 9, {}],
+      ['expert-marksman', SKILL, 3, { skillId: 'gunnery' }],
+      ['master-marksman', SKILL, 2, { skillId: 'gunnery' }],
+      ['elite-marksman', SKILL, 0, { skillId: 'gunnery' }],
+      ['expert-pilot', SKILL, 3, { skillId: 'piloting' }],
+      ['master-pilot', SKILL, 2, { skillId: 'piloting' }],
+      ['elite-pilot', SKILL, 0, { skillId: 'piloting' }],
+      ['first-blood', KILL, 1, {}],
+      ['warrior', KILL, 3, {}],
+      ['ace', KILL, 5, {}],
+      ['double-ace', KILL, 10, {}],
+      ['triple-ace', KILL, 15, {}],
+      ['legend', KILL, 25, {}],
+      ['campaign-initiate', SCENARIO, 1, {}],
+      ['campaign-veteran', SCENARIO, 10, {}],
+      ['campaign-elite', SCENARIO, 25, {}],
+    ])('%s is a %s award at %d', (id, category, threshold, extra) => {
+      const award = AWARD_CATALOG.find((a) => a.id === id);
+      expect(award?.autoGrantCriteria).toMatchObject({
+        category,
+        threshold,
+        ...extra,
+      });
     });
   });
 
   describe('getAutoGrantableAwards()', () => {
-    it('should return only awards with autoGrantCriteria', () => {
-      const autoGrantable = getAutoGrantableAwards();
-      expect(autoGrantable.length).toBeGreaterThan(0);
-
-      for (const award of autoGrantable) {
-        expect(award.autoGrantCriteria).toBeDefined();
-      }
-    });
-
     it('should include all 26 new awards', () => {
       const autoGrantable = getAutoGrantableAwards();
       const newAwardIds = [

@@ -1,7 +1,6 @@
 /**
  * The Shiro's closed hand is many separate finger links around one palm.
  * The sword may touch them, but it must never rely on the cuff or the torso.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

@@ -32,7 +32,7 @@ import {
   addCampaignDays,
   campaignDaysBetween,
 } from '@/lib/campaign/campaignCalendar';
-import { hiredPilotId } from '@/lib/campaign/markets/offerLifecycle';
+import { withoutConsumedOffers } from '@/lib/campaign/coop/campaignMirrorProjection';
 import { withOwedDayWork } from '@/lib/campaign/owedDayWork';
 import { withoutCampaignHouseRules } from '@/lib/campaign/persistence/campaignEnvelope';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
@@ -227,44 +227,6 @@ function withGmInterventionEntries(
         ...entries,
       ],
     },
-  };
-}
-
-/**
- * The saved markets without the offers the journal has consumed (K14b): a
- * recruit whose deterministic pilot is enrolled, and a contract the journal
- * holds as accepted. A decline is kept only beside an offer still listed -
- * the K14a normalizer's rule, since pruning an offer but keeping its marker
- * carries no fact. A record without a market gains none.
- */
-function withoutConsumedOffers(
-  body: SerializedCampaign['body'],
-  state: ICampaignAuthoritativeState,
-): Pick<SerializedCampaign['body'], 'personnelMarket' | 'contractMarket'> {
-  const market = body.contractMarket;
-  const offers = market?.offers.filter(
-    (offer) => state.contracts[offer.id] === undefined,
-  );
-  const retained = new Set(offers?.map((offer) => offer.id));
-  return {
-    ...(body.personnelMarket === undefined
-      ? {}
-      : {
-          personnelMarket: body.personnelMarket.filter(
-            (offer) => state.pilots[hiredPilotId(offer.id)] === undefined,
-          ),
-        }),
-    ...(market === undefined || offers === undefined
-      ? {}
-      : {
-          contractMarket: {
-            ...market,
-            offers,
-            declinedOfferIds: market.declinedOfferIds.filter((id) =>
-              retained.has(id),
-            ),
-          },
-        }),
   };
 }
 

@@ -1,6 +1,5 @@
 /**
  * Locate a split mount's visible end without changing the equipment record.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';

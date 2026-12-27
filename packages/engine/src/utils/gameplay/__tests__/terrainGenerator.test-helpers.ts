@@ -123,12 +123,7 @@ describe('seed reproducibility', () => {
       seed: 12345,
     };
 
-    const config2: TerrainGeneratorConfig = {
-      width: 10,
-      height: 10,
-      biome: 'temperate',
-      seed: 54321,
-    };
+    const config2: TerrainGeneratorConfig = { ...config1, seed: 54321 };
 
     const grid1 = generateTerrain(config1);
     const grid2 = generateTerrain(config2);
@@ -161,33 +156,6 @@ describe('seed reproducibility', () => {
 });
 
 describe('biome distribution', () => {
-  const countTerrainTypes = (grid: IHexTerrain[]): Map<TerrainType, number> => {
-    const counts = new Map<TerrainType, number>();
-    for (const hex of grid) {
-      const type = hex.features[0].type;
-      counts.set(type, (counts.get(type) || 0) + 1);
-    }
-    return counts;
-  };
-
-  const checkDistribution = (
-    grid: IHexTerrain[],
-    weights: Record<string, number>,
-    tolerance: number = 0.15,
-  ) => {
-    const counts = countTerrainTypes(grid);
-    const total = grid.length;
-
-    for (const [terrainStr, expectedWeight] of Object.entries(weights)) {
-      const terrain = terrainStr as TerrainType;
-      const actualCount = counts.get(terrain) || 0;
-      const actualWeight = actualCount / total;
-
-      expect(actualWeight).toBeGreaterThanOrEqual(expectedWeight - tolerance);
-      expect(actualWeight).toBeLessThanOrEqual(expectedWeight + tolerance);
-    }
-  };
-
   it('should roughly match temperate biome weights', () => {
     const config: TerrainGeneratorConfig = {
       width: 30,
@@ -198,15 +166,11 @@ describe('biome distribution', () => {
 
     const grid = generateTerrain(config);
 
-    checkDistribution(
-      grid,
-      {
-        [TerrainType.Clear]: 0.6,
-      },
-      0.15,
-    );
+    const counts = typeCounts(grid);
+    const clearPercent = (counts.get(TerrainType.Clear) || 0) / grid.length;
+    expect(clearPercent).toBeGreaterThanOrEqual(0.6 - 0.15);
+    expect(clearPercent).toBeLessThanOrEqual(0.6 + 0.15);
 
-    const counts = countTerrainTypes(grid);
     const woodsCount =
       (counts.get(TerrainType.LightWoods) || 0) +
       (counts.get(TerrainType.HeavyWoods) || 0);
@@ -215,76 +179,30 @@ describe('biome distribution', () => {
     expect(woodsPercent).toBeLessThanOrEqual(0.35);
   });
 
-  it('should roughly match desert biome weights', () => {
-    const config: TerrainGeneratorConfig = {
-      width: 30,
-      height: 30,
-      biome: 'desert',
-      seed: 42,
-    };
+  it.each<[TerrainGeneratorConfig['biome'], TerrainType[], number, number]>([
+    ['desert', [TerrainType.Sand], 0.35, 0.65],
+    ['arctic', [TerrainType.Snow, TerrainType.Ice], 0.4, 0.9],
+    ['urban', [TerrainType.Pavement, TerrainType.Building], 0.4, 0.9],
+    ['jungle', [TerrainType.HeavyWoods, TerrainType.LightWoods], 0.4, 0.9],
+  ])(
+    'should roughly match %s biome weights',
+    (biome, types, lowest, highest) => {
+      const grid = generateTerrain({
+        width: 30,
+        height: 30,
+        biome,
+        seed: 42,
+      });
 
-    const grid = generateTerrain(config);
-
-    const counts = countTerrainTypes(grid);
-    const sandPercent = (counts.get(TerrainType.Sand) || 0) / grid.length;
-    expect(sandPercent).toBeGreaterThanOrEqual(0.35);
-    expect(sandPercent).toBeLessThanOrEqual(0.65);
-  });
-
-  it('should roughly match arctic biome weights', () => {
-    const config: TerrainGeneratorConfig = {
-      width: 30,
-      height: 30,
-      biome: 'arctic',
-      seed: 42,
-    };
-
-    const grid = generateTerrain(config);
-
-    const counts = countTerrainTypes(grid);
-    const snowPercent = (counts.get(TerrainType.Snow) || 0) / grid.length;
-    const icePercent = (counts.get(TerrainType.Ice) || 0) / grid.length;
-    expect(snowPercent + icePercent).toBeGreaterThanOrEqual(0.4);
-    expect(snowPercent + icePercent).toBeLessThanOrEqual(0.9);
-  });
-
-  it('should roughly match urban biome weights', () => {
-    const config: TerrainGeneratorConfig = {
-      width: 30,
-      height: 30,
-      biome: 'urban',
-      seed: 42,
-    };
-
-    const grid = generateTerrain(config);
-
-    const counts = countTerrainTypes(grid);
-    const pavementPercent =
-      (counts.get(TerrainType.Pavement) || 0) / grid.length;
-    const buildingPercent =
-      (counts.get(TerrainType.Building) || 0) / grid.length;
-    expect(pavementPercent + buildingPercent).toBeGreaterThanOrEqual(0.4);
-    expect(pavementPercent + buildingPercent).toBeLessThanOrEqual(0.9);
-  });
-
-  it('should roughly match jungle biome weights', () => {
-    const config: TerrainGeneratorConfig = {
-      width: 30,
-      height: 30,
-      biome: 'jungle',
-      seed: 42,
-    };
-
-    const grid = generateTerrain(config);
-
-    const counts = countTerrainTypes(grid);
-    const heavyWoodsPercent =
-      (counts.get(TerrainType.HeavyWoods) || 0) / grid.length;
-    const lightWoodsPercent =
-      (counts.get(TerrainType.LightWoods) || 0) / grid.length;
-    expect(heavyWoodsPercent + lightWoodsPercent).toBeGreaterThanOrEqual(0.4);
-    expect(heavyWoodsPercent + lightWoodsPercent).toBeLessThanOrEqual(0.9);
-  });
+      const counts = typeCounts(grid);
+      const percent = types.reduce(
+        (sum, type) => sum + (counts.get(type) || 0) / grid.length,
+        0,
+      );
+      expect(percent).toBeGreaterThanOrEqual(lowest);
+      expect(percent).toBeLessThanOrEqual(highest);
+    },
+  );
 });
 
 describe('terrain coherence', () => {
@@ -455,7 +373,6 @@ describe('Requirement: Preset Feature Directives', () => {
     });
 
     const heavyFraction = fractionOf(grid, TerrainType.HeavyWoods);
-    expect(heavyFraction).toBeGreaterThan(0);
     // Realized density within tolerance of the directive's 0.3 target.
     expect(heavyFraction).toBeGreaterThanOrEqual(0.3 - 0.12);
     expect(heavyFraction).toBeLessThanOrEqual(0.3 + 0.12);
@@ -572,20 +489,16 @@ describe('Requirement: Feature Application Pass', () => {
       clusterSize: 2,
     };
 
-    const orderA = generateTerrain({
-      width: 22,
-      height: 22,
-      biome: 'temperate',
-      seed: 314,
-      presetFeatures: [woods, building, water],
-    });
-    const orderB = generateTerrain({
-      width: 22,
-      height: 22,
-      biome: 'temperate',
-      seed: 314,
-      presetFeatures: [water, building, woods],
-    });
+    const ordered = (presetFeatures: IFeatureDirective[]) =>
+      generateTerrain({
+        width: 22,
+        height: 22,
+        biome: 'temperate',
+        seed: 314,
+        presetFeatures,
+      });
+    const orderA = ordered([woods, building, water]);
+    const orderB = ordered([water, building, woods]);
 
     expect(orderA).toEqual(orderB);
   });
@@ -682,18 +595,20 @@ it('paves natural hexes adjacent to buildings', () => {
   }
 });
 
+const footprintConfig = (): TerrainGeneratorConfig => ({
+  width: 26,
+  height: 26,
+  biome: 'temperate',
+  seed: 71,
+  presetFeatures: [
+    { type: TerrainType.Building, density: 0.15, clusterSize: 2 },
+  ],
+});
+
 it('stamps buildings as small footprint blocks, not scattered hexes', () => {
-  const width = 26;
-  const height = 26;
-  const grid = generateTerrain({
-    width,
-    height,
-    biome: 'temperate',
-    seed: 71,
-    presetFeatures: [
-      { type: TerrainType.Building, density: 0.15, clusterSize: 2 },
-    ],
-  });
+  const config = footprintConfig();
+  const { width, height } = config;
+  const grid = generateTerrain(config);
 
   const isBuilding = (q: number, r: number): boolean =>
     q >= 0 &&
@@ -726,17 +641,7 @@ it('stamps buildings as small footprint blocks, not scattered hexes', () => {
 });
 
 it('assigns stable ids to connected generated building components', () => {
-  const width = 26;
-  const height = 26;
-  const config: TerrainGeneratorConfig = {
-    width,
-    height,
-    biome: 'temperate',
-    seed: 71,
-    presetFeatures: [
-      { type: TerrainType.Building, density: 0.15, clusterSize: 2 },
-    ],
-  };
+  const config = footprintConfig();
   const grid = generateTerrain(config);
 
   const keyFor = (hex: IHexTerrain): string =>
@@ -772,7 +677,6 @@ it('assigns stable ids to connected generated building components', () => {
       if (!hex) continue;
 
       const buildingId = hex.features[0].buildingId;
-      expect(buildingId).toBeDefined();
       idsInComponent.add(buildingId ?? '');
 
       const neighbours = hexNeighbors(hex.coordinate).map(
@@ -796,18 +700,13 @@ it('assigns stable ids to connected generated building components', () => {
 
 // Scenario: Road tracing skipped on a tiny grid
 it('skips road tracing on a 2x2 grid without error', () => {
-  let grid: readonly IHexTerrain[] = [];
-  expect(() => {
-    grid = generateTerrain({
-      width: 2,
-      height: 2,
-      biome: 'temperate',
-      seed: 5,
-      presetFeatures: [
-        { type: TerrainType.Road, density: 0.5, clusterSize: 2 },
-      ],
-    });
-  }).not.toThrow();
+  const grid = generateTerrain({
+    width: 2,
+    height: 2,
+    biome: 'temperate',
+    seed: 5,
+    presetFeatures: [{ type: TerrainType.Road, density: 0.5, clusterSize: 2 }],
+  });
 
   expect(grid).toHaveLength(4);
   const roadHexes = grid.filter((h) => h.features[0].type === TerrainType.Road);

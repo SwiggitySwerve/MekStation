@@ -16,7 +16,6 @@ import { ProtoMechArmorPanelSection } from '../ProtoMechArmorTab.sections';
 function makeControls(armorWeight: number | null): ProtoMechArmorControls {
   return {
     armorByLocation: createEmptyProtoMechArmorAllocation(),
-    structureByLocation: createEmptyProtoMechArmorAllocation(),
     armorLocations: [],
     totalArmor: 3,
     locationLimits: createEmptyProtoMechArmorAllocation(),

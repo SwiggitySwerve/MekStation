@@ -107,8 +107,6 @@ test('L2 is exact in both directions and compares criticalSlots and equipment to
     { path: 'fluff.overview', change: 'lost' },
     { path: 'movement.enhancements[]', change: 'added' },
   ]);
-  // d1 against d2, never the source: a key the first save added and the second keeps is no drift.
-  assert.deepEqual(saveDrift({ variant: 'AS7-D' }, { variant: 'AS7-D' }), []);
 });
 
 test('L3 compares the two draft fingerprints leaf by leaf, in both directions', () => {

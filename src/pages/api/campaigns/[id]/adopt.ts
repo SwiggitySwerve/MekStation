@@ -2,24 +2,12 @@
  * /api/campaigns/[id]/adopt — legacy browser-copy adoption.
  *
  * POST takes the browser's serialized campaign and makes this server its
- * source instance. While journal authority is on, the adoption first
- * appends the campaign's genesis (a `CampaignSnapshotPublished` of the
- * copy's projection at sequence 0 under the `system` principal) and writes
- * a journal-native marker with no imported baseline, so the adopted
- * campaign is journal-native once the adoption returns
- * (`campaignLegacyAdoption`); a copy the projection refuses is `500` before
- * any record exists. The record is then created through `saveCampaign` at
- * `baseVersion` 0, in its own transaction after the genesis. With journal
- * authority off only the record is created.
+ * source instance. While journal authority is on, the adoption is
+ * journal-native once it returns (`campaignLegacyAdoption`).
  *
- * A retried adoption whose marker is already journal-native appends
- * nothing and still creates the record, so an adoption interrupted between
- * its genesis and its record finishes on the retry.
- *
- * An already-present server record is `409`, not an overwrite: whatever
- * the server holds is either this campaign already adopted or a different
- * campaign wearing the same id, and neither is something an import may
- * silently replace.
+ * A retried adoption appends nothing to the journal and still creates the
+ * record, so an interrupted adoption finishes on the retry. An
+ * already-present server record is `409`, never an overwrite.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -1,7 +1,6 @@
 import type { IMission } from '@/types/campaign/Campaign';
 
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
 import {
   installCampaignPersistenceWiring,
@@ -16,6 +15,7 @@ import {
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
+import { campaignCreators as creators } from './campaignCreators.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -36,32 +36,6 @@ describe('external campaign persistence writer ordering', () => {
     jest.restoreAllMocks();
     jest.useRealTimers();
   });
-
-  const creators = [
-    [
-      'solo',
-      () => useCampaignStore().getState().createCampaign('Bravo', 'mercenary'),
-    ],
-    [
-      'co-op host',
-      () =>
-        useCampaignStore()
-          .getState()
-          .createCampaign('Bravo', 'mercenary', undefined, {
-            coopSession: createHostCoopSession('ROOMBB', 'host-match'),
-          }),
-    ],
-    [
-      'guest mirror',
-      () =>
-        useCampaignStore().getState().createGuestMirrorCampaign('host-match', {
-          campaignId: 'host-campaign',
-          campaignName: 'Bravo',
-          factionId: 'mercenary',
-          roomCode: 'ROOMBB',
-        }),
-    ],
-  ] as const;
 
   it.each(creators)(
     'keeps reset and %s campaign-id binding as two observable updates',

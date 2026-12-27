@@ -9,14 +9,13 @@
  * offending path — zod's default behavior — so a drifted pack fails
  * loud, never soft-skips (the wound this capability defends against:
  * `isValidPutBody`'s 4 shallow checks + the unchecked read-side casts,
- * `src/pages/api/campaigns/[id].ts:51-69`,
- * `packages/server/src/services/campaignPersistence/CampaignPersistenceService.ts:79/130/201`).
+ * `src/pages/api/campaigns/[id].ts`,
+ * `packages/server/src/services/campaignPersistence/CampaignPersistenceService.ts`).
  *
- * Unknown/additive keys pass through on every object schema here
- * (forward tolerance for envelope evolution, matching the migration
- * ladder's own graceful-degradation stance) — the zero-residue scan in
- * `packStamping.ts` is the mechanical backstop for id-bearing fields
- * this enumeration doesn't (yet) know about.
+ * Payload objects pass unknown keys through, for envelope evolution; the
+ * zero-residue scan in `packStamping.ts` backstops id-bearing fields this
+ * enumeration doesn't know about. Registry entries, pins and provenance are
+ * strict.
  */
 
 import { z } from 'zod';
@@ -49,7 +48,7 @@ const parseableDateTimeSchema = z.string().superRefine((value, ctx) => {
 
 /**
  * JSON-safe transaction shape (`SerializedTransaction`). Every field
- * `deserializeFinances` (`serializeCampaign.ts:82`) reads to rehydrate a
+ * `deserializeFinances` (`serializeCampaign.ts`) reads to rehydrate a
  * `Transaction` — absence throws downstream.
  */
 const serializedTransactionSchema = z
@@ -106,7 +105,7 @@ const missionEntrySchema = z.tuple([
 ]);
 
 /**
- * `SerializedCampaignRosterMissionRecord` (`SerializedCampaign.ts:129-140`).
+ * `SerializedCampaignRosterMissionRecord` (`SerializedCampaign.ts`).
  * `encounterId`/`gameSessionId` are the two verified cross-store
  * references — optional here (their absence is the legal post-strip
  * shape a canonicalized pack carries), stripped by the
@@ -130,7 +129,7 @@ const rosterMissionRecordSchema = z
 /**
  * `SerializedCampaignRosterState` — full rosterProjection linkage: its
  * own nested `campaignId`, the pilot entries' `pilotId`
- * (`CampaignRosterEntry.ts:55`), and the mission records above. `units`
+ * (`CampaignRosterEntry.ts`), and the mission records above. `units`
  * is validated only for array shape — `IRosterUnitProjection`'s full
  * shape is not part of the deserializer floor.
  */
@@ -147,7 +146,7 @@ const rosterProjectionSchema = z
 
 /**
  * `SerializedCampaignBody` — the deserializer floor:
- * `deserializeCampaignBody` (`serializeCampaign.ts:209-270`) hard-reads
+ * `deserializeCampaignBody` (`serializeCampaign.ts`) hard-reads
  * `id`, `name`, `currentDate`, `factionId`, `forces`, `rootForceId`,
  * `missions`, `finances`, `factionStandings`, `options`, `campaignType`,
  * `createdAt`, `updatedAt` — every one of those is required below.
@@ -231,7 +230,7 @@ const matchLogEventSchema = z
   })
   .passthrough();
 
-/** The `matches` row fields (`IMatchMetadataRecord`, `matchLogStorageSchema.ts:24-30`). */
+/** The `matches` row fields (`IMatchMetadataRecord`, `matchLogStorageSchema.ts`). */
 const matchesRowSchema = z
   .object({
     hostPeerId: z.string().nullable().optional(),
@@ -243,19 +242,13 @@ const matchesRowSchema = z
 
 /**
  * The encounter pack payload: a captured match-log event stream plus its
- * `matches`-row fields. Shape chosen to feed directly
- * into the shared `seedMatchLog(page, matchId, events, matchesRow)`
- * helper (`e2e/helpers/matchLogSeeding.ts`) — `matchId` at
- * ordered `IGameEvent` stream `seedMatchLog` wraps into `matchEvents`
- * records, `matchesRow` as its optional peer/status metadata.
+ * `matches`-row fields, shaped to feed `seedMatchLog(page, matchId, events,
+ * matchesRow)` (`e2e/helpers/matchLogSeeding.ts`).
  *
- * Validates the `GameCreated`-first rule and a finite persisted seed
- * (`InteractiveSession.persistence.ts:57-81` throws
- * `InteractiveSessionRecoveryCorruptError` otherwise;
- * `GameSessionUnitTypes.ts:81`'s `IGameConfig.seed` is what recovery
- * re-seeds from) — an unseeded or misordered matchlog is not
- * deterministically replayable and is rejected here, before any
- * IndexedDB write.
+ * The stream must start with `GameCreated` and carry a finite seed
+ * (`IGameConfig.seed`, which recovery re-seeds from): an unseeded or
+ * misordered log is not deterministically replayable and is rejected here,
+ * before any IndexedDB write.
  */
 export const encounterPackSchema = z
   .object({
@@ -404,10 +397,7 @@ export const manifestEntrySchema = z.discriminatedUnion('kind', [
 export type ManifestEntry = z.infer<typeof manifestEntrySchema>;
 
 /**
- * The manifest module's own format version — distinct from
- * and never conflated with the campaign envelope's `schemaVersion`. A
- * registry test asserts the registry module's declared `manifestVersion`
- * equals this constant, failing loud on mismatch (spec: "A stale
- * manifest version fails registry validation").
+ * The manifest format version, not the campaign envelope's `schemaVersion`.
+ * `scripts/qc/recapture-scenario-packs-core.ts` fails on a mismatch.
  */
 export const MANIFEST_VERSION = 1;

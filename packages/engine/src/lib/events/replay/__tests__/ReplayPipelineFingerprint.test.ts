@@ -4,19 +4,9 @@ import {
   UnsupportedReplayHistoryError,
   type IReplayEventSchemaRegistration,
 } from '../ReplaySchemaRegistry';
+import { event, registry } from './syntheticRegistry.test-support';
 
 const { schemas: SCHEMAS, transitions: TRANSITIONS } = SYNTHETIC_EVENT;
-
-function event(
-  patch: Partial<IReplayEventSchemaRegistration> = {},
-): IReplayEventSchemaRegistration {
-  return {
-    ...SYNTHETIC_EVENT,
-    schemas: [...SCHEMAS],
-    transitions: [...TRANSITIONS],
-    ...patch,
-  };
-}
 
 function identifiedEvent(eventType: string): IReplayEventSchemaRegistration {
   return event({
@@ -30,10 +20,6 @@ function identifiedEvent(eventType: string): IReplayEventSchemaRegistration {
       transitionId: `${eventType}.${transition.fromVersion}-to-${transition.toVersion}`,
     })),
   });
-}
-
-function registry(...events: IReplayEventSchemaRegistration[]) {
-  return new ReplaySchemaRegistry({ events });
 }
 
 describe('ReplaySchemaRegistry fingerprintPipeline', () => {

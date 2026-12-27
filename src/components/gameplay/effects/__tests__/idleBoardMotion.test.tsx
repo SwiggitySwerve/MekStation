@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react';
 import React from 'react';
 
-import type { IMechToken, IUnitToken } from '@/types/gameplay';
+import type { IMechToken } from '@/types/gameplay';
 
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { AmmoExplosionAura } from '@/components/gameplay/effects/AmmoExplosionAura';
@@ -26,11 +26,9 @@ jest.mock('@/hooks/useReducedMotion', () => ({
 }));
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
-const reducedMotion = usePrefersReducedMotion as jest.MockedFunction<
-  typeof usePrefersReducedMotion
->;
+const reducedMotion = jest.mocked(usePrefersReducedMotion);
 
-const token = {
+const token: IMechToken = {
   unitId: 'u1',
   name: 'Unit',
   designation: 'U1',
@@ -43,15 +41,12 @@ const token = {
   isDestroyed: false,
   isActiveUnit: true,
   isActiveTarget: true,
-} as IUnitToken;
+};
 
 const markers: Readonly<Record<string, React.ReactElement>> = {
   'active unit chevron': <TokenStatusMarkers token={token} />,
   'locked target ring': (
-    <MechToken
-      token={token as IMechToken}
-      eventState={{ destroyed: false } as never}
-    />
+    <MechToken token={token} eventState={{ destroyed: false } as never} />
   ),
   'spotter ring': (
     <TokenOverlayBadges

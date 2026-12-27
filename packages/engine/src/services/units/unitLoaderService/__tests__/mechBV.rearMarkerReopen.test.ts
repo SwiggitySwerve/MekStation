@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { UnitState } from '@/unit-editor/unitState';
 
 import {
@@ -17,14 +14,12 @@ import { Era } from '@/types/temporal/Era';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
+import { readMech } from './mechCatalog.test-helpers';
+
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {
@@ -474,13 +469,7 @@ it('preserves the edited Clan facing before saving a mixed LRT pair', async () =
 });
 
 function loadStock(file: string) {
-  const json = JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/units/battlemechs', file + '.json'),
-      'utf8',
-    ),
-  );
-  return loader.mapToUnitState(parseUnit(json), true);
+  return loader.mapToUnitState(readMech(file), true);
 }
 
 // Preserve a Java-readable Clan identity when the display name alone

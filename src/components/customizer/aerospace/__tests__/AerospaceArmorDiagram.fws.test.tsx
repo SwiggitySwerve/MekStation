@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 
+import { stubDialogElement } from '@/components/customizer/__tests__/dialogElement.test-helpers';
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
@@ -48,43 +49,12 @@ import {
 } from '@/unit-editor/aerospaceState';
 
 import { AerospaceArmorTab } from '../AerospaceArmorTab';
+import {
+  confirmAutoAllocate,
+  requestAutoAllocate,
+} from './aerospaceArmorDialog.test-helpers';
 
-const originalShow = Object.getOwnPropertyDescriptor(
-  HTMLDialogElement.prototype,
-  'showModal',
-);
-const originalClose = Object.getOwnPropertyDescriptor(
-  HTMLDialogElement.prototype,
-  'close',
-);
-
-beforeAll(() => {
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-    configurable: true,
-    value: function (this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    },
-  });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-    configurable: true,
-    value: function (this: HTMLDialogElement) {
-      this.removeAttribute('open');
-    },
-  });
-});
-
-afterAll(() => {
-  for (const [key, descriptor] of [
-    ['showModal', originalShow],
-    ['close', originalClose],
-  ] as const) {
-    if (descriptor) {
-      Object.defineProperty(HTMLDialogElement.prototype, key, descriptor);
-    } else {
-      Reflect.deleteProperty(HTMLDialogElement.prototype, key);
-    }
-  }
-});
+stubDialogElement();
 
 afterEach(() => {
   cleanup();
@@ -132,19 +102,6 @@ function renderTab(store: StoreApi<AerospaceStore>) {
         <AerospaceArmorTab />
       </AerospaceStoreContext.Provider>
     </CustomizerConfirmationProvider>,
-  );
-}
-
-function openConfirmDialog() {
-  fireEvent.click(screen.getByTestId('aerospace-armor-auto-allocate'));
-  return screen.getByRole('dialog', { name: 'Auto-allocate armor?' });
-}
-
-function confirmDialog() {
-  fireEvent.click(
-    within(screen.getByRole('dialog')).getByRole('button', {
-      name: 'Auto-Allocate',
-    }),
   );
 }
 
@@ -255,12 +212,12 @@ describe('AerospaceArmorTab — FWS stale confirmation guards', () => {
       const allocate = jest.spyOn(store.getState(), 'autoAllocateArmor');
       renderTab(store);
 
-      openConfirmDialog();
+      requestAutoAllocate();
       act(() => {
         store.setState(patch);
       });
       const afterMutation = store.getState();
-      confirmDialog();
+      confirmAutoAllocate();
 
       expect(store.getState()).toBe(afterMutation);
       expect(allocate).not.toHaveBeenCalled();
@@ -274,11 +231,11 @@ describe('AerospaceArmorTab — FWS stale confirmation guards', () => {
     store.setState({ autoAllocateArmor: allocate });
     renderTab(store);
 
-    openConfirmDialog();
+    requestAutoAllocate();
     act(() => {
       store.setState({ name: 'Renamed FWS', lastModifiedAt: 999 });
     });
-    confirmDialog();
+    confirmAutoAllocate();
 
     expect(allocate).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

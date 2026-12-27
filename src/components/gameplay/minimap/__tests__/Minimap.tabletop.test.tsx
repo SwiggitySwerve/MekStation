@@ -26,6 +26,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { Minimap } from '../Minimap';
 import { MINIMAP_SIZE, minimapBoundsForRadius } from '../minimapGeometry';
+import { token as mechToken } from './mechToken.test-helpers';
 
 const RADIUS = 5;
 const ROTATIONS: readonly MapIsometricRotationStep[] = [0, 1, 2, 3, 4, 5];
@@ -59,19 +60,11 @@ function token(
   side: GameSide,
   extra: Partial<IUnitToken> = {},
 ): IUnitToken {
-  return {
-    unitId,
+  return mechToken(unitId, side, {
     name: `Name ${unitId}`,
-    side,
     position: RAISED,
-    facing: 0,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: unitId,
-    unitType: TokenUnitType.Mech,
     ...extra,
-  } as IUnitToken;
+  });
 }
 
 interface IRenderArgs {

@@ -1,7 +1,10 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
-import { describeBodyLosses } from './bodyLosses.test-support';
+import {
+  describeBodyLosses,
+  legLosses,
+  UPPER_LOSSES,
+} from './bodyLosses.test-support';
 
 /** The knee joint and everything under it. */
 const shin =
@@ -20,11 +23,7 @@ describeBodyLosses('griffin', {
     'hd-glass-window',
   ],
   losses: [
-    [S.HEAD, /^hd-/],
-    [S.LEFT_TORSO, /^l[ta]-/],
-    [S.RIGHT_TORSO, /^r[ta]-/],
-    [S.LEFT_UPPER_ARM, /^la-/],
-    [S.RIGHT_UPPER_ARM, /^ra-/],
+    ...UPPER_LOSSES,
     [S.LEFT_FOREARM, /^la-(cuff|elbow|forearm|frame-(elbow|hand))/],
     [
       S.RIGHT_FOREARM,
@@ -33,11 +32,6 @@ describeBodyLosses('griffin', {
     [S.LEFT_HAND, /^la-frame-hand-/],
     // The wrist stays in the cuff.
     [S.RIGHT_HAND, /^ra-frame-hand-(core|fingers|palm|thumb)/],
-    [S.LEFT_THIGH, /^ll-/],
-    [S.RIGHT_THIGH, /^rl-/],
-    [S.LEFT_SHIN, RegExp('^ll-' + shin)],
-    [S.RIGHT_SHIN, RegExp('^rl-' + shin)],
-    [S.LEFT_FOOT, RegExp('^ll-' + foot)],
-    [S.RIGHT_FOOT, RegExp('^rl-' + foot)],
+    ...legLosses(shin, foot),
   ],
 });

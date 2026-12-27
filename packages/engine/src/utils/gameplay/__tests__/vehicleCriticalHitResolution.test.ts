@@ -1,6 +1,4 @@
-/**
- * Vehicle critical-hit resolution tests.
- */
+import type { IVehicleCritRollResult, VehicleCritKind } from '@/types/gameplay';
 
 import { EngineType } from '@/types/construction/EngineType';
 import {
@@ -12,7 +10,6 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   applyTurretLocked,
   applyVehicleCritEffect,
-  vehicleCritFromRoll,
 } from '../vehicleCriticalHitResolution';
 import {
   engineHasFuelTank,
@@ -34,48 +31,29 @@ function mkState() {
   });
 }
 
+const trackedStandard = {
+  motionType: GroundMotionType.TRACKED,
+  engineType: EngineType.STANDARD,
+};
+
+/** The result of a vehicle crit roll that came to `kind`. */
+function rolled(
+  dice: readonly [number, number],
+  kind: VehicleCritKind,
+): IVehicleCritRollResult {
+  return { dice: [...dice], roll: dice[0] + dice[1], kind };
+}
+
 describe('vehicleCriticalHitResolution', () => {
-  describe('vehicleCritFromRoll (2d6 table)', () => {
-    const cases: {
-      dice: readonly [number, number];
-      kind: string;
-    }[] = [
-      { dice: [1, 1], kind: 'none' }, // 2
-      { dice: [2, 2], kind: 'none' }, // 4
-      { dice: [2, 3], kind: 'none' }, // 5
-      { dice: [3, 3], kind: 'crew_stunned' }, // 6
-      { dice: [3, 4], kind: 'weapon_destroyed' }, // 7
-      { dice: [4, 4], kind: 'cargo_hit' }, // 8
-      { dice: [4, 5], kind: 'driver_hit' }, // 9
-      { dice: [5, 5], kind: 'fuel_tank' }, // 10
-      { dice: [5, 6], kind: 'engine_hit' }, // 11
-      { dice: [6, 6], kind: 'ammo_explosion' }, // 12
-    ];
-
-    for (const c of cases) {
-      it(`roll ${c.dice[0] + c.dice[1]} -> ${c.kind}`, () => {
-        const r = vehicleCritFromRoll(c.dice);
-        expect(r.kind).toBe(c.kind);
-      });
-    }
-  });
-
   describe('engineHasFuelTank', () => {
-    it('ICE has fuel tank', () => {
-      expect(engineHasFuelTank(EngineType.ICE)).toBe(true);
-    });
-
-    it('Fuel Cell has fuel tank', () => {
-      expect(engineHasFuelTank(EngineType.FUEL_CELL)).toBe(true);
-    });
-
-    it('Standard fusion does NOT', () => {
-      expect(engineHasFuelTank(EngineType.STANDARD)).toBe(false);
-    });
-
-    it('XL fusion does NOT', () => {
-      expect(engineHasFuelTank(EngineType.XL_IS)).toBe(false);
-      expect(engineHasFuelTank(EngineType.XL_CLAN)).toBe(false);
+    it.each([
+      [EngineType.ICE, true],
+      [EngineType.FUEL_CELL, true],
+      [EngineType.STANDARD, false],
+      [EngineType.XL_IS, false],
+      [EngineType.XL_CLAN, false],
+    ])('%s has a fuel tank: %s', (engine, expected) => {
+      expect(engineHasFuelTank(engine)).toBe(expected);
     });
   });
 
@@ -98,8 +76,7 @@ describe('vehicleCriticalHitResolution', () => {
       });
       const fusion = vehicleCritFromRollForLocation([6, 6], {
         location: VehicleLocation.REAR,
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.STANDARD,
+        ...trackedStandard,
       });
 
       expect(ice.kind).toBe('fuel_tank');
@@ -109,8 +86,7 @@ describe('vehicleCriticalHitResolution', () => {
     it('maps turret roll 9 to turret locked', () => {
       const r = vehicleCritFromRollForLocation([4, 5], {
         location: VehicleLocation.TURRET,
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.STANDARD,
+        ...trackedStandard,
       });
 
       expect(r.kind).toBe('turret_locked');
@@ -135,8 +111,7 @@ describe('vehicleCriticalHitResolution', () => {
       });
       const noAmmoFusion = vehicleCritFromRollForLocation([5, 6], {
         location: VehicleLocation.REAR,
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.STANDARD,
+        ...trackedStandard,
         hasAvailableAmmo: false,
       });
 
@@ -147,8 +122,7 @@ describe('vehicleCriticalHitResolution', () => {
     it('retries from roll 6 when rear ammo and fusion engine are unavailable', () => {
       const r = vehicleCritFromRollForLocation([5, 6], {
         location: VehicleLocation.REAR,
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.STANDARD,
+        ...trackedStandard,
         hasAvailableAmmo: false,
         engineAlreadyHit: true,
       });
@@ -159,8 +133,7 @@ describe('vehicleCriticalHitResolution', () => {
     it('falls through unavailable turret ammo into turret destruction', () => {
       const r = vehicleCritFromRollForLocation([5, 6], {
         location: VehicleLocation.TURRET,
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.STANDARD,
+        ...trackedStandard,
         hasAvailableAmmo: false,
       });
 
@@ -170,14 +143,12 @@ describe('vehicleCriticalHitResolution', () => {
     it('uses represented crew hit counters for front crew fallthrough', () => {
       const stunned = vehicleCritFromRollForLocation([3, 3], {
         location: VehicleLocation.FRONT,
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.STANDARD,
+        ...trackedStandard,
         driverAlreadyHit: true,
       });
       const killed = vehicleCritFromRollForLocation([3, 3], {
         location: VehicleLocation.FRONT,
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.STANDARD,
+        ...trackedStandard,
         driverAlreadyHit: true,
         commanderAlreadyHit: true,
       });
@@ -189,8 +160,7 @@ describe('vehicleCriticalHitResolution', () => {
     it('falls through front weapon/stabilizer crits when no weapon is present', () => {
       const r = vehicleCritFromRollForLocation([3, 4], {
         location: VehicleLocation.FRONT,
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.STANDARD,
+        ...trackedStandard,
         hasWeaponAtLocation: false,
       });
 
@@ -200,8 +170,7 @@ describe('vehicleCriticalHitResolution', () => {
     it('keeps stabilizer crits available when only destroyed mounted weapons remain', () => {
       const r = vehicleCritFromRollForLocation([3, 4], {
         location: VehicleLocation.FRONT,
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.STANDARD,
+        ...trackedStandard,
         hasWeaponAtLocation: true,
         hasJammableWeaponAtLocation: false,
         hasDestroyableWeaponAtLocation: false,
@@ -217,8 +186,7 @@ describe('vehicleCriticalHitResolution', () => {
     ])('on a rear 7 with %s', (_case, hasCargoLoaded, kind) => {
       const r = vehicleCritFromRollForLocation([3, 4], {
         location: VehicleLocation.REAR,
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.STANDARD,
+        ...trackedStandard,
         hasCargoLoaded,
         hasWeaponAtLocation: false,
       });
@@ -262,11 +230,10 @@ describe('vehicleCriticalHitResolution', () => {
             motive: { ...original.motive, crewStunnedPhases: rounds },
           };
           const before = JSON.stringify(state);
-          const result = applyVehicleCritEffect(
-            state,
-            { ...vehicleCritFromRoll([3, 3]), kind },
-            { engineType: EngineType.ICE, hasAmmoInSlot: false },
-          );
+          const result = applyVehicleCritEffect(state, rolled([3, 3], kind), {
+            engineType: EngineType.ICE,
+            hasAmmoInSlot: false,
+          });
           expect(result.state).toEqual({
             ...state,
             motive: {
@@ -290,18 +257,17 @@ describe('vehicleCriticalHitResolution', () => {
         ['crew_stunned', 4],
         ['copilot_hit', 5],
       ] as const) {
-        state = applyVehicleCritEffect(
-          state,
-          { ...vehicleCritFromRoll([3, 3]), kind },
-          { engineType: EngineType.ICE, hasAmmoInSlot: false },
-        ).state;
+        state = applyVehicleCritEffect(state, rolled([3, 3], kind), {
+          engineType: EngineType.ICE,
+          hasAmmoInSlot: false,
+        }).state;
         expect(state.motive.crewStunnedPhases).toBe(expected);
         expect(state.destroyed).toBe(kind === 'copilot_hit');
       }
       expect(state.motive.commanderHits).toBe(2);
       expect(state.destructionCause).toBe('crew_killed');
       expect(
-        applyVehicleCritEffect(state, vehicleCritFromRoll([3, 3]), {
+        applyVehicleCritEffect(state, rolled([3, 3], 'crew_stunned'), {
           engineType: EngineType.ICE,
           hasAmmoInSlot: false,
         }).state,
@@ -310,7 +276,7 @@ describe('vehicleCriticalHitResolution', () => {
 
     it('none leaves state unchanged', () => {
       const state = mkState();
-      const r = applyVehicleCritEffect(state, vehicleCritFromRoll([1, 1]), {
+      const r = applyVehicleCritEffect(state, rolled([1, 1], 'none'), {
         engineType: EngineType.ICE,
         hasAmmoInSlot: false,
       });
@@ -320,14 +286,14 @@ describe('vehicleCriticalHitResolution', () => {
 
     it('driver_hit increments; second kills crew and destroys vehicle', () => {
       let state = mkState();
-      state = applyVehicleCritEffect(state, vehicleCritFromRoll([4, 5]), {
+      state = applyVehicleCritEffect(state, rolled([4, 5], 'driver_hit'), {
         engineType: EngineType.ICE,
         hasAmmoInSlot: false,
       }).state;
       expect(state.motive.driverHits).toBe(1);
       expect(state.destroyed).toBe(false);
 
-      const r2 = applyVehicleCritEffect(state, vehicleCritFromRoll([4, 5]), {
+      const r2 = applyVehicleCritEffect(state, rolled([4, 5], 'driver_hit'), {
         engineType: EngineType.ICE,
         hasAmmoInSlot: false,
       });
@@ -338,7 +304,7 @@ describe('vehicleCriticalHitResolution', () => {
 
     it('engine_hit immobilizes without destroying on repeated hits', () => {
       let state = mkState();
-      state = applyVehicleCritEffect(state, vehicleCritFromRoll([5, 6]), {
+      state = applyVehicleCritEffect(state, rolled([5, 6], 'engine_hit'), {
         engineType: EngineType.STANDARD,
         hasAmmoInSlot: false,
       }).state;
@@ -346,7 +312,7 @@ describe('vehicleCriticalHitResolution', () => {
       expect(state.motive.immobilized).toBe(true);
       expect(state.destroyed).toBe(false);
 
-      const r2 = applyVehicleCritEffect(state, vehicleCritFromRoll([5, 6]), {
+      const r2 = applyVehicleCritEffect(state, rolled([5, 6], 'engine_hit'), {
         engineType: EngineType.STANDARD,
         hasAmmoInSlot: false,
       });
@@ -358,7 +324,7 @@ describe('vehicleCriticalHitResolution', () => {
 
     it('fuel_tank on ICE destroys the vehicle; on fusion rerolls to none', () => {
       const state = mkState();
-      const ice = applyVehicleCritEffect(state, vehicleCritFromRoll([5, 5]), {
+      const ice = applyVehicleCritEffect(state, rolled([5, 5], 'fuel_tank'), {
         engineType: EngineType.ICE,
         hasAmmoInSlot: false,
       });
@@ -367,7 +333,7 @@ describe('vehicleCriticalHitResolution', () => {
 
       const fusion = applyVehicleCritEffect(
         state,
-        vehicleCritFromRoll([5, 5]),
+        rolled([5, 5], 'fuel_tank'),
         { engineType: EngineType.STANDARD, hasAmmoInSlot: false },
       );
       expect(fusion.applied.kind).toBe('none');
@@ -378,7 +344,7 @@ describe('vehicleCriticalHitResolution', () => {
       const state = mkState();
       const withAmmo = applyVehicleCritEffect(
         state,
-        vehicleCritFromRoll([6, 6]),
+        rolled([6, 6], 'ammo_explosion'),
         { engineType: EngineType.ICE, hasAmmoInSlot: true },
       );
       expect(withAmmo.state.destroyed).toBe(true);
@@ -387,7 +353,7 @@ describe('vehicleCriticalHitResolution', () => {
 
       const noAmmo = applyVehicleCritEffect(
         state,
-        vehicleCritFromRoll([6, 6]),
+        rolled([6, 6], 'ammo_explosion'),
         { engineType: EngineType.ICE, hasAmmoInSlot: false },
       );
       expect(noAmmo.applied.kind).toBe('none');
@@ -400,8 +366,7 @@ describe('vehicleCriticalHitResolution', () => {
         state,
         vehicleCritFromRollForLocation([4, 5], {
           location: VehicleLocation.TURRET,
-          motionType: GroundMotionType.TRACKED,
-          engineType: EngineType.STANDARD,
+          ...trackedStandard,
         }),
         { engineType: EngineType.STANDARD, hasAmmoInSlot: false },
       );
@@ -433,12 +398,8 @@ describe('vehicleCriticalHitResolution', () => {
         unitId: 'vtol-1',
         motionType: GroundMotionType.VTOL,
         originalCruiseMP: 2,
-        armor: { [VTOLLocation.ROTOR]: 2 } as Partial<
-          Record<VehicleLocation | VTOLLocation, number>
-        >,
-        structure: { [VTOLLocation.ROTOR]: 1 } as Partial<
-          Record<VehicleLocation | VTOLLocation, number>
-        >,
+        armor: { [VTOLLocation.ROTOR]: 2 },
+        structure: { [VTOLLocation.ROTOR]: 1 },
       });
       const rotorCrit = vehicleCritFromRollForLocation([3, 3], {
         location: VTOLLocation.ROTOR,
@@ -464,10 +425,14 @@ describe('vehicleCriticalHitResolution', () => {
 
     it('destroyed vehicle is idempotent to subsequent crits', () => {
       const state = { ...mkState(), destroyed: true };
-      const r = applyVehicleCritEffect(state, vehicleCritFromRoll([6, 6]), {
-        engineType: EngineType.ICE,
-        hasAmmoInSlot: true,
-      });
+      const r = applyVehicleCritEffect(
+        state,
+        rolled([6, 6], 'ammo_explosion'),
+        {
+          engineType: EngineType.ICE,
+          hasAmmoInSlot: true,
+        },
+      );
       expect(r.state).toBe(state);
       expect(r.ammoExplosion).toBe(false);
     });

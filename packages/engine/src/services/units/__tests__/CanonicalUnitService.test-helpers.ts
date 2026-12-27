@@ -27,8 +27,6 @@ describe('CanonicalUnitService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     service = new CanonicalUnitService();
-    service.clearCache();
-    (global.fetch as jest.Mock).mockClear();
   });
 
   it('leaves the model blank where the catalog file says "Unknown"', async () => {

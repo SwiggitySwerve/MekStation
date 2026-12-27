@@ -8,10 +8,6 @@ import {
 } from './RecordSheetPanels.styles';
 import { RemainingPoints } from './RemainingPoints';
 
-// =============================================================================
-// Location Status Row
-// =============================================================================
-
 interface LocationStatusRowProps {
   location: string;
   /** Display label for `location`. */

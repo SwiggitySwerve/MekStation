@@ -1,7 +1,6 @@
 /**
  * Rigid quadrupeds can carry a pair of lenses outside a vertical bank of
  * linked guns. A four-tube sleeve is one receiver, not four removals.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 
 import type { IFrame } from '@/components/gameplay/miniatureHierarchy/frames';

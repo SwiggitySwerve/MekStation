@@ -6,9 +6,7 @@ import {
   LockState,
   Facing,
   MovementType,
-  type IGameEvent,
   type IGameUnit,
-  type IGameConfig,
   type IGameCreatedPayload,
   type IGameStartedPayload,
   type IGameEndedPayload,
@@ -24,47 +22,8 @@ import {
   createInitialGameState,
   applyEvent,
 } from '../gameState';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestEvent(overrides: Partial<IGameEvent> = {}): IGameEvent {
-  return {
-    id: 'event-1',
-    gameId: 'game-1',
-    sequence: 1,
-    timestamp: '2024-01-01T00:00:00Z',
-    type: GameEventType.GameCreated,
-    turn: 0,
-    phase: GamePhase.Initiative,
-    payload: {},
-    ...overrides,
-  } as IGameEvent;
-}
+import { createTestConfig, createTestUnit } from './game.test-helpers';
+import { createTestEvent } from './gameState.test-helpers';
 
 // =============================================================================
 // createInitialUnitState Tests

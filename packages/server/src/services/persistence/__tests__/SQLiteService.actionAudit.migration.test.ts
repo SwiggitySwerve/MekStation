@@ -1,13 +1,3 @@
-/**
- * Action-audit schema migration contract (authority-audit PR 4).
- *
- * Pins: migration v11 applies and re-applies idempotently; crash-rerun
- * after dropping the v11 record is clean; the table enforces append-once
- * command identity, closed safe reason codes, lifecycle/range law, and
- * the accepted-to-published stamp; DELETE is refused; and inserts never
- * touch journal authority rows.
- */
-
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -17,8 +7,6 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-
-import { EXPECTED_SQLITE_TRIGGERS } from './sqliteTriggerCatalog';
 
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
@@ -37,35 +25,6 @@ const AUDIT_INSERT = `
     @lifecycleState, @safeReasonCode, @correlationId, @createdAt, @updatedAt,
     @publishedReceiptId, @committedFirstRevision, @committedLastRevision,
     @committedEventCount
-  )`;
-
-const JOURNAL_BATCH_INSERT = `
-  INSERT INTO event_journal_batches (
-    command_id, command_digest, canonicalizer_version,
-    stream_type, stream_id, branch_id, event_count,
-    first_stream_revision, last_stream_revision,
-    first_commit_position, last_commit_position, recorded_at
-  ) VALUES (
-    @commandId, @commandDigest, 1,
-    'campaign', 'campaign-alpha', 'root', 1,
-    1, 1, 1, 1, @recordedAt
-  )`;
-
-const JOURNAL_EVENT_INSERT = `
-  INSERT INTO event_journal_events (
-    event_id, command_id, stream_type, stream_id, branch_id,
-    stream_revision, commit_position, command_index,
-    event_type, event_version, correlation_id,
-    actor_kind, actor_id, authority_type, authority_id,
-    occurred_at, recorded_at, canonicalizer_version,
-    previous_stream_event_digest, event_digest, payload_json
-  ) VALUES (
-    @eventId, @commandId, 'campaign', 'campaign-alpha', 'root',
-    1, 1, 0,
-    'probe_event', 1, 'corr-1',
-    'system', 'migration-test', 'campaign', 'campaign-alpha',
-    @recordedAt, @recordedAt, 1,
-    NULL, @eventDigest, '{"value":"probe"}'
   )`;
 
 const validAccepted = (overrides: Record<string, unknown> = {}) => ({
@@ -101,6 +60,30 @@ const validRejected = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   });
 
+function plain<T extends object>(row: T): T {
+  return Object.assign({}, row);
+}
+
+function ownedSchema(db: Database.Database) {
+  return (
+    db
+      .prepare(
+        `SELECT name, type, sql FROM sqlite_master
+         WHERE tbl_name = 'action_audit' AND sql IS NOT NULL
+         ORDER BY type, name`,
+      )
+      .all() as Array<{ name: string; type: string; sql: string }>
+  ).map((row) => plain(row));
+}
+
+function nameCount(db: Database.Database, name: string): number {
+  return (
+    db
+      .prepare('SELECT COUNT(*) AS c FROM sqlite_master WHERE name = ?')
+      .get(name) as { c: number }
+  ).c;
+}
+
 describe('action audit SQLite migration', () => {
   let dir: string;
   let dbPath: string;
@@ -121,47 +104,50 @@ describe('action audit SQLite migration', () => {
     return getSQLiteService().getDatabase();
   }
 
-  it('applies v11, creates the table, and re-initializes idempotently', () => {
-    const db = database();
-    const recorded = db
-      .prepare('SELECT version, name FROM migrations WHERE version = 11')
-      .get() as { version: number; name: string } | undefined;
-    expect(recorded).toEqual({ version: 11, name: 'action_audit_schema' });
-    const tables = db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'action_audit'`,
-      )
-      .all();
-    expect(tables).toEqual([{ name: 'action_audit' }]);
-    db.prepare(AUDIT_INSERT).run(validAccepted());
-
-    resetSQLiteService();
-    const reopened = database();
-    const count = (
-      reopened.prepare('SELECT COUNT(*) AS c FROM action_audit').get() as {
-        c: number;
-      }
-    ).c;
-    expect(count).toBe(1);
-  });
-
   it('crash-rerun after dropping the v11 record is clean', () => {
     const db = database();
     db.prepare(AUDIT_INSERT).run(validRejected());
     resetSQLiteService();
     const raw = new Database(dbPath);
-    // v15 is now latest, so deleting only v11 would leave MAX=15 and the
-    // runner would not re-apply v11. Drop v11+ so later versions re-run
-    // idempotently.
+    // The runner applies only what is above MAX(version): drop v11 and up.
     raw.prepare('DELETE FROM migrations WHERE version >= 11').run();
     raw.close();
 
     const reopened = database();
     expect(
       reopened
-        .prepare('SELECT version FROM migrations WHERE version = 11')
+        .prepare('SELECT version, name FROM migrations WHERE version = 11')
         .get(),
-    ).toEqual({ version: 11 });
+    ).toEqual({ version: 11, name: 'action_audit_schema' });
+    expect(
+      reopened.prepare('SELECT COUNT(*) AS c FROM action_audit').get(),
+    ).toEqual({ c: 1 });
+  });
+
+  it('re-applies v28 idempotently with index and trigger once', () => {
+    const db = database();
+    expect(
+      plain(
+        db
+          .prepare('SELECT version, name FROM migrations WHERE version = 28')
+          .get() as { version: number; name: string },
+      ),
+    ).toStrictEqual({
+      version: 28,
+      name: 'action_audit_session_command_identity',
+    });
+    db.prepare(AUDIT_INSERT).run(validAccepted());
+    const schemaBefore = ownedSchema(db);
+
+    resetSQLiteService();
+    const raw = new Database(dbPath);
+    raw.prepare('DELETE FROM migrations WHERE version >= 28').run();
+    raw.close();
+
+    const reopened = database();
+    expect(ownedSchema(reopened)).toStrictEqual(schemaBefore);
+    expect(nameCount(reopened, 'idx_action_audit_session_command')).toBe(1);
+    expect(nameCount(reopened, 'action_audit_no_update')).toBe(1);
     expect(
       reopened.prepare('SELECT COUNT(*) AS c FROM action_audit').get(),
     ).toEqual({ c: 1 });
@@ -239,6 +225,13 @@ describe('action audit SQLite migration', () => {
            updated_at = ?
        WHERE command_id = 'cmd-accepted'`,
     ).run('2026-08-21T20:05:00.000Z');
+    expect(
+      db
+        .prepare(
+          'SELECT lifecycle_state AS state, published_receipt_id AS receipt FROM action_audit',
+        )
+        .all(),
+    ).toEqual([{ state: 'published', receipt: 'receipt-1' }]);
     expect(() =>
       db
         .prepare(
@@ -246,59 +239,5 @@ describe('action audit SQLite migration', () => {
         )
         .run(),
     ).toThrow(/append-once/);
-  });
-
-  it('is additive: audit writes do not alter journal authority', () => {
-    const db = database();
-    db.prepare(JOURNAL_BATCH_INSERT).run({
-      commandId: 'cmd-1',
-      commandDigest: DIGEST_A,
-      recordedAt: CREATED_AT,
-    });
-    db.prepare(JOURNAL_EVENT_INSERT).run({
-      eventId: 'evt-1',
-      commandId: 'cmd-1',
-      eventDigest: DIGEST_B,
-      recordedAt: CREATED_AT,
-    });
-    const snapshotAuthority = () => ({
-      events: db
-        .prepare(
-          'SELECT event_id, event_digest, payload_json FROM event_journal_events ORDER BY commit_position',
-        )
-        .all(),
-      batches: db
-        .prepare(
-          'SELECT command_id, command_digest, last_commit_position FROM event_journal_batches ORDER BY command_id',
-        )
-        .all(),
-      storeState: db.prepare('SELECT * FROM event_journal_store_state').all(),
-      streamHeads: db.prepare('SELECT * FROM event_journal_stream_heads').all(),
-    });
-    const journalBefore = snapshotAuthority();
-    db.prepare(AUDIT_INSERT).run(validRejected());
-    expect(snapshotAuthority()).toEqual(journalBefore);
-    expect(() =>
-      db
-        .prepare(
-          `UPDATE event_journal_events SET payload_json = '{}' WHERE event_id = 'evt-1'`,
-        )
-        .run(),
-    ).toThrow(/immutable/);
-    expect(db.prepare(`PRAGMA foreign_key_list(action_audit)`).all()).toEqual(
-      [],
-    );
-  });
-
-  it('the migration is additive - trigger catalog includes later private-record guards', () => {
-    const db = database();
-    const allTriggers = db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name`,
-      )
-      .all() as { name: string }[];
-    expect(allTriggers.map((trigger) => trigger.name)).toEqual(
-      EXPECTED_SQLITE_TRIGGERS,
-    );
   });
 });

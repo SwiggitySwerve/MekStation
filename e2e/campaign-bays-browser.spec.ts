@@ -15,6 +15,7 @@ import {
   ATLAS_AS7_D_E2E_UNIT_ID as UNIT_ID,
   cloneCanonicalAtlasAs7DConfig,
 } from './fixtures/campaignUnits';
+import { saved } from './helpers/campaignSaved';
 
 type Stores = Record<
   'campaign' | 'campaignRoster',
@@ -29,22 +30,6 @@ type StoreWindow = { __ZUSTAND_STORES__: Stores };
 async function newCampaign(page: Page, name: string): Promise<string> {
   await page.goto('/gameplay/campaigns');
   return createTestCampaign(page, { name, cBills: 5_000_000 });
-}
-
-/** The page shows a change before the server has it, so wait for its save. */
-async function saved(
-  page: Page,
-  id: string,
-  change: () => Promise<unknown>,
-): Promise<void> {
-  const put = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'PUT' &&
-      response.url().includes(`/api/campaigns/${id}`) &&
-      response.status() === 200,
-  );
-  await change();
-  await put;
 }
 
 /** Press Advance Day on the campaign dashboard. */

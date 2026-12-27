@@ -16,6 +16,7 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import type { IPilot } from '@/types/pilot';
 
 import { refreshSavedRecordAfterCommit } from '@/components/campaign/coop/campaignCoopSurfaceHelpers';
+import { toast } from '@/components/shared/Toast';
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import {
   _resetCampaignSyncTransportsForTest,
@@ -58,31 +59,25 @@ import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract, type IContract } from '@/types/campaign/Mission';
-import { RefitClass } from '@/types/campaign/Refit';
+import { RefitClass, type IRefitOrder } from '@/types/campaign/Refit';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import {
   CombatEndReason,
-  COMBAT_OUTCOME_VERSION,
   type ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
+import { jsonResponse } from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { toast } = require('@/components/shared/Toast') as {
-  toast: jest.Mock;
-};
 
 const MATCH_ID = 'match-t6-coop';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PILOT_ID = 'p1';
 const VAULT_ID = 'v1';
 
-// =============================================================================
 // Stub server: the campaign item route (version compare-and-swap) and the
 // pilot routes the vault's award PUT and reload use.
-// =============================================================================
 
 interface IFakeServer {
   record: SerializedCampaign | null;
@@ -112,15 +107,6 @@ interface IFakeServer {
   pilotAnswer?: Promise<void>;
   /** The server's pilot rows. */
   readonly pilots: Map<string, IPilot>;
-}
-
-function jsonResponse(status: number, body: unknown): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    statusText: status === 200 ? 'OK' : 'Error',
-    json: async () => body,
-  } as unknown as Response;
 }
 
 function stubServer(server: IFakeServer): void {
@@ -429,25 +415,17 @@ const STUB_PROCESSORS: readonly IDayProcessor[] = [
   },
 ];
 
-const outcome = (matchId: string): ICombatOutcome => ({
-  version: COMBAT_OUTCOME_VERSION,
-  matchId,
-  contractId: 'contract-t6',
-  scenarioId: null,
-  endReason: CombatEndReason.Destruction,
-  report: {
-    version: 1,
+const outcome = (matchId: string): ICombatOutcome =>
+  battleWithoutUnits(
     matchId,
-    winner: GameSide.Player,
-    reason: 'destruction',
-    turnCount: 1,
-    units: [],
-    mvpUnitId: null,
-    log: [],
-  },
-  unitDeltas: [],
-  capturedAt: '3025-06-15T12:00:00Z',
-});
+    {
+      contractId: 'contract-t6',
+      scenarioId: null,
+      endReason: CombatEndReason.Destruction,
+      capturedAt: '3025-06-15T12:00:00Z',
+    },
+    { reason: 'destruction' },
+  );
 
 // =============================================================================
 // World
@@ -466,12 +444,41 @@ function resetWorld(): void {
   usePilotStore.setState({ pilots: [], error: null });
   resetPilotRequestsForTests();
   clientSafeStorage.removeItem('campaign-store');
-  toast.mockClear();
+  jest.mocked(toast).mockClear();
   throwMode = 'never';
 }
 
 const toastMessages = (): string[] =>
-  toast.mock.calls.map((call) => (call[0] as { message: string }).message);
+  jest
+    .mocked(toast)
+    .mock.calls.map((call) => (call[0] as { message: string }).message);
+
+/** A refit of the roster's Atlas that takes `estimatedHours`. */
+function atlasRefit(estimatedHours: number): IRefitOrder {
+  return {
+    id: 'refit-1',
+    unitId: 'u1',
+    targetConfiguration: STANDARD_50_TON_CONFIGURATION,
+    targetDesign: {
+      unitRef: 'custom-atlas',
+      sourceVersion: 1,
+      chassis: 'Atlas',
+      variant: 'Refit',
+      limits: {
+        unitId: 'u1',
+        maxArmorPerLocation: { left_arm: 30 },
+        maxStructurePerLocation: { left_arm: 17 },
+        maxAmmoPerBin: {},
+      },
+    },
+    refitClass: RefitClass.VariantUpgrade,
+    estimatedCost: 1,
+    estimatedHours,
+    hoursCompleted: 0,
+    status: 'in-progress',
+    createdAt: '3025-01-01T00:00:00.000Z',
+  };
+}
 
 /** Let fire-and-forget requests and their reloads settle. */
 async function settle(): Promise<void> {
@@ -524,7 +531,7 @@ async function buildWorld(pending: readonly ICombatOutcome[] = []) {
   const host = controlledHost(server);
   registerCampaignSyncTransport(host.transport);
   server.requests.length = 0;
-  toast.mockClear();
+  jest.mocked(toast).mockClear();
   const startVersion = server.record!.version;
   const startDate = store.getState().campaign!.currentDate.getTime();
   return { store, server, host, id, startVersion, startDate };
@@ -748,34 +755,7 @@ describe('a co-op day is computed, then saved whole', () => {
       readiness: 'Ready' as const,
     };
     useCampaignRosterStore.getState().addUnit(unit);
-    const limits = {
-      unitId: 'u1',
-      maxArmorPerLocation: { left_arm: 30 },
-      maxStructurePerLocation: { left_arm: 17 },
-      maxAmmoPerBin: {},
-    };
-    store.getState().updateCampaign({
-      refitOrders: [
-        {
-          id: 'refit-1',
-          unitId: 'u1',
-          targetConfiguration: STANDARD_50_TON_CONFIGURATION,
-          targetDesign: {
-            unitRef: 'custom-atlas',
-            sourceVersion: 1,
-            chassis: 'Atlas',
-            variant: 'Refit',
-            limits,
-          },
-          refitClass: RefitClass.VariantUpgrade,
-          estimatedCost: 1,
-          estimatedHours: 1,
-          hoursCompleted: 0,
-          status: 'in-progress',
-          createdAt: '3025-01-01T00:00:00.000Z',
-        },
-      ],
-    });
+    store.getState().updateCampaign({ refitOrders: [atlasRefit(1)] });
     const units = () => useCampaignRosterStore.getState().units;
 
     server.onDaySave = () => ({ refuse: 'CAMPAIGN_NOT_CONVERGED' });
@@ -852,6 +832,25 @@ describe('a co-op day is computed, then saved whole', () => {
   });
 });
 
+/** Advances a day whose save lands with its answer lost and the record unread. */
+async function advanceUnanswered(
+  store: ReturnType<typeof getCampaignStore>,
+  server: IFakeServer,
+): Promise<void> {
+  server.onDaySave = () => {
+    server.getMode = 'fail';
+    return 'lose reply';
+  };
+  expect(await store.getState().advanceDay()).toBeNull();
+  await settle();
+}
+
+/** Lets the record be read again and answers the saves. */
+function serverBack(server: IFakeServer): void {
+  server.getMode = 'ok';
+  server.onDaySave = undefined;
+}
+
 describe('a co-op day whose answer is lost', () => {
   beforeEach(resetWorld);
   afterEach(resetWorld);
@@ -879,21 +878,14 @@ describe('a co-op day whose answer is lost', () => {
   it('is there once, and whole, when the record could not be read until the next Advance', async () => {
     const world = await buildWorld([outcome('m-1')]);
     const { store, server, startDate, startVersion } = world;
-    server.onDaySave = () => {
-      server.getMode = 'fail';
-      return 'lose reply';
-    };
-
-    expect(await store.getState().advanceDay()).toBeNull();
-    await settle();
+    await advanceUnanswered(store, server);
     expect(dayMs()).toBe(startDate);
     expect(currentPilot().xp).toBe(0);
     expect(toastMessages()).toEqual([
       expect.stringMatching(/a day is never applied twice/),
     ]);
 
-    server.getMode = 'ok';
-    server.onDaySave = undefined;
+    serverBack(server);
     await store.getState().advanceDay();
     await settle();
 
@@ -915,12 +907,7 @@ describe('a co-op day whose answer is lost', () => {
 
   it('sends its awards once a refresh shows the day, beside those the pilot got since', async () => {
     const { store, server, id } = await buildWorld();
-    server.onDaySave = () => {
-      server.getMode = 'fail';
-      return 'lose reply';
-    };
-    expect(await store.getState().advanceDay()).toBeNull();
-    await settle();
+    await advanceUnanswered(store, server);
     expect(vaultAwards()).toBe(0);
     const since = {
       awardId: 'since',
@@ -952,8 +939,7 @@ describe('a co-op day whose answer is lost', () => {
       return 'lose reply';
     };
     expect(await store.getState().advanceDay()).toBeNull();
-    server.getMode = 'ok';
-    server.onDaySave = undefined;
+    serverBack(server);
     await store.getState().advanceDay();
     await settle();
 
@@ -969,14 +955,8 @@ describe('a co-op day whose answer is lost', () => {
 
   it('has given its awards when the page was closed first', async () => {
     const { store, server, id } = await buildWorld([outcome('m-1')]);
-    server.onDaySave = () => {
-      server.getMode = 'fail';
-      return 'lose reply';
-    };
-    expect(await store.getState().advanceDay()).toBeNull();
-    await settle();
-    server.getMode = 'ok';
-    server.onDaySave = undefined;
+    await advanceUnanswered(store, server);
+    serverBack(server);
 
     dropLostDayAwards(id);
     await reload(id);
@@ -989,15 +969,9 @@ describe('a co-op day whose answer is lost', () => {
 
   it('shows its awards when something else changed the campaign first', async () => {
     const { store, server, host, id } = await buildWorld([outcome('m-1')]);
-    server.onDaySave = () => {
-      server.getMode = 'fail';
-      return 'lose reply';
-    };
-    expect(await store.getState().advanceDay()).toBeNull();
-    await settle();
+    await advanceUnanswered(store, server);
     expect(vaultAwards()).toBe(0);
-    server.getMode = 'ok';
-    server.onDaySave = undefined;
+    serverBack(server);
     host.commitGuestChange({ updatedAt: '3025-06-01T00:00:00.000Z' });
 
     await refresh(id);
@@ -1014,14 +988,8 @@ describe('a co-op day whose answer is lost', () => {
     'keeps its awards when the pilot was saved for another reason %s the changed campaign was read',
     async (_when, isOut) => {
       const { store, server, host, id } = await buildWorld([outcome('m-1')]);
-      server.onDaySave = () => {
-        server.getMode = 'fail';
-        return 'lose reply';
-      };
-      expect(await store.getState().advanceDay()).toBeNull();
-      await settle();
-      server.getMode = 'ok';
-      server.onDaySave = undefined;
+      await advanceUnanswered(store, server);
+      serverBack(server);
 
       const since = {
         awardId: 'since',
@@ -1066,12 +1034,7 @@ describe('a co-op day whose answer is lost', () => {
     usePilotStore.setState(({ pilots }) => ({
       pilots: pilots.map((pilot) => ({ ...pilot, battleRecords: [] })),
     }));
-    server.onDaySave = () => {
-      server.getMode = 'fail';
-      return 'lose reply';
-    };
-    expect(await store.getState().advanceDay()).toBeNull();
-    await settle();
+    await advanceUnanswered(store, server);
     // What the day left on the server, and a guest's change of the date back.
     const saved = server.pilots.get(VAULT_ID)!;
     server.pilots.set(VAULT_ID, {
@@ -1082,8 +1045,7 @@ describe('a co-op day whose answer is lost', () => {
       updatedAt: '3025-06-01T00:00:00.000Z',
       currentDate: new Date(startDate).toISOString(),
     });
-    server.getMode = 'ok';
-    server.onDaySave = undefined;
+    serverBack(server);
 
     expect(await store.getState().advanceDay()).not.toBeNull();
     await settle();
@@ -1119,18 +1081,12 @@ describe('a co-op day whose answer is lost', () => {
       const offline = (async () => {
         throw new TypeError('network down');
       }) as unknown as typeof fetch;
-      server.onDaySave = () => {
-        server.getMode = 'fail';
-        return 'lose reply';
-      };
       for (const attempt of ['first', 'second']) {
         global.fetch = attempt === arrived ? online : offline;
-        expect(await store.getState().advanceDay()).toBeNull();
-        await settle();
+        await advanceUnanswered(store, server);
       }
       global.fetch = online;
-      server.getMode = 'ok';
-      server.onDaySave = undefined;
+      serverBack(server);
       expect(vaultAwards()).toBe(0);
 
       await refresh(id);
@@ -1658,10 +1614,8 @@ describe('co-op host: a week is one save', () => {
 
   it('saves the day on which a battle, an offer or a decision comes up before it goes on', async () => {
     const world = await buildWorld();
-    const { openedOn, offeredOn } = {
-      openedOn: '3025-01-06',
-      offeredOn: '3025-01-04',
-    };
+    const openedOn = '3025-01-06';
+    const offeredOn = '3025-01-04';
     let runs = 0;
     getDayPipeline().register({
       id: 'matters',
@@ -1844,31 +1798,7 @@ describe('a month in one go is the same campaign as day by day', () => {
           arrivesOn: day(10).slice(0, 10),
         },
       ],
-      refitOrders: [
-        {
-          id: 'refit-1',
-          unitId: 'u1',
-          targetConfiguration: STANDARD_50_TON_CONFIGURATION,
-          targetDesign: {
-            unitRef: 'custom-atlas',
-            sourceVersion: 1,
-            chassis: 'Atlas',
-            variant: 'Refit',
-            limits: {
-              unitId: 'u1',
-              maxArmorPerLocation: { left_arm: 30 },
-              maxStructurePerLocation: { left_arm: 17 },
-              maxAmmoPerBin: {},
-            },
-          },
-          refitClass: RefitClass.VariantUpgrade,
-          estimatedCost: 1,
-          estimatedHours: 40,
-          hoursCompleted: 0,
-          status: 'in-progress',
-          createdAt: '3025-01-01T00:00:00.000Z',
-        },
-      ],
+      refitOrders: [atlasRefit(40)],
     } as never);
     const reports = [];
     for (const days of presses) {

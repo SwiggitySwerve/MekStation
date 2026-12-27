@@ -21,13 +21,6 @@ import { isAtHomeDoor } from '@/utils/browserPage';
  * event without a visible warning stays silent. Unmount removes the listeners
  * and the warning, so React strict mode's remount leaves a single toast.
  *
- * @example
- * ```tsx
- * function App() {
- *   useOfflineIndicator();
- *   return <div>App content</div>;
- * }
- * ```
  */
 export function useOfflineIndicator(pathname?: string): void {
   const { showToast, dismissToast } = useToast();

@@ -34,6 +34,7 @@ import { tellsTeam, UNTOLD_TEAM } from './marks';
 import { displacements } from './shownEvents.movement';
 import { FALL_ON_UNIT } from './shownEvents.nested';
 import {
+  type ICut,
   COMMAND_DICE,
   each,
   isRecord,
@@ -74,16 +75,14 @@ const BETWEEN: Gate = { attacker: 'contact', target: 'contact' };
 const NUMBER: Gate = { attacker: 'identified', target: 'contact' };
 const WORKING: Gate = { attacker: 'exact', target: 'contact' };
 
-const nemesisShot: IRule = {
-  ...partyRule({ shot: 'targetId' }, {
-    targetId: { shot: 'contact' },
-    toHitNumber: { attacker: 'identified', shot: 'contact' },
-    modifiers: { attacker: 'exact', shot: 'contact' },
-  } satisfies Record<
-    keyof NonNullable<IWeaponAttackData['nemesisShots']>[number],
-    Field
-  >),
-};
+const nemesisShot: IRule = partyRule({ shot: 'targetId' }, {
+  targetId: { shot: 'contact' },
+  toHitNumber: { attacker: 'identified', shot: 'contact' },
+  modifiers: { attacker: 'exact', shot: 'contact' },
+} satisfies Record<
+  keyof NonNullable<IWeaponAttackData['nemesisShots']>[number],
+  Field
+>);
 
 /**
  * The guns of a declaration. `number` and `working` gate the to-hit figures,
@@ -126,11 +125,11 @@ const stepOut: Field = (value, cut) =>
     ? value
     : undefined;
 
-/** The units listed, not the attacks: more would tell of units left out. */
-const revealedAttackCount: Field = (_value, cut) => {
+/** The listed units that are own or in sight; an empty list is kept. */
+const shownAttackers = (cut: ICut): unknown[] | undefined => {
   const { unitIds } = cut.payload;
   return Array.isArray(unitIds)
-    ? unitIds.filter((id) => cut.knows(id)).length
+    ? unitIds.filter((id) => cut.knows(id))
     : undefined;
 };
 
@@ -260,9 +259,9 @@ export const ATTACK_RULES = {
     strafing: BY,
   } satisfies Record<keyof IAttackDeclaredPayload, Field>),
   [GameEventType.AttacksRevealed]: publicRule({
-    unitIds: (value, cut) =>
-      Array.isArray(value) ? value.filter((id) => cut.knows(id)) : undefined,
-    attackCount: revealedAttackCount,
+    unitIds: (_value, cut) => shownAttackers(cut),
+    // The units listed, not the attacks: more would tell of units left out.
+    attackCount: (_value, cut) => shownAttackers(cut)?.length,
   } satisfies Record<keyof IAttacksRevealedPayload, Field>),
   [GameEventType.AttackResolved]: attackResolved,
   [GameEventType.DamageApplied]: damageApplied,

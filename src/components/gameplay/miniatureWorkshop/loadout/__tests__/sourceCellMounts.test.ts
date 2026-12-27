@@ -1,4 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -78,10 +77,9 @@ const state = (
 });
 
 /** Source-derived mounts only, as `location:slots` keys. */
-function sourceKeys(s: IStockLoadedState, equipmentId?: string) {
+function sourceKeys(s: IStockLoadedState) {
   return stockStateMounts(s)
     .slice(s.equipment.length)
-    .filter((m) => !equipmentId || m.equipmentId === equipmentId)
     .map((m) => m.location + ':' + (m.slots ?? []).join(','));
 }
 

@@ -31,10 +31,18 @@ export function fakeFolder(
   };
 }
 
-export function fakeFolderServer(initial: IFakeFolder[]): {
-  folders: IFakeFolder[];
-} {
-  const server = { folders: initial };
+export function fakeFolderServer(initial: IFakeFolder[]) {
+  const server = {
+    folders: initial,
+    requests: [] as string[],
+    /** Ids the bulk add route reports as failed. */
+    refused: new Set<string>(),
+    /** Every request fails while this is set. */
+    down: false,
+    running: 0,
+    /** The most item lists that were being read at one time. */
+    mostAtOnce: 0,
+  };
   const reply = (body: unknown, status = 200) =>
     ({ ok: status < 400, status, json: async () => body }) as Response;
 
@@ -42,6 +50,8 @@ export function fakeFolderServer(initial: IFakeFolder[]): {
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      server.requests.push(`${method} ${String(input)}`);
+      if (server.down) return reply({ error: 'Database is closed.' }, 500);
       const match = /^\/api\/vault\/folders(?:\/([^/]+))?(\/items)?$/.exec(
         String(input),
       );
@@ -66,10 +76,23 @@ export function fakeFolderServer(initial: IFakeFolder[]): {
         }
         return reply({ success: true });
       }
-      if (method === 'GET') return reply({ items: target.items });
+      if (method === 'GET') {
+        server.running += 1;
+        server.mostAtOnce = Math.max(server.mostAtOnce, server.running);
+        await Promise.resolve();
+        server.running -= 1;
+        return reply({ items: target.items });
+      }
       if (method === 'POST') {
-        target.items.push(...(body.items as IFakeFolder['items']));
-        return reply({ success: true, added: body.items.length, failed: 0 });
+        const accepted = (body.items as IFakeFolder['items']).filter(
+          (item) => !server.refused.has(item.itemId),
+        );
+        target.items.push(...accepted);
+        return reply({
+          success: true,
+          added: accepted.length,
+          failed: body.items.length - accepted.length,
+        });
       }
       target.items = target.items.filter(
         (item) =>

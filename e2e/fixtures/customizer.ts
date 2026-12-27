@@ -477,8 +477,6 @@ export async function getOmniMechState(
   isOmni: boolean;
   baseChassisHeatSinks: number;
   equipmentCount: number;
-  podMountedCount: number;
-  fixedCount: number;
 } | null> {
   return page.evaluate((id) => {
     const registry = window.__UNIT_REGISTRY__;
@@ -493,13 +491,6 @@ export async function getOmniMechState(
     }
 
     const state = store.getState();
-    const podMountedCount = state.equipment.filter(
-      (eq) => eq.isOmniPodMounted,
-    ).length;
-    const fixedCount = state.equipment.filter(
-      (eq) => !eq.isOmniPodMounted,
-    ).length;
-
     return {
       id: state.id,
       name: state.name,
@@ -507,8 +498,6 @@ export async function getOmniMechState(
       isOmni: state.isOmni,
       baseChassisHeatSinks: state.baseChassisHeatSinks,
       equipmentCount: state.equipment.length,
-      podMountedCount,
-      fixedCount,
     };
   }, unitId);
 }

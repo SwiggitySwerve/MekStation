@@ -19,6 +19,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { D6Roller } from '../diceTypes';
 import type { IOrderLog } from '../orderLog';
+import type { FlownLog } from './flightAction';
 import type { IRunwayObstacle } from './runway';
 
 import { struckInGroupsEvents } from '../fallOnUnit';
@@ -260,9 +261,7 @@ export function appendLanding<Log extends ICombatLog>(
   kind: LandingKind,
   grid: IHexGrid,
   d6Roller: D6Roller,
-):
-  | { readonly ok: true; readonly log: Log }
-  | { readonly ok: false; readonly reason: string } {
+): FlownLog<Log> {
   const unit = log.currentState.units[unitId];
   if (!unit) return { ok: false, reason: 'Unknown unit' };
   const plan = planLanding(log, unit, kind, grid);

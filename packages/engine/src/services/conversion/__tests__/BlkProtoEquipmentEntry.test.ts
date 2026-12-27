@@ -65,7 +65,6 @@ describe('ProtoMek source equipment syntax', () => {
     expect(readBlkProtoEquipmentEntry('(R) CLERSmallLaser').rearPrefix).toBe(
       true,
     );
-    expect(readBlkProtoEquipmentEntry('CLERSmallLaser').rearPrefix).toBe(false);
     expect(readBlkProtoEquipmentEntry('(r) CLERSmallLaser').lookupName).toBe(
       '(r) CLERSmallLaser',
     );

@@ -53,10 +53,7 @@ import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequ
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';
 import { type ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
-import {
-  campaignIntentIdentityDeps,
-  replayCommittedIntent,
-} from '@/lib/multiplayer/server/campaignIntentIdentity';
+import { replayCommittedIntent } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import { CampaignSavedThrough } from '@/lib/multiplayer/server/campaignSavedThrough';
 
 import type {
@@ -75,7 +72,6 @@ import {
   applyHostIntentLocked,
   applyRosterUnitChangeLocked,
   creditSalvagePoolLocked,
-  handleIntentLocked,
   openLocked,
   resultOfDoor,
   type MissionForceResult,
@@ -368,41 +364,21 @@ export class CampaignMatchHost {
   // Intent handling — validate / commit / broadcast
 
   /**
-   * Process one campaign intent through the closed-check, malformed-
-   * check, validate, commit, broadcast sequence.
-   *
-   * `rawIntent` is typed `unknown` because it arrives off the wire — the
-   * malformed-check is a real zod parse, not a type assertion. A
-   * structurally-invalid envelope is rejected with
-   * `reason: 'malformed-intent'` before any state is touched.
-   *
-   * Returns a `CampaignIntentResult`: on success the committed (and now
-   * sequenced) events; on rejection the typed error. The host also
-   * broadcasts the committed events to every subscriber before
-   * returning, so a test can assert on either the return value or the
-   * subscriber buffer.
-   */
-  handleIntent = async (rawIntent: unknown): Promise<CampaignIntentResult> =>
-    this.runExclusive(() => handleIntentLocked(this.doorContext(), rawIntent));
-
-  /**
    * Whether `intent` has already committed under its identity, so the host
    * doors would answer it by replay (or as a conflicting reuse of its id).
    * The same receipt read those doors run; outside the lock, read only.
    */
   hasCommittedIntent = async (intent: CampaignHostCommand): Promise<boolean> =>
-    (await replayCommittedIntent(
-      campaignIntentIdentityDeps(this.campaignId, this.eventStore),
-      intent,
-    )) !== null;
+    (await replayCommittedIntent(this.campaignId, this.eventStore, intent)) !==
+    null;
 
   /**
-   * Convenience for the host's OWN actions (e.g. a host UI clicking
-   * "advance day"). Takes an `ICampaignIntent` directly — it is already
-   * trusted, so the malformed-check is skipped, but it still runs the
-   * authoritative-state validation so a host action that breaks the
-   * ledger invariant (over-spend) is rejected just like a guest's. It
-   * also takes the host-only ApplyGmIntervention (a GM funds correction).
+   * Commit one intent: closed-check, replay by intent id, validation against
+   * the authoritative state, commit, and a broadcast to every subscriber
+   * before returning. Takes a typed intent, so what arrives off the wire is
+   * parsed before it gets here. Guest proposals come through the GM arbiter,
+   * and the host-only ApplyGmIntervention (a GM funds correction) comes here
+   * too.
    */
   applyHostIntent = async (
     intent: CampaignHostCommand,

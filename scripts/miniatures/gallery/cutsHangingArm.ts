@@ -2,7 +2,6 @@
  * A welded shoulder can overhang a hanging arm that angles away from the
  * torso. Use the open space under the shoulder instead of splitting the
  * arm lengthwise. Its surface details carry no weapon attribution.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type {
   IMiniatureSurface,

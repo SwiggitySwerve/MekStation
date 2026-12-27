@@ -1,3 +1,5 @@
+import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules';
+
 import {
   Facing,
   TerrainType,
@@ -51,5 +53,39 @@ export function randomGrid(random: () => number): IHexGrid {
       grid = setHex(grid, hex.coord, '', 1);
     }
   }
+  return grid;
+}
+
+export const TRIPOD_TURN_RULES: IGroundTurnRules = {
+  turnsAreFree: false,
+  onlyFirstOfConsecutiveTurnsCosts: true,
+};
+
+/**
+ * Two corridors from `(0, 0)` facing North to `(0, 2)`, everything else a cliff.
+ * - Straight South over a level-1 hill at `(0, 1)`: 4 entry MP. Turning costs a
+ *   biped 3 (total 7), an intact tripod 1 (total 5) and nothing after standing
+ *   (total 4).
+ * - Flat arc `(1, 0) -> (1, 1) -> (0, 2)`: 3 entry MP. Ending on the path
+ *   facing, turns cost a biped 4 (total 7), a tripod 3 (total 6) and 2 after
+ *   standing (total 5). Ending facing South, a biped pays 5 (total 8), a tripod
+ *   4 (total 7) and 3 after standing (total 6).
+ * After standing, the arc's 3 turning MP do not exceed the net North-to-South
+ * turn, so a search that prices that turn keeps the arc instead of the 4 MP
+ * straight route.
+ */
+export function twoCorridorGrid(): IHexGrid {
+  // Elevation 5 is a cliff no ground 'Mech can climb.
+  let grid = createHexGrid({ radius: 4 });
+  for (const hex of grid.hexes.values()) {
+    grid = setHex(grid, hex.coord, '', 5);
+  }
+  grid = setHex(grid, { q: 0, r: 0 }, '', 0);
+  grid = setHex(grid, { q: 0, r: 2 }, '', 0);
+  // Straight South hill: 2 + 2 = 4 entry MP.
+  grid = setHex(grid, { q: 0, r: 1 }, '', 1);
+  // Flat clear arc: 1 + 1 + 1 = 3 entry MP.
+  grid = setHex(grid, { q: 1, r: 0 }, '', 0);
+  grid = setHex(grid, { q: 1, r: 1 }, '', 0);
   return grid;
 }

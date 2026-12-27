@@ -19,29 +19,17 @@ import { describe, expect, it } from '@jest/globals';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
-import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
+import {
+  createMinimalUnitState,
+  createMinimalWeapon,
+} from '@/simulation/runner/SimulationRunnerSupport';
 import { GameSide, type IUnitGameState } from '@/types/gameplay';
 
+import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
 import { buildWeaponAttack, buildWeaponAttacks } from '../weaponAttackBuilder';
 
-function makeMediumLaser(
-  id: string,
-  overrides: Partial<IWeapon> = {},
-): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-    location: 'center_torso',
-    ...overrides,
-  };
+function makeMediumLaser(id: string, location: string): IWeapon {
+  return { ...createMinimalWeapon(id), location };
 }
 
 function makeAttacker(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
@@ -51,19 +39,26 @@ function makeAttacker(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
   };
 }
 
+function builtIds(
+  ids: string[],
+  unitWeapons: IWeapon[],
+  attackerUnit: IUnitGameState,
+): string[] {
+  return buildWeaponAttacks(ids, unitWeapons, 'attacker-1', undefined, {
+    attackerUnit,
+  }).map((w) => w.weaponId);
+}
+
 describe('weaponAttackBuilder sibling roster legality and manifest fallback', () => {
   it('preserves surviving identical siblings in buildWeaponAttack and buildWeaponAttacks on manifest-less units with one legacy weaponsDestroyed or destroyedEquipment entry', () => {
-    const ml0 = makeMediumLaser('ml-0', { location: 'left_arm' });
-    const ml1 = makeMediumLaser('ml-1', { location: 'right_arm' });
-    const ml2 = makeMediumLaser('ml-2', { location: 'center_torso' });
+    const ml0 = makeMediumLaser('ml-0', 'left_arm');
+    const ml1 = makeMediumLaser('ml-1', 'right_arm');
+    const ml2 = makeMediumLaser('ml-2', 'center_torso');
     const unitWeapons = [ml0, ml1, ml2];
 
     const byWeaponsDestroyed = makeAttacker({
       componentDamage: {
-        ...createMinimalUnitState('attacker-1', GameSide.Player, {
-          q: 0,
-          r: 0,
-        }).componentDamage!,
+        ...DEFAULT_COMPONENT_DAMAGE,
         weaponsDestroyed: ['Medium Laser'],
       },
     });
@@ -81,30 +76,20 @@ describe('weaponAttackBuilder sibling roster legality and manifest fallback', ()
 
     // Declaring only surviving siblings or declaring in reverse order must
     // budget against the stable unitWeapons roster while preserving declaration order.
+    expect(builtIds(['ml-1'], unitWeapons, byWeaponsDestroyed)).toEqual([
+      'ml-1',
+    ]);
     expect(
-      buildWeaponAttacks(['ml-1'], unitWeapons, 'attacker-1', undefined, {
-        attackerUnit: byWeaponsDestroyed,
-      }).map((w) => w.weaponId),
-    ).toEqual(['ml-1']);
-    expect(
-      buildWeaponAttacks(
-        ['ml-2', 'ml-1', 'ml-0'],
-        unitWeapons,
-        'attacker-1',
-        undefined,
-        { attackerUnit: byWeaponsDestroyed },
-      ).map((w) => w.weaponId),
+      builtIds(['ml-2', 'ml-1', 'ml-0'], unitWeapons, byWeaponsDestroyed),
     ).toEqual(['ml-2', 'ml-1']);
 
     // Duplicate IDs remain deduplicated in declaration order alongside legacy budgeting.
     expect(
-      buildWeaponAttacks(
+      builtIds(
         ['ml-2', 'ml-2', 'ml-0', 'ml-1'],
         unitWeapons,
-        'attacker-1',
-        undefined,
-        { attackerUnit: byWeaponsDestroyed },
-      ).map((w) => w.weaponId),
+        byWeaponsDestroyed,
+      ),
     ).toEqual(['ml-2', 'ml-1']);
 
     // Single legacy name in destroyedEquipment disables only ml-0.
@@ -112,67 +97,40 @@ describe('weaponAttackBuilder sibling roster legality and manifest fallback', ()
       destroyedEquipment: ['Medium Laser'],
     });
     expect(
-      buildWeaponAttacks(
-        ['ml-0', 'ml-1', 'ml-2'],
-        unitWeapons,
-        'attacker-1',
-        undefined,
-        { attackerUnit: byDestroyedEquipment },
-      ).map((w) => w.weaponId),
+      builtIds(['ml-0', 'ml-1', 'ml-2'], unitWeapons, byDestroyedEquipment),
     ).toEqual(['ml-1', 'ml-2']);
 
     // Two legacy names disable two siblings and preserve the third.
     const twoLegacyHits = makeAttacker({
       componentDamage: {
-        ...createMinimalUnitState('attacker-1', GameSide.Player, {
-          q: 0,
-          r: 0,
-        }).componentDamage!,
+        ...DEFAULT_COMPONENT_DAMAGE,
         weaponsDestroyed: ['Medium Laser', 'Medium Laser'],
       },
     });
     expect(
-      buildWeaponAttacks(
-        ['ml-0', 'ml-1', 'ml-2'],
-        unitWeapons,
-        'attacker-1',
-        undefined,
-        { attackerUnit: twoLegacyHits },
-      ).map((w) => w.weaponId),
+      builtIds(['ml-0', 'ml-1', 'ml-2'], unitWeapons, twoLegacyHits),
     ).toEqual(['ml-2']);
   });
 
   it('honors destroyed-location and un-IDd name-only manifest-slot priority so first-in-roster intact sibling stays buildable', () => {
-    const mlRa = makeMediumLaser('ml-ra', { location: 'right_arm' });
-    const mlLa = makeMediumLaser('ml-la', { location: 'left_arm' });
+    const mlRa = makeMediumLaser('ml-ra', 'right_arm');
+    const mlLa = makeMediumLaser('ml-la', 'left_arm');
     const unitWeapons = [mlRa, mlLa];
-    const baseDamage = createMinimalUnitState('attacker-1', GameSide.Player, {
-      q: 0,
-      r: 0,
-    }).componentDamage!;
 
     const destroyedArmAttacker = makeAttacker({
       destroyedLocations: ['left_arm'],
       componentDamage: {
-        ...baseDamage,
+        ...DEFAULT_COMPONENT_DAMAGE,
         weaponsDestroyed: ['Medium Laser'],
       },
     });
     expect(
-      buildWeaponAttacks(
-        ['ml-ra', 'ml-la'],
-        unitWeapons,
-        'attacker-1',
-        undefined,
-        {
-          attackerUnit: destroyedArmAttacker,
-        },
-      ).map((w) => w.weaponId),
+      builtIds(['ml-ra', 'ml-la'], unitWeapons, destroyedArmAttacker),
     ).toEqual(['ml-ra']);
 
     const nameOnlySlotAttacker = makeAttacker({
       componentDamage: {
-        ...baseDamage,
+        ...DEFAULT_COMPONENT_DAMAGE,
         weaponsDestroyed: ['Medium Laser'],
       },
       criticalSlotManifest: {
@@ -187,20 +145,12 @@ describe('weaponAttackBuilder sibling roster legality and manifest fallback', ()
       },
     });
     expect(
-      buildWeaponAttacks(
-        ['ml-ra', 'ml-la'],
-        unitWeapons,
-        'attacker-1',
-        undefined,
-        {
-          attackerUnit: nameOnlySlotAttacker,
-        },
-      ).map((w) => w.weaponId),
+      builtIds(['ml-ra', 'ml-la'], unitWeapons, nameOnlySlotAttacker),
     ).toEqual(['ml-ra']);
   });
 
   it('never overrides criticalSlotManifest when caller passes an incomplete selected-only unitWeapons subset', () => {
-    const ml1 = makeMediumLaser('ml-1', { location: 'right_arm' });
+    const ml1 = makeMediumLaser('ml-1', 'right_arm');
     const manifest: CriticalSlotManifest = {
       left_arm: [
         {
@@ -221,13 +171,9 @@ describe('weaponAttackBuilder sibling roster legality and manifest fallback', ()
         },
       ],
     };
-    const baseDamage = createMinimalUnitState('attacker-1', GameSide.Player, {
-      q: 0,
-      r: 0,
-    }).componentDamage!;
     const attacker = makeAttacker({
       componentDamage: {
-        ...baseDamage,
+        ...DEFAULT_COMPONENT_DAMAGE,
         weaponsDestroyed: ['Medium Laser'],
       },
       criticalSlotManifest: manifest,
@@ -240,17 +186,13 @@ describe('weaponAttackBuilder sibling roster legality and manifest fallback', ()
         attackerUnit: attacker,
       })?.weaponId,
     ).toBe('ml-1');
-    expect(
-      buildWeaponAttacks(['ml-1'], [ml1], 'attacker-1', undefined, {
-        attackerUnit: attacker,
-      }).map((w) => w.weaponId),
-    ).toEqual(['ml-1']);
+    expect(builtIds(['ml-1'], [ml1], attacker)).toEqual(['ml-1']);
   });
 
   it('enforces exact IDs, jammed mounts, and missing vs destroyed manifest slots without breaking healthy siblings', () => {
-    const ml0 = makeMediumLaser('ml-0', { location: 'left_arm' });
-    const ml1 = makeMediumLaser('ml-1', { location: 'right_arm' });
-    const ml2 = makeMediumLaser('ml-2', { location: 'center_torso' });
+    const ml0 = makeMediumLaser('ml-0', 'left_arm');
+    const ml1 = makeMediumLaser('ml-1', 'right_arm');
+    const ml2 = makeMediumLaser('ml-2', 'center_torso');
     const uac5: IWeapon = {
       ...ml0,
       id: 'uac-5-0',
@@ -259,41 +201,38 @@ describe('weaponAttackBuilder sibling roster legality and manifest fallback', ()
       location: 'right_torso',
     };
     const unitWeapons = [ml0, ml1, ml2, uac5];
-    const baseDamage = createMinimalUnitState('attacker-1', GameSide.Player, {
-      q: 0,
-      r: 0,
-    }).componentDamage!;
 
     // Exact ID + jammed mount: only ml-1 and uac-5-0 are blocked; ml-0 and ml-2 stay buildable.
     const exactAndJammed = makeAttacker({
       componentDamage: {
-        ...baseDamage,
+        ...DEFAULT_COMPONENT_DAMAGE,
         weaponsDestroyed: ['ml-1'],
       },
       jammedWeapons: ['uac-5-0'],
     });
     expect(
-      buildWeaponAttacks(
+      builtIds(
         ['ml-0', 'ml-1', 'ml-2', 'uac-5-0'],
         unitWeapons,
-        'attacker-1',
-        undefined,
-        { attackerUnit: exactAndJammed },
-      ).map((w) => w.weaponId),
+        exactAndJammed,
+      ),
     ).toEqual(['ml-0', 'ml-2']);
 
     // Manifest missing: true vs destroyed: true vs intact (and credited against legacy name).
+    const laserSlot = {
+      slotIndex: 0,
+      componentType: 'weapon',
+      componentName: 'Medium Laser',
+    } as const;
     const manifestMissingAndDestroyed = makeAttacker({
       componentDamage: {
-        ...baseDamage,
+        ...DEFAULT_COMPONENT_DAMAGE,
         weaponsDestroyed: ['Medium Laser'],
       },
       criticalSlotManifest: {
         left_arm: [
           {
-            slotIndex: 0,
-            componentType: 'weapon',
-            componentName: 'Medium Laser',
+            ...laserSlot,
             weaponId: 'ml-0',
             destroyed: false,
             missing: true,
@@ -301,18 +240,14 @@ describe('weaponAttackBuilder sibling roster legality and manifest fallback', ()
         ],
         right_arm: [
           {
-            slotIndex: 0,
-            componentType: 'weapon',
-            componentName: 'Medium Laser',
+            ...laserSlot,
             weaponId: 'ml-1',
             destroyed: false,
           },
         ],
         center_torso: [
           {
-            slotIndex: 0,
-            componentType: 'weapon',
-            componentName: 'Medium Laser',
+            ...laserSlot,
             weaponId: 'ml-2',
             destroyed: true,
           },
@@ -320,13 +255,11 @@ describe('weaponAttackBuilder sibling roster legality and manifest fallback', ()
       },
     });
     expect(
-      buildWeaponAttacks(
+      builtIds(
         ['ml-0', 'ml-1', 'ml-2'],
         unitWeapons,
-        'attacker-1',
-        undefined,
-        { attackerUnit: manifestMissingAndDestroyed },
-      ).map((w) => w.weaponId),
+        manifestMissingAndDestroyed,
+      ),
     ).toEqual(['ml-1']);
   });
 });

@@ -38,12 +38,6 @@ type ListResponse = {
 // Handler
 // =============================================================================
 
-/**
- * GET /api/replay-library/index — list every replay manifest entry. The
- * underlying reader transparently falls back to a backfill scan when the
- * index file is absent, so callers see a consistent response shape whether
- * or not the index has been materialized yet.
- */
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ListResponse | ApiErrorResponse>,

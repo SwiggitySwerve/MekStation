@@ -12,6 +12,7 @@ import type {
   GmCombatRewindPreviewResult,
 } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
+import { readBranchStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 export interface IPreviewBody {
@@ -45,17 +46,11 @@ export function readEffectiveRevision(
   stream: IEventHistoryStreamRef,
   branchId: string,
 ): number {
-  const row = getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `SELECT stream_revision AS revision
-         FROM event_journal_stream_heads
-        WHERE stream_type = ? AND stream_id = ? AND branch_id = ?`,
-    )
-    .get(stream.streamType, stream.streamId, branchId) as
-    | { readonly revision: number }
-    | undefined;
-  return row?.revision ?? 0;
+  return readBranchStreamHead(
+    getSQLiteService().getDatabase(),
+    stream,
+    branchId,
+  ).revision;
 }
 
 /**

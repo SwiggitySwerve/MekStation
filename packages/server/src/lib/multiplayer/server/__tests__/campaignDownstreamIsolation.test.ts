@@ -41,9 +41,8 @@ const SECOND = 'SOURCE-EVENT-TWO';
 class HostileSocket extends MockWireSocket {
   public sendAttempts = 0;
 
-  public override send(data: string): void {
+  public override send(_data: string): void {
     this.sendAttempts += 1;
-    void data;
     throw new Error('downstream socket is broken');
   }
 }

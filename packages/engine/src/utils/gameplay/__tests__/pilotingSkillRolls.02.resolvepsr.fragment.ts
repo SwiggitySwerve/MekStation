@@ -20,85 +20,55 @@ describe('Piloting Skill Rolls', () => {
   describe('resolvePSR', () => {
     it('applies source-backed Stable relief to kick and push PSRs', () => {
       const roller = makeDiceSequence([2, 2, 2, 2]); // total = 4 twice
-      const kicked = resolvePSR({
-        pilotingSkill: 5,
-        psr: createKickedPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: roller,
-        unitQuirks: [UNIT_QUIRK_IDS.STABLE],
-      });
-      const pushed = resolvePSR({
-        pilotingSkill: 5,
-        psr: createPushedPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: roller,
-        unitQuirks: [UNIT_QUIRK_IDS.STABLE],
-      });
+      for (const createPSR of [createKickedPSR, createPushedPSR]) {
+        const result = resolvePSR({
+          pilotingSkill: 5,
+          psr: createPSR('unit-1'),
+          componentDamage: DEFAULT_COMP_DAMAGE,
+          pilotWounds: 0,
+          diceRoller: roller,
+          unitQuirks: [UNIT_QUIRK_IDS.STABLE],
+        });
 
-      expect(kicked).toMatchObject({ targetNumber: 4, passed: true });
-      expect(pushed).toMatchObject({ targetNumber: 4, passed: true });
-      expect(kicked.modifiers).toEqual([
-        { name: 'Piloting quirks', source: 'quirk', value: -1 },
-      ]);
-      expect(pushed.modifiers).toEqual([
-        { name: 'Piloting quirks', source: 'quirk', value: -1 },
-      ]);
+        expect(result).toMatchObject({ targetNumber: 4, passed: true });
+        expect(result.modifiers).toEqual([
+          { name: 'Piloting quirks', source: 'quirk', value: -1 },
+        ]);
+      }
     });
 
     it('applies source-backed Easy Pilot relief only to eligible PSRs for pilots worse than 3', () => {
       const roller = makeDiceSequence([2, 2, 2, 2, 2, 2, 2, 2]);
-      const terrain = resolvePSR({
-        pilotingSkill: 5,
-        psr: createRubblePSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: roller,
-        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      });
-      const damage = resolvePSR({
-        pilotingSkill: 5,
-        psr: createPlainPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: roller,
-        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      });
-      const skilledPilot = resolvePSR({
-        pilotingSkill: 3,
-        psr: createRubblePSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: roller,
-        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      });
-      const kicked = resolvePSR({
-        pilotingSkill: 5,
-        psr: createKickedPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: roller,
-        unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      });
+      const relief = [{ name: 'Piloting quirks', source: 'quirk', value: -1 }];
+      for (const [
+        createPSR,
+        pilotingSkill,
+        targetNumber,
+        passed,
+        modifiers,
+      ] of [
+        [createRubblePSR, 5, 4, true, relief],
+        [createPlainPSR, 5, 4, true, relief],
+        [createRubblePSR, 3, 3, true, []],
+        [createKickedPSR, 5, 5, false, []],
+      ] as const) {
+        const result = resolvePSR({
+          pilotingSkill,
+          psr: createPSR('unit-1'),
+          componentDamage: DEFAULT_COMP_DAMAGE,
+          pilotWounds: 0,
+          diceRoller: roller,
+          unitQuirks: [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+        });
 
-      expect(terrain).toMatchObject({ targetNumber: 4, passed: true });
-      expect(damage).toMatchObject({ targetNumber: 4, passed: true });
-      expect(skilledPilot).toMatchObject({ targetNumber: 3, passed: true });
-      expect(kicked).toMatchObject({ targetNumber: 5, passed: false });
-      expect(terrain.modifiers).toEqual([
-        { name: 'Piloting quirks', source: 'quirk', value: -1 },
-      ]);
-      expect(damage.modifiers).toEqual([
-        { name: 'Piloting quirks', source: 'quirk', value: -1 },
-      ]);
-      expect(skilledPilot.modifiers).toEqual([]);
-      expect(kicked.modifiers).toEqual([]);
+        expect(result).toMatchObject({ targetNumber, passed });
+        expect(result.modifiers).toEqual(modifiers);
+      }
     });
 
     it('suppresses Cramped Cockpit PSR penalties when pilot has Small Pilot', () => {
       const roller = makeDiceSequence([2, 2, 2, 2]);
-      const cramped = resolvePSR({
+      const crampedInput = () => ({
         pilotingSkill: 5,
         psr: createPlainPSR('unit-1'),
         componentDamage: DEFAULT_COMP_DAMAGE,
@@ -106,13 +76,9 @@ describe('Piloting Skill Rolls', () => {
         diceRoller: roller,
         unitQuirks: [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
       });
+      const cramped = resolvePSR(crampedInput());
       const smallPilot = resolvePSR({
-        pilotingSkill: 5,
-        psr: createPlainPSR('unit-1'),
-        componentDamage: DEFAULT_COMP_DAMAGE,
-        pilotWounds: 0,
-        diceRoller: roller,
-        unitQuirks: [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
+        ...crampedInput(),
         pilotAbilities: ['small_pilot'],
       });
 

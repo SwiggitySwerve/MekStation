@@ -8,7 +8,6 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import * as provenance from './facts-provenance.mjs';
 import { FACT_FAMILIES } from './facts.mjs';
 import {
   CORE_DERIVER_FILE,

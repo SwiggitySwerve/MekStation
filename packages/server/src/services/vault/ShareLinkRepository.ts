@@ -1,14 +1,9 @@
-/**
- * Share Link Repository
- *
- * Handles persistence of share links to SQLite.
- */
-
 import type {
   IShareLink,
   IStoredShareLink,
   IShareLinkOptions,
   IShareLinkRedeemResult,
+  IShareLinkError,
   PermissionScopeType,
   ContentCategory,
 } from '@/types/vault';
@@ -26,9 +21,13 @@ import {
 /** Token length in bytes (will be base64url encoded to ~32 chars) */
 const TOKEN_LENGTH = 24;
 
-/**
- * Repository for share link persistence
- */
+function refused(
+  message: string,
+  errorCode: IShareLinkError['errorCode'],
+): IShareLinkRedeemResult {
+  return { success: false, error: { message, errorCode } };
+}
+
 export class ShareLinkRepository {
   private initialized = false;
 
@@ -79,9 +78,6 @@ export class ShareLinkRepository {
     return Buffer.from(bytes).toString('base64url');
   }
 
-  /**
-   * Create a new share link
-   */
   readonly create = async (
     scopeType: PermissionScopeType,
     scopeId: string | null,
@@ -131,9 +127,6 @@ export class ShareLinkRepository {
     };
   };
 
-  /**
-   * Get share link by ID
-   */
   readonly getById = async (id: string): Promise<IShareLink | null> => {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
@@ -145,9 +138,6 @@ export class ShareLinkRepository {
     return row ? this.rowToLink(row) : null;
   };
 
-  /**
-   * Get share link by token
-   */
   readonly getByToken = async (token: string): Promise<IShareLink | null> => {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
@@ -159,9 +149,6 @@ export class ShareLinkRepository {
     return row ? this.rowToLink(row) : null;
   };
 
-  /**
-   * Get all active share links
-   */
   readonly getActive = async (): Promise<IShareLink[]> => {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
@@ -175,9 +162,6 @@ export class ShareLinkRepository {
     return rows.map((row) => this.rowToLink(row));
   };
 
-  /**
-   * Get all share links
-   */
   readonly getAll = async (): Promise<IShareLink[]> => {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
@@ -199,7 +183,6 @@ export class ShareLinkRepository {
     const now = new Date().toISOString();
 
     // Atomic update with all validation conditions
-    // This prevents race conditions where two requests could both pass maxUses check
     const result = database
       .prepare(`
       UPDATE vault_share_links 
@@ -212,128 +195,55 @@ export class ShareLinkRepository {
       .run(token, now);
 
     if (result.changes === 0) {
-      // Update failed - fetch link to determine specific error
       const link = await this.getByToken(token);
 
-      if (!link) {
-        return {
-          success: false,
-          error: {
-            message: 'Share link not found',
-            errorCode: 'NOT_FOUND' as const,
-          },
-        };
-      }
-
-      if (!link.isActive) {
-        return {
-          success: false,
-          error: {
-            message: 'Share link is inactive',
-            errorCode: 'INACTIVE' as const,
-          },
-        };
-      }
-
+      if (!link) return refused('Share link not found', 'NOT_FOUND');
+      if (!link.isActive) return refused('Share link is inactive', 'INACTIVE');
       if (!isVaultExpiryValid(link.expiresAt, new Date(now).getTime())) {
-        return {
-          success: false,
-          error: {
-            message: 'Share link has expired',
-            errorCode: 'EXPIRED' as const,
-          },
-        };
+        return refused('Share link has expired', 'EXPIRED');
       }
-
       if (link.maxUses !== null && link.useCount >= link.maxUses) {
-        return {
-          success: false,
-          error: {
-            message: 'Share link has reached maximum uses',
-            errorCode: 'MAX_USES' as const,
-          },
-        };
+        return refused('Share link has reached maximum uses', 'MAX_USES');
       }
 
       // Shouldn't reach here, but handle gracefully
-      return {
-        success: false,
-        error: {
-          message: 'Share link validation failed',
-          errorCode: 'INVALID' as const,
-        },
-      };
+      return refused('Share link validation failed', 'INVALID');
     }
 
     const updatedLink = await this.getByToken(token);
     return { success: true, data: { link: updatedLink! } };
   };
 
-  /**
-   * Deactivate a share link
-   */
-  readonly deactivate = async (id: string): Promise<boolean> => {
+  private async write(sql: string, ...values: unknown[]): Promise<boolean> {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
 
-    const result = database
-      .prepare('UPDATE vault_share_links SET is_active = 0 WHERE id = ?')
-      .run(id);
+    return database.prepare(sql).run(...values).changes > 0;
+  }
 
-    return result.changes > 0;
-  };
+  readonly deactivate = (id: string): Promise<boolean> =>
+    this.write('UPDATE vault_share_links SET is_active = 0 WHERE id = ?', id);
 
-  /**
-   * Reactivate a share link
-   */
-  readonly reactivate = async (id: string): Promise<boolean> => {
-    await this.initialize();
-    const database = getSQLiteService().getDatabase();
+  readonly reactivate = (id: string): Promise<boolean> =>
+    this.write('UPDATE vault_share_links SET is_active = 1 WHERE id = ?', id);
 
-    const result = database
-      .prepare('UPDATE vault_share_links SET is_active = 1 WHERE id = ?')
-      .run(id);
+  readonly updateLabel = (id: string, label: string | null): Promise<boolean> =>
+    this.write(
+      'UPDATE vault_share_links SET label = ? WHERE id = ?',
+      label,
+      id,
+    );
 
-    return result.changes > 0;
-  };
-
-  /**
-   * Update share link label
-   */
-  readonly updateLabel = async (
-    id: string,
-    label: string | null,
-  ): Promise<boolean> => {
-    await this.initialize();
-    const database = getSQLiteService().getDatabase();
-
-    const result = database
-      .prepare('UPDATE vault_share_links SET label = ? WHERE id = ?')
-      .run(label, id);
-
-    return result.changes > 0;
-  };
-
-  /**
-   * Update share link expiry
-   */
-  readonly updateExpiry = async (
+  readonly updateExpiry = (
     id: string,
     expiresAt: string | null,
-  ): Promise<boolean> => {
-    await this.initialize();
-    const database = getSQLiteService().getDatabase();
+  ): Promise<boolean> =>
+    this.write(
+      'UPDATE vault_share_links SET expires_at = ? WHERE id = ?',
+      expiresAt,
+      id,
+    );
 
-    const result = database
-      .prepare('UPDATE vault_share_links SET expires_at = ? WHERE id = ?')
-      .run(expiresAt, id);
-
-    return result.changes > 0;
-  };
-
-  /**
-   * Update share link max uses
-   */
   readonly updateMaxUses = async (
     id: string,
     maxUses: number | null,
@@ -354,9 +264,6 @@ export class ShareLinkRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Delete a share link
-   */
   readonly delete = async (id: string): Promise<boolean> => {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
@@ -368,9 +275,6 @@ export class ShareLinkRepository {
     return result.changes > 0;
   };
 
-  /**
-   * Convert database row to IShareLink
-   */
   private rowToLink(row: IStoredShareLink): IShareLink {
     return {
       id: row.id,

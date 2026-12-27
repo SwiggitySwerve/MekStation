@@ -222,12 +222,9 @@ describe('Unit Validation Initialization', () => {
       const registry = getUnitValidationRegistry();
 
       // Look up a known universal rule
-      if (UNIVERSAL_VALIDATION_RULES.length > 0) {
-        const firstUniversalRuleId = UNIVERSAL_VALIDATION_RULES[0].id;
-        const rule = registry.getRule(firstUniversalRuleId);
-        expect(rule).toBeDefined();
-        expect(rule?.id).toBe(firstUniversalRuleId);
-      }
+      const rule = registry.getRule('VAL-UNIV-001');
+      expect(rule).toBeDefined();
+      expect(rule?.id).toBe('VAL-UNIV-001');
     });
 
     it('should preserve hierarchy order and priority within each level', () => {

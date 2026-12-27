@@ -33,8 +33,6 @@ import {
 } from './EncounterOpeningReceipt';
 import { isHostedEncounterLink } from './HostedEncounterLink';
 
-export { hasOrdinaryBattle } from './EncounterOpeningReceipt';
-
 const mismatch = 'Battle does not match its accepted encounter opening.';
 const refresh =
   'Campaign battle settings changed. Refresh the encounter and review the saved rules.';

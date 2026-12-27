@@ -1,7 +1,6 @@
 /**
  * Three laser mouths on a continuous chest casting. They may share a
  * tapered base or have a paint seam across one of the three shafts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {

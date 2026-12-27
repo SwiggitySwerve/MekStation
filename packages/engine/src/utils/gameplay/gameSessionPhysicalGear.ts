@@ -1,15 +1,14 @@
-import type { IPhysicalAttackDeclaredPayload } from '@/types/gameplay';
-
+/**
+ * What the gear of either unit adds to a resolved melee attack: spikes answer
+ * the striker, and a retractable blade checks for a critical and may break.
+ */
 import {
   type CombatLocation,
   GamePhase,
   type IGameSession,
   type IHexGrid,
+  type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
-/**
- * What the gear of either unit adds to a resolved melee attack: spikes answer
- * the striker, and a retractable blade checks for a critical and may break.
- */
 import { entryAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';

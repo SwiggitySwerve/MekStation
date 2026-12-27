@@ -1,11 +1,5 @@
 /**
- * Prepared hardpoint registry tests: verifies the committed registry loads all
- * prepared bodies with zero drops, maps Wasp `right-elbow` to RIGHT_FOREARM /
- * Right Arm and `left-shin` to LOWER, records Catapult arm pods without
- * forearms or hands, and exposes calibrated sectionCuts, seat roles,
- * emptyCovers and customSeats across all 3 approved bodies.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ * The committed prepared-body tables load with nothing dropped.
  */
 import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';

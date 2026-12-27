@@ -1,6 +1,5 @@
 /**
  * Limit weapon fitting to the hull between a rigid quadruped's raised legs.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type {
   ISectionCut,

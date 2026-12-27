@@ -123,24 +123,8 @@ export class PilotService {
   listActivePilots = (): readonly IPilot[] => {
     return this.repo.listByStatus(PilotStatus.Active);
   };
-  canImproveGunnery = (
-    pilot: IPilot,
-    terms?: CampaignSkillTerms,
-  ): ISkillImprovement => this.canImprove('gunnery', pilot, terms);
-  canImprovePiloting = (
-    pilot: IPilot,
-    terms?: CampaignSkillTerms,
-  ): ISkillImprovement => this.canImprove('piloting', pilot, terms);
-  improveGunnery = (
-    pilotId: string,
-    terms?: CampaignSkillTerms,
-  ): IPilotOperationResult => this.improve('gunnery', pilotId, terms);
-  improvePiloting = (
-    pilotId: string,
-    terms?: CampaignSkillTerms,
-  ): IPilotOperationResult => this.improve('piloting', pilotId, terms);
   /** A pilot serving in a campaign (`terms`) pays the campaign's price. */
-  private canImprove(
+  canImprove(
     skill: keyof IPilotSkills,
     pilot: IPilot,
     terms?: CampaignSkillTerms,
@@ -157,7 +141,7 @@ export class PilotService {
     };
   }
   /** Take the experience, then lower the rating; a failed save gives it back. */
-  private improve(
+  improve(
     skill: keyof IPilotSkills,
     pilotId: string,
     terms?: CampaignSkillTerms,

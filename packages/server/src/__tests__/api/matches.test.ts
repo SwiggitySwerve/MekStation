@@ -1,11 +1,9 @@
 /**
  * /api/matches API route smoke tests.
  *
- * Per `add-victory-and-post-battle-summary` tasks 4.5 + 6.x: the API
- * surface enforces the version handshake described in the design D4 /
- * D10 + spec scenarios "Unversioned report rejected on read",
- * "Unknown-version report rejected on read", and "Reload reads
- * persisted report".
+ * Per `add-victory-and-post-battle-summary` tasks 4.5 + 6.x (design D4 / D10):
+ * unversioned and unknown-version reports are refused on write and on read.
+ * A successful reload is tested in matchesReplayFidelityGate.test.ts.
  *
  * The tests exercise the route handlers directly via mocked
  * `NextApiRequest`/`NextApiResponse` so we don't spin up the full
@@ -34,19 +32,16 @@ import { mockReqRes } from './nextApiMocks';
 // Test harness — minimal req/res mocks
 // =============================================================================
 
-function makeReport(
-  overrides: Partial<IPostBattleReport> = {},
-): IPostBattleReport {
+function makeReport(matchId: string): IPostBattleReport {
   return {
     version: POST_BATTLE_REPORT_VERSION,
-    matchId: 'test-match-' + Math.random().toString(36).slice(2, 10),
+    matchId,
     winner: GameSide.Player,
     reason: 'destruction',
     turnCount: 10,
     units: [],
     mvpUnitId: null,
     log: [],
-    ...overrides,
   };
 }
 
@@ -72,7 +67,7 @@ describe('POST /api/matches', () => {
     // Spec scenario: "Unversioned report rejected on read" — same
     // gate is enforced on the write side too so we don't store a
     // blob the read endpoint would reject.
-    const report = makeReport({ matchId: 'm-bad-no-version' });
+    const report = makeReport('m-bad-no-version');
     delete (report as any).version;
     const { req, res, result } = mockReqRes({ method: 'POST', body: report });
     await matchesHandler(req, res);
@@ -81,7 +76,7 @@ describe('POST /api/matches', () => {
   });
 
   it('rejects an unknown-version report with 400 + descriptive error', async () => {
-    const report = makeReport({ matchId: 'm-bad-version' });
+    const report = makeReport('m-bad-version');
     (report as any).version = 99;
     const { req, res, result } = mockReqRes({ method: 'POST', body: report });
     await matchesHandler(req, res);
@@ -130,79 +125,59 @@ describe('GET /api/matches', () => {
 });
 
 describe('GET /api/matches/[id]', () => {
-  it('returns 400 with "unversioned report" body for stored payload missing version', async () => {
-    // Spec scenario verbatim: a stored payload without `version` MUST
-    // 400 with body `{error: "unversioned report"}`. We bypass the
-    // POST-side gate by injecting directly into SQLite.
-    const db = getSQLiteService().getDatabase();
-    db.prepare(
-      `INSERT OR REPLACE INTO match_logs
-         (id, version, winner, reason, turn_count, payload, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
+  // Spec scenarios verbatim: the second row is a payload at version 99.
+  it.each([
+    [
+      '"unversioned report" body for stored payload missing version',
       'm-unversioned',
       0,
-      'player',
-      'destruction',
-      5,
-      JSON.stringify({
-        // no `version` field at all
-        matchId: 'm-unversioned',
-        winner: 'player',
-        reason: 'destruction',
-        turnCount: 5,
-        units: [],
-        mvpUnitId: null,
-        log: [],
-      }),
-      Date.now(),
-    );
-
-    const { req, res, result } = mockReqRes({
-      method: 'GET',
-      query: { id: 'm-unversioned' },
-    });
-    await getMatchesById(req, res);
-    expect(result.statusCode).toBe(400);
-    expect(result.body).toEqual({ error: 'unversioned report' });
-  });
-
-  it('returns 400 with version-mismatch error for stored payload at version 99', async () => {
-    // Spec scenario verbatim.
-    const db = getSQLiteService().getDatabase();
-    db.prepare(
-      `INSERT OR REPLACE INTO match_logs
-         (id, version, winner, reason, turn_count, payload, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
+      {},
+      'unversioned report',
+    ],
+    [
+      'version-mismatch error for stored payload at version 99',
       'm-v99',
       99,
-      'player',
-      'destruction',
-      5,
-      JSON.stringify({
-        version: 99,
-        matchId: 'm-v99',
-        winner: 'player',
-        reason: 'destruction',
-        turnCount: 5,
-        units: [],
-        mvpUnitId: null,
-        log: [],
-      }),
-      Date.now(),
-    );
+      { version: 99 },
+      `unsupported report version 99, this build supports ${POST_BATTLE_REPORT_VERSION}`,
+    ],
+  ])(
+    'returns 400 with %s',
+    async (_label, matchId, column, versionField, error) => {
+      // Injected into SQLite directly, past the POST-side gate.
+      const db = getSQLiteService().getDatabase();
+      db.prepare(
+        `INSERT OR REPLACE INTO match_logs
+           (id, version, winner, reason, turn_count, payload, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        matchId,
+        column,
+        'player',
+        'destruction',
+        5,
+        JSON.stringify({
+          ...versionField,
+          matchId,
+          winner: 'player',
+          reason: 'destruction',
+          turnCount: 5,
+          units: [],
+          mvpUnitId: null,
+          log: [],
+        }),
+        Date.now(),
+      );
 
-    const { req, res, result } = mockReqRes({
-      method: 'GET',
-      query: { id: 'm-v99' },
-    });
-    await getMatchesById(req, res);
-    expect(result.statusCode).toBe(400);
-    expect(result.body).toEqual({
-      error: `unsupported report version 99, this build supports ${POST_BATTLE_REPORT_VERSION}`,
-    });
-  });
+      const { req, res, result } = mockReqRes({
+        method: 'GET',
+        query: { id: matchId },
+      });
+      await getMatchesById(req, res);
+      expect(result.statusCode).toBe(400);
+      expect(result.body).toEqual({ error });
+    },
+  );
 
   it('rejects non-GET methods with 405', async () => {
     const { req, res, result } = mockReqRes({

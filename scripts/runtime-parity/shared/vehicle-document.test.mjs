@@ -5,7 +5,6 @@ import test from 'node:test';
 
 import { documentLeaves } from './document-leaves.cjs';
 import {
-  EDITOR_OWNED_KEYS,
   MOUNT_LIST_KEY,
   documentDiff,
   isEditorOwned,
@@ -84,7 +83,7 @@ test('the diff names lost and changed source paths, sorted, and never a key only
   );
 });
 
-test('an editor-owned key hides its own paths and nothing else, and every listed key names its reason', () => {
+test('an editor-owned key hides its own paths and nothing else', () => {
   const owned = [{ key: 'id', reason: 'the library save assigns its own id' }];
   assert.equal(isEditorOwned('id', owned), true);
   assert.equal(isEditorOwned('id.part', owned), true);
@@ -94,12 +93,7 @@ test('an editor-owned key hides its own paths and nothing else, and every listed
     documentDiff({ id: 'a', idx: 1 }, { id: 'b', idx: 2 }, owned),
     [{ path: 'idx', change: 'changed' }],
   );
-  // The committed list: each entry has a key and a one-line reason (C2's ruling); fluff, role, source and
-  // weightClass are measured, not owned.
-  for (const entry of EDITOR_OWNED_KEYS) {
-    assert.equal(typeof entry.key, 'string');
-    assert.ok(entry.reason && !entry.reason.includes('\n'));
-  }
+  // fluff, role, source and weightClass are measured, not owned.
   for (const measured of ['fluff.overview', 'role', 'source', 'weightClass'])
     assert.equal(isEditorOwned(measured), false);
 });

@@ -14,7 +14,6 @@
  * rear (y=-1) to the muzzle (y=+1, away from the fitting's join). A
  * station's section is a superellipse (2 = round, 4 = pillowed block).
  * The board level keeps the loft: fittings are a few pixels there.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IEquippedPart } from '../../miniatureWorkshop/loadout/equippedModel';
 import type { IMechPart, IPartMesh } from '../mechKitParts';

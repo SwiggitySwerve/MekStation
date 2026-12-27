@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
+import { libraryRow } from './helpers/libraryRow';
+
 const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 const MECH_TAB = 'Atlas AS7-D';
 const VEHICLE_TAB = /^Manticore Heavy Tank/;
@@ -31,15 +33,7 @@ async function loadFromLibrary(
   await dialog
     .getByPlaceholder('Search by chassis or variant...')
     .fill(`${chassis} ${model}`.trim());
-  const cell = (n: number, text: string) =>
-    page.locator(`td:nth-child(${n})`, {
-      hasText: new RegExp(`^\\s*${text}\\s*$`),
-    });
-  const row = dialog
-    .getByRole('row')
-    .filter({ has: cell(1, chassis) })
-    // A unit without a model shows a dash.
-    .filter({ has: cell(2, model || '—') });
+  const row = libraryRow(page, dialog, { chassis, model });
   await expect(row).toHaveCount(1);
   await row.click();
   await dialog.getByRole('button', { name: 'Load Unit', exact: true }).click();

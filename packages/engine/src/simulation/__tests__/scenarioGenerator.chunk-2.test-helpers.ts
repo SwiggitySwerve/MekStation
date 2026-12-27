@@ -1,5 +1,4 @@
 import { INDUSTRIAL_COMPLEX } from '@/constants/scenario/mapPresets';
-import { isGameSession } from '@/types/gameplay';
 
 import type { ISimulationConfig } from '../core/types';
 
@@ -8,7 +7,9 @@ import {
   ScenarioGenerator,
   createDefaultUnitWeights,
   createDefaultTerrainWeights,
+  defaultTurnLimit,
 } from '../generator';
+import { expectWholeSession } from './expectWholeSession.test-helpers';
 
 // =============================================================================
 // Procedural map preset terrain wiring
@@ -32,7 +33,7 @@ describe('ScenarioGenerator preset terrain', () => {
     };
 
     const session = generator.generate(config, new SeededRandom(config.seed));
-    expect(isGameSession(session)).toBe(true);
+    expectWholeSession(session);
     expect(session.units.length).toBe(4);
   });
 
@@ -59,10 +60,6 @@ describe('ScenarioGenerator preset terrain', () => {
 // `ISimulationConfig.turnLimit` continue to override unchanged.
 
 describe('defaultTurnLimit', () => {
-  // Imported lazily so the helper export is exercised through the public
-  // index module (mirrors how callers reach it).
-  const { defaultTurnLimit } = require('../generator');
-
   it('returns 50 for r12 (floor pinned)', () => {
     expect(defaultTurnLimit(12)).toBe(50);
   });

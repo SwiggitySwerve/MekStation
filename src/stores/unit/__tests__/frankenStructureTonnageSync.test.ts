@@ -7,8 +7,7 @@
  *
  * Expected structure terms (structure + gyro) come from a headless probe at the pin: MTF from mm-data
  * 50f7efef, setWeight(80), then syncMatchingFrankenMekStructureTonnageToChassis(old CT), then the BV
- * report (MekBVCalculator processStructure). Probe and output:
- * _scratch/sm-audit-reports/parity-split1a/owner-r4/java-probe/ (FrankenTonnageProbe.java, probe-output.txt).
+ * report (MekBVCalculator processStructure).
  *
  * Real catalog units, loader, store, structure-weight owner and BV calculator.
  */

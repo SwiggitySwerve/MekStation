@@ -1,7 +1,6 @@
 /**
  * Single large laser fused to one side of the fist. A normal barrel has
  * backing around the collar. Here the wrist supports it on one side only.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 

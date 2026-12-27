@@ -4,7 +4,12 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { copyHookScripts, linkLintStaged } from './support/hook-scripts';
+import {
+  copyHookScripts,
+  linkLintStaged,
+  commitStaged,
+  git,
+} from './support/hook-scripts';
 import { spawnHookShell } from './support/spawn-hook-shell';
 
 // lint-staged (16.2.7, 17.6.0) builds the path of its unstaged-changes patch
@@ -54,14 +59,6 @@ afterAll(() => {
   for (const dir of cleanup) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-function git(args: string[], cwd: string, input?: string): string {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8', input });
-  if (result.status !== 0) {
-    throw new Error(`git ${args.join(' ')}: ${result.stderr}`);
-  }
-  return result.stdout.trim();
-}
-
 function tempDir(parent: string, prefix: string): string {
   const dir = fs.mkdtempSync(path.join(parent, prefix));
   cleanup.push(dir);
@@ -81,14 +78,7 @@ function fixture(options: {
   git(['init', '--quiet'], repo);
   fs.writeFileSync(path.join(repo, 'probe.json'), 'line1\nline2\nline3\n');
   git(['add', 'probe.json'], repo);
-  const tree = git(['write-tree'], repo);
-  const commit = git(
-    ['hash-object', '-t', 'commit', '-w', '--stdin'],
-    repo,
-    `tree ${tree}\nauthor Fixture <fixture@example.invalid> 0 +0000\n` +
-      `committer Fixture <fixture@example.invalid> 0 +0000\n\nfixture\n`,
-  );
-  git(['update-ref', 'HEAD', commit], repo);
+  commitStaged(repo);
   let cwd = repo;
   if (options.worktreeParent) {
     cwd = path.join(tempDir(options.worktreeParent, 'precommit-wt-'), 'wt');

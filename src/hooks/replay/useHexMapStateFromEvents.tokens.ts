@@ -50,8 +50,6 @@ export interface UnitAccumulator {
   carrierId?: string;
   isDestroyed: boolean;
   prone: boolean;
-  currentHeat: number;
-  pilotWounds: number;
   damagedLocations: ReadonlySet<string>;
   armorPipState?: ArmorPipState;
   turrets?: Pick<IVehicleToken, 'turretFacing' | 'frontTurretFacing'>;
@@ -62,8 +60,6 @@ export interface UnitAccumulator {
     /** The squad's troopers who are dead, by location. */
     deadTroopers?: ReadonlySet<string>;
     infantryCount?: number;
-    platoonCount?: number;
-    protoCount?: number;
     isGlider?: boolean;
     hasMainGun?: boolean;
   };
@@ -114,8 +110,6 @@ export function seedAccumulator(unit: IGameUnit): UnitAccumulator {
     facing: Facing.North,
     isDestroyed: false,
     prone: false,
-    currentHeat: 0,
-    pilotWounds: 0,
     damagedLocations: new Set<string>(),
   };
 
@@ -142,12 +136,10 @@ export function seedAccumulator(unit: IGameUnit): UnitAccumulator {
     case TokenUnitType.Infantry:
       acc.perType = {
         infantryCount: openingTroopers(unit) ?? 1,
-        platoonCount: 1,
       };
       break;
     case TokenUnitType.ProtoMech:
       acc.perType = {
-        protoCount: 1,
         isGlider: unit.protoMechInit?.chassisType === ProtoChassis.GLIDER,
         hasMainGun: unit.protoMechInit?.hasMainGun ?? false,
       };
@@ -211,10 +203,6 @@ export function accumulatorToToken(
     isValidTarget: false,
     isActiveTarget: false,
     isDestroyed: acc.isDestroyed,
-    // Audit 2026-06-09 G (W5.1b): the accumulator's prone state was
-    // write-only — UnitFell/UnitStood and posture-as-movement events
-    // mutated it but the token never carried the result. Project it so
-    // the replay viewer can render prone tokens.
     isProne: acc.prone,
     designation: acc.designation,
   } as const;
@@ -250,7 +238,7 @@ export function accumulatorToToken(
         ...base,
         unitType: TokenUnitType.Infantry,
         infantryCount: acc.perType?.infantryCount ?? 1,
-        platoonCount: acc.perType?.platoonCount ?? 1,
+        platoonCount: 1,
       };
       return token;
     }
@@ -258,7 +246,7 @@ export function accumulatorToToken(
       const token: IProtoMechToken = {
         ...base,
         unitType: TokenUnitType.ProtoMech,
-        protoCount: acc.isDestroyed ? 0 : (acc.perType?.protoCount ?? 1),
+        protoCount: acc.isDestroyed ? 0 : 1,
         isGlider: acc.perType?.isGlider ?? false,
         hasMainGun: acc.perType?.hasMainGun ?? false,
       };

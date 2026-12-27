@@ -23,6 +23,7 @@ import { rangedTargetNumber } from '../toHit/aggregation';
 import { calculateToHit } from '../toHit/calculate';
 import { isSupportShot } from './artillerySupport';
 import { DIRECT_FIRE_MODIFIER, MAP_SHEET } from './artilleryToHit';
+import { recordedModifiers, shooterAlone, STILL_TARGET } from './toHitParts';
 
 /** TWRulesArtillery.java: beyond one map sheet. */
 const INDIRECT_FIRE_MODIFIER = 7;
@@ -180,26 +181,8 @@ export function artilleryIndirectToHit(input: {
       ],
     };
   const { modifiers: own } = calculateToHit({
-    attacker: {
-      gunnery: attacker.gunnery,
-      abilities: attacker.abilities,
-      unitQuirks: attacker.unitQuirks,
-      weaponQuirks: attacker.weaponQuirks,
-      weaponType: attacker.weaponType,
-      weaponCategory: attacker.weaponCategory,
-      designatedWeaponType: attacker.designatedWeaponType,
-      designatedWeaponCategory: attacker.designatedWeaponCategory,
-      movementType: MovementType.Stationary,
-      heat: 0,
-      damageModifiers: [],
-    },
-    target: {
-      movementType: MovementType.Stationary,
-      hexesMoved: 0,
-      prone: false,
-      immobile: false,
-      partialCover: false,
-    },
+    attacker: shooterAlone(attacker, MovementType.Stationary),
+    target: STILL_TARGET,
     rangeBracket: RangeBracket.Short,
     range: input.range,
     weaponId: input.weaponId,
@@ -209,12 +192,7 @@ export function artilleryIndirectToHit(input: {
     ? DIRECT_FIRE_MODIFIER
     : INDIRECT_FIRE_MODIFIER;
   return total([
-    ...own.map(({ name, value, source, description }) => ({
-      name,
-      value,
-      source,
-      description,
-    })),
+    ...recordedModifiers(own),
     {
       name: 'Artillery indirect fire',
       value: base - (oblique ? 1 : 0),

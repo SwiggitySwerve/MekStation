@@ -94,11 +94,6 @@ describe('removeStaleLobbies', () => {
 
   it('removes a week-old lobby with its rows, and only past the week', async () => {
     await store.createMatch(meta('old'), opening());
-    // Appending bumps updated_at; put it back.
-    store
-      .getDatabase()
-      .prepare('UPDATE mp_matches SET updated_at = ?')
-      .run(CREATED);
     expect(store.removeStaleLobbies(NOW - 1)).toBe(0);
     expect(store.removeStaleLobbies(NOW)).toBe(1);
     expect(store.size()).toBe(0);

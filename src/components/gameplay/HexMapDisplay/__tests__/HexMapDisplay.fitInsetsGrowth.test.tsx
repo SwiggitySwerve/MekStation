@@ -12,8 +12,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import type { IUnitToken } from '@/types/gameplay';
 
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
-import { hexToPixel } from '@/constants/hexMap';
-import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { GameSide } from '@/types/gameplay';
 
 import type { MapInteractionState } from '../useMapInteraction';
 import type { ViewportFrame } from '../useMapInteraction.fitInsets';
@@ -30,29 +29,18 @@ import {
   fitBoardCamera,
   formatViewBox,
 } from '../useMapInteraction.camera';
-import { parseLayerTransform } from './mapViewport.test-helpers';
+import { makeFitToken as token } from './mapTokens.test-helpers';
+import {
+  inside,
+  parseLayerTransform,
+  screenCentre,
+} from './mapViewport.test-helpers';
 
 const RADIUS = 7;
 const VIEWPORT = { width: 900, height: 600 };
 /** A docked panel takes this much of the map's height. */
 let dock = 0;
 const FRAME_KEY = 'move-a';
-
-function token(overrides: Partial<IUnitToken>): IUnitToken {
-  return {
-    unitId: 'u',
-    name: 'Unit',
-    side: GameSide.Player,
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    isSelected: false,
-    isValidTarget: false,
-    isDestroyed: false,
-    designation: 'U',
-    unitType: TokenUnitType.Mech,
-    ...overrides,
-  } as IUnitToken;
-}
 
 const TOKENS: readonly IUnitToken[] = [
   token({ unitId: 'north', position: { q: 0, r: -3 } }),
@@ -208,19 +196,6 @@ let activate: (frameKey: string) => void;
 const sizerViewBox = () =>
   screen.getByTestId('map-viewport-sizer').getAttribute('viewBox');
 
-function screenCentre(viewBox: string, t: IUnitToken) {
-  const [vx, vy, vw, vh] = viewBox.split(' ').map(Number);
-  const s = Math.min(VIEWPORT.width / vw, VIEWPORT.height / vh);
-  const world = hexToPixel(t.position.q, t.position.r);
-  return {
-    x: (world.x - vx) * s + (VIEWPORT.width - vw * s) / 2,
-    y: (world.y - vy) * s + (VIEWPORT.height - vh * s) / 2,
-  };
-}
-
-const inside = (p: { x: number; y: number }, r: ViewportFrame) =>
-  p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
-
 const growControls = () => {
   row = LARGE_ROW;
   act(() => controlsResized?.());
@@ -235,7 +210,9 @@ describe('HexMapDisplay default fit when the control reservation grows', () => {
     expect(sizerViewBox()).toBe(smallFit);
     // The old framing leaves a unit under the grown controls.
     expect(
-      TOKENS.some((t) => inside(screenCentre(smallFit, t), LARGE_ROW)),
+      TOKENS.some((t) =>
+        inside(screenCentre(smallFit, t, VIEWPORT), LARGE_ROW),
+      ),
     ).toBe(true);
     expect(controlsResized).toBeDefined();
     const before = interaction();
@@ -253,7 +230,7 @@ describe('HexMapDisplay default fit when the control reservation grows', () => {
     expect(after.controlInsets).toContainEqual(LARGE_ROW);
     expect(sizerViewBox()).toBe(largeFit);
     for (const t of TOKENS) {
-      const centre = screenCentre(sizerViewBox()!, t);
+      const centre = screenCentre(sizerViewBox()!, t, VIEWPORT);
       expect(inside(centre, LARGE_ROW)).toBe(false);
     }
   });

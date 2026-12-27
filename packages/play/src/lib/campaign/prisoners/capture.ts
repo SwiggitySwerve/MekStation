@@ -84,7 +84,6 @@ export function captureContract(
     ? campaign.missions.get(outcome.contractId)
     : undefined;
   return campaign.options.usePrisonerEvents !== false &&
-    contract &&
     isContract(contract) &&
     !isContractInert(contract)
     ? contract

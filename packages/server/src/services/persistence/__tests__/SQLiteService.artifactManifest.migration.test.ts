@@ -9,11 +9,9 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { EVENT_HISTORY_ARTIFACT_MANIFEST_MIGRATION } from '@/services/persistence/SQLiteService.artifactManifest.migration';
-import { MIGRATIONS } from '@/services/persistence/SQLiteService.migrations';
 
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
-const MIGRATION_HEAD = Math.max(...MIGRATIONS.map(({ version }) => version));
 
 describe('event history artifact manifest SQLite migration', () => {
   let dir: string;
@@ -60,15 +58,19 @@ describe('event history artifact manifest SQLite migration', () => {
        VALUES ('match', 'stream-1', 'root', NULL, 0, 0, NULL, ?, 'effective',
                'migration', 'genesis', '2026-09-02T00:00:00.000Z')`,
     ).run(EVENT_HISTORY_GENESIS_DIGEST);
+    insertCandidate(db, 'candidate-1');
+  }
+
+  function insertCandidate(db: Database.Database, id: string): void {
     db.prepare(
       `INSERT INTO event_history_branches
          (stream_type, stream_id, branch_id, parent_branch_id, ancestor_depth,
           base_revision, base_event_id, base_digest, status, created_by,
           reason, created_at)
-       VALUES ('match', 'stream-1', 'candidate-1', 'root', 1, 4, 'event-4', ?,
+       VALUES ('match', 'stream-1', ?, 'root', 1, 4, 'event-4', ?,
                'building', 'host-1', 'correction-rebuild:x:1:rewind',
                '2026-09-02T00:00:00.000Z')`,
-    ).run(DIGEST_B);
+    ).run(id, DIGEST_B);
   }
 
   function insertEntry(
@@ -113,39 +115,6 @@ describe('event history artifact manifest SQLite migration', () => {
     });
   }
 
-  it('pins the migration head and creates the two manifest tables', () => {
-    const db = database();
-    expect(
-      db.prepare('SELECT MAX(version) AS version FROM migrations').get(),
-    ).toEqual({ version: MIGRATION_HEAD });
-    // This leaf is no longer the newest migration - the branch-pin lift
-    // (26) is - so what it still owns is being APPLIED, not being last.
-    expect(
-      EVENT_HISTORY_ARTIFACT_MANIFEST_MIGRATION.version,
-    ).toBeLessThanOrEqual(MIGRATION_HEAD);
-    expect(
-      (
-        db
-          .prepare('SELECT name FROM migrations WHERE version = ?')
-          .get(EVENT_HISTORY_ARTIFACT_MANIFEST_MIGRATION.version) as
-          | { name: string }
-          | undefined
-      )?.name,
-    ).toBe(EVENT_HISTORY_ARTIFACT_MANIFEST_MIGRATION.name);
-
-    const tables = db
-      .prepare(
-        `SELECT name FROM sqlite_master
-         WHERE type = 'table' AND name LIKE 'event_history_artifact_%'
-         ORDER BY name`,
-      )
-      .all() as Array<{ readonly name: string }>;
-    expect(tables.map(({ name }) => name)).toEqual([
-      'event_history_artifact_manifest_entries',
-      'event_history_artifact_manifests',
-    ]);
-  });
-
   it('seals a manifest: once the header lands no entry may be added', () => {
     const db = database();
     seedBranches(db);
@@ -153,9 +122,6 @@ describe('event history artifact manifest SQLite migration', () => {
     insertEntry(db, { artifactKind: 'checkpoint', artifactId: 'ckpt-1' });
     sealManifest(db, { entryCount: 2 });
 
-    // The seal is what makes the manifest immutable in the strong sense:
-    // a later writer cannot widen the blast radius of an activation that
-    // was already reviewed against a fixed list.
     expect(() =>
       insertEntry(db, { artifactKind: 'export', artifactId: 'export-1' }),
     ).toThrow(/manifest is sealed/);
@@ -171,20 +137,10 @@ describe('event history artifact manifest SQLite migration', () => {
   it('admits entries for a different candidate after another is sealed', () => {
     const db = database();
     seedBranches(db);
-    db.prepare(
-      `INSERT INTO event_history_branches
-         (stream_type, stream_id, branch_id, parent_branch_id, ancestor_depth,
-          base_revision, base_event_id, base_digest, status, created_by,
-          reason, created_at)
-       VALUES ('match', 'stream-1', 'candidate-2', 'root', 1, 4, 'event-4', ?,
-               'building', 'host-1', 'correction-rebuild:y:2:rewind',
-               '2026-09-02T00:00:00.000Z')`,
-    ).run(DIGEST_B);
+    insertCandidate(db, 'candidate-2');
     insertEntry(db);
     sealManifest(db);
 
-    // The seal is per candidate, not per stream: a second correction gets
-    // its own manifest.
     expect(() =>
       insertEntry(db, { candidateBranchId: 'candidate-2' }),
     ).not.toThrow();

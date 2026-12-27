@@ -28,7 +28,6 @@ interface RecordSheetPreviewProps {
 
 export function RecordSheetPreview({
   paperSize = PaperSize.LETTER,
-  scale = 0.8,
   className = '',
   unitConfig,
   service,
@@ -61,7 +60,6 @@ export function RecordSheetPreview({
       testId="battlemech-record-sheet-canvas"
       width={width}
       height={height}
-      scale={scale}
     />
   );
 }

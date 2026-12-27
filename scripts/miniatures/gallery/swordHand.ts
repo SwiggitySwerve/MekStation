@@ -2,7 +2,6 @@
  * Keep the gripping fingers, pommel and blade in the artist's pose.
  * Match wrist balls in a common elbow frame, without rolling the sword
  * to follow the clenched fingers on a different print.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Quaternion, Triangle, Vector3 } from 'three';
 

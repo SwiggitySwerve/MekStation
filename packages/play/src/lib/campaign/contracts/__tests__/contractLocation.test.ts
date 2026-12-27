@@ -37,11 +37,9 @@ const rolls = [0, 0.13, 0.37, 0.5, 0.71, 0.999];
 const systems = (sides: IContractSides): string[] =>
   rolls.map((roll) => contractSystem(campaign, sides, roll));
 
-describe('contractSystem', () => {
-  beforeAll(async () => {
-    await loadStarMap();
-  });
+beforeAll(loadStarMap);
 
+describe('contractSystem', () => {
   it('sends a Davion raid on Liao to a Liao system on their border', () => {
     for (const name of systems({
       employer: 'Davion',
@@ -209,10 +207,6 @@ describe('contractSystem', () => {
 });
 
 describe('the sides of a market offer', () => {
-  beforeAll(async () => {
-    await loadStarMap();
-  });
-
   const HOUSES = ['Davion', 'Kurita', 'Liao', 'Marik', 'Steiner'];
   const MERCENARIES = ['Kell Hounds', "Wolf's Dragoons"];
 

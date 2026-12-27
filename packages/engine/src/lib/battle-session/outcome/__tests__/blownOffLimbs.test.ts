@@ -100,6 +100,13 @@ function leftOf(location: string, steps: readonly Step[]) {
   ];
 }
 
+/** The left torso is destroyed and takes the arm with it. */
+const sideTorsoLoss: readonly Step[] = [
+  hit('left_torso', 0, 0),
+  lost('left_torso', { cascadedTo: 'left_arm' }),
+  lost('left_arm'),
+];
+
 it.each<[string, readonly Step[], (string | number)[]]>([
   ['blown off untouched', blownOff, ['off', 10, 8]],
   [
@@ -110,12 +117,7 @@ it.each<[string, readonly Step[], (string | number)[]]>([
   ['shot to nothing', [hit('left_arm', 0, 0), lost('left_arm')], ['off', 0, 0]],
   [
     'gone with its side torso',
-    [
-      hit('left_arm', 3, 8),
-      hit('left_torso', 0, 0),
-      lost('left_torso', { cascadedTo: 'left_arm' }),
-      lost('left_arm'),
-    ],
+    [hit('left_arm', 3, 8), ...sideTorsoLoss],
     ['off', 3, 8],
   ],
   ['given back by the game master', [...blownOff, givenBack], ['on', 2, 5]],
@@ -194,9 +196,7 @@ it('keeps what a hit broke before the arm went with its side torso', () => {
   const { criticalHits, destroyedComponents } = deltaAfter([
     hit('left_arm', 0, 6),
     slot(3, 'Hatchet'),
-    hit('left_torso', 0, 0),
-    lost('left_torso', { cascadedTo: 'left_arm' }),
-    lost('left_arm'),
+    ...sideTorsoLoss,
   ]);
   expect(criticalHits?.map(({ componentName }) => componentName)).toEqual([
     'Hatchet',
@@ -225,11 +225,7 @@ it.each<[string, readonly Step[], number, number]>([
   ],
   [
     'keeps them when it went with its side torso, which loses its own',
-    [
-      hit('left_torso', 0, 0),
-      lost('left_torso', { cascadedTo: 'left_arm' }),
-      lost('left_arm'),
-    ],
+    sideTorsoLoss,
     15,
     0,
   ],

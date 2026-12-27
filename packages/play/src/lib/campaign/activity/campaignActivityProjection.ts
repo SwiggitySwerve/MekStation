@@ -113,18 +113,10 @@ interface ICampaignActivityDescription {
  * Render one committed fact for one viewer, or `null` when the fact is
  * context rather than activity.
  *
- * Two types return null on purpose:
- *   - `CampaignSnapshotPublished` is a baseline, not something that
- *     happened - folding it into a row would announce a re-sync as
- *     campaign news;
- *   - `CampaignDayAdvanced` is the clock the other rows are stamped
- *     with. The existing browser log takes the same position: a day
- *     advance surfaces as the finance, medical, and repair entries it
- *     produced, never as a row of its own.
- *
- * The `switch` is exhaustive over `CampaignEventType` through the
- * `never` default, so a ninth event type is a compile error here rather
- * than a fact that silently never reaches anyone's feed.
+ * Context types return null on purpose: a published snapshot is a baseline
+ * (a row would announce a re-sync as news), the day advance shows as the
+ * entries it produced, and a mission force choice is context too. The
+ * `never` default makes a new event type a compile error here.
  */
 function describeCampaignFact(
   event: ICampaignEvent,

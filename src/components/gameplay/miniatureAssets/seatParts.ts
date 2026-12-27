@@ -1,8 +1,6 @@
 /**
  * Plates and launchers sculpted in seat coordinates, and the longer heel
  * behind a drawn gun. What carries a gun is in seatBrackets.ts.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type {
   IEmptyCoverSpec,

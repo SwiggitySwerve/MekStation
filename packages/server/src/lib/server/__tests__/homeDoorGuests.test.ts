@@ -4,14 +4,13 @@
  *
  * @jest-environment node
  */
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 import { warmReconnectMeta } from '@/lib/multiplayer/server/__tests__/warmReconnectMatch.test-helpers';
 import { verifyPlayerToken } from '@/lib/multiplayer/server/auth';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 import { createDoorGuests, type IDoorGuests } from '../homeDoorGuests';
@@ -35,7 +34,7 @@ describe('home door guests', () => {
   }
 
   beforeEach(async () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'home-guests-'));
+    root = makeTempFolder('home-guests-');
     file = path.join(root, 'matches.db');
     store = new DurableMatchStore({ path: file });
     for (const matchId of [GAME, OTHER_GAME])
@@ -43,8 +42,8 @@ describe('home door guests', () => {
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     store.close();
-    fs.rmSync(root, { recursive: true, force: true });
   });
 
   it('gives a returning friend the same player under the newly typed name', async () => {
@@ -103,16 +102,10 @@ describe('home door guests', () => {
       expect(door.guestOf(session)).toBeDefined();
     expect(door.guestOf(ninth.session)).toBeUndefined();
     await expect(door.admit('Extra')).resolves.toBeNull();
-    const clock = jest
-      .spyOn(Date, 'now')
-      .mockReturnValue(Date.now() + 60 * 86400000);
-    try {
-      expect(door.guestOf(guests[0].session)).toBeUndefined();
-      expect(door.returning(guests[0].session)).toBeUndefined();
-      await expect(door.admit('Later')).resolves.not.toBeNull();
-    } finally {
-      clock.mockRestore();
-    }
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 60 * 86400000);
+    expect(door.guestOf(guests[0].session)).toBeUndefined();
+    expect(door.returning(guests[0].session)).toBeUndefined();
+    await expect(door.admit('Later')).resolves.not.toBeNull();
   });
 
   it('is somebody new without the old session, or with one of another game', async () => {

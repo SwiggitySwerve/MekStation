@@ -64,6 +64,19 @@ const unit = (
   startHex: { q, r },
 });
 
+/** The restarted host holds the same units, and the battle goes on. */
+async function survivesRestart(): Promise<void> {
+  const before = plain(battle.state);
+  await battle.restart();
+  await openScreens();
+  expect(plain(battle.state.units)).toEqual(before.units);
+  expectScreensMatchServer();
+
+  // The recovered battle goes on with the same units and weapons.
+  await fight(1);
+  expectScreensMatchServer();
+}
+
 /** Each side fields one small unit and one 'Mech; the squad starts under one. */
 const DEPLOYMENT = [
   unit('squad', SQUAD, 'host', 0, 0),
@@ -290,15 +303,7 @@ it('fights a hosted match with a platoon and a squad on both screens', async () 
   expect(legAttacks.length).toBeGreaterThan(0);
   expectScreensMatchServer();
 
-  const before = plain(battle.state);
-  await battle.restart();
-  await openScreens();
-  expect(plain(battle.state.units)).toEqual(before.units);
-  expectScreensMatchServer();
-
-  // The recovered battle goes on with the same units and weapons.
-  await fight(1);
-  expectScreensMatchServer();
+  await survivesRestart();
 });
 
 it('fights a hosted match with ProtoMechs on both screens', async () => {
@@ -345,13 +350,7 @@ it('fights a hosted match with ProtoMechs on both screens', async () => {
   expect(hit.some((id) => id.startsWith('proto'))).toBe(true);
   expectScreensMatchServer();
 
-  const before = plain(battle.state);
-  await battle.restart();
-  await openScreens();
-  expect(plain(battle.state.units)).toEqual(before.units);
-  expectScreensMatchServer();
-  await fight(1);
-  expectScreensMatchServer();
+  await survivesRestart();
 });
 
 it('lets the computer play a platoon and a squad', async () => {

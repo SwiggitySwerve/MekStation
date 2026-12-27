@@ -1,6 +1,5 @@
 /** Medium-lane miniature art directions (50-ton reference designs).
  * Original presentation shapes only; left/right are the figure's own.
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
  */
 import { model } from '../recipe';
 

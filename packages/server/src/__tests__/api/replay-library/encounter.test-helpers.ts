@@ -87,7 +87,6 @@ jest.mock('@/lib/replay-library/persistEncounterGame', () => {
     // Re-export `buildEncounterManifestEntry` from the real module — the
     // route uses it to shape the response on the dedup branch.
     buildEncounterManifestEntry: actual.buildEncounterManifestEntry,
-    stampEncounterReplaySource: actual.stampEncounterReplaySource,
     // `persistEncounterGame` is the side-effecting export; replace it
     // with a jest mock so the handler test stays hermetic.
     persistEncounterGame: jest.fn(),
@@ -120,7 +119,6 @@ async function makeTmpReports(): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), 'replay-library-encounter-test-'));
 }
 
-// Build a minimal valid event log — one GameCreated + one TurnStarted.
 function makeEvents(gameId: string): IGameEvent[] {
   return [
     {
@@ -624,63 +622,65 @@ describe('POST /api/replay-library/encounter', () => {
     );
   });
 
-  it('returns 400 BAD_ENCOUNTER_ID when encounterId is missing', async () => {
-    const body = validBody();
-    delete (body as Partial<typeof body>).encounterId;
-    const req = createMockRequest({ body });
-    const res = createMockResponse();
-
-    await handler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
+  // A row without `value` leaves the field out of the body.
+  it.each<{
+    field: keyof IValidBody;
+    case: string;
+    value?: string;
+    error: string;
+    code: string;
+  }>([
+    {
+      field: 'encounterId',
+      case: 'missing',
       error: 'encounterId must be a non-empty string',
       code: 'BAD_ENCOUNTER_ID',
-    });
-  });
-
-  it('returns 400 BAD_ENCOUNTER_ID when encounterId is an empty string', async () => {
-    const req = createMockRequest({
-      body: { ...validBody(), encounterId: '' },
-    });
-    const res = createMockResponse();
-
-    await handler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
+    },
+    {
+      field: 'encounterId',
+      case: 'an empty string',
+      value: '',
       error: 'encounterId must be a non-empty string',
       code: 'BAD_ENCOUNTER_ID',
-    });
-  });
-
-  it('returns 400 BAD_ENCOUNTER_NAME when encounterName is missing', async () => {
-    const body = validBody();
-    delete (body as Partial<typeof body>).encounterName;
-    const req = createMockRequest({ body });
-    const res = createMockResponse();
-
-    await handler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
+    },
+    {
+      field: 'encounterName',
+      case: 'missing',
       error: 'encounterName must be a string',
       code: 'BAD_ENCOUNTER_NAME',
-    });
-  });
-
-  it('returns 400 BAD_TEMPLATE_TYPE when templateType is an unknown string', async () => {
-    const req = createMockRequest({
-      body: { ...validBody(), templateType: 'mystery-template' },
-    });
+    },
+    {
+      field: 'templateType',
+      case: 'an unknown string',
+      value: 'mystery-template',
+      error: 'invalid templateType',
+      code: 'BAD_TEMPLATE_TYPE',
+    },
+    {
+      field: 'playerForceSummary',
+      case: 'missing',
+      error: 'playerForceSummary must be a string',
+      code: 'BAD_PLAYER_FORCE_SUMMARY',
+    },
+    {
+      field: 'opponentSummary',
+      case: 'missing',
+      error: 'opponentSummary must be a string',
+      code: 'BAD_OPPONENT_SUMMARY',
+    },
+  ])('returns 400 $code when $field is $case', async (row) => {
+    const body: Record<string, unknown> = { ...validBody() };
+    if ('value' in row) body[row.field] = row.value;
+    else delete body[row.field];
+    const req = createMockRequest({ body });
     const res = createMockResponse();
 
     await handler(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
-      error: 'invalid templateType',
-      code: 'BAD_TEMPLATE_TYPE',
+      error: row.error,
+      code: row.code,
     });
   });
 
@@ -699,36 +699,6 @@ describe('POST /api/replay-library/encounter', () => {
     expect(mockedPersistEncounterGame).toHaveBeenCalledWith(
       expect.objectContaining({ templateType: null }),
     );
-  });
-
-  it('returns 400 BAD_PLAYER_FORCE_SUMMARY when playerForceSummary is missing', async () => {
-    const body = validBody();
-    delete (body as Partial<typeof body>).playerForceSummary;
-    const req = createMockRequest({ body });
-    const res = createMockResponse();
-
-    await handler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'playerForceSummary must be a string',
-      code: 'BAD_PLAYER_FORCE_SUMMARY',
-    });
-  });
-
-  it('returns 400 BAD_OPPONENT_SUMMARY when opponentSummary is missing', async () => {
-    const body = validBody();
-    delete (body as Partial<typeof body>).opponentSummary;
-    const req = createMockRequest({ body });
-    const res = createMockResponse();
-
-    await handler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({
-      error: 'opponentSummary must be a string',
-      code: 'BAD_OPPONENT_SUMMARY',
-    });
   });
 
   it('returns 400 BAD_BODY when the body is not an object', async () => {

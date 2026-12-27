@@ -23,13 +23,9 @@ import {
 } from '../UnrecoveredCriticalSlotsNotice';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 beforeAll(async () => {
   await getEquipmentRegistry().initialize();
@@ -67,10 +63,7 @@ it.each([
     expect(indexes.slice().sort((a, b) => a - b)).toEqual(
       pinned.entries.map((_, i) => i),
     );
-    const entryText = (index: number) => {
-      const { text, location, slot } = pinned.entries[index];
-      return `${text} — ${location}, slot ${slot + 1}`;
-    };
+    const entryText = (index: number) => cellText(pinned.entries[index]);
     expect(
       within(region)
         .getAllByRole('listitem')
@@ -182,14 +175,7 @@ it.each([scarecrow, celerity, uni, crab])(
         .getAllByRole('listitem')
         .map((item) => item.textContent)
         .sort(),
-    ).toEqual(
-      entries
-        .map(
-          ({ text, location, slot }) =>
-            `${text} — ${location}, slot ${slot + 1}`,
-        )
-        .sort(),
-    );
+    ).toEqual(entries.map(cellText).sort());
     expect(notices[0]).toHaveTextContent(
       'These critical-slot entries could not be loaded as equipment and will not be kept if you save. Saving will remove them from this design.',
     );

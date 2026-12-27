@@ -2,7 +2,6 @@
  * Clip convex face fragments against the artist's paint masks in priority
  * order. A thin visor can cross a large triangle without containing any of
  * its vertices. Preserve both the surface and the shading on either side.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartMaterial as M,

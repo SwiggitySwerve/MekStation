@@ -30,29 +30,19 @@ describe('PartQuality Enum', () => {
     });
   });
 
-  describe('QUALITY_TN_MODIFIER', () => {
-    it('should map PartQuality.A (worst) to TN +3', () => {
-      expect(QUALITY_TN_MODIFIER[PartQuality.A]).toBe(3);
-    });
-
-    it('should map PartQuality.B to TN +2', () => {
-      expect(QUALITY_TN_MODIFIER[PartQuality.B]).toBe(2);
-    });
-
-    it('should map PartQuality.C to TN +1', () => {
-      expect(QUALITY_TN_MODIFIER[PartQuality.C]).toBe(1);
-    });
-
-    it('should map PartQuality.D (standard) to TN 0', () => {
-      expect(QUALITY_TN_MODIFIER[PartQuality.D]).toBe(0);
-    });
-
-    it('should map PartQuality.E to TN -1', () => {
-      expect(QUALITY_TN_MODIFIER[PartQuality.E]).toBe(-1);
-    });
-
-    it('should map PartQuality.F (best) to TN -2', () => {
-      expect(QUALITY_TN_MODIFIER[PartQuality.F]).toBe(-2);
+  // grade, TN modifier, one step worse, one step better (A and F stay put)
+  describe('each grade', () => {
+    it.each([
+      [PartQuality.A, 3, PartQuality.A, PartQuality.B],
+      [PartQuality.B, 2, PartQuality.A, PartQuality.C],
+      [PartQuality.C, 1, PartQuality.B, PartQuality.D],
+      [PartQuality.D, 0, PartQuality.C, PartQuality.E],
+      [PartQuality.E, -1, PartQuality.D, PartQuality.F],
+      [PartQuality.F, -2, PartQuality.E, PartQuality.F],
+    ])('grade %s', (grade, modifier, worse, better) => {
+      expect(QUALITY_TN_MODIFIER[grade]).toBe(modifier);
+      expect(degradeQuality(grade)).toBe(worse);
+      expect(improveQuality(grade)).toBe(better);
     });
   });
 
@@ -70,58 +60,6 @@ describe('PartQuality Enum', () => {
 
     it('should be readonly (frozen)', () => {
       expect(Object.isFrozen(QUALITY_ORDER)).toBe(true);
-    });
-  });
-
-  describe('degradeQuality()', () => {
-    it('should move D toward A (worse) — returns C', () => {
-      expect(degradeQuality(PartQuality.D)).toBe(PartQuality.C);
-    });
-
-    it('should move F toward A (worse) — returns E', () => {
-      expect(degradeQuality(PartQuality.F)).toBe(PartQuality.E);
-    });
-
-    it('should move B toward A (worse) — returns A', () => {
-      expect(degradeQuality(PartQuality.B)).toBe(PartQuality.A);
-    });
-
-    it('should floor at A (already worst) — returns A', () => {
-      expect(degradeQuality(PartQuality.A)).toBe(PartQuality.A);
-    });
-
-    it('should move E toward A (worse) — returns D', () => {
-      expect(degradeQuality(PartQuality.E)).toBe(PartQuality.D);
-    });
-
-    it('should move C toward A (worse) — returns B', () => {
-      expect(degradeQuality(PartQuality.C)).toBe(PartQuality.B);
-    });
-  });
-
-  describe('improveQuality()', () => {
-    it('should move D toward F (better) — returns E', () => {
-      expect(improveQuality(PartQuality.D)).toBe(PartQuality.E);
-    });
-
-    it('should move A toward F (better) — returns B', () => {
-      expect(improveQuality(PartQuality.A)).toBe(PartQuality.B);
-    });
-
-    it('should move E toward F (better) — returns F', () => {
-      expect(improveQuality(PartQuality.E)).toBe(PartQuality.F);
-    });
-
-    it('should ceiling at F (already best) — returns F', () => {
-      expect(improveQuality(PartQuality.F)).toBe(PartQuality.F);
-    });
-
-    it('should move B toward F (better) — returns C', () => {
-      expect(improveQuality(PartQuality.B)).toBe(PartQuality.C);
-    });
-
-    it('should move C toward F (better) — returns D', () => {
-      expect(improveQuality(PartQuality.C)).toBe(PartQuality.D);
     });
   });
 

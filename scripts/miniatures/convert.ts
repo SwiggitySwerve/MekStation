@@ -2,7 +2,6 @@
  * Offline only. One uniform transform keeps the source silhouette intact.
  * Work in hundredths of body height for the paint masks and pivot, then
  * scale to tabletop units. The board applies its own tonnage scale once.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { MeshoptSimplifier } from 'meshoptimizer';
 
@@ -160,9 +159,11 @@ function simplify(
   keepFaces: ReadonlySet<number> | undefined,
   boardParts: readonly number[] | undefined,
 ) {
+  const boardReduction =
+    target <= TRIANGLE_TARGETS.board && input.indices.length > target * 3;
   if (boardParts) {
     const parts = splitBoardParts(input.indices, boardParts, keepFaces);
-    if (target <= TRIANGLE_TARGETS.board && input.indices.length > target * 3)
+    if (boardReduction)
       return { indices: simplifyBoardParts(input.positions, parts, target) };
   }
   const reduce = (indices: Uint32Array, limit: number) =>
@@ -177,11 +178,7 @@ function simplify(
       : indices.slice();
   // Keep the original contact faces of thin fittings. Simplify the rest
   // together with the remaining budget and the same source vertex numbers.
-  if (
-    keepFaces?.size &&
-    target <= TRIANGLE_TARGETS.board &&
-    input.indices.length > target * 3
-  ) {
+  if (keepFaces?.size && boardReduction) {
     if (keepFaces.size >= target)
       throw Error('No triangle budget left after retaining attachment faces');
     const fixed = new Uint32Array(3 * keepFaces.size);

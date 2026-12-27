@@ -4,10 +4,8 @@ import type {
   RangeBracket,
 } from '@/types/gameplay';
 
-/** C3 network type */
 type C3NetworkType = 'master-slave' | 'improved' | 'nova';
 
-/** Role of a unit within a C3 network */
 export type C3UnitRole = 'master' | 'slave' | 'c3i' | 'nova';
 
 export type C3EquipmentNetworkFormationDenialReason =
@@ -40,23 +38,18 @@ export interface IC3EquipmentNetworkFormationDenial {
   readonly message: string;
 }
 
-/** A unit participating in a C3 network */
 export interface IC3NetworkUnit {
-  /** Unit entity ID */
   readonly entityId: string;
   /** Team/player ID */
   readonly teamId: string;
-  /** Role in the network */
   readonly role: C3UnitRole;
-  /** Current hex position */
   readonly position: IHexCoordinate;
   /** Whether the unit is operational (not destroyed) */
   readonly operational: boolean;
   /**
    * Whether this unit's C3 is disrupted by ECM.
-   * Set via {@link updateC3UnitECMStatus} after resolving ECM status with
-   * {@link isECMDisrupted}, or use the convenience
-   * helper {@link resolveC3ECMDisruption} to batch-update all C3 members.
+   * {@link resolveC3ECMDisruption} returns a status map, which the state
+   * hydration copies here; {@link updateC3UnitECMStatus} sets one member.
    */
   readonly ecmDisrupted: boolean;
   /** Members whose line to this one crosses enemy ECM; worked out per shot. */
@@ -68,19 +61,15 @@ export interface IC3NetworkUnit {
   readonly masterId?: string;
 }
 
-/** A C3 network connecting multiple units */
 export interface IC3Network {
   /** Unique network ID */
   readonly networkId: string;
-  /** Network type */
   readonly type: C3NetworkType;
   /** Team that owns this network */
   readonly teamId: string;
-  /** Units in the network */
   readonly members: readonly IC3NetworkUnit[];
 }
 
-/** Battlefield C3 network state */
 export interface IC3NetworkState {
   /** All active C3 networks on the battlefield */
   readonly networks: readonly IC3Network[];
@@ -96,9 +85,7 @@ export interface IC3EquipmentNetworkFormationResult {
   readonly denials: readonly IC3EquipmentNetworkFormationDenial[];
 }
 
-/** Result of attempting to get C3 targeting benefit */
 export interface IC3TargetingResult {
-  /** Whether C3 benefit applies */
   readonly benefitApplied: boolean;
   /** Best range bracket found across network */
   readonly bestBracket: RangeBracket;
@@ -108,7 +95,6 @@ export interface IC3TargetingResult {
   readonly spotterRange: number | null;
   /** Enemy ECM jams the spotter's data: the Core rule halves the help. */
   readonly underEcm?: true;
-  /** Reason if benefit was denied */
   readonly denialReason: string | null;
 }
 

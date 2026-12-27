@@ -119,10 +119,8 @@ export function stampFoldRevision(
 /**
  * The next append refuses this state rather than folding onto it. The
  * GameStateRevisionError it throws names the session id and the last event's
- * id and sequence, and would reach viewers through intentTranslation.ts:383 and
- * GmCombatRewindCommit.ts:190. Both run where the full record is. The one
- * production caller marks a player's view of a hidden battle, which never gets
- * there; give those two a constant refusal before another one does (R10).
+ * id and sequence, so give a constant refusal before a viewer-facing path can
+ * reach it.
  */
 export function markNotFolded(state: IGameState): void {
   foldRevisions.set(state, NOT_FOLDED);

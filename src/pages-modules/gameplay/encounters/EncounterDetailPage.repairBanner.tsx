@@ -5,17 +5,6 @@
  * a broken force reference (a forceId is stored on the row but the
  * hydrated `playerForce`/`opponentForce` came back null because the
  * referenced force was deleted).
- *
- * Per affected slot:
- *  - One banner row that says which side lost its force.
- *  - One "Clear Missing X Force" button that routes through the
- *    relevant clear-action on `useEncounterStore`:
- *      * Player slot   → `clearPlayerForce(id)` → DELETE
- *                        `/api/encounters/[id]/player-force`
- *      * Opponent slot → `clearOpponentForce(id)` (existing).
- *  - After a successful click, the banner reloads the encounter list
- *    so the cleared row's banner disappears (the hydrated encounter no
- *    longer reports either side as missing).
  */
 
 import { useState } from 'react';

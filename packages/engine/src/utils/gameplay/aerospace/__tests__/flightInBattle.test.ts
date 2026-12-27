@@ -128,9 +128,6 @@ const dice = (...rolls: number[]) => {
   return () => rolls[next++] ?? 4;
 };
 
-const endRolls = (session: IGameSession) =>
-  session.events.filter(({ type }) => type === GameEventType.PSRResolved);
-
 /** Climbs three altitudes, six thrust in its last hex. */
 const CLIMB: IAircraftOrders = { velocity: 1, altitude: 8, turns: [] };
 
@@ -345,8 +342,7 @@ describe('off the map and back', () => {
   });
 
   it('comes back in at the side it left by', () => {
-    const away = { ...fighterOf(left()) };
-    const due = aircraftNewRound(aircraftNewRound(away, 2), 4);
+    const due = aircraftNewRound(aircraftNewRound(fighterOf(left()), 2), 4);
     const session = battle();
     const waiting = withState(session, {
       units: { ...session.currentState.units, fighter: due },
@@ -447,7 +443,7 @@ describe('losing control', () => {
     const session = stalled();
     expect(stateOf(fighterOf(session)).altitude).toBe(4);
     const held = rollSessionControlRolls(session, dice(6, 6), grid);
-    expect(endRolls(held)).toHaveLength(1);
+    expect(checksOf(held)).toHaveLength(1);
     expect(stateOf(fighterOf(held))).toMatchObject({ altitude: 4 });
   });
 

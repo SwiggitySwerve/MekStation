@@ -9,12 +9,7 @@ import type { IScenario } from '@/types/campaign/Scenario';
 
 import { MissionStatus } from '@/types/campaign/enums';
 import { ScenarioStatus } from '@/types/campaign/enums/ScenarioStatus';
-import {
-  IMission,
-  IContract,
-  createMission,
-  createContract,
-} from '@/types/campaign/Mission';
+import { IMission, IContract, createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
 import { createMissionsStore } from '../useMissionsStore';
@@ -87,31 +82,6 @@ const createTestScenario = (overrides?: {
 };
 
 // =============================================================================
-// Mock localStorage for persistence tests
-// =============================================================================
-
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-
-  return {
-    getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock,
-});
-
-// =============================================================================
 // Tests
 // =============================================================================
 
@@ -121,18 +91,10 @@ describe('useMissionsStore', () => {
   beforeEach(() => {
     missionIdCounter = 0;
     scenarioIdCounter = 0;
-    localStorageMock.clear();
+    localStorage.clear();
     store = createMissionsStore('test-campaign');
     store.getState().clear();
   });
-
-  // ===========================================================================
-  // Store Creation
-  // ===========================================================================
-
-  // ===========================================================================
-  // CRUD Operations
-  // ===========================================================================
 
   describe('CRUD Operations', () => {
     describe('addMission', () => {
@@ -216,8 +178,8 @@ describe('useMissionsStore', () => {
       store1.getState().addMission(mission1);
       store2.getState().addMission(mission2);
 
-      const stored1 = localStorageMock.getItem('missions-campaign-1');
-      const stored2 = localStorageMock.getItem('missions-campaign-2');
+      const stored1 = localStorage.getItem('missions-campaign-1');
+      const stored2 = localStorage.getItem('missions-campaign-2');
 
       expect(stored1).toBeTruthy();
       expect(stored2).toBeTruthy();
@@ -228,7 +190,7 @@ describe('useMissionsStore', () => {
       const mission = createTestMission({ name: 'Test Mission' });
       store.getState().addMission(mission);
 
-      const stored = localStorageMock.getItem('missions-test-campaign');
+      const stored = localStorage.getItem('missions-test-campaign');
       const parsed = JSON.parse(stored!) as {
         state?: {
           missions?: [string, IMission][];
@@ -236,12 +198,8 @@ describe('useMissionsStore', () => {
         };
       };
 
-      expect(parsed.state?.missions).toBeDefined();
-      expect(Array.isArray(parsed.state?.missions)).toBe(true);
-      expect(parsed.state?.missions).toHaveLength(1);
-      expect(parsed.state?.missions?.[0]).toEqual([
-        mission.id,
-        expect.any(Object),
+      expect(parsed.state?.missions).toEqual([
+        [mission.id, expect.any(Object)],
       ]);
     });
 
@@ -268,7 +226,7 @@ describe('useMissionsStore', () => {
       const contract = createTestContract({ name: 'Reloaded Contract' });
       store.getState().addMission(contract);
 
-      const stored = localStorageMock.getItem('missions-test-campaign');
+      const stored = localStorage.getItem('missions-test-campaign');
       const raw = JSON.parse(stored!) as {
         state?: { missions?: [string, IContract][] };
       };
@@ -290,7 +248,7 @@ describe('useMissionsStore', () => {
     it('should persist empty Map correctly', () => {
       store.getState().clear();
 
-      const stored = localStorageMock.getItem('missions-test-campaign');
+      const stored = localStorage.getItem('missions-test-campaign');
       const parsed = JSON.parse(stored!) as {
         state?: { missions?: [string, IMission][] };
       };
@@ -305,7 +263,7 @@ describe('useMissionsStore', () => {
       const scenario = createTestScenario({ name: 'Persisted Scenario' });
       store.setState({ scenarios: new Map([[scenario.id, scenario]]) });
 
-      const stored = localStorageMock.getItem('missions-test-campaign');
+      const stored = localStorage.getItem('missions-test-campaign');
       const parsed = JSON.parse(stored!) as {
         state?: { scenarios?: [string, IScenario][] };
       };
@@ -335,23 +293,6 @@ describe('useMissionsStore', () => {
   // ===========================================================================
 
   describe('Edge Cases', () => {
-    it('should use createMission factory function', () => {
-      const mission = createMission({
-        id: 'factory-mission',
-        name: 'Factory Created Mission',
-        status: MissionStatus.ACTIVE,
-      });
-
-      store.getState().addMission(mission);
-
-      const retrieved = store.getState().getMission('factory-mission');
-      expect(retrieved).toBeDefined();
-      expect(retrieved?.name).toBe('Factory Created Mission');
-      expect(retrieved?.status).toBe(MissionStatus.ACTIVE);
-      expect(retrieved?.createdAt).toBeDefined();
-      expect(retrieved?.updatedAt).toBeDefined();
-    });
-
     it('should clear missions without affecting scenarios', () => {
       const mission = createTestMission();
       const scenario = createTestScenario();

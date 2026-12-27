@@ -1,20 +1,8 @@
 /**
- * The GM's rewind preview and confirmation (umbrella 19.3).
- *
- * A rewind is the destructive authority action on a match: it takes the
- * history back and everything derived from the part it removes goes stale.
- * So the GM is shown the blast radius the preview computed - which costs
- * nothing, because previewing commits nothing - and asked before anything
- * is applied.
- *
- * A REFUSAL DOES NOT CLOSE THE DIALOG. Closing on a refusal would drop the
- * GM back to the surface with no statement of what happened. Confirm stays
- * disabled while a commit is in flight and after a committed result so a
- * second press cannot apply the same rewind twice.
- *
- * The preview arrives after the dialog opens. Follow its state while
- * preserving deliberate focus changes. Render outside the transformed
- * details panel so the backdrop covers the entire battlefield.
+ * The GM's rewind preview and confirmation. A refusal stays on screen, and
+ * Confirm is off while a commit is in flight or done, so a second press cannot
+ * apply the rewind twice. The overlay renders outside the transformed details
+ * panel so the backdrop covers the whole battlefield.
  */
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -39,11 +27,10 @@ import type {
 import { rewindPointTurns } from './gmRewindPointLabels';
 import { RewindPreviewBody } from './GmRewindPreviewDialog.body';
 import {
-  describeCommitUnknown,
-  describePreviewUnavailable,
+  COMMIT_UNKNOWN_PHRASING,
+  PREVIEW_UNAVAILABLE_PHRASING,
   describeRewindCommitted,
   describeRewindRefusal,
-  dispatchWhenArmed,
   rewindConfirmArm,
 } from './gmRewindPreviewPhrasing';
 
@@ -392,8 +379,8 @@ export function GmRewindPreviewDialog({
               : outcome !== null && outcome.kind === 'refused'
                 ? describeRewindRefusal(outcome)
                 : commitFailure === 'unknown'
-                  ? describeCommitUnknown()
-                  : describePreviewUnavailable()}
+                  ? COMMIT_UNKNOWN_PHRASING
+                  : PREVIEW_UNAVAILABLE_PHRASING}
           </p>
         )}
 
@@ -464,11 +451,9 @@ export function GmRewindPreviewDialog({
                 if (event.repeat && ACTIVATION_KEYS.has(event.key))
                   event.preventDefault();
               }}
-              onClick={() =>
-                dispatchWhenArmed(armedForClick, () => {
-                  void askToConfirm();
-                })
-              }
+              onClick={() => {
+                void askToConfirm();
+              }}
             >
               Rewind Battle
             </Button>

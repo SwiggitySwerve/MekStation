@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
@@ -13,10 +12,9 @@ import { galleryCutPlan } from '../gallery/cuts';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { repairChinLimbs } from '../gallery/repairChinLimbs';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { winding } from '../gallery/shellWinding';
 import { stripMesh } from '../gallery/stripMesh';
+import { readStockPrint } from './galleryPrint.test-support';
 import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -74,15 +72,7 @@ itWithModels(
 itWithModels(
   'preserves the Duan Gung castings, assigns both complete forearms and retains the opposite side',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs([id]);
-    const rosters = new Map();
-    for (const v of job.body.variantIds)
-      rosters.set(v, await readGalleryRoster(v, C.BIPED));
-    const pick = selectGalleryPrint(job, recipes, rosters, directory);
+    const { print: pick } = await readStockPrint(id);
     for (const { strip, paired } of [pick.studio, pick.board]) {
       const body = strip.surfaces;
       const digest = surfaceDigest(body);

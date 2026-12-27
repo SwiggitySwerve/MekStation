@@ -9,21 +9,12 @@
  * MUST fail.
  */
 
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type {
-  IGameSession,
-  IGameUnit,
-} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
+import { gameUnit as createGameUnit } from '@/__tests__/helpers/roster';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import * as GameEngineModule from '@/engine/GameEngine';
@@ -109,18 +100,6 @@ function createTestUnit(
   };
 }
 
-function createGameUnit(id: string, side: GameSide): IGameUnit {
-  return {
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: 'default',
-    gunnery: 4,
-    piloting: 5,
-  };
-}
-
 const battleConfig = (() => {
   const player = createTestUnit('player-1', GameSide.Player, { q: 0, r: -3 });
   const opponent = createTestUnit('opponent-1', GameSide.Opponent, {
@@ -141,6 +120,10 @@ const battleConfig = (() => {
 // =============================================================================
 // Tests
 // =============================================================================
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 describe('QuickResolveService', () => {
   describe('input validation', () => {
@@ -206,7 +189,6 @@ describe('QuickResolveService', () => {
         signal: controller.signal,
         onProgress: ({ runsCompleted }) => {
           callCount = runsCompleted;
-          // Abort after run 2 so runs 3-4 never start.
           if (runsCompleted === 2) controller.abort();
         },
       });
@@ -324,16 +306,13 @@ describe('QuickResolveService', () => {
         .spyOn(GameEngineModule.GameEngine.prototype, 'runToCompletion')
         .mockImplementation(function (
           this: GameEngineModule.GameEngine,
-          ...args
+          ...args: Parameters<typeof original>
         ) {
           invocations++;
           if (invocations === 3) {
             throw new Error('Synthetic engine failure');
           }
-          // Cast: the original is bound to `this` already.
-          return (
-            original as unknown as (...a: typeof args) => IGameSession
-          ).apply(this, args);
+          return original.apply(this, args);
         });
 
       try {
@@ -349,7 +328,7 @@ describe('QuickResolveService', () => {
       }
     });
 
-    it('throws QuickResolveSystemicFailure when >20% of runs error', async () => {
+    it('throws QuickResolveSystemicFailure with the partial outcomes when >20% of runs error', async () => {
       // Force every call to throw — guarantees crossing the threshold
       // once we've collected at least 10 outcomes.
       const spy = jest
@@ -359,34 +338,17 @@ describe('QuickResolveService', () => {
         });
 
       try {
-        await expect(
-          runBatch(battleConfig, { runs: 100, baseSeed: 1 }),
-        ).rejects.toThrow(ERR_SYSTEMIC_FAILURE);
-      } finally {
-        spy.mockRestore();
-      }
-    });
-
-    it('exposes partial outcomes on QuickResolveSystemicFailure for UI rendering', async () => {
-      const spy = jest
-        .spyOn(GameEngineModule.GameEngine.prototype, 'runToCompletion')
-        .mockImplementation(() => {
-          throw new Error('Boom');
-        });
-
-      try {
-        let captured: QuickResolveSystemicFailure | undefined;
-        try {
-          await runBatch(battleConfig, { runs: 50, baseSeed: 1 });
-        } catch (err) {
-          if (err instanceof QuickResolveSystemicFailure) captured = err;
-        }
-        expect(captured).toBeDefined();
-        expect(captured!.partialOutcomes.length).toBeGreaterThan(0);
-        expect(captured!.partialResult).toBeDefined();
-        expect(captured!.partialResult.erroredRuns).toBe(
-          captured!.partialOutcomes.length,
-        );
+        const failure: unknown = await runBatch(battleConfig, {
+          runs: 50,
+          baseSeed: 1,
+        }).catch((err: unknown) => err);
+        expect(failure).toBeInstanceOf(QuickResolveSystemicFailure);
+        const { message, partialOutcomes, partialResult } =
+          failure as QuickResolveSystemicFailure;
+        expect(message).toContain(ERR_SYSTEMIC_FAILURE);
+        expect(partialOutcomes.length).toBeGreaterThan(0);
+        expect(partialResult).toBeDefined();
+        expect(partialResult.erroredRuns).toBe(partialOutcomes.length);
       } finally {
         spy.mockRestore();
       }
@@ -481,16 +443,4 @@ it('forecasts with the turn rules the battle itself is played by', async () => {
   expect(await runBatch(battle, { runs: 5, baseSeed: 1 })).toEqual(
     aggregateBatchOutcomes(played, 1),
   );
-});
-
-// =============================================================================
-// Mock cleanup
-// =============================================================================
-
-beforeEach(() => {
-  jest.restoreAllMocks();
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });

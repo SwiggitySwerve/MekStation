@@ -28,6 +28,7 @@ import { isClanFaction } from '../../starmap/factionNames';
 import { homeFaction } from '../homeFaction';
 import { createDailyRandom, type RandomFn } from '../utils/campaignRng';
 import { captureContract, isFound, leftOnField } from './capture';
+import { drawIds } from './effects';
 import { capturingForce, defectionChance, factionKind, rollFate } from './fate';
 import {
   hasActiveContract,
@@ -278,9 +279,7 @@ function monthlyCaptiveOffer(
     !isMonthlyOfferMade(random)
   )
     return undefined;
-  const pilotIds = Array.from({ length: offeredCount(pool.length) }, () =>
-    itemAt(pool.splice(Math.floor(random() * pool.length), 1), 0),
-  );
+  const pilotIds = drawIds(pool, offeredCount(pool.length), random);
   const amount = captiveValue(pilotIds, roster) * CAPTIVE_RANSOM_MULTIPLIER;
   return amount <= campaign.finances.balance.amount
     ? { pilotIds, amount, offeredOn }

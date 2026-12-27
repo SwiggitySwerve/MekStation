@@ -22,6 +22,7 @@ import {
 import { isHeavyDutyGyro } from '../gyroRules';
 import { isLegLost } from '../legDamage';
 import { legLocations } from '../legLocations';
+import { isRunningMovementType } from './mode';
 import {
   isExplicitQuadVeeVehicleMode,
   isRuntimeConversionInProgress,
@@ -48,18 +49,6 @@ export interface IRunningDamageContextOptions {
   readonly mekLegProfile?: MovementMekLegProfile;
   readonly standUpLegProfile?: MovementStandUpLegProfile;
   readonly convertingNow?: boolean;
-}
-
-/**
- * MegaMek 48fcb2f64 `TWRulesPSR.checkRunningWithDamage` (L62-L77) rolls for a
- * Run or Sprint move; `MoveStep.java` L2257-L2260 makes an evade step a run.
- */
-function isRunningMove(movementType: MovementType): boolean {
-  return (
-    movementType === MovementType.Run ||
-    movementType === MovementType.Sprint ||
-    movementType === MovementType.Evade
-  );
 }
 
 /**
@@ -161,7 +150,7 @@ export function planRunningWithDamagePSR(
   const { movementType, steps, unit, unitId } = options;
   if (
     !unit ||
-    !isRunningMove(movementType) ||
+    !isRunningMovementType(movementType) ||
     !canFall(unit, {
       movementMode: options.movementMode,
       unitHeightProfile: options.unitHeightProfile,

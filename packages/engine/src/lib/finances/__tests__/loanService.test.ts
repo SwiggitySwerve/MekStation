@@ -29,10 +29,6 @@ function createTestLoan(overrides?: Partial<ILoan>): ILoan {
   };
 }
 
-// =============================================================================
-// calculateMonthlyPayment Tests
-// =============================================================================
-
 describe('calculateMonthlyPayment', () => {
   it('calculates correct monthly payment for 100k loan at 5% for 12 months', () => {
     const principal = new Money(100000);
@@ -41,7 +37,6 @@ describe('calculateMonthlyPayment', () => {
 
     const payment = calculateMonthlyPayment(principal, annualRate, termMonths);
 
-    // Expected: ~8560.75 C-bills per month
     expect(payment.amount).toBeCloseTo(8560.75, 2);
   });
 
@@ -52,7 +47,6 @@ describe('calculateMonthlyPayment', () => {
 
     const payment = calculateMonthlyPayment(principal, annualRate, termMonths);
 
-    // Should be approximately 2,149.06
     expect(payment.amount).toBeCloseTo(2149.06, 2);
   });
 
@@ -94,10 +88,6 @@ describe('calculateMonthlyPayment', () => {
     expect(payment).toBeInstanceOf(Money);
   });
 });
-
-// =============================================================================
-// createLoan Tests
-// =============================================================================
 
 describe('createLoan', () => {
   it('creates loan with correct properties', () => {
@@ -179,10 +169,6 @@ describe('createLoan', () => {
     expect(loan.isDefaulted).toBe(false);
   });
 });
-
-// =============================================================================
-// makePayment Tests
-// =============================================================================
 
 describe('makePayment', () => {
   it('interest + principal = monthly payment', () => {
@@ -281,10 +267,6 @@ describe('makePayment', () => {
     ).toBeLessThan(0.1);
   });
 });
-
-// =============================================================================
-// isLoanPaidOff Tests
-// =============================================================================
 
 describe('isLoanPaidOff', () => {
   it('returns false for new loan', () => {

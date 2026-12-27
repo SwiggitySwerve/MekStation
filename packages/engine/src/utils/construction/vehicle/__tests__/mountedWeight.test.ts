@@ -1,4 +1,3 @@
-/** Characterize the existing composition contract before moving mounted rules. */
 import type { IEquipmentItem } from '@/types/equipment';
 import type { IVehicleMountedEquipment } from '@/types/unit/VehicleInterfaces';
 

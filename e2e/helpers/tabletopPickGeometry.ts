@@ -434,6 +434,30 @@ export async function probeTabletopBoard(
         }
       }
 
+      // Painted, pickable points of `el` on an interior columns × rows grid.
+      const sampleGrid = (
+        el: Element | null | undefined,
+        geoms: ReturnType<typeof paintedGeoms>,
+        columns: number,
+        rows: number,
+      ) => {
+        const samples: { x: number; y: number; owner: string | null }[] = [];
+        if (!el) return samples;
+        const box = el.getBoundingClientRect();
+        for (let i = 1; i < columns; i += 1) {
+          for (let j = 1; j < rows; j += 1) {
+            const p = {
+              x: box.left + (box.width * i) / columns,
+              y: box.top + (box.height * j) / rows,
+            };
+            if (!paintedAt(geoms, p)) continue;
+            const hit = pickable(p);
+            if (hit) samples.push({ ...p, owner: ownerOf(hit) });
+          }
+        }
+        return samples;
+      };
+
       // Units: painted body samples, arrow vector, ground neighbour vectors.
       const units = req.units.map(({ unitId, hex }) => {
         const token = document.querySelector(
@@ -443,22 +467,7 @@ export async function probeTabletopBoard(
           '[data-testid="tabletop-mech-model"]',
         );
         const geoms = paintedGeoms(model ?? null);
-        const bodySamples: { x: number; y: number; owner: string | null }[] =
-          [];
-        if (model) {
-          const box = model.getBoundingClientRect();
-          for (let i = 1; i < 10; i += 1) {
-            for (let j = 1; j < 12; j += 1) {
-              const p = {
-                x: box.left + (box.width * i) / 10,
-                y: box.top + (box.height * j) / 12,
-              };
-              if (!paintedAt(geoms, p)) continue;
-              const hit = pickable(p);
-              if (hit) bodySamples.push({ ...p, owner: ownerOf(hit) });
-            }
-          }
-        }
+        const bodySamples = sampleGrid(model, geoms, 10, 12);
         const arrowEl = document.querySelector<SVGPolygonElement>(
           `[data-testid="tabletop-label"][data-unit-id="${unitId}"] [data-testid="tabletop-heading-arrow"]`,
         );
@@ -501,23 +510,8 @@ export async function probeTabletopBoard(
           `[data-testid="unknown-contact-${unitId}"]`,
         );
         const box = token?.getBoundingClientRect();
-        const baseSamples: { x: number; y: number; owner: string | null }[] =
-          [];
         const geoms = paintedGeoms(contact ?? null);
-        if (contact) {
-          const mb = contact.getBoundingClientRect();
-          for (let i = 1; i < 8; i += 1) {
-            for (let j = 1; j < 8; j += 1) {
-              const p = {
-                x: mb.left + (mb.width * i) / 8,
-                y: mb.top + (mb.height * j) / 8,
-              };
-              if (!paintedAt(geoms, p)) continue;
-              const hit = pickable(p);
-              if (hit) baseSamples.push({ ...p, owner: ownerOf(hit) });
-            }
-          }
-        }
+        const baseSamples = sampleGrid(contact, geoms, 8, 8);
         return {
           unitId,
           rendered: Boolean(box && box.width > 0 && box.height > 0),

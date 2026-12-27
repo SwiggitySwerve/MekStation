@@ -1,12 +1,3 @@
-/**
- * Staging and restoration from a verified copy run. Restoration goes to a
- * fresh location only, re-proves every table hash, key list and edge count
- * and refuses tampered snapshots, retained originals, manifests and key
- * lists. Interrupted staging or restoration never leaves a completed-looking
- * directory, and a transformed staging copy never affects restoration.
- *
- * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- */
 import Database from 'better-sqlite3';
 import {
   appendFileSync,

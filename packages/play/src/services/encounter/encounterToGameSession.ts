@@ -14,6 +14,7 @@ import type { IEncounter, IVictoryCondition } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
+import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from '@/constants/PilotConstants';
 import {
   assignedPilot,
   PILOTS_NOT_LOADED,
@@ -33,10 +34,6 @@ import { customVictoryToken } from '@/utils/gameplay/objectives/customCondition'
 import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatCondition';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
-
-/** Default pilot skills when no pilot is assigned (standard regular pilot). */
-const DEFAULT_GUNNERY = 4;
-const DEFAULT_PILOTING = 5;
 
 /**
  * How a battle opening records a condition. The engine reads the Cripple,

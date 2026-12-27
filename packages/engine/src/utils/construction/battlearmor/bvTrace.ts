@@ -45,28 +45,26 @@ export function battleArmorBVTerms(
     'squad.strength': b.squadSize,
   };
   replicateTroopers(terms, b.squadSize, { ...trooper, ...ammo });
-  // Native weapon values differ per trooper; squad-level terms are trooper 1's.
+  // Native values differ per trooper; squad-level terms are trooper 1's.
+  const put = (offset: number, key: string, value: number): void => {
+    if (offset === 0) terms[key] = value;
+    terms[`trooper.${offset + 1}.${key}`] = value;
+  };
   (b.nativeWeaponBVByTrooper ?? []).forEach((values, offset) => {
     for (const { index, location, id, battleValue } of values) {
-      const key = `weapon.${index}.${location}.${id}`;
-      if (offset === 0) terms[key] = battleValue;
-      terms[`trooper.${offset + 1}.${key}`] = battleValue;
+      put(offset, `weapon.${index}.${location}.${id}`, battleValue);
     }
   });
   // Section totals follow the same rule: trooper 1 at squad level.
   (b.nativeSectionBVByTrooper ?? []).forEach((sections, offset) => {
     for (const [label, value] of Object.entries(sections)) {
-      const key = `section.${label}`;
-      if (offset === 0) terms[key] = value;
-      terms[`trooper.${offset + 1}.${key}`] = value;
+      put(offset, `section.${label}`, value);
     }
   });
   // Native misc values follow the same rule, keyed by Java location and name.
   (b.nativeEquipmentBVByTrooper ?? []).forEach((values, offset) => {
     for (const { location, id, battleValue } of values) {
-      const key = `equipment.native.${location}.${id}`;
-      if (offset === 0) terms[key] = battleValue;
-      terms[`trooper.${offset + 1}.${key}`] = battleValue;
+      put(offset, `equipment.native.${location}.${id}`, battleValue);
     }
   });
   return terms;

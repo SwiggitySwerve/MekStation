@@ -52,14 +52,8 @@ export function heapUsed(): number {
 }
 
 export function summarize(
-  base: {
-    scenario: string;
-    action: string;
+  base: Omit<IResultRow, 'unit' | 'count' | 'p50' | 'p95' | 'max'> & {
     unit?: TimeUnit;
-    heapDeltaBytes: number;
-    stateBytes: number;
-    eventCount: number;
-    extra?: Readonly<Record<string, number | string | boolean>>;
   },
   samples: readonly number[],
 ): IResultRow {

@@ -1,4 +1,4 @@
-import type { IUnitDestroyedPayload } from '@/types/gameplay';
+import type { IGameUnit, IUnitDestroyedPayload } from '@/types/gameplay';
 
 import type {
   IDamageAppliedPayload,
@@ -21,6 +21,37 @@ import {
   d6RollerFor,
   markTargetHullDown,
 } from './gameSessionVehicleAttackResolution.test-helpers';
+/** Hull-down hit on a single turret with no turret armor; crit roll 11. */
+function resolveHullDownTurretCrit(
+  ammoConstruction?: IGameUnit['ammoConstruction'],
+) {
+  const session = markTargetHullDown(
+    createGameSession(config(), [
+      mechUnit('attacker'),
+      {
+        ...vehicleUnit({
+          turretType: TurretType.SINGLE,
+          armor: vehicleArmor({
+            [VehicleLocation.FRONT]: 10,
+            [VehicleLocation.TURRET]: 0,
+          }),
+          structure: vehicleArmor({
+            [VehicleLocation.FRONT]: 5,
+            [VehicleLocation.TURRET]: 10,
+          }),
+        }),
+        ...(ammoConstruction ? { ammoConstruction } : {}),
+      },
+    ]),
+  );
+  return resolveAttack(
+    session,
+    attackEvent(session.id, session.events.length),
+    diceRollerFor([[6, 6]]),
+    d6RollerFor([5, 6]),
+  );
+}
+
 describe('resolveAttack vehicle target dispatch', () => {
   it('uses vehicle hit locations and vehicle damage for represented vehicles', () => {
     const session = createGameSession(config(), [
@@ -173,51 +204,20 @@ describe('resolveAttack vehicle target dispatch', () => {
   });
 
   it('emits crit-induced ammo explosions for vehicle ammo crits', () => {
-    let session = createGameSession(config(), [
-      mechUnit('attacker'),
+    const resolved = resolveHullDownTurretCrit([
       {
-        ...vehicleUnit({
-          turretType: TurretType.SINGLE,
-          armor: vehicleArmor({
-            [VehicleLocation.FRONT]: 10,
-            [VehicleLocation.TURRET]: 0,
-          }),
-          structure: vehicleArmor({
-            [VehicleLocation.FRONT]: 5,
-            [VehicleLocation.TURRET]: 10,
-          }),
-        }),
-        ammoConstruction: [
-          {
-            binId: 'ac10-turret',
-            weaponType: 'AC/10',
-            location: VehicleLocation.TURRET,
-            maxRounds: 5,
-            damagePerRound: 10,
-            isExplosive: true,
-          },
-        ],
+        binId: 'ac10-turret',
+        weaponType: 'AC/10',
+        location: VehicleLocation.TURRET,
+        maxRounds: 5,
+        damagePerRound: 10,
+        isExplosive: true,
       },
     ]);
-    session = markTargetHullDown(session);
-    const diceRoller = diceRollerFor([[6, 6]]);
-    const d6Roller = d6RollerFor([5, 6]);
-
-    const resolved = resolveAttack(
-      session,
-      attackEvent(session.id, session.events.length),
-      diceRoller,
-      d6Roller,
-    );
 
     expect(
       resolved.events.some(
         (event) => event.type === GameEventType.AmmoExplosion,
-      ),
-    ).toBe(true);
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.UnitDestroyed,
       ),
     ).toBe(true);
     expect(resolved.currentState.units.target.destroyed).toBe(true);
@@ -230,36 +230,13 @@ describe('resolveAttack vehicle target dispatch', () => {
       (
         resolved.events.find(
           (event) => event.type === GameEventType.UnitDestroyed,
-        )!.payload as IUnitDestroyedPayload
-      ).cause,
+        )?.payload as IUnitDestroyedPayload | undefined
+      )?.cause,
     ).toBe('ammo_explosion');
   });
 
   it('falls through turret ammo crits when no explosive ammo is represented', () => {
-    let session = createGameSession(config(), [
-      mechUnit('attacker'),
-      vehicleUnit({
-        turretType: TurretType.SINGLE,
-        armor: vehicleArmor({
-          [VehicleLocation.FRONT]: 10,
-          [VehicleLocation.TURRET]: 0,
-        }),
-        structure: vehicleArmor({
-          [VehicleLocation.FRONT]: 5,
-          [VehicleLocation.TURRET]: 10,
-        }),
-      }),
-    ]);
-    session = markTargetHullDown(session);
-    const diceRoller = diceRollerFor([[6, 6]]);
-    const d6Roller = d6RollerFor([5, 6]);
-
-    const resolved = resolveAttack(
-      session,
-      attackEvent(session.id, session.events.length),
-      diceRoller,
-      d6Roller,
-    );
+    const resolved = resolveHullDownTurretCrit();
 
     const critical = resolved.events.find(
       (event) => event.type === GameEventType.CriticalHitResolved,
@@ -272,11 +249,6 @@ describe('resolveAttack vehicle target dispatch', () => {
         (event) => event.type === GameEventType.AmmoExplosion,
       ),
     ).toBe(false);
-    expect(
-      resolved.events.some(
-        (event) => event.type === GameEventType.UnitDestroyed,
-      ),
-    ).toBe(true);
     expect(resolved.currentState.units.target.destroyed).toBe(true);
     expect(
       resolved.currentState.units.target.combatState?.kind === 'vehicle'
@@ -287,8 +259,8 @@ describe('resolveAttack vehicle target dispatch', () => {
       (
         resolved.events.find(
           (event) => event.type === GameEventType.UnitDestroyed,
-        )!.payload as IUnitDestroyedPayload
-      ).cause,
+        )?.payload as IUnitDestroyedPayload | undefined
+      )?.cause,
     ).toBe('damage');
   });
 

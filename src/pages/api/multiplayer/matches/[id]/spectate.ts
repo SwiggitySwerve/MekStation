@@ -1,19 +1,9 @@
 /**
  * Spectator Registration — `POST /api/multiplayer/matches/:id/spectate`.
  *
- * `add-matchmaking-and-spectator` (M3). Registers the authenticated
- * player as a `kind: 'spectator'` seat on a match so they can then open
- * a WebSocket and observe it (design D4 / D5). The spectator seat is
- * appended to `IMatchMeta.seats`; the spectator never occupies a
- * playing seat, never counts toward the layout player-seat budget, and
- * is never recorded as a match participant.
- *
- * Only `active` matches are spectatable — a lobby is joined, not
- * watched, and a completed match has nothing live to observe.
- *
- * Authentication: requires a valid signed `IPlayerToken` — the verified
- * `playerId` is bound onto the spectator seat. A client-supplied id is
- * never trusted (mirrors `POST /matches`).
+ * Seats the authenticated player as a watcher of an `active` match, never in a
+ * playing seat. The seat is bound to the `playerId` of the verified
+ * `IPlayerToken`: a client-supplied id is never trusted.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

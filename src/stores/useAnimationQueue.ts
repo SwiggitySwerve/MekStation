@@ -224,33 +224,9 @@ function withActivity(
 
 function cloneAnimation(animation: TacticalAnimation): TacticalAnimation {
   return {
-    id: animation.id,
-    mapId: animation.mapId,
-    ...(animation.unitId !== undefined ? { unitId: animation.unitId } : {}),
-    ...(animation.kind !== undefined ? { kind: animation.kind } : {}),
-    ...(animation.path !== undefined
-      ? { path: animation.path.map(copyHex) }
-      : {}),
-    ...(animation.occupiedHexes !== undefined
-      ? { occupiedHexes: animation.occupiedHexes.map(copyHex) }
-      : {}),
-    ...(animation.mode !== undefined ? { mode: animation.mode } : {}),
-    ...(animation.initialFacing !== undefined
-      ? { initialFacing: animation.initialFacing }
-      : {}),
-    ...(animation.finalFacing !== undefined
-      ? { finalFacing: animation.finalFacing }
-      : {}),
-    ...(animation.eventSequence !== undefined
-      ? { eventSequence: animation.eventSequence }
-      : {}),
-    ...(animation.eventId !== undefined ? { eventId: animation.eventId } : {}),
-    ...(animation.holdsPhaseAdvance !== undefined
-      ? { holdsPhaseAdvance: animation.holdsPhaseAdvance }
-      : {}),
-    ...(animation.onComplete !== undefined
-      ? { onComplete: animation.onComplete }
-      : {}),
+    ...animation,
+    path: animation.path?.map(copyHex),
+    occupiedHexes: animation.occupiedHexes?.map(copyHex),
   };
 }
 

@@ -20,20 +20,12 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   within,
 } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
-import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
-import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import {
-  createVehicleStore,
-  VehicleStoreContext,
-} from '@/stores/useVehicleStore';
+import { createVehicleStore } from '@/stores/useVehicleStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
@@ -46,6 +38,10 @@ import {
 } from '@/unit-editor/vehicleState';
 
 import { VehicleArmorTab } from '../VehicleArmorTab';
+import {
+  loadCanonicalVehicle,
+  renderWithStore,
+} from './vehicleFixtures.test-support';
 
 jest.mock('../VehicleArmorDiagram', () => ({
   VehicleArmorDiagram: () => <div data-testid="vehicle-armor-diagram" />,
@@ -55,20 +51,6 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
 });
-
-function loadCanonicalVehicle(file: string): VehicleState {
-  return {
-    ...mapToVehicleState(
-      JSON.parse(
-        fs.readFileSync(
-          path.join(process.cwd(), 'public/data/units/vehicles', file),
-          'utf8',
-        ),
-      ),
-    ),
-    isModified: false,
-  };
-}
 
 function makeSupportStore(overrides: Partial<VehicleState> = {}) {
   const base = createDefaultVehicleState({
@@ -127,16 +109,7 @@ function renderArmorTab(
   store: ReturnType<typeof createVehicleStore>,
   readOnly = false,
 ) {
-  const state = store.getState();
-  return render(
-    <CustomizerConfirmationProvider
-      scope={{ unitId: state.id, unitType: state.unitType }}
-    >
-      <VehicleStoreContext.Provider value={store}>
-        <VehicleArmorTab readOnly={readOnly} />
-      </VehicleStoreContext.Provider>
-    </CustomizerConfirmationProvider>,
-  );
+  return renderWithStore(store, <VehicleArmorTab readOnly={readOnly} />);
 }
 
 describe('VehicleArmorTab accessible ground support BAR material & protection controls', () => {
@@ -276,7 +249,10 @@ describe('VehicleArmorTab accessible ground support BAR material & protection co
 
 describe('VehicleArmorTab < 5 t Small Support native kilogram precision', () => {
   it('retains exact kg input, display, max, step, and Maximize on Outrider (1.5 t BAR 2 @ B: 25 kg/pt, 175 kg max)', () => {
-    const store = createVehicleStore(loadCanonicalVehicle('Outrider.json'));
+    const store = createVehicleStore({
+      ...loadCanonicalVehicle('Outrider.json'),
+      isModified: false,
+    });
     renderArmorTab(store);
 
     const massInput = screen.getByRole('spinbutton', {

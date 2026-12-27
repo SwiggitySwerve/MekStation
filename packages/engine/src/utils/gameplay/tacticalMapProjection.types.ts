@@ -43,11 +43,7 @@ export type TacticalMapCombatProjectionStatus =
   | 'blocked'
   | 'mixed';
 
-type TacticalMapProjectionSourceKind =
-  | 'official-battletech'
-  | 'megamek'
-  | 'mekhq'
-  | 'mekstation';
+type TacticalMapProjectionSourceKind = 'megamek' | 'mekstation';
 
 export type TacticalMapProjectionSourceChannel =
   | 'terrain-elevation'

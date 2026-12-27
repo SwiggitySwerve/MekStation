@@ -38,12 +38,6 @@ export interface IUnownedAppendAllowance {
 export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
   Record<string, IUnownedAppendAllowance>
 > = {
-  'packages/engine/src/utils/gameplay/__tests__/integrateDamagePipeline.smoke.test.ts':
-    {
-      category: 'fixture-fold-diverges',
-      reason:
-        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (integrateDamagePipeline.smoke.test-helpers.ts)',
-    },
   'src/components/gameplay/__tests__/addPhysicalAttackPhaseUI.smoke.test.tsx': {
     category: 'fixture-fold-diverges',
     reason:
@@ -203,11 +197,6 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: torsoTwist (gameSessionTorsoTwist.ts)',
     },
-  'packages/engine/src/utils/gameplay/__tests__/missileAmmoReadiness.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: resolveAttack (gameSessionAttackResolution.ts)',
-  },
   'packages/engine/src/utils/gameplay/__tests__/nativeNeuralInterfaceTransport.test.ts':
     {
       category: 'fixture-fold-diverges',
@@ -310,16 +299,6 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
     },
-  'packages/engine/src/utils/gameplay/__tests__/implementPhysicalAttackPhase.smoke.test.ts':
-    {
-      category: 'fixture-fold-equal',
-      reason: 'hand-built fixture; state equals fold(events)',
-    },
-  'packages/engine/src/utils/gameplay/__tests__/physicalAttackChargeDFA.test.ts':
-    {
-      category: 'fixture-fold-equal',
-      reason: 'hand-built fixture; state equals fold(events)',
-    },
   'packages/engine/src/utils/gameplay/__tests__/wireHeatGenerationAndEffects.smoke.test.ts':
     {
       category: 'fixture-fold-equal',
@@ -336,11 +315,6 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason: 'hand-built fixture; state equals fold(events)',
     },
   'packages/engine/src/lib/battle-session/outcome/__tests__/combatOutcome.test.ts':
-    {
-      category: 'fixture-fold-equal',
-      reason: 'hand-built fixture; state equals fold(events)',
-    },
-  'packages/server/src/lib/multiplayer/server/__tests__/scratchDecisionProjection.test.ts':
     {
       category: 'fixture-fold-equal',
       reason: 'hand-built fixture; state equals fold(events)',
@@ -376,6 +350,6 @@ export const UNOWNED_APPEND_CATEGORY_CEILINGS: Readonly<
   Record<UnownedAppendCategory, number>
 > = {
   'production-path': 0,
-  'fixture-fold-equal': 12,
-  'fixture-fold-diverges': 47,
+  'fixture-fold-equal': 9,
+  'fixture-fold-diverges': 45,
 };

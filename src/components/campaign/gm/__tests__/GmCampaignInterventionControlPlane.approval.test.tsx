@@ -11,8 +11,6 @@
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -39,22 +37,9 @@ async function approveReversal(): Promise<void> {
   });
 }
 
-const measurements: Record<string, unknown> = {};
-
 describe('GmCampaignInterventionControlPlane approval outcome (U97)', () => {
   beforeEach(() => {
     useCampaignRosterStore.getState().reset();
-  });
-
-  afterAll(() => {
-    // Rows record what they read when U35E_ROWS_DIR names a directory.
-    const dir = process.env.U35E_ROWS_DIR;
-    if (dir) {
-      writeFileSync(
-        path.join(dir, 'u97-control-plane-approval.json'),
-        JSON.stringify(measurements, null, 2),
-      );
-    }
   });
 
   it('(R4 text) a refused approval shows the refusal, not "Approved and applied"', async () => {
@@ -77,13 +62,6 @@ describe('GmCampaignInterventionControlPlane approval outcome (U97)', () => {
     const approveEnabled = !(
       screen.getByTestId('gm-ledger-approve-btn') as HTMLButtonElement
     ).disabled;
-    measurements.R4text = {
-      calls: onApplyCampaignUpdate.mock.calls.length,
-      status,
-      reason,
-      approveEnabled,
-    };
-
     expect(onApplyCampaignUpdate).toHaveBeenCalledTimes(1);
     expect(status).not.toContain('Approved and applied');
     expect(status).toBe('Not applied to campaign state.');
@@ -117,8 +95,6 @@ describe('GmCampaignInterventionControlPlane approval outcome (U97)', () => {
       const playerRows = screen
         .getByTestId('gm-ledger-player-log')
         .querySelectorAll('[data-testid^="gm-ledger-player-row-"]').length;
-      measurements.R4key = { ids, duplicateKeyWarnings, playerRows };
-
       expect(onApplyCampaignUpdate).toHaveBeenCalledTimes(2);
       expect(ids[0]).toMatch(/^gm-ledger-funds-reversal-/);
       expect(ids[1]).toMatch(/^gm-ledger-funds-reversal-/);

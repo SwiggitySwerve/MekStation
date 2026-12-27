@@ -23,8 +23,8 @@
  * behind the pending badge and the phase-advance gate.
  *
  * Wave 7.0 Gate 4 invariant (MUST NOT be violated):
- *   Rail clicks call `onUnitSelect` → `setSelectedUnit` ONLY.
- *   `setActiveUnit` is owned exclusively by the game engine.
+ *   Rail clicks select (`onUnitSelect`) or inspect a wreck
+ *   (`onInspectDestroyed`); only the game engine calls `setActiveUnit`.
  */
 
 import React, { useMemo } from 'react';
@@ -73,10 +73,6 @@ export function getPhaseBgClass(phase: GamePhase): string {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Blocker badge
-// ---------------------------------------------------------------------------
-
 interface BlockerBadgeProps {
   readonly count: number;
   readonly phase: GamePhase;
@@ -103,16 +99,6 @@ function BlockerBadge({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
-
-/**
- * TacticalTurnRail — replaces PhaseBanner above the board.
- *
- * Shows phase/round header, per-unit activation tokens, and blocker badge.
- * The drawer toggle (mobile record-sheet) is preserved from PhaseBanner.
- */
 export function TacticalTurnRail({
   rosterOnly = false,
   projection,
@@ -138,7 +124,6 @@ export function TacticalTurnRail({
   const phaseStripe = getPhaseBgClass(phase);
   const phaseLabel = stageLabel ?? getPhaseRailLabel(phase);
 
-  // Build enriched rail units from the projection's initiativeOrder.
   const railUnits: IRailUnit[] = useMemo(() => {
     const unitMap = new Map(gameUnits.map((u) => [u.id, u]));
     // Duplicate names retain their numbers when initiative changes.

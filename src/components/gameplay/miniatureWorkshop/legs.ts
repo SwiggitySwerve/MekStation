@@ -1,6 +1,5 @@
 import type { Stance } from './recipe';
 
-/** @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md */
 import {
   MechPartMaterial,
   MechPartGroup,

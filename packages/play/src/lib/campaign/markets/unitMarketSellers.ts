@@ -40,10 +40,10 @@ export interface IUnitMarketRoll {
 }
 
 /**
- * The civilian market, which sells support vehicles to every company, new and
- * a step above list price (AtBMonthlyUnitMarket.java:115-117,
- * UnitMarketType.java:181). MekHQ draws them by role from its faction's table;
- * this draws from the general list.
+ * The civilian market: support vehicles, new and a step above list price, rolled
+ * for every company, though no Clan design is listed
+ * (AtBMonthlyUnitMarket.java:115-117, UnitMarketType.java:181). MekHQ draws them
+ * by role from its faction's table; this draws from the general list.
  */
 const CIVILIAN_MARKET = {
   marketType: UnitMarketType.CIVILIAN,
@@ -52,9 +52,8 @@ const CIVILIAN_MARKET = {
 } as const;
 
 /**
- * Small craft, which the open market alone sells
- * (AtBMonthlyUnitMarket.java:139). A Clan's factory sells them too (:308), but
- * no Clan small craft is listed.
+ * Small craft, sold here by the open market alone (AtBMonthlyUnitMarket.java:139);
+ * MekHQ also has a Clan's factory sell them (:308), which this does not.
  */
 const SMALL_CRAFT_MARKET = {
   marketType: UnitMarketType.OPEN,
@@ -62,18 +61,11 @@ const SMALL_CRAFT_MARKET = {
   priceModifier: 2,
 } as const;
 
-interface IUnitMarketSource {
-  readonly marketType: UnitMarketType;
-  readonly rarity: UnitMarketRarity;
+interface IUnitMarketSource extends Omit<IUnitMarketRoll, 'kind' | 'dice'> {
   /** How common vehicles are where these 'Mechs are sold. */
   readonly vehicles: UnitMarketRarity;
   /** How common conventional fighters are there. */
   readonly conventional: UnitMarketRarity;
-  readonly priceModifier: number;
-  /** The faction whose units these are, for an employer or salvage roll. */
-  readonly faction?: string;
-  /** Added to the counts for the employer's regard. */
-  readonly standing?: number;
 }
 
 /**
@@ -262,8 +254,6 @@ export function unitMarketRolls(
     })),
     {
       ...CIVILIAN_MARKET,
-      faction: undefined,
-      standing: 0,
       kind: 'civilian' as const,
       dice: civilianDice,
     },

@@ -1,7 +1,6 @@
 /**
  * The Archer's two sloping bays sit above matching strips of chest armor.
  * The left shoulder joint also offers a broad flat patch, much farther back.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

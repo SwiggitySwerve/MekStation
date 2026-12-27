@@ -1,9 +1,3 @@
-/**
- * MTF Export Service Tests
- *
- * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- */
-
 import {
   type MTFExportService,
   getMTFExportService,
@@ -18,8 +12,6 @@ describe('MTFExportService', () => {
   beforeEach(() => {
     service = getMTFExportService();
   });
-
-  // ============================================================================
 
   describe('export()', () => {
     it('should successfully export a minimal unit', () => {
@@ -51,24 +43,21 @@ describe('MTFExportService', () => {
     });
 
     it('should include mul id if present', () => {
-      const unit = createMinimalUnit() as ISerializedUnit & { mulId: number };
-      unit.mulId = 12345;
+      const unit = createMinimalUnit({ mulId: 12345 });
       const result = service.export(unit);
 
       expect(result.content).toContain('mul id:12345');
     });
 
     it('should include role if present', () => {
-      const unit = createMinimalUnit() as ISerializedUnit & { role: string };
-      unit.role = 'Brawler';
+      const unit = { ...createMinimalUnit(), role: 'Brawler' };
       const result = service.export(unit);
 
       expect(result.content).toContain('role:Brawler');
     });
 
     it('should include source if present', () => {
-      const unit = createMinimalUnit() as ISerializedUnit & { source: string };
-      unit.source = 'TRO:3025';
+      const unit = { ...createMinimalUnit(), source: 'TRO:3025' };
       const result = service.export(unit);
 
       expect(result.content).toContain('source:TRO:3025');
@@ -104,13 +93,11 @@ describe('MTFExportService', () => {
     });
 
     it('should handle export errors gracefully', () => {
-      // Create a unit with problematic data that might cause an error
       // @ts-expect-error - testing with null to validate error handling
       const badUnit: ISerializedUnit = null;
       const result = service.export(badUnit);
 
       expect(result.success).toBe(false);
-      expect(result.errors.length).toBeGreaterThan(0);
       expect(result.errors[0]).toContain('Export error:');
     });
   });

@@ -27,7 +27,6 @@ const {
   makeCombatInfo,
   makeCtx,
   makeMovementInfo,
-  makePhysicalOption,
   render,
   screen,
 } = H;
@@ -38,8 +37,6 @@ function composer(active: boolean): IMovementComposerContext {
     capability: null,
     unit: null,
     commandContext: makeCtx({ phase: GamePhase.Movement }),
-    startHex: null,
-    startFacing: 0,
     movementHeatProfile: undefined,
   } as IMovementComposerContext;
 }

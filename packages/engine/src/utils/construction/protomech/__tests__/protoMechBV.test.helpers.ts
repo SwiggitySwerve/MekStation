@@ -37,12 +37,6 @@ export function armor(
 export function buildProto(overrides: ProtoBuildOverrides): IProtoMechUnit {
   const { tonnage } = overrides;
   const walkMP = overrides.walkMP ?? 4;
-  const movementDefaults = {
-    runMP: walkMP + 1,
-    engineRating: tonnage * walkMP,
-    engineWeight: computeProtoEngineWeight(tonnage * walkMP),
-  };
-
   const defaults: IProtoMechUnit = {
     id: 'proto-test',
     name: 'Test Proto',
@@ -57,10 +51,10 @@ export function buildProto(overrides: ProtoBuildOverrides): IProtoMechUnit {
     chassisType: ProtoChassis.BIPED,
     pointSize: 5,
     walkMP,
-    runMP: movementDefaults.runMP,
+    runMP: walkMP + 1,
     jumpMP: 0,
-    engineRating: movementDefaults.engineRating,
-    engineWeight: movementDefaults.engineWeight,
+    engineRating: tonnage * walkMP,
+    engineWeight: computeProtoEngineWeight(tonnage * walkMP),
     myomerBooster: false,
     glidingWings: false,
     armorType: 'Standard',
@@ -77,16 +71,6 @@ export function buildProto(overrides: ProtoBuildOverrides): IProtoMechUnit {
   return {
     ...defaults,
     ...overrides,
-    tonnage,
-    walkMP,
-    runMP: overrides.runMP ?? defaults.runMP,
-    engineRating: overrides.engineRating ?? defaults.engineRating,
-    engineWeight: overrides.engineWeight ?? defaults.engineWeight,
-    armorByLocation: overrides.armorByLocation ?? defaults.armorByLocation,
-    structureByLocation:
-      overrides.structureByLocation ?? defaults.structureByLocation,
-    equipment: overrides.equipment ?? defaults.equipment,
-    hasMainGun: overrides.hasMainGun ?? defaults.hasMainGun,
     unitType: UnitType.PROTOMECH,
     armorType: 'Standard',
     isModified: false,

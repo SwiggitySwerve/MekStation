@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -20,11 +19,11 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
 import { legContacts } from '../gallery/cutsLegSeams';
 import { quadHullWidth } from '../gallery/cutsQuadTorso';
-import { readGalleryJobs } from '../gallery/inputs';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
+import { vertices } from './catapult.test-support';
+import { readStockPrint } from './galleryPrint.test-support';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -40,13 +39,7 @@ const block = (
   material: M,
 ): IMiniatureSurface => {
   const piece = new BoxGeometry(w, d, h, 3, 4, 3).translate(x, y, z);
-  return {
-    group: G.Lower,
-    material,
-    positions: Float32Array.from(piece.getAttribute('position').array),
-    normals: Float32Array.from(piece.getAttribute('normal').array),
-    indices: Uint32Array.from(piece.getIndex()!.array),
-  };
+  return geometrySurface(piece, material, G.Lower);
 };
 
 const configuration = C.QUAD;
@@ -82,15 +75,10 @@ function connected(body: readonly IMiniatureSurface[]) {
     s.triangles.some((t) => mesh.materialByTriangle[t] === M.Eye),
   )!;
   const linked = legContacts(mesh).component(hull, mesh.shells);
-  const result = new Set<string>();
-  for (const shell of linked)
-    for (const t of shell.triangles)
-      for (let i = t * 3; i < t * 3 + 3; i++) {
-        const at = 3 * mesh.indices[i],
-          p = mesh.positions;
-        result.add(pointKey(p[at], p[at + 1], p[at + 2]));
-      }
-  return result;
+  return vertices(
+    mesh,
+    linked.flatMap((shell) => shell.triangles),
+  );
 }
 
 describe('torso loss on a wide rigid quadruped', () => {
@@ -167,15 +155,10 @@ describe('torso loss on a wide rigid quadruped', () => {
         print +
         ' at both detail levels',
       async () => {
-        const {
-          jobs: [job],
-          recipes,
-          directory,
-        } = readGalleryJobs([referenceId]);
-        const rosters = new Map();
-        for (const id of job.body.variantIds)
-          rosters.set(id, await readGalleryRoster(id, configuration));
-        const pick = selectGalleryPrint(job, recipes, rosters, directory);
+        const { print: pick } = await readStockPrint(
+          referenceId,
+          configuration,
+        );
         expect(pick.asset.id).toBe(print);
         for (const { strip } of [pick.studio, pick.board]) {
           const original = strip.surfaces;

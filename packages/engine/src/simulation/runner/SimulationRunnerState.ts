@@ -248,15 +248,7 @@ export function applyDamageResultToState(
     readonly unitDestroyed: boolean;
     readonly destructionCause?: IUnitGameState['destructionCause'];
   },
-  /**
-   * When the runner threaded a
-   * `criticalContext` into `resolveDamage`, the resulting
-   * `IComponentDamageState` propagates back here so the post-crit
-   * engine/gyro/sensor/cockpit/actuator/weapon/heat-sink/jump-jet/ammo
-   * mutations land on `IUnitGameState.componentDamage`. Optional + last
-   * so existing callsites (legacy session twin, P0/P1/P2 fixtures,
-   * physical-attack phase) compile unchanged.
-   */
+  /** Component damage after the critical hits. */
   componentDamage?: IComponentDamageState,
 ): IGameState {
   const stored = state.units[targetId];
@@ -274,20 +266,13 @@ export function applyDamageResultToState(
     newStructure[locDamage.location] = locDamage.structureRemaining;
   }
 
-  newArmor.center_torso_rear = damageState.rearArmor.center_torso;
-  newArmor.left_torso_rear = damageState.rearArmor.left_torso;
-  newArmor.right_torso_rear = damageState.rearArmor.right_torso;
-  if (damageState.structure.center_torso !== undefined) {
-    newStructure.center_torso = damageState.structure.center_torso;
-    newStructure.center_torso_rear = damageState.structure.center_torso;
-  }
-  if (damageState.structure.left_torso !== undefined) {
-    newStructure.left_torso = damageState.structure.left_torso;
-    newStructure.left_torso_rear = damageState.structure.left_torso;
-  }
-  if (damageState.structure.right_torso !== undefined) {
-    newStructure.right_torso = damageState.structure.right_torso;
-    newStructure.right_torso_rear = damageState.structure.right_torso;
+  for (const torso of ['center_torso', 'left_torso', 'right_torso'] as const) {
+    newArmor[`${torso}_rear`] = damageState.rearArmor[torso];
+    const structure = damageState.structure[torso];
+    if (structure !== undefined) {
+      newStructure[torso] = structure;
+      newStructure[`${torso}_rear`] = structure;
+    }
   }
 
   const held = damageResult.locationDamages

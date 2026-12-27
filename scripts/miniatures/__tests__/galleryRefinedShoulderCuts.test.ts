@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
@@ -19,6 +18,7 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { vertices as cornerKeys } from './catapult.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -138,7 +138,8 @@ itWithModels(
         );
         const lost = sectionSubtree(arm, C.BIPED);
         const remaining = segmentBodySurfaces(body, lost, fitted).surfaces;
-        const { positions: q, indices } = stripMesh(remaining, G.Upper);
+        const upper = stripMesh(remaining, G.Upper);
+        const { positions: q, indices } = upper;
         const vertices = [...new Set(indices)];
         // The plate begins at |X| 9.236. Only the 5.28-diameter axle
         // crosses the gap between the chest and that plate above the hip.
@@ -165,9 +166,7 @@ itWithModels(
         ).toBe(0);
         // The hip crowns protrude past the new axle wall. Check every
         // original chest, opposite-arm and waist vertex, including the tips.
-        const seen = new Set(
-          vertices.map((v) => pointKey(q[3 * v], q[3 * v + 1], q[3 * v + 2])),
-        );
+        const seen = cornerKeys(upper);
         let missing = 0;
         for (let j = 0; j < p.length; j += 3) {
           if (sign * p[j] > 9 && (sign * p[j] > 11.1 || p[j + 2] > 28.3))

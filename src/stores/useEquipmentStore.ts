@@ -1,12 +1,3 @@
-/**
- * Equipment Store
- *
- * Manages equipment catalog state including:
- * - Cached equipment data
- * - Filter state for equipment browser
- * - Search and pagination state
- */
-
 import {
   create,
   createStore,
@@ -193,6 +184,15 @@ const DEFAULT_SORT: SortState = {
   direction: 'asc',
 };
 
+/** A filter change, which returns the list to its first page. */
+const changeFilters = (
+  state: EquipmentStoreState,
+  change: Partial<EquipmentFilters>,
+) => ({
+  filters: { ...state.filters, ...change },
+  pagination: { ...state.pagination, currentPage: 1 },
+});
+
 /**
  * Equipment store for managing equipment browser state
  */
@@ -246,17 +246,10 @@ const equipmentState: StateCreator<EquipmentStoreState> = (set, get) => ({
     }),
 
   // Filter actions
-  setSearch: (search) =>
-    set((state) => ({
-      filters: { ...state.filters, search },
-      pagination: { ...state.pagination, currentPage: 1 },
-    })),
+  setSearch: (search) => set((state) => changeFilters(state, { search })),
 
   setTechBaseFilter: (techBase) =>
-    set((state) => ({
-      filters: { ...state.filters, techBase },
-      pagination: { ...state.pagination, currentPage: 1 },
-    })),
+    set((state) => changeFilters(state, { techBase })),
 
   selectCategory: (category, isMultiSelect) =>
     set((state) => {
@@ -265,58 +258,41 @@ const equipmentState: StateCreator<EquipmentStoreState> = (set, get) => ({
         category,
         isMultiSelect,
       );
-      return {
-        filters: {
-          ...state.filters,
-          activeCategories,
-          showAllCategories: activeCategories.size === 0,
-        },
-        pagination: { ...state.pagination, currentPage: 1 },
-      };
+      return changeFilters(state, {
+        activeCategories,
+        showAllCategories: activeCategories.size === 0,
+      });
     }),
 
   showAllCategories: () =>
-    set((state) => ({
-      filters: {
-        ...state.filters,
+    set((state) =>
+      changeFilters(state, {
         activeCategories: new Set<EquipmentCategory>(),
         showAllCategories: true,
-      },
-      pagination: { ...state.pagination, currentPage: 1 },
-    })),
+      }),
+    ),
 
   toggleHidePrototype: () =>
-    set((state) => ({
-      filters: {
-        ...state.filters,
-        hidePrototype: !state.filters.hidePrototype,
-      },
-      pagination: { ...state.pagination, currentPage: 1 },
-    })),
+    set((state) =>
+      changeFilters(state, { hidePrototype: !state.filters.hidePrototype }),
+    ),
 
   toggleHideOneShot: () =>
-    set((state) => ({
-      filters: { ...state.filters, hideOneShot: !state.filters.hideOneShot },
-      pagination: { ...state.pagination, currentPage: 1 },
-    })),
+    set((state) =>
+      changeFilters(state, { hideOneShot: !state.filters.hideOneShot }),
+    ),
 
   toggleHideUnavailable: () =>
-    set((state) => ({
-      filters: {
-        ...state.filters,
-        hideUnavailable: !state.filters.hideUnavailable,
-      },
-      pagination: { ...state.pagination, currentPage: 1 },
-    })),
+    set((state) =>
+      changeFilters(state, { hideUnavailable: !state.filters.hideUnavailable }),
+    ),
 
   toggleHideAmmoWithoutWeapon: () =>
-    set((state) => ({
-      filters: {
-        ...state.filters,
+    set((state) =>
+      changeFilters(state, {
         hideAmmoWithoutWeapon: !state.filters.hideAmmoWithoutWeapon,
-      },
-      pagination: { ...state.pagination, currentPage: 1 },
-    })),
+      }),
+    ),
 
   clearFilters: () =>
     set({

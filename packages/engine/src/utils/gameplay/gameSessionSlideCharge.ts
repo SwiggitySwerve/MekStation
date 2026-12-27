@@ -27,11 +27,12 @@ import { breakWallsOfShoves } from './gameSessionForcedWall';
 import { arcToward, slideKindOf } from './gameSessionSlideUnits';
 import { hexNeighbor } from './hexMath';
 import { planShovedTerrainPSRs } from './movement/shovedTerrainPsrs';
-import { groupsOfFive, type SlideConsequence } from './movement/skidSlide';
+import { type SlideConsequence } from './movement/skidSlide';
 import {
   calculateChargeDamageToAttacker,
   calculateChargeDamageToTarget,
 } from './physicalAttacks/damage';
+import { splitPhysicalDamageIntoClusters } from './physicalAttacks/physicalHitTable';
 import { createChargedPSR, createPushedAsidePSR } from './pilotingSkillRolls';
 import { unitMass } from './unitFall';
 
@@ -183,7 +184,7 @@ export function appendCharge(
     ? shelterSessionBlows(session, battle.grid, GamePhase.Movement, {
         targetId: charge.unitId,
         physicalAttack: 'charge',
-        damages: groupsOfFive(damage.toTarget),
+        damages: splitPhysicalDamageIntoClusters(damage.toTarget),
       })
     : { session, damages: [] };
   let current = appendShove(sheltered.session, battle, charge.unitId, {
@@ -196,7 +197,7 @@ export function appendCharge(
   current = strike(
     current,
     unitId,
-    groupsOfFive(damage.toSlider),
+    splitPhysicalDamageIntoClusters(damage.toSlider),
     ownArc,
     charge.unitId,
   );

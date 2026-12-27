@@ -21,6 +21,7 @@ import type { IGmTacticalCommandPreviewRequest } from './TacticalActionDock.gmIn
 
 import { FACING_LABELS, FACING_ORDER } from '../FacingPicker.model';
 import { turnSideLabel } from '../turnSequence/turnPresentation';
+import { numbered } from './gmAttackChoices';
 import { AttackEntry } from './TacticalActionDock.gmAttackEntry';
 import { DamageEntry } from './TacticalActionDock.gmDamageEntry';
 import { EquipmentEntry } from './TacticalActionDock.gmEquipmentEntry';
@@ -101,15 +102,14 @@ function HeatAmmoEntry({
     });
   };
   // Two bins can share a name; the later ones are numbered.
-  const names = bins.map(ammoBinLabel);
-  const options = bins.map(({ binId, remainingRounds, maxRounds }, index) => {
-    const same = names.slice(0, index).filter((n) => n === names[index]).length;
-    const name = same ? `${names[index]} (${same + 1})` : names[index];
-    return {
-      value: binId,
-      label: `${name}, ${remainingRounds} of ${maxRounds} rounds`,
-    };
-  });
+  const label = numbered();
+  const options = bins.map((bin) => ({
+    value: bin.binId,
+    label: label(
+      ammoBinLabel(bin),
+      `, ${bin.remainingRounds} of ${bin.maxRounds} rounds`,
+    ),
+  }));
   const heated = tracksHeat(unit);
   if (!heated && bins.length === 0) return null;
 

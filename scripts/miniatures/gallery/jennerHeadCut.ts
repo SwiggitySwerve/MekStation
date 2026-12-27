@@ -7,7 +7,6 @@
  * and the wings beside it), at hood height, and slope it down to the
  * original floor at the nose. A head loss then shears the forward hood,
  * its dome and the visor off and keeps the block whole.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

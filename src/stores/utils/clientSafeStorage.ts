@@ -108,7 +108,9 @@ function namedWriteError(error: unknown): unknown {
  * Returns null/no-op when running on server (typeof window === 'undefined'),
  * preventing hydration errors and SSR crashes.
  */
-export const clientSafeStorage: StateStorage = {
+export const clientSafeStorage: Omit<StateStorage, 'getItem'> & {
+  getItem: (name: string) => string | null;
+} = {
   getItem: (name: string): string | null => {
     if (typeof window === 'undefined') return null;
     return localStorage.getItem(name);
@@ -140,8 +142,7 @@ export const clientSafeStorage: StateStorage = {
  * Use this for one-off reads outside of Zustand persist middleware.
  */
 export function safeGetItem(key: string): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(key);
+  return clientSafeStorage.getItem(key);
 }
 
 /**
@@ -149,7 +150,5 @@ export function safeGetItem(key: string): string | null {
  * Use this for one-off deletions outside of Zustand persist middleware.
  */
 export function safeRemoveItem(key: string): void {
-  if (typeof window === 'undefined') return;
-  localStorage.removeItem(key);
-  latestStorageWriteReceipts.delete(key);
+  void clientSafeStorage.removeItem(key);
 }

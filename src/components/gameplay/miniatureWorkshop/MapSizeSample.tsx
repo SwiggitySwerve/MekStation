@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import type React from 'react';
 
 import type { GameSide } from '@/types/gameplay';

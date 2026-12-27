@@ -182,7 +182,6 @@ export async function settleCoopBattle(
 ): Promise<{ readonly finished: Promise<void> }> {
   const { matchId } = meta;
   const underWay = { finished: Promise.resolve() };
-  if (registry.isSettling(matchId)) return underWay;
   const host = await registry.getOrCreate(matchId);
   if (registry.isSettling(matchId)) return underWay;
   if (!host) {

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 

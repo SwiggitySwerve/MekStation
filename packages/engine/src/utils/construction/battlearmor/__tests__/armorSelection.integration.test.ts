@@ -13,9 +13,6 @@
  *   - `ArmorType.java:1422-1834` (IS/Clan per-point armor weights)
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { exportBattleArmorUnit } from '@/services/conversion/BlkExportBattleArmor';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { projectBattleArmorDefinition } from '@/services/units/unitLoaderService/battleArmorDefinitionProjection';
@@ -33,15 +30,9 @@ import {
 
 import { deriveBattleArmorSourceMass } from '../sourceMassAdapter';
 import { projectBattleArmorStateToBlkSource } from '../suitMassProjection';
+import { readCanonicalBA } from './suitMassF4.test-helpers';
 
-const BA_DIR = 'public/data/units/battlearmor';
 const parser = new BlkParserService();
-
-function readCatalogBA(filename: string): IUnitContract {
-  return UnitContract.parse(
-    JSON.parse(fs.readFileSync(path.join(BA_DIR, filename), 'utf8')),
-  );
-}
 
 function saveIdentity(state: BattleArmorState, id = 'custom-ba-armor-test') {
   return {
@@ -73,17 +64,21 @@ function exportAndRoundTripBlk(state: BattleArmorState) {
   if (!parsed.success) {
     throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
   }
-  const mass = deriveBattleArmorSourceMass(parsed.data.document);
-  if (!Number.isFinite(mass.weightTotal)) {
-    throw new Error(`BLK mass unavailable: ${mass.unavailable ?? 'unknown'}`);
-  }
   return {
-    content: exported.content,
     doc: parsed.data.document,
-    perSuitKg: Math.max(
-      ...mass.troopers.map((t) => Math.round(t.total * 1000)),
-    ),
+    perSuitKg: heaviestSuitKg(parsed.data.document, 'BLK mass'),
   };
+}
+
+function heaviestSuitKg(
+  source: Parameters<typeof deriveBattleArmorSourceMass>[0],
+  label: string,
+): number {
+  const mass = deriveBattleArmorSourceMass(source);
+  if (!Number.isFinite(mass.weightTotal)) {
+    throw new Error(`${label} unavailable: ${mass.unavailable ?? 'unknown'}`);
+  }
+  return Math.max(...mass.troopers.map((t) => Math.round(t.total * 1000)));
 }
 
 function projectMassOrThrow(state: BattleArmorState) {
@@ -91,291 +86,122 @@ function projectMassOrThrow(state: BattleArmorState) {
   if (!projected.ok) {
     throw new Error(`Mass projection failed: ${projected.reason}`);
   }
-  const mass = deriveBattleArmorSourceMass(projected.source);
-  if (!Number.isFinite(mass.weightTotal)) {
-    throw new Error(
-      `Projected mass unavailable: ${mass.unavailable ?? 'unknown'}`,
-    );
-  }
   return {
     source: projected.source,
-    perSuitKg: Math.max(
-      ...mass.troopers.map((t) => Math.round(t.total * 1000)),
-    ),
+    perSuitKg: heaviestSuitKg(projected.source, 'Projected mass'),
   };
 }
 
+/**
+ * BLK export, mass projection and public save of one edited suit agree on the
+ * armor code, tech base and kg, and the save drops the stale source tech.
+ */
+function expectArmorEndpoints(
+  edited: BattleArmorState,
+  [type, code, tech, kg]: readonly [
+    keyof typeof BAArmorType,
+    number,
+    number,
+    number,
+  ],
+): IUnitContract {
+  const blk = exportAndRoundTripBlk(edited);
+  expect(blk.doc.armorType).toBe(code);
+  expect(blk.doc.armorTech).toBe(tech);
+  expect(blk.perSuitKg).toBe(kg);
+
+  const mass = projectMassOrThrow(edited);
+  expect(mass.source.armorType).toBe(code);
+  expect(mass.source.armorTech).toBe(tech);
+  expect(mass.perSuitKg).toBe(kg);
+
+  const saved = serializeCustomSmallUnitState(edited, saveIdentity(edited));
+  expect(saved.armor?.type).toBe(type);
+  expect(saved.armor?.sourceTechLevel).toBeUndefined();
+  return saved;
+}
+
 describe('Battle Armor shared armor selection & stale sourceArmorTech rules', () => {
-  const elementalFireDef = readCatalogBA(
+  const elementalFireDef = readCanonicalBA(
     'Elemental Battle Armor (Fire) [AP Gauss](Sqd5).json',
   );
-  const ailetteDef = readCatalogBA('Ailette Rescue PA(L) (Sqd4).json');
+  const ailetteDef = readCanonicalBA('Ailette Rescue PA(L) (Sqd4).json');
 
-  describe('active librarySource guarded typed-vs-legacy edits', () => {
-    it('reconciles edited baArmorType with stale armorType & sourceArmorTech on Clan BA across BLK, mass, projection, and active public save', () => {
-      const edited: BattleArmorState = {
-        ...mapBattleArmorDefinitionToState(elementalFireDef),
-        baArmorType: BAArmorType.STEALTH_IMPROVED, // code 33; armorType stays 35, sourceArmorTech stays 12
-        isModified: true,
-      };
-
-      const blk = exportAndRoundTripBlk(edited);
-      expect(blk.doc.armorType).toBe(33);
-      expect(blk.doc.armorTech).toBe(2);
-      expect(blk.perSuitKg).toBe(1005); // 955 - 300 + 350 kg
-
-      const mass = projectMassOrThrow(edited);
-      expect(mass.source.armorType).toBe(33);
-      expect(mass.source.armorTech).toBe(2);
-      expect(mass.perSuitKg).toBe(1005);
-
-      const projectedDef = projectBattleArmorDefinition(edited) as {
-        armor: { type: string; perTrooper: number; sourceTechLevel?: number };
-      };
-      expect(projectedDef.armor.type).toBe('STEALTH_IMPROVED');
-      expect('sourceTechLevel' in projectedDef.armor).toBe(true);
-      expect(projectedDef.armor.sourceTechLevel).toBeUndefined();
-
-      const saved = serializeCustomSmallUnitState(edited, saveIdentity(edited));
-      expect(saved.armor?.type).toBe('STEALTH_IMPROVED');
-      expect(saved.armor?.sourceTechLevel).toBeUndefined();
-
-      const reopened = mapBattleArmorDefinitionToState(
-        stripEditorWrappers(saved),
-      );
-      expect(reopened.armorType).toBe(33);
-      expect(reopened.baArmorType).toBe(BAArmorType.STEALTH_IMPROVED);
-      expect(reopened.sourceArmorTech).toBeUndefined();
-      expect(reopened.weightPerTrooper).toBe(1005);
-      expect(exportAndRoundTripBlk(reopened).perSuitKg).toBe(1005);
-    });
-
-    it('reconciles typed edit back to STANDARD on active Fire-Resistant BA and clears stale sourceArmorTech', () => {
-      const edited: BattleArmorState = {
-        ...mapBattleArmorDefinitionToState(elementalFireDef),
-        baArmorType: BAArmorType.STANDARD, // armorType stays 35, sourceArmorTech stays 12
-        isModified: true,
-      };
-
-      const blk = exportAndRoundTripBlk(edited);
-      expect(blk.doc.armorType).toBe(28);
-      expect(blk.doc.armorTech).toBe(2);
-      expect(blk.perSuitKg).toBe(905); // 955 - 300 + 250 kg
-
-      const mass = projectMassOrThrow(edited);
-      expect(mass.source.armorType).toBe(28);
-      expect(mass.source.armorTech).toBe(2);
-      expect(mass.perSuitKg).toBe(905);
-
-      const saved = serializeCustomSmallUnitState(edited, saveIdentity(edited));
-      expect(saved.armor?.type).toBe('STANDARD');
-      expect(saved.armor?.sourceTechLevel).toBeUndefined();
-
-      const reopened = mapBattleArmorDefinitionToState(
-        stripEditorWrappers(saved),
-      );
-      expect(reopened.armorType).toBe(28);
-      expect(reopened.sourceArmorTech).toBeUndefined();
-      expect(reopened.weightPerTrooper).toBe(905);
-    });
-
-    it('clears stale opposite-side Clan sourceArmorTech (2) on IS Ailette when baArmorType is edited to REACTIVE', () => {
-      const edited: BattleArmorState = {
-        ...mapBattleArmorDefinitionToState(ailetteDef),
-        baArmorType: BAArmorType.REACTIVE, // armorType stays 28, sourceArmorTech stays 2 (Clan)
-        isModified: true,
-      };
-
+  describe.each([
+    ['active librarySource', {}],
+    ['detached (librarySource: undefined)', { librarySource: undefined }],
+  ])('guarded typed edits on %s saves', (_label, sourceStatus) => {
+    it.each([
+      // armorType stays 35, sourceArmorTech stays 12; 955 - 300 + 350 kg
+      [elementalFireDef, ['STEALTH_IMPROVED', 33, 2, 1005] as const],
+      // back to STANDARD on the Clan Fire-Resistant suit; 955 - 300 + 250 kg
+      [elementalFireDef, ['STANDARD', 28, 2, 905] as const],
+      // stale opposite-side Clan sourceArmorTech (2) on the IS Ailette.
       // IS Reactive is 60 kg/pt (375 - 25 + 60 = 410 kg), NOT Clan Reactive 35 kg/pt (385 kg).
-      const blk = exportAndRoundTripBlk(edited);
-      expect(blk.doc.armorType).toBe(38);
-      expect(blk.doc.armorTech).toBe(1);
-      expect(blk.perSuitKg).toBe(410);
+      [ailetteDef, ['REACTIVE', 38, 1, 410] as const],
+    ])(
+      'reconciles baArmorType with stale armorType & sourceArmorTech (%#)',
+      (definition, expected) => {
+        const [type, code, , kg] = expected;
+        const edited: BattleArmorState = {
+          ...mapBattleArmorDefinitionToState(definition),
+          ...sourceStatus,
+          baArmorType: BAArmorType[type],
+          isModified: true,
+        };
+        const saved = expectArmorEndpoints(edited, expected);
 
-      const mass = projectMassOrThrow(edited);
-      expect(mass.source.armorType).toBe(38);
-      expect(mass.source.armorTech).toBe(1);
-      expect(mass.perSuitKg).toBe(410);
+        const projectedDef = projectBattleArmorDefinition(edited) as {
+          armor: { type: string; perTrooper: number; sourceTechLevel?: number };
+        };
+        expect(projectedDef.armor.type).toBe(type);
+        expect('sourceTechLevel' in projectedDef.armor).toBe(true);
+        expect(projectedDef.armor.sourceTechLevel).toBeUndefined();
 
-      const saved = serializeCustomSmallUnitState(edited, saveIdentity(edited));
-      expect(saved.armor?.type).toBe('REACTIVE');
-      expect(saved.armor?.sourceTechLevel).toBeUndefined();
+        const reopened = mapBattleArmorDefinitionToState(
+          stripEditorWrappers(saved),
+        );
+        expect(reopened.armorType).toBe(code);
+        expect(reopened.baArmorType).toBe(BAArmorType[type]);
+        expect(reopened.sourceArmorTech).toBeUndefined();
+        expect(reopened.weightPerTrooper).toBe(kg);
+        expect(exportAndRoundTripBlk(reopened).perSuitKg).toBe(kg);
+      },
+    );
+  });
 
-      const reopened = mapBattleArmorDefinitionToState(
-        stripEditorWrappers(saved),
-      );
-      expect(reopened.armorType).toBe(38);
-      expect(reopened.sourceArmorTech).toBeUndefined();
-      expect(reopened.weightPerTrooper).toBe(410);
-    });
-
+  describe('active librarySource legacy edits', () => {
     it('honors legacy numeric armorType edits on active-source units when baArmorType stays at source baseline and clears stale sourceArmorTech', () => {
       // Clan Elemental Fire (35 -> 38) with stale baArmorType=FIRE_RESISTANT and sourceArmorTech=12
-      const clanLegacyEdit: BattleArmorState = {
-        ...mapBattleArmorDefinitionToState(elementalFireDef),
-        armorType: 38,
-        isModified: true,
-      };
-      const clanBlk = exportAndRoundTripBlk(clanLegacyEdit);
-      expect(clanBlk.doc.armorType).toBe(38);
-      expect(clanBlk.doc.armorTech).toBe(2);
-      expect(clanBlk.perSuitKg).toBe(1005);
-
-      const clanMass = projectMassOrThrow(clanLegacyEdit);
-      expect(clanMass.source.armorType).toBe(38);
-      expect(clanMass.source.armorTech).toBe(2);
-      expect(clanMass.perSuitKg).toBe(1005);
-
-      const clanSaved = serializeCustomSmallUnitState(
-        clanLegacyEdit,
-        saveIdentity(clanLegacyEdit),
+      expectArmorEndpoints(
+        {
+          ...mapBattleArmorDefinitionToState(elementalFireDef),
+          armorType: 38,
+          isModified: true,
+        },
+        ['REACTIVE', 38, 2, 1005],
       );
-      expect(clanSaved.armor?.type).toBe('REACTIVE');
-      expect(clanSaved.armor?.sourceTechLevel).toBeUndefined();
-
       // IS Ailette (28 -> 38) with stale baArmorType=STANDARD and opposite-side sourceArmorTech=2
-      const isLegacyEdit: BattleArmorState = {
-        ...mapBattleArmorDefinitionToState(ailetteDef),
-        armorType: 38,
-        isModified: true,
-      };
-      const isBlk = exportAndRoundTripBlk(isLegacyEdit);
-      expect(isBlk.doc.armorType).toBe(38);
-      expect(isBlk.doc.armorTech).toBe(1);
-      expect(isBlk.perSuitKg).toBe(410);
-
-      const isMass = projectMassOrThrow(isLegacyEdit);
-      expect(isMass.source.armorType).toBe(38);
-      expect(isMass.source.armorTech).toBe(1);
-      expect(isMass.perSuitKg).toBe(410);
-
-      const isSaved = serializeCustomSmallUnitState(
-        isLegacyEdit,
-        saveIdentity(isLegacyEdit),
+      expectArmorEndpoints(
+        {
+          ...mapBattleArmorDefinitionToState(ailetteDef),
+          armorType: 38,
+          isModified: true,
+        },
+        ['REACTIVE', 38, 1, 410],
       );
-      expect(isSaved.armor?.type).toBe('REACTIVE');
-      expect(isSaved.armor?.sourceTechLevel).toBeUndefined();
     });
 
     it('clears stale sourceArmorTech on active-source unit when both armorType and baArmorType are directly mutated without store sync', () => {
-      const bothEdited: BattleArmorState = {
-        ...mapBattleArmorDefinitionToState(ailetteDef),
-        armorType: 38,
-        baArmorType: BAArmorType.REACTIVE,
-        isModified: true,
-      };
-
-      const blk = exportAndRoundTripBlk(bothEdited);
-      expect(blk.doc.armorType).toBe(38);
-      expect(blk.doc.armorTech).toBe(1);
-      expect(blk.perSuitKg).toBe(410);
-
-      const mass = projectMassOrThrow(bothEdited);
-      expect(mass.source.armorType).toBe(38);
-      expect(mass.source.armorTech).toBe(1);
-      expect(mass.perSuitKg).toBe(410);
-
-      const saved = serializeCustomSmallUnitState(
-        bothEdited,
-        saveIdentity(bothEdited),
+      expectArmorEndpoints(
+        {
+          ...mapBattleArmorDefinitionToState(ailetteDef),
+          armorType: 38,
+          baArmorType: BAArmorType.REACTIVE,
+          isModified: true,
+        },
+        ['REACTIVE', 38, 1, 410],
       );
-      expect(saved.armor?.type).toBe('REACTIVE');
-      expect(saved.armor?.sourceTechLevel).toBeUndefined();
-    });
-  });
-
-  describe('detached public saves (librarySource: undefined) and guarded edits', () => {
-    it('reconciles edited baArmorType (non-Standard and back-to-Standard) on detached modified BA and clears stale sourceArmorTech', () => {
-      const detachedStealth: BattleArmorState = {
-        ...mapBattleArmorDefinitionToState(elementalFireDef),
-        librarySource: undefined,
-        baArmorType: BAArmorType.STEALTH_IMPROVED,
-        isModified: true,
-      };
-
-      const stealthBlk = exportAndRoundTripBlk(detachedStealth);
-      expect(stealthBlk.doc.armorType).toBe(33);
-      expect(stealthBlk.doc.armorTech).toBe(2);
-      expect(stealthBlk.perSuitKg).toBe(1005);
-
-      const stealthMass = projectMassOrThrow(detachedStealth);
-      expect(stealthMass.source.armorType).toBe(33);
-      expect(stealthMass.source.armorTech).toBe(2);
-      expect(stealthMass.perSuitKg).toBe(1005);
-
-      const stealthSaved = serializeCustomSmallUnitState(
-        detachedStealth,
-        saveIdentity(detachedStealth),
-      );
-      expect(stealthSaved.armor?.type).toBe('STEALTH_IMPROVED');
-      expect(stealthSaved.armor?.sourceTechLevel).toBeUndefined();
-      const stealthReopened = mapBattleArmorDefinitionToState(
-        stripEditorWrappers(stealthSaved),
-      );
-      expect(stealthReopened.armorType).toBe(33);
-      expect(stealthReopened.sourceArmorTech).toBeUndefined();
-      expect(stealthReopened.weightPerTrooper).toBe(1005);
-
-      // Detached back-to-STANDARD edit on modified Fire-Resistant BA
-      const detachedStandard: BattleArmorState = {
-        ...mapBattleArmorDefinitionToState(elementalFireDef),
-        librarySource: undefined,
-        baArmorType: BAArmorType.STANDARD,
-        isModified: true,
-      };
-
-      const standardBlk = exportAndRoundTripBlk(detachedStandard);
-      expect(standardBlk.doc.armorType).toBe(28);
-      expect(standardBlk.doc.armorTech).toBe(2);
-      expect(standardBlk.perSuitKg).toBe(905);
-
-      const standardMass = projectMassOrThrow(detachedStandard);
-      expect(standardMass.source.armorType).toBe(28);
-      expect(standardMass.source.armorTech).toBe(2);
-      expect(standardMass.perSuitKg).toBe(905);
-
-      const standardSaved = serializeCustomSmallUnitState(
-        detachedStandard,
-        saveIdentity(detachedStandard),
-      );
-      expect(standardSaved.armor?.type).toBe('STANDARD');
-      expect(standardSaved.armor?.sourceTechLevel).toBeUndefined();
-      const standardReopened = mapBattleArmorDefinitionToState(
-        stripEditorWrappers(standardSaved),
-      );
-      expect(standardReopened.armorType).toBe(28);
-      expect(standardReopened.sourceArmorTech).toBeUndefined();
-      expect(standardReopened.weightPerTrooper).toBe(905);
-    });
-
-    it('clears stale opposite-side sourceArmorTech on detached IS Ailette edited via baArmorType', () => {
-      const detachedReactive: BattleArmorState = {
-        ...mapBattleArmorDefinitionToState(ailetteDef),
-        librarySource: undefined,
-        baArmorType: BAArmorType.REACTIVE,
-        isModified: true,
-      };
-
-      const blk = exportAndRoundTripBlk(detachedReactive);
-      expect(blk.doc.armorType).toBe(38);
-      expect(blk.doc.armorTech).toBe(1);
-      expect(blk.perSuitKg).toBe(410);
-
-      const mass = projectMassOrThrow(detachedReactive);
-      expect(mass.source.armorType).toBe(38);
-      expect(mass.source.armorTech).toBe(1);
-      expect(mass.perSuitKg).toBe(410);
-
-      const saved = serializeCustomSmallUnitState(
-        detachedReactive,
-        saveIdentity(detachedReactive),
-      );
-      expect(saved.armor?.type).toBe('REACTIVE');
-      expect(saved.armor?.sourceTechLevel).toBeUndefined();
-      expect(
-        mapBattleArmorDefinitionToState(stripEditorWrappers(saved))
-          .weightPerTrooper,
-      ).toBe(410);
     });
   });
 

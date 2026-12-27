@@ -41,7 +41,8 @@ import {
 import { hexNeighbor } from './hexMath';
 import { applyMotiveDamageToState } from './motiveDamage';
 import { fallDropBetween } from './movement/fallDrop';
-import { groupsOfFive, type SlideConsequence } from './movement/skidSlide';
+import { type SlideConsequence } from './movement/skidSlide';
+import { splitPhysicalDamageIntoClusters } from './physicalAttacks/physicalHitTable';
 import { appendUnitFall, unitMass } from './unitFall';
 import { appendUnitRetreat } from './unitRetreat';
 import { sideslipCrash } from './vehicleAirborneCrash';
@@ -113,7 +114,12 @@ export function applyConsequence(
         ],
         d6Roller() - 1,
       );
-      return strike(session, unitId, groupsOfFive(damage), side);
+      return strike(
+        session,
+        unitId,
+        splitPhysicalDamageIntoClusters(damage),
+        side,
+      );
     }
     case 'roof': {
       const { hex } = consequence;

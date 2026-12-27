@@ -19,19 +19,14 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import {
-  Facing,
-  FiringArc,
-  MovementType,
-  type IHex,
-  type IHexGrid,
-} from '@/types/gameplay';
+import { Facing, FiringArc, type IHex, type IHexGrid } from '@/types/gameplay';
 import { resolveAttackerTorsoFacing } from '@/utils/gameplay/weaponMountFiringArc';
 
-import type { IAIUnitState, IWeapon } from '../ai/types';
+import type { IWeapon } from '../ai/types';
 
 import { AttackAI } from '../ai/AttackAI';
 import { attackerArcContextFromAIUnit } from '../ai/AttackAIWeaponSelection';
+import { makeUnit } from './botCombatFixtures.test-helpers';
 
 function makeWeapon(overrides: Partial<IWeapon> & { id: string }): IWeapon {
   return {
@@ -44,23 +39,6 @@ function makeWeapon(overrides: Partial<IWeapon> & { id: string }): IWeapon {
     minRange: 0,
     ammoPerTon: -1,
     destroyed: false,
-    ...overrides,
-  };
-}
-
-function makeUnit(
-  overrides: Partial<IAIUnitState> & { unitId: string },
-): IAIUnitState {
-  return {
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    weapons: [],
-    ammo: {},
-    destroyed: false,
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
     ...overrides,
   };
 }

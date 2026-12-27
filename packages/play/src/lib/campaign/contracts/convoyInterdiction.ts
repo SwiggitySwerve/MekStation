@@ -39,9 +39,8 @@ export function interdictionForces(
 }
 
 /**
- * The battle as ordered today. Its weather, allies and enemy stay the same
- * however often it is ordered on one day, until a battle of the contract has
- * been fought. Needs the star map (loadStarMap).
+ * The battle as ordered today. The same day, contract and team role give the
+ * same battle until one of the contract's is fought. Needs loadStarMap.
  */
 export function convoyInterdiction(
   campaign: ICampaign,

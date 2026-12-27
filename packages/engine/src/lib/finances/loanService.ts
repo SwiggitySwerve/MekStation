@@ -1,15 +1,6 @@
 /**
  * Loan Service - Loan amortization and lifecycle management
  *
- * Provides loan calculation and management functions:
- * - calculateMonthlyPayment: Standard amortization formula
- * - createLoan: Create new ILoan instance with initial state
- * - makePayment: Process payment and return updated loan + breakdown
- * - isLoanPaidOff: Check if loan is fully paid
- *
- * Amortization formula:
- *   payment = principal × (rate × (1 + rate)^n) / ((1 + rate)^n - 1)
- *   where rate = annualRate / 12, n = termMonths
  *
  * @module lib/finances/loanService
  */
@@ -19,18 +10,12 @@ import type { ILoan } from '@/types/campaign/Loan';
 import { Money } from '@/types/campaign/Money';
 import { generateUUID } from '@/utils/uuid';
 
-/**
- * Payment breakdown for a single loan payment
- */
 export interface PaymentBreakdown {
   readonly interestPortion: Money;
   readonly principalPortion: Money;
   readonly totalPayment: Money;
 }
 
-/**
- * Result of making a payment on a loan
- */
 export interface PaymentResult {
   readonly updatedLoan: ILoan;
   readonly paymentBreakdown: PaymentBreakdown;
@@ -171,13 +156,6 @@ export function makePayment(loan: ILoan): PaymentResult {
  *
  * Returns true if paymentsRemaining is 0 or remainingPrincipal is zero.
  *
- * @param loan - The loan to check
- * @returns True if loan is paid off, false otherwise
- *
- * @example
- * if (isLoanPaidOff(loan)) {
- *   logger.debug('Loan is fully paid!');
- * }
  */
 export function isLoanPaidOff(loan: ILoan): boolean {
   return loan.paymentsRemaining === 0 || loan.remainingPrincipal.isZero();

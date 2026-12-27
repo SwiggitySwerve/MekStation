@@ -1,9 +1,3 @@
-/**
- * MTF Export Service Tests
- *
- * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- */
-
 import {
   type MTFExportService,
   getMTFExportService,
@@ -18,36 +12,23 @@ describe('MTFExportService', () => {
     service = getMTFExportService();
   });
 
-  // ============================================================================
-
   describe('Critical Slots Formatting', () => {
     it('should output all locations in correct order', () => {
       const unit = createMinimalUnit();
       const result = service.export(unit);
 
+      const order = [
+        'Left Arm:',
+        'Right Arm:',
+        'Left Torso:',
+        'Right Torso:',
+        'Center Torso:',
+        'Head:',
+        'Left Leg:',
+        'Right Leg:',
+      ];
       const lines = result.content!.split('\n');
-      const locationHeaders = lines.filter((line) =>
-        [
-          'Left Arm:',
-          'Right Arm:',
-          'Left Torso:',
-          'Right Torso:',
-          'Center Torso:',
-          'Head:',
-          'Left Leg:',
-          'Right Leg:',
-        ].includes(line),
-      );
-
-      expect(locationHeaders).toHaveLength(8);
-      expect(locationHeaders[0]).toBe('Left Arm:');
-      expect(locationHeaders[1]).toBe('Right Arm:');
-      expect(locationHeaders[2]).toBe('Left Torso:');
-      expect(locationHeaders[3]).toBe('Right Torso:');
-      expect(locationHeaders[4]).toBe('Center Torso:');
-      expect(locationHeaders[5]).toBe('Head:');
-      expect(locationHeaders[6]).toBe('Left Leg:');
-      expect(locationHeaders[7]).toBe('Right Leg:');
+      expect(lines.filter((line) => order.includes(line))).toEqual(order);
     });
 
     it('should pad all locations to 12 slots', () => {
@@ -80,14 +61,8 @@ describe('MTFExportService', () => {
     it('should output null slots as -Empty-', () => {
       const unit = createMinimalUnit({
         criticalSlots: {
+          ...createMinimalUnit().criticalSlots,
           HEAD: ['Sensors', null, 'Cockpit', null, null, null],
-          LEFT_ARM: [],
-          RIGHT_ARM: [],
-          LEFT_TORSO: [],
-          RIGHT_TORSO: [],
-          CENTER_TORSO: [],
-          LEFT_LEG: [],
-          RIGHT_LEG: [],
         },
       });
       const result = service.export(unit);
@@ -137,16 +112,7 @@ describe('MTFExportService', () => {
 
     it('should handle locations with no slots defined', () => {
       const unit = createMinimalUnit({
-        criticalSlots: {
-          HEAD: [],
-          LEFT_ARM: [],
-          RIGHT_ARM: [],
-          LEFT_TORSO: [],
-          RIGHT_TORSO: [],
-          CENTER_TORSO: [],
-          LEFT_LEG: [],
-          RIGHT_LEG: [],
-        },
+        criticalSlots: { ...createMinimalUnit().criticalSlots, HEAD: [] },
       });
       const result = service.export(unit);
 
@@ -161,15 +127,10 @@ describe('MTFExportService', () => {
     });
 
     it('should handle missing locations in criticalSlots object', () => {
-      const unit = createMinimalUnit();
-      // Override with incomplete criticals to test handling of missing locations
-      (
-        unit as { criticalSlots: Record<string, (string | null)[]> }
-      ).criticalSlots = {
-        HEAD: ['Sensors'],
-        LEFT_ARM: ['Shoulder'],
-        // Missing RIGHT_ARM, LEFT_TORSO, RIGHT_TORSO, CENTER_TORSO, LEFT_LEG, RIGHT_LEG
-      };
+      // Only two locations: the others are missing from the object.
+      const unit = createMinimalUnit({
+        criticalSlots: { HEAD: ['Sensors'], LEFT_ARM: ['Shoulder'] },
+      });
       const result = service.export(unit);
 
       expect(result.success).toBe(true);
@@ -181,14 +142,9 @@ describe('MTFExportService', () => {
       const fullSlots: (string | null)[] = Array<string>(12).fill('Equipment');
       const unit = createMinimalUnit({
         criticalSlots: {
-          HEAD: [] as (string | null)[],
+          ...createMinimalUnit().criticalSlots,
+          HEAD: [],
           LEFT_ARM: fullSlots,
-          RIGHT_ARM: [] as (string | null)[],
-          LEFT_TORSO: [] as (string | null)[],
-          RIGHT_TORSO: [] as (string | null)[],
-          CENTER_TORSO: [] as (string | null)[],
-          LEFT_LEG: [] as (string | null)[],
-          RIGHT_LEG: [] as (string | null)[],
         },
       });
       const result = service.export(unit);

@@ -1,8 +1,22 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { itMatchesCatalogValues } from './equipmentCatalog.test-helpers';
 
 // Catalog sweep batch 3: existing values corrected to pinned MegaMek 48fcb2f6.
 // Each row is [field, Java value, Java source under megamek/common/].
+const THUNDERBOLT_RANGES: [string, number, string][] = [
+  ['ranges.long', 18, 'weapons/missiles/thunderbolt/ThunderboltWeapon.java:76'],
+  [
+    'ranges.medium',
+    12,
+    'weapons/missiles/thunderbolt/ThunderboltWeapon.java:75',
+  ],
+  [
+    'ranges.minimum',
+    5,
+    'weapons/missiles/thunderbolt/ThunderboltWeapon.java:73',
+  ],
+  ['ranges.short', 6, 'weapons/missiles/thunderbolt/ThunderboltWeapon.java:74'],
+];
+
 const cases: Record<string, Record<string, [string, number, string][]>> = {
   'weapons/energy-ppc.json': {
     'snub-nose-ppc': [
@@ -67,94 +81,10 @@ const cases: Record<string, Record<string, [string, number, string][]>> = {
     ],
   },
   'weapons/missile-other.json': {
-    'thunderbolt-5': [
-      [
-        'ranges.long',
-        18,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:76',
-      ],
-      [
-        'ranges.medium',
-        12,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:75',
-      ],
-      [
-        'ranges.minimum',
-        5,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:73',
-      ],
-      [
-        'ranges.short',
-        6,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:74',
-      ],
-    ],
-    'thunderbolt-15': [
-      [
-        'ranges.long',
-        18,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:76',
-      ],
-      [
-        'ranges.medium',
-        12,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:75',
-      ],
-      [
-        'ranges.minimum',
-        5,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:73',
-      ],
-      [
-        'ranges.short',
-        6,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:74',
-      ],
-    ],
-    'thunderbolt-10': [
-      [
-        'ranges.long',
-        18,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:76',
-      ],
-      [
-        'ranges.medium',
-        12,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:75',
-      ],
-      [
-        'ranges.minimum',
-        5,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:73',
-      ],
-      [
-        'ranges.short',
-        6,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:74',
-      ],
-    ],
-    'thunderbolt-20': [
-      [
-        'ranges.long',
-        18,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:76',
-      ],
-      [
-        'ranges.medium',
-        12,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:75',
-      ],
-      [
-        'ranges.minimum',
-        5,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:73',
-      ],
-      [
-        'ranges.short',
-        6,
-        'weapons/missiles/thunderbolt/ThunderboltWeapon.java:74',
-      ],
-    ],
+    'thunderbolt-5': THUNDERBOLT_RANGES,
+    'thunderbolt-15': THUNDERBOLT_RANGES,
+    'thunderbolt-10': THUNDERBOLT_RANGES,
+    'thunderbolt-20': THUNDERBOLT_RANGES,
   },
   'electronics/ecm.json': {
     'watchdog-cews': [['costCBills', 500000, 'equipment/MiscType.java:6150']],
@@ -191,28 +121,6 @@ const cases: Record<string, Record<string, [string, number, string][]>> = {
   },
 };
 
-const valueAt = (item: Record<string, unknown>, field: string): unknown =>
-  field
-    .split('.')
-    .reduce<unknown>(
-      (value, key) => (value as Record<string, unknown> | undefined)?.[key],
-      item,
-    );
-
 describe('equipment catalog batch 3 matches pinned Java', () => {
-  for (const [file, items] of Object.entries(cases)) {
-    const catalog = JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ) as { items: Array<Record<string, unknown>> };
-    for (const [id, rows] of Object.entries(items)) {
-      it.each(rows)(`${id}.%s is %p (%s)`, (field, value) => {
-        const matches = catalog.items.filter((item) => item.id === id);
-        expect(matches).toHaveLength(1);
-        expect(valueAt(matches[0], field)).toBe(value);
-      });
-    }
-  }
+  itMatchesCatalogValues(cases);
 });

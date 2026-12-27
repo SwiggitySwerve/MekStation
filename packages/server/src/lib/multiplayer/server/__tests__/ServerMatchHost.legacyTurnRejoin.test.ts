@@ -13,9 +13,7 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
  * the committed move until finalization, then carry it once. The
  * version-4 counterpart is `ServerMatchHost.sequencedRejoin`.
  */
-import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
@@ -31,71 +29,42 @@ import {
   createIntentSender,
   createSequencedHost,
   errorCodes,
+  expectRecoveredView,
   flushDrop,
   freshReplayIds,
   liveEvents,
   otherSeat,
+  REJOIN_SIDE as UNIT_SIDE,
+  rejoinUnits,
   replayed,
   SEAT_OF,
-  type IWireEvent,
+  unitOf,
+  walkOrder,
 } from './sequencedHost.test-helpers';
 
 const MATCH_ID = 'legacy-turn-rejoin';
-
-type Hex = { readonly q: number; readonly r: number };
-
-const UNIT_SIDE: Readonly<Record<string, GameSide>> = {
-  'unit-A': GameSide.Player,
-  'unit-A2': GameSide.Player,
-  'unit-foe': GameSide.Opponent,
-};
-const DEPLOYED: Readonly<Record<string, Hex>> = {
-  'unit-A': { q: 0, r: 0 },
-  'unit-A2': { q: 2, r: 0 },
-  'unit-foe': { q: 0, r: 3 },
-};
 
 const makeLegacyHost = () =>
   createSequencedHost({
     matchId: MATCH_ID,
     createdAt: '2026-12-17T00:00:00.000Z',
     sequencedTurns: false,
-    units: Object.entries(UNIT_SIDE).map(([id, side]) => ({
-      id,
-      side,
-      position: DEPLOYED[id],
-      weapons: [makeMediumLaser(`${id}-laser`)],
-      armored: false,
-    })),
+    units: rejoinUnits(false),
   });
 
 const submit = createIntentSender(MATCH_ID, 'legacy-rejoin', true);
-
-function unitOf(event: IWireEvent | IGameEvent): string | undefined {
-  return (event.payload as { readonly unitId?: string } | undefined)?.unitId;
-}
 
 const ownerOf = (unitId: string) => SEAT_OF[UNIT_SIDE[unitId]];
 
 const positionOf = (host: ServerMatchHost, unitId: string) =>
   host.getSessionForTests().currentState.units[unitId]?.position;
 
-/** Walk one hex toward the enemy from wherever the host deployed the unit. */
-async function moveUnit(
+function moveUnit(
   host: ServerMatchHost,
   playerId: string,
   unitId: string,
 ): Promise<readonly IServerMessage[]> {
-  const position = positionOf(host, unitId);
-  if (position === undefined) throw new Error(`${unitId} has no position`);
-  const forward = UNIT_SIDE[unitId] === GameSide.Player ? -1 : 1;
-  return submit(host, playerId, {
-    kind: 'Move',
-    unitId,
-    to: { q: position.q, r: position.r + forward },
-    facing: forward < 0 ? Facing.North : Facing.South,
-    movementType: 'walk',
-  });
+  return submit(host, playerId, walkOrder(host, unitId));
 }
 
 function movementDeclaredFor(
@@ -177,7 +146,6 @@ describe('legacy (unsequenced) hosted battle rejoin during movement', () => {
 
     const beforeDead = dropped.sent.length;
     const rejoined = await coldJoin(host, MATCH_ID, dropperSeat);
-    sockets.set(dropperSeat, rejoined);
     expect(host.isPausedForReconnect()).toBe(false);
     expect(host.getAwaitedSlotsForTests()).toEqual([]);
     expect(dropped.sent.length).toBe(beforeDead);
@@ -185,11 +153,8 @@ describe('legacy (unsequenced) hosted battle rejoin during movement', () => {
     // Delivered history: the rejoin replay is exactly a fresh replay for
     // the seat, retains the roll and its automatic order together,
     // and keeps the sealed move private.
-    const view = replayed(rejoined);
+    const view = await expectRecoveredView(host, dropperSeat, held, rejoined);
     const ids = view.map((event) => event.id);
-    expect(ids).toEqual(await freshReplayIds(host, dropperSeat));
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(expect.arrayContaining(held.map((event) => event.id)));
     expect(ids).toContain(roll!.id);
     expect(ids.indexOf(order.id)).toBe(ids.indexOf(roll!.id) + 1);
     expect(ids).not.toContain(firstMove.id);

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { IDENTITY_FRAME } from '@/components/gameplay/miniatureHierarchy/frames';

@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react';
 
 import type { TacticalLifecycleState } from '@/lib/multiplayer/tacticalLifecycleState';
 
+import { axe, toHaveNoViolations } from '@/__tests__/helpers/axe';
+
 import { TacticalLifecycleStateBanner } from '../TacticalLifecycleStateBanner';
 
 const STATES: readonly TacticalLifecycleState[] = [
@@ -18,26 +20,36 @@ const STATES: readonly TacticalLifecycleState[] = [
   'live',
 ];
 
-describe('tactical lifecycle banner', () => {
-  it.each(STATES)('renders the stable %s locator', (state) => {
-    render(
-      <TacticalLifecycleStateBanner
-        posture={{
-          commandsEnabled: state === 'live',
-          message: `Tactical lifecycle posture: ${state}.`,
-          state,
-        }}
-      />,
-    );
+expect.extend(toHaveNoViolations);
 
-    const banner = screen.getByTestId('tactical-lifecycle-state');
-    expect(banner).toHaveAttribute('data-state', state);
-    expect(banner).toHaveTextContent(`Tactical lifecycle posture: ${state}.`);
-    expect(banner).toHaveAttribute(
-      'data-commands-enabled',
-      String(state === 'live'),
-    );
-  });
+describe('tactical lifecycle banner', () => {
+  it.each(STATES)(
+    'renders %s accessibly with a stable locator',
+    async (state) => {
+      const { container } = render(
+        <TacticalLifecycleStateBanner
+          posture={{
+            commandsEnabled: state === 'live',
+            message: `Tactical lifecycle posture: ${state}.`,
+            state,
+          }}
+        />,
+      );
+
+      const banner = screen.getByTestId('tactical-lifecycle-state');
+      expect(banner).toHaveAttribute('data-state', state);
+      expect(banner).toHaveTextContent(`Tactical lifecycle posture: ${state}.`);
+      expect(banner).toHaveAttribute(
+        'data-commands-enabled',
+        String(state === 'live'),
+      );
+      const status = screen.getByRole('status');
+      expect(status).toHaveTextContent(`Tactical lifecycle posture: ${state}.`);
+      expect(status).toHaveAttribute('aria-live', 'polite');
+      expect(status).toHaveAttribute('aria-atomic', 'true');
+      expect(await axe(container)).toHaveNoViolations();
+    },
+  );
 
   it('explains why orders are unavailable while commands are disabled', () => {
     render(

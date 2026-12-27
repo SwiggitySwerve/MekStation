@@ -1,6 +1,5 @@
 /**
  * Measure spare armor inside a launcher housing, in the fitted seat frame.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

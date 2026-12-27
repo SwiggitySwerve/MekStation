@@ -1,13 +1,11 @@
 import {
   GameEventType,
   type GamePhase,
-  type GameSide,
   type GameEventPayload,
   type IAttackResolvedPayload,
   type IGameCreatedPayload,
   type IGameEvent,
   type IGameState,
-  type IUnitGameState,
 } from '@/types/gameplay';
 import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
 import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
@@ -15,6 +13,8 @@ import {
   canPlayerSeeUnit,
   optionalRulesEqual,
   resolveVisibilityStateWithOptionalRules,
+  getOwnerIdForSide,
+  type VisibilityState,
 } from '@/utils/gameplay/visibility';
 
 import {
@@ -46,16 +46,6 @@ export interface IFogOfWarFilterOptions {
     state: IGameState,
   ) => boolean;
 }
-
-interface IVisibilitySideAssignment {
-  readonly playerId: string;
-  readonly side: string;
-}
-
-type FogState = IGameState & {
-  readonly sideOwners?: Partial<Record<GameSide, string>> | null;
-  readonly sideAssignments?: readonly IVisibilitySideAssignment[] | null;
-};
 
 interface ICacheEntry {
   readonly state: IGameState;
@@ -414,17 +404,9 @@ function isUnitOwnedByPlayer(
 ): boolean {
   const unit = battleUnit(state, unitId);
   return (
-    unit !== undefined && ownerIdForUnit(unit, state as FogState) === playerId
+    unit !== undefined &&
+    getOwnerIdForSide(unit.side, state as VisibilityState) === playerId
   );
-}
-
-function ownerIdForUnit(unit: IUnitGameState, state: FogState): string {
-  const ownerFromSideMap = state.sideOwners?.[unit.side];
-  if (ownerFromSideMap !== undefined) return ownerFromSideMap;
-  const assignment = state.sideAssignments?.find(
-    (candidate) => candidate.side === unit.side,
-  );
-  return assignment?.playerId ?? unit.side;
 }
 
 function isFogEnabled(options: IFogOfWarFilterOptions): boolean {

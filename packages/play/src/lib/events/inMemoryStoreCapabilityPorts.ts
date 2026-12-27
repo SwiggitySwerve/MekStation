@@ -4,30 +4,22 @@
  * persist past the highestAssigned supplied on the call.
  */
 
-import type {
-  IParticipantAckRequest,
-  IParticipantDeliveryCursor,
-  ParticipantAckResult,
-} from '@/lib/events/storeCapabilityPorts';
-import type {
-  BindParticipantResult,
-  CampaignSeat,
-  ICampaignSessionMembership,
-} from '@/lib/events/storeCapabilityPorts';
-
-import {
-  PRODUCTION_BRANCH_CREATION_SEAM,
-  type IBranchCreationSeam,
-} from '@/lib/events/journal/EventHistoryBranchContract';
-
-import type {
-  ICampaignSessionParticipantPort,
-  IParticipantAckAuthorization,
-  IParticipantDeliveryCursorPort,
-} from './storeCapabilityPorts';
-
 import { InMemoryHistoryBranchPort } from './inMemoryHistoryBranchPort';
-import { TACTICAL_SEAT_LIMIT } from './storeCapabilityPorts';
+import {
+  TACTICAL_SEAT_LIMIT,
+  type BindParticipantResult,
+  type CampaignSeat,
+  type ICampaignSessionMembership,
+  type ICampaignSessionParticipantPort,
+  type ICampaignSessionRevocation,
+  type ICampaignSessionSeatRequest,
+  type IParticipantAckAuthorization,
+  type IParticipantAckRequest,
+  type IParticipantDeliveryCursor,
+  type IParticipantDeliveryCursorKey,
+  type IParticipantDeliveryCursorPort,
+  type ParticipantAckResult,
+} from './storeCapabilityPorts';
 
 function membershipKey(
   campaignId: string,
@@ -59,25 +51,15 @@ export class InMemoryStoreCapabilityPorts
   private readonly memberships = new Map<string, ICampaignSessionMembership>();
   private readonly cursors = new Map<string, IParticipantDeliveryCursor>();
 
-  public constructor(
-    seam: IBranchCreationSeam = PRODUCTION_BRANCH_CREATION_SEAM,
-  ) {
-    super(seam);
-  }
-
   public clearPorts(): void {
     this.clearBranches();
     this.memberships.clear();
     this.cursors.clear();
   }
 
-  public bindCampaignSessionParticipant(input: {
-    readonly campaignId: string;
-    readonly sessionId: string;
-    readonly participantId: string;
-    readonly seat: CampaignSeat;
-    readonly boundAt: string;
-  }): BindParticipantResult {
+  public bindCampaignSessionParticipant(
+    input: ICampaignSessionSeatRequest,
+  ): BindParticipantResult {
     const key = membershipKey(
       input.campaignId,
       input.sessionId,
@@ -162,12 +144,9 @@ export class InMemoryStoreCapabilityPorts
       });
   }
 
-  public revokeCampaignSessionParticipant(input: {
-    readonly campaignId: string;
-    readonly sessionId: string;
-    readonly participantId: string;
-    readonly revokedAt: string;
-  }): boolean {
+  public revokeCampaignSessionParticipant(
+    input: ICampaignSessionRevocation,
+  ): boolean {
     const key = membershipKey(
       input.campaignId,
       input.sessionId,
@@ -191,11 +170,9 @@ export class InMemoryStoreCapabilityPorts
     return row !== undefined && row.revokedAt !== null;
   }
 
-  public readParticipantDeliveryCursor(key: {
-    readonly campaignId: string;
-    readonly grantId: string;
-    readonly participantId: string;
-  }): IParticipantDeliveryCursor | null {
+  public readParticipantDeliveryCursor(
+    key: IParticipantDeliveryCursorKey,
+  ): IParticipantDeliveryCursor | null {
     return (
       this.cursors.get(
         cursorKey(key.campaignId, key.grantId, key.participantId),
@@ -206,9 +183,8 @@ export class InMemoryStoreCapabilityPorts
   public async recordParticipantAcknowledgement(
     request: IParticipantAckRequest,
     authorization: IParticipantAckAuthorization,
-    nowIso: string,
+    _nowIso: string,
   ): Promise<ParticipantAckResult> {
-    void nowIso;
     if (
       !Number.isInteger(request.ackedSequence) ||
       request.ackedSequence < 0 ||

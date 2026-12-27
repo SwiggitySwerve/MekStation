@@ -20,10 +20,6 @@ import React, { useMemo } from 'react';
 
 import type { IBatchTurnCount } from '@/types/simulation/QuickResolveResultTypes';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface TurnCountHistogramProps {
   /** Stats reduced from a Quick Resolve batch. */
   stats: IBatchTurnCount;
@@ -32,10 +28,6 @@ export interface TurnCountHistogramProps {
   /** Optional className for layout containers. */
   className?: string;
 }
-
-// =============================================================================
-// Helpers
-// =============================================================================
 
 /**
  * Build 2-turn buckets from the percentile stats.
@@ -118,13 +110,6 @@ function turnToPercent(turn: number, min: number, max: number): number {
   return Math.max(0, Math.min(100, pct));
 }
 
-// =============================================================================
-// Component
-// =============================================================================
-
-/**
- * Histogram + percentile overlay for the Quick Resolve result panel.
- */
 export function TurnCountHistogram({
   stats,
   successfulRuns,
@@ -173,7 +158,6 @@ export function TurnCountHistogram({
           data-testid="turn-count-histogram-iqr"
         />
 
-        {/* Bars */}
         <div className="absolute inset-0 flex items-end gap-px px-1 pb-1">
           {buckets.map((bucket, i) => {
             const heightPct = (bucket.count / maxBucketCount) * 100;

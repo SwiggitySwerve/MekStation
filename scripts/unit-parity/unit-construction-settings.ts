@@ -29,10 +29,8 @@ import { calculateTargetingComputerWeight } from '../../packages/engine/src/util
 import { advancedYearBehaviorLocalSetting } from './unit-construction-advanced-year-behavior';
 import { armorBehaviorLocalSetting } from './unit-construction-armor-behavior';
 import { behaviorLocalSetting } from './unit-construction-behavior';
-import {
-  ceilingBehaviorLocalSetting,
-  classifyJavaCeil as observeCeiling,
-} from './unit-construction-ceiling-behavior';
+import { ceilingBehaviorLocalSetting } from './unit-construction-ceiling-behavior';
+import { classifyJavaCeil } from './unit-construction-ceiling-core';
 import { criticalBehaviorLocalSetting } from './unit-construction-critical-behavior';
 import { failedEquipmentBehaviorLocalSetting } from './unit-construction-failed-equipment-behavior';
 import {
@@ -341,8 +339,6 @@ export const settingSpec = (key: string): ISettingSpec | undefined =>
 
 // --- Local owners ------------------------------------------------------------
 
-export { observeCeiling };
-
 // Each probe targets a value where the five Java increments produce
 // five different answers. A later collision must stay unclassified.
 interface ICeilingProbe {
@@ -486,7 +482,7 @@ export const defaultLocalSetting: LocalSettingFn = (key, ctx) => {
   if (probe) {
     try {
       const ours = probe.call();
-      const step = observeCeiling(probe.raw, ours);
+      const step = classifyJavaCeil(probe.raw, ours);
       return step
         ? { value: step, owner: probe.owner }
         : {
@@ -772,13 +768,7 @@ export function compareSettings(
     'inapplicable-candidate': 0,
     'accepted-inapplicable': 0,
   };
-  const inapplicableCandidates: {
-    family: string;
-    verifierClass: string;
-    key: string;
-    reason: string;
-    javaEvidence: string;
-  }[] = [];
+  const inapplicableCandidates: IInapplicableCandidate[] = [];
   for (const cell of cells)
     for (const item of cell.results) {
       counts[item.status]++;

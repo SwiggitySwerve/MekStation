@@ -8,10 +8,6 @@ import { PROTO_ARMOR_CODES } from '@/utils/construction/protomech/armorType';
 import type { IBlkExportResult } from './BlkExportServiceCore.types';
 
 import {
-  exportAerospaceUnit,
-  type ExportableAerospaceUnit,
-} from './BlkExportAerospace';
-import {
   extractBlkIdentity,
   formatBlkTypeHeader,
   writeBlkCommonHeader,
@@ -21,21 +17,10 @@ import {
   formatProtoMechMotion,
 } from './BlkExportServiceCore.formatters';
 import { tag, writeProtoMechEquipment } from './BlkExportServiceCore.writers';
-import {
-  exportVehicleUnit,
-  type ExportableVehicleUnit,
-} from './BlkExportVehicle';
 import { getBlkProtoEquipmentExportErrors } from './BlkProtoEquipment';
 
-export function exportVehicle(unit: ExportableVehicleUnit): IBlkExportResult {
-  return exportVehicleUnit(unit);
-}
-
-export function exportAerospace(
-  unit: ExportableAerospaceUnit,
-): IBlkExportResult {
-  return exportAerospaceUnit(unit);
-}
+export { exportAerospaceUnit as exportAerospace } from './BlkExportAerospace';
+export { exportVehicleUnit as exportVehicle } from './BlkExportVehicle';
 
 /**
  * The armor tech level to write (BLKFile.java:1950-1958 reads it): the parsed

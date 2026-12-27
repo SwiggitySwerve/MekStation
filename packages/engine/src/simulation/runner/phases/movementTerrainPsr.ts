@@ -1,21 +1,9 @@
-import {
-  GamePhase,
-  type IGameEvent,
-  type IGameState,
-  type IHexGrid,
-  type MovementType,
-  type MovementMotiveMode,
-  type MovementUnitHeightProfile,
-} from '@/types/gameplay';
+import { GamePhase, type IGameEvent, type IGameState } from '@/types/gameplay';
 import {
   createPSRTriggeredEvent,
   createUnitStuckEvent,
 } from '@/utils/gameplay/gameEvents/statusChecks';
-import {
-  planMovementTerrainEffects,
-  type MovementTerrainEffect,
-  type TerrainBearingMovementStep,
-} from '@/utils/gameplay/movement/terrainPsrTriggers';
+import { type MovementTerrainEffect } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 import { entryAt } from '@/utils/indexed';
 
@@ -30,44 +18,14 @@ export function queueMovementTerrainPSRs(options: {
   currentState: IGameState;
   events: IGameEvent[];
   gameId: string;
-  grid: IHexGrid;
   unitId: string;
-  movementType: MovementType;
-  movementMode?: MovementMotiveMode;
-  unitHeightProfile?: MovementUnitHeightProfile;
-  convertingNow?: boolean;
-  optionalRules?: readonly string[];
-  steps: readonly TerrainBearingMovementStep[];
   /** Effects already planned; the checks rolled on the way are not in them. */
-  planned?: readonly MovementTerrainEffect[];
+  planned: readonly MovementTerrainEffect[];
 }): IGameState {
-  const {
-    convertingNow,
-    events,
-    gameId,
-    grid,
-    movementMode,
-    movementType,
-    steps,
-    unitHeightProfile,
-    unitId,
-  } = options;
+  const { events, gameId, unitId } = options;
   let currentState = options.currentState;
-  const effects =
-    options.planned ??
-    planMovementTerrainEffects({
-      grid,
-      unitId,
-      unit: currentState.units[unitId],
-      movementType,
-      movementMode,
-      unitHeightProfile,
-      convertingNow,
-      optionalRules: options.optionalRules,
-      steps,
-    });
 
-  for (const effect of effects) {
+  for (const effect of options.planned) {
     // Walls, roofs and ice give way in `walkMovementChecks`, never queued.
     if (
       effect.kind === 'wall' ||

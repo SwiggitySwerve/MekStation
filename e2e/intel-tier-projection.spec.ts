@@ -58,10 +58,7 @@ async function gotoTier(
   tier: 'exact' | 'rough' | 'silhouette' | 'hidden',
 ): Promise<void> {
   await page.goto(`${HARNESS_ROUTE}?tier=${tier}`);
-  // Harness root must mount and the tier badge must reflect the URL param —
-  // otherwise we'd be asserting against a stale render. First-hit cold-
-  // compile on a fresh dev server can exceed the default 10s expect timeout,
-  // so widen this single check (subsequent tier links re-use warm compile).
+  // Wait for the URL's tier badge, or we would assert against a stale render.
   await expect(page.getByTestId('intel-tier-projection-harness')).toBeVisible({
     timeout: 30_000,
   });

@@ -14,6 +14,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { saveCampaignInContext } from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
+import { waitForCampaignStoresReady } from './helpers/campaignFlow';
 
 interface SeededCampaign {
   campaignId: string;
@@ -28,22 +29,6 @@ interface CampaignEconomySnapshot {
   loanCount: number;
   repairPriorities: Array<[string, number | null]>;
   salvageStatuses: Array<[string, string]>;
-}
-
-async function waitForCampaignStoresReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => {
-      const win = window as unknown as {
-        __ZUSTAND_STORES__?: { campaign?: unknown; campaignRoster?: unknown };
-      };
-      return Boolean(
-        win.__ZUSTAND_STORES__?.campaign &&
-        win.__ZUSTAND_STORES__?.campaignRoster,
-      );
-    },
-    undefined,
-    { timeout: 15_000 },
-  );
 }
 
 async function waitForLoadedCampaign(
@@ -74,65 +59,68 @@ async function waitForLoadedCampaign(
   );
 }
 
+/** Runs in the browser, so it may use nothing from outside its own body. */
+function readEconomyInPage(): CampaignEconomySnapshot {
+  type StoreApi = { getState: () => Record<string, any> };
+  type ExposedStore = StoreApi | (() => StoreApi);
+  const resolveStore = (store: ExposedStore): StoreApi =>
+    typeof (store as StoreApi).getState === 'function'
+      ? (store as StoreApi)
+      : (store as () => StoreApi)();
+  const stores = (
+    window as unknown as {
+      __ZUSTAND_STORES__?: { campaign?: ExposedStore };
+    }
+  ).__ZUSTAND_STORES__;
+  if (!stores?.campaign) {
+    throw new Error('Campaign E2E store is not exposed');
+  }
+  const campaign = resolveStore(stores.campaign).getState().getCampaign();
+  if (!campaign) {
+    throw new Error('Campaign is not loaded');
+  }
+  const salvageCandidates = Object.values(
+    campaign.salvageAllocations ?? {},
+  ).flatMap((allocation: any) => allocation.mercenaryAward?.candidates ?? []);
+  const normalizeSalvageStatus = (status: string): string =>
+    status === 'awarded' ? 'accepted' : status;
+  return {
+    acceptedSalvageValue: salvageCandidates
+      .filter(
+        (item: { status: string }) =>
+          normalizeSalvageStatus(item.status) === 'accepted',
+      )
+      .reduce(
+        (sum: number, item: { recoveredValue: number }) =>
+          sum + item.recoveredValue,
+        0,
+      ),
+    balance: campaign.finances.balance.amount,
+    currentDate: campaign.currentDate.toISOString().slice(0, 10),
+    ledgerDescriptions: campaign.finances.transactions.map(
+      (transaction: { description: string }) => transaction.description,
+    ),
+    loanCount: (campaign.loans ?? []).length,
+    repairPriorities: (campaign.repairQueue ?? []).map(
+      (ticket: { ticketId: string; priority?: number }) => [
+        ticket.ticketId,
+        ticket.priority ?? null,
+      ],
+    ),
+    salvageStatuses: salvageCandidates.map(
+      (item: { partId?: string; status: string; unitId: string }) => [
+        item.partId ?? item.unitId,
+        normalizeSalvageStatus(item.status),
+      ],
+    ),
+  };
+}
+
 async function readCampaignEconomySnapshot(
   page: Page,
 ): Promise<CampaignEconomySnapshot> {
   await waitForCampaignStoresReady(page);
-  return page.evaluate(() => {
-    type StoreApi = { getState: () => Record<string, any> };
-    type ExposedStore = StoreApi | (() => StoreApi);
-    const resolveStore = (store: ExposedStore): StoreApi =>
-      typeof (store as StoreApi).getState === 'function'
-        ? (store as StoreApi)
-        : (store as () => StoreApi)();
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: { campaign?: ExposedStore };
-      }
-    ).__ZUSTAND_STORES__;
-    if (!stores?.campaign) {
-      throw new Error('Campaign E2E store is not exposed');
-    }
-    const campaign = resolveStore(stores.campaign).getState().getCampaign();
-    if (!campaign) {
-      throw new Error('Campaign is not loaded');
-    }
-    const salvageCandidates = Object.values(
-      campaign.salvageAllocations ?? {},
-    ).flatMap((allocation: any) => allocation.mercenaryAward?.candidates ?? []);
-    const normalizeSalvageStatus = (status: string): string =>
-      status === 'awarded' ? 'accepted' : status;
-    return {
-      acceptedSalvageValue: salvageCandidates
-        .filter(
-          (item: { status: string }) =>
-            normalizeSalvageStatus(item.status) === 'accepted',
-        )
-        .reduce(
-          (sum: number, item: { recoveredValue: number }) =>
-            sum + item.recoveredValue,
-          0,
-        ),
-      balance: campaign.finances.balance.amount,
-      currentDate: campaign.currentDate.toISOString().slice(0, 10),
-      ledgerDescriptions: campaign.finances.transactions.map(
-        (transaction: { description: string }) => transaction.description,
-      ),
-      loanCount: (campaign.loans ?? []).length,
-      repairPriorities: (campaign.repairQueue ?? []).map(
-        (ticket: { ticketId: string; priority?: number }) => [
-          ticket.ticketId,
-          ticket.priority ?? null,
-        ],
-      ),
-      salvageStatuses: salvageCandidates.map(
-        (item: { partId?: string; status: string; unitId: string }) => [
-          item.partId ?? item.unitId,
-          normalizeSalvageStatus(item.status),
-        ],
-      ),
-    };
-  });
+  return page.evaluate(readEconomyInPage);
 }
 
 async function seedPostBattleCampaign(page: Page): Promise<SeededCampaign> {
@@ -378,31 +366,7 @@ test.describe('Campaign economy browser proof', () => {
           .locator('[data-testid^="repair-location-down-"]')
           .first()
           .click();
-        const repairPriorities = await page.evaluate(() => {
-          type StoreApi = { getState: () => Record<string, any> };
-          type ExposedStore = StoreApi | (() => StoreApi);
-          const resolveStore = (store: ExposedStore): StoreApi =>
-            typeof (store as StoreApi).getState === 'function'
-              ? (store as StoreApi)
-              : (store as () => StoreApi)();
-          const stores = (
-            window as unknown as {
-              __ZUSTAND_STORES__?: { campaign?: ExposedStore };
-            }
-          ).__ZUSTAND_STORES__;
-          if (!stores?.campaign) {
-            throw new Error('Campaign E2E store is not exposed');
-          }
-          const campaign = resolveStore(stores.campaign)
-            .getState()
-            .getCampaign();
-          return (campaign?.repairQueue ?? []).map(
-            (ticket: { ticketId: string; priority?: number }) => [
-              ticket.ticketId,
-              ticket.priority ?? null,
-            ],
-          );
-        });
+        const { repairPriorities } = await page.evaluate(readEconomyInPage);
         expect(repairPriorities).toEqual([
           ['ticket-armor-ct', 1],
           ['ticket-structure-lt', 0],

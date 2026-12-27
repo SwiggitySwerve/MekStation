@@ -197,13 +197,14 @@ export async function readServerProbe(
 /**
  * This context's JS heap growth since its own baseline.
  *
- * The FIRST call establishes the baseline and reports zero: the letter
- * gates growth above the post-warm-up reading, not absolute heap. The
- * absolute readings travel with the growth so a zero from two real
- * readings and a zero from an unpopulated metric are distinguishable.
+ * The FIRST call sets the post-warm-up baseline and reports zero growth.
+ * Absolute readings travel with the growth, so an absent metric shows.
  */
 export async function heapGrowthBytes(
   page: Page,
+  key:
+    | '__TACTICAL_HEAP_BASELINE__'
+    | '__PERFORMANCE_HEAP_BASELINE__' = '__TACTICAL_HEAP_BASELINE__',
 ): Promise<{ baseline: number; used: number; growth: number }> {
   const session = await page.context().newCDPSession(page);
   try {
@@ -212,13 +213,14 @@ export async function heapGrowthBytes(
     const used =
       metrics.metrics.find((metric) => metric.name === 'JSHeapUsedSize')
         ?.value ?? 0;
-    const baseline = await page.evaluate(
-      () => window.__TACTICAL_HEAP_BASELINE__ ?? null,
-    );
+    const baseline = await page.evaluate((name) => window[name] ?? null, key);
     if (baseline === null) {
-      await page.evaluate((value) => {
-        window.__TACTICAL_HEAP_BASELINE__ = value;
-      }, used);
+      await page.evaluate(
+        ({ name, value }) => {
+          window[name] = value;
+        },
+        { name: key, value: used },
+      );
       return { baseline: used, used, growth: 0 };
     }
     return { baseline, used, growth: Math.max(0, used - baseline) };

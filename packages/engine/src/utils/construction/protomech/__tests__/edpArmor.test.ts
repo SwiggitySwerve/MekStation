@@ -94,6 +94,7 @@ describe('all 86 canonical ProtoMechs match actual pinned Java BV totals', () =>
     if (dispatched?.kind !== 'protomech') throw new Error('Wrong BV dispatch');
     expect(dispatched.breakdown.final).toBe(reference.totalBV);
     if (reference.armorCode === edp) {
+      if (reference.quad === undefined) throw new Error('Missing EDP facts');
       expect(
         computeProtoArmorWeight(reference.armorPoints, unit.armorType),
       ).toBe(reference.armorWeight);

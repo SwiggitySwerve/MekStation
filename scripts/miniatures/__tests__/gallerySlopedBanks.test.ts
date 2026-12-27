@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
@@ -13,30 +12,19 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { registerTorsoCollars } from '../gallery/collarBounds';
 import { galleryCutPlan } from '../gallery/cuts';
-import { readGalleryJobs } from '../gallery/inputs';
 import { pairPrint } from '../gallery/pairedPrint';
-import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
-import { completeRemoval, selectGalleryPrint } from '../gallery/selection';
+import { rosterStatus } from '../gallery/rosters';
+import { completeRemoval } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { readSingleRosterPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
 async function source(id: string) {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([id]);
-  const roster = await readGalleryRoster(id, C.BIPED);
-  const pick = selectGalleryPrint(
-    job,
-    recipes,
-    new Map([[id, roster]]),
-    directory,
-  );
+  const { roster, pick } = await readSingleRosterPrint(id);
   return { pick, roster };
 }
 

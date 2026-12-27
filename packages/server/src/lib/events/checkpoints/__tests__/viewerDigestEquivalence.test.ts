@@ -20,25 +20,19 @@
 
 import type Database from 'better-sqlite3';
 
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
 import type { IReplayEquivalenceEvent } from '@/lib/events/replay/ReplayEquivalenceHarness';
 
-import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { runFullReplay } from '@/lib/events/replay/ReplayEquivalenceHarness';
 import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
-import { sha256Sync } from '@/utils/events/hashUtils';
 
 import type { IBranchCheckpointPipeline } from '../BranchCheckpointCache';
 
 import { BranchCheckpointCache } from '../BranchCheckpointCache';
+import {
+  chainDigests,
+  useCheckpointDatabase,
+} from './checkpointSuite.test-helpers';
 
 const FINGERPRINT = 'd'.repeat(64);
 const RECORDED_AT = '2026-09-02T00:00:00.000Z';
@@ -69,7 +63,7 @@ const registry = new ReplaySchemaRegistry({
   ],
 });
 
-/** Six facts: shared, GM-only, P1-only, P2-only, and two more shared. */
+/** Six facts: two shared, two GM-only, one each for P1 and P2. */
 const EVENTS: readonly IReplayEquivalenceEvent[] = Object.freeze(
   (
     [
@@ -151,15 +145,7 @@ function pipelineFor(projectorId: string): IBranchCheckpointPipeline {
 }
 
 /** A real chain over the history, the way the journal's digests chain. */
-const CHAIN: readonly (string | undefined)[] = (() => {
-  const chain: (string | undefined)[] = [];
-  let previous: string | null = null;
-  for (const event of EVENTS) {
-    previous = sha256Sync(canonicalizeJsonV1({ event, previous }));
-    chain[event.revision] = previous;
-  }
-  return chain;
-})();
+const CHAIN = chainDigests(EVENTS);
 
 const history = {
   chainDigestAt: (revision: number) => Promise.resolve(CHAIN[revision] ?? null),
@@ -168,24 +154,7 @@ const history = {
 };
 
 describe('viewer digest equivalence across recovery paths', () => {
-  let dir: string;
-  let dbPath: string;
-
-  beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'viewer-digest-equivalence-'));
-    dbPath = path.join(dir, 'checkpoints.db');
-    resetSQLiteService();
-  });
-
-  afterEach(async () => {
-    resetSQLiteService();
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  });
-
-  function database(): Database.Database {
-    getSQLiteService({ path: dbPath }).initialize();
-    return getSQLiteService().getDatabase();
-  }
+  const database = useCheckpointDatabase('viewer-digest-equivalence-');
 
   /** Write one checkpoint per pipeline at the same authority head. */
   function seedCheckpoints(db: Database.Database): void {
@@ -219,13 +188,11 @@ describe('viewer digest equivalence across recovery paths', () => {
     );
   });
 
-  it.each(VIEWS.map(([id]) => id))(
+  it.each(VIEWS)(
     'checkpoint-plus-tail is byte-equal to full replay for %s',
-    async (projectorId) => {
+    async (projectorId, admits) => {
       const db = database();
       seedCheckpoints(db);
-      const admits = VIEWS.find(([id]) => id === projectorId)?.[1];
-      if (admits === undefined) throw new Error('unreachable');
 
       const reference = runFullReplay(
         registry,

@@ -1,7 +1,3 @@
-/**
- * Tests for `physicalAttacks/displacement.ts` — charge miss + push helpers.
- */
-
 import { describe, it, expect } from '@jest/globals';
 
 import { Facing, type IHexCoordinate } from '@/types/gameplay';
@@ -12,6 +8,8 @@ import {
   isValidDisplacement,
   translateHex,
 } from '@/utils/gameplay/physicalAttacks/displacement';
+
+import { setHex } from '../movement/__tests__/reachable.test-helpers';
 
 describe('physicalAttacks/displacement', () => {
   describe('translateHex', () => {
@@ -27,32 +25,32 @@ describe('physicalAttacks/displacement', () => {
   });
 
   describe('isValidDisplacement', () => {
-    it('returns false for occupied hexes (different unit)', () => {
-      let grid = createHexGrid({ radius: 2 });
-      grid = placeUnit(grid, { q: 0, r: 0 }, 'unit-a');
-      expect(
-        isValidDisplacement(grid, { q: 0, r: 0 }, { excludeUnitId: 'unit-b' }),
-      ).toBe(false);
-    });
-
-    it('returns true when the occupying unit is the one being displaced', () => {
-      let grid = createHexGrid({ radius: 2 });
-      grid = placeUnit(grid, { q: 0, r: 0 }, 'unit-a');
-      expect(
-        isValidDisplacement(grid, { q: 0, r: 0 }, { excludeUnitId: 'unit-a' }),
-      ).toBe(true);
-    });
+    it.each([
+      ['unit-b', false],
+      ['unit-a', true],
+    ])(
+      'treats an occupied hex as open only to its occupant (excluding %s)',
+      (excludeUnitId, expected) => {
+        const grid = placeUnit(
+          createHexGrid({ radius: 2 }),
+          { q: 0, r: 0 },
+          'unit-a',
+        );
+        expect(
+          isValidDisplacement(grid, { q: 0, r: 0 }, { excludeUnitId }),
+        ).toBe(expected);
+      },
+    );
 
     it('rejects BattleMech displacement climbs above the source-backed elevation cap', () => {
-      const grid = createHexGrid({ radius: 2 });
       const source: IHexCoordinate = { q: 0, r: 0 };
       const destination: IHexCoordinate = { q: 1, r: 0 };
-      const destinationKey = `${destination.q},${destination.r}`;
-      const destinationHex = grid.hexes.get(destinationKey)!;
-      grid.hexes.set(destinationKey, {
-        ...destinationHex,
-        elevation: BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE + 1,
-      });
+      const grid = setHex(
+        createHexGrid({ radius: 2 }),
+        destination,
+        'clear',
+        BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE + 1,
+      );
 
       expect(
         isValidDisplacement(grid, destination, {
@@ -99,49 +97,25 @@ describe('physicalAttacks/displacement', () => {
       expect(dest).toEqual(source);
     });
 
-    it('prefers the higher-elevation side hex', () => {
-      const grid = createHexGrid({ radius: 3 });
+    it.each([
+      ['prefers', BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE, 1],
+      ['skips', BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE + 1, 5],
+    ])('%s a right side hex raised %i levels', (_verb, elevation, turn) => {
       const source: IHexCoordinate = { q: 0, r: 0 };
-      // Mutate the right-side hex elevation directly (this is a unit test
-      // helper — production would go through a setHexElevation API).
       const rightHex = translateHex(source, ((Facing.North + 1) % 6) as Facing);
-      const rightKey = `${rightHex.q},${rightHex.r}`;
-      const existing = grid.hexes.get(rightKey)!;
-      grid.hexes.set(rightKey, {
-        ...existing,
-        elevation: BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
-      });
 
       const dest = computeMissedChargeDisplacement(
-        grid,
+        setHex(createHexGrid({ radius: 3 }), rightHex, 'clear', elevation),
         'attacker',
         source,
         Facing.North,
-        () => 1, // RNG ignored when elevations differ
-      );
-      expect(dest).toEqual(rightHex);
-    });
-
-    it('skips higher-elevation side hexes that exceed BattleMech displacement limits', () => {
-      const grid = createHexGrid({ radius: 3 });
-      const source: IHexCoordinate = { q: 0, r: 0 };
-      const rightHex = translateHex(source, ((Facing.North + 1) % 6) as Facing);
-      const rightKey = `${rightHex.q},${rightHex.r}`;
-      const existing = grid.hexes.get(rightKey)!;
-      grid.hexes.set(rightKey, {
-        ...existing,
-        elevation: BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE + 1,
-      });
-
-      const dest = computeMissedChargeDisplacement(
-        grid,
-        'attacker',
-        source,
-        Facing.North,
-        () => 6,
+        // The heights differ, so there is no tie to roll.
+        () => {
+          throw new Error('unexpected die roll');
+        },
       );
       expect(dest).toEqual(
-        translateHex(source, ((Facing.North + 5) % 6) as Facing),
+        translateHex(source, ((Facing.North + turn) % 6) as Facing),
       );
     });
   });

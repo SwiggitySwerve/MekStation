@@ -1,4 +1,3 @@
-export { OptionGroupId } from './options/campaignOptionMeta';
 export type { ICampaignOptionMeta } from './options/campaignOptionMeta';
 
 import type { ICampaignOptionMeta } from './options/campaignOptionMeta';

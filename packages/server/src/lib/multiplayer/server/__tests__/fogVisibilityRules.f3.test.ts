@@ -1,7 +1,4 @@
-/**
- * Both visibility producers pass the session's `grid` and `optionalRules` to
- * fog filtering.
- */
+/** The match host passes its session's `grid` and `optionalRules` to fog filtering. */
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
@@ -60,8 +57,7 @@ function makeElevatedWoodsGrid(): IHexGrid {
 
 function setupHostSessionAndMeta(options: {
   readonly grid: IHexGrid;
-  readonly optionalRules?: readonly string[];
-  readonly metaOptionalRules?: readonly string[];
+  readonly optionalRules: readonly string[];
   readonly units: readonly IGameUnit[];
   readonly extraEvents: (
     gameId: string,
@@ -78,7 +74,7 @@ function setupHostSessionAndMeta(options: {
     options.units,
     {},
     () => 4,
-    options.optionalRules ?? [],
+    options.optionalRules,
   );
   const baseEvents = initialSession.getSession().events;
   const extra = options.extraEvents(
@@ -108,12 +104,32 @@ function setupHostSessionAndMeta(options: {
       mapRadius: 12,
       turnLimit: 10,
       fogOfWar: true,
-      ...(options.metaOptionalRules !== undefined
-        ? { optionalRules: options.metaOptionalRules }
-        : {}),
+      optionalRules: options.optionalRules,
     },
   };
   return { session, meta };
+}
+
+/** A unit of turn 1 that stands still on `hex`. */
+function place(
+  gameId: string,
+  sequence: number,
+  unitId: string,
+  hex: IHex['coord'],
+  facing: Facing,
+): IGameEvent {
+  return createMovementDeclaredEvent({
+    gameId,
+    sequence,
+    turn: 1,
+    unitId,
+    from: hex,
+    to: hex,
+    facing,
+    movementType: MovementType.Stationary,
+    mpUsed: 0,
+    heatGenerated: 0,
+  });
 }
 
 describe('match host visibility producer', () => {
@@ -142,30 +158,8 @@ describe('match host visibility producer', () => {
       gameId: string,
       seq: number,
     ): readonly IGameEvent[] => [
-      createMovementDeclaredEvent({
-        gameId,
-        sequence: seq,
-        turn: 1,
-        unitId: 'p1',
-        from: { q: 0, r: 0 },
-        to: { q: 0, r: 0 },
-        facing: Facing.Southeast,
-        movementType: MovementType.Stationary,
-        mpUsed: 0,
-        heatGenerated: 0,
-      }),
-      createMovementDeclaredEvent({
-        gameId,
-        sequence: seq + 1,
-        turn: 1,
-        unitId: 'e1',
-        from: { q: 4, r: 0 },
-        to: { q: 4, r: 0 },
-        facing: Facing.Northwest,
-        movementType: MovementType.Stationary,
-        mpUsed: 0,
-        heatGenerated: 0,
-      }),
+      place(gameId, seq, 'p1', { q: 0, r: 0 }, Facing.Southeast),
+      place(gameId, seq + 1, 'e1', { q: 4, r: 0 }, Facing.Northwest),
       createMovementLockedEvent(gameId, seq + 2, 1, 'e1'),
     ];
 
@@ -176,7 +170,6 @@ describe('match host visibility producer', () => {
       const { session, meta } = setupHostSessionAndMeta({
         grid: makeElevatedWoodsGrid(),
         optionalRules,
-        metaOptionalRules: optionalRules,
         units,
         extraEvents: placeAndLock,
       });
@@ -230,45 +223,11 @@ describe('match host visibility producer', () => {
     const { session, meta } = setupHostSessionAndMeta({
       grid,
       optionalRules: [],
-      metaOptionalRules: [],
       units,
       extraEvents: (gameId, seq) => [
-        createMovementDeclaredEvent({
-          gameId,
-          sequence: seq,
-          turn: 1,
-          unitId: 'p1',
-          from: { q: 0, r: 0 },
-          to: { q: 0, r: 0 },
-          facing: Facing.Southeast,
-          movementType: MovementType.Stationary,
-          mpUsed: 0,
-          heatGenerated: 0,
-        }),
-        createMovementDeclaredEvent({
-          gameId,
-          sequence: seq + 1,
-          turn: 1,
-          unitId: 'ds-1',
-          from: { q: 1, r: 0 },
-          to: { q: 1, r: 0 },
-          facing: Facing.North,
-          movementType: MovementType.Stationary,
-          mpUsed: 0,
-          heatGenerated: 0,
-        }),
-        createMovementDeclaredEvent({
-          gameId,
-          sequence: seq + 2,
-          turn: 1,
-          unitId: 'e-behind',
-          from: { q: 2, r: 0 },
-          to: { q: 2, r: 0 },
-          facing: Facing.Northwest,
-          movementType: MovementType.Stationary,
-          mpUsed: 0,
-          heatGenerated: 0,
-        }),
+        place(gameId, seq, 'p1', { q: 0, r: 0 }, Facing.Southeast),
+        place(gameId, seq + 1, 'ds-1', { q: 1, r: 0 }, Facing.North),
+        place(gameId, seq + 2, 'e-behind', { q: 2, r: 0 }, Facing.Northwest),
         createMovementLockedEvent(gameId, seq + 3, 1, 'ds-1'),
         createMovementLockedEvent(gameId, seq + 4, 1, 'e-behind'),
       ],

@@ -1,18 +1,7 @@
 /**
- * Personnel Side Panel — campaign roster pilot drilldown.
- *
- * Mounts within the campaign personnel page when a pilot row is clicked.
- * Surfaces four tabs:
- *   - Progression — wraps the existing PilotProgressionPanel
- *   - Abilities   — wraps the existing PilotAbilitiesPanel, then ImplantShop;
- *                   DoctorAbilities for everyone who treats patients
- *   - Assignment  — CrewAssignmentPanel, over this campaign's roster
- *   - Service     — ServicePanel: rank, time in rank and shares
- *
- * Resolves the vault `IPilot` via the existing `usePilotById` selector hook.
- * Without a vault pilot (support staff, or a stale reference), the
- * Progression and Abilities tabs render an explanatory message; Assignment
- * and Service still render since they work from the roster entry.
+ * The campaign personnel page's panel for one person. Without a vault pilot
+ * (support staff, or a stale reference) Progression and Abilities explain why
+ * they are empty; Assignment and Service work from the roster entry.
  */
 
 import React, { useState } from 'react';
@@ -39,10 +28,6 @@ import { DoctorAbilities } from './DoctorAbilities';
 import { ImplantShop } from './ImplantShop';
 import { ServicePanel } from './ServicePanel';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 type Tab = 'progression' | 'abilities' | 'assignment' | 'service';
 
 const TABS: readonly { id: Tab; label: string }[] = [
@@ -58,8 +43,6 @@ const TABS_ID = 'personnel-side-panel';
 interface PersonnelSidePanelProps {
   /** Vault pilot id (from ICampaignRosterEntry.pilotId) */
   pilotId: string;
-  /** Whether the panel is mounted/visible */
-  isOpen: boolean;
   /** Close handler — called when the close button is clicked */
   onClose: () => void;
   /** The campaign's price terms for this pilot's upgrades. */
@@ -68,26 +51,17 @@ interface PersonnelSidePanelProps {
   readOnlyReason?: string;
 }
 
-// =============================================================================
-// Component
-// =============================================================================
-
 export function PersonnelSidePanel({
   pilotId,
-  isOpen,
   onClose,
   campaignTerms,
   readOnlyReason,
-}: PersonnelSidePanelProps): React.ReactElement | null {
+}: PersonnelSidePanelProps): React.ReactElement {
   const [activeTab, setActiveTab] = useState<Tab>('progression');
   const pilot = usePilotById(pilotId);
   const entry = useCampaignRosterStore((state) =>
     state.pilots.find((one) => one.pilotId === pilotId),
   );
-
-  if (!isOpen) {
-    return null;
-  }
 
   const renderReadOnly = (): React.ReactElement => (
     <p className="text-text-theme-secondary p-4 text-sm">{readOnlyReason}</p>

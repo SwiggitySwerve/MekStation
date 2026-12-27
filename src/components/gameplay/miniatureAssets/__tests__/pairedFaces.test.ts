@@ -1,6 +1,5 @@
 /**
  * Two equal launchers on one plain printed bay.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 

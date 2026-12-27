@@ -24,6 +24,7 @@ import {
 } from '../infantryBVAdapter';
 import { getInfantryKitDivisor } from '../nativeArmorKits';
 import { findWeaponById } from '../weaponTable';
+import { state } from './infantryBVAdapter.weaponResolution.test-helpers';
 
 function weaponRef(id: string): InfantryWeaponRef {
   const weapon = findWeaponById(id);
@@ -51,17 +52,10 @@ function fieldGun(weaponId: string): IInfantryFieldGun {
 function baseState(
   overrides: Partial<InfantryStateLike> = {},
 ): InfantryStateLike {
-  return {
-    infantryMotive: InfantryMotive.FOOT,
+  return state({
     platoonComposition: { squads: 7, troopersPerSquad: 4 },
-    armorKit: InfantryArmorKit.NONE,
-    hasAntiMechTraining: false,
-    primaryWeapon: 'Rifle',
-    primaryWeaponId: 'inf-rifle',
-    secondaryWeaponCount: 0,
-    fieldGuns: [],
     ...overrides,
-  };
+  });
 }
 
 function directInput(

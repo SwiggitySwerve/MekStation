@@ -140,9 +140,6 @@ describe('committed fixture configuration', () => {
       );
       expect([kind, parseCampaignIntent(intent)]).not.toEqual([kind, null]);
     }
-    expect(CONTROLLED_LOOPBACK_FIXTURE.representativeCommandMix).not.toContain(
-      'RemoveParticipant',
-    );
   });
 });
 

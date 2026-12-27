@@ -141,12 +141,11 @@ export function sweep(input) {
           .replace(/\$.*/, '')
           .replaceAll('.', '/')
           .replace(/^megamek\/common\//, '') + '.java';
+      const aliases = new Set(row.aliases.map(normalize));
       const definitions = records.filter(
         (record) =>
           record.path === path &&
-          record.names.some((name) =>
-            row.aliases.map(normalize).includes(normalize(name)),
-          ),
+          record.names.some((name) => aliases.has(normalize(name))),
       );
       const source =
         definitions.length === 1

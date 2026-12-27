@@ -30,6 +30,7 @@ import {
   fighterArmorMultiplier,
   type IAerospacePatchworkLocation,
 } from './armor';
+import { PATCHWORK_TAG_BY_ARC } from './editorMassMappings';
 import { parseStrictArmorWeightLines } from './sourceArmorWeight';
 import {
   isFixedWingSupportSource,
@@ -90,12 +91,8 @@ export type AerospaceSourceArmorResolution =
 const T_ARMOR_PATCHWORK = 7;
 
 /** Map blk-aerospace-armor.json fighter keys to MegaMek BLK location names (Aero.java:147). */
-const PATCHWORK_LOCATION_LABEL: Readonly<Record<string, string>> = {
-  NOSE: 'Nose',
-  RIGHT_WING: 'Right Wing',
-  LEFT_WING: 'Left Wing',
-  AFT: 'Aft',
-};
+const PATCHWORK_LOCATION_LABEL: Readonly<Record<string, string>> =
+  Object.fromEntries(PATCHWORK_TAG_BY_ARC);
 
 const fail = (reason: string): IAerospaceSourceArmorUnsupported => ({
   supported: false,

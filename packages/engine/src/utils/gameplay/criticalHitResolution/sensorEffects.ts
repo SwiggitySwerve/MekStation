@@ -20,12 +20,8 @@ export function applySensorHit(componentDamage: IComponentDamageState): {
 }
 
 /**
- * Per Total Warfare p. 43 and the `fix-combat-rule-accuracy` correction,
- * two life-support critical hits disable the subsystem. Once disabled,
- * subsequent heat-phase processing inflicts pilot damage whenever the
- * unit's mech-heat crosses 15 / 25. This function tracks the hit
- * counter and flags `lifeSupportDisabled` on the effect when the
- * destruction threshold is reached.
+ * Total Warfare p. 43: two life-support critical hits set the disabled flag.
+ * Pilot heat damage has its own thresholds (`getPilotHeatDamage`).
  */
 export function applyLifeSupportHit(componentDamage: IComponentDamageState): {
   effect: ICriticalEffect;

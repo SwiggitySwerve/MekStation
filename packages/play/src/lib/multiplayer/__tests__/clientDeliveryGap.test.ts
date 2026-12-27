@@ -14,10 +14,11 @@
 
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type { IClientWebSocket } from '../client';
-
-import { connect } from '../client';
-import { openReadyClient, type ISentMessage } from './clientDeliveryFixture';
+import {
+  openJoiningClient,
+  openReadyClient,
+  type ISentMessage,
+} from './clientDeliveryFixture';
 
 function eventFrame(deliverySequence: number, sequence: number) {
   return {
@@ -43,9 +44,14 @@ function appliedSequences(applied: readonly unknown[]): number[] {
   return applied.map((e) => (e as { sequence: number }).sequence);
 }
 
+/** Every `SessionJoin` the client wrote to the wire, in order. */
+function sessionJoins(sentByClient: readonly ISentMessage[]): ISentMessage[] {
+  return sentByClient.filter((m) => m.kind === 'SessionJoin');
+}
+
 /** The most recent `SessionJoin` the client wrote to the wire. */
 function lastJoin(sentByClient: readonly ISentMessage[]): ISentMessage {
-  const joins = sentByClient.filter((m) => m.kind === 'SessionJoin');
+  const joins = sessionJoins(sentByClient);
   return joins[joins.length - 1];
 }
 
@@ -72,13 +78,11 @@ describe('client delivery-gap detection', () => {
     const { sockets, sentByClient } = openReadyClient();
     sockets.last().inject(eventFrame(0, 100));
     sockets.last().inject(eventFrame(1, 101));
-    const joinsBefore = sentByClient.filter(
-      (m) => m.kind === 'SessionJoin',
-    ).length;
+    const joinsBefore = sessionJoins(sentByClient).length;
 
     sockets.last().inject(eventFrame(3, 102));
 
-    const joins = sentByClient.filter((m) => m.kind === 'SessionJoin');
+    const joins = sessionJoins(sentByClient);
     expect(joins.length).toBe(joinsBefore + 1);
     // It asks from what it HAS - the delivery cursor, the only resume
     // key since slice B retired the authority high-water from the wire. A
@@ -116,12 +120,7 @@ describe('client delivery-gap detection', () => {
     sockets.last().inject(eventFrame(2, 101)); // delivery 1 lost
     expect(lastJoin(sentByClient).deliveryCursor).toBe(0);
 
-    sockets.last().inject({
-      kind: 'ReplayEnd',
-      matchId: 'm1',
-      ts: nowIso(),
-      toSeq: 101,
-    });
+    sockets.last().inject(replayEnd(101));
     sockets.last().inject(eventFrame(3, 102));
     sockets.last().inject(eventFrame(4, 103));
 
@@ -286,17 +285,13 @@ describe('client delivery-gap detection', () => {
     // loss into a stampede.
     const { sockets, sentByClient } = openReadyClient();
     sockets.last().inject(eventFrame(0, 100));
-    const joinsBefore = sentByClient.filter(
-      (m) => m.kind === 'SessionJoin',
-    ).length;
+    const joinsBefore = sessionJoins(sentByClient).length;
 
     sockets.last().inject(eventFrame(2, 101));
     sockets.last().inject(eventFrame(5, 102));
     sockets.last().inject(eventFrame(9, 103));
 
-    const joinsAfter = sentByClient.filter(
-      (m) => m.kind === 'SessionJoin',
-    ).length;
+    const joinsAfter = sessionJoins(sentByClient).length;
     expect(joinsAfter).toBe(joinsBefore + 1);
   });
 
@@ -306,21 +301,12 @@ describe('client delivery-gap detection', () => {
     const { sockets, sentByClient } = openReadyClient();
     sockets.last().inject(eventFrame(0, 100));
     sockets.last().inject(eventFrame(2, 101));
-    const afterFirst = sentByClient.filter(
-      (m) => m.kind === 'SessionJoin',
-    ).length;
+    const afterFirst = sessionJoins(sentByClient).length;
 
-    sockets.last().inject({
-      kind: 'ReplayEnd',
-      matchId: 'm1',
-      ts: nowIso(),
-      toSeq: 101,
-    });
+    sockets.last().inject(replayEnd(101));
     sockets.last().inject(eventFrame(4, 102));
 
-    expect(sentByClient.filter((m) => m.kind === 'SessionJoin').length).toBe(
-      afterFirst + 1,
-    );
+    expect(sessionJoins(sentByClient).length).toBe(afterFirst + 1);
   });
 
   it('does not cry gap over a sparse authority sequence', () => {
@@ -579,7 +565,6 @@ describe('client delivery-first admission without event.sequence', () => {
 
     expect(gaps(errors)).toBe(1);
     expect(appliedIds(applied)).toEqual(['a', 'b', 'd']);
-    expect(typeof lastJoin(sentByClient).deliveryCursor).toBe('number');
     expect(lastJoin(sentByClient).deliveryCursor).toBe(1);
 
     sockets.last().inject({
@@ -604,51 +589,15 @@ describe('client delivery-first admission without event.sequence', () => {
   });
 });
 
-/**
- * A client whose first `SessionJoin` is still unanswered. Unlike
- * `openReadyClient`, no empty replay is injected, so the replay a test
- * sends IS the from-zero answer to the connection's only join.
- */
-function openJoiningClient() {
-  const sockets: IClientWebSocket[] = [];
-  const sent: { kind: string; deliverySequence?: number }[] = [];
-  const errors: { reason?: string }[] = [];
-  const applied: unknown[] = [];
-  const client = connect(
-    'ws://localhost/x',
-    'm1',
-    { playerId: 'p1', token: 'tok' },
-    {
-      reconnect: false,
-      socketFactory: (): IClientWebSocket => {
-        const socket: IClientWebSocket = {
-          send: (data: string) => {
-            sent.push(JSON.parse(data) as (typeof sent)[number]);
-          },
-          close: () => {},
-          readyState: 1,
-          onopen: null,
-          onmessage: null,
-          onerror: null,
-          onclose: null,
-        };
-        sockets.push(socket);
-        return socket;
-      },
-    },
-  );
-  client.on('error', (e) => errors.push(e as { reason?: string }));
-  client.on('event', (e) => applied.push(e));
-  const socket = sockets[0];
-  socket.onopen?.({});
-  const inject = (message: unknown) =>
-    socket.onmessage?.({ data: JSON.stringify(message) });
-  return { inject, sent, errors, applied };
-}
-
 describe('from-zero replay of a late sealed declaration', () => {
   it('never acknowledges an early high stamp over a missing receipt and requests the true gap once', () => {
-    const { inject, sent, errors, applied } = openJoiningClient();
+    const {
+      sockets,
+      errors,
+      applied,
+      sentByClient: sent,
+    } = openJoiningClient();
+    const inject = (message: unknown) => sockets.last().inject(message);
     const drain = (deliveries: number[]) => {
       const frame = { matchId: 'm1', ts: nowIso() };
       inject({
@@ -692,7 +641,13 @@ describe('from-zero replay of a late sealed declaration', () => {
     // live and delivered at its reveal, so it owns delivery 5 while
     // sitting between authority neighbours numbered 2 and 3. Player
     // projections carry no `sequence` and no authority envelope bounds.
-    const { inject, sent, errors, applied } = openJoiningClient();
+    const {
+      sockets,
+      errors,
+      applied,
+      sentByClient: sent,
+    } = openJoiningClient();
+    const inject = (message: unknown) => sockets.last().inject(message);
     const joins = () => sent.filter((m) => m.kind === 'SessionJoin');
     expect(joins()).toHaveLength(1);
     expect(joins()[0]).not.toHaveProperty('deliveryCursor');

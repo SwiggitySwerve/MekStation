@@ -7,13 +7,13 @@
  */
 import { useId, useMemo, type ReactElement } from 'react';
 
+import type { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import type { IGameSession, IGameState } from '@/types/gameplay';
 
 import { Button, Notice, Select } from '@/components/ui';
 import { DataTable, type DataColumn } from '@/components/ui/DataTable';
 import { UnitEndSign } from '@/components/ui/LogKind';
 import { useSharedReplayPlayer } from '@/hooks/replay';
-import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 
 import { BattleLogRow } from '../battleLog/BattleLogRow';
 import { replayLog } from '../battleLog/replayLogRows';
@@ -24,21 +24,16 @@ import { reviewUnitRows, sideLabel } from './soloReviewModel';
 
 export interface ISoloBattleReplayProps {
   readonly session: IGameSession;
-  /** The server's fold of the seeded opening, for the seedless copy. */
-  readonly openingState?: IGameState;
+  readonly source: ReturnType<typeof soloReplaySource>;
 }
 
 /** The fold is sequential, so a log that folds whole folds at every
  * prefix. A log that does not fold is reported, never patched. */
 export function SoloBattleReplay({
   session,
-  openingState,
+  source,
 }: ISoloBattleReplayProps): ReactElement {
   const headingId = useId();
-  const source = useMemo(
-    () => soloReplaySource(session, openingState),
-    [session, openingState],
-  );
   return (
     <section
       aria-labelledby={headingId}
@@ -75,7 +70,11 @@ export function SoloBattleReplay({
 function ReplayCursor({
   session,
   openingState,
-}: ISoloBattleReplayProps): ReactElement {
+}: {
+  readonly session: IGameSession;
+  /** The server's fold of the seeded opening, for the seedless copy. */
+  readonly openingState?: IGameState;
+}): ReactElement {
   const sliderId = useId();
   const turnId = useId();
   const replay = useSharedReplayPlayer({
@@ -145,28 +144,18 @@ function ReplayCursor({
         className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
       >
         <Button
-          size="sm"
           onClick={() => replay.jumpToIndex(0)}
           disabled={replay.isAtStart}
         >
           First Event
         </Button>
-        <Button
-          size="sm"
-          onClick={replay.stepBackward}
-          disabled={replay.isAtStart}
-        >
+        <Button onClick={replay.stepBackward} disabled={replay.isAtStart}>
           Previous Event
         </Button>
-        <Button
-          size="sm"
-          onClick={replay.stepForward}
-          disabled={replay.isAtEnd}
-        >
+        <Button onClick={replay.stepForward} disabled={replay.isAtEnd}>
           Next Event
         </Button>
         <Button
-          size="sm"
           onClick={() => replay.jumpToIndex(replay.totalEvents - 1)}
           disabled={replay.isAtEnd}
         >

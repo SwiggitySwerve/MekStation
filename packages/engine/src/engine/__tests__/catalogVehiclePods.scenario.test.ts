@@ -12,6 +12,7 @@ import type {
 import { GameEventType } from '@/types/gameplay';
 
 import { catalogBattle } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** One B-Pod on each side, the front one alone in its location. */
@@ -31,16 +32,12 @@ function hitFront(file: string, critical: number) {
   )!;
   const dice = [6, 6, 1, 1, 5, 3, critical];
   const { events } = battle.fire([laser.id], dice);
-  const of = <T>(type: GameEventType) =>
-    events
-      .filter((event) => event.type === type)
-      .map(({ payload }) => payload as T);
   return {
-    battle,
     criticals: of<ICriticalHitResolvedPayload>(
+      events,
       GameEventType.CriticalHitResolved,
     ),
-    damage: of<IDamageAppliedPayload>(GameEventType.DamageApplied),
+    damage: of<IDamageAppliedPayload>(events, GameEventType.DamageApplied),
   };
 }
 

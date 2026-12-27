@@ -134,11 +134,6 @@ export const UNDERIVABLE_AFFECTED_FAMILIES = [
   'viewer-projection',
 ] as const satisfies readonly CampaignAffectedFamily[];
 
-/** Canonical order for a declared set: the vocabulary's own order. */
-const FAMILY_ORDER = new Map<CampaignAffectedFamily, number>(
-  CAMPAIGN_AFFECTED_FAMILIES.map((family, index) => [family, index]),
-);
-
 /**
  * The field a `campaign:<id>:<field>` ref names, or null.
  *
@@ -151,9 +146,7 @@ function fieldOfRef(campaignId: string, ref: string): CampaignRootField | null {
   const prefix = `campaign:${campaignId}:`;
   if (!ref.startsWith(prefix)) return null;
   const field = ref.slice(prefix.length);
-  return (CAMPAIGN_ROOT_FIELDS as readonly string[]).includes(field)
-    ? (field as CampaignRootField)
-    : null;
+  return CAMPAIGN_ROOT_FIELDS.find((known) => known === field) ?? null;
 }
 
 /**
@@ -177,9 +170,6 @@ export function declareAffectedFamilies(
     families.add(CAMPAIGN_FIELD_FAMILY[field]);
   }
   return Object.freeze(
-    Array.from(families).sort(
-      (left, right) =>
-        (FAMILY_ORDER.get(left) ?? 0) - (FAMILY_ORDER.get(right) ?? 0),
-    ),
+    CAMPAIGN_AFFECTED_FAMILIES.filter((family) => families.has(family)),
   );
 }

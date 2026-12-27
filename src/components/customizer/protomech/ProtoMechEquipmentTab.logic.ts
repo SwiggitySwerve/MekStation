@@ -14,8 +14,6 @@ import {
 import { isProtoMechLoadoutMount } from '@/utils/construction/protomech/equipmentLegality';
 import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
 
-import { LOCATION_LABELS } from './ProtoMechStructureTab.logic';
-
 export interface ProtoMechLocationOption {
   value: ProtoMechLocation;
   label: string;
@@ -64,15 +62,7 @@ export function useProtoMechEquipmentTabControls(
     [equipment],
   );
   const errors = useMemo(
-    () =>
-      getProtoPlacementErrors(
-        tonnage,
-        quad,
-        equipment.map((m) => ({
-          equipmentId: m.equipmentId,
-          location: m.location,
-        })),
-      ),
+    () => getProtoPlacementErrors(tonnage, quad, equipment),
     [tonnage, quad, equipment],
   );
 
@@ -98,7 +88,10 @@ export function useProtoMechEquipmentTabControls(
       (locations.includes(mount.location)
         ? locations
         : [...locations, mount.location]
-      ).map((value) => ({ value, label: LOCATION_LABELS[value] })),
+      ).map((value) => ({
+        value,
+        label: Object.values(ProtoMechLocation).includes(value) ? value : '',
+      })),
     [locations],
   );
 

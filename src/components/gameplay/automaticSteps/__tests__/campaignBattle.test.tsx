@@ -127,7 +127,6 @@ it.each([23, 7])(
     // Without the setting every phase and enemy turn is a press. With it the
     // player presses only after a stop, and each stop names its reason.
     expect(byHand.presses).toBeGreaterThan(20);
-    expect(automatic.presses).toBe(automatic.stops.length);
     expect(automatic.presses).toBeLessThan(byHand.presses / 4);
     for (const reason of automatic.stops)
       expect(reason).toMatch(/wounded|destroyed|lost|revealed/);

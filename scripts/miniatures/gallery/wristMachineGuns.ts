@@ -2,7 +2,6 @@
  * Two knurled sleeves are welded to each other and the side of a closed
  * fist. A horizontal scan sees one casting. Find the recessed bores in
  * planes across the shafts, then use their separation to recover roll.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

@@ -45,12 +45,9 @@ describe('CriticalSlotsTab', () => {
     engineType: 'Standard Fusion',
     gyroType: 'Standard',
     equipment: [],
-    criticalSlots: [],
   };
 
   const mockCustomizerStore = {
-    selectedEquipmentId: null,
-    setSelectedEquipmentId: jest.fn(),
     autoModeSettings: {
       autoFillUnhittables: false,
       autoCompact: false,
@@ -82,13 +79,6 @@ describe('CriticalSlotsTab', () => {
       }
       return undefined;
     });
-  });
-
-  it('should render critical slots tab', () => {
-    render(<CriticalSlotsTab />);
-
-    // The tab renders LocationGrid components for each location
-    expect(screen.getAllByTestId('location-grid').length).toBeGreaterThan(0);
   });
 
   it('ends the phone slot list with bar-height padding and a pinned bottom fade', () => {
@@ -135,7 +125,6 @@ describe('CriticalSlotsTab', () => {
       <CriticalSlotsTab onSelectEquipment={onSelectEquipment} />,
     );
     const banner = screen.getByRole('region', { name: 'Equipment to place' });
-    expect(banner).toHaveTextContent('1 item to place: ER PPC');
     // Before a selection the text gives only the size to find room for; the
     // "Select ER PPC" button is the action, so the text never repeats it.
     expect(banner).toHaveTextContent(

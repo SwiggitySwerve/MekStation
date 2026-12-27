@@ -1,7 +1,6 @@
 /**
  * Apply each proposed cut to the artist surfaces. Check the new seam, not
  * the cleanliness of the entire, already simplified gallery mesh.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';

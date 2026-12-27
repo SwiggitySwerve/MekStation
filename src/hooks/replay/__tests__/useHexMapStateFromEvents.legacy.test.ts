@@ -1,31 +1,32 @@
 import {
   Facing,
   GameEventType,
-  GamePhase,
   GameSide,
-  IDamageAppliedPayload,
-  IGameCreatedPayload,
   IGameEvent,
-  IHexTerrain,
-  ILocationDestroyedPayload,
   IMovementDeclaredPayload,
-  ITerrainChangedPayload,
-  IUnitDestroyedPayload,
-  IUnitToken,
   MovementType,
-  TerrainType,
   TokenUnitType,
 } from '@/types/gameplay';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 
 import { deriveHexMapStateFromEvents } from '../useHexMapStateFromEvents';
 import {
   makeEvent,
   makeStandardGameCreatedEvent,
-  requireHumanoidArmorPipState,
-  requireMechToken,
 } from './useHexMapStateFromEvents.test-helpers';
+
+/** player-1's two-hex walk to (2, 2), a new object on each call. */
+function playerWalk(): IMovementDeclaredPayload {
+  return {
+    unitId: 'player-1',
+    from: { q: 0, r: 0 },
+    to: { q: 2, r: 2 },
+    facing: Facing.Southeast,
+    movementType: MovementType.Walk,
+    mpUsed: 2,
+    heatGenerated: 0,
+  };
+}
 
 describe('deriveHexMapStateFromEvents legacy fallback scenarios', () => {
   describe('spec scenario: Lossy fallback synthesizes tokens for legacy NDJSON without GameCreated', () => {
@@ -40,15 +41,6 @@ describe('deriveHexMapStateFromEvents legacy fallback scenarios', () => {
     });
 
     it('synthesizes Mech-default tokens from actorIds when no GameCreated is present', () => {
-      const movementPayload1: IMovementDeclaredPayload = {
-        unitId: 'player-1',
-        from: { q: 0, r: 0 },
-        to: { q: 2, r: 2 },
-        facing: Facing.Southeast,
-        movementType: MovementType.Walk,
-        mpUsed: 2,
-        heatGenerated: 0,
-      };
       const movementPayload2: IMovementDeclaredPayload = {
         unitId: 'opponent-2',
         from: { q: 5, r: 5 },
@@ -62,7 +54,7 @@ describe('deriveHexMapStateFromEvents legacy fallback scenarios', () => {
         makeEvent({
           sequence: 0,
           type: GameEventType.MovementDeclared,
-          payload: movementPayload1,
+          payload: playerWalk(),
           actorId: 'player-1',
         }),
         makeEvent({
@@ -125,20 +117,11 @@ describe('deriveHexMapStateFromEvents legacy fallback scenarios', () => {
     });
 
     it('emits a single warning signaling the fallback path activated', () => {
-      const movementPayload: IMovementDeclaredPayload = {
-        unitId: 'player-1',
-        from: { q: 0, r: 0 },
-        to: { q: 2, r: 2 },
-        facing: Facing.Southeast,
-        movementType: MovementType.Walk,
-        mpUsed: 2,
-        heatGenerated: 0,
-      };
       const events: IGameEvent[] = [
         makeEvent({
           sequence: 0,
           type: GameEventType.MovementDeclared,
-          payload: movementPayload,
+          payload: playerWalk(),
           actorId: 'player-1',
         }),
       ];
@@ -178,21 +161,12 @@ describe('deriveHexMapStateFromEvents legacy fallback scenarios', () => {
 
   describe('spec scenario: Idempotent on repeated invocation', () => {
     it('produces structurally equivalent results on repeated invocation', () => {
-      const movementPayload: IMovementDeclaredPayload = {
-        unitId: 'player-1',
-        from: { q: 0, r: 0 },
-        to: { q: 2, r: 2 },
-        facing: Facing.Southeast,
-        movementType: MovementType.Walk,
-        mpUsed: 2,
-        heatGenerated: 0,
-      };
       const events: IGameEvent[] = [
         makeStandardGameCreatedEvent(),
         makeEvent({
           sequence: 1,
           type: GameEventType.MovementDeclared,
-          payload: movementPayload,
+          payload: playerWalk(),
           actorId: 'player-1',
         }),
       ];

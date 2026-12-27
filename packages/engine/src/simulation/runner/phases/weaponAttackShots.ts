@@ -5,6 +5,7 @@ import type {
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
+import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight.types';
 
 import {
   type FiringArc,
@@ -115,13 +116,7 @@ export interface IDeclaredWeaponShot {
   readonly onlyLegs: boolean;
   readonly aimedLocation?: AimedLocation;
   readonly calledShotDirection?: CalledShot;
-  readonly damageableCoverProvider: ReturnType<
-    typeof validateLineOfSightForAttack
-  >['losResult'] extends infer T
-    ? T extends { damageableCoverProviders: readonly (infer P)[] }
-      ? P | undefined
-      : undefined
-    : undefined;
+  readonly damageableCoverProvider: ILOSDamageableCoverProvider | undefined;
   readonly grid: IHexGrid | undefined;
   readonly optionalRules: readonly string[] | undefined;
   readonly getOrSeedManifest: (id: string) => CriticalSlotManifest;

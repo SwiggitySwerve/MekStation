@@ -2,9 +2,8 @@ import React, { useCallback, useState } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
-
 import { isUnitDestroyedEvent, toDomToken } from './damageEffectHelpers';
+import { useEffectiveReducedMotion } from './primitives/shared';
 import { useEventEffects, type ScheduleEffect } from './useEventEffects';
 
 const DEBRIS_CLOUD_DURATION_MS = 800;
@@ -30,8 +29,7 @@ export function DebrisCloud({
   y = 0,
   prefersReducedMotion,
 }: DebrisCloudProps): React.ReactElement | null {
-  const systemPrefersReducedMotion = usePrefersReducedMotion();
-  const reducedMotion = prefersReducedMotion ?? systemPrefersReducedMotion;
+  const reducedMotion = useEffectiveReducedMotion(prefersReducedMotion);
   const durationMs = reducedMotion
     ? REDUCED_MOTION_DEBRIS_MS
     : DEBRIS_CLOUD_DURATION_MS;

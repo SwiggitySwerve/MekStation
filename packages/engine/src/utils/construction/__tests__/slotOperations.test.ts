@@ -53,37 +53,27 @@ const createUnhittable = (
     instanceId: `unhittable-${index}`,
     equipmentId: `endo-${index}`,
     name,
-    category: EquipmentCategory.STRUCTURAL,
-    isRemovable: false,
   });
 
-const capacityForLocation = (
-  location: MechLocation,
-  engineType: EngineType = EngineType.STANDARD,
-  gyroType: GyroType = GyroType.STANDARD,
-): number =>
+const capacityForLocation = (location: MechLocation): number =>
   LOCATION_SLOT_COUNTS[location] -
-  getFixedSlotIndices(location, engineType, 250, gyroType).size;
+  getFixedSlotIndices(location, EngineType.STANDARD, 250, GyroType.STANDARD)
+    .size;
 
 describe('slotOperations', () => {
   describe('getFixedSlotIndices()', () => {
-    it('should reserve side torso engine slots for XL engines', () => {
-      const fixedLeft = getFixedSlotIndices(
-        MechLocation.LEFT_TORSO,
-        EngineType.XL_IS,
-        250,
-        GyroType.STANDARD,
-      );
-      const fixedRight = getFixedSlotIndices(
-        MechLocation.RIGHT_TORSO,
-        EngineType.XL_IS,
-        250,
-        GyroType.STANDARD,
-      );
-
-      expect(Array.from(fixedLeft)).toEqual([0, 1, 2]);
-      expect(Array.from(fixedRight)).toEqual([0, 1, 2]);
-    });
+    it.each([MechLocation.LEFT_TORSO, MechLocation.RIGHT_TORSO])(
+      'should reserve side torso engine slots for XL engines: %s',
+      (location) => {
+        const fixed = getFixedSlotIndices(
+          location,
+          EngineType.XL_IS,
+          250,
+          GyroType.STANDARD,
+        );
+        expect(Array.from(fixed)).toEqual([0, 1, 2]);
+      },
+    );
 
     it('should place compact engine slots before XL gyro slots in center torso', () => {
       const fixed = getFixedSlotIndices(
@@ -196,29 +186,18 @@ describe('slotOperations', () => {
       },
     );
 
-    it('should return fixed slots for arms and legs (actuators)', () => {
-      const armFixed = getFixedSlotIndices(
-        MechLocation.LEFT_ARM,
-        EngineType.STANDARD,
-        250,
-        GyroType.STANDARD,
-      );
-      const legFixed = getFixedSlotIndices(
-        MechLocation.LEFT_LEG,
-        EngineType.STANDARD,
-        250,
-        GyroType.STANDARD,
-      );
-
-      expect(armFixed.size).toBe(4);
-      expect(legFixed.size).toBe(4);
-      [0, 1, 2, 3].forEach((slot) => {
-        expect(armFixed.has(slot)).toBe(true);
-        expect(legFixed.has(slot)).toBe(true);
-      });
-      expect(armFixed.has(4)).toBe(false);
-      expect(legFixed.has(4)).toBe(false);
-    });
+    it.each([MechLocation.LEFT_ARM, MechLocation.LEFT_LEG])(
+      'should return fixed slots for arms and legs (actuators): %s',
+      (location) => {
+        const fixed = getFixedSlotIndices(
+          location,
+          EngineType.STANDARD,
+          250,
+          GyroType.STANDARD,
+        );
+        expect(fixed).toEqual(new Set([0, 1, 2, 3]));
+      },
+    );
   });
 
   describe('getAvailableSlotIndices()', () => {
@@ -345,25 +324,13 @@ describe('slotOperations', () => {
         GyroType.STANDARD,
       );
 
-      const expectedCapacity = BIPED_LOCATIONS.reduce<
-        Partial<Record<MechLocation, number>>
-      >((acc, location) => {
-        acc[location] = capacityForLocation(location);
-        return acc;
-      }, {});
+      const countByLocation: Partial<Record<MechLocation, number>> = {};
+      for (const { location } of result.assignments) {
+        countByLocation[location] = (countByLocation[location] ?? 0) + 1;
+      }
 
-      const countByLocation = result.assignments.reduce<
-        Record<MechLocation, number>
-      >(
-        (acc, assignment) => {
-          acc[assignment.location] = (acc[assignment.location] ?? 0) + 1;
-          return acc;
-        },
-        {} as Record<MechLocation, number>,
-      );
-
-      Object.entries(expectedCapacity).forEach(([location, capacity]) => {
-        expect(countByLocation[location as MechLocation]).toBe(capacity);
+      BIPED_LOCATIONS.forEach((location) => {
+        expect(countByLocation[location]).toBe(capacityForLocation(location));
       });
 
       const headAssignment = result.assignments.find(
@@ -407,6 +374,14 @@ describe('slotOperations', () => {
     });
   });
 
+  const standardFrame = {
+    engineType: EngineType.STANDARD,
+    engineRating: 250,
+    gyroType: GyroType.STANDARD,
+    configuration: MechConfiguration.BIPED,
+    isOmni: false,
+  };
+
   describe('compactEquipmentSlots()', () => {
     it('should compact equipment to lowest slots', () => {
       const equipment: IMountedEquipmentInstance[] = [
@@ -430,12 +405,7 @@ describe('slotOperations', () => {
         }),
       ];
 
-      const result = compactEquipmentSlots(
-        equipment,
-        EngineType.STANDARD,
-        250,
-        GyroType.STANDARD,
-      );
+      const result = compactEquipmentSlots({ ...standardFrame, equipment });
 
       const leftArmAssignments = result.assignments.filter(
         (a) => a.location === MechLocation.LEFT_ARM,
@@ -466,12 +436,7 @@ describe('slotOperations', () => {
         }),
       ];
 
-      const result = compactEquipmentSlots(
-        equipment,
-        EngineType.STANDARD,
-        250,
-        GyroType.STANDARD,
-      );
+      const result = compactEquipmentSlots({ ...standardFrame, equipment });
 
       expect(result.assignments).toEqual([]);
       expect(result.unassigned).toEqual(['large-item', 'second-item']);
@@ -487,12 +452,7 @@ describe('slotOperations', () => {
         }),
       ];
 
-      const result = compactEquipmentSlots(
-        equipment,
-        EngineType.STANDARD,
-        250,
-        GyroType.STANDARD,
-      );
+      const result = compactEquipmentSlots({ ...standardFrame, equipment });
 
       expect(result.assignments).toEqual([]);
       expect(result.unassigned).toEqual(['head-item']);
@@ -531,12 +491,7 @@ describe('slotOperations', () => {
         }),
       ];
 
-      const result = sortEquipmentBySize(
-        equipment,
-        EngineType.STANDARD,
-        250,
-        GyroType.STANDARD,
-      );
+      const result = sortEquipmentBySize({ ...standardFrame, equipment });
 
       const assignments = result.assignments.filter(
         (a) => a.location === MechLocation.LEFT_ARM,
@@ -569,12 +524,7 @@ describe('slotOperations', () => {
         }),
       ];
 
-      const result = sortEquipmentBySize(
-        equipment,
-        EngineType.STANDARD,
-        250,
-        GyroType.STANDARD,
-      );
+      const result = sortEquipmentBySize({ ...standardFrame, equipment });
 
       expect(result.assignments).toEqual([]);
       expect(result.unassigned).toEqual(['largest-item', 'smaller-item']);

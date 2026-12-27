@@ -1,12 +1,4 @@
-/**
- * Force Comparison — Pre-Battle Delta Computation
- *
- * Pure helpers that diff two `IForceSummary` values into an
- * `IForceComparison` with signed deltas, BV ratio, and per-metric
- * severity tiers. The pre-battle force comparison panel renders this
- * structure directly — utility functions like
- * `getHighestSeverityHint` and `formatDelta` keep the component thin.
- */
+/** Deltas of two force summaries, read with `getDecisionHint` and `formatDelta`. */
 
 import type { IForceSummary } from './forceSummary';
 
@@ -23,11 +15,6 @@ interface IForceDelta {
 
 type ForceSkillMetric = 'avgGunnery' | 'avgPiloting';
 
-/**
- * Stable union of metric ids used by the comparison. Indexing the
- * `deltas` map by a literal type lets the component iterate without
- * stringly-typed lookups.
- */
 export type ForceComparisonMetric =
   | 'totalBV'
   | 'totalTonnage'
@@ -41,11 +28,6 @@ type ForceDeltas = Readonly<
     Record<ForceSkillMetric, IForceDelta | null>
 >;
 
-/**
- * Aggregated comparison wrapping both summaries with computed deltas
- * and BV ratio. `deltas` is keyed by `ForceComparisonMetric` so the
- * panel can render rows in a stable order.
- */
 interface IForceComparison {
   readonly player: IForceSummary;
   readonly opponent: IForceSummary;
@@ -86,8 +68,8 @@ const SEVERITY_RANK: Record<DeltaSeverity, number> = {
 // Severity Helpers
 
 /**
- * BV severity — driven by the ratio (max / min) so a 25% advantage
- * lands on `high` regardless of which side leads.
+ * BV severity, driven by the max / min ratio whichever side leads: above 1.25
+ * is `high`.
  */
 function bvSeverity(bvRatio: number): DeltaSeverity {
   if (bvRatio > BV_RATIO_HIGH) return 'high';
@@ -96,27 +78,29 @@ function bvSeverity(bvRatio: number): DeltaSeverity {
 }
 
 /**
- * Generic percentage-of-max severity helper used by tonnage / DPT /
- * heat metrics. Returns `low` when both sides are zero (avoids
- * divide-by-zero NaN).
+ * Delta of tonnage / DPT / heat, with severity as its share of the larger side;
+ * `low` when both sides are zero.
  */
-function pctSeverity(
-  delta: number,
+function pctDelta(
   player: number,
   opponent: number,
   highThreshold: number,
   moderateThreshold: number,
-): DeltaSeverity {
+): IForceDelta {
+  const value = player - opponent;
   const max = Math.max(Math.abs(player), Math.abs(opponent));
-  if (max === 0) return 'low';
-  const pct = Math.abs(delta) / max;
+  const pct = max === 0 ? 0 : Math.abs(value) / max;
   // Inclusive comparison (>=) so boundary values (e.g. exactly 20% for
   // tonnage, 25% for DPT) land on the higher severity tier. Matches
   // the spec scenario "100 vs 125 tonnage → high" where the ratio is
   // 25/125 = 0.20 exactly.
-  if (pct >= highThreshold) return 'high';
-  if (pct >= moderateThreshold) return 'moderate';
-  return 'low';
+  const severity =
+    pct >= highThreshold
+      ? 'high'
+      : pct >= moderateThreshold
+        ? 'moderate'
+        : 'low';
+  return { value, severity };
 }
 
 /**
@@ -142,9 +126,8 @@ function skillDelta(
 }
 
 /**
- * Diff two force summaries. Returns a fully-populated comparison —
- * even when one or both forces are empty, every total has a delta
- * (zero-valued, low severity); a skill nobody knows has none.
+ * Diff two force summaries. An empty side's totals count as zero before the
+ * subtraction; a skill nobody knows has no delta.
  *
  * Convention: `deltas[*].value = player − opponent`. For pilot skill
  * (gunnery / piloting) lower is better, so a negative value means the
@@ -160,45 +143,28 @@ export function compareForces(
   const bvMin = Math.min(player.totalBV, opponent.totalBV);
   const bvRatio = bvMin > 0 ? bvMax / bvMin : 1;
 
-  const tonnageDelta = player.totalTonnage - opponent.totalTonnage;
-  const heatDelta = player.heatDissipation - opponent.heatDissipation;
-  const dptDelta =
-    player.weaponDamagePerTurnPotential - opponent.weaponDamagePerTurnPotential;
-
   const deltas: ForceDeltas = {
     totalBV: { value: bvDelta, severity: bvSeverity(bvRatio) },
-    totalTonnage: {
-      value: tonnageDelta,
-      severity: pctSeverity(
-        tonnageDelta,
-        player.totalTonnage,
-        opponent.totalTonnage,
-        TONNAGE_PCT_HIGH,
-        TONNAGE_PCT_MODERATE,
-      ),
-    },
-    heatDissipation: {
-      value: heatDelta,
-      severity: pctSeverity(
-        heatDelta,
-        player.heatDissipation,
-        opponent.heatDissipation,
-        HEAT_PCT_HIGH,
-        HEAT_PCT_MODERATE,
-      ),
-    },
+    totalTonnage: pctDelta(
+      player.totalTonnage,
+      opponent.totalTonnage,
+      TONNAGE_PCT_HIGH,
+      TONNAGE_PCT_MODERATE,
+    ),
+    heatDissipation: pctDelta(
+      player.heatDissipation,
+      opponent.heatDissipation,
+      HEAT_PCT_HIGH,
+      HEAT_PCT_MODERATE,
+    ),
     avgGunnery: skillDelta(player.avgGunnery, opponent.avgGunnery),
     avgPiloting: skillDelta(player.avgPiloting, opponent.avgPiloting),
-    weaponDamagePerTurnPotential: {
-      value: dptDelta,
-      severity: pctSeverity(
-        dptDelta,
-        player.weaponDamagePerTurnPotential,
-        opponent.weaponDamagePerTurnPotential,
-        DPT_PCT_HIGH,
-        DPT_PCT_MODERATE,
-      ),
-    },
+    weaponDamagePerTurnPotential: pctDelta(
+      player.weaponDamagePerTurnPotential,
+      opponent.weaponDamagePerTurnPotential,
+      DPT_PCT_HIGH,
+      DPT_PCT_MODERATE,
+    ),
   };
 
   return { player, opponent, deltas, bvRatio };
@@ -237,8 +203,7 @@ export function formatDelta(
   metric: ForceComparisonMetric,
   value: number,
 ): string {
-  // Use the en-dash minus character so it's visually distinguishable
-  // from a hyphen — matches the spec example `"−4.2 tons"`.
+  // U+2212, so it reads apart from a hyphen.
   const sign = value > 0 ? '+' : value < 0 ? '−' : '';
   const abs = Math.abs(value);
   switch (metric) {
@@ -265,14 +230,10 @@ function formatNumber(n: number): string {
   return n.toFixed(1);
 }
 
-/**
- * Decision hint generator (spec § 8.1). Returns a one-liner derived
- * from the highest-severity delta. Never recommends swaps — neutral
- * descriptive text only.
- */
-export function getDecisionHint(comparison: IForceComparison): string {
-  // Find the metric with the worst (most extreme) severity. Tie-break
-  // by checking BV first since it's the headline number.
+/** The first delta of the worst severity above `low`, BV before the skills. */
+function worstDelta(
+  comparison: IForceComparison,
+): { metric: ForceComparisonMetric; delta: IForceDelta } | null {
   const order: ForceComparisonMetric[] = [
     'totalBV',
     'avgGunnery',
@@ -282,22 +243,31 @@ export function getDecisionHint(comparison: IForceComparison): string {
     'heatDissipation',
   ];
 
-  let topMetric: ForceComparisonMetric | null = null;
-  let delta: IForceDelta | null = null;
+  let worst: { metric: ForceComparisonMetric; delta: IForceDelta } | null =
+    null;
   let topRank = 0;
   for (const metric of order) {
-    const candidate = comparison.deltas[metric];
-    if (candidate && SEVERITY_RANK[candidate.severity] > topRank) {
-      topRank = SEVERITY_RANK[candidate.severity];
-      topMetric = metric;
-      delta = candidate;
+    const delta = comparison.deltas[metric];
+    if (delta && SEVERITY_RANK[delta.severity] > topRank) {
+      topRank = SEVERITY_RANK[delta.severity];
+      worst = { metric, delta };
     }
   }
+  return worst;
+}
 
-  if (!topMetric || !delta) {
+/**
+ * Decision hint generator (spec § 8.1). Returns a one-liner derived
+ * from the highest-severity delta. Never recommends swaps — neutral
+ * descriptive text only.
+ */
+export function getDecisionHint(comparison: IForceComparison): string {
+  const worst = worstDelta(comparison);
+  if (!worst) {
     return 'Forces look evenly matched';
   }
 
+  const { metric: topMetric, delta } = worst;
   const playerAdv = isPlayerAdvantage(topMetric, delta.value);
   const advLabel =
     playerAdv === null ? '' : playerAdv ? 'Player has' : 'Opponent has';
@@ -329,24 +299,12 @@ export function getDecisionHint(comparison: IForceComparison): string {
 export function getHighestSeverity(
   comparison: IForceComparison,
 ): DeltaSeverity {
-  let top: DeltaSeverity = 'low';
-  let topRank = 0;
-  for (const delta of Object.values(comparison.deltas)) {
-    if (delta && SEVERITY_RANK[delta.severity] > topRank) {
-      topRank = SEVERITY_RANK[delta.severity];
-      top = delta.severity;
-    }
-  }
-  return top;
+  return worstDelta(comparison)?.delta.severity ?? 'low';
 }
 
 // Metric Display Order
 
-/**
- * Canonical metric order for table rendering. Matches the spec's
- * "Total BV, Total Tonnage, Heat Dissipation, Avg Gunnery, Avg
- * Piloting, Weapon DPT Potential" sequence.
- */
+/** Metric order for table rendering, as the spec lists them. */
 export const FORCE_COMPARISON_METRIC_ORDER: readonly ForceComparisonMetric[] = [
   'totalBV',
   'totalTonnage',
@@ -383,9 +341,8 @@ export function formatMetricValue(
     case 'totalTonnage':
       return `${formatNumber(value)} t`;
     case 'heatDissipation':
-      return `${formatNumber(value)}`;
     case 'weaponDamagePerTurnPotential':
-      return `${formatNumber(value)}`;
+      return formatNumber(value);
     case 'avgGunnery':
     case 'avgPiloting':
       return value.toFixed(1);

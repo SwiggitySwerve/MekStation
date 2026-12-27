@@ -1,10 +1,6 @@
 /**
- * Offline join of a browser snapshot with the SQLite link inventory, the
- * staging campaign handle and, optionally, the file history report
- * (Phase 5). Pure apart from read-only statements on the explicit handle:
- * it opens nothing, writes nothing and touches no global store. Every
- * missing, conflicting, unsupported or ambiguous piece of evidence is a
- * blocker; the report is clean only when there are none.
+ * Joins a browser snapshot with the SQLite link inventory. Whatever cannot be
+ * compared blocks.
  *
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */

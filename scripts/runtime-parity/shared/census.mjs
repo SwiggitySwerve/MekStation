@@ -343,12 +343,10 @@ export function loadReference(repoRoot, work) {
  * become a published count.
  */
 export function assertOneRecordPerUnit(records, plan) {
-  const planned = new Set(
-    plan.map((entry) => `${entry.family}\0${entry.unitId}`),
-  );
+  const planned = new Set(plan.map(unitKey));
   const seen = new Set();
   for (const record of records) {
-    const key = `${record.family}\0${record.unitId}`;
+    const key = unitKey(record);
     if (!planned.has(key))
       throw new RunError(
         'POPULATION_MISMATCH',

@@ -1,6 +1,5 @@
 /**
  * A quad's torso guns can sit beside a low visor or above a turret bearing.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

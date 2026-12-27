@@ -9,36 +9,13 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import { FileError } from '@/services/core/errors';
-import {
-  IImportResult,
-  IValidationResult,
-  validResult,
-  invalidResult,
-  ValidationSeverity,
-} from '@/services/core/types';
+import { IImportResult } from '@/services/core/types';
 import { downloadBlob } from '@/utils/downloadTextFile';
 
 /**
  * File Service implementation
  */
 export class FileService {
-  /**
-   * Export a single unit as JSON file download
-   */
-  exportUnit = (unit: unknown, filename?: string): void => {
-    const unitObj = unit as {
-      chassis?: string;
-      variant?: string;
-      model?: string;
-    };
-    const defaultName = this.generateFilename(unitObj);
-    const finalFilename = filename || defaultName;
-
-    const json = JSON.stringify(unit, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
-    downloadBlob(blob, finalFilename);
-  };
-
   /**
    * Download several units as one JSON file holding an array;
    * `importUnitList` reads it back.
@@ -108,7 +85,7 @@ export class FileService {
 
   /** Check one parsed JSON unit, bare or in an export envelope. */
   private prepareJSONUnit(data: unknown, filename: string): IImportResult {
-    const validation = this.validateUnitStructure(
+    const errors = this.validateUnitStructure(
       typeof data === 'object' &&
         data !== null &&
         'formatVersion' in data &&
@@ -116,26 +93,10 @@ export class FileService {
         ? data.unit
         : data,
     );
-    if (!validation.isValid) {
-      return {
-        success: false,
-        filename,
-        errors: validation.errors.map((e) => e.message),
-      };
+    if (errors.length > 0) {
+      return { success: false, filename, errors };
     }
     return { success: true, filename, unit: data };
-  }
-
-  private generateFilename(unit: {
-    chassis?: string;
-    variant?: string;
-    model?: string;
-  }): string {
-    const chassis = unit.chassis || 'unknown';
-    const variant = unit.variant || unit.model || 'variant';
-    const safeChassis = chassis.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const safeVariant = variant.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    return `${safeChassis}-${safeVariant}.json`;
   }
 
   private async readFileAsText(file: File): Promise<string> {
@@ -161,46 +122,25 @@ export class FileService {
     }
   }
 
-  private validateUnitStructure(data: unknown): IValidationResult {
-    const errors: {
-      code: string;
-      message: string;
-      severity: ValidationSeverity;
-    }[] = [];
-
+  /** What is wrong with the unit's structure; empty when nothing is. */
+  private validateUnitStructure(data: unknown): string[] {
     if (typeof data !== 'object' || data === null) {
-      errors.push({
-        code: 'INVALID_STRUCTURE',
-        message: 'File must contain a JSON object',
-        severity: ValidationSeverity.ERROR,
-      });
-      return invalidResult(errors);
+      return ['File must contain a JSON object'];
     }
 
     const unit = data as Record<string, unknown>;
+    const errors: string[] = [];
 
     // Check required fields
     if (!unit.id && !unit.chassis) {
-      errors.push({
-        code: 'MISSING_IDENTIFIER',
-        message: 'Unit must have an id or chassis field',
-        severity: ValidationSeverity.ERROR,
-      });
+      errors.push('Unit must have an id or chassis field');
     }
 
     if (unit.tonnage !== undefined && typeof unit.tonnage !== 'number') {
-      errors.push({
-        code: 'INVALID_TONNAGE',
-        message: 'Tonnage must be a number',
-        severity: ValidationSeverity.ERROR,
-      });
+      errors.push('Tonnage must be a number');
     }
 
-    if (errors.length > 0) {
-      return invalidResult(errors);
-    }
-
-    return validResult();
+    return errors;
   }
 }
 

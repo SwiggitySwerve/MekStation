@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
@@ -19,15 +18,13 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { pairedHeadRotary } from '../gallery/headRotary';
-import { readGalleryJobs } from '../gallery/inputs';
 import { measureLevel } from '../gallery/measure';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { recoverShoulderShroud } from '../gallery/shoulderShroud';
 import { pairedShoulderWeapons } from '../gallery/shoulderWeapons';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { readSingleRosterPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -56,18 +53,7 @@ for (const [referenceId, model, location, x, y, z, pitch] of [
   itWithModels(
     'replaces the original pitched shoulder weapon on ' + model,
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs([referenceId]);
-      const roster = await readGalleryRoster(referenceId, C.BIPED);
-      const pick = selectGalleryPrint(
-        job,
-        recipes,
-        new Map([[referenceId, roster]]),
-        directory,
-      );
+      const { job, roster, pick } = await readSingleRosterPrint(referenceId);
       const { geometry, asset } = pick;
       // The mech's tonnage sets every gun's size.
       const { tonnage } = job.body;

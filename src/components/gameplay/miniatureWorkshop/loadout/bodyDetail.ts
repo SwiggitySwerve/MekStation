@@ -1,7 +1,6 @@
 /** Finer voxel detail for the gallery's own miniature bodies. Detail is
  * derived from anatomy that survives an equipment swap; the attachment
  * engine owns arms, shoulder racks and crests.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IMechPart } from '../../tabletop/mechKitParts';
 import type { VoxelDetail } from './types';

@@ -76,14 +76,6 @@ type GuardedCampaign = Pick<
   | 'repairQueue'
 >;
 
-const isBeingRefit = (
-  campaign: GuardedCampaign,
-  unit: IRosterUnitProjection,
-): boolean =>
-  selectUnitReadiness({ unit, campaign }).reasons.some(
-    ({ code }) => code === 'refit_in_progress',
-  );
-
 /**
  * The living troopers of a conventional platoon, or the suits of a battle
  * armour squad with a living wearer, from the unit's recorded condition.
@@ -122,7 +114,9 @@ function unitGuards(campaign: GuardedCampaign, roster: IPrisonerGuards) {
   let battleArmour = 0;
   let units = 0;
   for (const unit of roster.units) {
-    if (!posted.has(unit.unitId) || isBeingRefit(campaign, unit)) continue;
+    if (!posted.has(unit.unitId)) continue;
+    const { readiness, reasons } = selectUnitReadiness({ unit, campaign });
+    if (reasons.some(({ code }) => code === 'refit_in_progress')) continue;
     const troopers = livingTroopers(campaign, unit.unitId);
     if (troopers) {
       const own = roster.pilots.find((one) => one.pilotId === unit.pilotId);
@@ -138,8 +132,7 @@ function unitGuards(campaign: GuardedCampaign, roster: IPrisonerGuards) {
     }
     const { family } = parseUnitReference(unit.unitRef ?? unit.unitId);
     if (family && NOT_GUARD_UNITS.has(family)) continue;
-    if (selectUnitReadiness({ unit, campaign }).readiness === 'Ready')
-      units += 1;
+    if (readiness === 'Ready') units += 1;
   }
   return { soldiers, battleArmour, units, counted };
 }

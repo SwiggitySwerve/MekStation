@@ -3,13 +3,12 @@
  *
  * `Per-Session Command Execution Is Serialized`: accepted-intent
  * evaluation and commit run through one queue per match, while
- * unrelated sessions progress independently. The observable is a store
- * whose appendEvent parks on a gate: without the executor, a second
- * intent's work interleaves inside the first's append window; with it,
- * every trace entry of intent B follows intent A's completion.
+ * unrelated sessions progress independently. The observable is a command
+ * batch append parked on a gate: without the executor, a second intent's
+ * work interleaves inside the first's append window; with it, every trace
+ * entry of intent B follows intent A's completion.
  */
 
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -27,50 +26,32 @@ const ADVANCE: IIntent = {
   intent: { kind: 'AdvancePhase' },
 };
 
-class GatedStore extends InMemoryMatchStore {
-  readonly trace: string[] = [];
-  private gate: Promise<void> = Promise.resolve();
-  private release: () => void = () => {};
-
-  constructor() {
-    super({ quiet: true });
-    // appendEvent is an instance field on the parent, so the wrap
-    // captures the parent's binding rather than a prototype method.
-    const base = this.appendEvent;
-    this.appendEvent = async (matchId: string, event: IGameEvent) => {
-      this.trace.push(`append:start:${event.sequence}`);
-      await this.gate;
-      await base(matchId, event);
-      this.trace.push(`append:end:${event.sequence}`);
-    };
-    // Since umbrella 7.1 the live path commits each command as ONE
-    // atomic batch, so the gate must park the batch append too - the
-    // trace keys on the batch's first sequence, which preserves the
-    // strictly-ascending-starts law the rows below assert.
-    const baseBatch = this.appendCommandBatch;
-    this.appendCommandBatch = async (
-      matchId: Parameters<typeof baseBatch>[0],
-      batch: Parameters<typeof baseBatch>[1],
-    ) => {
-      this.trace.push(`append:start:${batch.events[0]?.sequence}`);
-      await this.gate;
-      const result = await baseBatch(matchId, batch);
-      // End keyed on the SAME first sequence as the start, so the
-      // start/end pairing the assertions rely on holds for a batch.
-      this.trace.push(`append:end:${batch.events[0]?.sequence}`);
+/**
+ * Holds every command batch appended from now on until `open` is called, and
+ * traces each batch's first sequence as its append starts and ends.
+ */
+function gateAppends(store: InMemoryMatchStore) {
+  const append = store.appendCommandBatch.bind(store);
+  const trace: string[] = [];
+  let open = (): void => {};
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  let reach = (): void => {};
+  const parked = new Promise<void>((resolve) => {
+    reach = resolve;
+  });
+  jest
+    .spyOn(store, 'appendCommandBatch')
+    .mockImplementation(async (matchId, batch) => {
+      trace.push(`append:start:${batch.events[0]?.sequence}`);
+      reach();
+      await opened;
+      const result = await append(matchId, batch);
+      trace.push(`append:end:${batch.events[0]?.sequence}`);
       return result;
-    };
-  }
-
-  arm(): void {
-    this.gate = new Promise((resolve) => {
-      this.release = resolve;
     });
-  }
-
-  open(): void {
-    this.release();
-  }
+  return { trace, parked, open };
 }
 
 function roster(): IGameUnit[] {
@@ -124,26 +105,24 @@ async function makeHost(
     opponentUnits: [],
     gameUnits: roster(),
   });
-  await Promise.resolve();
-  await Promise.resolve();
+  await host.whenOpeningSaved();
   return host;
 }
 
 describe('serialized intent executor (umbrella 4.1)', () => {
   it('a second intent runs only after the first completes', async () => {
-    const store = new GatedStore();
+    const store = new InMemoryMatchStore({ quiet: true });
     const host = await makeHost('match-serial', store);
-    store.trace.length = 0;
+    const gate = gateAppends(store);
 
-    store.arm();
     const first = host.handleIntent({ ...ADVANCE, intentId: 'serial-a' });
-    await waitUntil(() => store.trace.length > 0, 'first append parked');
+    await gate.parked;
     const second = host.handleIntent({ ...ADVANCE, intentId: 'serial-b' });
     // Give the second intent every chance to interleave into A's window.
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    const parked = [...store.trace];
-    store.open();
+    const parked = [...gate.trace];
+    gate.open();
     await Promise.all([first, second]);
 
     // Falsification: bypass the executor chain in handleIntent and the
@@ -152,10 +131,8 @@ describe('serialized intent executor (umbrella 4.1)', () => {
       parked.filter((line) => line.startsWith('append:start')),
     ).toHaveLength(1);
     // Full trace: strictly A's append closed before B's opened.
-    const firstEnd = store.trace.indexOf(
-      'append:end:' + parkedSequence(parked),
-    );
-    const secondStart = store.trace.findIndex(
+    const firstEnd = gate.trace.indexOf(parked[0]!.replace('start', 'end'));
+    const secondStart = gate.trace.findIndex(
       (line, index) =>
         index > 0 && line.startsWith('append:start') && index > firstEnd,
     );
@@ -167,18 +144,17 @@ describe('serialized intent executor (umbrella 4.1)', () => {
     // Umbrella 4.3's core: two DIFFERENT players submit legal intents
     // concurrently; the executor establishes one order and neither
     // batch's store writes interleave with the other's.
-    const store = new GatedStore();
+    const store = new InMemoryMatchStore({ quiet: true });
     const host = await makeHost('match-p1p2', store, ['p1', 'p2']);
-    store.trace.length = 0;
+    const gate = gateAppends(store);
 
-    store.arm();
     const one = host.handleIntent({
       ...ADVANCE,
       matchId: 'match-p1p2',
       playerId: 'p1',
       intentId: 'p1-advance',
     });
-    await waitUntil(() => store.trace.length > 0, 'p1 append parked');
+    await gate.parked;
     const two = host.handleIntent({
       ...ADVANCE,
       matchId: 'match-p1p2',
@@ -186,8 +162,8 @@ describe('serialized intent executor (umbrella 4.1)', () => {
       intentId: 'p2-advance',
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
-    const parked = [...store.trace];
-    store.open();
+    const parked = [...gate.trace];
+    gate.open();
     await Promise.all([one, two]);
 
     // Falsification: remove the executor chain and P2's append opens
@@ -200,7 +176,7 @@ describe('serialized intent executor (umbrella 4.1)', () => {
     // shows up as a descending pair of start sequences (a later command's
     // higher sequence opening while an earlier one still has lower
     // sequences pending). Within-command overlap is legitimate.
-    const starts = store.trace
+    const starts = gate.trace
       .filter((line) => line.startsWith('append:start:'))
       .map((line) => Number(line.slice('append:start:'.length)));
     expect(starts.length).toBeGreaterThanOrEqual(2);
@@ -210,18 +186,18 @@ describe('serialized intent executor (umbrella 4.1)', () => {
   });
 
   it('a slow command in one match does not park another match', async () => {
-    const slowStore = new GatedStore();
+    const slowStore = new InMemoryMatchStore({ quiet: true });
     const fastStore = new InMemoryMatchStore({ quiet: true });
     const slowHost = await makeHost('match-slow', slowStore);
     const fastHost = await makeHost('match-fast', fastStore);
 
-    slowStore.arm();
+    const gate = gateAppends(slowStore);
     const slow = slowHost.handleIntent({
       ...ADVANCE,
       matchId: 'match-slow',
       intentId: 'slow-a',
     });
-    await waitUntil(() => slowStore.trace.length > 0, 'slow append parked');
+    await gate.parked;
 
     // The unrelated session completes while the slow one is parked.
     const fast = await fastHost.handleIntent({
@@ -231,24 +207,7 @@ describe('serialized intent executor (umbrella 4.1)', () => {
     });
     expect(fast.some((frame) => frame.kind === 'Event')).toBe(true);
 
-    slowStore.open();
+    gate.open();
     await slow;
   });
 });
-
-async function waitUntil(
-  predicate: () => boolean,
-  label: string,
-): Promise<void> {
-  for (let i = 0; i < 200; i += 1) {
-    if (predicate()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  throw new Error(`waitUntil timed out: ${label}`);
-}
-
-function parkedSequence(parked: readonly string[]): string {
-  const start = parked.find((line) => line.startsWith('append:start:'));
-  if (!start) throw new Error('no parked append recorded');
-  return start.slice('append:start:'.length);
-}

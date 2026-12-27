@@ -392,8 +392,6 @@ describe('Settings Page', () => {
       renderSettings();
 
       const neonButton = screen.getByText('Neon').closest('button');
-      expect(neonButton).toBeDefined();
-
       act(() => {
         fireEvent.click(neonButton!);
       });

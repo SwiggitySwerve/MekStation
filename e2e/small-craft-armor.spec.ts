@@ -161,9 +161,8 @@ for (const width of [390, 1440]) {
           const stored = await request.get(`/api/units/custom/${savedId}`);
           expect(stored.ok()).toBe(true);
           const saved = await stored.json();
-          const details = saved.parsedData ? saved : saved.data;
-          expect(details.parsedData.armor.type).toBe(unit.armor);
-          expect(details.parsedData.armor.byArc.LEFT_SIDE).toBe(edited);
+          expect(saved.parsedData.armor.type).toBe(unit.armor);
+          expect(saved.parsedData.armor.byArc.LEFT_SIDE).toBe(edited);
           await info.attach('saved-small-craft', {
             body: JSON.stringify(saved, null, 2),
             contentType: 'application/json',

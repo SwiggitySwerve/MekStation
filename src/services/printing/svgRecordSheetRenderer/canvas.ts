@@ -5,18 +5,8 @@
 
 import { PAPER_DIMENSIONS, PaperSize } from '@/types/printing';
 
+import { awaitDocumentFonts } from './documentFonts';
 import { fitRect, parseSvgViewBox } from './svgGeometry';
-
-async function awaitDocumentFonts(): Promise<void> {
-  if (
-    typeof document !== 'undefined' &&
-    'fonts' in document &&
-    document.fonts &&
-    typeof document.fonts.ready?.then === 'function'
-  ) {
-    await document.fonts.ready;
-  }
-}
 
 /**
  * Render SVG to canvas at a bounded DPI for sharp text (preview and PDF).

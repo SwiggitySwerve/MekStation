@@ -1,4 +1,3 @@
-/** @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';

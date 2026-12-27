@@ -27,7 +27,6 @@ export interface IsometricSceneLayerProps {
   readonly isometricOcclusionUnitIds: HexMapDisplayState['isometricOcclusionUnitIds'];
   readonly items: HexMapDisplayState['isometricSceneItems'];
   readonly movementAnimationsByUnit: HexMapDisplayState['movementAnimationsByUnit'];
-  readonly occlusionInfoByUnit: HexMapDisplayState['isometricTerrainOcclusionInfoByUnit'];
   readonly occlusionInfosByUnit: HexMapDisplayState['isometricTerrainOcclusionInfosByUnit'];
   readonly onTokenClick: HexMapDisplayState['handleTokenClick'];
   readonly onTokenDoubleClick: HexMapDisplayState['handleTokenDoubleClick'];
@@ -39,7 +38,6 @@ export interface IsometricSceneLayerProps {
 export function IsometricSceneLayer({
   items,
   renderHexCell,
-  occlusionInfoByUnit,
   occlusionInfosByUnit,
   movementAnimationsByUnit,
   events,
@@ -132,9 +130,9 @@ export function IsometricSceneLayer({
         if (!displayPosition) return null;
         // A withheld contact shows only the hex it is drawn at.
         const visibleToViewer = isTokenVisibleToViewer(item.token);
-        const occlusionInfo = occlusionInfoByUnit.get(item.token.unitId);
         const occlusionInfos =
           occlusionInfosByUnit.get(item.token.unitId) ?? [];
+        const occlusionInfo = occlusionInfos[0];
         const projectedTargetState =
           combatProjectionValidTargetUnitIds === undefined
             ? undefined

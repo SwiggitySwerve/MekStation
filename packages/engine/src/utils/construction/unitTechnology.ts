@@ -1,5 +1,5 @@
 /**
- * Shared Unit Technology Identity Owner (§6.1)
+ * Shared Unit Technology Identity Owner
  *
  * Single facade re-exporting pure MTF/BLK technology identity decoding,
  * compound/simple TechConstants conversions, and typed native source accessors.

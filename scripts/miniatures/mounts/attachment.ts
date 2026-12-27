@@ -19,7 +19,6 @@
  *
  * Distances are source units (the print's own units, as recipes measure
  * seats). Report only: the build does not call this yet.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { Triangle, Vector3 } from 'three';
 
@@ -34,16 +33,14 @@ import type {
 import type { MountLevel } from './geometry';
 import type { ILoadedSource } from './source';
 
-import { placeSeatPieces } from './assemble';
-import { crosses, measureContact, meshTree } from './checks';
 import {
-  CarrierKind,
-  rotation,
-  type IAssembly,
-  type IMountRecipe,
-  type ISeat,
-  type Vec3,
-} from './contract';
+  cached,
+  crosses,
+  measureContact,
+  meshTree,
+  supportTriangles,
+} from './checks';
+import { CarrierKind, rotation, type ISeat, type Vec3 } from './contract';
 
 export interface IAttachmentTolerances {
   /** Spacing of the sample columns across the seat, source units. */
@@ -405,40 +402,18 @@ const groupBodies = new WeakMap<
 >();
 const armourIndexes = new WeakMap<IPreparedLevel, Map<string, ColumnIndex>>();
 
-function memo<K, T>(
-  store: WeakMap<IPreparedLevel, Map<K, T>>,
-  prepared: IPreparedLevel,
-  key: K,
-  make: () => T,
-): T {
-  let map = store.get(prepared);
-  if (!map) store.set(prepared, (map = new Map()));
-  if (!map.has(key)) map.set(key, make());
-  return map.get(key)!;
-}
-
 /** The support shell of the print, mapped to body units. */
 const supportBody = (
   prepared: IPreparedLevel,
   source: ILoadedSource,
   shell: number,
 ) =>
-  memo(supportBodies, prepared, shell, () => {
-    const { triangles } = source.shells[shell];
-    const out = new Float64Array(triangles.length * 9);
-    let k = 0;
-    for (const t of triangles)
-      for (let c = 0; c < 3; c++) {
-        const i = 3 * source.indices[t * 3 + c];
-        const p = source.positions;
-        out.set(prepared.toBody([p[i], p[i + 1], p[i + 2]]), k);
-        k += 3;
-      }
-    return out;
-  });
+  cached(supportBodies, prepared, shell, () =>
+    supportTriangles(prepared, source, shell),
+  );
 
 const groupBody = (prepared: IPreparedLevel, group: MechPartGroup) =>
-  memo(groupBodies, prepared, group, () =>
+  cached(groupBodies, prepared, group, () =>
     meshTriangles(prepared.base.filter((s) => s.group === group)),
   );
 
@@ -454,7 +429,7 @@ function supportIndex(
   frame: ILocal,
   h: number,
 ): ColumnIndex {
-  return memo(
+  return cached(
     armourIndexes,
     prepared,
     ['raw', seat.support, seat.id, axis].join('|'),
@@ -474,7 +449,7 @@ function groupIndex(
   frame: ILocal,
   h: number,
 ): ColumnIndex {
-  return memo(
+  return cached(
     armourIndexes,
     prepared,
     ['group', seat.parent, seat.id, axis].join('|'),
@@ -864,22 +839,4 @@ export function measureSeatAttachment(
       ratio: size > 0 ? peak / size : 0,
     },
   };
-}
-
-/** Every placed seat of one assembly at one detail level. */
-export function measureAssemblyAttachment(
-  recipe: IMountRecipe,
-  prepared: IPreparedLevel,
-  source: ILoadedSource,
-  assembly: IAssembly,
-  tolerances: IAttachmentTolerances = ATTACHMENT_TOLERANCES,
-): ISeatAttachment[] {
-  return placeSeatPieces(
-    recipe,
-    prepared,
-    assembly.occupants,
-    assembly.cleared,
-  ).map((placed) =>
-    measureSeatAttachment(prepared, source, placed, tolerances),
-  );
 }

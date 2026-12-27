@@ -7,14 +7,9 @@ import type { IPhysicalAttackDeclaredPayload } from '@/types/gameplay';
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import {
-  GameEventType,
-  GamePhase,
-  GameSide,
-  type IGameEvent,
-} from '@/types/gameplay';
+import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
 
-import { catalogBattle } from './catalogBattle';
+import { closeQuarters } from './meleeBattle';
 import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
@@ -22,12 +17,26 @@ const HATCHETMAN = 'battlemechs/3-succession-wars/standard/Hatchetman HCT-3F';
 
 /** Side by side in the physical phase, nobody having fired. */
 function melee(abilities: readonly string[]) {
-  const { session } = catalogBattle(ATLAS, 1, HATCHETMAN, [], {
-    abilities: { target: abilities },
+  return closeQuarters(ATLAS, HATCHETMAN, { abilities: { target: abilities } })
+    .session;
+}
+
+/** The simulator's physical turn for the target, every die showing `die`. */
+function computerSwing(
+  session: ReturnType<typeof melee>,
+  die: number,
+): readonly IGameEvent[] {
+  const events: IGameEvent[] = [];
+  runPhysicalAttackForUnit({
+    currentState: session.getSession().currentState,
+    unitId: 'target',
+    botPlayer: new BotPlayer(new SeededRandom(1)),
+    events,
+    gameId: 'melee',
+    d6Roller: () => die,
+    grid: session.getGrid(),
   });
-  while (session.getSession().currentState.phase !== GamePhase.PhysicalAttack)
-    session.advancePhase();
-  return session;
+  return events;
 }
 
 const PATHS: Record<
@@ -38,20 +47,7 @@ const PATHS: Record<
     session.runAITurn(GameSide.Opponent);
     return session.getSession().events;
   },
-  'the simulator': (session) => {
-    const events: IGameEvent[] = [];
-    runPhysicalAttackForUnit({
-      currentState: session.getSession().currentState,
-      unitId: 'target',
-      botPlayer: new BotPlayer(new SeededRandom(1)),
-      events,
-      gameId: 'melee',
-      random: new SeededRandom(1),
-      d6Roller: () => 6,
-      grid: session.getGrid(),
-    });
-    return events;
-  },
+  'the simulator': (session) => computerSwing(session, 6),
 };
 
 const declared = (events: readonly IGameEvent[]) =>
@@ -78,31 +74,15 @@ describe.each(Object.entries(PATHS))('in %s', (_, play) => {
 /** The swing of a two-handed hatchet, resolved with every die showing `die`. */
 const SWINGS: Record<string, (die: number) => readonly IGameEvent[]> = {
   'a live battle': (die) => {
-    const { session, load } = catalogBattle(ATLAS, 1, HATCHETMAN, [], {
+    const { session, load } = closeQuarters(ATLAS, HATCHETMAN, {
       abilities: { target: ['zweihander'] },
     });
-    while (session.getSession().currentState.phase !== GamePhase.PhysicalAttack)
-      session.advancePhase();
     session.runAITurn(GameSide.Opponent);
     load(Array<number>(40).fill(die));
     session.advancePhase();
     return session.getSession().events;
   },
-  'the simulator': (die) => {
-    const session = melee(['zweihander']);
-    const events: IGameEvent[] = [];
-    runPhysicalAttackForUnit({
-      currentState: session.getSession().currentState,
-      unitId: 'target',
-      botPlayer: new BotPlayer(new SeededRandom(1)),
-      events,
-      gameId: 'melee',
-      random: new SeededRandom(1),
-      d6Roller: () => die,
-      grid: session.getGrid(),
-    });
-    return events;
-  },
+  'the simulator': (die) => computerSwing(melee(['zweihander']), die),
 };
 
 const ownCriticals = (events: readonly IGameEvent[]) =>

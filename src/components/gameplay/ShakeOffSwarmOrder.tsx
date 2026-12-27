@@ -24,7 +24,6 @@ export function ShakeOffSwarmOrder({
     <div className="flex flex-wrap items-center gap-2">
       <Button
         type="button"
-        size="sm"
         disabled={disabled}
         onClick={onOrder}
         data-testid="shake-off-swarm-button"

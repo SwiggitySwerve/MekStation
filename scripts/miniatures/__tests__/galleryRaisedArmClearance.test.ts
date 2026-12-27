@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { Ray, Vector3 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -51,6 +50,7 @@ import {
   exactGalleryPrint,
   galleryPrintFixture,
 } from './galleryPrint.test-support';
+import { hitsSurfaces } from './meshRays.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -326,25 +326,7 @@ itWithModels(
           new Vector3(...applyFrame(frame, local)),
           new Vector3(...frame.forward),
         );
-        const [a, b, c, hit] = [
-          new Vector3(),
-          new Vector3(),
-          new Vector3(),
-          new Vector3(),
-        ];
-        for (const { positions, indices } of surfaces)
-          for (let i = 0; i < indices.length; i += 3)
-            if (
-              ray.intersectTriangle(
-                a.fromArray(positions, 3 * indices[i]),
-                b.fromArray(positions, 3 * indices[i + 1]),
-                c.fromArray(positions, 3 * indices[i + 2]),
-                false,
-                hit,
-              )
-            )
-              return true;
-        return false;
+        return hitsSurfaces(surfaces, ray);
       };
       for (const [style, witness] of [
         ['missile.lrm.s3.r20', [-0.101, 7.81, 1.335]],

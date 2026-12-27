@@ -95,7 +95,6 @@ function context({ developmentMode = false, settingsService = null } = {}) {
   return {
     appPath: '/nowhere/app',
     config: {
-      autoSaveInterval: 30000,
       developmentMode,
       enableAutoUpdater: false,
       enableSystemTray: false,

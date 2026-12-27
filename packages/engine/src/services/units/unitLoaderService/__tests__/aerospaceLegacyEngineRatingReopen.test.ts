@@ -23,9 +23,6 @@
  *   - `megameklab/src/megameklab/ui/fighterAero/ASStructureTab.java:253-268`
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import {
@@ -44,18 +41,7 @@ import {
   type AerospaceDefinition,
 } from '../aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '../definitionTypes';
-
-const AERO_DIR = 'public/data/units/aerospace';
-
-function loadCatalogAerospace(filename: string): AerospaceDefinition {
-  const parsed = UnitContract.parse(
-    JSON.parse(fs.readFileSync(path.join(AERO_DIR, filename), 'utf8')),
-  );
-  if (!isDefinitionForFamily('aerospace', parsed)) {
-    throw new Error(`${filename} is not an aerospace definition`);
-  }
-  return parsed;
-}
+import { loadCatalogAerospaceDefinition as loadCatalogAerospace } from './aerospaceArmorTechSide.roundTrip.test-helpers';
 
 /**
  * Build a representative pre-Phase-2 saved aerospace contract with an explicit

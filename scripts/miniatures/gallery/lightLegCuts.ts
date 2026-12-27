@@ -1,7 +1,6 @@
 /**
  * Refine only damage on the reviewed gallery poses. Keep the original
  * mounting regions, artist surfaces and all weapon frames intact.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

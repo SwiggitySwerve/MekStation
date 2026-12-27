@@ -7,25 +7,24 @@ import {
   Facing,
   GameEventType as Event,
   GamePhase as Phase,
-  GameSide as Side,
   MovementType as Move,
   type ICriticalHitResolvedPayload,
   type IGameEvent,
   type IGameSession,
+  type IGameState,
   type IGameUnit,
   type IPilotHitPayload,
 } from '@/types/gameplay';
-import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
+import {
+  MELEE_CONTEXT as ctx,
+  turnUnit,
+} from '@/utils/gameplay/__tests__/sequencedRoster';
 
 import {
   advancePhase,
-  createGameSession,
   declareMovement,
-  hydrateGameSessionFromEvents,
   lockMovement,
   lockPhysicalAttack,
-  rollInitiative,
-  startGame,
 } from '../gameSessionCore';
 import {
   declarePhysicalAttack,
@@ -33,14 +32,8 @@ import {
 } from '../gameSessionPhysical';
 import { appendDfaMissFallDamage } from '../gameSessionPhysicalFalls';
 import { createDiceRoll } from '../hitLocation';
-import { chooseFirstMover } from '../turnSequence';
+import { cold, startSequencedMovement } from './sequenced.test-helpers';
 
-const ctx = {
-  attackerTonnage: 50,
-  pilotingSkill: 5,
-  targetMovementComplete: true,
-  hexesMoved: 3,
-};
 const bare = {
   head: 0,
   center_torso: 0,
@@ -51,15 +44,6 @@ const bare = {
   left_leg: 0,
   right_leg: 0,
 };
-
-function cold(session: IGameSession): IGameSession {
-  const restored = hydrateGameSessionFromEvents(
-    session.id,
-    JSON.parse(JSON.stringify(session.events)),
-  );
-  expect(restored.currentState).toEqual(session.currentState);
-  return restored;
-}
 
 /** A scripted die stream; every die the engine draws is counted. */
 function script(values: readonly number[]) {
@@ -84,24 +68,7 @@ function physicalWindow(
       ...(id === 'o' ? overrides : {}),
     }),
   );
-  const config = {
-    mapRadius: 8,
-    turnLimit: 10,
-    optionalRules: [],
-    victoryConditions: ['elimination'],
-    seed: 12,
-  };
-  const started = startGame(
-    createGameSession(config, units, { id: 'crits', sequencedTurns: true }),
-    Side.Player,
-  );
-  let s = advancePhase(
-    chooseFirstMover(
-      rollInitiative(started, undefined, () => 4),
-      Side.Player,
-      Side.Player,
-    ),
-  );
+  let s = startSequencedMovement('crits', units);
   for (const { id } of units) {
     s = declareMovement(
       s,
@@ -120,9 +87,13 @@ function physicalWindow(
   return s;
 }
 
-/** p punches the bare o; the die stream starts at the to-hit roll. */
-function punch(dice: readonly number[], overrides: Partial<IGameUnit> = {}) {
-  const window = physicalWindow('o', overrides);
+/** p punches o with `bareId` stripped; the die stream starts at the to-hit roll. */
+function punch(
+  dice: readonly number[],
+  overrides: Partial<IGameUnit> = {},
+  bareId: 'p' | 'o' = 'o',
+) {
+  const window = physicalWindow(bareId, overrides);
   const before = lockPhysicalAttack(
     lockPhysicalAttack(
       declarePhysicalAttack(window, 'p', 'o', 'punch', ctx),
@@ -151,6 +122,32 @@ const resolvedCriticals = (events: readonly IGameEvent[]) =>
   ofType(events, Event.CriticalHitResolved).map(
     (event) => event.payload as ICriticalHitResolvedPayload,
   );
+
+/** One intact LRM 10 bin in the center torso's only slot. */
+function lrmSlotManifest() {
+  return {
+    center_torso: [
+      {
+        slotIndex: 0,
+        componentType: 'ammo' as const,
+        componentName: 'LRM 10 Ammo',
+        ammoBinId: 'bin',
+        destroyed: false,
+      },
+    ],
+  };
+}
+
+/** The runner's arguments for p's five points on o's center torso. */
+const punchOnCenterTorso = (state: IGameState, events: IGameEvent[]) => ({
+  state,
+  events,
+  gameId: state.gameId,
+  unitId: 'o',
+  sourceUnitId: 'p',
+  hitLocation: 'center_torso' as const,
+  damage: 5,
+});
 
 // To-hit 4+4, punch location 3 = center torso, which takes 5 internal damage.
 const CT_PUNCH = [4, 4, 3];
@@ -205,26 +202,7 @@ describe('version-4 physical critical determinations', () => {
   });
 
   it('rolls no critical when armor absorbs the punch', () => {
-    const window = physicalWindow('p');
-    const before = lockPhysicalAttack(
-      lockPhysicalAttack(
-        declarePhysicalAttack(window, 'p', 'o', 'punch', ctx),
-        'p',
-      ),
-      'o',
-    );
-    const d6 = script([...CT_PUNCH]);
-    const after = resolveAllPhysicalAttacks(
-      before,
-      new Map([
-        ['p', ctx],
-        ['o', ctx],
-      ]),
-      () => {
-        const die = d6();
-        return createDiceRoll(die, die);
-      },
-    );
+    const { d6, after } = punch(CT_PUNCH, {}, 'p');
     expect(d6).toHaveBeenCalledTimes(3);
     expect(ofType(after.events, Event.CriticalHitResolved)).toHaveLength(0);
     cold(after);
@@ -261,17 +239,7 @@ describe('version-4 physical critical determinations', () => {
           isExplosive: true,
         },
       ],
-      criticalSlotManifest: {
-        center_torso: [
-          {
-            slotIndex: 0,
-            componentType: 'ammo',
-            componentName: 'LRM 10 Ammo',
-            ammoBinId: 'bin',
-            destroyed: false,
-          },
-        ],
-      },
+      criticalSlotManifest: lrmSlotManifest(),
     };
     // One critical on the only slot; the blast scores none of its own; the
     // pilot stays awake through both wounds.
@@ -293,13 +261,7 @@ describe('version-4 physical critical determinations', () => {
     const { currentState: state } = physicalWindow('o', magazine);
     const events: IGameEvent[] = [];
     const runner = applyPhysicalDamage({
-      state,
-      events,
-      gameId: state.gameId,
-      unitId: 'o',
-      sourceUnitId: 'p',
-      hitLocation: 'center_torso',
-      damage: 5,
+      ...punchOnCenterTorso(state, events),
       d6Roller: script(blast),
       manifestsByUnit: new Map([['o', state.units.o.criticalSlotManifest!]]),
     }).units.o;
@@ -328,25 +290,9 @@ describe('version-4 physical critical determinations', () => {
       ],
     });
     const events: IGameEvent[] = [];
-    const manifest = {
-      center_torso: [
-        {
-          slotIndex: 0,
-          componentType: 'ammo' as const,
-          componentName: 'LRM 10 Ammo',
-          ammoBinId: 'bin',
-          destroyed: false,
-        },
-      ],
-    };
+    const manifest = lrmSlotManifest();
     const unit = applyPhysicalDamage({
-      state,
-      events,
-      gameId: state.gameId,
-      unitId: 'o',
-      sourceUnitId: 'p',
-      hitLocation: 'center_torso',
-      damage: 5,
+      ...punchOnCenterTorso(state, events),
       d6Roller: script([4, 4, 1, 1, 6, 6, 6, 6]),
       manifestsByUnit: new Map([['o', manifest]]),
     }).units.o;

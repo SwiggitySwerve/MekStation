@@ -1,7 +1,6 @@
 /**
  * A bent arm can carry the fist across the shoulder plane and the elbow
  * back under the shoulder armor. Follow the artist's actual joints.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

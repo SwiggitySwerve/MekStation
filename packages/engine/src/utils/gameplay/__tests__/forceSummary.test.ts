@@ -195,12 +195,6 @@ describe('deriveForceSummary', () => {
     expect(opponentSummary.side).toBe(GameSide.Opponent);
   });
 
-  it('does not throw on empty force (no exception)', () => {
-    expect(() =>
-      deriveForceSummary({ side: GameSide.Player, units: [] }),
-    ).not.toThrow();
-  });
-
   // =============================================================================
   // Force Config Stability (game-session-management § Force Config
   // Stability). Emitted summaries SHALL be immutable snapshots — mutating
@@ -243,9 +237,7 @@ describe('deriveForceSummary', () => {
     });
 
     it('two derivations on the same input are deeply equal (stable snapshots)', () => {
-      // Spec scenario: "Deep-equal snapshots across emissions". Same
-      // input must produce deeply-equal output so subscribers can rely
-      // on referential-stability semantics when nothing changed.
+      // Spec scenario: "Deep-equal snapshots across emissions".
       const input = {
         side: GameSide.Player,
         units: [

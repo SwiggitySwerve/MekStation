@@ -1,9 +1,3 @@
-/**
- * Multi-Unit Tab Store Types
- *
- * Type definitions for multi-unit tab management.
- */
-
 import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { CockpitType } from '@/types/construction/CockpitType';
 import type { EngineType } from '@/types/construction/EngineType';
@@ -63,5 +57,3 @@ function asMultiUnitTemplate(template: IMechTemplate): UnitTemplate {
 
 export const UNIT_TEMPLATES: readonly UnitTemplate[] =
   MECH_TEMPLATES.map(asMultiUnitTemplate);
-
-// Store State Interface

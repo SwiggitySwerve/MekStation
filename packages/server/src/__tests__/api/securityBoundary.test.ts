@@ -94,13 +94,7 @@ const unlockedIdentity = {
   privateKey: 'private-key',
 };
 
-function apiRequest(
-  body: unknown,
-  headers: Record<string, string> = {},
-): {
-  req: NextApiRequest;
-  res: NextApiResponse;
-} {
+function apiRequest(body: unknown, headers: Record<string, string> = {}) {
   return createMocks<NextApiRequest, NextApiResponse>({
     method: 'POST',
     headers: {
@@ -278,13 +272,9 @@ describe('API security boundaries', () => {
     await matchesHandler(req, res);
 
     expect(res.statusCode).toBe(429);
-    expect(
-      (
-        (res as unknown as { _getJSONData: () => unknown })._getJSONData() as {
-          code?: string;
-        }
-      ).code,
-    ).toBe('MATCH_CAPACITY_EXCEEDED');
+    expect((res._getJSONData() as { code?: string }).code).toBe(
+      'MATCH_CAPACITY_EXCEEDED',
+    );
     expect(mockCreateMatch).not.toHaveBeenCalled();
   });
 

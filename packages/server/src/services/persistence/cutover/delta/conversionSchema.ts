@@ -13,13 +13,6 @@ import type { ISqliteSchemaEntry } from '../sqlite';
 import { canonicalJson } from '../sqlite/sqliteCanonical';
 import { CampaignConversionIssueCode as Code } from './campaignConversionTypes';
 
-export interface IConversionSchema {
-  /** Objects `ensureRuleReceipts` creates. */
-  readonly receipts: readonly ISqliteSchemaEntry[];
-  /** Objects `storeCampaignRuleDecision` creates. */
-  readonly decisions: readonly ISqliteSchemaEntry[];
-}
-
 function schemaOf(db: Database.Database): ISqliteSchemaEntry[] {
   return db
     .prepare(
@@ -28,10 +21,11 @@ function schemaOf(db: Database.Database): ISqliteSchemaEntry[] {
     .all() as ISqliteSchemaEntry[];
 }
 
-class Rollback extends Error {}
-
-/** Derived per call on a private handle; nothing is cached between calls. */
-export function conversionSchema(): IConversionSchema {
+/**
+ * The objects `ensureRuleReceipts` and `storeCampaignRuleDecision` create,
+ * derived per call on a private handle; nothing is cached between calls.
+ */
+export function conversionSchema(): ISqliteSchemaEntry[] {
   const scratch = new Database(':memory:');
   try {
     // Parent of the decision table's declared reference; never reported.
@@ -43,28 +37,24 @@ export function conversionSchema(): IConversionSchema {
     const receipts = schemaOf(scratch).filter(
       (entry) => !parent.has(entry.name),
     );
-    let decisions: ISqliteSchemaEntry[] = [];
+    scratch.transaction(() =>
+      storeCampaignRuleDecision(scratch, {
+        campaignId: 'schema',
+        instanceId: 'schema',
+        sourceSha256: '0'.repeat(64),
+        fromSchema: 0,
+        comparison: 'unknown',
+        evidenceHash: null,
+        resolved: 0,
+      }),
+    )();
     const known = new Set([...parent, ...receipts.map((entry) => entry.name)]);
-    try {
-      scratch.transaction(() => {
-        storeCampaignRuleDecision(scratch, {
-          campaignId: 'schema',
-          instanceId: 'schema',
-          sourceSha256: '0'.repeat(64),
-          fromSchema: 0,
-          comparison: 'unknown',
-          evidenceHash: null,
-          resolved: 0,
-        });
-        decisions = schemaOf(scratch).filter((entry) => !known.has(entry.name));
-        throw new Rollback();
-      })();
-    } catch (error) {
-      if (!(error instanceof Rollback)) throw error;
-    }
+    const decisions = schemaOf(scratch).filter(
+      (entry) => !known.has(entry.name),
+    );
     if (!receipts.length || !decisions.length)
       throw new Error('Conversion schema owners created nothing');
-    return { receipts, decisions };
+    return [...receipts, ...decisions];
   } finally {
     scratch.close();
   }

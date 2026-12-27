@@ -17,7 +17,6 @@ import { TechBaseBadge } from '@/components/ui/Badge';
 import { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import { UnitValidationState } from '@/hooks/useUnitValidation';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
-import { ValidationStatus } from '@/utils/colors/statusColors';
 import { getTechBaseModeBadge } from '@/utils/colors/techBaseColors';
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
@@ -68,9 +67,6 @@ export interface UnitStats {
   battleValue?: number;
   equipmentDataUnavailable?: boolean;
   equipmentDataError?: string;
-  validationStatus: ValidationStatus;
-  errorCount: number;
-  warningCount: number;
 }
 
 interface UnitInfoBannerProps {
@@ -210,6 +206,10 @@ export function UnitInfoBanner({
     </div>
   );
 
+  const toggleLabel = showReadouts
+    ? 'Fewer stats (Armor, Movement, BV)'
+    : 'More stats (Armor, Movement, BV)';
+
   return (
     <section
       aria-label="Unit status"
@@ -272,16 +272,8 @@ export function UnitInfoBanner({
             className={`text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded !p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] md:hidden ${workbenchStyles.compactToggle}`}
             aria-expanded={showReadouts}
             aria-controls={readoutsId}
-            aria-label={
-              showReadouts
-                ? 'Fewer stats (Armor, Movement, BV)'
-                : 'More stats (Armor, Movement, BV)'
-            }
-            title={
-              showReadouts
-                ? 'Fewer stats (Armor, Movement, BV)'
-                : 'More stats (Armor, Movement, BV)'
-            }
+            aria-label={toggleLabel}
+            title={toggleLabel}
             onClick={() => setShowReadouts((value) => !value)}
           >
             <span

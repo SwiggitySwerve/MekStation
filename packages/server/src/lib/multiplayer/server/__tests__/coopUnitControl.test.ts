@@ -4,7 +4,6 @@
  */
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -21,42 +20,16 @@ import {
   CAMPAIGN_SESSION,
   CREW_MATCH,
   CrewBattle,
+  fakeTimeouts,
   refusals,
   type ICrewOptions,
 } from './coopUnitControl.test-helpers';
-
-// The browser match log does not exist on the server.
-jest.mock('@/lib/p2p/matchLogStorage', () => {
-  const actual = jest.requireActual<typeof import('@/lib/p2p/matchLogStorage')>(
-    '@/lib/p2p/matchLogStorage',
-  );
-  return {
-    ...actual,
-    matchLogStorage: {
-      ...actual.matchLogStorage,
-      appendEvent: jest.fn(async () => undefined),
-    },
-  };
-});
 
 let battle: CrewBattle;
 
 async function open(options: ICrewOptions = {}): Promise<CrewBattle> {
   battle = await CrewBattle.open(options);
-  // Only the reconnect timer is simulated; the store and queue are real.
-  jest.useFakeTimers({
-    doNotFake: [
-      'Date',
-      'hrtime',
-      'nextTick',
-      'performance',
-      'queueMicrotask',
-      'setImmediate',
-      'clearImmediate',
-      'setInterval',
-      'clearInterval',
-    ],
-  });
+  fakeTimeouts();
   return battle;
 }
 
@@ -319,7 +292,6 @@ describe('who stands in', () => {
     await battle.untilActive('unit-host');
     // `guest` leaves and returns, so `ally` has been connected longer.
     await battle.drop('guest');
-    await battle.idle();
     jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1_000);
     await battle.join('guest');
     await battle.lose('host');

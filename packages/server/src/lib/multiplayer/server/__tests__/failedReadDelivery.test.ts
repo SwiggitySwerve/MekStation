@@ -2,7 +2,6 @@
  * An order is saved, then a read the server needs to send it fails. The
  * players learn of the order all the same, before anybody gives another one.
  */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';

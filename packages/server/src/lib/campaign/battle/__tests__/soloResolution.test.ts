@@ -25,11 +25,6 @@ import {
   previewSoloEncounter,
   simulateSoloBattle,
 } from '../soloEncounter';
-import {
-  launchSoloOperation,
-  prepareSoloOperation,
-  soloOperationDesk,
-} from '../soloOperations';
 import { applySoloBattle } from '../soloSettlement';
 import { open, playerId, opponentId } from './campaignBattleFixture';
 import { recoverNewBattle } from './replayCampaignBattle';
@@ -39,11 +34,7 @@ import {
   setupSolo,
   withSoloDatabase,
 } from './soloFixture';
-import {
-  enrollSeededPair,
-  freshAccess,
-  operationSettings,
-} from './soloOperationsFixture';
+import { launchSeededPair } from './soloOperationsFixture';
 import { advanceSoloStep, legacySoloOpening } from './soloPlayFixture';
 
 withSoloDatabase();
@@ -148,23 +139,7 @@ it('still completes and recovers a legacy v3 turn when an ammo explosion invalid
     firstSeed: 605,
     seeds: 150,
     play: async (rngSeed) => {
-      const access = freshAccess();
-      enrollSeededPair(access, 'snapshot', {
-        currentDate: '2026-01-01T00:00:00.000Z',
-        rngSeed,
-      });
-      const first = soloOperationDesk(access);
-      const review = prepareSoloOperation(access, {
-        ...operationSettings,
-        turnLimit: 10,
-        opponentRef: 'atlas-as7-d',
-        rosterUnitIds: ['alpha', 'bravo'],
-        commandId: 'review',
-        expected: first.head,
-        offerId: first.offers[0].id,
-        forceId: first.forces[0].id,
-      });
-      const opened = await launchSoloOperation(access, review);
+      const { opened } = await launchSeededPair(rngSeed, 'review');
       return playCampaignBattle(legacySoloOpening(opened));
     },
     fits: (battle) => {

@@ -13,6 +13,8 @@
 
 import type { IBASquadCombatState } from '@/types/gameplay';
 
+import { getSurvivingTroopers } from './state';
+
 // §1 — Squad state helpers
 
 /**
@@ -21,11 +23,7 @@ import type { IBASquadCombatState } from '@/types/gameplay';
  * only those that are still fighting.
  */
 export function getNumberActiveTroopers(state: IBASquadCombatState): number {
-  let count = 0;
-  for (const t of state.troopers) {
-    if (t.alive) count++;
-  }
-  return count;
+  return getSurvivingTroopers(state);
 }
 
 /**

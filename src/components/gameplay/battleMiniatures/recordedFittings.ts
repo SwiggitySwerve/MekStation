@@ -1,6 +1,5 @@
 /**
  * Only the local session can supply exterior equipment beyond weapon rows.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 import type { IGameUnit } from '@/types/gameplay';
 import type { ICriticalSlotEntry } from '@/utils/gameplay/criticalHitResolution';
@@ -32,7 +31,6 @@ function exteriorKind(name: string) {
   const { style, basis } = describeMountStyle({
     equipmentId: name,
     name,
-    instanceId: '',
   });
   if (style.internal || (basis !== 'id' && basis !== 'name')) return;
   switch (style.family) {

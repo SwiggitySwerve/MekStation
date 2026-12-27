@@ -21,9 +21,7 @@
 import type {
   IAttackInvalidPayload,
   IGameEvent,
-  IGameState,
   IHex,
-  IHexCoordinate,
   IHexGrid,
   IUnitGameState,
 } from '@/types/gameplay';
@@ -34,17 +32,12 @@ import {
   FogOfWarVisibilityCache,
 } from '@/lib/multiplayer/server/fogOfWar';
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
   TerrainType,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import {
   createHeatGeneratedEvent,
   createMovementLockedEvent,
@@ -56,6 +49,11 @@ import {
 } from '@/utils/gameplay/visibility';
 
 import {
+  makeAeroCombatState,
+  makeUnit as makeUnitState,
+  makeWeaponPhaseState,
+} from './lineOfSight.fixtures.test-helpers';
+import {
   buildWeaponAttackSession,
   makeElevatedMidPathWoodsGrid,
   makeFlatLineGrid,
@@ -64,85 +62,49 @@ import {
   MEDIUM_LASER,
   OPPONENT_ID,
   PLAYER_ID,
+  SIDE_OWNERS,
 } from './visibility.rulesParity.f3.test-helpers';
-
-function makeUnitState(
-  id: string,
-  side: GameSide,
-  position: IHexCoordinate,
-  overrides: Partial<IUnitGameState> = {},
-): IUnitGameState {
-  return {
-    id,
-    side,
-    position,
-    facing: Facing.Southeast,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    ...overrides,
-  };
-}
-
-function makeAeroState(overrides: {
-  readonly altitude: number;
-  readonly airborneState: 'grounded' | 'airborne';
-  readonly offMap?: boolean;
-  readonly destroyed?: boolean;
-}) {
-  const state = createAerospaceCombatState({
-    maxSI: 10,
-    armorByArc: { nose: 20, leftSide: 20, rightSide: 20, aft: 20 },
-    heatSinks: 20,
-    fuelPoints: 100,
-    safeThrust: 3,
-    maxThrust: 5,
-  });
-  state.altitude = overrides.altitude;
-  state.airborneState = overrides.airborneState;
-  state.offMap = overrides.offMap ?? false;
-  state.destroyed = overrides.destroyed ?? false;
-  return { kind: 'aero' as const, state };
-}
 
 function makeVisibilityState(
   units: readonly IUnitGameState[],
   options: {
     readonly grid?: IHexGrid;
     readonly optionalRules?: readonly string[];
-  } = {},
+  },
 ) {
-  const unitMap: Record<string, IUnitGameState> = {};
-  for (const unit of units) {
-    unitMap[unit.id] = unit;
-  }
-  const baseState: IGameState = {
-    gameId: 'game-vis-f3',
-    status: GameStatus.Active,
+  return buildVisibilityState(makeWeaponPhaseState('game-vis-f3', units), {
+    ...options,
+    sideOwners: SIDE_OWNERS,
+  });
+}
+
+/** `p1` at q=0, a blocker at q=1 and `e-behind` at q=2, under TW LOS. */
+function makeShipLineState(
+  grid: IHexGrid,
+  blockerId: string,
+  blocker: Partial<IUnitGameState>,
+  behind: Partial<IUnitGameState> = {},
+) {
+  return makeVisibilityState(
+    [
+      makeUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
+      makeUnitState(blockerId, GameSide.Opponent, { q: 1, r: 0 }, blocker),
+      makeUnitState('e-behind', GameSide.Opponent, { q: 2, r: 0 }, behind),
+    ],
+    { grid, optionalRules: [] },
+  );
+}
+
+function heatFor(gameId: string, unitId: string): IGameEvent {
+  return createHeatGeneratedEvent({
+    gameId,
+    sequence: 5,
     turn: 1,
-    phase: GamePhase.WeaponAttack,
-    activationIndex: 0,
-    units: unitMap,
-    turnEvents: [],
-  };
-  return buildVisibilityState(baseState, {
-    sideOwners: {
-      [GameSide.Player]: PLAYER_ID,
-      [GameSide.Opponent]: OPPONENT_ID,
-    },
-    ...(options.grid !== undefined ? { grid: options.grid } : {}),
-    ...(options.optionalRules !== undefined
-      ? { optionalRules: options.optionalRules }
-      : {}),
+    phase: GamePhase.Heat,
+    unitId,
+    amount: 3,
+    source: 'weapons',
+    newTotal: 3,
   });
 }
 
@@ -155,63 +117,34 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
         makeUnitState('e1', GameSide.Opponent, { q: 4, r: 0 }),
       ];
 
-      expect(
-        canPlayerSeeUnit(PLAYER_ID, 'e1', makeVisibilityState(units, { grid })),
-      ).toBe(false);
-      expect(
-        canPlayerSeeUnit(
-          PLAYER_ID,
-          'e1',
-          makeVisibilityState(units, { grid, optionalRules: [] }),
-        ),
-      ).toBe(true);
-      expect(
-        canPlayerSeeUnit(
-          PLAYER_ID,
-          'e1',
-          makeVisibilityState(units, {
-            grid,
-            optionalRules: ['ADVANCED_COMBAT_TAC_OPS_LOS1'],
-          }),
-        ),
-      ).toBe(false);
-      expect(
-        canPlayerSeeUnit(
-          PLAYER_ID,
-          'e1',
-          makeVisibilityState(units, {
-            grid,
-            optionalRules: ['tac_ops_los1'],
-          }),
-        ),
-      ).toBe(false);
+      const cases = [
+        ['omitted', {}, false],
+        ['empty', { optionalRules: [] }, true],
+        [
+          'full name',
+          { optionalRules: ['ADVANCED_COMBAT_TAC_OPS_LOS1'] },
+          false,
+        ],
+        ['short name', { optionalRules: ['tac_ops_los1'] }, false],
+      ] as const;
+      for (const [label, rules, visible] of cases) {
+        const state = makeVisibilityState(units, { grid, ...rules });
+        expect([label, canPlayerSeeUnit(PLAYER_ID, 'e1', state)]).toEqual([
+          label,
+          visible,
+        ]);
+      }
     });
   });
 
   describe('grounded DropShip occupied blockers in authoritative visibility', () => {
     it('blocks visibility behind a live grounded DropShip even when grid hexes have occupantId: null, while keeping the DropShip itself visible', () => {
       const grid = makeFlatLineGrid(3);
-      const state = makeVisibilityState(
-        [
-          makeUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnitState(
-            'ds-1',
-            GameSide.Opponent,
-            { q: 1, r: 0 },
-            {
-              unitType: UnitType.DROPSHIP,
-            },
-          ),
-          makeUnitState(
-            'e-behind',
-            GameSide.Opponent,
-            { q: 2, r: 0 },
-            {
-              unitType: UnitType.BATTLEMECH,
-            },
-          ),
-        ],
-        { grid, optionalRules: [] },
+      const state = makeShipLineState(
+        grid,
+        'ds-1',
+        { unitType: UnitType.DROPSHIP },
+        { unitType: UnitType.BATTLEMECH },
       );
 
       expect(canPlayerSeeUnit(PLAYER_ID, 'ds-1', state)).toBe(true);
@@ -300,7 +233,7 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
           'altitude>0 aero DropShip',
           {
             unitType: UnitType.DROPSHIP,
-            combatState: makeAeroState({
+            combatState: makeAeroCombatState({
               altitude: 2,
               airborneState: 'airborne',
             }),
@@ -310,7 +243,7 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
           'offMap aero DropShip',
           {
             unitType: UnitType.DROPSHIP,
-            combatState: makeAeroState({
+            combatState: makeAeroCombatState({
               altitude: 0,
               airborneState: 'grounded',
               offMap: true,
@@ -341,25 +274,13 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
         expect(canPlayerSeeUnit(PLAYER_ID, 'e-behind', state)).toBe(true);
       }
 
-      const groundedAeroState = makeVisibilityState(
-        [
-          makeUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnitState(
-            'ds-landed',
-            GameSide.Opponent,
-            { q: 1, r: 0 },
-            {
-              unitType: UnitType.DROPSHIP,
-              combatState: makeAeroState({
-                altitude: 0,
-                airborneState: 'grounded',
-              }),
-            },
-          ),
-          makeUnitState('e-behind', GameSide.Opponent, { q: 2, r: 0 }),
-        ],
-        { grid: flatGrid, optionalRules: [] },
-      );
+      const groundedAeroState = makeShipLineState(flatGrid, 'ds-landed', {
+        unitType: UnitType.DROPSHIP,
+        combatState: makeAeroCombatState({
+          altitude: 0,
+          airborneState: 'grounded',
+        }),
+      });
       expect(canPlayerSeeUnit(PLAYER_ID, 'e-behind', groundedAeroState)).toBe(
         false,
       );
@@ -404,17 +325,19 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
       return makeGrid(hexes);
     }
     const dropShip = { unitType: UnitType.DROPSHIP };
+    // (3,0) is the ship; (5,0) sits behind its footprint.
+    const footprintRoster = () => [
+      makeUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
+      makeUnitState('ds-t', GameSide.Opponent, { q: 3, r: 0 }, dropShip),
+      makeUnitState('e-behind', GameSide.Opponent, { q: 5, r: 0 }),
+    ];
 
     it('never lets the observed DropShip hide behind its own footprint, but hides units behind that footprint', () => {
       // (0,0) -> (3,0) crosses (1,0) and (2,0); (2,0) is a ds-t footprint hex.
-      const state = makeVisibilityState(
-        [
-          makeUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnitState('ds-t', GameSide.Opponent, { q: 3, r: 0 }, dropShip),
-          makeUnitState('e-behind', GameSide.Opponent, { q: 5, r: 0 }),
-        ],
-        { grid: makeFlatRectGrid(6), optionalRules: [] },
-      );
+      const state = makeVisibilityState(footprintRoster(), {
+        grid: makeFlatRectGrid(6),
+        optionalRules: [],
+      });
 
       expect(canPlayerSeeUnit(PLAYER_ID, 'ds-t', state)).toBe(true);
       expect(canPlayerSeeUnit(PLAYER_ID, 'e-behind', state)).toBe(false);
@@ -479,20 +402,16 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
     });
 
     it('keeps the sensor-range fog boundary for a target DropShip', () => {
-      const atRange = makeVisibilityState(
-        [
-          makeUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnitState('ds-t', GameSide.Opponent, { q: 10, r: 0 }, dropShip),
-        ],
-        { grid: makeFlatRectGrid(12), optionalRules: [] },
-      );
-      const pastRange = makeVisibilityState(
-        [
-          makeUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnitState('ds-t', GameSide.Opponent, { q: 11, r: 0 }, dropShip),
-        ],
-        { grid: makeFlatRectGrid(12), optionalRules: [] },
-      );
+      const targetAt = (q: number) =>
+        makeVisibilityState(
+          [
+            makeUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
+            makeUnitState('ds-t', GameSide.Opponent, { q, r: 0 }, dropShip),
+          ],
+          { grid: makeFlatRectGrid(12), optionalRules: [] },
+        );
+      const atRange = targetAt(10);
+      const pastRange = targetAt(11);
 
       expect(canPlayerSeeUnit(PLAYER_ID, 'ds-t', atRange)).toBe(true);
       expect(visibleUnitsForPlayer(PLAYER_ID, atRange)).toEqual(['ds-t', 'p1']);
@@ -501,36 +420,25 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
     });
 
     it('delivers a fogged event about a DropShip across its own footprint and withholds one behind it', () => {
-      const state = makeVisibilityState(
-        [
-          makeUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnitState('ds-t', GameSide.Opponent, { q: 3, r: 0 }, dropShip),
-          makeUnitState('e-behind', GameSide.Opponent, { q: 5, r: 0 }),
-        ],
-        { grid: makeFlatRectGrid(6) },
-      );
-      const heatFor = (unitId: string): IGameEvent =>
-        createHeatGeneratedEvent({
-          gameId: state.gameId,
-          sequence: 5,
-          turn: 1,
-          phase: GamePhase.Heat,
-          unitId,
-          amount: 3,
-          source: 'weapons',
-          newTotal: 3,
-        });
+      const state = makeVisibilityState(footprintRoster(), {
+        grid: makeFlatRectGrid(6),
+      });
       const options = {
         config: { fogOfWar: true, optionalRules: [] as const },
         cache: new FogOfWarVisibilityCache(),
       };
 
-      const dsEvent = heatFor('ds-t');
+      const dsEvent = heatFor(state.gameId, 'ds-t');
       expect(filterEventForPlayer(dsEvent, PLAYER_ID, state, options)).toBe(
         dsEvent,
       );
       expect(
-        filterEventForPlayer(heatFor('e-behind'), PLAYER_ID, state, options),
+        filterEventForPlayer(
+          heatFor(state.gameId, 'e-behind'),
+          PLAYER_ID,
+          state,
+          options,
+        ),
       ).toBeNull();
     });
   });
@@ -609,16 +517,7 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
         ],
         { grid },
       );
-      const heatEvent: IGameEvent = createHeatGeneratedEvent({
-        gameId: baseState.gameId,
-        sequence: 5,
-        turn: 1,
-        phase: GamePhase.Heat,
-        unitId: 'e1',
-        amount: 3,
-        source: 'weapons',
-        newTotal: 3,
-      });
+      const heatEvent = heatFor(baseState.gameId, 'e1');
       const cache = new FogOfWarVisibilityCache();
 
       // Omitted optionalRules -> legacy diagram LOS -> hidden
@@ -655,21 +554,9 @@ describe('Phase 2 F3 authoritative visibility rules parity', () => {
       expect(spyCanSee).toHaveBeenCalledWith(PLAYER_ID, 'e1', baseState);
 
       // Grounded DropShip withholds observer-visible event
-      const dsState = makeVisibilityState(
-        [
-          makeUnitState('p1', GameSide.Player, { q: 0, r: 0 }),
-          makeUnitState(
-            'ds-1',
-            GameSide.Opponent,
-            { q: 1, r: 0 },
-            {
-              unitType: UnitType.DROPSHIP,
-            },
-          ),
-          makeUnitState('e-behind', GameSide.Opponent, { q: 2, r: 0 }),
-        ],
-        { grid: makeFlatLineGrid(3), optionalRules: [] },
-      );
+      const dsState = makeShipLineState(makeFlatLineGrid(3), 'ds-1', {
+        unitType: UnitType.DROPSHIP,
+      });
       const dsLockedEvent = createMovementLockedEvent(
         dsState.gameId,
         6,

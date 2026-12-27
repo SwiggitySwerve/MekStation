@@ -2,18 +2,12 @@ import {
   MechPartMaterial,
   type IMechPart,
 } from '../../../tabletop/mechKitParts';
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
-import { bounds, section, top } from '../geometry.test-helpers';
+import { bounds, getBox, section, top } from '../geometry.test-helpers';
 import { riflemanStudy } from '../rifleman';
 import { warhammerStudy } from '../warhammer';
 
-function finder(parts: readonly IMechPart[]) {
-  return (id: string) => {
-    const part = parts.find((p) => p.id === id);
-    if (!part) throw new Error('missing ' + id);
-    return bounds(part);
-  };
-}
+const finder = (parts: readonly IMechPart[]) => (id: string) =>
+  getBox(parts, id);
 
 const volume = ({ size }: IMechPart) => size[0] * size[1] * size[2];
 

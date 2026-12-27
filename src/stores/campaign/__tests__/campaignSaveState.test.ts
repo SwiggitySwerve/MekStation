@@ -12,9 +12,10 @@ import {
   reduceCampaignSaveState,
 } from '../campaignSaveState';
 
+const campaign = buildPopulatedCampaign();
+const record = buildSerializedCampaign(campaign, 'reducer-device', 3);
+
 describe('campaign save reducer', () => {
-  const campaign = buildPopulatedCampaign();
-  const record = buildSerializedCampaign(campaign, 'reducer-device', 3);
   const launchConflict = {
     code: 'STALE_REVISION',
     reason: 'Moved',
@@ -256,9 +257,6 @@ describe('campaign save reducer', () => {
 });
 
 describe('campaign save reducer: pending-write recovery and conflict flows', () => {
-  const campaign = buildPopulatedCampaign();
-  const record = buildSerializedCampaign(campaign, 'reducer-device', 3);
-
   const EVENTS = {
     'save-acknowledged': {
       type: 'save-acknowledged',

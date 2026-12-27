@@ -9,12 +9,9 @@
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
 import { ProtoMechStructureTab } from '@/components/customizer/protomech/ProtoMechStructureTab';
-import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import {
   createProtoMechStore,
   ProtoMechStoreContext,
@@ -23,20 +20,9 @@ import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { IEquipmentItem } from '@/types/equipment';
 
 import { ProtoMechMainGunTab } from '../ProtoMechMainGunTab';
+import { open as unit } from './protoMechStore.test-helpers';
 
 type Store = ReturnType<typeof createProtoMechStore>;
-
-function unit(file: string): Store {
-  const definition = JSON.parse(
-    fs
-      .readFileSync(
-        path.join(process.cwd(), 'public/data/units/protomechs', file),
-        'utf8',
-      )
-      .replace(/^﻿/, ''),
-  );
-  return createProtoMechStore(mapProtoMechDefinitionToState(definition));
-}
 
 function renderWith(
   store: Store,

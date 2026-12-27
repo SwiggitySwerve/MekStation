@@ -1,6 +1,5 @@
 import type { ICriticalSlotEntry } from '@/utils/gameplay/criticalHitResolution';
 
-/** @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import {
   Facing,

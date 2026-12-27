@@ -21,10 +21,6 @@ describe('InfantryUnitHandler', () => {
     handler = createInfantryHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('validate', () => {
     it('should pass validation for valid infantry', () => {
       const doc = createMockBlkDocument();
@@ -37,7 +33,6 @@ describe('InfantryUnitHandler', () => {
 
     describe('squad size validation', () => {
       it('should default squad size of 0 to 7 during parsing (falsy value)', () => {
-        // When squadSize is 0 (falsy), parser defaults it to 7
         const doc = createMockBlkDocument({ squadSize: 0 });
         const result = handler.parse(doc);
         expect(result.success).toBe(true);
@@ -81,7 +76,6 @@ describe('InfantryUnitHandler', () => {
 
     describe('number of squads validation', () => {
       it('should default number of squads of 0 to 4 during parsing (falsy value)', () => {
-        // When squadn is 0 (falsy), parser defaults it to 4
         const doc = createMockBlkDocument({ squadn: 0 });
         const result = handler.parse(doc);
         expect(result.success).toBe(true);
@@ -190,8 +184,4 @@ describe('InfantryUnitHandler', () => {
       });
     });
   });
-
-  // ==========================================================================
-  // Calculations
-  // ==========================================================================
 });

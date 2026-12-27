@@ -1,5 +1,4 @@
 /** Limit presentation facts before consulting a model index or any caches.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 import type {
   IGameUnit,
@@ -170,9 +169,7 @@ function requestFor(
     request: {
       ...common,
       ...sectionLoss,
-      fittings: rows?.length
-        ? recordedFittings(unit.criticalSlotManifest, rows)
-        : undefined,
+      fittings: recordedFittings(unit.criticalSlotManifest, rows),
       weapons: rows?.map(({ id, name, location, mountingArc }) => ({
         id,
         name,

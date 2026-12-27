@@ -1,6 +1,5 @@
 /** The shape test for the fittings a weapon mount depicts. The catalog and
  * the battle gate share it, so a list one accepts the other can read.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/tactical-map-interface/spec.md
  */
 import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
 import { normalizeWeaponKey } from '@/utils/effects/weaponEffectMap';

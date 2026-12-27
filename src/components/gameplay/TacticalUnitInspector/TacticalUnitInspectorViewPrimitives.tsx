@@ -62,6 +62,45 @@ function StatusFlags({
   );
 }
 
+/** Heat, armor and structure. Unknown heat is coloured as zero. */
+function ExactStatRows({
+  projection,
+}: {
+  readonly projection: Pick<
+    TargetProjection,
+    'heat' | 'totalArmorRemaining' | 'totalStructureRemaining'
+  >;
+}): React.ReactElement {
+  return (
+    <>
+      <InfoRow
+        label="Heat"
+        testId="inspector-heat"
+        valueClassName={heatStatusColor(projection.heat ?? 0)}
+      >
+        {projection.heat}
+      </InfoRow>
+      <InfoRow label="Armor" testId="inspector-armor">
+        {projection.totalArmorRemaining}
+      </InfoRow>
+      <InfoRow label="Structure" testId="inspector-structure">
+        {projection.totalStructureRemaining}
+      </InfoRow>
+    </>
+  );
+}
+
+/** The status badges both sides have, for `StatusFlags`. */
+function conditionBadges(
+  projection: Pick<TargetProjection, 'destroyed' | 'shutdown' | 'prone'>,
+): StatusBadgeSpec[] {
+  return [
+    { show: projection.destroyed, label: 'Destroyed', variant: 'red' },
+    { show: projection.shutdown === true, label: 'Shutdown', variant: 'slate' },
+    { show: projection.prone, label: 'Prone', variant: 'yellow' },
+  ];
+}
+
 export type { FriendlyProjection, TargetProjection };
 
-export { InfoRow, StatusFlags, heatStatusColor };
+export { ExactStatRows, InfoRow, StatusFlags, conditionBadges };

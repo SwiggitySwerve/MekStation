@@ -12,42 +12,12 @@
  * continuous-chain gap for real — XP moves through 3.2's production pilot
  * attribution, never a session-unit-id-shaped fixture rig.
  *
- * `combatTeamCount: 1` (fixture default is 8) — a drift correction
- * surfaced during authoring, scoped to this file only (no fixture/production
- * touch): `getCombatTeamsForContract` attaches EVERY combat team to EVERY
- * active contract ("all teams apply to every contract for now",
- * `scenarioGenerationProcessor.ts:105-124`), and this fixture seeds exactly
- * ONE active contract — so with the fixture's default 8 PATROL teams,
- * multiple teams can independently roll a battle against the SAME contract
- * on the SAME Monday. `postBattleProcessor`'s drain loop threads the
- * updated campaign through each applied outcome in sequence
- * (`postBattleProcessor.ts`'s `working = result.campaign`), so a SECOND
- * battle against the same contract with a DIFFERING result (e.g. team A
- * wins, team B loses) legitimately flips an already-terminal contract to a
- * different terminal status (`applyContractDelta`'s `previousStatus !==
- * nextStatus` gate has no "previousStatus was non-terminal" precondition) —
- * a real double-payout, empirically reproduced against the pinned default
- * seed at `combatTeamCount: 4`. This is the SAME-DAY sibling of design R9's
- * documented multi-Monday terminal-to-terminal gap, not a flake: fixing it
- * in production (gating `applyContractDelta` on `previousStatus` being
- * non-terminal, or making contract→team assignment per-contract) is out of
- * this capstone's scope, matching R9's own disposition. `combatTeamCount: 1`
- * makes the shape structurally unreachable here (at most one battle can
- * ever target the fixture's one contract), which is also this file's own
- * lever for guaranteeing the isolated-single-fight bracket the XP
- * assertions below need — no unit is ever double-booked when team count
- * does not exceed the four-unit roster pool. Roll budget at count=1:
- * `P(zero battles) = 0.4` — non-negligible for an ARBITRARY seed (design
- * D8's "any seed" guarantee assumes the documented 8-team budget), but this
- * is a SPECIFIC pinned seed/date (`buildFastForwardFixture`'s defaults),
- * verified to bridge and fight for it; the `minScenariosBridged`/
- * `minBattles` fail-loud expectations (spec: "Fixture Expectations Fail
- * Loud") still guard against a future upstream roll-stream change silently
- * breaking that. This narrowing is allowed by the "Fixture Expectations Fail Loud" requirement, scenario
- * "Single-fight isolation fixtures may declare a reduced roll budget" —
- * added in a W3 review-fix pass so this deviation is not just a doc
- * comment (per that requirement's own "never silently" narrowing
- * discipline, mirroring how R9 is handled).
+ * `combatTeamCount: 1` (fixture default is 8) keeps one team on the one
+ * contract, which the XP assertions' isolated-single-fight bracket needs.
+ * That is a reduced roll budget, a single PATROL roll with a 40% miss chance,
+ * so the pinned seed 6 was chosen for recovered damage and the
+ * `minScenariosBridged`/`minBattles` expectations fail loud if it stops
+ * bridging and fighting.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
@@ -288,18 +258,10 @@ describe('fastForwardCampaign — capstone: full continuous chain, real engine c
     // passing/violated-fixture coverage for the functions themselves.
     // ---------------------------------------------------------------
     const finalRepairQueue: readonly IRepairTicket[] =
-      (
-        finalCampaign as ICampaignWithBattleState & {
-          readonly repairQueue?: readonly IRepairTicket[];
-        }
-      ).repairQueue ?? [];
+      finalCampaign.repairQueue ?? [];
     assertNoDuplicateRepairTickets(finalRepairQueue);
     const unitMaxStates: Readonly<Record<string, IUnitMaxState>> =
-      (
-        finalCampaign as ICampaignWithBattleState & {
-          readonly unitMaxStates?: Readonly<Record<string, IUnitMaxState>>;
-        }
-      ).unitMaxStates ?? {};
+      finalCampaign.unitMaxStates ?? {};
     const unitCombatStates: Readonly<Record<string, IUnitCombatState>> =
       finalCampaign.unitCombatStates ?? {};
     const rosterUnitIds = new Set(finalRosterUnits.map((unit) => unit.unitId));

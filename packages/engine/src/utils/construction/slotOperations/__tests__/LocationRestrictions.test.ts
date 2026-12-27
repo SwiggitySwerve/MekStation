@@ -8,11 +8,24 @@
 import { MechLocation } from '@/types/construction';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
-import { TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment';
 import { isValidLocationForEquipment } from '@/types/equipment/EquipmentPlacement';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
+
+import { mounted } from './placement.test-helpers';
+
+// The eight biped locations.
+const BIPED = [
+  MechLocation.HEAD,
+  MechLocation.CENTER_TORSO,
+  MechLocation.LEFT_TORSO,
+  MechLocation.RIGHT_TORSO,
+  MechLocation.LEFT_ARM,
+  MechLocation.RIGHT_ARM,
+  MechLocation.LEFT_LEG,
+  MechLocation.RIGHT_LEG,
+];
 
 describe('Location Restrictions', () => {
   // ===========================================================================
@@ -23,18 +36,7 @@ describe('Location Restrictions', () => {
       it('should allow placement in any location for unrestricted equipment', () => {
         const unrestricted = 'medium-laser'; // No specific placement rules
 
-        const allLocations = [
-          MechLocation.HEAD,
-          MechLocation.CENTER_TORSO,
-          MechLocation.LEFT_TORSO,
-          MechLocation.RIGHT_TORSO,
-          MechLocation.LEFT_ARM,
-          MechLocation.RIGHT_ARM,
-          MechLocation.LEFT_LEG,
-          MechLocation.RIGHT_LEG,
-        ];
-
-        allLocations.forEach((location) => {
+        BIPED.forEach((location) => {
           expect(isValidLocationForEquipment(unrestricted, location)).toBe(
             true,
           );
@@ -43,7 +45,7 @@ describe('Location Restrictions', () => {
     });
 
     describe('jump jet restrictions', () => {
-      // These are the actual equipment IDs from PLACEMENT_RULES
+      // These are the actual restricted equipment IDs
       const jumpJetIds = [
         'jump-jet-light',
         'jump-jet-medium',
@@ -52,47 +54,23 @@ describe('Location Restrictions', () => {
         'improved-jump-jet-medium',
         'improved-jump-jet-heavy',
       ];
+      const jumpJetLocations: MechLocation[] = [
+        MechLocation.CENTER_TORSO,
+        MechLocation.LEFT_TORSO,
+        MechLocation.RIGHT_TORSO,
+        MechLocation.LEFT_LEG,
+        MechLocation.RIGHT_LEG,
+      ];
 
-      it('should allow jump jets in torsos', () => {
-        const torsoLocations = [
-          MechLocation.CENTER_TORSO,
-          MechLocation.LEFT_TORSO,
-          MechLocation.RIGHT_TORSO,
-        ];
-
-        jumpJetIds.forEach((jetId) => {
-          torsoLocations.forEach((location) => {
-            expect(isValidLocationForEquipment(jetId, location)).toBe(true);
-          });
-        });
-      });
-
-      it('should allow jump jets in legs', () => {
-        const legLocations = [MechLocation.LEFT_LEG, MechLocation.RIGHT_LEG];
-
-        jumpJetIds.forEach((jetId) => {
-          legLocations.forEach((location) => {
-            expect(isValidLocationForEquipment(jetId, location)).toBe(true);
-          });
-        });
-      });
-
-      it('should NOT allow jump jets in arms', () => {
-        const armLocations = [MechLocation.LEFT_ARM, MechLocation.RIGHT_ARM];
-
-        jumpJetIds.forEach((jetId) => {
-          armLocations.forEach((location) => {
-            expect(isValidLocationForEquipment(jetId, location)).toBe(false);
-          });
-        });
-      });
-
-      it('should NOT allow jump jets in head', () => {
-        jumpJetIds.forEach((jetId) => {
-          expect(isValidLocationForEquipment(jetId, MechLocation.HEAD)).toBe(
-            false,
-          );
-        });
+      it.each(
+        jumpJetIds.flatMap((id) =>
+          BIPED.map(
+            (location) =>
+              [id, location, jumpJetLocations.includes(location)] as const,
+          ),
+        ),
+      )('%s in %s is allowed: %s', (jetId, location, allowed) => {
+        expect(isValidLocationForEquipment(jetId, location)).toBe(allowed);
       });
     });
   });
@@ -102,16 +80,6 @@ describe('Location Restrictions', () => {
 // (TestMek.java:1658-1810): IS CASE must be in a torso location, centre torso
 // included (`mek.locationIsTorso`, :1752-1760); no rule restricts Guardian ECM.
 describe('pinned Java mek locations', () => {
-  const BIPED = [
-    MechLocation.HEAD,
-    MechLocation.CENTER_TORSO,
-    MechLocation.LEFT_TORSO,
-    MechLocation.RIGHT_TORSO,
-    MechLocation.LEFT_ARM,
-    MechLocation.RIGHT_ARM,
-    MechLocation.LEFT_LEG,
-    MechLocation.RIGHT_LEG,
-  ];
   const TORSOS = [
     MechLocation.CENTER_TORSO,
     MechLocation.LEFT_TORSO,
@@ -155,20 +123,10 @@ describe('pinned Java mek locations', () => {
     location: MechLocation,
     slots: number[],
   ) => ({
-    instanceId: `${equipmentId}@${location}`,
+    ...mounted(`${equipmentId}@${location}`, slots.length, { location, slots }),
     equipmentId,
     name,
     category: EquipmentCategory.MISC_EQUIPMENT,
-    weight: 1,
-    criticalSlots: slots.length,
-    heat: 0,
-    techBase: TechBase.INNER_SPHERE,
-    location,
-    slots,
-    isRearMounted: false,
-    linkedAmmoId: undefined,
-    isRemovable: true,
-    isOmniPodMounted: false,
   });
   const placementIssues = (equipment: ReturnType<typeof mount>[]) =>
     getEquipmentSlotIssues(

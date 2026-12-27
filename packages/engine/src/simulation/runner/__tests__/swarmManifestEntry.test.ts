@@ -1,16 +1,3 @@
-/**
- * Tests for `buildSwarmManifestEntry`. Per `add-replay-library` PR 4
- * (replay-library spec — IReplayManifestEntry Discriminated Union;
- * quick-session spec — Per-Game Event Log Persistence MODIFIED): the
- * helper is the pure derivation function used by `scripts/simulation/run-simulation.ts`
- * to build the manifest entry that gets appended to
- * `simulation-reports/replay-index.json` after every successful run.
- *
- * Pure-function unit-testing keeps the spec scenarios for `turns` /
- * `winner` / discriminant correctness verifiable without spinning up
- * filesystem fixtures (those live in the integration test).
- */
-
 import {
   GameEventType,
   GamePhase,

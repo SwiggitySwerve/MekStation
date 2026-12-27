@@ -14,36 +14,7 @@ import {
   BLUEPRINT_TYPE,
   horizontalSpans,
 } from '../BlueprintArmorDiagram.geometry';
-
-/** The Atlas AS7-D allocation the concept was drawn with. */
-const armorData = [
-  { location: MechLocation.HEAD, current: 9, maximum: 9 },
-  {
-    location: MechLocation.CENTER_TORSO,
-    current: 47,
-    maximum: 62,
-    rear: 14,
-    rearMaximum: 15,
-  },
-  {
-    location: MechLocation.LEFT_TORSO,
-    current: 32,
-    maximum: 42,
-    rear: 10,
-    rearMaximum: 10,
-  },
-  {
-    location: MechLocation.RIGHT_TORSO,
-    current: 32,
-    maximum: 42,
-    rear: 10,
-    rearMaximum: 10,
-  },
-  { location: MechLocation.LEFT_ARM, current: 34, maximum: 34 },
-  { location: MechLocation.RIGHT_ARM, current: 34, maximum: 34 },
-  { location: MechLocation.LEFT_LEG, current: 41, maximum: 42 },
-  { location: MechLocation.RIGHT_LEG, current: 41, maximum: 42 },
-];
+import { atlasArmorData } from './atlasArmor.test-fixture';
 
 function renderDiagram(
   overrides: Partial<React.ComponentProps<typeof BlueprintArmorDiagram>> = {},
@@ -51,7 +22,7 @@ function renderDiagram(
   const onLocationClick = jest.fn();
   const view = render(
     <BlueprintArmorDiagram
-      armorData={armorData}
+      armorData={atlasArmorData}
       selectedLocation={null}
       unallocatedPoints={0}
       onLocationClick={onLocationClick}
@@ -86,7 +57,7 @@ describe('Blueprint armor diagram', () => {
   it('is the Standard biped silhouette', () => {
     const { container } = render(
       <CleanTechDiagram
-        armorData={armorData}
+        armorData={atlasArmorData}
         selectedLocation={null}
         unallocatedPoints={0}
         onLocationClick={jest.fn()}
@@ -390,7 +361,7 @@ describe('Blueprint armor diagram', () => {
       (digits * 0.556 + others * 0.278) * size;
     const { gap, value, small } = BLUEPRINT_TYPE;
     for (const plate of BLUEPRINT_FRONT_PLATES) {
-      const values = armorData.find((d) => d.location === plate.location)!;
+      const values = atlasArmorData.find((d) => d.location === plate.location)!;
       const total = values.current + (values.rear ?? 0);
       const lines = values.rear === undefined ? 2 : 3;
       const top = plate.anchor[1] - ((lines - 1) * gap) / 2;
@@ -472,7 +443,7 @@ describe('Blueprint armor diagram', () => {
 
     rerender(
       <BlueprintArmorDiagram
-        armorData={armorData}
+        armorData={atlasArmorData}
         selectedLocation={MechLocation.LEFT_LEG}
         unallocatedPoints={0}
         onLocationClick={onLocationClick}

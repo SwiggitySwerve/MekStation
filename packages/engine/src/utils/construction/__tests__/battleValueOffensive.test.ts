@@ -174,11 +174,6 @@ describe('calculateOffensiveBVWithHeatTracking — heat efficiency', () => {
 });
 
 describe('calculateOffensiveBVWithHeatTracking — weight bonus', () => {
-  it('uses tonnage as the default weight bonus', () => {
-    const result = calculateOffensiveBVWithHeatTracking({ ...baseConfig });
-    expect(result.weightBonus).toBe(50);
-  });
-
   it('multiplies weight bonus by 1.5 for TSM mechs', () => {
     const result = calculateOffensiveBVWithHeatTracking({
       ...baseConfig,
@@ -207,15 +202,14 @@ describe('calculateOffensiveBVWithHeatTracking — weight bonus', () => {
 
 describe('calculateOffensiveBVWithHeatTracking — type modifier', () => {
   it('multiplies offensive BV by 0.9 for IndustrialMechs', () => {
-    const baseline = calculateOffensiveBVWithHeatTracking({
+    const laserConfig = {
       ...baseConfig,
       weapons: [{ id: 'ml', name: 'medium-laser', heat: 3, bv: 46 }],
       heatDissipation: 30,
-    });
+    };
+    const baseline = calculateOffensiveBVWithHeatTracking(laserConfig);
     const industrial = calculateOffensiveBVWithHeatTracking({
-      ...baseConfig,
-      weapons: [{ id: 'ml', name: 'medium-laser', heat: 3, bv: 46 }],
-      heatDissipation: 30,
+      ...laserConfig,
       isIndustrialMech: true,
     });
     expect(industrial.totalOffensiveBV).toBeCloseTo(

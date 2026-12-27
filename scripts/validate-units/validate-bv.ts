@@ -43,16 +43,6 @@ const VALIDATE_BV_EXIT_CODES = {
 // === ALLOWLIST ===
 const UNSUPPORTED_CONFIGURATIONS = new Set(['LAM']);
 
-// === CLAN CHASSIS MIXED TECH UNITS ===
-// MIXED tech units where the chassis is Clan-built, granting implicit CASE in all torso/arm
-// locations (same as pure Clan units). Determined from BV validation: these units are exact
-// matches with MegaMek when CASE is applied, but have no Clan engine or Clan structural
-// components to trigger automatic detection. Their Clan chassis status comes from MegaMek's
-// "Mixed (Clan Chassis)" TechBase designation, which is lost during our MTF→JSON conversion.
-//
-// Units NOT in this set with techBase=MIXED and no Clan engine/structural components are
-// treated as IS chassis (no implicit CASE), matching MegaMek's "Mixed (IS Chassis)" behavior.
-
 const EXCLUDED_UNIT_IDS = new Set([
   'uni-atae-70-artillerymech', // IndustrialMech with Thumper — not a valid mech construction
 ]);
@@ -74,8 +64,6 @@ function getExclusionReason(
     return 'Missing armor allocation data';
   return null;
 }
-
-// === TYPE MAPPING ===
 
 // === ROOT CAUSE ANALYSIS ===
 function classifyRootCause(result: ValidationResult, unit: UnitData): string {
@@ -109,8 +97,27 @@ function classifyRootCause(result: ValidationResult, unit: UnitData): string {
       return 'missing-ammo-bv';
     return 'undercalculation';
   }
-  if (absPct <= 1) return 'rounding';
   return 'minor-discrepancy';
+}
+
+function errorResult(
+  iu: IndexUnit,
+  indexBV: number,
+  error: string,
+): ValidationResult {
+  return {
+    unitId: iu.id,
+    chassis: iu.chassis,
+    model: iu.model,
+    tonnage: iu.tonnage,
+    indexBV,
+    calculatedBV: null,
+    difference: null,
+    percentDiff: null,
+    status: 'error',
+    error,
+    issues: [],
+  };
 }
 
 // === MAIN ===
@@ -126,7 +133,6 @@ async function main(): Promise<void> {
     help,
   } = parseValidateBvArgs(process.argv.slice(2), {
     cwd: process.cwd(),
-    env: process.env,
     defaultReferenceDir: DEFAULT_REFERENCE_DIR,
     defaultMinimumCoverageFloor: MINIMUM_BV_COVERAGE_FLOOR,
   });
@@ -172,7 +178,7 @@ async function main(): Promise<void> {
   const excluded: Array<{ unit: string; reason: string }> = [];
 
   // Load MegaMek BV cache: authoritative BV reference extracted from MegaMek's
-  // runtime engine. Supersedes MUL data.
+  // runtime engine.
   const megamekBVMap = new Map<string, number>();
   {
     const megamekCachePath = path.join(referenceDir, 'megamek-bv-cache.json');
@@ -189,74 +195,11 @@ async function main(): Promise<void> {
     }
   }
 
-  // Load MUL BV cache as fallback: used only for units not covered by MegaMek
-  const mulBVMap = new Map<string, number>();
-  const mulMatchTypes = new Map<string, string>();
-  {
-    const cachePath = path.join(referenceDir, 'mul-bv-cache.json');
-    if (fs.existsSync(cachePath)) {
-      const cache = JSON.parse(fs.readFileSync(cachePath, 'utf-8'));
-      for (const u of indexData.units) {
-        const entry = cache.entries?.[u.id];
-        if (entry) mulMatchTypes.set(u.id, entry.matchType || 'unknown');
-        if (entry && entry.mulBV > 0 && entry.matchType === 'exact') {
-          mulBVMap.set(u.id, entry.mulBV);
-        }
-        if (
-          entry &&
-          entry.mulBV > 0 &&
-          entry.matchType === 'fuzzy' &&
-          entry.mulName
-        ) {
-          const mulStripped = entry.mulName
-            .toLowerCase()
-            .trim()
-            .replace(/\s*\([^)]*\)\s*/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim();
-          const expected = (u.chassis + ' ' + u.model).toLowerCase().trim();
-          if (mulStripped === expected) {
-            mulBVMap.set(u.id, entry.mulBV);
-          }
-        }
-      }
-      const mulOnly = [...mulBVMap.keys()].filter(
-        (id) => !megamekBVMap.has(id),
-      ).length;
-      console.log(
-        `  MUL BV fallback available for: ${mulBVMap.size} units (${mulOnly > 0 ? mulOnly + ' additional' : 'all superseded by MegaMek'})`,
-      );
-    }
-  }
-
-  if (megamekBVMap.size === 0 && mulBVMap.size === 0) {
+  if (megamekBVMap.size === 0) {
     console.error(
-      `BV reference dataset is missing or empty. Expected megamek-bv-cache.json or mul-bv-cache.json under ${referenceDir}.`,
+      `BV reference dataset is missing or empty. Expected megamek-bv-cache.json under ${referenceDir}.`,
     );
     process.exit(VALIDATE_BV_EXIT_CODES.missingReferenceData);
-  }
-
-  // Build suspect BV set: units where 3+ variants of same chassis share the same index BV value
-  // These are likely default base-chassis BV rather than calculated variant BV
-  // Only used for exclusion when no MUL BV is available
-  const suspectBVIds = new Set<string>();
-  {
-    const byChassis = new Map<string, IndexUnit[]>();
-    for (const u of indexData.units) {
-      if (!byChassis.has(u.chassis)) byChassis.set(u.chassis, []);
-      byChassis.get(u.chassis)!.push(u);
-    }
-    for (const [, variants] of Array.from(byChassis.entries())) {
-      if (variants.length < 3) continue;
-      const bvCounts = new Map<number | undefined, string[]>();
-      for (const v of variants) {
-        if (!bvCounts.has(v.bv)) bvCounts.set(v.bv, []);
-        bvCounts.get(v.bv)!.push(v.id);
-      }
-      for (const [, ids] of Array.from(bvCounts.entries())) {
-        if (ids.length >= 3) for (const id of ids) suspectBVIds.add(id);
-      }
-    }
   }
 
   const origWarn = console.warn;
@@ -273,20 +216,8 @@ async function main(): Promise<void> {
 
     const unitPath = path.join(basePath, iu.path);
     if (!fs.existsSync(unitPath)) {
-      results.push({
-        unitId: iu.id,
-        chassis: iu.chassis,
-        model: iu.model,
-        tonnage: iu.tonnage,
-        // Preserve the existing missing-file report value, including absent legacy BV.
-        indexBV: iu.bv!,
-        calculatedBV: null,
-        difference: null,
-        percentDiff: null,
-        status: 'error',
-        error: 'File not found',
-        issues: [],
-      });
+      // Preserve the existing missing-file report value, including absent legacy BV.
+      results.push(errorResult(iu, iu.bv!, 'File not found'));
       continue;
     }
 
@@ -294,19 +225,7 @@ async function main(): Promise<void> {
     try {
       ud = JSON.parse(fs.readFileSync(unitPath, 'utf-8'));
     } catch {
-      results.push({
-        unitId: iu.id,
-        chassis: iu.chassis,
-        model: iu.model,
-        tonnage: iu.tonnage,
-        indexBV: iu.bv ?? 0,
-        calculatedBV: null,
-        difference: null,
-        percentDiff: null,
-        status: 'error',
-        error: 'Parse error',
-        issues: [],
-      });
+      results.push(errorResult(iu, iu.bv ?? 0, 'Parse error'));
       continue;
     }
 
@@ -316,50 +235,15 @@ async function main(): Promise<void> {
       continue;
     }
 
-    // Determine reference BV: prefer MegaMek BV (authoritative), then MUL, then index
-    const megamekBV = megamekBVMap.get(iu.id);
-    const mulBV = mulBVMap.get(iu.id);
-    const indexBV = typeof iu.bv === 'number' && iu.bv > 0 ? iu.bv : undefined;
-    const referenceBV = megamekBV ?? mulBV ?? indexBV;
-
-    // With MegaMek BV available, most exclusions for missing reference data go away.
-    // If no index fallback exists either, route the unit into an explicit
-    // reference-missing tally that feeds the coverage floor instead of silently
-    // treating an absent index field as a usable source.
+    // A unit the reference lacks goes into an explicit reference-missing tally
+    // that feeds the coverage floor.
+    const referenceBV = megamekBVMap.get(iu.id);
     if (!referenceBV) {
       excluded.push({
         unit: `${iu.chassis} ${iu.model}`,
         reason: 'No reference BV available',
       });
       continue;
-    }
-    if (!megamekBV && !mulBV) {
-      // No authoritative reference from either source
-      if (suspectBVIds.has(iu.id)) {
-        excluded.push({
-          unit: `${iu.chassis} ${iu.model}`,
-          reason: 'No MegaMek/MUL match + suspect index BV',
-        });
-        continue;
-      }
-      const matchType = mulMatchTypes.get(iu.id);
-      if (
-        matchType === 'not-found' ||
-        (matchType === 'fuzzy' && !mulBVMap.has(iu.id))
-      ) {
-        excluded.push({
-          unit: `${iu.chassis} ${iu.model}`,
-          reason: 'No verified reference BV',
-        });
-        continue;
-      }
-      if (matchType === 'exact') {
-        excluded.push({
-          unit: `${iu.chassis} ${iu.model}`,
-          reason: 'MUL matched but BV unavailable',
-        });
-        continue;
-      }
     }
 
     try {
@@ -393,19 +277,7 @@ async function main(): Promise<void> {
       r.rootCause = classifyRootCause(r, ud);
       results.push(r);
     } catch (err) {
-      results.push({
-        unitId: iu.id,
-        chassis: iu.chassis,
-        model: iu.model,
-        tonnage: iu.tonnage,
-        indexBV: referenceBV,
-        calculatedBV: null,
-        difference: null,
-        percentDiff: null,
-        status: 'error',
-        error: String(err),
-        issues: [],
-      });
+      results.push(errorResult(iu, referenceBV, String(err)));
     }
   }
 

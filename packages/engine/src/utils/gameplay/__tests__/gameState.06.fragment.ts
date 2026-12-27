@@ -1,12 +1,9 @@
 import {
   GameEventType,
-  GamePhase,
   GameStatus,
   GameSide,
   type IGameEvent,
-  type IGameUnit,
   type IUnitGameState,
-  type IGameConfig,
   type IGameState,
   type IGameCreatedPayload,
   type IDesignatorMarkerAppliedPayload,
@@ -24,51 +21,51 @@ import {
   createInitialGameState,
   applyEvent,
 } from '../gameState';
+import { createTestConfig, createTestUnit } from './game.test-helpers';
+import { createTestEvent } from './gameState.test-helpers';
 
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
+/** A fresh fold of GameCreated for player-1 against opponent-1. */
+function createTwoSidedState(): IGameState {
+  return applyEvent(
+    createInitialGameState('game-1'),
+    createTestEvent({
+      type: GameEventType.GameCreated,
+      payload: {
+        config: createTestConfig(),
+        units: [
+          createTestUnit({ id: 'player-1', side: GameSide.Player }),
+          createTestUnit({ id: 'opponent-1', side: GameSide.Opponent }),
+        ],
+      } as IGameCreatedPayload,
+    }),
+  );
 }
 
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
+/** An iNARC pod of turn 1, attached at once; only a homing pod has a place. */
+function iNarcMarkerEvent(
+  sequence: number,
+  podType: NonNullable<IDesignatorMarkerAppliedPayload['podType']>,
+  teamId: GameSide,
+  attackerId: string,
+  targetId: string,
+  location?: string,
+): IGameEvent {
+  return createTestEvent({
+    sequence,
+    type: GameEventType.DesignatorMarkerApplied,
+    payload: {
+      attackerId,
+      targetId,
+      weaponId: 'inarc-1',
+      marker: 'inarc',
+      podType,
+      persistent: true,
+      turn: 1,
+      ...(location && { location }),
+      teamId,
+    } as IDesignatorMarkerAppliedPayload,
+  });
 }
-
-function createTestEvent(overrides: Partial<IGameEvent> = {}): IGameEvent {
-  return {
-    id: 'event-1',
-    gameId: 'game-1',
-    sequence: 1,
-    timestamp: '2024-01-01T00:00:00Z',
-    type: GameEventType.GameCreated,
-    turn: 0,
-    phase: GamePhase.Initiative,
-    payload: {},
-    ...overrides,
-  } as IGameEvent;
-}
-
-// =============================================================================
-// createInitialUnitState Tests
-// =============================================================================
 
 describe('applyEvent - SwarmDismounted', () => {
   it('should replay go-prone swarmer dislodgement by clearing attached swarm state', () => {
@@ -144,19 +141,7 @@ describe('applyEvent - SwarmDismounted', () => {
 
 describe('applyEvent - DesignatorMarkerApplied', () => {
   it('should replay TAG designator marker state onto the target', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [
-          createTestUnit({ id: 'player-1', side: GameSide.Player }),
-          createTestUnit({ id: 'opponent-1', side: GameSide.Opponent }),
-        ],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createTwoSidedState();
 
     const markerEvent = createTestEvent({
       sequence: 2,
@@ -178,19 +163,7 @@ describe('applyEvent - DesignatorMarkerApplied', () => {
   });
 
   it('should replay NARC marker state without duplicating team markers', () => {
-    let state = createInitialGameState('game-1');
-
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [
-          createTestUnit({ id: 'player-1', side: GameSide.Player }),
-          createTestUnit({ id: 'opponent-1', side: GameSide.Opponent }),
-        ],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
+    const state = createTwoSidedState();
 
     const markerEvent = createTestEvent({
       sequence: 2,
@@ -216,77 +189,37 @@ describe('applyEvent - DesignatorMarkerApplied', () => {
   });
 
   it('should replay iNARC variant pods without duplicating team pods', () => {
-    let state = createInitialGameState('game-1');
+    const state = createTwoSidedState();
 
-    const createEvent = createTestEvent({
-      type: GameEventType.GameCreated,
-      payload: {
-        config: createTestConfig(),
-        units: [
-          createTestUnit({ id: 'player-1', side: GameSide.Player }),
-          createTestUnit({ id: 'opponent-1', side: GameSide.Opponent }),
-        ],
-      } as IGameCreatedPayload,
-    });
-    state = applyEvent(state, createEvent);
-
-    const markerEvent = createTestEvent({
-      sequence: 2,
-      type: GameEventType.DesignatorMarkerApplied,
-      payload: {
-        attackerId: 'player-1',
-        targetId: 'opponent-1',
-        weaponId: 'inarc-1',
-        marker: 'inarc',
-        podType: 'homing',
-        persistent: true,
-        turn: 1,
-        location: 'center_torso',
-        teamId: GameSide.Player,
-      } as IDesignatorMarkerAppliedPayload,
-    });
-    const haywireMarkerEvent = createTestEvent({
-      sequence: 3,
-      type: GameEventType.DesignatorMarkerApplied,
-      payload: {
-        attackerId: 'opponent-1',
-        targetId: 'player-1',
-        weaponId: 'inarc-1',
-        marker: 'inarc',
-        podType: 'haywire',
-        persistent: true,
-        turn: 1,
-        teamId: GameSide.Opponent,
-      } as IDesignatorMarkerAppliedPayload,
-    });
-    const ecmMarkerEvent = createTestEvent({
-      sequence: 4,
-      type: GameEventType.DesignatorMarkerApplied,
-      payload: {
-        attackerId: 'player-1',
-        targetId: 'opponent-1',
-        weaponId: 'inarc-1',
-        marker: 'inarc',
-        podType: 'ecm',
-        persistent: true,
-        turn: 1,
-        teamId: GameSide.Player,
-      } as IDesignatorMarkerAppliedPayload,
-    });
-    const nemesisMarkerEvent = createTestEvent({
-      sequence: 5,
-      type: GameEventType.DesignatorMarkerApplied,
-      payload: {
-        attackerId: 'player-1',
-        targetId: 'opponent-1',
-        weaponId: 'inarc-1',
-        marker: 'inarc',
-        podType: 'nemesis',
-        persistent: true,
-        turn: 1,
-        teamId: GameSide.Player,
-      } as IDesignatorMarkerAppliedPayload,
-    });
+    const markerEvent = iNarcMarkerEvent(
+      2,
+      'homing',
+      GameSide.Player,
+      'player-1',
+      'opponent-1',
+      'center_torso',
+    );
+    const haywireMarkerEvent = iNarcMarkerEvent(
+      3,
+      'haywire',
+      GameSide.Opponent,
+      'opponent-1',
+      'player-1',
+    );
+    const ecmMarkerEvent = iNarcMarkerEvent(
+      4,
+      'ecm',
+      GameSide.Player,
+      'player-1',
+      'opponent-1',
+    );
+    const nemesisMarkerEvent = iNarcMarkerEvent(
+      5,
+      'nemesis',
+      GameSide.Player,
+      'player-1',
+      'opponent-1',
+    );
 
     const firstReplay = applyEvent(state, markerEvent);
     const secondReplay = applyEvent(firstReplay, markerEvent);

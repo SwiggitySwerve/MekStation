@@ -170,6 +170,49 @@ async function makeOneCampaignRefitChange(page: Page): Promise<void> {
   await expect(page.getByTestId('campaign-refit-save')).toBeEnabled();
 }
 
+/** The customizer shows the Atlas and the limits of the campaign refit. */
+async function expectRefitContext(page: Page) {
+  await expectCanonicalAtlasCustomizerStats(page);
+  await expect(page.getByTestId('campaign-refit-context')).toContainText(
+    'Campaign refit limits',
+  );
+  await expect(page.getByTestId('campaign-refit-context')).toContainText(
+    '1/3/3025',
+  );
+  await expect(page.getByTestId('campaign-refit-context')).not.toContainText(
+    'campaign-owned-refit',
+  );
+  await expect(page.getByTestId('campaign-refit-context')).not.toContainText(
+    '3025-01-03T00:00:00.000Z',
+  );
+}
+
+/** The refit orders the exposed campaign store holds. */
+async function readRefitOrders(page: Page) {
+  return page.evaluate(() => {
+    type StoreApi = {
+      getState: () => Record<string, unknown>;
+    };
+    const resolveStore = (store: StoreApi | (() => StoreApi)): StoreApi =>
+      typeof (store as StoreApi).getState === 'function'
+        ? (store as StoreApi)
+        : (store as () => StoreApi)();
+    const stores = (
+      window as unknown as {
+        __ZUSTAND_STORES__?: {
+          campaign?: StoreApi | (() => StoreApi);
+        };
+      }
+    ).__ZUSTAND_STORES__;
+    const campaignState = stores?.campaign
+      ? (resolveStore(stores.campaign).getState() as {
+          getCampaign: () => { refitOrders?: readonly unknown[] } | null;
+        })
+      : null;
+    return campaignState?.getCampaign()?.refitOrders ?? [];
+  });
+}
+
 // Cold-cache dev-server compiles can consume the whole 30s default before the
 // customizer bundle's first paint; match the widened budget the other two
 // quick-suite specs (starmap-logistics, gm-campaign-ledger) already use.
@@ -233,19 +276,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
 
     await expect(page).toHaveURL(/\/customizer.*mode=campaign-refit/);
     await expect(page.getByTestId('campaign-refit-command-bar')).toBeVisible();
-    await expectCanonicalAtlasCustomizerStats(page);
-    await expect(page.getByTestId('campaign-refit-context')).toContainText(
-      'Campaign refit limits',
-    );
-    await expect(page.getByTestId('campaign-refit-context')).toContainText(
-      '1/3/3025',
-    );
-    await expect(page.getByTestId('campaign-refit-context')).not.toContainText(
-      'campaign-owned-refit',
-    );
-    await expect(page.getByTestId('campaign-refit-context')).not.toContainText(
-      '3025-01-03T00:00:00.000Z',
-    );
+    await expectRefitContext(page);
     await makeOneCampaignRefitChange(page);
 
     await page.getByTestId('campaign-refit-save').click();
@@ -260,28 +291,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     // render; reading earlier sees no stores and reports zero orders.
     await waitForCampaignStores(page);
 
-    const refitOrders = await page.evaluate(() => {
-      type StoreApi = {
-        getState: () => Record<string, unknown>;
-      };
-      const resolveStore = (store: StoreApi | (() => StoreApi)): StoreApi =>
-        typeof (store as StoreApi).getState === 'function'
-          ? (store as StoreApi)
-          : (store as () => StoreApi)();
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: {
-            campaign?: StoreApi | (() => StoreApi);
-          };
-        }
-      ).__ZUSTAND_STORES__;
-      const campaignState = stores?.campaign
-        ? (resolveStore(stores.campaign).getState() as {
-            getCampaign: () => { refitOrders?: readonly unknown[] } | null;
-          })
-        : null;
-      return campaignState?.getCampaign()?.refitOrders ?? [];
-    });
+    const refitOrders = await readRefitOrders(page);
     expect(refitOrders).toHaveLength(1);
     expect(refitOrders[0]).toMatchObject({
       unitId: 'unit-atlas-e2e',
@@ -395,19 +405,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
 
     await expect(page).toHaveURL(/\/customizer.*returnTo=mission-readiness/);
     await expect(page.getByTestId('campaign-refit-command-bar')).toBeVisible();
-    await expectCanonicalAtlasCustomizerStats(page);
-    await expect(page.getByTestId('campaign-refit-context')).toContainText(
-      'Campaign refit limits',
-    );
-    await expect(page.getByTestId('campaign-refit-context')).toContainText(
-      '1/3/3025',
-    );
-    await expect(page.getByTestId('campaign-refit-context')).not.toContainText(
-      'campaign-owned-refit',
-    );
-    await expect(page.getByTestId('campaign-refit-context')).not.toContainText(
-      '3025-01-03T00:00:00.000Z',
-    );
+    await expectRefitContext(page);
     await makeOneCampaignRefitChange(page);
 
     await page.getByTestId('campaign-refit-save').click();
@@ -447,28 +445,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await expect(page.getByTestId('launch-mission-direct')).toBeDisabled();
     await waitForCampaignStores(page);
 
-    const refitOrders = await page.evaluate(() => {
-      type StoreApi = {
-        getState: () => Record<string, unknown>;
-      };
-      const resolveStore = (store: StoreApi | (() => StoreApi)): StoreApi =>
-        typeof (store as StoreApi).getState === 'function'
-          ? (store as StoreApi)
-          : (store as () => StoreApi)();
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: {
-            campaign?: StoreApi | (() => StoreApi);
-          };
-        }
-      ).__ZUSTAND_STORES__;
-      const campaignState = stores?.campaign
-        ? (resolveStore(stores.campaign).getState() as {
-            getCampaign: () => { refitOrders?: readonly unknown[] } | null;
-          })
-        : null;
-      return campaignState?.getCampaign()?.refitOrders ?? [];
-    });
+    const refitOrders = await readRefitOrders(page);
     expect(refitOrders).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

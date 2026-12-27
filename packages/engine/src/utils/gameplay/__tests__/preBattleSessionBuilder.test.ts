@@ -1,7 +1,3 @@
-/**
- * Tests for the skirmish pre-battle session builder.
- */
-
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 import {
   buildFromSkirmishConfig,
@@ -262,19 +258,9 @@ describe('computeBvTotals', () => {
   });
 });
 
-// -----------------------------------------------------------------------------
-// Pilot-move behaviour — the page-level helper enforces this (task 3.3), but
-// we can lock in the "assigned pilot set is deduplicated" invariant by asking
-// the validator about a bad config where the same pilot appears twice.
-// -----------------------------------------------------------------------------
-
 describe('pilot deduplication (task 3.3)', () => {
   it('does not throw when the same pilot appears on two units — the page-level mover prevents this, but the builder itself only enforces pilot presence', () => {
-    // Both player units share pilotId "duplicate-pilot". The builder
-    // currently validates presence only; the UI-layer `assignPilotMoving`
-    // ensures duplicates cannot reach this code path. This test locks
-    // the contract: any future "no duplicate pilots" rule belongs to the
-    // UI helper, not the builder.
+    // `assignPilotMoving` owns keeping one pilot off two units.
     const sharedPilot = makePilot({ pilotId: 'duplicate-pilot' });
     const config = makeConfig({
       player: {

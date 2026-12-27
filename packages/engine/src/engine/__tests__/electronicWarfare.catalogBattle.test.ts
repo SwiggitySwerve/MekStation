@@ -21,10 +21,9 @@ import {
 import { electronicWarfareFromUnits } from '@/utils/gameplay/electronicWarfare';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
-import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
-import { catalogBattle, readCatalogUnit } from './catalogBattle';
+import { adapted, catalogBattle, pilot } from './catalogBattle';
 
 /** C3 slave; ER medium laser with ranges 4/8/12. */
 const C3_SHOOTER = 'battlemechs/4-clan-invasion/advanced/Centurion CN9-D5';
@@ -52,10 +51,7 @@ function threeUnits(thirdFile: string, thirdSide: GameSide, target: string) {
       [thirdFile, thirdSide, 'third'],
       [target, GameSide.Opponent, 'target'],
     ] as const
-  ).map(([file, side, id]) => ({
-    ...adaptUnitFromData(readCatalogUnit(file), { side })!,
-    id,
-  }));
+  ).map(([file, side, id]) => adapted(file, side, id));
   return battle(units);
 }
 
@@ -68,15 +64,7 @@ function battle(units: readonly IAdaptedUnit[]) {
     createMinimalGrid(20),
     units.filter((unit) => unit.side === GameSide.Player),
     units.filter((unit) => unit.side === GameSide.Opponent),
-    units.map(({ id, side }) => ({
-      id,
-      name: id,
-      side,
-      unitRef: id,
-      pilotRef: id,
-      gunnery: 4,
-      piloting: 5,
-    })),
+    units.map(({ id, side }) => pilot(id, side)),
     {},
     () => queue.shift() ?? 3,
     [],
@@ -124,6 +112,17 @@ function resolvedDamage(events: readonly IGameEvent[]): number {
   return (resolved?.payload as IAttackResolvedPayload).damage ?? 0;
 }
 
+/** Declare the Centurion's laser shot and read the number it must roll. */
+function declareLaser(session: InteractiveSession): number {
+  session.applyAttack('shooter', 'target', [
+    'centurion-cn9-d5-er-medium-laser-1',
+  ]);
+  const declared = session
+    .getSession()
+    .events.find((event) => event.type === GameEventType.AttackDeclared);
+  return (declared?.payload as IAttackDeclaredPayload).toHitNumber;
+}
+
 /**
  * Fire the shooter's laser at the target after the target has walked three
  * hexes forward and the spotter four, over two turns: the shooter is then
@@ -136,10 +135,7 @@ function c3Shot(targetFile: string) {
       [C3_SPOTTER, GameSide.Player, 'spotter'],
       [targetFile, GameSide.Opponent, 'target'],
     ] as const
-  ).map(([file, side, id]) => ({
-    ...adaptUnitFromData(readCatalogUnit(file), { side })!,
-    id,
-  }));
+  ).map(([file, side, id]) => adapted(file, side, id));
   const { session, state, reach, walk } = battle(units);
   reach(GamePhase.Movement);
   walk('spotter', -3, Facing.North);
@@ -148,16 +144,8 @@ function c3Shot(targetFile: string) {
   reach(GamePhase.Movement);
   walk('spotter', -1, Facing.North);
   reach(GamePhase.WeaponAttack);
-  session.applyAttack('shooter', 'target', [
-    'centurion-cn9-d5-er-medium-laser-1',
-  ]);
-  const declared = session
-    .getSession()
-    .events.find((event) => event.type === GameEventType.AttackDeclared);
-  return {
-    units: state().units,
-    toHitNumber: (declared?.payload as IAttackDeclaredPayload).toHitNumber,
-  };
+  const toHitNumber = declareLaser(session);
+  return { units: state().units, toHitNumber };
 }
 
 /**
@@ -173,10 +161,7 @@ function c3ShotPast(enemyFile: string): number | undefined {
       [enemyFile, GameSide.Opponent, 'between'],
       [NO_ECM, GameSide.Opponent, 'target'],
     ] as const
-  ).map(([file, side, id]) => ({
-    ...adaptUnitFromData(readCatalogUnit(file), { side })!,
-    id,
-  }));
+  ).map(([file, side, id]) => adapted(file, side, id));
   const { session, state, reach, walk } = battle(units);
   for (const [spotterStep, enemyStep] of [
     [-3, 3],
@@ -196,13 +181,7 @@ function c3ShotPast(enemyFile: string): number | undefined {
     hexDistance(at('between'), at('shooter')) > 3,
     hexDistance(at('between'), at('spotter')) > 3,
   ]).toEqual([10, 2, true, true]);
-  session.applyAttack('shooter', 'target', [
-    'centurion-cn9-d5-er-medium-laser-1',
-  ]);
-  const declared = session
-    .getSession()
-    .events.find((event) => event.type === GameEventType.AttackDeclared);
-  return (declared?.payload as IAttackDeclaredPayload).toHitNumber;
+  return declareLaser(session);
 }
 
 describe('ECM in a player battle', () => {

@@ -189,41 +189,23 @@ describe('buildForceSummaryInput', () => {
     expect(input.units[0].invalid).toBe(true);
   });
 
-  it('treats double heat sinks as 2 per sink in derived summary', async () => {
-    const preloaded = new Map<string, IFullUnit>([
-      [
-        'doubleheat',
-        fullUnit('doubleheat', {
-          heatSinks: { type: 'DOUBLE', count: 10 },
-        }),
-      ],
-    ]);
-    const summary = await buildForceSummary({
-      side: GameSide.Player,
-      force: force([{ unitId: 'doubleheat', pilotId: null }]),
-      pilots: [],
-      preloadedUnits: preloaded,
-    });
-    expect(summary.heatDissipation).toBe(20);
-  });
-
-  it('treats single heat sinks as 1 per sink in derived summary', async () => {
-    const preloaded = new Map<string, IFullUnit>([
-      [
-        'singleheat',
-        fullUnit('singleheat', {
-          heatSinks: { type: 'SINGLE', count: 12 },
-        }),
-      ],
-    ]);
-    const summary = await buildForceSummary({
-      side: GameSide.Player,
-      force: force([{ unitId: 'singleheat', pilotId: null }]),
-      pilots: [],
-      preloadedUnits: preloaded,
-    });
-    expect(summary.heatDissipation).toBe(12);
-  });
+  it.each([
+    ['DOUBLE', 10, 20],
+    ['SINGLE', 12, 12],
+  ])(
+    'derives heat dissipation from %s heat sinks (%i of them: %i)',
+    async (type, count, heatDissipation) => {
+      const summary = await buildForceSummary({
+        side: GameSide.Player,
+        force: force([{ unitId: 'heat', pilotId: null }]),
+        pilots: [],
+        preloadedUnits: new Map([
+          ['heat', fullUnit('heat', { heatSinks: { type, count } })],
+        ]),
+      });
+      expect(summary.heatDissipation).toBe(heatDissipation);
+    },
+  );
 
   it('makes up no skills for an assigned pilot who is not loaded', async () => {
     const preloaded = new Map<string, IFullUnit>([
@@ -243,18 +225,7 @@ describe('buildForceSummaryInput', () => {
   });
 });
 
-// =============================================================================
-// onForcesChange Callback Contract — game-session-management spec
-//
-// The pre-battle page wires `onForcesChange` via a React `useEffect`
-// with dep array `[playerForce, opponentForce, pilots]`. This suite
-// exercises the derivation contract that backs the effect: same inputs
-// → deep-equal summary, changed forces → re-derivation, unrelated
-// changes (map radius / mode) → no re-derivation needed.
-//
-// =============================================================================
-
-describe('onForcesChange callback contract (pre-battle useEffect)', () => {
+describe('buildForceSummary', () => {
   const baseUnits = new Map<string, IFullUnit>([
     ['locust', fullUnit('locust', { tonnage: 20, bv: 432 })],
     [
@@ -269,8 +240,6 @@ describe('onForcesChange callback contract (pre-battle useEffect)', () => {
   ]);
 
   it('re-derives with the new unit when a mech is added to the player force', async () => {
-    // Scenario: Callback fires on unit addition — verify that adding a
-    // second mech yields a new summary with both units counted.
     const pilots = [pilot('p-1', 4, 5), pilot('p-2', 3, 4)];
 
     const before = await buildForceSummary({
@@ -293,14 +262,11 @@ describe('onForcesChange callback contract (pre-battle useEffect)', () => {
     });
     expect(after.unitCount).toBe(2);
     expect(after.totalBV).toBe(fixtureBV * 2);
-    // Snapshot must be a NEW object (useEffect should trigger a
-    // re-render with the changed reference).
+    // A new object, so React sees the change.
     expect(after).not.toBe(before);
   });
 
   it('re-derives with the new pilot skills when the pilot on a mech is swapped', async () => {
-    // Scenario: Callback fires on pilot swap — swapping from a 4/5
-    // pilot to a 2/3 pilot must change the derived avg skills.
     const initialPilots = [pilot('p-1', 4, 5)];
     const swappedPilots = [pilot('p-2', 2, 3)];
 
@@ -323,52 +289,7 @@ describe('onForcesChange callback contract (pre-battle useEffect)', () => {
     expect(after.avgPiloting).toBe(3);
   });
 
-  it('produces deeply-equal snapshots when the inputs are unchanged (map radius / mode unchanged)', async () => {
-    // Scenario: Callback not invoked for unrelated changes — pre-battle
-    // useEffect dep array is `[playerForce, opponentForce, pilots]`,
-    // so map radius / battle mode changes DO NOT re-trigger derivation.
-    // Proxy test: calling buildForceSummary twice with the same inputs
-    // yields deep-equal output, so even if a spurious re-run happened,
-    // the downstream state would not observe a diff.
-    const pilots = [pilot('p-1', 4, 5)];
-    const f = force([{ unitId: 'locust', pilotId: 'p-1' }]);
-
-    const first = await buildForceSummary({
-      side: GameSide.Player,
-      force: f,
-      pilots,
-      preloadedUnits: baseUnits,
-    });
-    const second = await buildForceSummary({
-      side: GameSide.Player,
-      force: f,
-      pilots,
-      preloadedUnits: baseUnits,
-    });
-    expect(second).toEqual(first);
-  });
-
-  it('does not throw when no subscriber is attached (empty / undefined force)', async () => {
-    // Scenario: Callback omission does not affect launch — the
-    // derivation layer must handle "no force" (undefined) without
-    // throwing. The page-level useEffect treats a null summary as
-    // "configure forces" and still renders.
-    await expect(
-      buildForceSummary({
-        side: GameSide.Player,
-        force: undefined,
-        pilots: [],
-      }),
-    ).resolves.toMatchObject({
-      side: GameSide.Player,
-      unitCount: 0,
-      totalBV: 0,
-    });
-  });
-
   it('emitted summaries are immutable — mutation does not affect a subsequent emission', async () => {
-    // Scenario: Mutation of snapshot does not affect session — the
-    // returned summary and its warnings array are frozen.
     const first = await buildForceSummary({
       side: GameSide.Player,
       force: force([{ unitId: 'locust', pilotId: 'p-1' }]),

@@ -10,10 +10,6 @@ import {
   newContractRules,
   recordContractResult,
 } from '@/lib/campaign/contracts/contractCompletion';
-import {
-  readCampaign,
-  saveCampaign,
-} from '@/services/campaignPersistence/CampaignPersistenceService';
 import { createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { GameSide } from '@/types/gameplay';
@@ -29,6 +25,7 @@ import {
   post,
   type IRevisionFixture,
 } from './coopMissionCreate.revisionFixture';
+import { saveMission } from './saveMission.test-helpers';
 
 let fixture: IRevisionFixture | undefined;
 
@@ -56,8 +53,6 @@ it('starts a new match once the contract counts the last one', async () => {
   expect(entry.getHostChoices('mission-1').ground).toBeUndefined();
   expect(await launch(request)).toBe(first);
 
-  const stored = readCampaign(campaignId);
-  assert.ok(stored.kind === 'ok');
   const contract = createContract({
     id: 'mission-1',
     name: 'Raid',
@@ -66,29 +61,17 @@ it('starts a new match once the contract counts the last one', async () => {
     startDate: '3025-07-01T12:00:00.000Z',
     endDate: '3025-10-01T12:00:00.000Z',
   });
-  const saved = saveCampaign(
-    {
-      ...stored.record,
-      body: {
-        ...stored.record.body,
-        missions: stored.record.body.missions.map(([id, mission]) => [
-          id,
-          id === 'mission-1'
-            ? recordContractResult(
-                { ...contract, ...newContractRules(contract) },
-                {
-                  matchId: first,
-                  appliedOn: '3025-01-05T12:00:00.000Z',
-                  result: 'victory',
-                },
-              )
-            : mission,
-        ]),
+  saveMission(
+    campaignId,
+    recordContractResult(
+      { ...contract, ...newContractRules(contract) },
+      {
+        matchId: first,
+        appliedOn: '3025-01-05T12:00:00.000Z',
+        result: 'victory',
       },
-    },
-    stored.record.version,
+    ),
   );
-  assert.equal(saved.kind, 'ok', JSON.stringify(saved));
 
   const next = missionRequest(entry);
   const second = await launch(next);
@@ -115,8 +98,6 @@ it.each([
       guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
     }));
     const { campaignId, host, request, store } = fixture;
-    const stored = readCampaign(campaignId);
-    assert.ok(stored.kind === 'ok');
     const contract = createContract({
       id: 'mission-1',
       name: 'Raid',
@@ -136,26 +117,11 @@ it.each([
       offeredOn: '3025-07-04',
       dueOn: '3025-07-10',
     };
-    const saved = saveCampaign(
-      {
-        ...stored.record,
-        body: {
-          ...stored.record.body,
-          missions: stored.record.body.missions.map(([id, mission]) => [
-            id,
-            id === 'mission-1'
-              ? {
-                  ...contract,
-                  ...newContractRules(contract, { useAtBScenarios: true }),
-                  battles: [battle],
-                }
-              : mission,
-          ]),
-        },
-      },
-      stored.record.version,
-    );
-    assert.equal(saved.kind, 'ok', JSON.stringify(saved));
+    saveMission(campaignId, {
+      ...contract,
+      ...newContractRules(contract, { useAtBScenarios: true }),
+      battles: [battle],
+    });
     const entry = getCampaignHostRegistry().get(request.coopCampaign.sessionId);
     assert.ok(entry);
     const body = missionRequest(entry);

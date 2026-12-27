@@ -13,17 +13,10 @@ import {
 
 import { BotPlayer } from '../../ai/BotPlayer';
 import { DEFAULT_BEHAVIOR } from '../../ai/types';
-import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { runAttackPhase, runPhysicalAttackPhase } from '../phases';
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
-
-/** Every die is a 5. */
-class Fives extends SeededRandom {
-  override next(): number {
-    return 0.7;
-  }
-}
+import { Loaded } from './loadedDice.test-helpers';
 
 /** One melee turn of a squad and an Atlas that share a hex. */
 function turnInOneHex(squad: string) {
@@ -59,7 +52,7 @@ function turnInOneHex(squad: string) {
     turnEvents: [],
   };
   const events: IGameEvent[] = [];
-  const random = new Fives(1);
+  const random = new Loaded(5);
   const options = {
     botPlayer: new BotPlayer(random, DEFAULT_BEHAVIOR),
     invariantRunner: new InvariantRunner(),

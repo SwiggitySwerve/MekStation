@@ -5,48 +5,12 @@
  * dual or triple Warrior Data panel by slot count, named or not).
  */
 
-import { type IUnitConfig } from '@/services/printing/recordsheet/types';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { RecordSheetDataSchema } from '@/types/printing';
 
-const unit: IUnitConfig = {
-  id: 'native-crew-default',
-  name: 'Native crew default',
-  chassis: 'Fixture',
-  model: 'NC',
-  tonnage: 60,
-  techBase: 'Inner Sphere',
-  rulesLevel: 'Standard',
-  era: '3150',
-  configuration: 'Tripod',
-  engine: { type: 'Fusion', rating: 180 },
-  gyro: { type: 'Standard' },
-  structure: { type: 'Standard' },
-  armor: {
-    type: 'Standard',
-    allocation: {
-      head: 9,
-      centerTorso: 20,
-      centerTorsoRear: 6,
-      leftTorso: 15,
-      leftTorsoRear: 5,
-      rightTorso: 15,
-      rightTorsoRear: 5,
-      leftArm: 10,
-      rightArm: 10,
-      leftLeg: 12,
-      rightLeg: 12,
-      centerLeg: 12,
-      frontLeftLeg: 12,
-      frontRightLeg: 12,
-      rearLeftLeg: 12,
-      rearRightLeg: 12,
-    },
-  },
-  heatSinks: { type: 'Single', count: 10 },
-  movement: { walkMP: 3, runMP: 5, jumpMP: 0 },
-  equipment: [],
-};
+import { bareMechConfig } from './bareMechConfig.test-helpers';
+
+const unit = bareMechConfig({ tonnage: 60 });
 const service = new RecordSheetService();
 const roles = (configuration: string, tonnage: number) => {
   const data = service.extractData({ ...unit, configuration, tonnage });

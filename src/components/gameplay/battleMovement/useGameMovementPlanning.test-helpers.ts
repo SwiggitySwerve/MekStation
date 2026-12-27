@@ -9,10 +9,8 @@ import type {
 } from '@/types/gameplay';
 
 import {
-  appendHoveredMovementProjection,
   buildMovementModeSeedPlan,
   buildMovementModeSeedPlanFromCommandPayload,
-  buildMovementPlan,
   buildMovementLegendState,
   canProjectMovementForSelectedUnit,
   getEffectiveMovementMps,
@@ -36,8 +34,27 @@ import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import { useGameMovementPlanning } from './useGameMovementPlanning';
 
+/** A reachable tracked run two hexes east of the origin. */
+export function runRangeHexFixture(): IMovementRangeHex {
+  return {
+    hex: { q: 2, r: 0 },
+    mpCost: 4,
+    terrainCost: 1,
+    elevationDelta: 1,
+    elevationCost: 1,
+    path: [
+      { q: 0, r: 0 },
+      { q: 1, r: 0 },
+      { q: 2, r: 0 },
+    ],
+    heatGenerated: 2,
+    movementMode: 'tracked',
+    reachable: true,
+    movementType: MovementType.Run,
+  };
+}
+
 function buildMovementPlanningHookFixture(options?: {
-  readonly jumpMP?: number;
   readonly capability?: Partial<IMovementCapability>;
   readonly selectedUnitState?: Partial<
     IGameSession['currentState']['units'][string]
@@ -104,7 +121,7 @@ function buildMovementPlanningHookFixture(options?: {
     getMovementCapability: () => ({
       walkMP: 4,
       runMP: 6,
-      jumpMP: options?.jumpMP ?? 3,
+      jumpMP: 3,
       movementMode: 'walk',
       movementHeatProfile: 'mek',
       ...options?.capability,
@@ -125,12 +142,10 @@ export {
   LockState,
   MovementType,
   act,
-  appendHoveredMovementProjection,
   beforeEach,
   buildMovementLegendState,
   buildMovementModeSeedPlan,
   buildMovementModeSeedPlanFromCommandPayload,
-  buildMovementPlan,
   buildMovementPlanningHookFixture,
   canProjectMovementForSelectedUnit,
   describe,

@@ -11,10 +11,9 @@ import {
   stepCampaignAutomation,
 } from '../campaignAutomation';
 import { opponentId } from './campaignBattleFixture';
-import { battleOf, holdUntil } from './systemOrders.test-helpers';
+import { battleOf, COLOSSUS, holdUntil } from './systemOrders.test-helpers';
 
 const VALIANT = 'battlemechs/5-civil-war/standard/Valiant VLN-3T';
-const COLOSSUS = 'battlemechs/4-clan-invasion/standard/Colossus CLS-5S';
 const QUASIMODO = 'battlemechs/6-dark-age/standard/Quasimodo QSM-3D';
 
 it('switches a Blue Shield on, then takes its shots', () => {

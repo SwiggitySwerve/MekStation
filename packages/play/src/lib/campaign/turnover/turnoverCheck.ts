@@ -180,17 +180,16 @@ export function checkTurnover(
   const diceRoll = roll2d6(random);
   const passed = diceRoll >= targetNumber;
 
+  const evaluated = {
+    personId: entry.pilotId,
+    personName: entry.pilotName,
+    roll: diceRoll,
+    targetNumber,
+    modifiers,
+    passed,
+  };
   if (passed) {
-    return {
-      personId: entry.pilotId,
-      personName: entry.pilotName,
-      roll: diceRoll,
-      targetNumber,
-      modifiers,
-      passed: true,
-      departureType: null,
-      payout: Money.ZERO,
-    };
+    return { ...evaluated, departureType: null, payout: Money.ZERO };
   }
 
   const isDesertion =
@@ -207,26 +206,14 @@ export function checkTurnover(
         payoutMonths(entry, pilot, campaign),
       );
 
-  return {
-    personId: entry.pilotId,
-    personName: entry.pilotName,
-    roll: diceRoll,
-    targetNumber,
-    modifiers,
-    passed: false,
-    departureType,
-    payout,
-  };
+  return { ...evaluated, departureType, payout };
 }
 
 /**
  * Runs turnover checks for all roster entries in a campaign.
  *
- * Accepts pre-joined pilot data (`pilotsByPilotId`) built once by the
- * caller via `buildPilotLookup(vault)` — avoids O(N²) vault scans per entry.
- * NPC entries (whose `pilotId` has no vault counterpart) resolve to null.
- *
- * NPC behavior: PROCESS — departure rolls apply to NPCs and PCs alike.
+ * Takes the pilot lookup the caller joins once with `buildPilotLookup(vault)`;
+ * an entry with no vault pilot gets null.
  *
  * @param entries - Roster entries to process (typically `rosterStore.pilots`).
  * @param pilotsByPilotId - Pre-built vault lookup (pilot.id → IPilot).

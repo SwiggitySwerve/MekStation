@@ -1,16 +1,7 @@
 /**
- * Apply-Outcome Prestige Step — post-battle prestige update
- *
- * Pure function, no IO. `applyOutcomePrestige` runs when a battle outcome
- * is applied: for every unit in the outcome's per-unit deltas
- * it derives a deterministic prestige signal and adjusts that unit's
- * prestige record, returning the updated `unitPrestige` list. Units with
- * no prior record are seeded at `PRESTIGE_DEFAULT` before adjustment.
- *
- * Prestige tracks combat results deterministically — calling this twice on
- * the same outcome and the same starting list is idempotent at the
- * processor level because the post-battle processor de-dupes outcomes by
- * `matchId` before this step ever runs.
+ * Applies a battle outcome's prestige effects. Only arrived roster units count.
+ * The post-battle processor skips outcomes it has already applied (by
+ * `matchId`); a repeat here adds history again.
  *
  * @module lib/campaign/prestige/applyOutcomePrestige
  */
@@ -18,6 +9,8 @@
 import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
 import type { IUnitPrestige } from '@/types/campaign/Prestige';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+
+import { battleResultForSide } from '@/types/gameplay/BattleResult';
 
 import { resolveDeltaRosterUnit } from '../battleUnitManifest';
 import {
@@ -59,9 +52,7 @@ export function applyOutcomePrestige(
     const resolution = resolveDeltaRosterUnit(delta, manifest);
     if (resolution.kind !== 'roster') continue;
     const unitId = resolution.rosterUnitId;
-    // A unit "won" when its side matches the outcome winner. A draw or a
-    // loss is not a win.
-    const won = winner !== 'draw' && delta.side === winner;
+    const won = battleResultForSide(winner, delta.side) === 'victory';
     const signal = deriveUnitPrestigeSignal(
       delta,
       won,

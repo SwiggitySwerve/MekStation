@@ -11,8 +11,6 @@
  * refresh does).
  *
  * - (o1) U35d's row: the host save carries its pre-battle roster.
- * - (o1c) U35d's row: the host save carries the damage.
- * - (o1s) U35d's row: a campaign created by the PUT route alone.
  * - (d) A destroyed unit is kept as a status change, not removed.
  * - (i) A duplicate receipt of the same outcome rewrites nothing.
  * - (o2u) U35d's row: a debit, then a save built before the host folded it.
@@ -229,12 +227,8 @@ async function outcomeRow(
   campaignId: string,
   consequences: ICoopBattleConsequences,
   save: SaveEnvelope,
-  create: (id: string) => Promise<{
-    readonly record: SerializedCampaign;
-    readonly genesisBy: string;
-  }> = createJournalNative,
 ) {
-  const { record, genesisBy } = await create(campaignId);
+  const { record, genesisBy } = await createJournalNative(campaignId);
   const held = heldCampaign(campaignId);
   const host = await openCoopHost(record);
   const outcome = await reconcileCoopBattle(host, consequences);

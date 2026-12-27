@@ -15,6 +15,7 @@ import {
   type IMovementDeclaredPayload,
   type IPhysicalAttackDeclaredPayload,
   type IPendingPSR,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import { getTransferCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 
@@ -259,6 +260,52 @@ function jumpMpUsed(session: ICombatLog, unitId: string): number {
 }
 
 /**
+ * A swarmed 'Mech's piloting check against the infantry on it, on `grid`'s
+ * terrain: two d6 and no reroll.
+ */
+export function appendSwarmedCheck<Log extends ICombatLog>(
+  log: Log,
+  unit: IUnitGameState,
+  piloting: number,
+  check: IPendingPSR,
+  { d6Roller, grid }: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
+): {
+  readonly log: Log;
+  readonly passed: boolean;
+  readonly targetNumber: number;
+} {
+  const targetNumber = pilotingTargetFor(
+    unit,
+    piloting,
+    check,
+    log.config.optionalRules,
+    { grid },
+  );
+  const roll = d6Roller() + d6Roller();
+  const passed = roll >= targetNumber;
+  const { turn, phase } = log.currentState;
+  return {
+    log: appendEvent(
+      log,
+      createPSRResolvedEvent({
+        gameId: log.id,
+        sequence: log.events.length,
+        turn,
+        phase,
+        unitId: unit.id,
+        targetNumber,
+        roll,
+        modifiers: targetNumber - piloting,
+        passed,
+        reason: check.reason,
+      }),
+    ),
+    passed,
+    targetNumber,
+  };
+}
+
+/**
  * Every swarmed 'Mech that jumped this turn tries to shake its squad off: its
  * piloting check with its hex's terrain modifier and +4, +5 against magnetic
  * claws (MovePathHandler.java:1704-1770).
@@ -288,32 +335,12 @@ export function resolveJumpShakeOff<Log extends ICombatLog>(
         combat?.kind === 'squad' && combat.state.hasMagneticClaws ? 5 : 4,
       triggerSource: squad.id,
     };
-    const targetNumber = pilotingTargetFor(
-      unit,
-      piloting,
-      check,
-      current.config.optionalRules,
-      { grid },
-    );
-    const roll = input.d6Roller() + input.d6Roller();
-    const passed = roll >= targetNumber;
-    const { turn, phase } = current.currentState;
-    current = appendEvent(
-      current,
-      createPSRResolvedEvent({
-        gameId: current.id,
-        sequence: current.events.length,
-        turn,
-        phase,
-        unitId: unit.id,
-        targetNumber,
-        roll,
-        modifiers: targetNumber - piloting,
-        passed,
-        reason: check.reason,
-      }),
-    );
-    if (!passed) continue;
+    const rolled = appendSwarmedCheck(current, unit, piloting, check, {
+      d6Roller: input.d6Roller,
+      grid,
+    });
+    current = rolled.log;
+    if (!rolled.passed) continue;
     current = dislodgeByJump(current, squad.id, {
       jumpMpUsed: jumpMpUsed(current, unit.id),
       intoWater: grid ? fallWaterDepth(grid, unit.position) > 0 : false,

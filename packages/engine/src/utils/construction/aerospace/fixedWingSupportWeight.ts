@@ -146,9 +146,7 @@ export function computeFixedWingSupportWeight(
       ...(Number.isFinite(weights.fuel)
         ? { getFuelTonnage: weights.fuel }
         : {}),
-      ...(Number.isFinite(weights.armoredComponents)
-        ? { getArmoredComponentWeight: weights.armoredComponents }
-        : {}),
+      getArmoredComponentWeight: weights.armoredComponents,
     };
     return {
       available: false,

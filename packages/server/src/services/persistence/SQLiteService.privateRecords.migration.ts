@@ -1,11 +1,6 @@
-/** Non-whitespace TEXT CHECK fragment shared by identity columns. */
-const nonempty = (column: string): string => `length(trim(${column})) > 0`;
+import { nonempty } from './migrationChecks';
 
-/**
- * True when a TEXT column is lowercase hex of the required opaque-ref
- * length. Refs are server-generated crypto randomness, never a digest
- * of payload or command identity.
- */
+/** Refs are random, never a digest of the content. */
 const opaqueRefShape = (column: string): string =>
   `length(${column}) BETWEEN 32 AND 64 AND ${column} NOT GLOB '*[^0-9a-f]*'`;
 
@@ -20,11 +15,7 @@ const ACCESS_RESULTS = "'granted', 'denied'";
 const ACCESS_REASONS =
   "'invalid-request', 'no-viewer', 'scope-escalation', 'wrong-session', 'role-denied', 'not-found', 'already-terminal'";
 
-/**
- * Identity columns stay pinned across the only legal UPDATEs
- * (present-to-erased and present-to-redacted). Player-safe facts live
- * on action_audit; this table never rewrites them.
- */
+/** The only legal UPDATEs are present-to-erased and present-to-redacted. */
 const identityUnchanged = [
   'OLD.opaque_ref = NEW.opaque_ref',
   'OLD.campaign_session_id = NEW.campaign_session_id',
@@ -34,10 +25,6 @@ const identityUnchanged = [
   'OLD.created_at = NEW.created_at',
 ].join('\n      AND ');
 
-/**
- * payload_state 'present' and 'redacted' require a nonempty payload;
- * 'erased' requires NULL payload (unavailable-detail marker).
- */
 const payloadLaw = `(
         payload_state = 'present'
         AND payload IS NOT NULL
@@ -54,17 +41,9 @@ const payloadLaw = `(
       )`;
 
 /**
- * GM-private storage class.
- *
- * ADDITIVE ONLY: three new tables, no foreign keys into action_audit
- * or journal tables, and no column/trigger changes on them. command_id
- * on private_record is an identity-value link only.
- *
- * Opaque refs are the only handle. Player-safe rows may store the ref
- * but MUST NOT hash or embed private payload content.
- *
- * Erasure is a state transition, not DELETE. Access-audit rows have no
- * payload column, so they cannot copy private content.
+ * What only the game master may read. Player-safe rows may hold the ref but never
+ * private text. Erasing keeps the row and drops its text; the access audit has no
+ * payload column.
  */
 export const PRIVATE_RECORDS_MIGRATION = {
   version: 12,

@@ -29,12 +29,11 @@ run, jump and enhancements) is worked out in
 Consumers use `calculateGroundPathMpCost` for one final facing or
 `prepareGroundPathMpCost` when pricing several final facings of the same path.
 
-Both contracts sum entry costs in path order, then add the existing turning
-cost for the initial and final facings. Non-finite entry costs produce
-`Infinity`. The provided movement context is passed to each entry unchanged,
-preserving the existing ground-path contract. The similarly named
-`calculations.calculatePathMovementCost` applies first-step context separately
-and is not interchangeable with this entry sum.
+Both contracts sum entry costs in path order, giving first-step context to the
+first entry of a move only, then add turning for the initial and final facings.
+A non-finite entry gives `Infinity`; `searchedCost` may supply a searched sum.
+`calculations.calculatePathMovementCost` has no such check and takes
+`startsMove`, so the two are not interchangeable.
 
 A prepared price is local to one unchanged grid, path, movement mode, initial
 facing and context. Prepare again after any input changes. There is no global

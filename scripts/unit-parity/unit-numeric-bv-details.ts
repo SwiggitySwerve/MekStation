@@ -13,9 +13,8 @@ import {
   STAGE_KEYS,
   isFiniteNumber,
   maxFiniteScale,
+  weaponAmmoScale,
 } from './unit-numeric-bv-stages';
-
-export type LocalOnlyTermKind = 'comparable-detail' | 'local-metadata';
 
 /** Java trace detail namespaces emitted by scripts/java-reference/bv-terms.ts. */
 const COMPARABLE_DETAIL_PREFIXES: readonly string[] = [
@@ -42,14 +41,11 @@ const TROOPER_SECTION = /^trooper\.(\d+)\.section\./;
  * unmatched folded weapon location group or ammo pool) from unrelated local
  * breakdown metadata (e.g. pilotMultiplier, heatEfficiency, gyroBV, siBV).
  */
-export function classifyLocalOnlyTerm(key: string): LocalOnlyTermKind {
-  if (
+function isComparableDetail(key: string): boolean {
+  return (
     COMPARABLE_DETAIL_PREFIXES.some((prefix) => key.startsWith(prefix)) ||
     COMPARABLE_FLAT_DETAIL_KEYS.has(key)
-  ) {
-    return 'comparable-detail';
-  }
-  return 'local-metadata';
+  );
 }
 
 function isIntegerDetailKey(key: string): boolean {
@@ -83,15 +79,7 @@ function detailAccumulatorScale(
   oursTerms?: IFigure['terms'],
 ): number | undefined {
   if (key.startsWith('ammo.arc.')) {
-    const javaPool =
-      isFiniteNumber(javaTerms?.weaponBV) && isFiniteNumber(javaTerms?.ammoBV)
-        ? javaTerms.weaponBV + javaTerms.ammoBV
-        : undefined;
-    const oursPool =
-      isFiniteNumber(oursTerms?.weaponBV) && isFiniteNumber(oursTerms?.ammoBV)
-        ? oursTerms.weaponBV + oursTerms.ammoBV
-        : undefined;
-    return maxFiniteScale(javaPool, oursPool);
+    return weaponAmmoScale(javaTerms, oursTerms);
   }
   if (key.startsWith('section.') || key === 'infantry.weaponRemainderBV') {
     return maxFiniteScale(javaTerms?.weaponBV, oursTerms?.weaponBV);
@@ -148,7 +136,7 @@ export function auditDetailTerms(options: {
       ) {
         continue;
       }
-      if (classifyLocalOnlyTerm(key) !== 'comparable-detail') continue;
+      if (!isComparableDetail(key)) continue;
       stages.push(
         calculationStage({
           id: `bv.unexpectedDetail.${key}`,

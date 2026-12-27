@@ -1,20 +1,6 @@
 /**
- * Durable force claims for a co-op campaign session.
- *
- * Force ownership had no durable home. A campaign has ONE shared roster,
- * so nothing upstream says whose a force is, and the in-session rule
- * ("first claim on a mission owns it") lived entirely in the registry's
- * in-memory participation records — which means a restart handed every
- * force back to whoever asked first next.
- *
- * The primary key IS the rule: one claimant per force per mission. A
- * second participant's insert conflicts rather than being talked out of
- * it by application code, which is the same instinct as the partial
- * unique index that enforces one active GM.
- *
- * ADDITIVE ONLY: no foreign keys into campaigns, missions or
- * participants. A claim row records who asked first, and never becomes a
- * second authority on whether any of those exist.
+ * The first participant to claim a force for a mission keeps it: the primary key
+ * is the rule, and it survives a restart.
  */
 
 const nonempty = (column: string): string => `length(trim(${column})) > 0`;

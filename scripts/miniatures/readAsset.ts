@@ -1,5 +1,4 @@
 /** Offline readers must check the same bytes before decoding a model.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

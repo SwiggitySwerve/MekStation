@@ -54,12 +54,6 @@ describe('weaponEffectMap', () => {
       color: ATTACK_EFFECT_COLORS.laserErRedOrange,
       projectileCount: 3,
       staggerMs: 15,
-      metadataSource: {
-        category: 'event',
-        color: 'event',
-        projectiles: 'event',
-        stagger: 'event',
-      },
     });
   });
 

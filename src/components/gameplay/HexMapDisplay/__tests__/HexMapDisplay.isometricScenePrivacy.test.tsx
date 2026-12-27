@@ -51,7 +51,6 @@ function renderScene(token: IUnitToken): HTMLElement {
       },
     ],
     movementAnimationsByUnit: new Map(),
-    occlusionInfoByUnit: new Map(),
     occlusionInfosByUnit: new Map(),
     onTokenClick: () => undefined,
     onTokenDoubleClick: () => undefined,

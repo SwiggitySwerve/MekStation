@@ -120,24 +120,27 @@ describe('Attack Resolution', () => {
     };
   }
 
+  function mediumLaser() {
+    return [
+      {
+        weaponId: 'weapon-1',
+        weaponName: 'Medium Laser',
+        damage: 5,
+        heat: 3,
+        category: WeaponCategory.ENERGY,
+        minRange: 0,
+        shortRange: 3,
+        mediumRange: 6,
+        longRange: 9,
+      },
+    ];
+  }
+
   describe('declareAttack()', () => {
     it('should declare an attack in weapon attack phase', () => {
       const session = setupWeaponAttackPhase();
 
-      const weapons = [
-        {
-          weaponId: 'weapon-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
+      const weapons = mediumLaser();
 
       const updated = declareAttack(
         session,
@@ -167,20 +170,7 @@ describe('Attack Resolution', () => {
     it('should calculate to-hit number correctly', () => {
       const session = setupWeaponAttackPhase();
 
-      const weapons = [
-        {
-          weaponId: 'weapon-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
+      const weapons = mediumLaser();
 
       const updated = declareAttack(
         session,
@@ -204,20 +194,7 @@ describe('Attack Resolution', () => {
       let session = createGameSession(testConfig, testUnits);
       session = startGame(session, GameSide.Player);
 
-      const weapons = [
-        {
-          weaponId: 'weapon-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
+      const weapons = mediumLaser();
 
       expect(() =>
         declareAttack(
@@ -234,20 +211,7 @@ describe('Attack Resolution', () => {
     it('should set unit lock state to Planning', () => {
       const session = setupWeaponAttackPhase();
 
-      const weapons = [
-        {
-          weaponId: 'weapon-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
+      const weapons = mediumLaser();
 
       const updated = declareAttack(
         session,
@@ -268,20 +232,7 @@ describe('Attack Resolution', () => {
     it('should lock attack for a unit', () => {
       let session = setupWeaponAttackPhase();
 
-      const weapons = [
-        {
-          weaponId: 'weapon-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
+      const weapons = mediumLaser();
 
       session = declareAttack(
         session,
@@ -301,20 +252,7 @@ describe('Attack Resolution', () => {
     it('should create AttackLocked event', () => {
       let session = setupWeaponAttackPhase();
 
-      const weapons = [
-        {
-          weaponId: 'weapon-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
+      const weapons = mediumLaser();
 
       session = declareAttack(
         session,
@@ -348,20 +286,7 @@ describe('Attack Resolution', () => {
     it('should resolve a hit attack and apply damage', () => {
       let session = setupWeaponAttackPhase();
 
-      const weapons = [
-        {
-          weaponId: 'weapon-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
+      const weapons = mediumLaser();
 
       session = declareAttack(
         session,
@@ -406,20 +331,7 @@ describe('Attack Resolution', () => {
     it('should resolve a miss attack without applying damage', () => {
       let session = setupWeaponAttackPhase();
 
-      const weapons = [
-        {
-          weaponId: 'weapon-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
+      const weapons = mediumLaser();
 
       session = declareAttack(
         session,
@@ -458,20 +370,7 @@ describe('Attack Resolution', () => {
     it('should determine hit location when attack hits', () => {
       let session = setupWeaponAttackPhase();
 
-      const weapons = [
-        {
-          weaponId: 'weapon-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
+      const weapons = mediumLaser();
 
       session = declareAttack(
         session,
@@ -508,20 +407,7 @@ describe('Attack Resolution', () => {
     it('should resolve all declared attacks', () => {
       let session = setupWeaponAttackPhase();
 
-      const weapons = [
-        {
-          weaponId: 'weapon-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
+      const weapons = mediumLaser();
 
       session = declareAttack(
         session,

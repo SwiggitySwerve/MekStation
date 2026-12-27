@@ -13,9 +13,6 @@
  *   so `verifierRounded` remains `null` for support vehicles.
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { IEquipmentItem } from '@/types/equipment';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
@@ -50,13 +47,9 @@ import {
 } from '../weightComposition';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 function makeEquipmentItem(id: string, weight: number): IEquipmentItem {
@@ -155,9 +148,6 @@ describe('VehicleWeightBreakdown.verifierRounded', () => {
 
       expect(breakdown.exact).toBeCloseTo(expectedExact, 12);
       expect(breakdown.verifierRounded).toBe(expectedVerifier);
-      expect(breakdown.verifierRounded).toBe(
-        roundStandardConstructionMass(breakdown.exact!),
-      );
       expect(figures.verifierRounded).toBe(expectedVerifier);
 
       // Local charged mass, remaining space, and construction validity stay untouched.
@@ -182,7 +172,6 @@ describe('VehicleWeightBreakdown.verifierRounded', () => {
         turretStructureWeight: 0,
         secondaryTurretEquipmentWeight: 0,
         secondaryTurretStructureWeight: 0,
-        armorType: ArmorTypeEnum.STANDARD,
         armorAllocation: {},
         energyWeaponWeight: 0,
         powerAmpWeight: 0,

@@ -81,21 +81,7 @@ describe('POST /api/units/custom/:id/revert/:version', () => {
     );
   });
 
-  it('should return 400 for invalid version number', async () => {
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-      method: 'POST',
-      query: { id: 'unit-1', version: 'invalid' },
-    });
-
-    await handler(req, res);
-
-    expect(res._getStatusCode()).toBe(400);
-    expect((res._getJSONData() as ErrorResponse).error).toContain(
-      'Invalid version number',
-    );
-  });
-
-  it.each(['2abc', '2.9', '1e3', ' 2'])(
+  it.each(['invalid', '0', '2abc', '2.9', '1e3', ' 2'])(
     'refuses the malformed version %j without reverting',
     async (version) => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -106,23 +92,12 @@ describe('POST /api/units/custom/:id/revert/:version', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
+      expect((res._getJSONData() as ErrorResponse).error).toContain(
+        'Invalid version number',
+      );
       expect(mockRevert).not.toHaveBeenCalled();
     },
   );
-
-  it('should return 400 for version 0', async () => {
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-      method: 'POST',
-      query: { id: 'unit-1', version: '0' },
-    });
-
-    await handler(req, res);
-
-    expect(res._getStatusCode()).toBe(400);
-    expect((res._getJSONData() as ErrorResponse).error).toContain(
-      'Invalid version number',
-    );
-  });
 
   it('should pass notes to revert function', async () => {
     const { req, res } = createMocks<NextApiRequest, NextApiResponse>({

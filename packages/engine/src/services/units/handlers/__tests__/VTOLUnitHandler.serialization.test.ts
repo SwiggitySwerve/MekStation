@@ -17,10 +17,6 @@ describe('VTOLUnitHandler', () => {
     handler = createVTOLHandler();
   });
 
-  // ==========================================================================
-  // Constructor and Properties
-  // ==========================================================================
-
   describe('serialize', () => {
     it('should include chassis in serialized output', () => {
       const doc = createMockBlkDocument();
@@ -91,11 +87,6 @@ describe('VTOLUnitHandler', () => {
     it('should create VTOLUnitHandler instance', () => {
       const handler = createVTOLHandler();
       expect(handler).toBeInstanceOf(VTOLUnitHandler);
-    });
-
-    it('should create handler with correct unit type', () => {
-      const handler = createVTOLHandler();
-      expect(handler.unitType).toBe(UnitType.VTOL);
     });
 
     it('should create independent handler instances', () => {

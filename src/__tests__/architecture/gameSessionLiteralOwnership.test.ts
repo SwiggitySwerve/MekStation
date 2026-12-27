@@ -92,15 +92,6 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
         '{...session,currentState:{...session.currentState,units:overlayUnitStates(session.currentState.units,combatState.units),...(combatState.c3State?{c3State:combatState.c3State}:{}),},}',
       ],
     },
-  'src/testing/tactical-map.target-terrain-scenarios.ts#tacticalMapTargetTerrainCombatSession':
-    {
-      kind: 'test-or-fixture',
-      reason:
-        'tactical-map target-terrain harness: overlays a hand-built combat state',
-      shapes: [
-        '{...session,currentState:{...session.currentState,units:overlayUnitStates(session.currentState.units,tacticalMapTargetTerrainModifierCombatState.units,),},}',
-      ],
-    },
   'src/testing/tactical-map.visibility-scenarios.ts#<module>': {
     kind: 'test-or-fixture',
     reason: 'tactical-map fog harness: a hand-built state with an empty log',
@@ -148,13 +139,6 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       '{...updatedSession,events:[...updatedSession.events,createAttackLockedEvent(updatedSession.id,updatedSession.events.length,session.currentState.turn,payload.attackerId,),],}',
     ],
   },
-  'src/stores/useGameplayStore.actionHandlers.ts#handleUndoAction': {
-    kind: 'production-follow-up',
-    reason: 'undo: drops the last event and replays to the previous sequence',
-    shapes: [
-      '{...session,events:session.events.slice(0,-1),currentState:replayToSequence(session,previousSequence),updatedAt:newDate().toISOString(),}',
-    ],
-  },
 };
 
 /**
@@ -168,9 +152,8 @@ const PRODUCTION_FOLLOW_UPS = [
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack',
   'src/lib/simulation-files/SnapshotManager.ts#loadSnapshot',
   'src/simulation/generator/ScenarioGenerator.ts#generate',
-  'src/stores/useGameplayStore.actionHandlers.ts#handleUndoAction',
 ] as const;
-const PRODUCTION_FOLLOW_UP_CEILING = 6;
+const PRODUCTION_FOLLOW_UP_CEILING = 5;
 
 /**
  * Literals that set a log key but build no session, by function: the spreads
@@ -246,10 +229,7 @@ const NOT_SESSIONS: Readonly<Record<string, readonly string[]>> = {
   'src/stores/useQuickGameStore.actions.ts#createBattleActions': [
     '...completeQuickGame()',
   ],
-  'src/stores/useQuickGameStore.ts#<module>': [
-    '...game',
-    '...completeQuickGame()',
-  ],
+  'src/stores/useQuickGameStore.ts#<module>': ['...completeQuickGame()'],
   'src/utils/gameplay/aerospace/criticalHits.ts#resolveAerospaceCriticalHit': [
     '...rolled',
   ],

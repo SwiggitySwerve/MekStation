@@ -29,14 +29,8 @@ export function createSwarmAttachedEvent(
 /**
  * Emitted for every per-turn swarm damage tick while attached.
  */
-interface ICreateSwarmDamageEventInput extends IBattleArmorEventContext {
-  readonly targetUnitId: string;
-  readonly damage: number;
-  readonly locationLabel: string;
-}
-
 export function createSwarmDamageEvent(
-  input: ICreateSwarmDamageEventInput,
+  input: IBattleArmorEventContext & ISwarmDamagePayload,
 ): IGameEvent {
   const payload: ISwarmDamagePayload = {
     unitId: input.unitId,
@@ -53,14 +47,8 @@ export function createSwarmDamageEvent(
 /**
  * Emitted when a swarming BA squad detaches.
  */
-interface ICreateSwarmDismountedEventInput extends IBattleArmorEventContext {
-  readonly targetUnitId: string;
-  readonly cause: ISwarmDismountedPayload['cause'];
-  readonly dismountDamage: number;
-}
-
 export function createSwarmDismountedEvent(
-  input: ICreateSwarmDismountedEventInput,
+  input: IBattleArmorEventContext & ISwarmDismountedPayload,
 ): IGameEvent {
   const payload: ISwarmDismountedPayload = {
     unitId: input.unitId,

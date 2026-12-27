@@ -1,6 +1,3 @@
-// Optional: configure or set up a testing framework before each test.
-// If you delete this file, remove `setupFilesAfterEnv` from `jest.config.js`
-
 // Jest DOM matchers. Importing jest-dom costs ~0.11 s per test file, so test
 // files whose import closure never names one of its matchers (the generated
 // config/jest/no-jest-dom-tests.json) skip it and get throwing stubs instead;
@@ -183,13 +180,7 @@ beforeEach(() => {
   _nwsapiDontThrow?.configure({}, true);
 });
 
-// Suppress console warnings during tests (optional)
-global.console = {
-  ...console,
-  // Uncomment to ignore specific warnings
-  // warn: jest.fn(),
-  // error: jest.fn(),
-};
+global.console = { ...console };
 
 // The match log writes an event in the background as soon as it happens. A test
 // that does not wait for the write would end its file with the fake browser

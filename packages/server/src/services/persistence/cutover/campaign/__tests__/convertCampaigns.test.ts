@@ -25,12 +25,6 @@ import {
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
-  bindNewSoloOwner,
-  authenticateSoloOwner,
-} from '@/services/campaignPersistence/SoloCampaignStore';
-import { installSoloOperations } from '@/services/campaignPersistence/SoloOperationStore';
-import { insertSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
-import {
   measureBattleBehavior,
   type ICampaignArchiveIdentity,
 } from '@/services/persistence/cutover/campaign/battleBehavior';
@@ -42,12 +36,12 @@ import {
   DEFAULT_HOUSE_RULES,
   DEFAULT_HOUSE_RULES_DRAFT,
 } from '@/types/gameplay/HouseRules';
-import { hashState } from '@/utils/events/hashUtils';
 import { HISTORICAL_BATTLE_SOURCE } from '@/utils/gameplay/battleOpening';
 
 import { createSqliteCopyRun, verifySqliteCopyRun } from '../../sqlite';
 import { storedCampaignClaim } from '../campaignClaim';
 import { prepareCampaignCutover } from '../prepareCampaignCutover';
+import { makeOlderWorkspace, saveOldEnvelope } from './campaignArchiveFixture';
 
 let root: string;
 const source = () => join(root, 'input', 'old.db');
@@ -97,29 +91,6 @@ function evidence(identity: ICampaignArchiveIdentity) {
       return undefined;
   }
 }
-function makeOlderWorkspace() {
-  const db = database();
-  db.transaction(() => {
-    const envelope = buildSoloEnrollment(access.campaignId, twoUnitCompany());
-    const saved = saveCampaign(envelope, 0);
-    assert.ok(saved.kind === 'ok');
-    bindNewSoloOwner(
-      db,
-      access.campaignId,
-      saved.record.instanceId,
-      'snapshot',
-      access.credential,
-    );
-    insertSoloWorkspace(
-      db,
-      access.campaignId,
-      authenticateSoloOwner(db, access).owner_id,
-      hashState(envelope),
-    );
-    installSoloOperations(db);
-  }).immediate();
-}
-
 it('preserves old events, commits one equivalent selection, defers other launches and never changes a previous decision on repeat', async () => {
   for (const id of ['same', 'changed', 'unknown']) await seedCoopCampaign(id);
   const events = history(database());
@@ -187,9 +158,9 @@ it('rolls back an interrupted batch and leaves no half-applied decision or recei
   const stage = await prepareCampaignCutover(input);
   expect(() =>
     stage.convert({
-      verifiedEvidence: evidence,
-      afterCampaign: () => {
-        throw Error('power lost');
+      verifiedEvidence: (identity) => {
+        if (identity.campaignId === 'unknown') throw Error('power lost');
+        return evidence(identity);
       },
     }),
   ).toThrow('power lost');
@@ -208,7 +179,7 @@ it('rolls back an interrupted batch and leaves no half-applied decision or recei
   ).toEqual(['equivalent', 'unknown']);
 });
 it('keeps an authenticated local choice pending after cancel and restart, then saves once with the original owner', async () => {
-  makeOlderWorkspace();
+  makeOlderWorkspace(access);
   const stage = await prepareCampaignCutover(await backup());
   const getAccess = () => access;
   expect(() =>
@@ -262,19 +233,7 @@ it('keeps an authenticated local choice pending after cancel and restart, then s
   );
 });
 it('upgrades a pre-identity envelope in staging without granting a solo credential or changing the body', async () => {
-  const db = database();
-  const saved = db
-    .transaction(() =>
-      saveCampaign(buildSoloEnrollment('legacy', twoUnitCompany()), 0),
-    )
-    .immediate();
-  assert.ok(saved.kind === 'ok');
-  const { instanceId, authority: _role, ...old } = saved.record;
-  const payload = JSON.stringify({ ...old, schemaVersion: 1 });
-  db.prepare('UPDATE campaigns SET payload=?, schema_version=1 WHERE id=?').run(
-    payload,
-    'legacy',
-  );
+  const { instanceId, payload } = saveOldEnvelope('legacy');
   const stage = await prepareCampaignCutover(await backup());
   const [row] = stage.convert();
   expect(row).toMatchObject({

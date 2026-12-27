@@ -43,7 +43,6 @@ describe('CampaignEventLog — append + read', () => {
   it('preserves ascending sequence order on read', async () => {
     const store = new InMemoryCampaignEventStore();
     const log = new CampaignEventLog(CAMPAIGN_ID, store);
-    // Append 20 events.
     for (let i = 0; i < 20; i++) {
       await appendCampaignEvent(store, CAMPAIGN_ID, dayEvent(i, i + 1));
     }
@@ -51,10 +50,6 @@ describe('CampaignEventLog — append + read', () => {
     expect(events).toHaveLength(20);
     for (let i = 0; i < events.length; i++) {
       expect(events[i].sequence).toBe(i);
-    }
-    // No gaps — each sequence is exactly one greater than the prior.
-    for (let i = 1; i < events.length; i++) {
-      expect(events[i].sequence - events[i - 1].sequence).toBe(1);
     }
   });
 
@@ -86,7 +81,6 @@ describe('CampaignEventLog — transactional append', () => {
 
   it('exactly one of two concurrent same-sequence appends succeeds', async () => {
     const store = new InMemoryCampaignEventStore();
-    const log = new CampaignEventLog(CAMPAIGN_ID, store);
 
     const results = await Promise.allSettled([
       appendCampaignEvent(store, CAMPAIGN_ID, dayEvent(0, 1)),

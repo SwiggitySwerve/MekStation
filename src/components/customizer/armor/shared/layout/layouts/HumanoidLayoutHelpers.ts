@@ -117,3 +117,35 @@ export function layoutConfig({
     scale: 1,
   };
 }
+
+/** How the head and side torsos join the center torso, in fresh records. */
+export function headAndTorsoJoints(): LayoutConstraint[] {
+  return [
+    // Head connects to center torso neck
+    connectAnchors(
+      'head-to-neck',
+      { part: MechLocation.HEAD, anchor: 'bottom' },
+      { part: MechLocation.CENTER_TORSO, anchor: 'neck' },
+      5,
+      100,
+    ),
+
+    // Left torso flanks center torso on the left
+    connectAnchors(
+      'left-torso-to-center',
+      { part: MechLocation.LEFT_TORSO, anchor: 'inner' },
+      { part: MechLocation.CENTER_TORSO, anchor: 'left_side' },
+      0,
+      90,
+    ),
+
+    // Right torso flanks center torso on the right
+    connectAnchors(
+      'right-torso-to-center',
+      { part: MechLocation.RIGHT_TORSO, anchor: 'inner' },
+      { part: MechLocation.CENTER_TORSO, anchor: 'right_side' },
+      0,
+      90,
+    ),
+  ];
+}

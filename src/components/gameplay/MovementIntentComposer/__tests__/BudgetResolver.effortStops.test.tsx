@@ -20,6 +20,7 @@ import { MovementType } from '@/types/gameplay';
 import { BattleSurface } from '../../compactBattle/BattleSurface';
 import { BudgetResolver } from '../BudgetResolver';
 import { sortBudgetsByEffort } from '../effortOrder';
+import { surfaceWith } from './budgetResolver.test-helpers';
 
 // jsdom has no PointerEvent, so pointerId and button would never reach React.
 class TestPointerEvent extends MouseEvent {
@@ -67,21 +68,7 @@ const evade = option(MovementType.Evade, 6);
 function surface(desktop: boolean): React.ContextType<typeof BattleSurface> {
   const commit = document.createElement('div');
   document.body.appendChild(commit);
-  return {
-    desktop,
-    panel: 'orders',
-    hud: null,
-    map: null,
-    facing: null,
-    menu: null,
-    commit,
-    inspect: () => {},
-    activeId: null,
-    focusedId: null,
-    movementActor: null,
-    canFocus: () => false,
-    focusUnit: () => {},
-  };
+  return surfaceWith(commit, desktop);
 }
 
 function Harness({
@@ -144,18 +131,7 @@ function stops(): HTMLElement[] {
 /** Lay the stops out 50px apart from x=0 so drags can hit them. */
 function layOut(track: HTMLElement): void {
   stops().forEach((stop, index) => {
-    stop.getBoundingClientRect = () =>
-      ({
-        left: index * 50,
-        right: index * 50 + 44,
-        width: 44,
-        top: 0,
-        bottom: 44,
-        height: 44,
-        x: index * 50,
-        y: 0,
-        toJSON: () => ({}),
-      }) as DOMRect;
+    stop.getBoundingClientRect = () => new DOMRect(index * 50, 0, 44, 44);
   });
   track.setPointerCapture = jest.fn();
   track.releasePointerCapture = jest.fn();

@@ -7,7 +7,10 @@
 import React from 'react';
 
 import { SeverityIcon } from '@/components/customizer/shared/BuildStatusLabel';
-import { buildStatusCountText } from '@/components/customizer/shared/buildStatusSummary';
+import {
+  buildStatusCountText,
+  countText,
+} from '@/components/customizer/shared/buildStatusSummary';
 import { TabValidationCounts } from '@/utils/validation/validationNavigation';
 
 import workbenchStyles from '../CustomizerWorkbench.module.css';
@@ -22,10 +25,6 @@ function sectionCountsText(counts: TabValidationCounts | undefined): string {
   ]
     .filter(Boolean)
     .join(', ');
-}
-
-function badgeCount(count: number): string {
-  return count > 99 ? '99+' : String(count);
 }
 
 interface SectionValidationBadgeProps {
@@ -84,7 +83,7 @@ export function SectionValidationBadge({
           className={workbenchStyles.sectionBadge}
         >
           <SeverityIcon kind="error" />
-          {badgeCount(counts.errors)}
+          {countText(counts.errors)}
         </span>
       )}
       {counts && counts.warnings > 0 && (
@@ -94,7 +93,7 @@ export function SectionValidationBadge({
           className={workbenchStyles.sectionBadge}
         >
           <SeverityIcon kind="warning" />
-          {badgeCount(counts.warnings)}
+          {countText(counts.warnings)}
         </span>
       )}
       {countsText && (

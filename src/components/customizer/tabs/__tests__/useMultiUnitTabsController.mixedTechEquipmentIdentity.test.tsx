@@ -1,6 +1,5 @@
 import {
   act,
-  cleanup,
   render,
   renderHook,
   screen,
@@ -9,23 +8,12 @@ import {
 } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
 
 import { EditorLoadDiagnostics } from '@/components/customizer/shared/UnrecoveredCriticalSlotsNotice';
 import { TargetedSaveUnitDialog } from '@/components/customizer/tabs/MultiUnitTabs';
 import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabsController.dialogs';
-import { loadUnitIntoTab } from '@/components/customizer/tabs/useMultiUnitTabsController.helpers';
 import { isMTFCriticalSlotSystemName } from '@/services/conversion/MTFVocabulary';
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
-import {
-  getCanonicalUnitService,
-  resetCanonicalUnitService,
-} from '@/services/units/CanonicalUnitService';
 import {
   parseUnit,
   unitLoaderService,
@@ -35,10 +23,8 @@ import { unitStateBV as ammoIdentityBV } from '@/services/units/unitLoaderServic
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
-import { UnitRepository } from '@/services/units/UnitRepository';
 import {
   clearAllStores,
-  getUnitStore,
   hydrateOrCreateUnit,
 } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
@@ -47,8 +33,6 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
-import { ICreateUnitRequest } from '@/types/persistence/UnitPersistence';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
 import { UnitState } from '@/unit-editor/unitState';
 import { isFrameSlotId } from '@/utils/equipment/frameSlots';
@@ -56,6 +40,7 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 import { getEraForYear } from '@/utils/temporal/eraUtils';
 
 import oldMainSaves from './fixtures/old-main-ammo-identity/manifest.json';
+import { open, registerUnitLibrary } from './unitLibraryTabs.test-support';
 
 let mockNextOldSaveUUID: string | undefined;
 jest.mock('@/utils/uuid', () => {
@@ -77,93 +62,6 @@ jest.mock('@/utils/uuid', () => {
 jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: jest.fn() }),
 }));
-
-const originalFetch = global.fetch;
-let repository: UnitRepository;
-let savedId: string | undefined;
-
-function response(body: unknown, status = 200): Response {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    statusText: String(status),
-    json: async () => JSON.parse(JSON.stringify(body)),
-  } as Response;
-}
-
-async function transport(
-  input: RequestInfo | URL,
-  options: RequestInit = {},
-): Promise<Response> {
-  const pathname = decodeURIComponent(
-    new URL(String(input), 'http://localhost').pathname,
-  );
-  if (pathname === '/api/units/custom') {
-    if (options.method === 'POST') {
-      const request = JSON.parse(String(options.body)) as ICreateUnitRequest;
-      UnitContract.parse(request.data);
-      const result = repository.create(request);
-      if (result.success) savedId = result.data.id;
-      return response(result, result.success ? 201 : 400);
-    }
-    return response({ units: repository.list() });
-  }
-  const custom = /^\/api\/units\/custom\/([^/]+)$/.exec(pathname);
-  if (custom) {
-    if (options.method === 'PUT') {
-      const request = JSON.parse(String(options.body));
-      UnitContract.parse(request.data);
-      const result = repository.update(custom[1], request);
-      return response(result, result.success ? 200 : 400);
-    }
-    const record = repository.getById(custom[1]);
-    return record
-      ? response({ ...record, parsedData: JSON.parse(record.data) })
-      : response({}, 404);
-  }
-  const publicRoot = resolve('public');
-  const file = resolve(publicRoot, pathname.slice(1));
-  if (!file.startsWith(publicRoot + sep))
-    throw new Error('Outside fixture root');
-  return response(JSON.parse(readFileSync(file, 'utf8')));
-}
-
-async function open(
-  id: string,
-  source: 'canonical' | 'custom',
-  canonicalId = id,
-) {
-  const entry = (
-    await getCanonicalUnitService().getIndex({
-      family: 'battlemechs',
-      strict: true,
-    })
-  ).find((unit) => unit.id === canonicalId);
-  if (!entry) throw new Error(`Missing fixture ${id}`);
-  let tabId: string | undefined;
-  const showToast = jest.fn();
-  await loadUnitIntoTab({
-    unit: {
-      ...entry,
-      id,
-      unitType: UnitType.BATTLEMECH,
-    },
-    source,
-    createTab: () => {
-      throw new Error('Unexpected template fallback');
-    },
-    navigateToTab: (opened) => {
-      tabId = opened;
-    },
-    setIsLoadDialogOpen: jest.fn(),
-    setIsLoadingUnit: jest.fn(),
-    showToast,
-  });
-  const store = tabId ? getUnitStore(tabId) : undefined;
-  if (!store)
-    throw new Error(`Open failed: ${JSON.stringify(showToast.mock.calls)}`);
-  return store;
-}
 
 function identities(state: UnitState) {
   return state.equipment
@@ -201,9 +99,9 @@ async function saveThroughDialog(loaded: UnitState, overwriteId?: string) {
     );
   });
   hook.unmount();
-  const targetId = overwriteId ?? savedId;
+  const targetId = overwriteId ?? library.savedId;
   if (!targetId) throw new Error('The save hook did not persist a unit');
-  const record = repository.getById(targetId);
+  const record = library.repository.getById(targetId);
   if (!record) throw new Error('Missing SQLite row');
   const persisted = UnitContract.parse(JSON.parse(record.data));
   if (!isDefinitionForFamily('battlemechs', persisted)) {
@@ -212,29 +110,11 @@ async function saveThroughDialog(loaded: UnitState, overwriteId?: string) {
   return { id: targetId, persisted };
 }
 
-beforeAll(async () => {
-  global.fetch = transport;
-  await getEquipmentLookupService().initialize();
-  await getEquipmentRegistry().initialize();
-  expect(getEquipmentLookupService().getDataSource()).toBe('json');
-  expect(getEquipmentRegistry().isReady()).toBe(true);
-});
-beforeEach(() => {
-  mockNextOldSaveUUID = undefined;
-  getSQLiteService({ path: ':memory:' }).initialize();
-  repository = new UnitRepository();
-  savedId = undefined;
-});
-afterEach(() => {
-  cleanup();
-  clearAllStores(true);
-  localStorage.clear();
-  useTabManagerStore.setState({ tabs: [], activeTabId: null });
-  resetCanonicalUnitService();
-  resetSQLiteService();
-});
-afterAll(() => {
-  global.fetch = originalFetch;
+const library = registerUnitLibrary({
+  overwrite: true,
+  reset: () => {
+    mockNextOldSaveUUID = undefined;
+  },
 });
 
 function oldSaveSlotFacts(state: UnitState) {
@@ -309,14 +189,14 @@ describe('frozen main-writer old saves', () => {
       // Only external UUID creation is fixed, preserving the actual old library
       // identity and complete JSON bytes while using the real repository.
       mockNextOldSaveUUID = fixture.libraryId.slice('custom-'.length);
-      const seeded = repository.create({
+      const seeded = library.repository.create({
         chassis: definition.chassis,
         variant: definition.model,
         data: raw as Record<string, unknown>,
       });
       if (!seeded.success) throw new Error(JSON.stringify(seeded.error));
       expect(seeded.data.id).toBe(fixture.libraryId);
-      expect(repository.getById(fixture.libraryId)?.data).toBe(
+      expect(library.repository.getById(fixture.libraryId)?.data).toBe(
         bytes.toString('utf8'),
       );
 
@@ -400,7 +280,7 @@ describe('frozen main-writer old saves', () => {
       const hashes: string[] = [];
       for (let cycle = 0; cycle < 3; cycle++) {
         await saveThroughDialog(state, fixture.libraryId);
-        const saved = repository.getById(fixture.libraryId)?.data;
+        const saved = library.repository.getById(fixture.libraryId)?.data;
         if (!saved) throw new Error('Missing overwritten SQLite document');
         // The first overwrite adopts the existing library ID and completes the
         // fixed-system grid (S2). Every stored cell is kept verbatim, so the old
@@ -551,9 +431,9 @@ it.each(['kodiak-cale', 'jade-phoenix-e', 'kodiak-ii-3'])(
       criticalSlots: nativeGrid,
     });
     expect(
-      repository.update(customId, { data: nativeDefinition }).success,
+      library.repository.update(customId, { data: nativeDefinition }).success,
     ).toBe(true);
-    const row = repository.getById(customId);
+    const row = library.repository.getById(customId);
     if (!row) throw new Error('Missing native-grid SQLite row');
     expect(UnitContract.parse(JSON.parse(row.data)).criticalSlots).toEqual(
       nativeGrid,
@@ -593,13 +473,13 @@ function saveAmmoIdentity(state: UnitState) {
     era,
   });
   const definition = UnitContract.parse(serialized);
-  const result = repository.create({
+  const result = library.repository.create({
     chassis: state.chassis,
     variant: state.model,
     data: definition,
   });
   if (!result.success) throw new Error(JSON.stringify(result.error));
-  const record = repository.getById(result.data.id);
+  const record = library.repository.getById(result.data.id);
   if (!record) throw new Error('Missing ammo-identity SQLite row');
   const readback = UnitContract.parse(JSON.parse(record.data));
   expect(readback).toEqual(definition);

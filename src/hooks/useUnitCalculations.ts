@@ -5,12 +5,6 @@ import type { MechWeightBreakdown } from '@/utils/construction/constructionRules
 import type { EditorWeightSelections } from '@/utils/construction/editorMechWeight';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
-/**
- * Unit Calculations Hook
- *
- * Computes weights, critical slots, and other derived values
- * based on component selections.
- */
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
 import { getEngineSideTorsoSlots } from '@/types/construction/EngineType';
 import { getInternalStructureDefinition } from '@/types/construction/InternalStructureType';
@@ -138,21 +132,14 @@ export function useUnitCalculations(
       : 5;
 
     // Heat sink slots (only external heat sinks need slots)
-    // Note: heatSinkSlots is tracked for reference but NOT included in totalSystemSlots
-    // because heat sinks are now in the equipment array (like Jump Jets, Endo Steel, Ferro-Fibrous)
     const heatSinkSlots = heatSinkSummary.slots;
 
     // Armor slots (Ferro-Fibrous requires slots)
     const armorSlots = getArmorCriticalSlots(selections.armorType);
 
-    // Total system slots
-    // Note: structureSlots, armorSlots, jumpJetSlots, and heatSinkSlots are NOT included here
-    // because they are tracked in the equipment array and counted in equipmentCalcs.totalSlots.
-    // Only include fixed system components not in equipment array:
-    // - Engine (CT + side torso)
-    // - Gyro
-    // - Cockpit (life support, sensors, cockpit itself)
-    // - The actuators each limb still has
+    // Fixed system components only (engine, gyro, cockpit and the actuators
+    // each limb still has): structure, armor, jump jet and heat sink slots are
+    // counted from the equipment array in equipmentCalcs.totalSlots.
     const totalSystemSlots = getLocationsForConfig(configuration).reduce(
       (sum, location) =>
         sum +
@@ -167,10 +154,6 @@ export function useUnitCalculations(
         ).size,
       0,
     );
-
-    // =========================================================================
-    // Heat Calculations
-    // =========================================================================
 
     const totalHeatDissipation = heatSinkSummary.dissipation;
 

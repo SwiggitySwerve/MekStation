@@ -1,6 +1,6 @@
 /**
- * Backfill the match store's own file before recovery can read its metadata.
- * This database is separate from SQLiteService's numbered capability migrations.
+ * Runs each time the match store opens, before recovery reads rows. The store has
+ * its own file, outside the numbered migrations of SQLiteService.
  */
 import type Database from 'better-sqlite3';
 

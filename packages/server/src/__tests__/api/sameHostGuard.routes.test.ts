@@ -295,9 +295,7 @@ describe('guarded direct handlers', () => {
           });
           await handler(req, res);
           expect(res.statusCode).toBe(403);
-          expect(
-            JSON.parse((res as never as { _getData(): string })._getData()),
-          ).toEqual({ error: refusal });
+          expect(res._getJSONData()).toEqual({ error: refusal });
           expect(mockGetActive).not.toHaveBeenCalled();
           expect(mockUnlockIdentity).not.toHaveBeenCalled();
         },
@@ -378,7 +376,6 @@ M._load = function (request, ...rest) {
 interface IServer {
   readonly child: ChildProcess;
   readonly port: number;
-  readonly output: () => string;
   readonly dir: string;
 }
 
@@ -442,7 +439,7 @@ async function startServer(
       reject(new Error(`server.js exited ${code}:\n${text}`));
     });
   });
-  return { child, port, output: () => text, dir };
+  return { child, port, dir };
 }
 
 async function stopServer(server: IServer): Promise<void> {
@@ -911,7 +908,6 @@ describe.each(['development', 'production'] as const)(
           origin: 'http://evil.example',
         });
         expect(foreign).toBe(403);
-        // Same-host HMR keeps its existing treatment: dropped, never refused with 403.
         expect(
           await upgrade(server, '/_next/hmr', { host: loopback() }),
         ).not.toBe(403);

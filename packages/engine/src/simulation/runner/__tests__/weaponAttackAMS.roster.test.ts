@@ -20,15 +20,11 @@ import {
   type IAMSInterceptionPayload,
   type IAmmoConsumedPayload,
   type IAmmoSlotState,
-  type IGameEvent,
 } from '@/types/gameplay';
 
 import type { IWeapon } from '../../ai/types';
 
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { type IViolation } from '../../invariants/types';
 import { computeHeatAccounting } from '../phases/postCombatHeatAccounting';
-import { runAttackPhase } from '../phases/weaponAttack';
 import {
   resolveAMSInterception,
   resolveSingleMissileAMSInterception,
@@ -256,17 +252,10 @@ describe('SimulationRunner weaponAttackAMS sibling roster and reactive ammo/heat
       },
     });
 
-    const events: IGameEvent[] = [];
-    const violations: IViolation[] = [];
-    const afterAttack = runAttackPhase({
-      state: scenario.state,
+    const { events, state: afterAttack } = runPhaseWithResult({
+      ...scenario,
       botPlayer: new ScriptedMultiWeaponAttackAI(['lrm-10-0', 'lrm-10-1']),
-      invariantRunner: new InvariantRunner(),
-      violations,
-      events,
-      gameId: scenario.state.gameId,
       random: new SequenceRandom([6, 6, 4, 4, 3, 4, 6, 6, 4, 4, 3, 4]),
-      weaponsByUnit: scenario.weaponsByUnit,
       manifestsByUnit,
       optionalRules: ['PLAYTEST_3'],
     });
@@ -368,16 +357,10 @@ describe('SimulationRunner weaponAttackAMS sibling roster and reactive ammo/heat
         },
       },
     });
-    const pt3Events: IGameEvent[] = [];
-    const pt3State = runAttackPhase({
-      state: pt3Scenario.state,
+    const { events: pt3Events, state: pt3State } = runPhaseWithResult({
+      ...pt3Scenario,
       botPlayer: new ScriptedMultiWeaponAttackAI(['lrm-10-0', 'lrm-10-1']),
-      invariantRunner: new InvariantRunner(),
-      violations: [],
-      events: pt3Events,
-      gameId: pt3Scenario.state.gameId,
       random: new SequenceRandom([6, 6, 4, 4, 3, 4, 6, 6, 4, 4, 3, 4]),
-      weaponsByUnit: pt3Scenario.weaponsByUnit,
       optionalRules: ['PLAYTEST_3'],
     });
     expect(

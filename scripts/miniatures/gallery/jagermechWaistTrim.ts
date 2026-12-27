@@ -7,7 +7,6 @@
  * between the torso wall and the strap's outer face. The hip disc, the legs
  * and the waist drum lie outside that box. The print merges the strap with
  * the hip housing, so a slot stays where the strap stood.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

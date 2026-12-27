@@ -1,3 +1,5 @@
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
+
 import {
   completeContract,
   newContractRules,
@@ -92,18 +94,23 @@ it('names the employer’s units lost once there are any', () => {
   expect(lost(undefined).join()).not.toContain('Units Lost');
 });
 
+const PATROL_BATTLE: IContractBattle = {
+  id: 'b',
+  forceId: 'f',
+  role: CombatRole.PATROL,
+  enemy: 'Liao',
+  scenarioType: 'probe',
+  conditions: {},
+  strengthPercent: 100,
+  offeredOn: '3025-01-03',
+  dueOn: '3025-01-10',
+};
+
 it('tells the player what a battle will be fought in', () => {
   const facts = battleFacts(
     {
-      id: 'b',
-      forceId: 'f',
-      role: CombatRole.PATROL,
-      enemy: 'Liao',
-      scenarioType: 'probe',
+      ...PATROL_BATTLE,
       conditions: { light: 'moonless', wind: 'moderate', gravity: 0.8 },
-      strengthPercent: 100,
-      offeredOn: '3025-01-03',
-      dueOn: '3025-01-10',
     },
     { forces: new Map() },
   );
@@ -115,23 +122,10 @@ it('tells the player what a battle will be fought in', () => {
 
 it('warns of enemy aircraft before the player picks units', () => {
   const labels = (enemyAirSupport: number) =>
-    battleFacts(
-      {
-        id: 'b',
-        forceId: 'f',
-        role: CombatRole.PATROL,
-        enemy: 'Liao',
-        scenarioType: 'probe',
-        conditions: {},
-        strengthPercent: 100,
-        offeredOn: '3025-01-03',
-        dueOn: '3025-01-10',
-      },
-      {
-        forces: new Map(),
-        options: { ...createDefaultCampaignOptions(), enemyAirSupport },
-      },
-    ).map(({ label }) => label);
+    battleFacts(PATROL_BATTLE, {
+      forces: new Map(),
+      options: { ...createDefaultCampaignOptions(), enemyAirSupport },
+    }).map(({ label }) => label);
   expect(labels(100)).toContain('Enemy Aircraft');
   expect(labels(0)).not.toContain('Enemy Aircraft');
 });
@@ -139,16 +133,9 @@ it('warns of enemy aircraft before the player picks units', () => {
 it('says what stopping a convoy takes, and that the trucks come on top', () => {
   const facts = battleFacts(
     {
-      id: 'b',
-      forceId: 'f',
-      role: CombatRole.PATROL,
-      enemy: 'Liao',
+      ...PATROL_BATTLE,
       scenarioType: 'convoy_interdiction',
       isAttacker: true,
-      conditions: {},
-      strengthPercent: 100,
-      offeredOn: '3025-01-03',
-      dueOn: '3025-01-10',
     },
     { forces: new Map() },
   );

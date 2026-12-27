@@ -4,10 +4,12 @@ import type {
 } from '@/types/printing';
 
 import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
-import { buildSPASection } from '@/services/printing/recordsheet/spaSection';
 import { SVGRecordSheetRenderer } from '@/services/printing/svgRecordSheetRenderer';
+import { mockTextWidth } from '@/services/printing/svgRecordSheetRenderer/__tests__/canvas.test-helpers';
 import { getMechCrewRoles } from '@/types/pilot';
 import { PaperSize } from '@/types/printing';
+
+import { emptyMechSheet, specialist } from './mechAbility.test-helpers';
 
 const papers = [
   {
@@ -41,51 +43,9 @@ const cases = papers.flatMap((paper) =>
     nativeSlots,
   })),
 );
-const abilities = buildSPASection([
-  {
-    abilityId: 'weapon_specialist',
-    acquiredDate: '2026-01-01',
-    designation: {
-      kind: 'weapon_type',
-      weaponTypeId: 'ppc',
-      displayLabel: 'PPC',
-    },
-  },
-]).entries;
 const data: IMechRecordSheetData = {
-  unitType: 'mech',
+  ...emptyMechSheet,
   mechType: 'tripod',
-  header: {
-    unitName: 'Tripod crew fixture',
-    chassis: 'Tripod',
-    model: 'Crew',
-    tonnage: 100,
-    techBase: 'Inner Sphere',
-    rulesLevel: 'Advanced',
-    era: '3150',
-    battleValue: 1897,
-    cost: 9626000,
-  },
-  movement: {
-    walkMP: 3,
-    runMP: 5,
-    jumpMP: 0,
-    hasMASC: false,
-    hasTSM: false,
-    hasSupercharger: false,
-  },
-  armor: { type: 'Standard', totalPoints: 0, locations: [] },
-  structure: { type: 'Standard', totalPoints: 0, locations: [] },
-  heatSinks: {
-    type: 'Single',
-    count: 20,
-    capacity: 20,
-    integrated: 10,
-    external: 10,
-  },
-  equipment: [],
-  criticals: [],
-  specialAbilities: abilities,
 };
 function roster(
   crewType: IRecordSheetMechCrew['crewType'],
@@ -158,20 +118,7 @@ describe('explicit native Mech crew canonical rendering', () => {
         };
       },
     });
-    const context = {
-      font: '',
-      measureText(text: string) {
-        return {
-          width:
-            (text.length * parseFloat(this.font.replace('italic ', ''))) / 2,
-        };
-      },
-    };
-    jest
-      .spyOn(HTMLCanvasElement.prototype, 'getContext')
-      .mockReturnValue(
-        context as unknown as ReturnType<HTMLCanvasElement['getContext']>,
-      );
+    mockTextWidth();
   });
   afterEach(() => {
     jest.restoreAllMocks();
@@ -189,7 +136,7 @@ describe('explicit native Mech crew canonical rendering', () => {
   async function render(
     paper: (typeof cases)[number],
     crew = roster(paper.crewType),
-    entries = abilities,
+    entries = specialist,
   ): Promise<Document> {
     const fields = Array.from({ length: paper.nativeSlots }, (_, i) => {
       const hidden = i === 2 ? ' visibility="hidden"' : '';
@@ -291,7 +238,7 @@ describe('explicit native Mech crew canonical rendering', () => {
     async (paper) => {
       const crew = roster(paper.crewType);
       const entries = Array.from({ length: 8 }, (_, i) => ({
-        ...abilities[0],
+        ...specialist[0],
         headline: `Weapon Specialist (PPC ${i} long designated weapon)`,
       }));
       const doc = await render(paper, crew, entries);

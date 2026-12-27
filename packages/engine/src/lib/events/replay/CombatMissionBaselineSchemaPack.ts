@@ -1,14 +1,9 @@
 /**
  * Combat terrain, mission, morale, and withdrawal baseline schema pack.
  *
- * Strict concrete v1 payload schemas for the thirteen discriminants the
- * frozen schema-pack-inventory row assigns to this pack:
- * `CommandResultPublished`, `TerrainChanged`, `MinefieldChanged`,
- * `EmpMinefieldEffectApplied`, `RetreatTriggered`, `UnitRetreated`,
- * `UnitEjected`, `ObjectiveCaptured`, `ObjectiveLost`,
- * `ObjectiveProgress`, `MoraleShifted`, `WithdrawalDeclared`,
- * `ForcedWithdrawalTriggered` — registered at baseline v1 with no
- * transitions, keyed by the RUNTIME `GameEventType` values.
+ * Strict concrete v1 payload schemas for the `CombatMissionEventType` events,
+ * registered at baseline v1 with no transitions, keyed by the RUNTIME
+ * `GameEventType` values.
  *
  * CONCRETIZATION DECISION (`command_result_published`): the canonical
  * interface types `result` as `unknown`, but every producer

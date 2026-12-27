@@ -209,12 +209,9 @@ describe('legacy campaign baseline - scope-withheld EFFECTS', () => {
 
 describe('cold recovery reaches the guarded path', () => {
   it('a rebuilt session projects the baseline despite a full-state seed', async () => {
-    // Cold recovery serializes NOTHING itself: CampaignHostRegistry
-    // (`register`, CampaignHostRegistry.ts:279-296) builds a fresh host
-    // and a fresh CampaignSyncSession over the surviving log, and the
-    // reconnecting client's baseline comes from `joinMember` on that
-    // session - the path this slice guards. There is no projector to
-    // give cold recovery; there is only the pin that it reaches ours.
+    // Cold recovery is simulated here: CampaignHostRegistry's `register`
+    // builds a fresh host and CampaignSyncSession over the surviving log, so
+    // the reconnecting client's baseline comes from `joinMember`.
     //
     // The seed is the trap worth pinning: rehydration passes the FULL
     // persisted state as `initialState` (registry `state: meta.
@@ -517,7 +514,6 @@ describe('U94 - the small-gap tail and live fan-out obey the baseline law', () =
     );
     record('R1b', 'player-one resync tail', tail);
 
-    expect(checkpointsIn(tail)).toHaveLength(0);
     expect(tail.map((event) => event.type)).toEqual(['FundsChanged']);
   });
 
@@ -627,7 +623,6 @@ describe('U94 - the small-gap tail and live fan-out obey the baseline law', () =
     detach();
     record('R3b', 'player-one live (attached after the hire)', player);
 
-    expect(checkpointsIn(player)).toHaveLength(0);
     expect(player.map((event) => event.type)).toEqual(['FundsChanged']);
   });
 

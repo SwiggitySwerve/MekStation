@@ -2,23 +2,10 @@
  * Utility command family tests.
  */
 
-import { GamePhase, type ITacticalCommandContext } from '@/types/gameplay';
+import { GamePhase } from '@/types/gameplay';
 
+import { makeCtx } from '../../__tests__/tacticalCommandFixtures.test-helpers';
 import { buildUtilityCommands } from '../utilityCommands';
-
-function makeCtx(
-  overrides: Partial<ITacticalCommandContext> = {},
-): ITacticalCommandContext {
-  return {
-    activeUnitId: 'unit-a',
-    selectedUnitId: 'unit-a',
-    targetUnitId: null,
-    hoveredHex: null,
-    phase: GamePhase.Movement,
-    canAct: true,
-    ...overrides,
-  };
-}
 
 describe('utilityCommands', () => {
   const commands = buildUtilityCommands();

@@ -48,8 +48,6 @@ describe('campaign sync posture', () => {
     });
 
     expect(posture.state).toBe(expected);
-    // The whole point of the table: every degraded posture, without
-    // exception, withholds the command affordance.
     expect(posture.commandsEnabled).toBe(false);
   });
 

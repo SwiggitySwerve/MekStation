@@ -11,6 +11,7 @@ import {
   openVerifiedSQLiteEventJournal,
   SQLiteEventJournalRecoveryError,
 } from '../SQLiteEventJournalRecovery';
+import { mutateImmutable } from './mutateImmutable.test-helpers';
 import { SQLiteEventJournalTestHarness } from './SQLiteEventJournalTestHarness';
 
 type Payload = Readonly<{ value: string }>;
@@ -79,10 +80,6 @@ async function commitRoot(
   return result.events[result.events.length - 1];
 }
 
-function installGenesis(db: Database.Database): void {
-  new SQLiteEventHistoryBranchStore(db).backfillGenesisBranches();
-}
-
 function insertCandidateBranch(
   db: Database.Database,
   branchId: string,
@@ -132,18 +129,14 @@ async function seedCandidate(
 ): Promise<Journal.IStoredEvent<Payload>> {
   const base = await commitRoot(harness);
   const db = harness.database();
-  installGenesis(db);
   insertCandidateBranch(db, branchId, base);
   insertCandidateHead(db, branchId, base.streamRevision, base.eventDigest);
   return base;
 }
 
 /**
- * The writer will not append onto a C1a seed head: verifyHead looks
- * for an event on THIS branch at the base, and the base event lives
- * on the parent. Commit from genesis first (the writer can do that),
- * then retarget the row to the chain the writer would have written
- * had the seed been honored — revision base+1, predecessor = digest.
+ * Stages a revision-one child of a candidate, which the cases rewire onto
+ * the chain or expect to be refused.
  */
 async function commitCandidateFromGenesis(
   harness: SQLiteEventJournalTestHarness,
@@ -155,7 +148,6 @@ async function commitCandidateFromGenesis(
 }> {
   const base = await commitRoot(harness);
   const db = harness.database();
-  installGenesis(db);
   insertCandidateBranch(db, branchId, base);
   const command = {
     ...suffixCommand(2, 0),
@@ -210,36 +202,6 @@ function rewireCandidateOnto(
        WHERE command_id = ?`,
     ).run(streamRevision, streamRevision, commandDigest, event.commandId);
   });
-}
-
-/** Pre-migration-23 shape: lineage tables gone, journal rows untouched. */
-function dropHistoryBranchTables(db: Database.Database): void {
-  db.exec(`
-    DROP TABLE IF EXISTS event_history_supersessions;
-    DROP TABLE IF EXISTS event_history_effective_heads;
-    DROP TABLE IF EXISTS event_history_branches;
-  `);
-}
-
-function mutateImmutable(
-  db: Database.Database,
-  triggerName:
-    | 'event_journal_batches_no_update'
-    | 'event_journal_events_no_update',
-  mutation: () => void,
-): void {
-  const row = db
-    .prepare(
-      `SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?`,
-    )
-    .get(triggerName) as { readonly sql?: unknown } | undefined;
-  if (typeof row?.sql !== 'string') throw new Error('Trigger SQL is missing');
-  db.exec(`DROP TRIGGER ${triggerName}`);
-  try {
-    mutation();
-  } finally {
-    db.exec(row.sql);
-  }
 }
 
 const tampers: readonly Tamper[] = [
@@ -427,7 +389,6 @@ describe('SQLite event journal candidate seed recovery', () => {
     const harness = await SQLiteEventJournalTestHarness.create();
     try {
       const base = await commitRoot(harness);
-      installGenesis(harness.database());
       insertCandidateHead(
         harness.database(),
         CANDIDATE_A,
@@ -447,7 +408,6 @@ describe('SQLite event journal candidate seed recovery', () => {
     try {
       const base = await commitRoot(harness);
       const db = harness.database();
-      installGenesis(db);
       insertCandidateBranch(db, CANDIDATE_A, base);
       insertCandidateHead(
         db,
@@ -468,7 +428,6 @@ describe('SQLite event journal candidate seed recovery', () => {
     try {
       const base = await commitRoot(harness);
       const db = harness.database();
-      installGenesis(db);
       insertCandidateBranch(db, CANDIDATE_A, base);
       insertCandidateHead(db, CANDIDATE_A, base.streamRevision, DIGEST_A);
       await expect(openVerifiedSQLiteEventJournal<Payload>(db)).rejects.toThrow(
@@ -484,7 +443,6 @@ describe('SQLite event journal candidate seed recovery', () => {
     try {
       const base = await commitRoot(harness);
       const db = harness.database();
-      installGenesis(db);
       insertCandidateBranch(db, CANDIDATE_A, base);
       insertCandidateBranch(db, CANDIDATE_B, base);
       insertCandidateHead(
@@ -584,7 +542,6 @@ describe('SQLite event journal candidate seed recovery', () => {
     const harness = await SQLiteEventJournalTestHarness.create();
     try {
       await commitRoot(harness);
-      installGenesis(harness.database());
       await expect(
         openVerifiedSQLiteEventJournal<Payload>(harness.database()),
       ).resolves.toBeDefined();

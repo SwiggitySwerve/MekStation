@@ -1,15 +1,7 @@
 /**
- * Row 2.3.84 (review DN2 on #3592): a multi-day advance tries the pilot vault
- * load at most once. Each day of Advance Week or Month used to load again
- * after a failed load, so a pilot API that never answers held the clock lock
- * for one 15 s abort per day (PILOT_REQUEST_TIMEOUT_MS, usePilotStore.api.ts).
- *
- * - One GET per run, whether the API fails at once or hangs until the abort.
- *   No day passes then.
- * - A run the player starts without the pilot records sends none: every day
- *   stands, the battle stays queued, and its error is toasted once.
- * - A later, separate advance tries the load again.
- * - A load that succeeds on day 1 applies the battle once.
+ * A multi-day advance tries the pilot vault load at most once: a pilot API that
+ * never answers would otherwise hold the clock lock for one 15 s abort per day
+ * (PILOT_REQUEST_TIMEOUT_MS, usePilotStore.api.ts).
  *
  * Same world as useCampaignStore.vaultNotLoaded.test.ts: the real stores, day
  * commit, post-battle processor and pilot handlers. The abort timeout is the
@@ -23,17 +15,15 @@ import {
   flush,
   jsonResponse,
   open,
-  serverPilot,
-  vaultPilot,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 
 import {
   BATTLE,
-  buildBattleWorld,
+  buildUnloadedWorld,
   pilotPuts,
+  recordIds,
   resetDayWorld,
 } from './campaignDayWorld.test-helpers';
 
@@ -45,11 +35,6 @@ const missions = (pilotId: string): number | undefined =>
   useCampaignRosterStore.getState().pilots.find((p) => p.pilotId === pilotId)
     ?.campaignMissions;
 
-const recordIds = (pilotId: string) => ({
-  vault: (vaultPilot(pilotId)?.battleRecords ?? []).map((r) => r.matchId),
-  sqlite: (serverPilot(pilotId)?.battleRecords ?? []).map((r) => r.matchId),
-});
-
 const gets = (held: HeldRequest[]): HeldRequest[] =>
   held.filter((r) => r.method === 'GET');
 
@@ -57,14 +42,6 @@ const vaultErrorToasts = (): unknown[] =>
   jest
     .mocked(toast)
     .mock.calls.filter(([options]) => /pilot vault/i.test(options.message));
-
-/** The battle queued for the vault pilot, on a page where the vault never loaded. */
-async function buildUnloadedWorld() {
-  const world = await buildBattleWorld('single');
-  usePilotStore.setState({ pilots: [], vaultLoaded: false });
-  jest.mocked(toast).mockClear();
-  return world;
-}
 
 /** Answer every pilot list GET still open with a 500: the API is down. */
 async function failOpenGets(held: HeldRequest[]): Promise<void> {
@@ -104,8 +81,11 @@ function expectQueuedWithError(
   expect(vaultErrorToasts()).toHaveLength(1);
 }
 
-describe('2.3.84: a multi-day advance tries the vault load once', () => {
-  beforeEach(resetDayWorld);
+describe('a multi-day advance tries the vault load once', () => {
+  beforeEach(() => {
+    resetDayWorld();
+    jest.mocked(toast).mockClear();
+  });
   afterEach(resetDayWorld);
 
   it('a failing pilot API: Advance Week sends one GET and no day passes', async () => {

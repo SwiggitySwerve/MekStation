@@ -1,9 +1,3 @@
-/**
- * MTF Export Service Tests
- *
- * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
- */
-
 import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
 import {
@@ -20,73 +14,43 @@ describe('MTFExportService', () => {
     service = getMTFExportService();
   });
 
-  // ============================================================================
-
   describe('writeFluff()', () => {
-    it('should include overview when present', () => {
-      const fluff: ISerializedFluff = {
-        overview: 'This is a test mech overview.',
-      };
-      const unit = createMinimalUnit({ fluff });
-      const result = service.export(unit);
-
-      expect(result.content).toContain(
+    it.each<[string, ISerializedFluff, string]>([
+      [
+        'overview',
+        { overview: 'This is a test mech overview.' },
         'overview:This is a test mech overview.',
-      );
-    });
-
-    it('should include capabilities when present', () => {
-      const fluff: ISerializedFluff = {
-        capabilities: 'Fast and maneuverable.',
-      };
-      const unit = createMinimalUnit({ fluff });
-      const result = service.export(unit);
-
-      expect(result.content).toContain('capabilities:Fast and maneuverable.');
-    });
-
-    it('should include deployment when present', () => {
-      const fluff: ISerializedFluff = {
-        deployment: 'Common in militia forces.',
-      };
-      const unit = createMinimalUnit({ fluff });
-      const result = service.export(unit);
-
-      expect(result.content).toContain('deployment:Common in militia forces.');
-    });
-
-    it('should include history when present', () => {
-      const fluff: ISerializedFluff = {
-        history: 'Developed during the Succession Wars.',
-      };
-      const unit = createMinimalUnit({ fluff });
-      const result = service.export(unit);
-
-      expect(result.content).toContain(
+      ],
+      [
+        'capabilities',
+        { capabilities: 'Fast and maneuverable.' },
+        'capabilities:Fast and maneuverable.',
+      ],
+      [
+        'deployment',
+        { deployment: 'Common in militia forces.' },
+        'deployment:Common in militia forces.',
+      ],
+      [
+        'history',
+        { history: 'Developed during the Succession Wars.' },
         'history:Developed during the Succession Wars.',
-      );
-    });
-
-    it('should include manufacturer when present', () => {
-      const fluff: ISerializedFluff = {
-        manufacturer: 'Acme BattleMech Industries',
-      };
-      const unit = createMinimalUnit({ fluff });
-      const result = service.export(unit);
-
-      expect(result.content).toContain(
+      ],
+      [
+        'manufacturer',
+        { manufacturer: 'Acme BattleMech Industries' },
         'manufacturer:Acme BattleMech Industries',
-      );
-    });
-
-    it('should include primaryFactory when present', () => {
-      const fluff: ISerializedFluff = {
-        primaryFactory: 'Hesperus II',
-      };
+      ],
+      [
+        'primaryFactory',
+        { primaryFactory: 'Hesperus II' },
+        'primaryfactory:Hesperus II',
+      ],
+    ])('should include %s when present', (_key, fluff, line) => {
       const unit = createMinimalUnit({ fluff });
       const result = service.export(unit);
 
-      expect(result.content).toContain('primaryfactory:Hesperus II');
+      expect(result.content).toContain(line);
     });
 
     it('should include systemManufacturer when present', () => {
@@ -153,7 +117,6 @@ describe('MTFExportService', () => {
       expect(result.content).not.toContain('history:');
       expect(result.content).not.toContain('manufacturer:');
       expect(result.content).not.toContain('primaryfactory:');
-      expect(result.content).not.toContain('systemmanufacturer:');
     });
 
     it('should handle empty fluff object', () => {

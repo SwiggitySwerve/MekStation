@@ -25,7 +25,6 @@ import {
 import { FACTS_SCHEMA_VERSION, parseFacts } from '../shared/facts.mjs';
 import { parseBaseline } from '../shared/gate.mjs';
 import {
-  InputError,
   buildPlan,
   emitterCommand,
   obtainJoin,
@@ -33,46 +32,17 @@ import {
   verifyAgainstReference,
 } from '../shared/join.mjs';
 import { parseRows, validateReceipt } from '../shared/rows.mjs';
+import {
+  emitterOutput,
+  hex,
+  join,
+  quietly,
+  unitRow,
+  writeJoin,
+} from '../shared/runner-fixture.mjs';
 import { capturedToRow, summarize } from './report.mjs';
 import { RunError, loadReference, main } from './run.mjs';
 
-const hex = (c, n = 64) => c.repeat(n);
-const unitRow = (id, mtf) => ({
-  path: mtf,
-  sha256: hex('a'),
-  unit: { id, chassis: id, model: '1' },
-});
-const join = (id, mtf, extra = {}) => ({
-  catalogFile: `public/data/units/battlemechs/x/${id}.json`,
-  catalogBlob: hex('1', 40),
-  path: mtf,
-  sha256: hex('a'),
-  family: 'battlemechs',
-  evaluation: 'committed-unit',
-  alias: false,
-  ...extra,
-});
-const emitterOutput = (ids) => ({
-  rows: ids.map((id) => unitRow(id, `meks/${id}.mtf`)),
-  manifest: {
-    committedCatalog: {
-      joined: ids.length,
-      errors: [],
-      joins: ids.map((id) => join(id, `meks/${id}.mtf`)),
-    },
-  },
-});
-const writeJoin = (dir, { rows, manifest }) => {
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(
-    path.join(dir, 'sources.ndjson'),
-    rows.map((r) => JSON.stringify(r) + '\n').join(''),
-  );
-  fs.writeFileSync(
-    path.join(dir, 'sources.ndjson.manifest.json'),
-    JSON.stringify(manifest),
-  );
-};
 const tmp = () => makeTempFolder('rpbv-');
 const reasonOf = (fn) => {
   try {
@@ -582,15 +552,6 @@ function setup({
     exists: (name) => fs.existsSync(path.join(outDir, name)),
   };
 }
-const quietly = async (fn) => {
-  const { log, error } = console;
-  console.log = console.error = () => {};
-  try {
-    return await fn();
-  } finally {
-    Object.assign(console, { log, error });
-  }
-};
 
 test('main writes rows, summary and receipt for the whole joined population', async () => {
   const t = setup();
@@ -657,6 +618,46 @@ test('--units is sorted and de-duplicated, and the receipt proves the population
   });
 });
 
+/** A setup whose capture records beta as a failed open. */
+const betaErrorSetup = () =>
+  setup({
+    capture: ({ plan }) => ({
+      records: plan.map((p) =>
+        p.unitId === 'beta'
+          ? {
+              ...record('beta'),
+              observed: null,
+              terms: null,
+              issues: null,
+              error: { stage: 'open', name: 'E', message: 'm' },
+            }
+          : record(p.unitId),
+      ),
+      durationSeconds: 1,
+      resources: { maxRSS: 1 },
+    }),
+  });
+
+/** A setup whose second capture call reports another BV for beta. */
+const betaDriftSetup = () => {
+  let call = 0;
+  return setup({
+    capture: ({ plan }) => {
+      call++;
+      return {
+        records: plan.map((p) =>
+          record(
+            p.unitId,
+            p.unitId === 'beta' && call === 2 ? { bv: 1001 } : {},
+          ),
+        ),
+        durationSeconds: 1,
+        resources: { maxRSS: 1 },
+      };
+    },
+  });
+};
+
 test('a short, padded or repeating capture cannot publish a count', async () => {
   const records = (plan) => plan.map((p) => record(p.unitId));
   const attempt = async (mutate) => {
@@ -695,23 +696,7 @@ test('a short, padded or repeating capture cannot publish a count', async () => 
     [1, 'POPULATION_MISMATCH'],
   );
   // An error record is the unit's row: it counts toward the population and keeps its status.
-  const withError = setup({
-    capture: ({ plan }) => ({
-      records: plan.map((p) =>
-        p.unitId === 'beta'
-          ? {
-              ...record('beta'),
-              observed: null,
-              terms: null,
-              issues: null,
-              error: { stage: 'open', name: 'E', message: 'm' },
-            }
-          : record(p.unitId),
-      ),
-      durationSeconds: 1,
-      resources: { maxRSS: 1 },
-    }),
-  });
+  const withError = betaErrorSetup();
   assert.equal(await quietly(() => withError.run()), 0);
   const rows = parseRows(withError.read('rows.ndjson'));
   assert.equal(rows.length, 3);
@@ -722,22 +707,7 @@ test('a short, padded or repeating capture cannot publish a count', async () => 
 });
 
 test('main fails the run, names the unit and keeps the artifacts when two runs differ', async () => {
-  let call = 0;
-  const t = setup({
-    capture: ({ plan }) => {
-      call++;
-      return {
-        records: plan.map((p) =>
-          record(
-            p.unitId,
-            p.unitId === 'beta' && call === 2 ? { bv: 1001 } : {},
-          ),
-        ),
-        durationSeconds: 1,
-        resources: { maxRSS: 1 },
-      };
-    },
-  });
+  const t = betaDriftSetup();
   assert.equal(await quietly(() => t.run()), 1);
   const failure = JSON.parse(t.read('failure.json'));
   assert.equal(failure.reason, 'NONDETERMINISTIC_ROWS');
@@ -1055,7 +1025,6 @@ test('the runner can see a drop: one wrong BV lowers the exact count and names t
     diffs.map((d) => [d.unitId, d.measure, d.observed, d.java]),
     [['gamma', 'bv', 990, 1000]],
   );
-  assert.ok(InputError);
 });
 
 // --- the gate's inputs: facts.ndjson and --write-baseline ---------------------------------------
@@ -1162,22 +1131,7 @@ test('--write-baseline needs a reason, and refuses a narrowed run, differing run
   assert.match(JSON.parse(t.read('failure.json')).message, /narrowed/);
   assert.equal(fs.existsSync(baselineFile(t)), false);
 
-  let call = 0;
-  const differing = setup({
-    capture: ({ plan }) => {
-      call++;
-      return {
-        records: plan.map((p) =>
-          record(
-            p.unitId,
-            p.unitId === 'beta' && call === 2 ? { bv: 1001 } : {},
-          ),
-        ),
-        durationSeconds: 1,
-        resources: { maxRSS: 1 },
-      };
-    },
-  });
+  const differing = betaDriftSetup();
   assert.equal(
     await quietly(() => differing.run('--write-baseline', '--reason', 'x')),
     1,
@@ -1188,23 +1142,7 @@ test('--write-baseline needs a reason, and refuses a narrowed run, differing run
   );
   assert.equal(fs.existsSync(baselineFile(differing)), false);
 
-  const failedUnit = setup({
-    capture: ({ plan }) => ({
-      records: plan.map((p) =>
-        p.unitId === 'beta'
-          ? {
-              ...record('beta'),
-              observed: null,
-              terms: null,
-              issues: null,
-              error: { stage: 'open', name: 'E', message: 'm' },
-            }
-          : record(p.unitId),
-      ),
-      durationSeconds: 1,
-      resources: { maxRSS: 1 },
-    }),
-  });
+  const failedUnit = betaErrorSetup();
   assert.equal(
     await quietly(() => failedUnit.run('--write-baseline', '--reason', 'x')),
     1,

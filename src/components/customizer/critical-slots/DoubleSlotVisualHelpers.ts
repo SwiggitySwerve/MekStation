@@ -44,12 +44,6 @@ export function getDoubleSlotTitle(
     : undefined;
 }
 
-export function getSingleDoubleSlotAriaLabel(entry: CritEntry): string {
-  return entry.primary.name
-    ? `Slot ${entry.index + 1}: ${entry.primary.name}`
-    : `Empty slot ${entry.index + 1}`;
-}
-
 export function getPairDoubleSlotAriaLabel(
   entry: CritEntry,
   secondary: SlotContent,

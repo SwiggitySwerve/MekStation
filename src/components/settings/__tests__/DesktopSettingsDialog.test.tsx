@@ -654,7 +654,6 @@ describe('desktop settings Save and Apply ownership', () => {
         await save;
       });
       expect(view.result.current.settings.launchAtLogin).toBe(false);
-      expect(view.result.current.error).toBeNull();
     },
   );
 });

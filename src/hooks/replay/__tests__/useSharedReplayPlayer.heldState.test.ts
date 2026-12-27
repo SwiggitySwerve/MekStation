@@ -3,8 +3,6 @@
  * from the start gives at that event, however the playhead got there.
  */
 import { act, renderHook } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import { open } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { playCampaignBattle } from '@/lib/campaign/battle/campaignAutomation';
@@ -19,6 +17,7 @@ import { applyEvent } from '@/utils/gameplay/gameState/eventDispatch';
 
 import { useHexMapStateFromEvents } from '../useHexMapStateFromEvents';
 import { useSharedReplayPlayer } from '../useSharedReplayPlayer';
+import { deepSwampLog } from './deepSwampLog.test-helpers';
 
 jest.mock('@/utils/gameplay/gameState/eventDispatch', () => {
   const actual = jest.requireActual('@/utils/gameplay/gameState/eventDispatch');
@@ -32,16 +31,7 @@ const seeded = battle.session.events;
 const redacted = soloPlayerView(battle).session;
 const openingState = deriveState(redacted.id, [seeded[0]]);
 
-const swamp = readFileSync(
-  path.join(
-    process.cwd(),
-    'packages/engine/src/lib/events/replay/__fixtures__/legacy-psr-unfixed/deep-swamp-continuation.ndjson',
-  ),
-  'utf8',
-)
-  .split('\n')
-  .filter((line) => line.trim().length > 0)
-  .map((line) => JSON.parse(line) as IGameEvent);
+const swamp = deepSwampLog();
 
 /** The battle with a game master's corrections after two of its events. */
 function corrected(): readonly IGameEvent[] {

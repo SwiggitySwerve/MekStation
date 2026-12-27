@@ -47,13 +47,9 @@ jest.mock('next/router', () => ({
 }));
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      readFileSync(
-        join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 jest.mock('@/stores/useTabManagerStore', () => ({
@@ -208,11 +204,9 @@ describe('MultiUnitTabs', () => {
     renameTab: jest.fn(),
     createTab: jest.fn(),
     duplicateTab: jest.fn(),
-    reorderTabs: jest.fn(),
     addTab: jest.fn(),
     openNewTabModal: jest.fn(),
     closeNewTabModal: jest.fn(),
-    getActiveTab: jest.fn(() => mockTab1),
     setLoading: jest.fn(),
     setLastSubTab: jest.fn(),
     getLastSubTab: jest.fn((tabId: string) => {
@@ -575,8 +569,11 @@ describe('MultiUnitTabs', () => {
       expect(mockTabManager.selectTab).toHaveBeenCalledWith('tab-2');
     });
 
-    it('should navigate to DEFAULT_TAB when selecting a tab without stored sub-tab', () => {
-      const getLastSubTabMock = jest.fn(() => undefined);
+    it.each([
+      ['no stored sub-tab', undefined],
+      ['an invalid stored sub-tab', 'invalid-tab-id'],
+    ])('should navigate to DEFAULT_TAB with %s', (_case, lastSubTab) => {
+      const getLastSubTabMock = jest.fn(() => lastSubTab);
 
       mockTabManager = createMockTabManager({
         tabs: [mockTab1, mockTab2],
@@ -593,31 +590,6 @@ describe('MultiUnitTabs', () => {
       fireEvent.click(tab2Button);
 
       // Should navigate to the unit with DEFAULT_TAB (structure)
-      expect(mockRouter.push).toHaveBeenCalledWith(
-        `/customizer/tab-2/${DEFAULT_TAB}`,
-        undefined,
-        { shallow: true },
-      );
-    });
-
-    it('should handle invalid lastSubTab by falling back to DEFAULT_TAB', () => {
-      const getLastSubTabMock = jest.fn(() => 'invalid-tab-id');
-
-      mockTabManager = createMockTabManager({
-        tabs: [mockTab1, mockTab2],
-        getLastSubTab: getLastSubTabMock,
-      });
-
-      renderWithToast(
-        <MultiUnitTabs>
-          <div>Content</div>
-        </MultiUnitTabs>,
-      );
-
-      const tab2Button = screen.getByTestId('tab-tab-2');
-      fireEvent.click(tab2Button);
-
-      // Should fall back to DEFAULT_TAB for invalid lastSubTab
       expect(mockRouter.push).toHaveBeenCalledWith(
         `/customizer/tab-2/${DEFAULT_TAB}`,
         undefined,

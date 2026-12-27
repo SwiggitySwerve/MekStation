@@ -20,15 +20,16 @@ import {
   shakeOffSwarmOffer,
   shakeOffSwarmTargetNumber,
 } from '@/utils/gameplay/battlearmor/swarmShakeOff';
-import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
+import { setTerrain } from '@/utils/gameplay/hexGrid';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks';
 
 import { chooseAntiMekOrder } from '../aiLegAttack';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 import { expectReloads } from './expectReloads';
+import { attach, swarmAttackInput } from './swarmBattle.test-helpers';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const TANK = 'vehicles/Manticore Heavy Tank';
@@ -47,15 +48,7 @@ const since = (log: IGameSession, from: number, type: GameEventType) =>
   log.events.slice(from).find((event) => event.type === type)?.payload;
 
 /** A battle in which the squad has just attached to the tank. */
-function attached(): ICatalogBattle {
-  const battle = catalogBattle(SQUAD, 0, TANK);
-  // The tank, first to act, holds its fire.
-  battle.session.applyVolley('target', []);
-  battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
-  battle.load([6, 3, 6, 3]);
-  battle.session.advancePhase();
-  return battle;
-}
+const attached = (): ICatalogBattle => attach(catalogBattle(SQUAD, 0, TANK));
 
 /** The same battle in its next movement phase. */
 function driving(): ICatalogBattle {
@@ -87,34 +80,15 @@ function shakeOff(
 
 // Compute.java:6139 (vehicles), 5984-5987 (airborne).
 it('may swarm a vehicle on the ground, not one in the air', () => {
-  const swarm = {
-    activeTroopers: 5,
-    magneticClaws: false,
-    cannotClimb: false,
-    swims: false,
-    targetSwarmed: false,
-    attachedToTarget: false,
-    burdened: false,
-    jumpedOnBooster: false,
-    swarming: false,
-    targetQuirks: [],
-    targetVehicle: true as const,
-  };
-  const input = {
-    attackType: 'swarm' as const,
-    attackerTonnage: 5,
-    pilotingSkill: 5,
-    componentDamage: DEFAULT_COMPONENT_DAMAGE,
-    targetUnitType: 'Vehicle',
-    targetDistance: 0,
-    swarm,
-  };
-  expect(calculatePhysicalToHit(input).finalToHit).toBe(5);
+  const vehicle = { targetUnitType: 'Vehicle' };
   expect(
-    calculatePhysicalToHit({
-      ...input,
-      swarm: { ...swarm, targetAirborne: true },
-    }).restrictionReasonCode,
+    calculatePhysicalToHit(swarmAttackInput({ targetVehicle: true }, vehicle))
+      .finalToHit,
+  ).toBe(5);
+  expect(
+    calculatePhysicalToHit(
+      swarmAttackInput({ targetVehicle: true, targetAirborne: true }, vehicle),
+    ).restrictionReasonCode,
   ).toBe('TargetAirborne');
 });
 
@@ -184,19 +158,10 @@ it('drowns a squad shaken off into water', () => {
   const battle = driving();
   const { position } = units(battle).target;
   const grid = createMinimalGrid(20);
-  const key = `${position.q},${position.r}`;
-  const hex = grid.hexes.get(key);
-  if (!hex) throw new Error(`No hex ${key}`);
   const wet = appendShakeOffSwarm(session(battle), {
     unitId: 'target',
     d6Roller: () => 6,
-    grid: {
-      ...grid,
-      hexes: new Map(grid.hexes).set(key, {
-        ...hex,
-        terrain: TerrainType.Water + ':1',
-      }),
-    },
+    grid: setTerrain(grid, position, TerrainType.Water + ':1'),
   });
   expect(wet.currentState.units.attacker.destroyed).toBe(true);
   expect(wet.currentState.units.target.swarmedByUnitId).toBeUndefined();
@@ -207,17 +172,10 @@ it('is shaken off with the ground as a vehicle feels it', () => {
   const battle = driving();
   const { position } = units(battle).target;
   const grid = createMinimalGrid(20);
-  const key = `${position.q},${position.r}`;
   const target = (terrain: string) =>
     shakeOffSwarmTargetNumber(session(battle), {
       unitId: 'target',
-      grid: {
-        ...grid,
-        hexes: new Map(grid.hexes).set(key, {
-          ...grid.hexes.get(key)!,
-          terrain,
-        }),
-      },
+      grid: setTerrain(grid, position, terrain),
     });
   expect(
     [TerrainType.Clear, TerrainType.Swamp, TerrainType.Ice].map((type) =>
@@ -322,17 +280,11 @@ it('falls off unharmed when the vehicle is destroyed', () => {
 
 // A platoon's fire has no extra critical roll (InfantryWeaponHandler.java:100-119).
 it('takes a platoon on its back in groups of 2', () => {
-  const battle = catalogBattle(
-    'infantry/clan-foot-point-anti-mech-flamer',
-    0,
-    TANK,
-    [],
-    { attackerPilot: { piloting: 0 } },
+  const battle = attach(
+    catalogBattle('infantry/clan-foot-point-anti-mech-flamer', 0, TANK, [], {
+      attackerPilot: { piloting: 0 },
+    }),
   );
-  battle.session.applyVolley('target', []);
-  battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
-  battle.load([6, 3, 6, 3]);
-  battle.session.advancePhase();
   battle.nextWeaponPhase();
   const from = session(battle).events.length;
   const total = swarmDamage(units(battle).attacker);

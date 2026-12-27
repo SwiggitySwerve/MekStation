@@ -12,73 +12,30 @@ import {
 // =============================================================================
 
 describe('Targeting Quirks', () => {
-  it('Improved Targeting Short: -1 at short range', () => {
+  it.each([
+    ['IMPROVED_TARGETING_SHORT', RangeBracket.Short, -1],
+    ['IMPROVED_TARGETING_MEDIUM', RangeBracket.Medium, -1],
+    ['IMPROVED_TARGETING_LONG', RangeBracket.Long, -1],
+    ['POOR_TARGETING_SHORT', RangeBracket.Short, 1],
+    ['POOR_TARGETING_MEDIUM', RangeBracket.Medium, 1],
+    ['POOR_TARGETING_LONG', RangeBracket.Long, 1],
+  ] as const)('%s at %s range: %i', (quirk, bracket, value) => {
     const mod = calculateTargetingQuirkModifier(
-      [UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT],
-      RangeBracket.Short,
+      [UNIT_QUIRK_IDS[quirk]],
+      bracket,
     );
     expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(-1);
+    expect(mod!.value).toBe(value);
     expect(mod!.source).toBe('quirk');
   });
 
-  it('Improved Targeting Medium: -1 at medium range', () => {
+  it.each([
+    ['IMPROVED_TARGETING_SHORT', RangeBracket.Medium],
+    ['POOR_TARGETING_LONG', RangeBracket.Short],
+  ] as const)('%s: no effect at %s range', (quirk, bracket) => {
     const mod = calculateTargetingQuirkModifier(
-      [UNIT_QUIRK_IDS.IMPROVED_TARGETING_MEDIUM],
-      RangeBracket.Medium,
-    );
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(-1);
-  });
-
-  it('Improved Targeting Long: -1 at long range', () => {
-    const mod = calculateTargetingQuirkModifier(
-      [UNIT_QUIRK_IDS.IMPROVED_TARGETING_LONG],
-      RangeBracket.Long,
-    );
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(-1);
-  });
-
-  it('Improved Targeting Short: no effect at medium range', () => {
-    const mod = calculateTargetingQuirkModifier(
-      [UNIT_QUIRK_IDS.IMPROVED_TARGETING_SHORT],
-      RangeBracket.Medium,
-    );
-    expect(mod).toBeNull();
-  });
-
-  it('Poor Targeting Short: +1 at short range', () => {
-    const mod = calculateTargetingQuirkModifier(
-      [UNIT_QUIRK_IDS.POOR_TARGETING_SHORT],
-      RangeBracket.Short,
-    );
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(1);
-  });
-
-  it('Poor Targeting Medium: +1 at medium range', () => {
-    const mod = calculateTargetingQuirkModifier(
-      [UNIT_QUIRK_IDS.POOR_TARGETING_MEDIUM],
-      RangeBracket.Medium,
-    );
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(1);
-  });
-
-  it('Poor Targeting Long: +1 at long range', () => {
-    const mod = calculateTargetingQuirkModifier(
-      [UNIT_QUIRK_IDS.POOR_TARGETING_LONG],
-      RangeBracket.Long,
-    );
-    expect(mod).not.toBeNull();
-    expect(mod!.value).toBe(1);
-  });
-
-  it('Poor Targeting Long: no effect at short range', () => {
-    const mod = calculateTargetingQuirkModifier(
-      [UNIT_QUIRK_IDS.POOR_TARGETING_LONG],
-      RangeBracket.Short,
+      [UNIT_QUIRK_IDS[quirk]],
+      bracket,
     );
     expect(mod).toBeNull();
   });
@@ -108,31 +65,18 @@ describe('Defensive Quirks', () => {
 // =============================================================================
 
 describe('Piloting Quirks', () => {
-  it('Stable: -1 to kick and push PSRs only', () => {
-    const kickMod = calculatePilotingQuirkPSRModifier(
+  it.each<[string, [PSRTrigger?], number]>([
+    ['kick', [PSRTrigger.Kicked], -1],
+    ['push', [PSRTrigger.Pushed], -1],
+    ['20+ damage', [PSRTrigger.PhaseDamage20Plus], 0],
+    ['omitted trigger', [], 0],
+  ])('Stable on a %s PSR', (_label, trigger, expected) => {
+    const mod = calculatePilotingQuirkPSRModifier(
       [UNIT_QUIRK_IDS.STABLE],
       false,
-      PSRTrigger.Kicked,
+      ...trigger,
     );
-    const pushMod = calculatePilotingQuirkPSRModifier(
-      [UNIT_QUIRK_IDS.STABLE],
-      false,
-      PSRTrigger.Pushed,
-    );
-    const damageMod = calculatePilotingQuirkPSRModifier(
-      [UNIT_QUIRK_IDS.STABLE],
-      false,
-      PSRTrigger.PhaseDamage20Plus,
-    );
-    const unspecifiedMod = calculatePilotingQuirkPSRModifier(
-      [UNIT_QUIRK_IDS.STABLE],
-      false,
-    );
-
-    expect(kickMod).toBe(-1);
-    expect(pushMod).toBe(-1);
-    expect(damageMod).toBe(0);
-    expect(unspecifiedMod).toBe(0);
+    expect(mod).toBe(expected);
   });
 
   it('Hard to Pilot: +1 to all PSRs', () => {
@@ -160,45 +104,20 @@ describe('Piloting Quirks', () => {
     expect(smallPilotMod).toBe(0);
   });
 
-  it('Easy to Pilot: -1 for terrain and 20+ damage PSRs only when piloting is worse than 3', () => {
-    const terrainMod = calculatePilotingQuirkPSRModifier(
+  it.each<[string, boolean, PSRTrigger, [number?], number]>([
+    ['terrain at piloting 4', true, PSRTrigger.EnteringRubble, [4], -1],
+    ['20+ damage at piloting 5', false, PSRTrigger.PhaseDamage20Plus, [5], -1],
+    ['terrain at piloting 3', true, PSRTrigger.EnteringRubble, [3], 0],
+    ['kick at piloting 5', false, PSRTrigger.Kicked, [5], 0],
+    ['terrain with no skill', true, PSRTrigger.EnteringRubble, [], 0],
+  ])('Easy to Pilot: %s', (_label, isTerrain, trigger, skill, expected) => {
+    const mod = calculatePilotingQuirkPSRModifier(
       [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      true,
-      PSRTrigger.EnteringRubble,
-      4,
+      isTerrain,
+      trigger,
+      ...skill,
     );
-    expect(terrainMod).toBe(-1);
-
-    const damageMod = calculatePilotingQuirkPSRModifier(
-      [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      false,
-      PSRTrigger.PhaseDamage20Plus,
-      5,
-    );
-    expect(damageMod).toBe(-1);
-
-    const skilledPilotMod = calculatePilotingQuirkPSRModifier(
-      [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      true,
-      PSRTrigger.EnteringRubble,
-      3,
-    );
-    expect(skilledPilotMod).toBe(0);
-
-    const kickedMod = calculatePilotingQuirkPSRModifier(
-      [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      false,
-      PSRTrigger.Kicked,
-      5,
-    );
-    expect(kickedMod).toBe(0);
-
-    const missingSkillMod = calculatePilotingQuirkPSRModifier(
-      [UNIT_QUIRK_IDS.EASY_TO_PILOT],
-      true,
-      PSRTrigger.EnteringRubble,
-    );
-    expect(missingSkillMod).toBe(0);
+    expect(mod).toBe(expected);
   });
 
   it('Unbalanced: +1 for terrain PSR only', () => {
@@ -229,19 +148,15 @@ describe('Piloting Quirks', () => {
     expect(mod).toBe(0);
   });
 
-  it('No Arms: +2 only to stand-up PSRs', () => {
-    const standUpMod = calculatePilotingQuirkPSRModifier(
+  it.each([
+    [PSRTrigger.StandingUp, 2],
+    [PSRTrigger.PhaseDamage20Plus, 0],
+  ])('No Arms on a %s PSR: %i', (trigger, expected) => {
+    const mod = calculatePilotingQuirkPSRModifier(
       [UNIT_QUIRK_IDS.NO_ARMS],
       false,
-      PSRTrigger.StandingUp,
+      trigger,
     );
-    const damageMod = calculatePilotingQuirkPSRModifier(
-      [UNIT_QUIRK_IDS.NO_ARMS],
-      false,
-      PSRTrigger.PhaseDamage20Plus,
-    );
-
-    expect(standUpMod).toBe(2);
-    expect(damageMod).toBe(0);
+    expect(mod).toBe(expected);
   });
 });

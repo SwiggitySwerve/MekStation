@@ -5,11 +5,7 @@ import {
 
 import { calculateTMM } from '../battleValueMovement';
 import { resolveEquipmentBV } from '../equipmentBVResolver';
-import {
-  armorTotal,
-  structureTotal,
-  classifyEquipment,
-} from './protoMechBVEquipment';
+import { classifyEquipment } from './protoMechBVEquipment';
 
 /** Proto armor / structure BV coefficients (Standard only — mult 1.0). */
 const ARMOR_BV_PER_POINT = 2.5;
@@ -27,16 +23,27 @@ interface DefensivePieces {
   readonly defensiveBV: number;
 }
 
+/**
+ * Adds the numbers of a location record. A reopened draft is not checked, so
+ * its record can be missing or hold text, which + would join into a huge total.
+ */
+function sumNumericRecord(rec: object | undefined): number {
+  if (!rec) return 0;
+  let sum = 0;
+  for (const v of Object.values(rec)) {
+    if (typeof v === 'number') sum += v;
+  }
+  return sum;
+}
+
 function calculateProtoDefensive(unit: IProtoMechUnit): DefensivePieces {
-  const armorPoints = armorTotal(unit);
-  const structurePoints = structureTotal(unit);
+  const armorPoints = sumNumericRecord(unit.armorByLocation);
+  const structurePoints = sumNumericRecord(unit.structureByLocation);
 
   const armorBV = armorPoints * ARMOR_BV_PER_POINT;
   const structureBV = structurePoints * STRUCTURE_BV_PER_POINT;
 
   let defensiveEquipmentBV = 0;
-  // ProtoMek inherits the empty BVCalculator.processExplosiveEquipment stage.
-  const explosivePenalty = 0;
 
   for (const mount of unit.equipment) {
     const kind = classifyEquipment(mount);
@@ -54,14 +61,14 @@ function calculateProtoDefensive(unit: IProtoMechUnit): DefensivePieces {
   const defensiveFactor = 1 + tmm / 10 + 0.1;
 
   const defensiveBV =
-    (armorBV + structureBV + defensiveEquipmentBV - explosivePenalty) *
-    defensiveFactor;
+    (armorBV + structureBV + defensiveEquipmentBV) * defensiveFactor;
 
   return {
     armorBV,
     structureBV,
     defensiveEquipmentBV,
-    explosivePenalty,
+    // ProtoMek inherits the empty BVCalculator.processExplosiveEquipment stage.
+    explosivePenalty: 0,
     defensiveFactor,
     defensiveBV,
   };

@@ -3,8 +3,6 @@
  * the reconnect time. Later the role stays with whoever took over, and one who
  * only took over never has this right.
  */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
-import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 
@@ -65,15 +63,6 @@ const correctArmor = (by: string, armor: number) =>
     },
   });
 
-const watcher = (playerId: string): IMatchSeat => ({
-  slotId: 'spectator-1',
-  side: 'Alpha',
-  seatNumber: 2,
-  kind: 'spectator',
-  occupant: { playerId, displayName: playerId },
-  ready: true,
-});
-
 /** A game master without a 'Mech runs a match of two others. */
 const ledByWatcher = (fogOfWar: boolean): ICrewOptions => ({
   versus: true,
@@ -81,7 +70,10 @@ const ledByWatcher = (fogOfWar: boolean): ICrewOptions => ({
   meta: ({ coopMission: _mission, ...stored }) => ({
     ...stored,
     config: { ...stored.config, fogOfWar },
-    seats: [...stored.seats!, watcher('gm')],
+    seats: addSpectatorSeat(stored.seats!, {
+      playerId: 'gm',
+      displayName: 'gm',
+    }),
   }),
 });
 

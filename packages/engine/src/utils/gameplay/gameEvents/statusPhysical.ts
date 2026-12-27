@@ -33,10 +33,6 @@ export function createPhysicalAttackLockedEvent(
   };
 }
 
-/**
- * Per `implement-physical-attack-phase` task 2.4: emitted when a unit
- * declares a physical attack (punch / kick / charge / DFA / push / melee).
- */
 export function createPhysicalAttackDeclaredEvent(
   gameId: string,
   sequence: number,
@@ -78,60 +74,63 @@ export function createPhysicalAttackDeclaredEvent(
 }
 
 /**
- * Per `implement-physical-attack-phase` tasks 4-8: emitted when a
- * physical attack is resolved (hit or miss). On hit, `damage` and
- * `location` are set; on miss they're omitted.
+ * A resolved physical attack. A refused attack is recorded as a miss whose
+ * `location` is the reason code.
  */
-interface ICreatePhysicalAttackResolvedEventInput {
+interface ICreatePhysicalAttackResolvedEventInput extends Omit<
+  IPhysicalAttackResolvedPayload,
+  'rolls'
+> {
   readonly gameId: string;
   readonly sequence: number;
   readonly turn: number;
-  readonly attackerId: string;
-  readonly targetId: string;
-  readonly attackType: PhysicalAttackEventType;
-  readonly roll: number;
-  readonly toHitNumber: number;
-  readonly hit: boolean;
-  readonly damage?: number;
-  readonly location?: string;
-  readonly clusters?: IPhysicalAttackResolvedPayload['clusters'];
-  readonly displacements?: IPhysicalAttackResolvedPayload['displacements'];
-  readonly automaticHit?: boolean;
-  readonly automaticHitReason?: string;
-  readonly selectedINarcPod?: IPhysicalAttackResolvedPayload['selectedINarcPod'];
-  readonly fallsOnUnits?: IPhysicalAttackResolvedPayload['fallsOnUnits'];
-  readonly chainWhipGrapple?: IPhysicalAttackResolvedPayload['chainWhipGrapple'];
-  readonly foundClub?: IPhysicalAttackResolvedPayload['foundClub'];
-  readonly clubLost?: IPhysicalAttackResolvedPayload['clubLost'];
   /** The melee phase when left out. */
   readonly phase?: GamePhase;
 }
 
-export function createPhysicalAttackResolvedEvent(
-  input: ICreatePhysicalAttackResolvedEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        attackerId: string,
-        targetId: string,
-        attackType: PhysicalAttackEventType,
-        roll: number,
-        toHitNumber: number,
-        hit: boolean,
-        damage?: number,
-        location?: string,
-        clusters?: IPhysicalAttackResolvedPayload['clusters'],
-        displacements?: IPhysicalAttackResolvedPayload['displacements'],
-        automaticHit?: boolean,
-        automaticHitReason?: string,
-        selectedINarcPod?: IPhysicalAttackResolvedPayload['selectedINarcPod'],
-        fallsOnUnits?: IPhysicalAttackResolvedPayload['fallsOnUnits'],
-        phase?: GamePhase,
-      ]
-): IGameEvent {
-  const [
+type PositionalResolvedArgs = [
+  gameId: string,
+  sequence: number,
+  turn: number,
+  attackerId: string,
+  targetId: string,
+  attackType: PhysicalAttackEventType,
+  roll: number,
+  toHitNumber: number,
+  hit: boolean,
+  damage?: number,
+  location?: string,
+  clusters?: IPhysicalAttackResolvedPayload['clusters'],
+  displacements?: IPhysicalAttackResolvedPayload['displacements'],
+  automaticHit?: boolean,
+  automaticHitReason?: string,
+  selectedINarcPod?: IPhysicalAttackResolvedPayload['selectedINarcPod'],
+  fallsOnUnits?: IPhysicalAttackResolvedPayload['fallsOnUnits'],
+  phase?: GamePhase,
+];
+
+function fromPositionalArgs([
+  gameId,
+  sequence,
+  turn,
+  attackerId,
+  targetId,
+  attackType,
+  roll,
+  toHitNumber,
+  hit,
+  damage,
+  location,
+  clusters,
+  displacements,
+  automaticHit,
+  automaticHitReason,
+  selectedINarcPod,
+  fallsOnUnits,
+  phase,
+]: PositionalResolvedArgs): ICreatePhysicalAttackResolvedEventInput {
+  return {
+    gameId,
     sequence,
     turn,
     attackerId,
@@ -149,48 +148,15 @@ export function createPhysicalAttackResolvedEvent(
     selectedINarcPod,
     fallsOnUnits,
     phase,
-  ] = legacy as [
-    number,
-    number,
-    string,
-    string,
-    PhysicalAttackEventType,
-    number,
-    number,
-    boolean,
-    number | undefined,
-    string | undefined,
-    IPhysicalAttackResolvedPayload['clusters'] | undefined,
-    IPhysicalAttackResolvedPayload['displacements'] | undefined,
-    boolean | undefined,
-    string | undefined,
-    IPhysicalAttackResolvedPayload['selectedINarcPod'] | undefined,
-    IPhysicalAttackResolvedPayload['fallsOnUnits'] | undefined,
-    GamePhase | undefined,
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : {
-          gameId: input,
-          sequence,
-          turn,
-          attackerId,
-          targetId,
-          attackType,
-          roll,
-          toHitNumber,
-          hit,
-          damage,
-          location,
-          clusters,
-          displacements,
-          automaticHit,
-          automaticHitReason,
-          selectedINarcPod,
-          fallsOnUnits,
-          phase,
-        };
+  };
+}
+
+export function createPhysicalAttackResolvedEvent(
+  ...args:
+    | [input: ICreatePhysicalAttackResolvedEventInput]
+    | PositionalResolvedArgs
+): IGameEvent {
+  const eventInput = args.length === 1 ? args[0] : fromPositionalArgs(args);
   const payload: IPhysicalAttackResolvedPayload = {
     attackerId: eventInput.attackerId,
     targetId: eventInput.targetId,
@@ -208,15 +174,11 @@ export function createPhysicalAttackResolvedEvent(
     ...(eventInput.fallsOnUnits
       ? { fallsOnUnits: eventInput.fallsOnUnits }
       : {}),
-    ...('chainWhipGrapple' in eventInput && eventInput.chainWhipGrapple
+    ...(eventInput.chainWhipGrapple
       ? { chainWhipGrapple: eventInput.chainWhipGrapple }
       : {}),
-    ...('foundClub' in eventInput && eventInput.foundClub
-      ? { foundClub: eventInput.foundClub }
-      : {}),
-    ...('clubLost' in eventInput && eventInput.clubLost
-      ? { clubLost: eventInput.clubLost }
-      : {}),
+    ...(eventInput.foundClub ? { foundClub: eventInput.foundClub } : {}),
+    ...(eventInput.clubLost ? { clubLost: eventInput.clubLost } : {}),
   };
   return {
     ...createEventBase(
@@ -232,11 +194,8 @@ export function createPhysicalAttackResolvedEvent(
 }
 
 /**
- * Per `wire-bot-ai-helpers-and-capstone`: emitted when a bot-controlled
- * unit is crippled and withdraws. `edge` is the resolved concrete edge
- * (`'nearest'` is converted upstream by `resolveEdge`). `phase` carries
- * the phase at the time of trigger so replay consumers can show "X
- * started retreating during Movement on turn 4".
+ * A unit starts withdrawing. `edge` is concrete (`resolveEdge` resolves
+ * `'nearest'` upstream); `phase` is the phase at the time of the trigger.
  */
 export function createRetreatTriggeredEvent(
   gameId: string,
@@ -266,12 +225,8 @@ export function createRetreatTriggeredEvent(
 }
 
 /**
- * Per `add-bot-retreat-behavior` § 7: emitted when a retreating unit's
- * movement places it on a hex along its locked `retreatTargetEdge`.
- * Pairs with a `MovementDeclared` event in the same turn; the reducer
- * (`applyUnitRetreated`) latches `hasRetreated = true` so the unit is
- * excluded from active-side counts for victory resolution while staying
- * distinct from combat destruction for post-battle summaries.
+ * A retreating unit's movement reached its locked `retreatTargetEdge`. Pairs
+ * with a `MovementDeclared` event in the same turn.
  */
 export function createUnitRetreatedEvent(
   gameId: string,

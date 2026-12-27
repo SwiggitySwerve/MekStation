@@ -94,14 +94,7 @@ function fitEdge(prop: ISceneryProp, fallbackAngle: number): ISceneryProp {
         sized.roofRise * scale,
         SCENERY_OCCUPIED_MAX_HEIGHT - height,
       );
-      return {
-        ...sized,
-        roofRise: Math.max(0, roofRise),
-        height: Math.min(
-          height,
-          SCENERY_OCCUPIED_MAX_HEIGHT - Math.max(0, roofRise),
-        ),
-      };
+      return { ...sized, roofRise };
     }
     return sized;
   }

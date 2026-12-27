@@ -4,22 +4,7 @@ const { MovementType, describe, expect, it, mergeRunMovementRangeHexes } = H;
 
 type IMovementRangeHex = H.IMovementRangeHex;
 describe('mergeRunMovementRangeHexes', () => {
-  const runRangeHex: IMovementRangeHex = {
-    hex: { q: 2, r: 0 },
-    mpCost: 4,
-    terrainCost: 1,
-    elevationDelta: 1,
-    elevationCost: 1,
-    path: [
-      { q: 0, r: 0 },
-      { q: 1, r: 0 },
-      { q: 2, r: 0 },
-    ],
-    heatGenerated: 2,
-    movementMode: 'tracked',
-    reachable: true,
-    movementType: MovementType.Run,
-  };
+  const runRangeHex = H.runRangeHexFixture();
   const walkRangeHex: IMovementRangeHex = {
     ...runRangeHex,
     mpCost: 2,

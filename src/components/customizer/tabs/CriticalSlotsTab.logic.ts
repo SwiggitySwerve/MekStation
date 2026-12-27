@@ -4,7 +4,10 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import type { ICriticalSlotIssue } from '@/types/validation/UnitValidationInterfaces';
 
 import { useKeptSourceCells } from '@/hooks/useKeptSourceCells';
-import { useCustomizerStore } from '@/stores/useCustomizerStore';
+import {
+  useCustomizerStore,
+  type AutoModeSettings,
+} from '@/stores/useCustomizerStore';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
@@ -13,7 +16,6 @@ import { getUnallocatedUnhittables } from '@/utils/construction/slotOperations';
 import type { LocationData } from '../critical-slots';
 
 import { slotsToCritEntries } from '../critical-slots';
-import { buildPlacementFingerprint } from './CriticalSlotsTab.auto';
 import {
   runCompactAction,
   runFillAction,
@@ -37,12 +39,6 @@ interface UseCriticalSlotsTabLogicArgs {
   readonly onSelectEquipment?: (id: string | null) => void;
 }
 
-interface AutoModeSettingsView {
-  readonly autoFillUnhittables: boolean;
-  readonly autoCompact: boolean;
-  readonly autoSort: boolean;
-}
-
 interface UseCriticalSlotsTabLogicResult {
   readonly locations: readonly MechLocation[];
   readonly isBiped: boolean;
@@ -50,7 +46,7 @@ interface UseCriticalSlotsTabLogicResult {
   readonly isSuperheavy: boolean;
   readonly unassignedEquipment: readonly IMountedEquipmentInstance[];
   readonly isOmni: boolean;
-  readonly autoModeSettings: AutoModeSettingsView;
+  readonly autoModeSettings: AutoModeSettings;
   readonly toggleAutoFillUnhittables: () => void;
   readonly toggleAutoCompact: () => void;
   readonly toggleAutoSort: () => void;
@@ -280,11 +276,6 @@ export function useCriticalSlotsTabLogic({
     [unallocatedUnhittableCount, autoModeSettings, assignment],
   );
 
-  const placementFingerprint = useMemo(
-    () => buildPlacementFingerprint(equipment),
-    [equipment],
-  );
-
   useEffect(
     () =>
       scheduleAutoOrganizeEquipment({
@@ -292,7 +283,7 @@ export function useCriticalSlotsTabLogic({
         autoModeSettings,
         isAutoRunning,
       }),
-    [placementFingerprint, autoModeSettings, assignment],
+    [autoModeSettings, assignment],
   );
 
   const handleEquipmentDragStart = useCallback(

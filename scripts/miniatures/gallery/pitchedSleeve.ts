@@ -1,7 +1,6 @@
 /**
  * A light PPC sits below a clenched fist, angled down through the gap
  * between two long guards. Probe the socket along the printed shaft.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

@@ -101,9 +101,6 @@ describe('OverviewTab', () => {
       },
       heatDissipation: 22,
       battleValue: 1768,
-      validationStatus: 'valid',
-      errorCount: 0,
-      warningCount: 0,
     },
     calculations: {
       structureWeight: 10,
@@ -181,17 +178,11 @@ describe('OverviewTab', () => {
     });
   });
 
-  it('should render overview tab', () => {
-    render(<OverviewTab />);
-
-    expect(screen.getByDisplayValue('Atlas')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('AS7-D')).toBeInTheDocument();
-  });
-
   it('should display unit information', () => {
     render(<OverviewTab />);
 
     expect(screen.getByDisplayValue('Atlas')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('AS7-D')).toBeInTheDocument();
     expect(screen.getByDisplayValue('2750')).toBeInTheDocument();
     // The header names the tech base only; the Tech Level field below
     // already shows the rules level, so it is not repeated.

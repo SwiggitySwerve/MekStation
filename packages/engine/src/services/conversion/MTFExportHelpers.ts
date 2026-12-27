@@ -16,7 +16,11 @@ import { defaultFrankenTonnage } from '@/utils/construction/structureCalculation
 import { itemAt } from '@/utils/indexed';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
-import { MTF_LOCATION_CODES, normalizeLocation } from './MTFLocations';
+import {
+  MTF_LOCATION_CODES,
+  MTF_LOCATION_NAMES,
+  normalizeLocation,
+} from './MTFLocations';
 import { formatPatchworkArmor } from './MTFVocabulary';
 
 const BIPED_LOCATION_ORDER = [
@@ -41,33 +45,12 @@ const QUAD_LOCATION_ORDER = [
   'REAR_RIGHT_LEG',
 ];
 
-const TRIPOD_LOCATION_ORDER = [
-  'LEFT_ARM',
-  'RIGHT_ARM',
-  'LEFT_TORSO',
-  'RIGHT_TORSO',
-  'CENTER_TORSO',
-  'HEAD',
-  'LEFT_LEG',
-  'RIGHT_LEG',
-  'CENTER_LEG',
-];
+const TRIPOD_LOCATION_ORDER = [...BIPED_LOCATION_ORDER, 'CENTER_LEG'];
 
-const LOCATION_NAMES: Record<string, string> = {
-  LEFT_ARM: 'Left Arm',
-  RIGHT_ARM: 'Right Arm',
-  LEFT_TORSO: 'Left Torso',
-  RIGHT_TORSO: 'Right Torso',
-  CENTER_TORSO: 'Center Torso',
-  HEAD: 'Head',
-  LEFT_LEG: 'Left Leg',
-  RIGHT_LEG: 'Right Leg',
-  FRONT_LEFT_LEG: 'Front Left Leg',
-  FRONT_RIGHT_LEG: 'Front Right Leg',
-  REAR_LEFT_LEG: 'Rear Left Leg',
-  REAR_RIGHT_LEG: 'Rear Right Leg',
-  CENTER_LEG: 'Center Leg',
-};
+const MTF_CODE_BY_LOCATION: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    Object.entries(MTF_LOCATION_CODES).map(([code, name]) => [name, code]),
+  );
 
 export const MTF_SLOTS_PER_LOCATION = 12;
 
@@ -237,9 +220,7 @@ export function formatStructureLines(
     return [`structure:${formatStructureType(structure.type)}`];
   }
   const locations = locationOrder.map((location) => ({
-    code: Object.entries(MTF_LOCATION_CODES).find(
-      ([, name]) => name === location,
-    )?.[0],
+    code: MTF_CODE_BY_LOCATION[location],
     type: formatStructureType(
       structure.typeByLocation?.[location] ?? structure.type,
     ),
@@ -285,7 +266,7 @@ export function getLocationOrder(configuration: string): string[] {
 }
 
 export function getLocationDisplayName(location: string): string {
-  return LOCATION_NAMES[location] || location;
+  return MTF_LOCATION_NAMES[location] || location;
 }
 
 /** Each Patchwork location's armor name (Mek.java:5385-5403), or undefined for
@@ -326,35 +307,6 @@ export function writeArmorValues(
   /** The armor name a Patchwork unit writes before a location's points. */
   patchwork?: (location: string) => string,
 ): void {
-  const config = configuration.toUpperCase();
-  const isQuad = config.startsWith('QUAD') || config === 'QUADVEE';
-
-  const fieldMap: Record<string, string> = isQuad
-    ? {
-        FRONT_LEFT_LEG: 'FLL armor',
-        FRONT_RIGHT_LEG: 'FRL armor',
-        LEFT_TORSO: 'LT armor',
-        RIGHT_TORSO: 'RT armor',
-        CENTER_TORSO: 'CT armor',
-        HEAD: 'HD armor',
-        REAR_LEFT_LEG: 'RLL armor',
-        REAR_RIGHT_LEG: 'RRL armor',
-      }
-    : {
-        LEFT_ARM: 'LA armor',
-        RIGHT_ARM: 'RA armor',
-        LEFT_TORSO: 'LT armor',
-        RIGHT_TORSO: 'RT armor',
-        CENTER_TORSO: 'CT armor',
-        HEAD: 'HD armor',
-        LEFT_LEG: 'LL armor',
-        RIGHT_LEG: 'RL armor',
-      };
-
-  if (config.startsWith('TRIPOD')) {
-    fieldMap['CENTER_LEG'] = 'CL armor';
-  }
-
   // An editor save keys the allocation by location name ("Left Arm"), and
   // catalog Quad and QuadVee JSON key the legs by MTF code ("FLL").
   const values = Object.fromEntries(
@@ -364,12 +316,14 @@ export function writeArmorValues(
     ]),
   );
 
-  for (const [location, field] of Object.entries(fieldMap)) {
+  for (const location of getLocationOrder(configuration)) {
     const value = values[location];
     if (value !== undefined) {
       const points = typeof value === 'number' ? value : value.front;
       const material = patchwork ? `${patchwork(location)}:` : '';
-      lines.push(`${field}:${material}${points}`);
+      lines.push(
+        `${MTF_CODE_BY_LOCATION[location]} armor:${material}${points}`,
+      );
     }
   }
 
@@ -418,21 +372,17 @@ export function formatEquipmentName(id: string): string {
 }
 
 export function writeFluff(lines: string[], fluff: ISerializedFluff): void {
-  if (fluff.overview) {
-    lines.push(`overview:${fluff.overview}`);
-    lines.push('');
-  }
-  if (fluff.capabilities) {
-    lines.push(`capabilities:${fluff.capabilities}`);
-    lines.push('');
-  }
-  if (fluff.deployment) {
-    lines.push(`deployment:${fluff.deployment}`);
-    lines.push('');
-  }
-  if (fluff.history) {
-    lines.push(`history:${fluff.history}`);
-    lines.push('');
+  const sections = [
+    'overview',
+    'capabilities',
+    'deployment',
+    'history',
+  ] as const;
+  for (const section of sections) {
+    if (fluff[section]) {
+      lines.push(`${section}:${fluff[section]}`);
+      lines.push('');
+    }
   }
   if (fluff.manufacturer) {
     lines.push(`manufacturer:${fluff.manufacturer}`);

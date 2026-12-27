@@ -143,13 +143,8 @@ export interface IPrivateRecordCreate {
 export interface IPrivateRecordAuthorizedCreate
   extends IPrivateRecordCreate, IPrivateRecordGateInput {}
 
-interface IPrivateRecordIdentity {
+interface IPrivateRecordIdentity extends Omit<IPrivateRecordCreate, 'payload'> {
   readonly opaqueRef: string;
-  readonly campaignSessionId: string;
-  readonly commandId: string | null;
-  readonly recordKind: PrivateRecordKind;
-  readonly retentionClass: PrivateRetentionClass;
-  readonly createdAt: string;
   readonly updatedAt: string;
 }
 
@@ -195,12 +190,9 @@ export interface IPrivateRecordLookupInput extends IPrivateRecordGateInput {
   readonly opaqueRef: string;
 }
 
-export interface IPrivateRecordEraseInput extends IPrivateRecordGateInput {
-  readonly opaqueRef: string;
-}
+export type IPrivateRecordEraseInput = IPrivateRecordLookupInput;
 
-export interface IPrivateRecordRedactInput extends IPrivateRecordGateInput {
-  readonly opaqueRef: string;
+export interface IPrivateRecordRedactInput extends IPrivateRecordLookupInput {
   readonly replacement: string;
 }
 

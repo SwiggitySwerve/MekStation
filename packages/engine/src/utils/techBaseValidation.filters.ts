@@ -22,21 +22,12 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 
 export function filterEngineTypes(techBase: TechBase): EngineType[] {
-  return ENGINE_DEFINITIONS.filter((engine) => {
-    if (engine.type === EngineType.STANDARD) return true;
-    if (engine.type === EngineType.COMPACT) return true;
-    if (engine.type === EngineType.XXL)
-      return techBase === TechBase.INNER_SPHERE;
-    if (engine.type === EngineType.XXL_CLAN) return techBase === TechBase.CLAN;
-
-    if (engine.type === EngineType.XL_IS)
-      return techBase === TechBase.INNER_SPHERE;
-    if (engine.type === EngineType.XL_CLAN) return techBase === TechBase.CLAN;
-    if (engine.type === EngineType.LIGHT)
-      return techBase === TechBase.INNER_SPHERE;
-
-    return techBase === TechBase.INNER_SPHERE;
-  }).map((e) => e.type);
+  return ENGINE_DEFINITIONS.filter(
+    (engine) =>
+      engine.type === EngineType.STANDARD ||
+      engine.type === EngineType.COMPACT ||
+      engine.techBase === techBase,
+  ).map((e) => e.type);
 }
 
 export function filterGyroTypes(_techBase: TechBase): GyroType[] {
@@ -46,14 +37,11 @@ export function filterGyroTypes(_techBase: TechBase): GyroType[] {
 export function filterStructureTypes(
   techBase: TechBase,
 ): InternalStructureType[] {
-  return INTERNAL_STRUCTURE_DEFINITIONS.filter((structure) => {
-    if (structure.type === InternalStructureType.STANDARD) return true;
-    if (structure.type === InternalStructureType.ENDO_STEEL_IS)
-      return techBase === TechBase.INNER_SPHERE;
-    if (structure.type === InternalStructureType.ENDO_STEEL_CLAN)
-      return techBase === TechBase.CLAN;
-    return techBase === TechBase.INNER_SPHERE;
-  }).map((s) => s.type);
+  return INTERNAL_STRUCTURE_DEFINITIONS.filter(
+    (structure) =>
+      structure.type === InternalStructureType.STANDARD ||
+      structure.techBase === techBase,
+  ).map((s) => s.type);
 }
 
 export function filterCockpitTypes(_techBase: TechBase): CockpitType[] {
@@ -61,16 +49,9 @@ export function filterCockpitTypes(_techBase: TechBase): CockpitType[] {
 }
 
 export function filterHeatSinkTypes(techBase: TechBase): HeatSinkType[] {
-  return HEAT_SINK_DEFINITIONS.filter((hs) => {
-    if (hs.type === HeatSinkType.SINGLE) return true;
-    if (hs.type === HeatSinkType.DOUBLE_IS)
-      return techBase === TechBase.INNER_SPHERE;
-    if (hs.type === HeatSinkType.DOUBLE_CLAN) return techBase === TechBase.CLAN;
-    if (hs.type === HeatSinkType.COMPACT)
-      return techBase === TechBase.INNER_SPHERE;
-    if (hs.type === HeatSinkType.LASER) return techBase === TechBase.CLAN;
-    return false;
-  }).map((h) => h.type);
+  return HEAT_SINK_DEFINITIONS.filter(
+    (hs) => hs.type === HeatSinkType.SINGLE || hs.techBase === techBase,
+  ).map((h) => h.type);
 }
 
 /**

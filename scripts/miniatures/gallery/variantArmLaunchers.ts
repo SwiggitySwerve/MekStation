@@ -1,7 +1,6 @@
 /**
  * Offline stock alternatives on the Viking 2G casting. Keep its depicted
  * lasers and every custom or partially known loadout on the original table.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

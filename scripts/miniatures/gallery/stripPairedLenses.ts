@@ -1,6 +1,5 @@
 /**
  * Paired recessed arm lasers can hide one another's retaining lips.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

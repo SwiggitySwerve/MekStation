@@ -5,23 +5,14 @@ import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
 import type { IPhysicalAttackInput } from '../types';
 
+import { buildDefaultComponentDamageState } from '../../componentDamage';
 import { rollChainWhipSnare } from '../chainWhip';
 import { calculateKickDamage, calculatePunchDamage } from '../damage';
 import { calculatePhysicalDamage } from '../physicalDamage';
 import { canPunch } from '../restrictions';
 import { calculatePushToHit } from '../toHitBasic';
 
-const WHOLE: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-};
+const WHOLE = buildDefaultComponentDamageState();
 const LEFT_SHOULDER_GONE: IComponentDamageState = {
   ...WHOLE,
   actuators: { [ActuatorType.SHOULDER]: true },

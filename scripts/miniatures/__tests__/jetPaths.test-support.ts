@@ -13,8 +13,8 @@ import type { Vec3 } from '../bodies/mesh';
 
 import { hasFaces } from './meshRays.test-support';
 
-/** One outlet, in the units of a body 100 high. Each model keeps its own, and
- * its body test compares them with the STL. */
+/** One outlet, in the units of a body 100 high. Only the fixtures of
+ * `gunChecks.test.ts` give outlets today. */
 export interface IJet {
   /** The part of the body it is in. */
   readonly part: string;

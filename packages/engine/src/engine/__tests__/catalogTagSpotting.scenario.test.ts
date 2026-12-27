@@ -13,15 +13,10 @@ import { GameEventType } from '@/types/gameplay';
 import { paysForSpotting } from '@/utils/gameplay/designatorMarkers';
 import { semiGuidedTagPreviewNote } from '@/utils/gameplay/toHit/semiGuidedTagModifiers';
 
-import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { catalogBattle } from './catalogBattle';
+import { weaponId } from './catalogSupport.test-helpers';
 
 const SLING = 'battlemechs/2-star-league/advanced/Sling SL-1G';
-
-function weaponId(battle: ICatalogBattle, name: RegExp): string {
-  const found = battle.attacker.weapons.find((w) => name.test(w.name));
-  if (!found) throw new Error(`No ${name} weapon`);
-  return found.id;
-}
 
 /** The modifiers the attacker's `id` was declared with, and its final number. */
 function shot(all: readonly IGameEvent[], attackerId: string, id: string) {
@@ -57,12 +52,10 @@ function indirectVolley(spotterTags: boolean) {
   const lrm = weaponId(battle, /LRM 5/);
   const spotterWeapon = weaponId(battle, spotterTags ? /^TAG/ : /LRM 5/);
   battle.session.applyAttack('friend', battle.target.id, [spotterWeapon]);
-  const from = battle.session.getSession().events.length;
   const { events } = battle.fire([lrm], [6, 6, 6, 6, 6, 6, 6, 6], {
     [lrm]: 'Indirect',
   });
-  const all = [...battle.session.getSession().events.slice(0, from), ...events];
-  return shot(all, battle.attacker.id, lrm);
+  return shot(events, battle.attacker.id, lrm);
 }
 
 describe('a spotter that attacks, and a TAG mark', () => {

@@ -2,7 +2,6 @@
  * Find local, hash-pinned STL inputs. Files may be renamed or in separate
  * maker directories. A filename or a byte count alone must never authorize
  * changing the resulting asset.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';

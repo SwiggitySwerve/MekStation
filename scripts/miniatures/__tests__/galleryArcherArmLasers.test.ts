@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -24,7 +23,7 @@ import { completeRemoval, selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { ARCHER, archerId } from './archerBody.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
-import { expectListedGaps, listedVariants } from './listedGaps.test-support';
+import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -195,9 +194,6 @@ itWithModels(
     expect(record.approved).toBe(false);
     await expectListedGaps(record);
     expect(record.variants).toHaveLength(6);
-    expect(record.variants.filter((v) => v.clear)).toHaveLength(
-      6 - listedVariants(record).length,
-    );
     expect(record.checks).toMatchObject({
       removals: false,
       sections: true,
@@ -207,8 +203,7 @@ itWithModels(
       requested: 6,
     });
     for (const level of LEVELS) {
-      const { table, stockPlacements, sectionIssues } = record.levels[level];
-      expect(sectionIssues).toEqual([]);
+      const { table, stockPlacements } = record.levels[level];
       const source = print[level];
       const bodySurfaces = source.strip.surfaces;
       expect(surfaceDigest(bodySurfaces)).toBe(

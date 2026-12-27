@@ -416,16 +416,7 @@ describe('categoryCheckers', () => {
     it('defaults to inclusive mode when rankMode not specified', () => {
       const entry = makeEntry({ rankIndex: 3 });
       const pilot = makePilot();
-      const awards = [
-        createMockAward(AutoAwardCategory.RANK, 3, 'rank_level', {
-          autoGrantCriteria: {
-            category: AutoAwardCategory.RANK,
-            threshold: 3,
-            thresholdType: 'rank_level',
-            stackable: false,
-          },
-        }),
-      ];
+      const awards = [createMockAward(AutoAwardCategory.RANK, 3, 'rank_level')];
 
       const result = checkRankAwards(entry, pilot, awards);
 
@@ -533,23 +524,12 @@ describe('categoryCheckers', () => {
     it('ignores awards without autoGrantCriteria', () => {
       const entry = makeEntry({ campaignKills: 10 });
       const pilot = makePilot();
-      const awards = [
-        {
-          id: 'award-no-criteria',
-          name: 'Test Award',
-          description: 'Test',
-          category: AwardCategory.Combat,
-          rarity: AwardRarity.Common,
-          icon: 'test',
-          criteria: {
-            type: CriteriaType.TotalKills,
-            threshold: 5,
-            description: 'Test',
-          },
-          repeatable: false,
-          sortOrder: 0,
-        } as IAward,
-      ];
+      const { autoGrantCriteria: _omitted, ...award } = createMockAward(
+        AutoAwardCategory.KILL,
+        5,
+        'kills',
+      );
+      const awards = [award];
 
       const result = checkKillAwards(entry, pilot, awards);
 

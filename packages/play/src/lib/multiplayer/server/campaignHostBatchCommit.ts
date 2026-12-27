@@ -1,14 +1,5 @@
 /**
- * The command -> append pipeline for one campaign batch, extracted
- * from `CampaignMatchHost`.
- *
- * WHY IT MOVED. Enforcing the host's single-writer property added a lock
- * and six door acquisitions to `CampaignMatchHost`, which pushed the file
- * past its line budget. This block is the natural thing to lift: it is
- * one coherent operation with a beginning and an end, it already had its
- * own contract, and it has a sibling precedent in
- * `CampaignMatchHostOutcomeInbox`, which lifted the outcome-inbox commit
- * the same way. Nothing about the ordering changed in the move.
+ * The command -> append pipeline for one campaign batch.
  *
  * THE ORDERING IS THE POINT, and none of it survives rearranging:
  *
@@ -48,13 +39,6 @@ import { CampaignIntentIdentityConflictError } from '@/lib/multiplayer/server/ca
 import { campaignStaleHeadRefusal } from '@/types/campaign/CampaignSync';
 
 /**
- * The host state this commit reads and moves, passed explicitly.
- *
- * Explicit rather than a handle to the host itself: the pipeline touches
- * exactly these five things, and naming them is what stops a later edit
- * from quietly reaching for a sixth.
- */
-/**
  * What one commit did. A lost race is a RESULT, not an exception: the
  * throw it replaces escaped the host's doors and reached the socket
  * dispatch catch, which closed a connection over something recoverable.
@@ -66,16 +50,10 @@ export type CampaignCommitOutcome =
    * The append threw: durability unknown until the owner reads the command
    * back. Nothing was applied or published.
    */
-  | {
-      readonly kind: 'commit-uncertain';
-      readonly commandId: string;
-      readonly error: unknown;
-    }
+  | { readonly kind: 'commit-uncertain'; readonly error: unknown }
   /** Durable, then a later step failed: never compensated or retried; errors kept in order. */
   | {
       readonly kind: 'committed-unsettled';
-      /** Null only when no single client command identity exists. */
-      readonly commandId: string | null;
       readonly events: readonly ICampaignEvent[];
       readonly errors: readonly unknown[];
     };
@@ -113,6 +91,7 @@ export function throwCommitFailure(
     : new AggregateError(outcome.errors, 'Committed batch did not settle');
 }
 
+/** The host state this commit reads and moves, passed explicitly. */
 export interface ICampaignBatchCommitHost {
   readonly campaignId: string;
   /** The sequence the next event should carry. */
@@ -202,7 +181,7 @@ export async function commitCampaignEventBatch(
   try {
     result = await append;
   } catch (error) {
-    return { kind: 'commit-uncertain', commandId, error };
+    return { kind: 'commit-uncertain', error };
   }
   if (result.kind === 'duplicate-command') {
     return { kind: 'committed', events: result.receipt.events };
@@ -216,20 +195,13 @@ export async function commitCampaignEventBatch(
     // or the HTTP command route. That is not fatal and not the client's
     // fault, so it is answered rather than thrown: the throw used to
     // escape `applyHostIntent` and close the GM's socket.
-    //
-    // The revision comes from the FAILED append, never from the read
-    // above: something committed in between, so the replayed number is
-    // already history. For a campaign stream the next sequence and the
-    // revision are the same value (sequence N lives at revision N + 1),
-    // so this needs the right source, not a conversion.
     return {
       kind: 'lost-race',
       head: {
         branchId: ROOT_EVENT_BRANCH_ID,
-        // Re-read, not carried. `base` is the pre-race number and is
-        // already history; and the store contract's conflict arm is
-        // structural, carrying no sequence of its own, so asking the
-        // stream again is the only answer that holds on every adapter.
+        // Re-read: `base` is the pre-race number, and the store's conflict
+        // result carries no sequence. For a campaign stream the next
+        // sequence is the revision.
         revision: await host.nextSequence(),
       },
     };
@@ -272,5 +244,5 @@ export async function commitCampaignEventBatch(
   }
   return errors.length === 0
     ? { kind: 'committed', events: sequenced }
-    : { kind: 'committed-unsettled', commandId, events: sequenced, errors };
+    : { kind: 'committed-unsettled', events: sequenced, errors };
 }

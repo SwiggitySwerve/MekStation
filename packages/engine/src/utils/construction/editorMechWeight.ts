@@ -4,6 +4,7 @@ import type { UnitState } from '@/unit-editor/unitState';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import type { StructuralComponents } from './constructionRules/types';
+import type { RetainedSystemWeightBreakdown } from './retainedSystemWeight';
 
 import { getMechWeightBreakdown } from './constructionRules/tonnage';
 import { calculateEngineWeight } from './engineCalculations';
@@ -11,13 +12,12 @@ import { JumpJetType } from './movementCalculations';
 import {
   getRetainedEquipmentWeightBreakdown,
   installedJumpJetLocations,
-  type RetainedEquipmentWeightBreakdown,
 } from './retainedEquipmentWeight';
 
 export type EditorWeightSelections = Omit<IComponentSelections, 'armorType'> &
   Partial<Pick<UnitState, 'lamType' | 'bvContext' | 'equipment' | 'techBase'>>;
 
-const ZERO_RETAINED_TERMS: RetainedEquipmentWeightBreakdown = {
+const ZERO_RETAINED_TERMS: RetainedSystemWeightBreakdown = {
   miscEquipment: 0,
   ammo: 0,
   powerAmplifiers: 0,
@@ -33,7 +33,7 @@ export function resolveEditorInstallationBreakdown(
 ): {
   engineWeight: number;
   retainedEquipmentWeight: number;
-  retainedTerms: RetainedEquipmentWeightBreakdown;
+  retainedTerms: RetainedSystemWeightBreakdown;
   components: StructuralComponents;
 } {
   const engineWeight = calculateEngineWeight(
@@ -107,7 +107,7 @@ export function getEditorMechWeightBreakdown(
   armorTonnage: number,
   configuration: MechConfiguration = MechConfiguration.BIPED,
 ): ReturnType<typeof getMechWeightBreakdown> & {
-  readonly retainedTerms: RetainedEquipmentWeightBreakdown;
+  readonly retainedTerms: RetainedSystemWeightBreakdown;
 } {
   const { engineWeight, retainedEquipmentWeight, retainedTerms, components } =
     resolveEditorInstallationBreakdown(tonnage, selections, configuration);

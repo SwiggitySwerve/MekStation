@@ -1,12 +1,10 @@
 import fs from 'fs';
-import path from 'path';
 
-import { UnitContract } from '@/types/contracts';
 import { getEditorSaveEra } from '@/utils/serialization/CustomUnitSerializer';
 
 import type { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';
 
-import { isDefinitionForFamily } from '../definitionTypes';
+import { loadCatalogAerospaceDefinition } from './aerospaceArmorTechSide.roundTrip.test-helpers';
 
 const directory = 'public/data/units/aerospace';
 const index = JSON.parse(
@@ -14,14 +12,8 @@ const index = JSON.parse(
 ) as {
   units: { id: string; path: string }[];
 };
-export function definition(row: (typeof index.units)[number]) {
-  const value = UnitContract.parse(
-    JSON.parse(fs.readFileSync(path.join(directory, row.path), 'utf8')),
-  );
-  if (!isDefinitionForFamily('aerospace', value))
-    throw new Error('Wrong catalog family');
-  return value;
-}
+export const definition = (row: (typeof index.units)[number]) =>
+  loadCatalogAerospaceDefinition(row.path);
 export const groups = new Map<string, typeof index.units>();
 for (const row of index.units) {
   const subtype = String(definition(row).subType);

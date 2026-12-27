@@ -1,7 +1,6 @@
 /**
  * The same weapon on the same mech has one length. A gun without a printed
  * barrel of its own takes the muzzle of its twin which has one.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISeatHardpoint } from '../miniatureHierarchy/hardpoints';
 import type { ModuleStyle } from './weapons';

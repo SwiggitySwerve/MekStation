@@ -1,7 +1,6 @@
 /** Experience and abilities from service, over real campaign days. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
-import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { getSPADefinition } from '@/lib/spa';
 import { createCampaign } from '@/types/campaign/Campaign';
@@ -23,6 +22,7 @@ import {
   resetCampaignDays,
   rosterPilot,
 } from './campaignDays.test-helpers';
+import { vaultPilot } from './planBattleOutcome.scenarios';
 
 function campaignWith(options: Partial<ICampaignOptions> = {}): ICampaign {
   return {
@@ -180,14 +180,11 @@ it.each([
 });
 
 describe('abilities for veterans', () => {
-  const flyer = (gunnery: number, piloting: number) =>
-    ({
-      id: 'p1',
-      name: 'p1',
-      skills: { gunnery, piloting },
-      wounds: 0,
-      abilities: [],
-    }) as unknown as IPilot;
+  const flyer = (gunnery: number, piloting: number) => ({
+    ...vaultPilot('p1'),
+    name: 'p1',
+    skills: { gunnery, piloting },
+  });
   const train = (gunnery: number, piloting: number) =>
     usePilotStore.setState({
       pilots: [flyer(gunnery, piloting)],

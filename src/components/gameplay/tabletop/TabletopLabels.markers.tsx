@@ -14,12 +14,6 @@ import { tabletopSideColor } from './TabletopLabels.headingTag';
 export const PLATE_FILL = 'rgba(7, 12, 16, 0.9)';
 export const TARGET_FILL = '#ffd23f';
 const TARGET_INK = '#05090c';
-/** Marker geometry has one owner: the layout reserves the same footprint. */
-const TARGET_GAP = LABEL_TARGET_MARKER.gap;
-const TARGET_ARM = LABEL_TARGET_MARKER.arm;
-const TARGET_CAPTION_PX = LABEL_TARGET_MARKER.captionPx;
-const TARGET_CAPTION_HEIGHT = LABEL_TARGET_MARKER.captionHeight;
-const TARGET_CAPTION_WIDTH = LABEL_TARGET_MARKER.captionWidth;
 
 export function LabelLeader({
   leader: { from, bends, to },
@@ -129,19 +123,21 @@ export function TargetMarker({
   readonly width: number;
   readonly height: number;
 }): React.ReactElement {
-  const left = -TARGET_GAP;
-  const top = -TARGET_GAP;
-  const right = width + TARGET_GAP;
-  const bottom = height + TARGET_GAP;
-  const arm = Math.min(TARGET_ARM, (bottom - top) / 2);
+  // Marker geometry has one owner: the layout reserves the same footprint.
+  const marker = LABEL_TARGET_MARKER;
+  const left = -marker.gap;
+  const top = -marker.gap;
+  const right = width + marker.gap;
+  const bottom = height + marker.gap;
+  const arm = Math.min(marker.arm, (bottom - top) / 2);
   const d = [
     `M${left},${top + arm}V${top}H${left + arm}`,
     `M${right - arm},${top}H${right}V${top + arm}`,
     `M${right},${bottom - arm}V${bottom}H${right - arm}`,
     `M${left + arm},${bottom}H${left}V${bottom - arm}`,
   ].join('');
-  const tabX = width / 2 - TARGET_CAPTION_WIDTH / 2;
-  const tabY = top - TARGET_CAPTION_HEIGHT - LABEL_TARGET_MARKER.captionGap;
+  const tabX = width / 2 - marker.captionWidth / 2;
+  const tabY = top - marker.captionHeight - marker.captionGap;
   return (
     <g data-testid="tabletop-label-target-marker" pointerEvents="none">
       <path
@@ -161,8 +157,8 @@ export function TargetMarker({
       <rect
         x={tabX}
         y={tabY}
-        width={TARGET_CAPTION_WIDTH}
-        height={TARGET_CAPTION_HEIGHT}
+        width={marker.captionWidth}
+        height={marker.captionHeight}
         rx={3}
         fill={TARGET_FILL}
         stroke={TARGET_INK}
@@ -171,10 +167,10 @@ export function TargetMarker({
       <text
         data-testid="tabletop-label-target-caption"
         x={width / 2}
-        y={tabY + TARGET_CAPTION_HEIGHT / 2}
+        y={tabY + marker.captionHeight / 2}
         textAnchor="middle"
         dominantBaseline="central"
-        fontSize={TARGET_CAPTION_PX}
+        fontSize={marker.captionPx}
         fontWeight={800}
         letterSpacing={0.6}
         fill={TARGET_INK}

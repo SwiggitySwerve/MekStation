@@ -147,7 +147,7 @@ export function formatCombatAmmoDelta(
   return `-${impact.ammoConsumed}${remainingLabel}`;
 }
 
-function formatCombatAmmoImpacts(combat: ICombatRangeHex): string[] {
+export function formatCombatAmmoImpacts(combat: ICombatRangeHex): string[] {
   return combat.availableWeaponImpacts
     .filter((impact) => impact.ammoConsumed > 0)
     .map((impact) => formatCombatAmmoImpact(impact));

@@ -14,7 +14,6 @@
  * producer 2 opening (`historicalBattleEvents`), as hosted matches stored them before.
  */
 
-import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -76,6 +75,7 @@ import {
 import { ServerMatchHost } from '../ServerMatchHost';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
 import { stepRecoveryTurn } from './interactiveRecoveryTurn.test-helpers';
+import { strictCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 const AT = '2026-12-12T12:00:00.000Z';
 
@@ -145,18 +145,7 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
     resetSQLiteService();
     getSQLiteService({ path: path.join(dir, 'journal.db') }).initialize();
     store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
-    global.fetch = (async (input) => {
-      const url = new URL(String(input), 'http://localhost');
-      const body = readFileSync(
-        path.join(process.cwd(), 'public', decodeURIComponent(url.pathname)),
-        'utf8',
-      );
-      return {
-        ok: true,
-        status: 200,
-        json: async () => JSON.parse(body) as unknown,
-      } as Response;
-    }) as typeof fetch;
+    global.fetch = strictCatalogFetch();
   });
 
   afterEach(async () => {

@@ -1,6 +1,5 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { D6Roller } from '@/utils/gameplay/hitLocation';
-import type { IPSRBatchResult } from '@/utils/gameplay/pilotingSkillRolls';
 
 import {
   GameEventType,
@@ -9,11 +8,17 @@ import {
   type IGameEvent,
   type IGameState,
   type IHexGrid,
+  type IPendingPSR,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { lostLegPSR } from '@/utils/gameplay/lostLegFall';
 import { failedBogDownGrantsJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
+import {
+  type IPSRBatchResult,
+  resolveAllPSRs,
+} from '@/utils/gameplay/pilotingSkillRolls';
+import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 import { entryAt } from '@/utils/indexed';
 
 import type { SeededRandom } from '../../core/SeededRandom';
@@ -23,7 +28,6 @@ import {
   DEFAULT_PILOTING,
 } from '../SimulationRunnerConstants';
 import { emitPsrResolvedEvents } from './postCombatPsrEvents';
-import { resolveRunnerPSRs } from './psrEdgeRerolls';
 import { applyRunnerUnitFall, type IRunnerFallContext } from './runnerUnitFall';
 import {
   appendPsrTriggeredEvent,
@@ -39,6 +43,36 @@ interface IPsrPhaseRuntime extends IRunnerFallContext {
 
 function componentDamageFor(unit: IUnitGameState): IComponentDamageState {
   return unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
+}
+
+/** A player's battle rolls through the same `resolveAllPSRs`. */
+export function resolveRunnerPSRs(options: {
+  readonly unit: IUnitGameState;
+  readonly pendingPSRs: readonly IPendingPSR[];
+  readonly componentDamage: IComponentDamageState;
+  readonly pilotingSkill: number;
+  readonly d6Roller: D6Roller;
+  /** The runner keeps the critical slots beside the unit. */
+  readonly manifest?: CriticalSlotManifest;
+  readonly optionalRules?: readonly string[];
+  readonly grid: IHexGrid | undefined;
+}): IPSRBatchResult {
+  const { unit } = options;
+  return resolveAllPSRs({
+    pilotingSkill: options.pilotingSkill,
+    pendingPSRs: options.pendingPSRs,
+    componentDamage: options.componentDamage,
+    pilotWounds: unit.pilotWounds,
+    diceRoller: options.d6Roller,
+    ...buildPsrUnitModifierInputs(
+      {
+        ...unit,
+        criticalSlotManifest: options.manifest ?? unit.criticalSlotManifest,
+      },
+      { grid: options.grid },
+    ),
+    optionalRules: options.optionalRules,
+  });
 }
 
 function applyPsrStuckResult(options: {

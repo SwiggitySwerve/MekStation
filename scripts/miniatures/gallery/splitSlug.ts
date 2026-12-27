@@ -1,7 +1,6 @@
 /**
  * A split autocannon can share its casting with the upper arm while the
  * opposite fist hides almost the entire length of two separate sleeves.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

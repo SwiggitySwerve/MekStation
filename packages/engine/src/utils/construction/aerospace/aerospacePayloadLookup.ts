@@ -192,9 +192,7 @@ export function collectAerospaceLocationEntries(
   document: IBlkDocument,
   family: AerospacePayloadFamily,
 ): Array<[string, readonly string[]]> {
-  const entries = Object.entries(document.equipmentByLocation).map(
-    ([loc, lines]): [string, readonly string[]] => [loc, lines],
-  );
+  const entries = Object.entries(document.equipmentByLocation);
   // BLKDropshipFile.java:237-245: legacy LongTomIIICannon transporter injects
   // ISLongTom + ISLongTomAmmo:125 into Nose.
   if (

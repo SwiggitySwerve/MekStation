@@ -1,6 +1,5 @@
 /**
  * Independent triangle tests on candidate weapons before material merging.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

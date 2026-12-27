@@ -136,8 +136,7 @@ export interface VehicleBVInput {
 /**
  * Vehicle BV breakdown — populated on unit state.
  *
- * Keys called out in the spec delta: defensive, offensive, pilotMultiplier,
- * turretModifier, final (plus supporting fields for the status-bar dialog).
+ * Feeds the status bar and its BV dialog.
  */
 export interface IVehicleBVBreakdown {
   /** Defensive BV component (post-defensive-factor). */

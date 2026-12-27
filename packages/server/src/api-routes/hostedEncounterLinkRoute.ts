@@ -15,10 +15,7 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type {
-  IMatchMeta,
-  IMatchStore,
-} from '@/lib/multiplayer/server/IMatchStore';
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import {
   initializeApiDatabase,
@@ -50,7 +47,7 @@ import {
   requireCoopMissionMember,
 } from '@/lib/multiplayer/server/coopMissionAdmission';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
-import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
+import { findMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import { completeHostedEncounterIfEnded } from '@/lib/multiplayer/server/matchCompletion';
 import { retryMatchReplay } from '@/lib/multiplayer/server/publishMatchReplay';
 import { validateContractLaunchLinkage } from '@/services/encounter/EncounterLifecycle';
@@ -74,18 +71,6 @@ class HostedLinkRefusal extends Error {
     readonly code: string,
   ) {
     super(code);
-  }
-}
-
-async function readMatch(
-  store: IMatchStore,
-  matchId: string,
-): Promise<IMatchMeta | null> {
-  try {
-    return await store.getMatchMeta(matchId);
-  } catch (error) {
-    if (isMatchNotFound(error)) return null;
-    throw error;
   }
 }
 
@@ -181,7 +166,7 @@ export default async function handler(
 
   try {
     const store = getDefaultMatchStore();
-    const meta = await readMatch(store, body.missionMatchId);
+    const meta = await findMatchMeta(store, body.missionMatchId);
     requireAcceptedMission(meta, body, auth.playerId);
     const entry = await requireCurrentGm(body, auth.playerId);
     const db = getSQLiteService().getDatabase();

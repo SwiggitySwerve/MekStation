@@ -2,16 +2,7 @@ import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
 import { getBreakGrappleAttackToHitModifiers } from './breakGrappleEligibility';
 import { getBrushOffAttackToHitModifiers } from './brushOffEligibility';
-import {
-  FLAIL_TO_HIT_MODIFIER,
-  HATCHET_TO_HIT_MODIFIER,
-  LANCE_TO_HIT_MODIFIER,
-  MACE_TO_HIT_MODIFIER,
-  RETRACTABLE_BLADE_TO_HIT_MODIFIER,
-  SWORD_TO_HIT_MODIFIER,
-  TOOL_TO_HIT_MODIFIERS,
-  WRECKING_BALL_TO_HIT_MODIFIER,
-} from './constants';
+import { WEAPON_TO_HIT_MODIFIERS } from './constants';
 import { getGrappleAttackToHitModifiers } from './grappleEligibility';
 import {
   armActuatorDown,
@@ -240,42 +231,10 @@ export function calculateMeleeWeaponToHit(
     return refusedToHit(restriction, input.pilotingSkill);
   }
 
-  let weaponMod = 0;
-  switch (input.attackType) {
-    case 'hatchet':
-      weaponMod = HATCHET_TO_HIT_MODIFIER;
-      break;
-    case 'sword':
-      weaponMod = SWORD_TO_HIT_MODIFIER;
-      break;
-    case 'mace':
-      weaponMod = MACE_TO_HIT_MODIFIER;
-      break;
-    case 'lance':
-      weaponMod = LANCE_TO_HIT_MODIFIER;
-      break;
-    case 'retractable-blade':
-      weaponMod = RETRACTABLE_BLADE_TO_HIT_MODIFIER;
-      break;
-    case 'flail':
-      weaponMod = FLAIL_TO_HIT_MODIFIER;
-      break;
-    case 'wrecking-ball':
-      weaponMod = WRECKING_BALL_TO_HIT_MODIFIER;
-      break;
-    case 'backhoe':
-    case 'chainsaw':
-    case 'dual-saw':
-    case 'combine':
-    case 'mining-drill':
-    case 'pile-driver':
-    case 'rock-cutter':
-    case 'spot-welder':
-    case 'chain-whip':
-    case 'vibroblade':
-      weaponMod = TOOL_TO_HIT_MODIFIERS[input.attackType];
-      break;
-  }
+  const weaponMod =
+    WEAPON_TO_HIT_MODIFIERS[
+      input.attackType as keyof typeof WEAPON_TO_HIT_MODIFIERS
+    ] ?? 0;
 
   const automaticSuccess = gunEmplacementAutomaticSuccess(input);
   if (automaticSuccess) return automaticSuccess;

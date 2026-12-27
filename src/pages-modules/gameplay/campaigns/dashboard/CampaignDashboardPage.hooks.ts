@@ -1,6 +1,8 @@
 import type React from 'react';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type { CampaignLaunchHeadRead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
@@ -95,10 +97,7 @@ export function usePendingOutcomes(): readonly ICombatOutcome[] {
   );
 
   useEffect(() => {
-    // Subscribe to the slice we care about. The default subscribe fires
-    // on every state change; a small equality check on length + first
-    // matchId keeps the banner from re-rendering when only unrelated
-    // campaign fields change.
+    // Every state change lands here; keep the list unless a matchId changed.
     return store.subscribe((next) => {
       setOutcomes((prev) => {
         const a = prev;
@@ -170,33 +169,10 @@ export function useDailyBattleAudit(): readonly IDailyBattleAuditEntry[] {
  */
 export function useOutcomeApplyErrors(): Readonly<Record<string, string>> {
   const store = useCampaignStore();
-  const [errors, setErrors] = useState<Readonly<Record<string, string>>>(
-    () => store.getState().outcomeApplyErrors,
+  return useStore(
+    store,
+    useShallow((state) => state.outcomeApplyErrors),
   );
-  useEffect(() => {
-    return store.subscribe((next) => {
-      setErrors((prev) => {
-        const a = prev;
-        const b = next.outcomeApplyErrors;
-        // Reference equality first; fall back to keys-length + key match.
-        if (a === b) return prev;
-        const aKeys = Object.keys(a);
-        const bKeys = Object.keys(b);
-        if (aKeys.length === bKeys.length) {
-          let same = true;
-          for (const k of aKeys) {
-            if (a[k] !== b[k]) {
-              same = false;
-              break;
-            }
-          }
-          if (same) return prev;
-        }
-        return { ...b };
-      });
-    });
-  }, [store]);
-  return errors;
 }
 
 /**

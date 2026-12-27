@@ -389,8 +389,6 @@ describe('other ground units backing up a level', () => {
   });
 });
 
-// ProtoMechs do not load into a battle yet, so their catalog movement is
-// checked where an order is checked.
 describe('a ProtoMech backing up a level', () => {
   const PROTO = 'protomechs/Basilisk 2.json';
   const commit = (optionalRules: readonly string[], level: number) => {

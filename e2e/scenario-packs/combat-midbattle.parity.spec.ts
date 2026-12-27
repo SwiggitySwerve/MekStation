@@ -17,10 +17,11 @@
  * the loaded session recovers.
  */
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { readRecoverySnapshot } from '../helpers/recoverySnapshot';
 import { loadEncounterPack } from '../helpers/scenarioPackLoading';
 import { getManifestEntry } from './manifest';
 
@@ -99,85 +100,6 @@ function readCombatMidbattleRoster(): CombatMidbattleRoster {
   };
 }
 
-// =============================================================================
-// Recovery-invariant snapshot (mirrors active-session-recovery.spec.ts's
-// expectMirroredRosterRecovered / readMirroredRosterSnapshot)
-// =============================================================================
-
-interface ExposedInteractiveSession {
-  readonly getMovementCapability: (unitId: string) => unknown;
-}
-interface ExposedGameplayState {
-  readonly isLoading?: boolean;
-  readonly error?: string | null;
-  readonly session?: {
-    readonly id?: string;
-    readonly events?: readonly { readonly type?: string }[];
-    readonly currentState?: {
-      readonly status?: string;
-      readonly units?: Record<string, unknown>;
-    };
-  };
-  readonly interactiveSession?: ExposedInteractiveSession | null;
-}
-interface ExposedZustandStores {
-  readonly gameplay?: { readonly getState: () => ExposedGameplayState };
-}
-
-interface CombatMidbattleSnapshot {
-  readonly isLoading: boolean | undefined;
-  readonly error: string | null | undefined;
-  readonly sessionId: string | undefined;
-  readonly status: string | undefined;
-  readonly hasInteractiveSession: boolean;
-  readonly deployedCapabilityPresent: Record<string, boolean>;
-  readonly bareCanonicalRefCapabilityPresent: boolean;
-  readonly unitCount: number;
-  readonly eventTypes: readonly string[];
-}
-
-async function readCombatMidbattleSnapshot(
-  page: Page,
-  deployedIds: readonly string[],
-  bareCanonicalRef: string,
-): Promise<CombatMidbattleSnapshot> {
-  return page.evaluate(
-    ({ ids, bareRef }) => {
-      const stores = (
-        window as unknown as { __ZUSTAND_STORES__?: ExposedZustandStores }
-      ).__ZUSTAND_STORES__;
-      const state = stores?.gameplay?.getState();
-      const interactiveSession = state?.interactiveSession;
-
-      const deployedCapabilityPresent: Record<string, boolean> = {};
-      for (const id of ids) {
-        deployedCapabilityPresent[id] =
-          !!interactiveSession &&
-          interactiveSession.getMovementCapability(id) !== null;
-      }
-
-      return {
-        isLoading: state?.isLoading,
-        error: state?.error,
-        sessionId: state?.session?.id,
-        status: state?.session?.currentState?.status,
-        hasInteractiveSession:
-          interactiveSession !== null && interactiveSession !== undefined,
-        deployedCapabilityPresent,
-        bareCanonicalRefCapabilityPresent:
-          !!interactiveSession &&
-          interactiveSession.getMovementCapability(bareRef) !== null,
-        unitCount: Object.keys(state?.session?.currentState?.units ?? {})
-          .length,
-        eventTypes: (state?.session?.events ?? []).map(
-          (event) => event.type ?? '',
-        ),
-      };
-    },
-    { ids: deployedIds, bareRef: bareCanonicalRef },
-  );
-}
-
 test.describe(
   'scenario pack parity: combat-midbattle',
   { tag: ['@subsystem:combat'] },
@@ -196,7 +118,7 @@ test.describe(
         timeout: 20_000,
       });
 
-      const snapshot = await readCombatMidbattleSnapshot(
+      const snapshot = await readRecoverySnapshot(
         page,
         roster.deployedIds,
         roster.bareCanonicalRef,

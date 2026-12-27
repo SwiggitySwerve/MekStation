@@ -17,7 +17,7 @@ import React, {
 import { createPortal } from 'react-dom';
 
 import { resolveMovementBandMode } from '@/lib/battle-session/planning/movementBands';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import {
   GamePhase,
   type ITacticalCommand,

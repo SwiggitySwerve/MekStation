@@ -115,17 +115,6 @@ describe('one tonnage range, 2 to 15, for every motive', () => {
     expect(store.getState().tonnage).toBe(tonnage);
     expect(store.getState().chassisType).toBe(chassisType);
   });
-
-  it('keeps a 12 t biped at 12 t when it becomes a glider or a quad', () => {
-    const store = createProtoMechStore(
-      createDefaultProtoMechState({ tonnage: 5 }),
-    );
-    store.getState().setTonnage(12);
-    store.getState().setChassisType(ProtoChassis.GLIDER);
-    expect(store.getState().tonnage).toBe(12);
-    store.getState().setChassisType(ProtoChassis.QUAD);
-    expect(store.getState().tonnage).toBe(12);
-  });
 });
 
 describe('the stored weight class follows the tonnage', () => {

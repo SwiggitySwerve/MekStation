@@ -39,6 +39,7 @@ import {
   createMinimalUnitState,
   toAIUnitState,
 } from '../runner/SimulationRunnerSupport';
+import { walledGrid } from './walledGrid.test-helpers';
 
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const S1: IHexCoordinate = { q: 0, r: 1 };
@@ -50,30 +51,6 @@ function makeAIUnit(overrides: Partial<IUnitGameState> = {}) {
     secondaryFacing: Facing.South,
     ...overrides,
   });
-}
-
-function walledGrid(
-  openHexes: Readonly<
-    Record<string, { readonly terrain?: string; readonly elevation?: number }>
-  >,
-  radius = 3,
-): IHexGrid {
-  const base = createMinimalGrid(radius);
-  const hexes = new Map(base.hexes);
-  for (const [key, hex] of hexes.entries()) {
-    hexes.set(key, { ...hex, terrain: '', elevation: 5 });
-  }
-  hexes.set(coordToKey(ORIGIN), {
-    ...hexes.get(coordToKey(ORIGIN))!,
-    terrain: '',
-    elevation: 0,
-  });
-  for (const [key, patch] of Object.entries(openHexes)) {
-    const existing = hexes.get(key);
-    if (!existing) throw new Error(`Missing hex ${key}`);
-    hexes.set(key, { ...existing, terrain: '', elevation: 0, ...patch });
-  }
-  return { ...base, hexes };
 }
 
 afterEach(() => {

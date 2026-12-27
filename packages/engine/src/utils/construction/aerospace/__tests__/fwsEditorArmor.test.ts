@@ -63,6 +63,23 @@ function makePickState(
   };
 }
 
+/** Only the hull cap and a reason survive, and auto-allocation refuses. */
+function expectUnavailableFigures(
+  state: FwsArmorEditorState,
+  maximumPoints: number | undefined,
+  reason: RegExp,
+): void {
+  const figures = getFwsArmorEditorFigures(state);
+  expect(figures.maximumPoints).toBe(maximumPoints);
+  expect(figures.availablePoints).toBeUndefined();
+  expect(figures.rawPoints).toBeUndefined();
+  expect(figures.maximumTonnage).toBeUndefined();
+  expect(figures.kgPerPoint).toBeUndefined();
+  expect(figures.installedTonnage).toBeUndefined();
+  expect(figures.reason).toMatch(reason);
+  expect(autoAllocateFwsArmor(state)).toBeNull();
+}
+
 describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
   describe('structural Pick and full AerospaceState compatibility', () => {
     it('accepts a full AerospaceState as well as a minimal structural Pick', () => {
@@ -83,14 +100,7 @@ describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
 
       const fullFigures = getFwsArmorEditorFigures(fullState);
       const pickFigures = getFwsArmorEditorFigures(
-        makePickState({
-          tonnage: 50,
-          usesBarArmor: true,
-          barRating: 6,
-          armorTechRating: 3,
-          armorTonnage: 1,
-          armorAllocation: makeArcs(10, 6, 6, 4),
-        }),
+        makePickState({ armorAllocation: makeArcs(10, 6, 6, 4) }),
       );
 
       expect(fullFigures).toEqual({
@@ -297,13 +307,7 @@ describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
         expect(figures.reason).toBeUndefined();
 
         const allocated = autoAllocateFwsArmor(state);
-        expect(allocated).toEqual({
-          [AerospaceLocation.NOSE]: nose,
-          [AerospaceLocation.LEFT_WING]: leftWing,
-          [AerospaceLocation.RIGHT_WING]: rightWing,
-          [AerospaceLocation.AFT]: aft,
-        });
-        expect(nose + leftWing + rightWing + aft).toBe(availPts);
+        expect(allocated).toEqual(makeArcs(nose, leftWing, rightWing, aft));
       },
     );
 
@@ -463,15 +467,7 @@ describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
           armorAllocation: makeArcs(16),
         });
 
-        const figures = getFwsArmorEditorFigures(state);
-        expect(figures.maximumPoints).toBe(54);
-        expect(figures.availablePoints).toBeUndefined();
-        expect(figures.rawPoints).toBeUndefined();
-        expect(figures.maximumTonnage).toBeUndefined();
-        expect(figures.kgPerPoint).toBeUndefined();
-        expect(figures.installedTonnage).toBeUndefined();
-        expect(figures.reason).toBeDefined();
-        expect(autoAllocateFwsArmor(state)).toBeNull();
+        expectUnavailableFigures(state, 54, /./);
       }
     });
 
@@ -487,15 +483,7 @@ describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
         armorAllocation: makeArcs(16),
       });
 
-      const figures = getFwsArmorEditorFigures(state);
-      expect(figures.maximumPoints).toBe(54);
-      expect(figures.availablePoints).toBeUndefined();
-      expect(figures.rawPoints).toBeUndefined();
-      expect(figures.maximumTonnage).toBeUndefined();
-      expect(figures.kgPerPoint).toBeUndefined();
-      expect(figures.installedTonnage).toBeUndefined();
-      expect(figures.reason).toMatch(/bar/i);
-      expect(autoAllocateFwsArmor(state)).toBeNull();
+      expectUnavailableFigures(state, 54, /bar/i);
     });
   });
 
@@ -736,16 +724,12 @@ describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
         installedTonnage: 0,
       });
 
-      const zeroBudget = getFwsArmorEditorFigures(
-        makePickState({
-          tonnage: 50,
-          usesBarArmor: true,
-          barRating: 10,
-          armorTechRating: 3,
-          armorTonnage: 0,
-          armorAllocation: makeArcs(16),
-        }),
-      );
+      const noBudget = makePickState({
+        barRating: 10,
+        armorTonnage: 0,
+        armorAllocation: makeArcs(16),
+      });
+      const zeroBudget = getFwsArmorEditorFigures(noBudget);
       expect(zeroBudget).toEqual({
         maximumPoints: 54,
         availablePoints: 0,
@@ -754,18 +738,9 @@ describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
         kgPerPoint: 63,
         installedTonnage: 1.5,
       });
-      expect(
-        autoAllocateFwsArmor(
-          makePickState({
-            tonnage: 50,
-            usesBarArmor: true,
-            barRating: 10,
-            armorTechRating: 3,
-            armorTonnage: 0,
-            armorAllocation: makeArcs(16),
-          }),
-        ),
-      ).toEqual(createEmptyAerospaceArmorAllocation());
+      expect(autoAllocateFwsArmor(noBudget)).toEqual(
+        createEmptyAerospaceArmorAllocation(),
+      );
     });
 
     it('fails closed on invalid allocated arc values while retaining valid hull/budget figures', () => {
@@ -809,15 +784,7 @@ describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
           armorAllocation: makeArcs(84),
         };
 
-        const figures = getFwsArmorEditorFigures(fullState);
-        expect(figures.maximumPoints).toBe(84);
-        expect(figures.availablePoints).toBeUndefined();
-        expect(figures.rawPoints).toBeUndefined();
-        expect(figures.maximumTonnage).toBeUndefined();
-        expect(figures.kgPerPoint).toBeUndefined();
-        expect(figures.installedTonnage).toBeUndefined();
-        expect(figures.reason).toMatch(/armor tech rating/i);
-        expect(autoAllocateFwsArmor(fullState)).toBeNull();
+        expectUnavailableFigures(fullState, 84, /armor tech rating/i);
       }
     });
 
@@ -856,15 +823,11 @@ describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
           armorTonnage: 2,
           armorAllocation: makeArcs(16),
         });
-        const figures = getFwsArmorEditorFigures(unsupportedCell);
-        expect(figures.maximumPoints).toBe(54);
-        expect(figures.availablePoints).toBeUndefined();
-        expect(figures.rawPoints).toBeUndefined();
-        expect(figures.maximumTonnage).toBeUndefined();
-        expect(figures.kgPerPoint).toBeUndefined();
-        expect(figures.installedTonnage).toBeUndefined();
-        expect(figures.reason).toMatch(new RegExp(`BAR ${bar}`, 'i'));
-        expect(autoAllocateFwsArmor(unsupportedCell)).toBeNull();
+        expectUnavailableFigures(
+          unsupportedCell,
+          54,
+          new RegExp(`BAR ${bar}`, 'i'),
+        );
       }
     });
 
@@ -890,15 +853,7 @@ describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
       ];
 
       for (const state of patchworkCases) {
-        const figures = getFwsArmorEditorFigures(state);
-        expect(figures.maximumPoints).toBe(64);
-        expect(figures.availablePoints).toBeUndefined();
-        expect(figures.rawPoints).toBeUndefined();
-        expect(figures.maximumTonnage).toBeUndefined();
-        expect(figures.kgPerPoint).toBeUndefined();
-        expect(figures.installedTonnage).toBeUndefined();
-        expect(figures.reason).toMatch(/patchwork/i);
-        expect(autoAllocateFwsArmor(state)).toBeNull();
+        expectUnavailableFigures(state, 64, /patchwork/i);
       }
     });
 
@@ -911,15 +866,7 @@ describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
         armorTonnage: 2,
         armorAllocation: makeArcs(16),
       });
-      const figures = getFwsArmorEditorFigures(state);
-      expect(figures.maximumPoints).toBe(54);
-      expect(figures.availablePoints).toBeUndefined();
-      expect(figures.rawPoints).toBeUndefined();
-      expect(figures.maximumTonnage).toBeUndefined();
-      expect(figures.kgPerPoint).toBeUndefined();
-      expect(figures.installedTonnage).toBeUndefined();
-      expect(figures.reason).toBeDefined();
-      expect(autoAllocateFwsArmor(state)).toBeNull();
+      expectUnavailableFigures(state, 54, /./);
     });
 
     it('fails closed on invalid armorTonnage while keeping hull cap, density, max tonnage, and installedTonnage', () => {
@@ -954,15 +901,7 @@ describe('getFwsArmorEditorFigures and autoAllocateFwsArmor', () => {
           armorTonnage: 1,
           armorAllocation: makeArcs(16),
         });
-        const figures = getFwsArmorEditorFigures(state);
-        expect(figures.maximumPoints).toBeUndefined();
-        expect(figures.availablePoints).toBeUndefined();
-        expect(figures.rawPoints).toBeUndefined();
-        expect(figures.maximumTonnage).toBeUndefined();
-        expect(figures.kgPerPoint).toBeUndefined();
-        expect(figures.installedTonnage).toBeUndefined();
-        expect(figures.reason).toBeDefined();
-        expect(autoAllocateFwsArmor(state)).toBeNull();
+        expectUnavailableFigures(state, undefined, /./);
       }
     });
   });

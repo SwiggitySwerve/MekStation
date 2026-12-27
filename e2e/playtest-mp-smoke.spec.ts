@@ -3,19 +3,11 @@
  *
  * Scripted UAT per `~/.claude/plans/snappy-sprouting-giraffe.md` Phase 4.
  *
- * Scope (what this spec covers):
- *   - Multiplayer hub route mounts (`/multiplayer`)
- *   - Matchmaking browser renders (`MatchBrowser` testid + empty state)
- *   - Create-match + join-match form gates render
- *   - Spectate route at `/multiplayer/spectate/[matchId]` mounts cleanly
- *     for a non-existent match (must render the "match-closed" panel,
- *     not crash)
- *   - No critical console errors across the walk
+ * Scope: the hub mounts in the browser (any heading) and the spectate route
+ * for a made-up match renders a heading or the match-closed panel.
  *
  * Explicitly out of scope:
- *   - Actual two-window match flow (requires vault-password setup that
- *     can't be scripted deterministically without compromising the
- *     vault auth boundary)
+ *   - The two-window match flow: see multiplayer-live-vault-auth.spec.ts
  *   - Spectator joining a live match
  *   - Server-kill + reconnect durability
  *   - Host migration
@@ -29,6 +21,8 @@
  */
 
 import { test, expect, type Page, type ConsoleMessage } from '@playwright/test';
+
+import { gotoUntilLoaded as gotoMp } from './helpers/navigation';
 
 // =============================================================================
 // Configuration
@@ -85,22 +79,6 @@ function newErrorCapture(): IErrorCapture {
 // =============================================================================
 // Helpers
 // =============================================================================
-
-/**
- * Navigate with retry. Dev mode compiles each route on first hit; the
- * `ERR_ABORTED` retry pattern from Phase 3 applies here too.
- */
-async function gotoMp(page: Page, url: string): Promise<void> {
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
-      return;
-    } catch (err) {
-      if (attempt === 3) throw err;
-      await page.waitForTimeout(750 * attempt);
-    }
-  }
-}
 
 // =============================================================================
 // Hub + matchmaking browser

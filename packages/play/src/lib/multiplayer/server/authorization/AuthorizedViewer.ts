@@ -21,9 +21,6 @@
  *   `non-human-principal` failure. Non-human subsystems must mint
  *   their own capabilities; nothing here converts one into human viewer
  *   authority.
- * - The cache is REVISION-BOUND: entries carry the membership revision
- *   they were minted at, every resolve re-reads the source's current
- *   revision, and a mismatch discards the cached context.
  *
  * The membership SOURCE is a server-internal port;
  * `MatchSeatMembershipSource` implements it over durable state.
@@ -71,12 +68,11 @@ export interface IMembershipRecord {
  * Server-internal membership port.
  *
  * REVISION INVARIANT the durable adapter MUST uphold:
- * `currentMembershipRevision` is a SESSION-SCOPED membership epoch -
+ * `membershipRevision` is a SESSION-SCOPED membership epoch -
  * ANY membership change in the session (join, leave, role change,
  * ownership change, revocation) bumps it, and every row returned by
- * `lookupMembership` carries the epoch current at its last write. The
- * resolver's cache compares a viewer's minted epoch to the session
- * epoch, so an un-bumped change would go unnoticed and a
+ * `lookupMembership` carries the epoch current at its last write. An
+ * un-bumped change would go unnoticed by the delivery epoch guards and a
  * per-principal-only revision would fail-closed unaffected members
  * (safe but wasteful) - the epoch contract is the intended semantics.
  */
@@ -85,7 +81,6 @@ export interface IMembershipSource {
     principalId: string,
     campaignSessionId: string,
   ): Promise<IMembershipRecord | null>;
-  currentMembershipRevision(campaignSessionId: string): Promise<number>;
 }
 
 export type AuthorizedViewerFailureCode =
@@ -182,18 +177,9 @@ export function isAuthorizedViewer(
   );
 }
 
-// Resolver with revision-bound cache.
-
-interface ICacheEntry {
-  readonly viewer: IAuthorizedViewer;
-  readonly revision: number;
-}
+// Membership resolver.
 
 export class AuthorizedViewerResolver {
-  private readonly cache = new Map<string, ICacheEntry>();
-  /** Source lookups performed - lets tests pin cache behavior. */
-  public lookups = 0;
-
   public constructor(private readonly source: IMembershipSource) {}
 
   /**
@@ -216,36 +202,10 @@ export class AuthorizedViewerResolver {
         'campaignSessionId must not be empty',
       );
 
-    const cacheKey = `${JSON.stringify([principal.principalId, campaignSessionId])}`;
-    const currentRevision =
-      await this.source.currentMembershipRevision(campaignSessionId);
-    const cached = this.cache.get(cacheKey);
-    if (cached && cached.revision === currentRevision) return cached.viewer;
-    this.cache.delete(cacheKey);
-
-    this.lookups += 1;
-    const looked = await this.source.lookupMembership(
+    const record = await this.source.lookupMembership(
       principal.principalId,
       campaignSessionId,
     );
-    // Snapshot the row's fields ONCE before any check: a hostile
-    // getter-based object cannot present one value to the bind checks
-    // and another to the mint.
-    const record: IMembershipRecord | null =
-      looked === null
-        ? null
-        : {
-            principalId: looked.principalId,
-            principalKind: looked.principalKind,
-            campaignId: looked.campaignId,
-            campaignSessionId: looked.campaignSessionId,
-            matchId: looked.matchId,
-            participantId: looked.participantId,
-            role: looked.role,
-            ownedForceIds: [...looked.ownedForceIds],
-            membershipRevision: looked.membershipRevision,
-            active: looked.active,
-          };
     if (record === null || !record.active)
       throw new AuthorizedViewerError(
         'no-active-membership',
@@ -269,11 +229,6 @@ export class AuthorizedViewerResolver {
         'Non-human principals never receive viewer authority',
       );
 
-    const viewer = mintViewer(record);
-    this.cache.set(cacheKey, {
-      viewer,
-      revision: record.membershipRevision,
-    });
-    return viewer;
+    return mintViewer(record);
   }
 }

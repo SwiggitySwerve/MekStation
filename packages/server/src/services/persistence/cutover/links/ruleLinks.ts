@@ -1,9 +1,5 @@
 /**
- * Phase 5 rule evidence in the campaign store: the staged battle-rule
- * decision, SetHouseRules receipts and shared review offers. Decisions and
- * receipts are read through their owners' own readers, on a handle that
- * still refuses any statement that could write, so the inventory applies
- * exactly the owners' consistency rules. Receipt fingerprints and review
+ * Rule evidence in the campaign store. Receipt fingerprints and review
  * bindings are private hashes over request and seat identity that SQLite
  * does not hold, so they are carried only inside the table digests.
  */

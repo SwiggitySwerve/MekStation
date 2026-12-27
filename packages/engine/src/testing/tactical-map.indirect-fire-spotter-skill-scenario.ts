@@ -1,14 +1,12 @@
 import type { IApplyAttackInput } from '@/engine/InteractiveSession.actions';
 import type { ICombatRangeHex, IGameState, IHexGrid } from '@/types/gameplay';
 
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { entryAt } from '@/utils/indexed';
 
+import { tacticalMapCombatProjection } from './tactical-map.arc-scenario-helpers';
 import {
-  requireCombatProjection,
-  tacticalMapCombatSession,
+  tacticalMapAttackCommitInput,
   tacticalMapSelectedWeapons,
-  tacticalMapWeaponsByUnit,
 } from './tactical-map.combat-scenarios';
 import { createTacticalMapTerrainGrid } from './tactical-map.fixture-helpers';
 import {
@@ -71,37 +69,24 @@ if (!tacticalMapSpotterSkillIndirectFireAttackerToken) {
 }
 
 export const tacticalMapSpotterSkillIndirectFireCombatProjection: ICombatRangeHex =
-  requireCombatProjection(
-    deriveCombatRangeHexes({
-      attacker: tacticalMapSpotterSkillIndirectFireAttackerToken,
-      targetUnitId: tacticalMapSpotterSkillIndirectFireTargetId,
-      hexes: Array.from(
-        tacticalMapSpotterSkillIndirectFireProjectionGrid.hexes.values(),
-        (hex) => hex.coord,
-      ),
-      grid: tacticalMapSpotterSkillIndirectFireProjectionGrid,
-      tokens: tacticalMapSpotterSkillIndirectFireTokens,
-      weapons: tacticalMapSelectedWeapons(
-        tacticalMapSpotterSkillIndirectFireSelectedWeaponIds,
-      ),
-      combatState: tacticalMapSpotterSkillIndirectFireCombatState,
-    }).find(
-      (projection) =>
-        projection.hex.q === tacticalMapIndirectFireTargetHex.q &&
-        projection.hex.r === tacticalMapIndirectFireTargetHex.r,
+  tacticalMapCombatProjection({
+    attacker: tacticalMapSpotterSkillIndirectFireAttackerToken,
+    targetUnitId: tacticalMapSpotterSkillIndirectFireTargetId,
+    targetHex: tacticalMapIndirectFireTargetHex,
+    grid: tacticalMapSpotterSkillIndirectFireProjectionGrid,
+    tokens: tacticalMapSpotterSkillIndirectFireTokens,
+    weapons: tacticalMapSelectedWeapons(
+      tacticalMapSpotterSkillIndirectFireSelectedWeaponIds,
     ),
-  );
+    combatState: tacticalMapSpotterSkillIndirectFireCombatState,
+  });
 
 export function tacticalMapSpotterSkillIndirectFireCommitInput(): IApplyAttackInput {
-  return {
-    session: tacticalMapCombatSession({
-      tokens: tacticalMapSpotterSkillIndirectFireTokens,
-      combatState: tacticalMapSpotterSkillIndirectFireCombatState,
-    }),
-    weaponsByUnit: tacticalMapWeaponsByUnit(),
-    attackerId: 'attacker',
+  return tacticalMapAttackCommitInput({
+    tokens: tacticalMapSpotterSkillIndirectFireTokens,
+    combatState: tacticalMapSpotterSkillIndirectFireCombatState,
     targetId: tacticalMapSpotterSkillIndirectFireTargetId,
     weaponIds: tacticalMapSpotterSkillIndirectFireSelectedWeaponIds,
     grid: tacticalMapSpotterSkillIndirectFireGrid(),
-  };
+  });
 }

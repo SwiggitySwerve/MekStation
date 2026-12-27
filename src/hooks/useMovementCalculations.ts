@@ -38,8 +38,6 @@ export interface MovementCalculationsInput {
   cockpitType?: string;
   /** Armor type; hardened armor slows the run */
   armorType?: string;
-  /** Current jump MP */
-  jumpMP: number;
   /** Jump jet type */
   jumpJetType: JumpJetType;
   /** Movement enhancement (MASC, TSM, etc.) */
@@ -49,7 +47,7 @@ export interface MovementCalculationsInput {
 export interface MovementCalculationsResult {
   /** Current Walk MP (derived from engine rating / tonnage) */
   walkMP: number;
-  /** Current Run MP (ceil of walk × 1.5) */
+  /** Current Run MP; the armor type can slow it */
   runMP: number;
   /** Valid Walk MP range for this tonnage */
   walkMPRange: { min: number; max: number };
@@ -71,28 +69,6 @@ export interface MovementCalculationsResult {
 // Hook
 // =============================================================================
 
-/**
- * Hook for movement-related calculations.
- *
- * Provides derived movement stats and helper functions for the Structure tab.
- *
- * @example
- * ```tsx
- * const {
- *   walkMP,
- *   runMP,
- *   walkMPRange,
- *   maxJumpMP,
- *   clampWalkMP,
- * } = useMovementCalculations({
- *   tonnage: 50,
- *   engineRating: 200,
- *   jumpMP: 4,
- *   jumpJetType: JumpJetType.STANDARD,
- *   enhancement: null,
- * });
- * ```
- */
 export function useMovementCalculations(
   input: MovementCalculationsInput,
 ): MovementCalculationsResult {
@@ -183,7 +159,6 @@ export function useMovementCalculations(
 export interface EnhancementOption {
   value: MovementEnhancementType | null;
   label: string;
-  description?: string;
 }
 
 /**
@@ -192,17 +167,10 @@ export interface EnhancementOption {
 export function getEnhancementOptions(): EnhancementOption[] {
   return [
     { value: null, label: 'None' },
-    {
-      value: MovementEnhancementType.MASC,
-      label: 'MASC',
-      description:
-        'Sprint = Walk × 2 when activated. Risk of leg damage on failed roll.',
-    },
+    { value: MovementEnhancementType.MASC, label: 'MASC' },
     {
       value: MovementEnhancementType.TSM,
       label: 'Triple Strength Myomer',
-      description:
-        'Activates at 9+ heat: +2 Walk MP, but -1 from heat penalty = net +1 MP. Doubles physical attack damage.',
     },
   ];
 }

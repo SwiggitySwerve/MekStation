@@ -2,7 +2,6 @@
  * Recover an extended left-arm blade directly from its labelled artist print.
  * A pivoted blade has a retaining pin. A sliding knife enters the end of a
  * low rail. Both leave their original housings on the forearm when removed.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';

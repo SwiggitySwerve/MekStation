@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry, Ray, Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -34,6 +33,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { IGalleryGeometry, IRemoval } from '../gallery/types';
 
 import { fitPodFaces } from '../gallery/pods';
+import { geometrySurface } from './geometrySurface.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 75;
@@ -58,13 +58,7 @@ const body = [G.Upper, G.Lower].map((group) => {
     group === G.Upper
       ? new BoxGeometry(11, 6, 20).translate(7, cap - 3, 40)
       : new BoxGeometry(5, 5, 20).translate(0, 0, 10);
-  return {
-    group,
-    material: M.Frame,
-    positions: Float32Array.from(box.getAttribute('position').array),
-    normals: Float32Array.from(box.getAttribute('normal').array),
-    indices: Uint32Array.from(box.getIndex()!.array),
-  };
+  return geometrySurface(box, M.Frame, group);
 });
 
 // The setback varies separately from the visible plate thickness.

@@ -27,47 +27,11 @@
  * controlled input rather than a second rule under test.
  */
 
-import type { CombatLocationValues } from '@/types/gameplay';
-
-import type { IUnitDamageState, RearArmorLocation } from '../types';
+import type { IUnitDamageState } from '../types';
 
 import { applyDamageWithTransfer } from '../location';
 import { resolveDamage } from '../resolve';
-
-const ZERO: CombatLocationValues = {
-  head: 0,
-  center_torso: 0,
-  center_torso_rear: 0,
-  left_torso: 0,
-  left_torso_rear: 0,
-  right_torso: 0,
-  right_torso_rear: 0,
-  left_arm: 0,
-  right_arm: 0,
-  left_leg: 0,
-  right_leg: 0,
-};
-
-function damageState(
-  armor: Partial<CombatLocationValues>,
-  rearArmor: Partial<Record<RearArmorLocation, number>>,
-  structure: Partial<CombatLocationValues>,
-): IUnitDamageState {
-  return {
-    armor: { ...ZERO, ...armor },
-    rearArmor: {
-      center_torso: 0,
-      left_torso: 0,
-      right_torso: 0,
-      ...rearArmor,
-    },
-    structure: { ...ZERO, ...structure },
-    destroyedLocations: [],
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-  };
-}
+import { damageState } from './damageState.test-helpers';
 
 /** Right arm 5 armor / 8 structure; right torso 10 armor / 12 structure. */
 function armAndTorso(): IUnitDamageState {

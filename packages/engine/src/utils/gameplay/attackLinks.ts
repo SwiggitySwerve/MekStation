@@ -1,12 +1,10 @@
 import type {
-  IBattleArmorCombatState,
   IGameState,
   IPhysicalAttackResolvedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
 
-import type { IInfantryCombatState } from './infantry/state';
-
+import { swarmHostId } from './battlearmor/swarm';
 import { chainWhipPartnerId } from './chainWhipHold';
 import { getUnitOperability } from './unitOperability';
 
@@ -99,19 +97,36 @@ export function releaseChainWhipOnMove(
 }
 
 /** Preserve the historical event-fold shape: remove the optional target key. */
-export function removeSquadSwarmState(
-  state: IBattleArmorCombatState,
-): IBattleArmorCombatState {
-  const { swarmingUnitId: _swarmingUnitId, ...squadState } = state;
-  return squadState;
+function withoutSwarmTarget<T extends { readonly swarmingUnitId?: string }>(
+  state: T,
+): Omit<T, 'swarmingUnitId'> {
+  const { swarmingUnitId: _swarmingUnitId, ...rest } = state;
+  return rest;
 }
 
-/** The same for a platoon that swarms. */
-export function removePlatoonSwarmState(
-  state: IInfantryCombatState,
-): IInfantryCombatState {
-  const { swarmingUnitId: _swarmingUnitId, ...platoonState } = state;
-  return platoonState;
+/** A squad or platoon off the unit it swarms. */
+export function detachedSwarmer(unit: IUnitGameState): IUnitGameState {
+  const { combatState } = unit;
+  return {
+    ...unit,
+    isSwarming: false,
+    ...(combatState?.kind === 'squad'
+      ? {
+          combatState: {
+            ...combatState,
+            state: withoutSwarmTarget(combatState.state),
+          },
+        }
+      : {}),
+    ...(combatState?.kind === 'platoon'
+      ? {
+          combatState: {
+            ...combatState,
+            state: withoutSwarmTarget(combatState.state),
+          },
+        }
+      : {}),
+  };
 }
 
 /**
@@ -156,30 +171,9 @@ function releaseUnitLinks(
   if (sharesGrapple && hasGrapple)
     next = { ...next, ...releasedGrappleState() };
 
-  const squad =
-    unit.combatState?.kind === 'squad' ? unit.combatState : undefined;
-  const detachSquad =
-    squad?.state.swarmingUnitId !== undefined &&
-    (isExiting || squad.state.swarmingUnitId === exited.id);
-  if (detachSquad && squad) {
-    next = {
-      ...next,
-      isSwarming: false,
-      combatState: { ...squad, state: removeSquadSwarmState(squad.state) },
-    };
-  } else if (
-    unit.combatState?.kind === 'platoon' &&
-    unit.combatState.state.swarmingUnitId !== undefined &&
-    (isExiting || unit.combatState.state.swarmingUnitId === exited.id)
-  ) {
-    next = {
-      ...next,
-      isSwarming: false,
-      combatState: {
-        ...unit.combatState,
-        state: removePlatoonSwarmState(unit.combatState.state),
-      },
-    };
+  const hostId = swarmHostId(unit);
+  if (hostId !== undefined && (isExiting || hostId === exited.id)) {
+    next = detachedSwarmer(next);
   } else if (isExiting && unit.isSwarming === true) {
     next = { ...next, isSwarming: false };
   }

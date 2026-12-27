@@ -1,20 +1,7 @@
 /**
- * Shared Dynamic Pip Engine
- *
- * Computes armor and structure pip positions from a template's `<rect>`
- * region geometry, generalizing the dynamic layout logic in `armor.ts`
- * so every unit family (mech / vehicle / aerospace / protomech) lays
- * out pips through one engine.
- *
- * The engine builds on `ArmorPipLayout` — the proven MegaMekLab-derived
- * region-geometry layout (mirroring `ArmorPipLayout.java` +
- * `PrintEntity.java`) — and surfaces its alternate-clustering flag
- * (`groupByFive`, `ArmorPipLayout.java`'s grouped-by-five placement) so
- * callers can request clustered pip placement.
- *
- * Region rect geometry is read from the `<rect>` `x/y/width/height`
- * attributes (`Bounds.fromRect`). When a caller instead measures via
- * `getBBox()`, the template SVG MUST be mounted in a live DOM first —
+ * Places armor and structure pips in a template's `<rect>` regions through
+ * `ArmorPipLayout` (MegaMekLab `ArmorPipLayout.java` and `PrintEntity.java`).
+ * A region measured with `getBBox()` needs the SVG mounted in a live DOM first:
  * see `TemplateRecordSheetRenderer.mount()`.
  */
 
@@ -39,8 +26,6 @@ export interface PipLayoutOptions {
   readonly strokeWidth?: number;
   /** CSS class applied to each rendered pip element. */
   readonly className?: string;
-  /** Stagger alternating rows (used by some location diagrams). */
-  readonly staggered?: boolean;
   /**
    * Request the alternate clustered ("grouped-by-five") placement from
    * MegaMekLab `ArmorPipLayout.java`. Default `false` matches the mech
@@ -71,7 +56,6 @@ export function layoutPipsInGroup(
     fill: options.fill ?? FILL_WHITE,
     strokeWidth: options.strokeWidth ?? DEFAULT_PIP_STROKE,
     className: options.className,
-    staggered: options.staggered ?? false,
     groupByFive: options.clustered ?? false,
   });
 }
@@ -141,11 +125,6 @@ export function layoutBattleArmorPipGrid(
   const renderedByColumn = new Map<number, number>();
 
   for (const trooper of troopers) {
-    // A real adapter never produces a negative column or armor count;
-    // guard defensively so a malformed input is a skip, not a throw.
-    if (trooper.column < 0 || trooper.armorPips < 0) {
-      continue;
-    }
     const groupId = `${BATTLEARMOR_TEMPLATE_IDS.pipsPrefix}${trooper.column}`;
     const region = svgDoc.getElementById(groupId);
     if (!region) {

@@ -32,22 +32,16 @@ import { createInitialUnitState } from '@/utils/gameplay/gameState/initializatio
 
 import { getUnitOperability } from '../unitOperability';
 
-type Kind =
-  | 'active'
-  | 'shutdown'
-  | 'unconscious'
-  | 'destroyed'
-  | 'ejected'
-  | 'retreated';
-
-const KINDS: readonly Kind[] = [
+const KINDS = [
   'active',
   'shutdown',
   'unconscious',
   'destroyed',
   'ejected',
   'retreated',
-];
+] as const;
+
+type Kind = (typeof KINDS)[number];
 
 const PATCH: Record<Kind, Partial<IUnitGameState>> = {
   active: {},

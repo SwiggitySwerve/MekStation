@@ -1,7 +1,6 @@
 /**
  * Keep a protected head optic on the print. Its exposed end can still
  * locate a preview weapon without placing a second gun in the visor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

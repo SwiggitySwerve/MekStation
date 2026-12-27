@@ -192,6 +192,16 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
   const arionAdapted = adaptUnitFromData(arionCatalog);
   const arionCompendiumCapability = toMovementCapability(arionAdapted);
 
+  const modeCases: readonly {
+    readonly conversionMode: MovementConversionMode | number;
+    readonly expectedMovementMode: 'tracked' | 'wheeled';
+  }[] = [
+    { conversionMode: 'tracked', expectedMovementMode: 'tracked' },
+    { conversionMode: 'wheeled', expectedMovementMode: 'wheeled' },
+    { conversionMode: 'vehicle', expectedMovementMode: 'tracked' },
+    { conversionMode: 1, expectedMovementMode: 'tracked' },
+  ];
+
   it('gives the catalog Arion its QuadVee movement', () => {
     expect(arionCatalog.unitType).toBe('BattleMech');
     expect(arionCompendiumCapability).toMatchObject({
@@ -205,93 +215,72 @@ describe('G3: QuadVee runtime movement heat and fall eligibility', () => {
   });
 
   it('sets movementHeatProfile="none" and suppresses movement heat in explicit QuadVee vehicle modes when not converting', () => {
-    const vehicleCases: readonly {
-      readonly conversionMode: MovementConversionMode | number;
-      readonly expectedMovementMode: 'tracked' | 'wheeled';
-    }[] = [
-      { conversionMode: 'tracked', expectedMovementMode: 'tracked' },
-      { conversionMode: 'wheeled', expectedMovementMode: 'wheeled' },
-      { conversionMode: 'vehicle', expectedMovementMode: 'tracked' },
-      { conversionMode: 1, expectedMovementMode: 'tracked' },
-    ];
+    for (const { conversionMode, expectedMovementMode } of modeCases) {
+      const unit = makeUnitState({ conversionMode });
+      const resolved = resolveRuntimeMovementCapability(
+        unit,
+        arionCompendiumCapability,
+      );
 
-    for (const baseCapability of [arionCompendiumCapability]) {
-      for (const { conversionMode, expectedMovementMode } of vehicleCases) {
-        const unit = makeUnitState({ conversionMode });
-        const resolved = resolveRuntimeMovementCapability(unit, baseCapability);
+      expect(resolved).toMatchObject({
+        movementMode: expectedMovementMode,
+        movementHeatProfile: 'none',
+        unitHeight: 0,
+        jumpMP: 0,
+      });
+      // Idempotent when resolved a second time (InteractiveSession + commitValidation).
+      expect(resolveRuntimeMovementCapability(unit, resolved)).toBe(resolved);
 
-        expect(resolved).toMatchObject({
-          movementMode: expectedMovementMode,
-          movementHeatProfile: 'none',
-          unitHeight: 0,
-          jumpMP: 0,
-        });
-        // Idempotent when resolved a second time (InteractiveSession + commitValidation).
-        expect(resolveRuntimeMovementCapability(unit, resolved)).toBe(resolved);
-
-        for (const movementType of [
-          MovementType.Stationary,
-          MovementType.Walk,
-          MovementType.Run,
-          MovementType.Sprint,
-          MovementType.Evade,
-        ]) {
-          expect(
-            calculateMovementHeat(movementType, 1, {
-              movementMode: resolved?.movementMode,
-              movementHeatProfile: resolved?.movementHeatProfile,
-            }),
-          ).toBe(0);
-        }
+      for (const movementType of [
+        MovementType.Stationary,
+        MovementType.Walk,
+        MovementType.Run,
+        MovementType.Sprint,
+        MovementType.Evade,
+      ]) {
+        expect(
+          calculateMovementHeat(movementType, 1, {
+            movementMode: resolved?.movementMode,
+            movementHeatProfile: resolved?.movementHeatProfile,
+          }),
+        ).toBe(0);
       }
     }
   });
 
   it('keeps Mek movement heat while actively converting (QuadVee.java:314-343)', () => {
-    const convertingCases: readonly {
-      readonly conversionMode: MovementConversionMode | number;
-      readonly expectedMovementMode: 'tracked' | 'wheeled';
-    }[] = [
-      { conversionMode: 'tracked', expectedMovementMode: 'tracked' },
-      { conversionMode: 'wheeled', expectedMovementMode: 'wheeled' },
-      { conversionMode: 'vehicle', expectedMovementMode: 'tracked' },
-      { conversionMode: 1, expectedMovementMode: 'tracked' },
-    ];
+    for (const { conversionMode, expectedMovementMode } of modeCases) {
+      const convertingUnit = makeUnitState({
+        conversionMode,
+        pendingConversionStepCount: 1,
+        pendingConversionMpCost: 2,
+      });
+      const resolved = resolveRuntimeMovementCapability(
+        convertingUnit,
+        arionCompendiumCapability,
+      );
 
-    for (const baseCapability of [arionCompendiumCapability]) {
-      for (const { conversionMode, expectedMovementMode } of convertingCases) {
-        const convertingUnit = makeUnitState({
-          conversionMode,
-          pendingConversionStepCount: 1,
-          pendingConversionMpCost: 2,
-        });
-        const resolved = resolveRuntimeMovementCapability(
-          convertingUnit,
-          baseCapability,
-        );
-
-        expect(resolved).toMatchObject({
-          movementMode: expectedMovementMode,
-          movementHeatProfile: 'mek',
-          unitHeight: 0,
-          jumpMP: 0,
-        });
-        expect(resolveRuntimeMovementCapability(convertingUnit, resolved)).toBe(
-          resolved,
-        );
-        expect(
-          calculateMovementHeat(MovementType.Walk, 1, {
-            movementMode: resolved?.movementMode,
-            movementHeatProfile: resolved?.movementHeatProfile,
-          }),
-        ).toBe(1);
-        expect(
-          calculateMovementHeat(MovementType.Run, 1, {
-            movementMode: resolved?.movementMode,
-            movementHeatProfile: resolved?.movementHeatProfile,
-          }),
-        ).toBe(2);
-      }
+      expect(resolved).toMatchObject({
+        movementMode: expectedMovementMode,
+        movementHeatProfile: 'mek',
+        unitHeight: 0,
+        jumpMP: 0,
+      });
+      expect(resolveRuntimeMovementCapability(convertingUnit, resolved)).toBe(
+        resolved,
+      );
+      expect(
+        calculateMovementHeat(MovementType.Walk, 1, {
+          movementMode: resolved?.movementMode,
+          movementHeatProfile: resolved?.movementHeatProfile,
+        }),
+      ).toBe(1);
+      expect(
+        calculateMovementHeat(MovementType.Run, 1, {
+          movementMode: resolved?.movementMode,
+          movementHeatProfile: resolved?.movementHeatProfile,
+        }),
+      ).toBe(2);
     }
 
     // Vehicle -> Mek conversion restores walk/mek heat and suppresses jumpMP while converting (QuadVee.java:268).

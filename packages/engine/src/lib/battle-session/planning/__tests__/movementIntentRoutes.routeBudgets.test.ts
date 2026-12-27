@@ -11,64 +11,47 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import type { IBudgetProjectionContext } from '@/lib/battle-session/planning/movementIntent';
 import type {
   IHexCoordinate,
   IHexGrid,
-  IMovementCapability,
   IMovementIntentState,
   IUnitGameState,
 } from '@/types/gameplay';
 
 import {
-  appendWaypointReducer,
-  intentToMovementDeclaration,
   selectBudgetOptions,
+  selectRouteCheckedAffordableBudgets,
   selectRouteCheckedBudgetOptions,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
   buildIntentEnvelopeHexes,
-  resolveWaypointClick,
   selectIntentBudgetOptions,
 } from '@/lib/battle-session/planning/movementIntentRoutes';
-import { Facing, MovementType } from '@/types/gameplay';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
+import { Facing, GameSide, MovementType } from '@/types/gameplay';
+import { createHexGrid, getHex } from '@/utils/gameplay/hexGrid';
 import { setHex } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
-import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 
-/** WVR-6R: Walk 5 / Run 8 / Jump 5. */
-const wolverine: IMovementCapability = {
-  walkMP: 5,
-  runMP: 8,
-  jumpMP: 5,
-  movementMode: 'walk',
-  movementHeatProfile: 'mek',
-};
+import {
+  budgetContext,
+  click,
+  lockIn as lockInUnder,
+  wolverine,
+} from './movementIntent.test-helpers';
 
 const START: IHexCoordinate = { q: -1, r: 1 };
 const JUMP_TARGET: IHexCoordinate = { q: -3, r: -2 };
 
 function makeUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
+  return createTacticalMapUnitState({
     id: 'wvr',
-    side: 0 as unknown as IUnitGameState['side'],
+    side: GameSide.Player,
     position: START,
     facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
     prone: false,
     hullDown: false,
     ...overrides,
-  } as unknown as IUnitGameState;
+  });
 }
 
 /** Ring the jump target with level-3 hexes: no ground route in, a jump clears it. */
@@ -83,89 +66,24 @@ function obstacleGrid(): IHexGrid {
     { q: -4, r: -2 },
   ];
   for (const coord of ring) {
-    const hex = [...grid.hexes.values()].find(
-      (candidate) =>
-        candidate.coord.q === coord.q && candidate.coord.r === coord.r,
-    );
+    const hex = getHex(grid, coord);
     if (!hex) throw new Error(`missing hex ${coord.q},${coord.r}`);
     grid = setHex(grid, coord, hex.terrain, 3);
   }
   return grid;
 }
 
-function budgetContext(unit: IUnitGameState): IBudgetProjectionContext {
-  return {
-    capability: wolverine,
-    currentHeat: unit.heat,
-    movementHeatProfile: 'mek',
-    unit,
-    unitId: unit.id,
-  };
-}
-
 const EMPTY: IMovementIntentState = { items: [], lockedMode: null };
-
-function click(
-  intent: IMovementIntentState,
-  unit: IUnitGameState,
-  grid: IHexGrid,
-  hex: IHexCoordinate,
-): IMovementIntentState {
-  const result = resolveWaypointClick({
-    intent,
-    unit,
-    unitId: unit.id,
-    capability: wolverine,
-    grid,
-    budgetContext: budgetContext(unit),
-    clickedHex: hex,
-    routeCache: new Map(),
-    environmentalConditions: undefined,
-    optionalRules: [],
-  });
-  if (result.kind !== 'append') {
-    throw new Error(`expected an appended leg, got ${result.kind}`);
-  }
-  return appendWaypointReducer(intent, result.leg, result.finalFacing);
-}
-
-/** What Lock In does with the composed route under `mode`. */
-function lockInUnder(
-  intent: IMovementIntentState,
-  unit: IUnitGameState,
-  grid: IHexGrid,
-  mode: MovementType,
-) {
-  const declaration = intentToMovementDeclaration(
-    intent,
-    mode,
-    unit.position,
-    unit.facing,
-  );
-  if (!declaration) throw new Error('no declaration');
-  return validateCommittedMovement({
-    grid,
-    unit,
-    to: declaration.destination,
-    facing: declaration.facing,
-    movementType: declaration.movementType,
-    capability: wolverine,
-    path: declaration.path,
-    optionalRules: [],
-  });
-}
 
 function offered(
   intent: IMovementIntentState,
   unit: IUnitGameState,
   grid: IHexGrid,
 ): readonly MovementType[] {
-  return selectRouteCheckedBudgetOptions(intent, budgetContext(unit), {
+  return selectRouteCheckedAffordableBudgets(intent, budgetContext(unit), {
     grid,
     optionalRules: [],
-  })
-    .filter((budget) => budget.affordable)
-    .map((budget) => budget.mode);
+  }).map((budget) => budget.mode);
 }
 
 /** Every offered mode is one Lock In accepts, and vice versa. */
@@ -238,6 +156,22 @@ describe('route-checked budgets: jump-only route (WVR-6R repro)', () => {
     expect(modes.has(MovementType.Run)).toBe(false);
     expect(modes.has(MovementType.Walk)).toBe(false);
   });
+
+  it('feeds the same set to the map hook helper', () => {
+    expect(
+      selectIntentBudgetOptions({
+        intent,
+        unit,
+        capability: wolverine,
+        grid,
+        budgetContext: budgetContext(unit),
+        environmentalConditions: undefined,
+        optionalRules: [],
+      })
+        .filter((budget) => budget.affordable)
+        .map((budget) => budget.mode),
+    ).toEqual([MovementType.Jump]);
+  });
 });
 
 describe('route-checked budgets: multiple legs ending in a jump', () => {
@@ -297,24 +231,5 @@ describe('route-checked budgets keep every eligible alternate', () => {
         optionalRules: [],
       }),
     ).toEqual(selectBudgetOptions(intent, budgetContext(unit)));
-  });
-
-  it('feeds the same set to the map hook helper', () => {
-    const unit = makeUnit();
-    const grid = obstacleGrid();
-    const intent = click(EMPTY, unit, grid, JUMP_TARGET);
-    expect(
-      selectIntentBudgetOptions({
-        intent,
-        unit,
-        capability: wolverine,
-        grid,
-        budgetContext: budgetContext(unit),
-        environmentalConditions: undefined,
-        optionalRules: [],
-      })
-        .filter((budget) => budget.affordable)
-        .map((budget) => budget.mode),
-    ).toEqual([MovementType.Jump]);
   });
 });

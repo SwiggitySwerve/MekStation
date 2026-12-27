@@ -1,9 +1,3 @@
-/**
- * Cluster Weapons Tests
- *
- * Tests for BattleTech cluster hit table and cluster damage resolution.
- */
-
 import { isStreakWeapon } from '../clusterWeapons';
 
 describe('isStreakWeapon', () => {

@@ -17,10 +17,12 @@ import {
   type IGameSession,
   type IGameState,
 } from '@/types/gameplay';
+import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { resolveHeatPhase } from '@/utils/gameplay/gameSessionHeat';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 
 import { catalogBattle } from './catalogBattle';
+import { of } from './catalogSupport.test-helpers';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** Where the location roll points (MegaMek's Mek.LOC_RT and LOC_LT). */
@@ -70,15 +72,7 @@ function overheat(
         config: { ...session.config, optionalRules },
         currentState,
       },
-      () => {
-        const [a, b] = [die(), die()];
-        return {
-          dice: [a, b],
-          total: a + b,
-          isSnakeEyes: a + b === 2,
-          isBoxcars: a + b === 12,
-        };
-      },
+      () => roll2d6(die),
       { maxTechCriticalLocationRoller: () => LOCATION_ROLL[location] },
     );
     events = next.events.slice(session.events.length);
@@ -101,17 +95,14 @@ function overheat(
     });
     events = log;
   }
-  const of = <T>(type: GameEventType) =>
-    events
-      .filter((event) => event.type === type)
-      .map(({ payload }) => payload as T);
   return {
     slot,
     unit: after.units.attacker,
     criticals: of<ICriticalHitResolvedPayload>(
+      events,
       GameEventType.CriticalHitResolved,
     ),
-    explosions: of<IAmmoExplosionPayload>(GameEventType.AmmoExplosion),
+    explosions: of<IAmmoExplosionPayload>(events, GameEventType.AmmoExplosion),
   };
 }
 

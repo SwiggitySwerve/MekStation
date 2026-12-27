@@ -1,34 +1,28 @@
 import type { IWeapon } from '@/simulation/ai/types';
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IArtemisFcsKind, IUnitGameState } from '@/types/gameplay';
 
-function normalizeMountedLocation(value: string | undefined): string {
-  return value?.toLowerCase().replace(/[^a-z0-9]+/g, '') ?? '';
-}
+import { normalizedKey } from '../unit/mekUnitTypeTokens';
+
+/** The weapon flag each destroyed guidance system takes away. */
+const GUIDANCE_FLAG = {
+  artemis_iv: 'hasArtemisIV',
+  prototype_artemis_iv: 'hasPrototypeArtemisIV',
+  artemis_v: 'hasArtemisV',
+  apollo: 'hasApollo',
+} as const satisfies Record<IArtemisFcsKind, keyof IWeapon>;
 
 function stripDestroyedArtemisGuidance(
   weapon: IWeapon,
-  destroyedKinds: ReadonlySet<string>,
+  destroyedKinds: ReadonlySet<IArtemisFcsKind>,
 ): IWeapon {
   let next = weapon;
 
-  if (destroyedKinds.has('artemis_iv') && next.hasArtemisIV !== undefined) {
-    const { hasArtemisIV: _removed, ...rest } = next;
-    next = rest;
-  }
-  if (
-    destroyedKinds.has('prototype_artemis_iv') &&
-    next.hasPrototypeArtemisIV !== undefined
-  ) {
-    const { hasPrototypeArtemisIV: _removed, ...rest } = next;
-    next = rest;
-  }
-  if (destroyedKinds.has('artemis_v') && next.hasArtemisV !== undefined) {
-    const { hasArtemisV: _removed, ...rest } = next;
-    next = rest;
-  }
-  if (destroyedKinds.has('apollo') && next.hasApollo !== undefined) {
-    const { hasApollo: _removed, ...rest } = next;
-    next = rest;
+  for (const kind of destroyedKinds) {
+    const flag = GUIDANCE_FLAG[kind];
+    if (next[flag] !== undefined) {
+      const { [flag]: _removed, ...rest } = next;
+      next = rest;
+    }
   }
 
   // The attack value counts the Artemis system only, not Apollo.
@@ -66,7 +60,7 @@ export function applyDestroyedArtemisFcsToWeapons(
       return stripDestroyedArtemisGuidance(weapon, linkedDestroyedKinds);
     }
 
-    const weaponLocation = normalizeMountedLocation(weapon.location);
+    const weaponLocation = normalizedKey(weapon.location);
     if (!weaponLocation) {
       return weapon;
     }
@@ -76,7 +70,7 @@ export function applyDestroyedArtemisFcsToWeapons(
         .filter(
           (entry) =>
             entry.linkedWeaponId === undefined &&
-            normalizeMountedLocation(entry.location) === weaponLocation,
+            normalizedKey(entry.location) === weaponLocation,
         )
         .map((entry) => entry.kind),
     );

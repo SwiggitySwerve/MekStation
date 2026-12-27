@@ -15,7 +15,7 @@ import {
 } from '../miniatureAssets/weapons/styles';
 import { IDENTITY_FRAME, type FrameVec3 } from './frames';
 import {
-  MATERIAL_VALUES,
+  isMaterial,
   isRecord,
   isFiniteVec3,
   isPositiveFinite,
@@ -175,8 +175,7 @@ export function validateLayouts(
         !isFiniteVec3(block.center) ||
         !isFiniteVec3(block.size) ||
         !block.size.every(isPositiveFinite) ||
-        typeof block.material !== 'string' ||
-        !MATERIAL_VALUES.has(block.material) ||
+        !isMaterial(block.material) ||
         !Number.isFinite(block.edge) ||
         // The corner arcs need a radius, or the block has no simple rim.
         !isPositiveFinite(block.round))

@@ -23,12 +23,6 @@ import {
 } from '@playwright/test';
 import sharp from 'sharp';
 
-// ============================================================================
-// expectNoHorizontalOverflow -- promoted near-verbatim from
-// coop-campaign-ui-audit.spec.ts (same +1px scroll tolerance, up-to-8
-// offender reporting).
-// ============================================================================
-
 /**
  * Assert the page has no horizontal overflow at its current viewport.
  *
@@ -89,11 +83,6 @@ export async function expectNoHorizontalOverflow(
   ).toBeLessThanOrEqual(overflow.width + 1);
 }
 
-// ============================================================================
-// expectClickable -- promoted near-verbatim from coop-campaign-ui-audit.spec.ts
-// (same visible/enabled/in-viewport 20s timeouts, same 32x32px box floor).
-// ============================================================================
-
 /**
  * Assert a locator is a real, clickable affordance: visible, enabled,
  * scrolled into the viewport, and at least 32x32px. The 32x32px floor is
@@ -115,14 +104,6 @@ export async function expectClickable(
   expect(box?.width ?? 0, `${label} width`).toBeGreaterThanOrEqual(32);
   expect(box?.height ?? 0, `${label} height`).toBeGreaterThanOrEqual(32);
 }
-
-// ============================================================================
-// expectNonBlankRender / measureRenderedContrast -- promoted from
-// tactical-map-visual-smoke.spec.ts with the signature generalized from a
-// hardcoded `page.getByTestId('hex-map-container')` to a caller-supplied
-// locator (the sweep asserts non-blank render on whatever canvas locator the
-// inventory declares, not only the hex map).
-// ============================================================================
 
 /** Options for {@link expectNonBlankRender}. */
 export interface NonBlankRenderOptions {
@@ -230,8 +211,7 @@ export function hexMapNonBoardMask(container: Locator): Locator[] {
 /**
  * Sample a screenshot buffer (every 8th pixel) and report how many
  * quantized (4-bit-per-channel) colors and how many contrasted pixels
- * (max-min channel spread > 32) it contains. A flat-color render collapses
- * to a single quantized color and zero contrasted pixels.
+ * (max-min channel spread > 32) it contains. A flat render has one color.
  */
 export async function measureRenderedContrast(screenshot: Buffer): Promise<{
   readonly quantizedColorCount: number;
@@ -266,10 +246,8 @@ export async function measureRenderedContrast(screenshot: Buffer): Promise<{
 }
 
 // ============================================================================
-// expectNoOverlap -- net new (design D6). AABB disjointness on declared
-// check targets, reimplemented locally (never imported) from
-// LayoutValidator.boxesOverlap's math at
-// src/components/customizer/armor/shared/layout/LayoutValidator.ts:38.
+// expectNoOverlap (design D6), after
+// src/components/customizer/armor/shared/layout/LayoutValidator.ts:38
 // ============================================================================
 
 /** Minimal rectangle shape shared with Playwright's `boundingBox()` return. */

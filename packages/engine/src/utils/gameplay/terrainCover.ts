@@ -73,10 +73,7 @@ type TargetCoverUnitStateInput = Partial<
 // MegaMek 48fcb2f64: PartialCover.java:62-64,83-93, LosEffects.java:717,1771-1780,
 // and WeaponAttackAction.java:783-804 gate horizontal, depth-1 water, and
 // level-1 short target-hex building partial cover on standing Mek targets only.
-// Audit 2026-06-09 C-7: Swamp removed — MegaMek grants no swamp partial cover
-// (LosEffects has no swamp cover source; cover comes from intervening
-// elevation/buildings and depth-1 water), and the to-hit-resolution spec's
-// Partial Cover Modifier list never included swamp.
+// Swamp gives no partial cover: LosEffects has no swamp cover source.
 
 function terrainTypeForHex(hex: IHex | undefined): TerrainType | undefined {
   return getPrimaryTerrainFeatureFromTerrainTag(hex?.terrain)?.type;
@@ -176,17 +173,8 @@ export function getHexCoverInfo(
     };
   }
 
-  const terrain = terrainTypeForHex(hex);
-  if (!terrain) {
-    return {
-      coverLevel: CoverLevel.None,
-      partialCover: false,
-      modifier: 0,
-    };
-  }
-
   return {
-    terrain,
+    terrain: terrainTypeForHex(hex),
     coverLevel: CoverLevel.None,
     partialCover: false,
     modifier: 0,

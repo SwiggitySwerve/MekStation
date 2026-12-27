@@ -52,7 +52,6 @@ export const LABEL_VIEWPORT_INSET_PX = 2;
  * Fallback silhouette box: the tallest, widest standing kit measured across
  * every profile, kit, weight, archetype, heading and twist (assault missile
  * carrier, top -66.4; widest standing 34.2), plus the 1.1 keyline.
- * Evidence: .review/phase6/delivery/tabletop-headroom/bounds.txt
  */
 export const DEFAULT_LABEL_MODEL_BOUNDS: ILabelModelBounds = {
   top: -67.5,

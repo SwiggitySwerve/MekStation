@@ -223,25 +223,14 @@ export const CoverOverlay = React.memo(function CoverOverlay({
   );
 });
 
-function formatCoverOverlayBaseTitle(coverLevel: CoverLevel): string {
-  switch (coverLevel) {
-    case CoverLevel.Full:
-      return 'Full cover';
-    case CoverLevel.Partial:
-      return 'Partial cover';
-    case CoverLevel.None:
-      return 'No cover';
-  }
-}
-
 function formatCoverOverlayTitle(
-  coverLevel: CoverLevel,
+  coverLevel: CoverLevel.Full | CoverLevel.Partial,
   terrainLabel: string,
   elevationLabel: string,
-  projectionTitleParts: readonly string[] = [],
+  projectionTitleParts: readonly string[],
 ): string {
   return [
-    formatCoverOverlayBaseTitle(coverLevel),
+    coverLevel === CoverLevel.Full ? 'Full cover' : 'Partial cover',
     `terrain ${terrainLabel}`,
     `elevation ${elevationLabel}`,
     ...projectionTitleParts,

@@ -39,7 +39,6 @@ describe('BlkParserService.parse per unit type', () => {
     // Armor array: Front, Right, Left, Rear, Turret
     expect(v.armor).toHaveLength(5);
     expect(v.armor[0]).toBe(42);
-    // Equipment extracted
     expect(v.equipmentByLocation['Turret']).toContain('LRM 10');
   });
 
@@ -60,7 +59,6 @@ describe('BlkParserService.parse per unit type', () => {
     expect(a.safeThrust).toBe(6);
     expect(a.fuel).toBe(400);
     expect(a.heatsinks).toBe(20);
-    // Armor [Nose, LW, RW, Aft]
     expect(a.armor).toHaveLength(4);
     expect(a.armor[0]).toBe(60);
     expect(a.equipmentByLocation['Nose']).toContain('LRM 20');
@@ -114,7 +112,6 @@ describe('BlkParserService.parse per unit type', () => {
     // a non-Glider Roc parses with motionType "Biped".
     expect(proto.motionType?.toLowerCase()).not.toBe('glider');
     expect(proto.type).toMatch(/^Clan /);
-    // armor array: Head, Torso, L Arm, R Arm, Legs
     expect(proto.armor).toHaveLength(5);
     expect(proto.equipmentByLocation['Main Gun']).toContain(
       'CLHeavyMediumLaser',

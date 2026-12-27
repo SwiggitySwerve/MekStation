@@ -93,10 +93,6 @@ function buildWeaponItem(id: string, name: string): IEquipmentItem {
   };
 }
 
-// =============================================================================
-// Shape — spec scenario "Breakdown shape"
-// =============================================================================
-
 describe('useVehicleStore - bvBreakdown shape', () => {
   it('produces a non-zero defensive BV from a vehicle with seeded armor', () => {
     const store = makeStore();
@@ -113,13 +109,6 @@ describe('useVehicleStore - bvBreakdown shape', () => {
 // =============================================================================
 
 describe('useVehicleStore - bvBreakdown recomputes on construction edit', () => {
-  /*
-   * Spec scenario: Breakdown recomputed on construction edit.
-   *   GIVEN an existing vehicle with a known BV
-   *   WHEN the user adds weapons via the equipment tab
-   *   THEN unit.bvBreakdown.offensive SHALL increase
-   *   AND unit.bvBreakdown.final SHALL update live
-   */
   it('offensive and final BV both rise when a weapon is added via addEquipment', () => {
     const store = makeStore();
     const before = snapshotBV(store);
@@ -142,10 +131,7 @@ describe('useVehicleStore - bvBreakdown recomputes on construction edit', () => 
     expect(after.final).toBeGreaterThan(before.final);
   });
 
-  it('final BV recomputes when tonnage changes (cruiseMP-coupled speed factor)', () => {
-    // The vehicle store keeps cruiseMP fixed when tonnage changes, but the
-    // adapter still resamples the full state — this regression-guards the
-    // recomputation path itself.
+  it('final BV rises when cruise MP rises', () => {
     const store = makeStore({ tonnage: 30 });
     const before = snapshotBV(store);
 
@@ -176,7 +162,6 @@ describe('useVehicleStore - bvBreakdown recomputes on construction edit', () => 
 
     // Stripping the weapon must return offensive BV back to (or near) baseline
     // — proving the derivation is reactive in both directions.
-    expect(stripped.offensive).toBeLessThanOrEqual(armed.offensive);
     expect(stripped.offensive).toBeCloseTo(baseline.offensive, 5);
   });
 });

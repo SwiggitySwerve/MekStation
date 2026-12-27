@@ -1,30 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { IForce } from '@/types/force';
-
 import { fakeFolderServer } from '@/components/units/folders/__tests__/folderServer.test-helpers';
 import ForceRosterPage from '@/pages/gameplay/forces/index';
 import { useForceStore } from '@/stores/useForceStore';
-import { ForceStatus, ForceType } from '@/types/force';
+
+import { force } from './list.test-helpers';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
-
-const RED_LANCE = {
-  id: 'a',
-  name: 'Red Lance',
-  forceType: ForceType.Lance,
-  status: ForceStatus.Active,
-  childIds: [],
-  assignments: [],
-  stats: {
-    totalBV: 0,
-    totalTonnage: 0,
-    assignedPilots: 0,
-    assignedUnits: 0,
-    emptySlots: 4,
-  },
-} as unknown as IForce;
 
 /** jsdom cannot navigate; cancel the link's default once React has seen it. */
 const stay = (event: Event) => event.preventDefault();
@@ -37,8 +20,7 @@ describe('opening a force from the list', () => {
     const user = userEvent.setup();
     fakeFolderServer([]);
     useForceStore.setState({
-      forces: [RED_LANCE],
-      selectedForceId: null,
+      forces: [force('a', 'Red Lance')],
       isLoading: false,
       error: null,
       searchQuery: '',
@@ -62,7 +44,9 @@ describe('opening a force from the list', () => {
       await user.tab();
     }
     expect(document.activeElement).toBe(link);
+    const opened = jest.fn();
+    link.addEventListener('click', opened);
     await user.keyboard('{Enter}');
-    expect(useForceStore.getState().selectedForceId).toBe('a');
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- */
 import type { IMiniatureSurface } from '../format';
 
 import {
@@ -13,16 +10,7 @@ import {
   PIECE_LIBRARY_MAGIC,
   PIECE_LIBRARY_VERSION,
 } from '../pieceLibrary';
-
-function makeSurface(group: G, material: M, offset = 0): IMiniatureSurface {
-  return {
-    group,
-    material,
-    positions: new Float32Array([offset, 0, 0, offset + 1, 0, 0, offset, 1, 0]),
-    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
-    indices: new Uint32Array([0, 1, 2]),
-  };
-}
+import { tri } from './triangle.test-support';
 
 function patchHeaderJson(
   encoded: Uint8Array,
@@ -59,14 +47,11 @@ describe('MKPL piece library codec', () => {
     pieces: [
       {
         key: 'right-arm|ppc@1',
-        surfaces: [
-          makeSurface(G.Upper, M.Weapon, 0.25),
-          makeSurface(G.Upper, M.Frame, 0.5),
-        ],
+        surfaces: [tri(G.Upper, M.Weapon, 0.25), tri(G.Upper, M.Frame, 0.5)],
       },
       {
         key: 'center-torso#bracket@2',
-        surfaces: [makeSurface(G.Lower, M.Trim, -0.25)],
+        surfaces: [tri(G.Lower, M.Trim, -0.25)],
       },
     ],
   };
@@ -281,7 +266,7 @@ describe('MKPL piece library codec', () => {
         pieces: [
           {
             key: 'right-arm|glint@1',
-            surfaces: [makeSurface(G.Upper, M.Glint, 1)],
+            surfaces: [tri(G.Upper, M.Glint, 1)],
           },
         ],
       }),
@@ -293,7 +278,7 @@ describe('MKPL piece library codec', () => {
         pieces: [
           {
             key: 'head|helmet@1',
-            surfaces: [makeSurface(G.Upper, M.Helmet, 1)],
+            surfaces: [tri(G.Upper, M.Helmet, 1)],
           },
         ],
       }),
@@ -323,10 +308,7 @@ describe('MKPL piece library codec', () => {
       pieces: [
         {
           key: 'right-arm|ppc@1',
-          surfaces: [
-            makeSurface(G.Upper, M.Weapon, 0.25),
-            makeSurface(G.Upper, M.Glint, 0.5),
-          ],
+          surfaces: [tri(G.Upper, M.Weapon, 0.25), tri(G.Upper, M.Glint, 0.5)],
         },
       ],
     });

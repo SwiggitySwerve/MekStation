@@ -20,7 +20,9 @@ import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import {
   advanceDayInUi,
   campaignDateText,
+  getCampaignContractSnapshot,
   openDashboard,
+  waitForE2EHydration,
 } from './helpers/campaignFlow';
 import { ALLY, offerBattleBesideAlly } from './helpers/employerBattle';
 import { goFirst } from './helpers/gmTwoPlayerTurns';
@@ -34,26 +36,7 @@ import {
 } from './helpers/sharedBattle';
 import { readCampaignRecord } from './helpers/unloadFlushEvidence';
 
-interface CampaignContractSnapshot {
-  readonly campaignId: string | null;
-  readonly missionIds: readonly string[];
-  readonly missionNames: readonly string[];
-  readonly missionStatuses: readonly string[];
-  readonly missionScenarioIds: readonly string[];
-  readonly contractMarketOfferIds: readonly string[];
-  readonly rosterUnitNames: readonly string[];
-  readonly rosterPilotNames: readonly string[];
-}
-
 test.setTimeout(90_000);
-
-async function waitForE2EHydration(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => (window as { __E2E_MODE__?: boolean }).__E2E_MODE__ === true,
-    undefined,
-    { timeout: 15_000 },
-  );
-}
 
 async function createCampaignViaWizard(page: Page): Promise<string> {
   const campaignName = `E2E Organic Contract ${Date.now()}`;
@@ -102,93 +85,6 @@ async function createCampaignViaWizard(page: Page): Promise<string> {
   const match = page.url().match(/\/gameplay\/campaigns\/([^/?#]+)/);
   expect(match?.[1]).toBeTruthy();
   return match![1];
-}
-
-async function getCampaignContractSnapshot(
-  page: Page,
-): Promise<CampaignContractSnapshot> {
-  return page.evaluate(() => {
-    type StoreApi = {
-      getState: () => Record<string, unknown>;
-    };
-    type ExposedStore = StoreApi | (() => StoreApi);
-    type MissionRecord = {
-      id?: unknown;
-      name?: unknown;
-      status?: unknown;
-    };
-    type CampaignRecord = {
-      id?: unknown;
-      missions?: unknown;
-      contractMarket?: {
-        offers?: readonly { id?: unknown }[];
-      };
-    };
-    type RosterState = {
-      units?: readonly { unitName?: unknown }[];
-      pilots?: readonly { pilotName?: unknown }[];
-    };
-
-    const resolveStore = (raw: ExposedStore | undefined): StoreApi => {
-      if (!raw) {
-        throw new Error('Expected E2E store to be exposed');
-      }
-      return 'getState' in raw ? raw : raw();
-    };
-
-    const stores = (
-      window as unknown as {
-        __ZUSTAND_STORES__?: {
-          campaign?: ExposedStore;
-          campaignRoster?: ExposedStore;
-        };
-      }
-    ).__ZUSTAND_STORES__;
-    const campaignState = resolveStore(stores?.campaign).getState() as {
-      getCampaign?: () => CampaignRecord | null;
-    };
-    const rosterState = resolveStore(stores?.campaignRoster).getState() as
-      | RosterState
-      | undefined;
-    const campaign = campaignState.getCampaign?.() ?? null;
-    const missions =
-      campaign?.missions instanceof Map
-        ? (Array.from(campaign.missions.values()) as MissionRecord[])
-        : [];
-
-    return {
-      campaignId: typeof campaign?.id === 'string' ? campaign.id : null,
-      missionIds: missions
-        .map((mission) => mission.id)
-        .filter((id): id is string => typeof id === 'string'),
-      missionNames: missions
-        .map((mission) => mission.name)
-        .filter((name): name is string => typeof name === 'string'),
-      missionStatuses: missions
-        .map((mission) => mission.status)
-        .filter((status): status is string => typeof status === 'string'),
-      missionScenarioIds: missions.flatMap((mission) =>
-        Array.isArray((mission as { scenarioIds?: unknown }).scenarioIds)
-          ? ((mission as { scenarioIds: unknown[] }).scenarioIds.filter(
-              (scenarioId): scenarioId is string =>
-                typeof scenarioId === 'string',
-            ) ?? [])
-          : [],
-      ),
-      contractMarketOfferIds:
-        campaign?.contractMarket?.offers
-          ?.map((offer) => offer.id)
-          .filter((id): id is string => typeof id === 'string') ?? [],
-      rosterUnitNames:
-        rosterState?.units
-          ?.map((unit) => unit.unitName)
-          .filter((name): name is string => typeof name === 'string') ?? [],
-      rosterPilotNames:
-        rosterState?.pilots
-          ?.map((pilot) => pilot.pilotName)
-          .filter((name): name is string => typeof name === 'string') ?? [],
-    };
-  });
 }
 
 /**

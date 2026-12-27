@@ -1,11 +1,9 @@
 /**
  * E2E-only server clock and memory probe.
  *
- * Two numbers in the performance letter can only be read from INSIDE the
- * server process: its monotonic clock (needed to correlate a commit
- * stamp with a browser render) and its resident memory (the 128 MiB
- * post-warm growth ceiling). Neither is observable from Playwright, and
- * scraping them out of stdout would make the gate depend on log format.
+ * Two readings the performance pack takes can only be made INSIDE the server
+ * process: its monotonic clock (to correlate a commit stamp with a browser
+ * render) and its resident memory, which is archived and advisory.
  *
  * So the same explicit-seam discipline the fault injector uses applies
  * here: one read-only route, behind the same per-run guard, answering
@@ -63,10 +61,7 @@ export default async function handler(
     res.status(404).json({ error: 'Not found' });
     return;
   }
-  if (req.method !== 'GET') {
-    rejectUnexpectedMethod(req, res, ['GET']);
-    return;
-  }
+  if (rejectUnexpectedMethod(req, res, ['GET'])) return;
   const matchId = firstQueryValue(req.query.matchId);
   // Read BEFORE the clock pair, so the pair stays two adjacent stamps.
   const convergence =

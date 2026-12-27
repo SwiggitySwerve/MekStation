@@ -1,5 +1,4 @@
 /** Shared camera and detail defaults. Keep this module free of model geometry.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { VoxelDetail } from './types';
 

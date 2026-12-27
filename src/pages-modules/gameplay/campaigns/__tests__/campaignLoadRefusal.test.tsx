@@ -27,34 +27,20 @@ function status(code: string | null) {
 describe('campaign load errors under the reader gate', () => {
   afterEach(cleanup);
 
-  it('offers Reload, not Retry, on a bay page', () => {
+  it.each([
+    ['bay', CampaignBayLoadError],
+    ['command', CampaignCommandLoadError],
+  ])('offers Reload, not Retry, on a %s page', (_page, Block) => {
     const reloadPage = jest.fn();
     const loadStatus = status('CAMPAIGN_LIFECYCLE_RULES_UNSUPPORTED');
     render(
-      <CampaignBayLoadError
-        campaignId="c1"
-        loadStatus={loadStatus}
-        reloadPage={reloadPage}
-      />,
+      <Block campaignId="c1" loadStatus={loadStatus} reloadPage={reloadPage} />,
     );
     expect(screen.getByText(SENTENCE)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(reloadPage).toHaveBeenCalledTimes(1);
     expect(loadStatus.loadCampaign).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
-  });
-
-  it('offers Reload, not Retry, on a command page', () => {
-    const reloadPage = jest.fn();
-    render(
-      <CampaignCommandLoadError
-        campaignId="c1"
-        loadStatus={status('CAMPAIGN_LIFECYCLE_RULES_UNSUPPORTED')}
-        reloadPage={reloadPage}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
-    expect(reloadPage).toHaveBeenCalledTimes(1);
   });
 
   describe('in the desktop shell, where a reload updates nothing', () => {

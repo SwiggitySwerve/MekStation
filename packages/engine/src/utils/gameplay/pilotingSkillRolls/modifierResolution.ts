@@ -23,9 +23,7 @@ import {
   calculateNeuralInterfacePilotingModifier,
   getAnimalMimicryPSRModifier,
   getFrogmanWaterPSRModifier,
-  getManeuveringAceFlankingTurningModifier,
-  getManeuveringAceOutOfControlModifier,
-  getManeuveringAceSkidModifier,
+  getManeuveringAceModifier,
   getMountaineerRubblePSRModifier,
   getSwampBeastBogDownPSRModifier,
 } from '../spaModifiers';
@@ -257,19 +255,17 @@ const TRIGGER_SPA_MODIFIER_RULES: readonly ITriggerSpaModifierRule[] = [
   {
     trigger: PSRTrigger.Skidding,
     name: 'Maneuvering Ace',
-    calculate: (input) => getManeuveringAceSkidModifier(input.pilotAbilities),
+    calculate: (input) => getManeuveringAceModifier(input.pilotAbilities),
   },
   {
     trigger: PSRTrigger.OutOfControl,
     name: 'Maneuvering Ace',
-    calculate: (input) =>
-      getManeuveringAceOutOfControlModifier(input.pilotAbilities),
+    calculate: (input) => getManeuveringAceModifier(input.pilotAbilities),
   },
   {
     trigger: PSRTrigger.FlankingAndTurning,
     name: 'Maneuvering Ace',
-    calculate: (input) =>
-      getManeuveringAceFlankingTurningModifier(input.pilotAbilities),
+    calculate: (input) => getManeuveringAceModifier(input.pilotAbilities),
   },
   {
     trigger: PSRTrigger.EnteringWater,
@@ -357,8 +353,5 @@ export function gyroCannotHold(input: IPSRModifierCalculationInput): boolean {
 }
 
 function usesAirMekLandingSpecificDamageModifiers(psr: IPendingPSR): boolean {
-  return (
-    psr.reasonCode === PSRTrigger.AirMekLanding ||
-    psr.triggerSource === PSRTrigger.AirMekLanding
-  );
+  return getPSRTrigger(psr) === PSRTrigger.AirMekLanding;
 }

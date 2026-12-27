@@ -3,7 +3,6 @@
  * name the baked weapon before removing it. Every shell keeps one colour and
  * its ordinal in every view, the legend and the JSON table. The raw print is
  * flat shaded here on purpose: this shows topology, not the painted game look.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import sharp from 'sharp';
 
@@ -906,13 +905,8 @@ export async function renderShellSheet(
       b1 = Math.max(b1, b);
     };
     if (zoom) boxCorners(zoom.lo, zoom.hi).forEach(grow);
-    else
-      for (const s of shells)
-        if (drawn[s.id]) boxCorners(s.lo, s.hi).forEach(grow);
-    // Corners of bounding boxes overstate a rotated view; tighten on vertices.
-    if (!zoom) {
-      a0 = b0 = Infinity;
-      a1 = b1 = -Infinity;
+    else {
+      // Corners of bounding boxes overstate a rotated view; frame on vertices.
       const p = source.positions;
       for (let t = 0; t < owner.length; t++) {
         if (!drawn[owner[t]]) continue;

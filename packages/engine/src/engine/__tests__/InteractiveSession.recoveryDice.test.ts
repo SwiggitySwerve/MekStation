@@ -206,7 +206,6 @@ describe('InteractiveSession.fromSessionAsync without a persisted seed', () => {
     expect(high.payloads).toHaveLength(1);
     expect(low.payloads[0]).toMatchObject({ passed: false });
     expect(high.payloads[0]).toMatchObject({ passed: true });
-    expect(low.payloads).not.toEqual(high.payloads);
   });
 
   it('rolls a check that waits in the middle of a round once, on the recorded dice', async () => {

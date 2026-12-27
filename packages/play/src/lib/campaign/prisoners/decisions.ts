@@ -214,13 +214,11 @@ function respond(
   date: Date,
   random: RandomFn,
 ): IPrisonerChange {
-  const struck =
-    response.risk && Math.floor(random() * 6) < response.risk.inSix;
+  const { risk } = response;
+  const risked =
+    risk && Math.floor(random() * 6) < risk.inSix ? risk.effects : [];
   let next = campaign;
-  const notes = [
-    ...response.effects,
-    ...(struck ? response.risk!.effects : []),
-  ].flatMap((effect, index) => {
+  const notes = [...response.effects, ...risked].flatMap((effect, index) => {
     const applied = applyPrisonerEffect(
       next,
       effect,

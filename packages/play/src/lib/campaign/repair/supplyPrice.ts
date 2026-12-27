@@ -24,7 +24,7 @@ import {
   getBaseSalaryForRole,
   RECRUIT_SALARY_MONTHS,
 } from '@/lib/finances/salaryRoles';
-import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import { catalogItems, catalogPrice } from '@/lib/unit-cost/catalogPrice';
 import { ratedActuatorPrice } from '@/lib/unit-cost/ratedActuator';
 import { ratedEnginePrice } from '@/lib/unit-cost/ratedEngine';
 import {
@@ -38,12 +38,6 @@ import {
   type IPartDesign,
 } from '@/lib/unit-cost/systemPartCost';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import {
-  AMMUNITION_CATALOG_FILES,
-  ELECTRONICS_CATALOG_FILES,
-  MISCELLANEOUS_CATALOG_FILES,
-  WEAPON_CATALOG_FILES,
-} from '@/utils/construction/equipmentBVCatalogData';
 
 import { BIN_PART, partIdFor } from '../partIdentity';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
@@ -56,14 +50,6 @@ export const SUPPLY_RATES = {
   component: 10_000,
 } as const satisfies Record<Exclude<RepairTicketKind, 'heat-recovery'>, number>;
 
-/** A later file wins, so weapons come last, as in the loaded catalog. */
-const CATALOG_ITEMS = [
-  ...ELECTRONICS_CATALOG_FILES,
-  ...MISCELLANEOUS_CATALOG_FILES,
-  ...AMMUNITION_CATALOG_FILES,
-  ...WEAPON_CATALOG_FILES,
-].flatMap((file) => (file.items ?? []) as unknown as IBin[]);
-
 /** The catalog's "per ton" fields are those of one bin, whatever it weighs. */
 interface IBin {
   readonly id: string;
@@ -72,7 +58,7 @@ interface IBin {
 }
 
 const BINS = new Map(
-  CATALOG_ITEMS.flatMap((bin) =>
+  (catalogItems() as readonly IBin[]).flatMap((bin) =>
     bin.shotsPerTon ? [[bin.id, bin] as const] : [],
   ),
 );

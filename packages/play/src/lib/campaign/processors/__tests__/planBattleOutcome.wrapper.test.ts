@@ -61,7 +61,7 @@ afterEach(() => {
 describe.each(battleScenarios().map((s) => [s.name, s] as const))(
   'applyPostBattle commits the planBattleOutcome plan: %s',
   (_name, scenario) => {
-    it('matches the plan and performs each effect once', async () => {
+    it('matches the plan and performs each effect once', () => {
       const plan = planBattleOutcome({
         campaign: scenario.campaign,
         outcome: scenario.outcome,
@@ -77,7 +77,6 @@ describe.each(battleScenarios().map((s) => [s.name, s] as const))(
         scenario.campaign,
         campaignDayStores,
       );
-      await Promise.resolve();
 
       expect(applied.campaign).toEqual(plan.campaign);
       expect(applied.summary).toEqual(plan.summary);

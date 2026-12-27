@@ -33,14 +33,13 @@ export function syncLaunchedMission(
   const nextMission = battleId
     ? linkBattleEncounter(launched, battleId, encounterId)
     : launched;
-  const missions = new Map(campaign.missions);
-  missions.set(missionKey, nextMission);
   if (campaign.coopSession) {
     if (campaign.coopSession.mode !== 'host') {
       throw new Error('Only the host can checkpoint a mission.');
     }
     // updateCampaign auto-saves co-op. Install both child-store projections
     // through the store's public switch operation, then save exactly once.
+    const missions = new Map(campaign.missions).set(missionKey, nextMission);
     store.getState().switchCampaign({ ...campaign, missions });
     return persistLaunchedMission(store, true);
   }

@@ -105,18 +105,20 @@ describe('constructionRules hundredths-of-a-ton precision', () => {
     expect(result.remainingTonnage).toBe(0);
   });
 
-  it('rejects a real +0.01 t overage and formats diagnostic tonnage without float noise', () => {
-    // 18.5 + 31.510000000000005 = 50.010000000000005
-    armorWeightOverride = 31.510000000000005;
-    const config = createConfig();
-
-    const result = validateConstruction(config);
+  function expectOverByOneHundredth(): void {
+    const result = validateConstruction(createConfig());
     expect(result.isValid).toBe(false);
     expect(result.totalWeight).toBe(50.01);
     expect(result.remainingTonnage).toBe(-0.01);
     expect(result.errors).toContain(
       'Total weight (50.01t) exceeds tonnage (50t)',
     );
+  }
+
+  it('rejects a real +0.01 t overage and formats diagnostic tonnage without float noise', () => {
+    // 18.5 + 31.510000000000005 = 50.010000000000005
+    armorWeightOverride = 31.510000000000005;
+    expectOverByOneHundredth();
   });
 
   it('computes exact hundredths remaining tonnage without subtraction drift', () => {
@@ -133,15 +135,7 @@ describe('constructionRules hundredths-of-a-ton precision', () => {
     // 31.504 + 0.004 = 31.508 -> total 50.008 -> rounds to 50.01 (overweight).
     armorWeightOverride = 31.504;
     heatSinkWeightOverride = 0.004;
-    const config = createConfig();
-
-    const result = validateConstruction(config);
-    expect(result.isValid).toBe(false);
-    expect(result.totalWeight).toBe(50.01);
-    expect(result.remainingTonnage).toBe(-0.01);
-    expect(result.errors).toContain(
-      'Total weight (50.01t) exceeds tonnage (50t)',
-    );
+    expectOverByOneHundredth();
   });
 
   it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(

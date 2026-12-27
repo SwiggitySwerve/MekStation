@@ -1,7 +1,6 @@
 /**
  * The CN11-OE has no right wrist. Only the independently labelled CN11-OD
  * casting can supply both hands and its four distinct torso inserts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

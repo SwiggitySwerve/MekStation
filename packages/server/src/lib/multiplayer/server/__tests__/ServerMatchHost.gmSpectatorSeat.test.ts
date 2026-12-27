@@ -15,28 +15,12 @@ import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { defaultSeatsWithSpectatorHost } from '@/types/multiplayer/Lobby';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { ServerMatchHost } from '../ServerMatchHost';
+import { socket } from './sequencedHost.test-helpers';
 
 const MATCH_ID = 'match-gm-spectator-seat';
 const AT = '2026-11-09T00:00:00.000Z';
 const CAMPAIGN_ID = 'camp-gm-seat';
-
-function makeSocket(): IMatchSocket & { readonly frames: unknown[] } {
-  let closed = false;
-  const frames: unknown[] = [];
-  return {
-    send(data: string) {
-      frames.push(JSON.parse(data));
-    },
-    close() {
-      closed = true;
-    },
-    get readyState() {
-      return closed ? 3 : 1;
-    },
-    frames,
-  } as unknown as IMatchSocket & { readonly frames: unknown[] };
-}
 
 /** A co-op campaign match: GM in `spectator-1`, two playing seats, optional viewer. */
 async function makeCoopMatch(
@@ -103,17 +87,6 @@ async function makeCoopMatch(
   return { host, store, members: new MatchSeatMembershipSource(store) };
 }
 
-/** Run the queued drop handlers by sending an intent through the same queue. */
-async function drainDrops(host: ServerMatchHost): Promise<void> {
-  await host.handleIntent({
-    kind: 'Intent',
-    matchId: MATCH_ID,
-    playerId: 'pid_p1',
-    ts: AT,
-    intent: { kind: 'SetReady', slotId: 'missing', ready: true },
-  });
-}
-
 const occupants = async (store: InMemoryMatchStore) =>
   ((await store.getMatchMeta(MATCH_ID)).seats ?? [])
     .filter((seat) => seat.kind === 'spectator')
@@ -123,26 +96,26 @@ const occupants = async (store: InMemoryMatchStore) =>
 describe('a co-op GM in the spectator seat survives its last socket detaching', () => {
   it('keeps the seat and membership in an active match', async () => {
     const { host, store, members } = await makeCoopMatch('active');
-    const socket = makeSocket();
-    expect(await host.admitSocket(socket, 'pid_gm')).not.toBeNull();
+    const live = socket();
+    expect(await host.admitSocket(live, 'pid_gm')).not.toBeNull();
 
-    host.detachSocket(socket);
-    await drainDrops(host);
+    host.detachSocket(live);
+    await host.whenIdle();
 
     expect(await occupants(store)).toEqual(['pid_gm']);
     expect(await members.lookupMembership('pid_gm', MATCH_ID)).not.toBeNull();
     // ...so the GM can bind again.
-    expect(await host.admitSocket(makeSocket(), 'pid_gm')).not.toBeNull();
+    expect(await host.admitSocket(socket(), 'pid_gm')).not.toBeNull();
     await host.closeMatch();
   });
 
   it('keeps the seat and membership in a lobby match', async () => {
     const { host, store, members } = await makeCoopMatch('lobby');
-    const socket = makeSocket();
-    await host.admitSocket(socket, 'pid_gm');
+    const live = socket();
+    await host.admitSocket(live, 'pid_gm');
 
-    host.detachSocket(socket);
-    await drainDrops(host);
+    host.detachSocket(live);
+    await host.whenIdle();
 
     expect(await occupants(store)).toEqual(['pid_gm']);
     expect(await members.lookupMembership('pid_gm', MATCH_ID)).not.toBeNull();
@@ -151,15 +124,15 @@ describe('a co-op GM in the spectator seat survives its last socket detaching', 
 
   it('is exempt only from automatic cleanup: once the match is completed the next detach releases the GM seat', async () => {
     const { host, store } = await makeCoopMatch('active');
-    const socket = makeSocket();
-    await host.admitSocket(socket, 'pid_gm');
+    const live = socket();
+    await host.admitSocket(live, 'pid_gm');
     // Terminal cleanup: the match ends (what `closeMatch` and DELETE write)...
     await store.closeMatch(MATCH_ID);
     expect((await store.getMatchMeta(MATCH_ID)).status).toBe('completed');
 
     // ...so there is no live membership left to protect.
-    host.detachSocket(socket);
-    await drainDrops(host);
+    host.detachSocket(live);
+    await host.whenIdle();
 
     expect(await occupants(store)).toEqual([]);
     await host.closeMatch();
@@ -167,37 +140,37 @@ describe('a co-op GM in the spectator seat survives its last socket detaching', 
 
   it('explicit close (the DELETE path) ends the GM access instead of being shielded by the seat', async () => {
     const { host, store } = await makeCoopMatch('active');
-    const socket = makeSocket();
-    await host.admitSocket(socket, 'pid_gm');
+    const live = socket();
+    await host.admitSocket(live, 'pid_gm');
 
     // DELETE /matches/:id -> registry.closeMatch -> host.closeMatch.
     await host.closeMatch();
 
     expect((await store.getMatchMeta(MATCH_ID)).status).toBe('completed');
-    expect(socket.frames).toContainEqual(
+    expect(live.sent).toContainEqual(
       expect.objectContaining({ kind: 'Close', reason: 'Match closed' }),
     );
     // A GM who binds after the close is told the match is gone.
-    const late = makeSocket();
+    const late = socket();
     host.attachSocket(late, 'pid_gm');
-    expect(late.frames).toContainEqual(
+    expect(late.sent).toContainEqual(
       expect.objectContaining({ kind: 'Close', code: 'UNKNOWN_MATCH' }),
     );
   });
 
   it('still releases a registered viewer beside the GM', async () => {
     const { host, store } = await makeCoopMatch('active', { viewer: true });
-    const gmSocket = makeSocket();
-    const viewerSocket = makeSocket();
+    const gmSocket = socket();
+    const viewerSocket = socket();
     await host.admitSocket(gmSocket, 'pid_gm');
     await host.admitSocket(viewerSocket, 'pid_viewer');
 
     host.detachSocket(viewerSocket);
-    await drainDrops(host);
+    await host.whenIdle();
     expect(await occupants(store)).toEqual(['pid_gm']);
 
     host.detachSocket(gmSocket);
-    await drainDrops(host);
+    await host.whenIdle();
     expect(await occupants(store)).toEqual(['pid_gm']);
     await host.closeMatch();
   });

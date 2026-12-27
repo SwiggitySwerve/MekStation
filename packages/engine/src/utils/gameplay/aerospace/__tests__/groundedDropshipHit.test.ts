@@ -43,32 +43,6 @@ function sequenceRoller(values: readonly number[]): {
   };
 }
 
-function makeGroundedDropshipState(
-  overrides: Partial<{
-    nose: number;
-    leftSide: number;
-    rightSide: number;
-    aft: number;
-    si: number;
-  }> = {},
-) {
-  return createAerospaceCombatState({
-    maxSI: overrides.si ?? 20,
-    armorByArc: {
-      nose: overrides.nose ?? 100,
-      leftSide: overrides.leftSide ?? 80,
-      rightSide: overrides.rightSide ?? 80,
-      aft: overrides.aft ?? 60,
-    },
-    heatSinks: 20,
-    fuelPoints: 400,
-    safeThrust: 3,
-    maxThrust: 5,
-    altitude: 0,
-    airborneState: 'grounded',
-  });
-}
-
 describe('resolveDropshipIsSpheroid', () => {
   it('maps explicit AerospaceMotionType values without guessing', () => {
     expect(resolveDropshipIsSpheroid(AerospaceMotionType.SPHEROID)).toBe(true);
@@ -87,15 +61,11 @@ describe('resolveGroundedDropshipIncomingDirection — grounded Aerodyne (Entity
   const center = { q: 0, r: 0 };
 
   it.each([
-    // Bearing 0° (N) -> FRONT
     ['N (0°)', { q: 0, r: -1 }, AerospaceAttackDirection.FRONT],
     // Bearing 60° (NE) -> SIDE_RIGHT (discriminates from BattleMech 120° front arc!)
     ['NE (60°)', { q: 1, r: -1 }, AerospaceAttackDirection.SIDE_RIGHT],
-    // Bearing 120° (SE) -> SIDE_RIGHT
     ['SE (120°)', { q: 1, r: 0 }, AerospaceAttackDirection.SIDE_RIGHT],
-    // Bearing 180° (S) -> REAR
     ['S (180°)', { q: 0, r: 1 }, AerospaceAttackDirection.REAR],
-    // Bearing 240° (SW) -> SIDE_LEFT
     ['SW (240°)', { q: -1, r: 1 }, AerospaceAttackDirection.SIDE_LEFT],
     // Bearing 300° (NW) -> SIDE_LEFT (discriminates from BattleMech 120° front arc!)
     ['NW (300°)', { q: -1, r: 0 }, AerospaceAttackDirection.SIDE_LEFT],
@@ -170,48 +140,41 @@ describe('resolveGroundedDropshipIncomingDirection — grounded Aerodyne (Entity
     },
   );
 
-  it('rotates cleanly for non-North facings using DropShip center hex', () => {
-    // DropShip centered at (1, 1) facing Southeast (120°).
-    // Attacker at (2, 1) is directly SE (bearing 120°, fa = 0°) -> FRONT.
-    expect(
-      resolveGroundedDropshipIncomingDirection({
-        attackerPosition: { q: 2, r: 1 },
-        targetPosition: { q: 1, r: 1 },
-        facing: Facing.Southeast,
-        isSpheroid: false,
-      }),
-    ).toBe(AerospaceAttackDirection.FRONT);
-
-    // Attacker at (1, 0) is directly N of center (1, 1) (bearing 0°, fa = 240°) -> SIDE_LEFT.
-    expect(
-      resolveGroundedDropshipIncomingDirection({
-        attackerPosition: { q: 1, r: 0 },
-        targetPosition: { q: 1, r: 1 },
-        facing: Facing.Southeast,
-        isSpheroid: false,
-      }),
-    ).toBe(AerospaceAttackDirection.SIDE_LEFT);
-
-    // Attacker at (1, 2) is directly S of center (1, 1) (bearing 180°, fa = 60°) -> SIDE_RIGHT.
-    expect(
-      resolveGroundedDropshipIncomingDirection({
-        attackerPosition: { q: 1, r: 2 },
-        targetPosition: { q: 1, r: 1 },
-        facing: Facing.Southeast,
-        isSpheroid: false,
-      }),
-    ).toBe(AerospaceAttackDirection.SIDE_RIGHT);
-
-    // Attacker at (0, 1) is directly NW of center (1, 1) (bearing 300°, fa = 180°) -> REAR.
-    expect(
-      resolveGroundedDropshipIncomingDirection({
-        attackerPosition: { q: 0, r: 1 },
-        targetPosition: { q: 1, r: 1 },
-        facing: Facing.Southeast,
-        isSpheroid: false,
-      }),
-    ).toBe(AerospaceAttackDirection.REAR);
-  });
+  // DropShip centered at (1, 1) facing Southeast (120°).
+  it.each([
+    [
+      'directly SE (bearing 120°, fa = 0°)',
+      { q: 2, r: 1 },
+      AerospaceAttackDirection.FRONT,
+    ],
+    [
+      'directly N of center (bearing 0°, fa = 240°)',
+      { q: 1, r: 0 },
+      AerospaceAttackDirection.SIDE_LEFT,
+    ],
+    [
+      'directly S of center (bearing 180°, fa = 60°)',
+      { q: 1, r: 2 },
+      AerospaceAttackDirection.SIDE_RIGHT,
+    ],
+    [
+      'directly NW of center (bearing 300°, fa = 180°)',
+      { q: 0, r: 1 },
+      AerospaceAttackDirection.REAR,
+    ],
+  ])(
+    'rotates for a Southeast facing: attacker %s resolves to %s',
+    (_label, attackerPosition, expected) => {
+      expect(
+        resolveGroundedDropshipIncomingDirection({
+          attackerPosition,
+          targetPosition: { q: 1, r: 1 },
+          facing: Facing.Southeast,
+          isSpheroid: false,
+        }),
+      ).toBe(expected);
+    },
+  );
 });
 
 describe('resolveGroundedDropshipIncomingDirection — grounded Spheroid (Entity.java:13485-13490)', () => {
@@ -294,25 +257,20 @@ describe('resolveGroundedDropshipIncomingDirection — grounded Spheroid (Entity
 });
 
 describe('resolveGroundedDropshipIncomingDirection — same-hex (Entity.java:13427-13430)', () => {
-  it('returns FRONT for both aerodyne and spheroid when attacker shares center hex', () => {
-    const pos = { q: 3, r: -2 };
-    expect(
-      resolveGroundedDropshipIncomingDirection({
-        attackerPosition: pos,
-        targetPosition: pos,
-        facing: Facing.Southwest,
-        isSpheroid: false,
-      }),
-    ).toBe(AerospaceAttackDirection.FRONT);
-    expect(
-      resolveGroundedDropshipIncomingDirection({
-        attackerPosition: pos,
-        targetPosition: pos,
-        facing: Facing.Southwest,
-        isSpheroid: true,
-      }),
-    ).toBe(AerospaceAttackDirection.FRONT);
-  });
+  it.each([false, true])(
+    'returns FRONT when attacker shares center hex (spheroid: %s)',
+    (isSpheroid) => {
+      const pos = { q: 3, r: -2 };
+      expect(
+        resolveGroundedDropshipIncomingDirection({
+          attackerPosition: pos,
+          targetPosition: pos,
+          facing: Facing.Southwest,
+          isSpheroid,
+        }),
+      ).toBe(AerospaceAttackDirection.FRONT);
+    },
+  );
 });
 
 describe('resolveSmallCraftHitLocationArc — exhaustive 4x11 SmallCraft.java:487-633 table', () => {
@@ -372,44 +330,18 @@ describe('resolveSmallCraftHitLocationArc — exhaustive 4x11 SmallCraft.java:48
     [12, AerospaceArc.AFT],
   ];
 
-  it.each(expectedFront)('FRONT roll %i -> %s', (rollTotal, expectedArc) => {
-    expect(
-      resolveSmallCraftHitLocationArc(
-        AerospaceAttackDirection.FRONT,
-        rollTotal,
-      ),
-    ).toBe(expectedArc);
-  });
-
-  it.each(expectedSideLeft)(
-    'SIDE_LEFT roll %i -> %s',
-    (rollTotal, expectedArc) => {
-      expect(
-        resolveSmallCraftHitLocationArc(
-          AerospaceAttackDirection.SIDE_LEFT,
-          rollTotal,
-        ),
-      ).toBe(expectedArc);
-    },
-  );
-
-  it.each(expectedSideRight)(
-    'SIDE_RIGHT roll %i -> %s',
-    (rollTotal, expectedArc) => {
-      expect(
-        resolveSmallCraftHitLocationArc(
-          AerospaceAttackDirection.SIDE_RIGHT,
-          rollTotal,
-        ),
-      ).toBe(expectedArc);
-    },
-  );
-
-  it.each(expectedRear)('REAR roll %i -> %s', (rollTotal, expectedArc) => {
-    expect(
-      resolveSmallCraftHitLocationArc(AerospaceAttackDirection.REAR, rollTotal),
-    ).toBe(expectedArc);
-  });
+  for (const [name, direction, expected] of [
+    ['FRONT', AerospaceAttackDirection.FRONT, expectedFront],
+    ['SIDE_LEFT', AerospaceAttackDirection.SIDE_LEFT, expectedSideLeft],
+    ['SIDE_RIGHT', AerospaceAttackDirection.SIDE_RIGHT, expectedSideRight],
+    ['REAR', AerospaceAttackDirection.REAR, expectedRear],
+  ] as const) {
+    it.each(expected)(`${name} roll %i -> %s`, (rollTotal, expectedArc) => {
+      expect(resolveSmallCraftHitLocationArc(direction, rollTotal)).toBe(
+        expectedArc,
+      );
+    });
+  }
 });
 
 describe('rollGroundedDropshipHit — draw order, spheroid 1d6 override, and TAC', () => {
@@ -460,104 +392,85 @@ describe('rollGroundedDropshipHit — draw order, spheroid 1d6 override, and TAC
 
   it('Spheroid 1d6 = 6 redirects to REAR; 2..5 keeps incoming side', () => {
     // Attacker NE of North-facing Spheroid -> incoming SIDE_RIGHT.
-    const rearSeq = sequenceRoller([3, 4, 6]); // roll=7, preroll=6 -> REAR -> Rear(7) = AFT
-    const rearHit = rollGroundedDropshipHit({
-      attackerPosition: { q: 1, r: -1 },
-      targetPosition: { q: 0, r: 0 },
-      facing: Facing.North,
-      isSpheroid: true,
-      d6Roller: rearSeq.roller,
-    });
-    expect(rearSeq.drawCount()).toBe(3);
-    expect(rearHit.incomingDirection).toBe(AerospaceAttackDirection.SIDE_RIGHT);
-    expect(rearHit.direction).toBe(AerospaceAttackDirection.REAR);
-    expect(rearHit.arc).toBe(AerospaceArc.AFT);
-    expect(rearHit.spheroidDirectionRoll).toBe(6);
-
-    for (const mid of [2, 3, 4, 5]) {
-      const sideSeq = sequenceRoller([3, 4, mid]); // roll=7, preroll=mid -> SIDE_RIGHT -> SideRight(7) = RIGHT_SIDE
-      const sideHit = rollGroundedDropshipHit({
+    // roll=7; a preroll of 6 -> REAR -> Rear(7) = AFT, 2..5 -> SideRight(7) = RIGHT_SIDE.
+    for (const [preroll, direction, arc] of [
+      [6, AerospaceAttackDirection.REAR, AerospaceArc.AFT],
+      [2, AerospaceAttackDirection.SIDE_RIGHT, AerospaceArc.RIGHT_SIDE],
+      [3, AerospaceAttackDirection.SIDE_RIGHT, AerospaceArc.RIGHT_SIDE],
+      [4, AerospaceAttackDirection.SIDE_RIGHT, AerospaceArc.RIGHT_SIDE],
+      [5, AerospaceAttackDirection.SIDE_RIGHT, AerospaceArc.RIGHT_SIDE],
+    ] as const) {
+      const seq = sequenceRoller([3, 4, preroll]);
+      const hit = rollGroundedDropshipHit({
         attackerPosition: { q: 1, r: -1 },
         targetPosition: { q: 0, r: 0 },
         facing: Facing.North,
         isSpheroid: true,
-        d6Roller: sideSeq.roller,
+        d6Roller: seq.roller,
       });
-      expect(sideSeq.drawCount()).toBe(3);
-      expect(sideHit.incomingDirection).toBe(
-        AerospaceAttackDirection.SIDE_RIGHT,
-      );
-      expect(sideHit.direction).toBe(AerospaceAttackDirection.SIDE_RIGHT);
-      expect(sideHit.arc).toBe(AerospaceArc.RIGHT_SIDE);
-      expect(sideHit.spheroidDirectionRoll).toBe(mid);
+      expect(seq.drawCount()).toBe(3);
+      expect(hit.incomingDirection).toBe(AerospaceAttackDirection.SIDE_RIGHT);
+      expect(hit.direction).toBe(direction);
+      expect(hit.arc).toBe(arc);
+      expect(hit.spheroidDirectionRoll).toBe(preroll);
     }
   });
 });
 
 describe('groundedDropshipHit — input validation (no invented defaults)', () => {
   it('rejects missing d6Roller, missing isSpheroid, bad facing, bad coords, bad preference, and bad dice', () => {
+    const north = {
+      attackerPosition: { q: 0, r: -1 },
+      targetPosition: { q: 0, r: 0 },
+      facing: Facing.North,
+      isSpheroid: false,
+    };
+
     expect(() =>
       rollGroundedDropshipHit({
-        attackerPosition: { q: 0, r: -1 },
-        targetPosition: { q: 0, r: 0 },
-        facing: Facing.North,
-        isSpheroid: false,
+        ...north,
         d6Roller: undefined as unknown as () => number,
       }),
     ).toThrow(TypeError);
 
     expect(() =>
       resolveGroundedDropshipIncomingDirection({
-        attackerPosition: { q: 0, r: -1 },
-        targetPosition: { q: 0, r: 0 },
-        facing: Facing.North,
+        ...north,
         isSpheroid: undefined as unknown as boolean,
       }),
     ).toThrow(TypeError);
 
     expect(() =>
       resolveGroundedDropshipIncomingDirection({
-        attackerPosition: { q: 0, r: -1 },
-        targetPosition: { q: 0, r: 0 },
+        ...north,
         facing: 6 as Facing,
-        isSpheroid: false,
       }),
     ).toThrow(RangeError);
 
     expect(() =>
       resolveGroundedDropshipIncomingDirection({
+        ...north,
         attackerPosition: { q: 0.5, r: -1 },
-        targetPosition: { q: 0, r: 0 },
-        facing: Facing.North,
-        isSpheroid: false,
       }),
     ).toThrow(RangeError);
 
     expect(() =>
       resolveGroundedDropshipIncomingDirection({
-        attackerPosition: { q: 0, r: -1 },
-        targetPosition: { q: 0, r: 0 },
-        facing: Facing.North,
-        isSpheroid: false,
+        ...north,
         dividedLosPreference: 'invalid' as GroundedDropshipDividedLosPreference,
       }),
     ).toThrow(RangeError);
 
     expect(() =>
       rollGroundedDropshipHit({
-        attackerPosition: { q: 0, r: -1 },
-        targetPosition: { q: 0, r: 0 },
-        facing: Facing.North,
-        isSpheroid: false,
+        ...north,
         d6Roller: sequenceRoller([0, 4]).roller,
       }),
     ).toThrow(RangeError);
 
     expect(() =>
       rollGroundedDropshipHit({
-        attackerPosition: { q: 0, r: -1 },
-        targetPosition: { q: 0, r: 0 },
-        facing: Facing.North,
+        ...north,
         isSpheroid: true,
         d6Roller: sequenceRoller([3, 4, 7]).roller,
       }),
@@ -576,18 +489,26 @@ describe('aerospaceResolveDamage — a grounded DropShip hit', () => {
   it('halves what passes the armor and destroys the ship at SI 0', () => {
     // Armor 5, SI 2, incoming 25 damage -> 5 armor absorbed, 20 excess -> 10 off the SI -> destroyed,
     // so no critical is rolled.
-    const state = makeGroundedDropshipState({ leftSide: 5, si: 2 });
-    const critDice = sequenceRoller([]);
+    const state = createAerospaceCombatState({
+      maxSI: 2,
+      armorByArc: { nose: 100, leftSide: 5, rightSide: 80, aft: 60 },
+      heatSinks: 20,
+      fuelPoints: 400,
+      safeThrust: 3,
+      maxThrust: 5,
+      altitude: 0,
+      airborneState: 'grounded',
+    });
     const result = aerospaceResolveDamage({
       unitId: 'ds-1',
       state,
       arc: AerospaceArc.LEFT_SIDE,
       damage: 25,
       location: { direction: AerospaceAttackDirection.SIDE_LEFT, total: 7 },
-      diceRoller: critDice.roller,
+      // No die may be drawn: the empty roller throws on the first.
+      diceRoller: sequenceRoller([]).roller,
     });
 
-    expect(critDice.drawCount()).toBe(0);
     expect(result.armorAbsorbed).toBe(5);
     expect(result.siLost).toBe(10);
     expect(result.state.armorByArc.leftSide).toBe(0);

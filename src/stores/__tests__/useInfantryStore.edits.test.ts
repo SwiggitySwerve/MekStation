@@ -1,5 +1,3 @@
-import fs from 'fs';
-
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -8,7 +6,6 @@ import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitRepository } from '@/services/units/UnitRepository';
 import { createInfantryStore } from '@/stores/useInfantryStore';
-import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
@@ -16,12 +13,12 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
-import {
-  createDefaultInfantryState,
-  type InfantryState,
-} from '@/unit-editor/infantryState';
+import { type InfantryState } from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
-import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
+import {
+  loadCatalogDoc,
+  openFromContract,
+} from '@/utils/construction/infantry/__tests__/infantryContract.test-helpers';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 jest.mock('@/services/units/CustomUnitApiService', () => ({
@@ -33,17 +30,8 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
 }));
 
 function loadCatalogInfantry(filename: string) {
-  const definition = UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(`public/data/units/infantry/${filename}`, 'utf8'),
-    ),
-  );
-  const config = mapInfantryDefinition(definition);
-  const state: InfantryState = {
-    ...createDefaultInfantryState(config),
-    ...config,
-  };
-  return { definition, state };
+  const definition = loadCatalogDoc(filename);
+  return { definition, state: openFromContract(definition) };
 }
 
 const saveIdentity = (state: InfantryState) => ({

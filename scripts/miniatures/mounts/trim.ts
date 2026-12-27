@@ -33,7 +33,6 @@
  * - Irregular input. Collapsed triangles (fewer than three distinct
  *   points) take no part in edges or caps and are removed with their piece;
  *   zero-area triangles are otherwise ordinary. Both are counted.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { createHash } from 'node:crypto';
 
@@ -135,8 +134,7 @@ export function trimProtrusion(mesh: ITrimMesh, cut: ITrimCut): ITrimResult {
   const [ox, oy, oz] = frame.origin,
     [nx, ny, nz] = frame.normal;
   const d = new Float64Array(vertexCount);
-  let snapped = 0,
-    dmin = Infinity,
+  let dmin = Infinity,
     dmax = -Infinity;
   const measured = new Uint8Array(vertexCount);
   for (const v of C) {
@@ -148,7 +146,6 @@ export function trimProtrusion(mesh: ITrimMesh, cut: ITrimCut): ITrimResult {
       (P[3 * v + 2] - oz) * nz;
     dmin = Math.min(dmin, x);
     dmax = Math.max(dmax, x);
-    if (x !== 0 && Math.abs(x) <= tolerance) snapped++;
     d[v] = Math.abs(x) <= tolerance ? 0 : x;
   }
 
@@ -412,12 +409,9 @@ export function trimProtrusion(mesh: ITrimMesh, cut: ITrimCut): ITrimResult {
       welded,
       collapsed: collapsedCount,
       zeroArea,
-      snapped,
       coplanarRemoved,
       duplicateEdges: live.duplicate,
-      cancelledEdges: live.cancelled,
       thinCapTriangles: cap.thin,
-      flatLoops: cap.flat,
     },
     digest: createHash('sha256')
       .update(bytes(positions))

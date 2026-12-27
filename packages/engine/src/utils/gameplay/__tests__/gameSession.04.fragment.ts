@@ -10,8 +10,6 @@ import {
   GameSide,
   GameEventType,
   LockState,
-  type IGameConfig,
-  type IGameUnit,
   type IGameSession,
   type IGameEvent,
 } from '@/types/gameplay';
@@ -26,54 +24,11 @@ import {
   rollInitiative,
   lockAttack,
 } from '../gameSession';
+import { createTestConfig, createTestUnits } from './game.test-helpers';
 
 // =============================================================================
 // Test Fixtures
 // =============================================================================
-
-function createTestConfig(overrides: Partial<IGameConfig> = {}): IGameConfig {
-  return {
-    mapRadius: 10,
-    turnLimit: 0,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-    ...overrides,
-  };
-}
-
-function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
-  return {
-    id: 'unit-1',
-    name: 'Test Mech',
-    side: GameSide.Player,
-    unitRef: 'atlas-as7-d',
-    pilotRef: 'pilot-1',
-    gunnery: 4,
-    piloting: 5,
-    ...overrides,
-  };
-}
-
-function createTestUnits(): readonly IGameUnit[] {
-  return [
-    createTestUnit({ id: 'player-1', name: 'Atlas', side: GameSide.Player }),
-    createTestUnit({
-      id: 'player-2',
-      name: 'Hunchback',
-      side: GameSide.Player,
-    }),
-    createTestUnit({
-      id: 'opponent-1',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-    }),
-    createTestUnit({
-      id: 'opponent-2',
-      name: 'Warhammer',
-      side: GameSide.Opponent,
-    }),
-  ];
-}
 
 function createActiveSession(): IGameSession {
   const config = createTestConfig();
@@ -95,10 +50,6 @@ function createMovementPhaseSession(): IGameSession {
 function createWeaponAttackPhaseSession(): IGameSession {
   return advancePhase(createMovementPhaseSession());
 }
-
-// =============================================================================
-// createGameSession Tests
-// =============================================================================
 
 describe('lockAttack', () => {
   it('should not reveal attacks until every active unit has locked', () => {
@@ -145,28 +96,22 @@ describe('lockAttack', () => {
 
   it('should include only current-turn AttackDeclared records in reveal count', () => {
     let session = createWeaponAttackPhaseSession();
-    session = appendEvent(session, {
-      id: 'older-attack',
-      gameId: session.id,
-      sequence: session.events.length,
-      timestamp: '2026-05-26T00:00:00.000Z',
-      type: GameEventType.AttackDeclared,
-      turn: session.currentState.turn - 1,
-      phase: GamePhase.WeaponAttack,
-      actorId: 'player-1',
-      payload: {},
-    } as IGameEvent);
-    session = appendEvent(session, {
-      id: 'current-attack',
-      gameId: session.id,
-      sequence: session.events.length,
-      timestamp: '2026-05-26T00:00:00.000Z',
-      type: GameEventType.AttackDeclared,
-      turn: session.currentState.turn,
-      phase: GamePhase.WeaponAttack,
-      actorId: 'player-1',
-      payload: {},
-    } as IGameEvent);
+    for (const [id, turnsBack] of [
+      ['older-attack', 1],
+      ['current-attack', 0],
+    ] as const) {
+      session = appendEvent(session, {
+        id,
+        gameId: session.id,
+        sequence: session.events.length,
+        timestamp: '2026-05-26T00:00:00.000Z',
+        type: GameEventType.AttackDeclared,
+        turn: session.currentState.turn - turnsBack,
+        phase: GamePhase.WeaponAttack,
+        actorId: 'player-1',
+        payload: {},
+      } as IGameEvent);
+    }
 
     for (const unitId of ['player-1', 'player-2', 'opponent-1', 'opponent-2']) {
       session = lockAttack(session, unitId);

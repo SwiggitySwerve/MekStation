@@ -2,12 +2,16 @@
  * Read pack assets from a folder or over HTTP(S). Remote reads follow
  * redirects and make three tries with a growing wait; each try has a time
  * limit (default 180 seconds) and a timeout counts as a failed try.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { PackCheckError, type IPackLocation, type IPackSource } from './types';
+import {
+  errorMessage,
+  PackCheckError,
+  type IPackLocation,
+  type IPackSource,
+} from './types';
 
 export function folderSource(folder: string): IPackSource {
   return {
@@ -17,7 +21,7 @@ export function folderSource(folder: string): IPackSource {
         return await readFile(join(folder, name));
       } catch (error) {
         throw new PackCheckError(
-          `Could not read ${name} from ${folder}: ${error instanceof Error ? error.message : String(error)}`,
+          `Could not read ${name} from ${folder}: ${errorMessage(error)}`,
         );
       }
     },
@@ -107,7 +111,7 @@ export function httpSource(
             );
         } catch (error) {
           if (error instanceof FinalHttpError) throw error;
-          last = error instanceof Error ? error.message : String(error);
+          last = errorMessage(error);
         }
       }
       throw new PackCheckError(

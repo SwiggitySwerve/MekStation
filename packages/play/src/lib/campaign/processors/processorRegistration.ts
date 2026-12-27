@@ -57,7 +57,10 @@ let registered = false;
  *   5. healingProcessor          (phase = PERSONNEL = 100, runs earlier
  *      because it doesn't depend on combat outcomes)
  *   6. dailyCostsProcessor       (phase = FINANCES = 700)
- *   7. randomEventsProcessor / market processors (phase = EVENTS = 800)
+ *   7. randomEventsProcessor     (phase = EVENTS = 800)
+ *
+ * The market processors run at phase MARKETS = 300, before all of the battle
+ * and contract steps.
  *
  * The repair queue must be built before contracts are processed.
  *
@@ -91,9 +94,9 @@ export function builtinProcessors(
     // Per audit finding D-2 (2026-06-09): the role-based financial
     // processor (phase FINANCES, same as dailyCosts) was shipped and
     // unit-tested but never registered here. The two finance processors
-    // are mutually exclusive via `options.useRoleBasedSalaries` —
-    // dailyCosts no-ops when the flag is true, financial no-ops when it
-    // is false — so registering both never double-charges. This mirrors
+    // make their salary and maintenance paths exclusive via
+    // `options.useRoleBasedSalaries`, so registering both never
+    // double-charges. This mirrors
     // MekHQ's `finances.newDay` running after personnel/markets/units.
     createFinancialProcessor(stores),
     createAutoAwardsProcessor(stores),
@@ -114,10 +117,6 @@ export function builtinProcessors(
     // signals are settled before morale is evaluated.
     createRefitProcessor(stores),
     moraleProcessor,
-    // Per audit finding D-2: vocational training (phase EVENTS per the
-    // module's own contract) registers after morale — it is independent
-    // personnel-progression bookkeeping (roster-store timer/XP patches)
-    // with no dependency on the day's other EVENTS processors.
     createVocationalTrainingProcessor(stores),
     createRandomEventsProcessor(stores),
     createUnitMarketProcessor(() => crewOf(stores)),
@@ -127,7 +126,7 @@ export function builtinProcessors(
     // emits `scenario_generated`; the bridge (phase EVENTS + 10) consumes
     // those events into launchable encounters. Both are registered here
     // so the campaign combat loop is wired by default. The inventory
-    // projection (phase CLEANUP) runs last, after the battle-effects block.
+    // projection is a CLEANUP step.
     scenarioGenerationProcessor,
     // Per audit finding D-2: faction standing (phase EVENTS) registers
     // last among EVENTS-phase processors, mirroring MekHQ where

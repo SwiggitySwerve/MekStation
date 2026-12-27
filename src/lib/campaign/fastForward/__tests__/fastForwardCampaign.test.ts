@@ -1,19 +1,12 @@
 /**
- * `fastForwardCampaign` — proves the day-loop driver actually drives the
- * store's registered-pipeline `advanceDay` action (never
- * `dayAdvancement.ts`, task 2.2's grep gate),
- * detects newly bridged scenarios via `campaign.bridgedScenarioIds`
- * (the only field `scenarioEncounterBridgeProcessor` writes), hands them
- * to an injected battle-runner stub (group 3 doesn't exist yet), drains
- * `pendingBattleOutcomes` before returning (design D5 rule 2), and fails
- * loud on a declared expectation miss instead of returning a quietly
- * empty "green" run.
+ * `fastForwardCampaign` — drives the store's registered day pipeline and
+ * sends outcomes from a stub battle runner through the real outcome bus.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
-import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { liveCampaignStores } from '@/__tests__/integration/fastForwardCampaignStores';
@@ -51,11 +44,6 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { fastForwardCampaign } from '../fastForwardCampaign';
 import { buildFastForwardFixture } from '../fastForwardFixture';
-
-interface BridgeCampaignView {
-  readonly bridgedEncounters?: Readonly<Record<string, unknown>>;
-  readonly bridgedScenarioIds?: readonly string[];
-}
 
 function resetWorld(): void {
   resetCampaignStore();
@@ -104,14 +92,8 @@ function makeStubOutcome(opts: {
   };
 }
 
-// Module-level (never reset per-test): `useCampaignStore`'s `persist`
-// middleware rehydrates from jsdom `localStorage` on every fresh singleton
-// construction, and `enqueueCampaignOutcome` dedups on `processedBattleIds`
-// (`useCampaignStore.outcomes.ts:50`) — a per-test-scoped counter would
-// mint the SAME `matchId` string in a later test, get silently skipped as
-// an already-processed duplicate, and produce a false green. Matching
-// production's real guarantee (`IGameSession.id` is globally unique) keeps
-// this stub honest across the whole file.
+// Never reset per test: outcome handling skips a `matchId` it has already
+// processed, so every stub match gets a new id.
 let stubMatchCounter = 0;
 
 /** A battle-runner stub that publishes a real outcome through the production bus. */
@@ -129,10 +111,6 @@ function publishingRunnerStub(): FastForwardBattleRunner {
     });
     return { matchId, seed: `stub-seed-${stubMatchCounter}` };
   };
-}
-
-function bridgedEncountersOf(campaign: ICampaign): BridgeCampaignView {
-  return campaign as unknown as BridgeCampaignView;
 }
 
 describe('fastForwardCampaign', () => {
@@ -169,7 +147,7 @@ describe('fastForwardCampaign', () => {
     // state (not just the returned report) carries them.
     const storeCampaign = useCampaignStore().getState().getCampaign();
     expect(storeCampaign).not.toBeNull();
-    const bridged = bridgedEncountersOf(storeCampaign as ICampaign);
+    const bridged = storeCampaign as ICampaignWithBridgeState;
     for (const scenarioId of report.scenariosBridged) {
       expect(bridged.bridgedEncounters?.[scenarioId]).toBeDefined();
       expect(bridged.bridgedScenarioIds).toContain(scenarioId);

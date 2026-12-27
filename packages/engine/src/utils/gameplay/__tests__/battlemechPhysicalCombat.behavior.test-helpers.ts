@@ -1,5 +1,6 @@
 import {
   Facing,
+  GameEventType,
   GamePhase,
   GameSide,
   type IComponentDamageState,
@@ -24,18 +25,10 @@ import {
   type IPhysicalAttackContext,
 } from '../gameSessionPhysical';
 import { createHexGrid, placeUnit } from '../hexGrid';
+import { makeComponentDamage } from '../movement/__tests__/reachable.test-helpers';
 
-export const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState = {
-  engineHits: 0,
-  gyroHits: 0,
-  sensorHits: 0,
-  lifeSupport: 0,
-  cockpitHit: false,
-  actuators: {},
-  weaponsDestroyed: [],
-  heatSinksDestroyed: 0,
-  jumpJetsDestroyed: 0,
-};
+export const DEFAULT_COMPONENT_DAMAGE: IComponentDamageState =
+  makeComponentDamage();
 
 export const STANDARD_ARMOR = {
   head: 9,
@@ -101,7 +94,7 @@ export function unitState(
   };
 }
 
-export function gameUnits(): readonly IGameUnit[] {
+function gameUnits(): readonly IGameUnit[] {
   return [
     {
       id: 'attacker',
@@ -253,18 +246,6 @@ export function elevatedChargeDisplacementGrid() {
   return { ...grid, hexes };
 }
 
-export function prohibitedChargeDisplacementGrid(
-  terrain: string = 'impassable',
-) {
-  const grid = adjacentPhysicalGrid();
-  const hexes = new Map(grid.hexes);
-  const destination = hexes.get('1,1');
-  if (destination) {
-    hexes.set('1,1', { ...destination, terrain });
-  }
-  return { ...grid, hexes };
-}
-
 export function withUnitState(
   session: IGameSession,
   unitId: string,
@@ -340,21 +321,66 @@ export function declareAdjacentPhysicalAttack(
   return withPhysicalPositions(declared, attackerOverrides, targetOverrides);
 }
 
+/** Nothing was scheduled, and the first resolution is the refusal. */
+export function expectDeclarationRefused(
+  session: IGameSession,
+  attackType: PhysicalAttackType,
+  location: string,
+): void {
+  expect(
+    session.events.filter(
+      (event) => event.type === GameEventType.PhysicalAttackDeclared,
+    ),
+  ).toHaveLength(0);
+  expect(
+    session.events.find(
+      (event) => event.type === GameEventType.PhysicalAttackResolved,
+    )?.payload,
+  ).toMatchObject({
+    attackerId: 'attacker',
+    targetId: 'target',
+    attackType,
+    roll: 0,
+    toHitNumber: Infinity,
+    hit: false,
+    location,
+  });
+}
+
+/** Exactly one resolution, the refusal, and no damage anywhere in the log. */
+export function expectStaleDeclarationRefused(
+  resolved: IGameSession,
+  attackType: PhysicalAttackType,
+  location: string,
+): void {
+  const resolutions = resolved.events.filter(
+    (event) => event.type === GameEventType.PhysicalAttackResolved,
+  );
+  expect(resolutions).toHaveLength(1);
+  expect(resolutions[0].payload).toMatchObject({
+    attackerId: 'attacker',
+    targetId: 'target',
+    attackType,
+    roll: 0,
+    toHitNumber: Infinity,
+    hit: false,
+    location,
+  });
+  expect(
+    resolved.events.some((event) => event.type === GameEventType.DamageApplied),
+  ).toBe(false);
+}
+
 export { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 export {
   Facing,
   GameEventType,
-  GamePhase,
   GameSide,
-  LockState,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
 export type {
-  IComponentDamageState,
   IDamageAppliedPayload,
-  IGameSession,
-  IGameUnit,
   IPhysicalAttackDeclaredPayload,
   IPilotHitPayload,
   IPhysicalAttackResolvedPayload,
@@ -365,22 +391,13 @@ export type {
 } from '@/types/gameplay';
 export { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 export { UnitType } from '@/types/unit/BattleMechInterfaces';
-export type { DiceRoller } from '../diceTypes';
-export {
-  advancePhase,
-  createGameSession,
-  rollInitiative,
-  startGame,
-} from '../gameSession';
 export {
   declarePhysicalAttack,
   resolveAllPhysicalAttacks,
 } from '../gameSessionPhysical';
 export type { IPhysicalAttackContext } from '../gameSessionPhysical';
 export { resolvePendingPSRs } from '../gameSessionPSR';
-export { createHexGrid, placeUnit } from '../hexGrid';
 export {
   chooseBestPhysicalAttack,
   getEligiblePhysicalAttacks,
 } from '../physicalAttacks';
-export type { PhysicalAttackType } from '../physicalAttacks';

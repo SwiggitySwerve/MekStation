@@ -26,6 +26,7 @@ import {
   twoUnitCompany,
   freshAccess,
   operationSettings,
+  deskRequest,
 } from './soloOperationsFixture';
 
 withSoloDatabase();
@@ -34,13 +35,7 @@ function stage(mode: 'snapshot' | 'journal') {
   const access = freshAccess();
   enrollSoloWorkspace(access, twoUnitCompany(), mode);
   const initial = soloOperationDesk(access);
-  const input = {
-    ...operationSettings,
-    commandId: 'review',
-    expected: initial.head,
-    forceId: initial.forces[0].id,
-    offerId: initial.offers[0].id,
-  };
+  const input = deskRequest(initial, 'review');
   return { access, input };
 }
 

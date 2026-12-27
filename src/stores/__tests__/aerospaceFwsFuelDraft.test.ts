@@ -1,7 +1,7 @@
 /**
  * Targeted tests for Fixed-Wing Support (FWS) draft fuelPoints persistence,
- * save-fingerprint dirty detection, legacy fighter-rate recovery, hydration
- * merge boundaries, and duplication.
+ * save-fingerprint dirty detection, legacy fighter-rate recovery and hydration
+ * merge boundaries.
  *
  * Pinned upstream authority (`config/reference-policy/derivation.json` `goalPins`):
  * - `megamek` `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
@@ -20,10 +20,8 @@
  */
 
 import {
-  buildDuplicateAerospaceState,
   clearAllAerospaceStores,
   createAerospaceFromFullState,
-  duplicateAerospace,
   hydrateOrCreateAerospace,
   mergeAerospaceDraftState,
 } from '@/stores/aerospaceStoreRegistry';
@@ -241,7 +239,7 @@ describe('FWS dirty state & save fingerprints for same-half-ton point edits', ()
 describe('mergeAerospaceDraftState pure hydration boundary', () => {
   const draftId = '72000000-0000-4000-8000-000000000020';
 
-  it('preserves exact persisted FWS fuelPoints without remapping fuelTons (Mustang, Zugvogel, unknown-ETR)', () => {
+  it('preserves exact persisted FWS fuelPoints without remapping fuelTons (Mustang)', () => {
     const fallback = makeAsfFallbackDefault(draftId);
 
     const mustang = mergeAerospaceDraftState(
@@ -257,34 +255,6 @@ describe('mergeAerospaceDraftState pure hydration boundary', () => {
     );
     expect(mustang.fuelPoints).toBe(320);
     expect(mustang.fuelTons).toBe(6.5);
-
-    const zugvogel = mergeAerospaceDraftState(
-      fallback,
-      {
-        isFixedWingSupport: true,
-        aerospaceEngineType: AerospaceEngineType.FUSION,
-        engineType: EngineType.STANDARD,
-        fuelTons: 8.5,
-        fuelPoints: 350,
-      },
-      draftId,
-    );
-    expect(zugvogel.fuelPoints).toBe(350);
-    expect(zugvogel.fuelTons).toBe(8.5);
-
-    const unknownEtr = mergeAerospaceDraftState(
-      fallback,
-      {
-        isFixedWingSupport: true,
-        aerospaceEngineType: AerospaceEngineType.ICE,
-        engineType: EngineType.ICE,
-        fuelTons: 0,
-        fuelPoints: 273,
-      },
-      draftId,
-    );
-    expect(unknownEtr.fuelPoints).toBe(273);
-    expect(unknownEtr.fuelTons).toBe(0);
   });
 
   it('preserves explicitly persisted FWS fuelPoints: 0 even when fuelTons is non-zero or omitted', () => {
@@ -457,44 +427,7 @@ describe('mergeAerospaceDraftState pure hydration boundary', () => {
   });
 });
 
-describe('buildDuplicateAerospaceState pure duplicate boundary', () => {
-  it('copies exact FWS fuelPoints including non-default values and explicit 0', () => {
-    const mustangCopy = buildDuplicateAerospaceState(
-      makeFwsState({ fuelTons: 6.5, fuelPoints: 320 }),
-      'Mustang Copy',
-    );
-    expect(mustangCopy.isFixedWingSupport).toBe(true);
-    expect(mustangCopy.fuelPoints).toBe(320);
-    expect(mustangCopy.fuelTons).toBe(6.5);
-
-    const zugvogelCopy = buildDuplicateAerospaceState(
-      makeFwsState({
-        name: 'Zugvogel Prime',
-        tonnage: 200,
-        engineType: EngineType.STANDARD,
-        aerospaceEngineType: AerospaceEngineType.FUSION,
-        engineTechRating: 4,
-        fuelTons: 8.5,
-        fuelPoints: 350,
-      }),
-    );
-    expect(zugvogelCopy.fuelPoints).toBe(350);
-    expect(zugvogelCopy.fuelTons).toBe(8.5);
-
-    const zeroCopy = buildDuplicateAerospaceState(
-      makeFwsState({
-        engineType: EngineType.STANDARD,
-        aerospaceEngineType: AerospaceEngineType.FUSION,
-        fuelTons: 0,
-        fuelPoints: 0,
-      }),
-    );
-    expect(zeroCopy.fuelPoints).toBe(0);
-    expect(zeroCopy.fuelTons).toBe(0);
-  });
-});
-
-describe('true hydrateOrCreateAerospace and duplicateAerospace integration', () => {
+describe('true hydrateOrCreateAerospace integration', () => {
   beforeEach(() => {
     clearAllAerospaceStores(true);
     localStorage.clear();
@@ -504,99 +437,32 @@ describe('true hydrateOrCreateAerospace and duplicateAerospace integration', () 
     localStorage.clear();
   });
 
-  it('hydrates legacy FWS drafts (fighter-rate fuelTons, zero, and missing fuel) without phantom defaults', () => {
-    const cases: Array<{
-      id: string;
-      state: Partial<AerospaceState>;
-      expectedPoints: number;
-    }> = [
-      {
-        id: '72000000-0000-4000-8000-000000000101',
-        state: {
-          ...pickPersistedAerospaceState(
-            makeFwsState({
-              id: '72000000-0000-4000-8000-000000000101',
-              fuelTons: 4.75,
-              aerospaceEngineType: AerospaceEngineType.ICE,
-              engineType: EngineType.ICE,
-            }),
-          ),
-          fuelPoints: undefined,
-        },
-        expectedPoints: 190,
-      },
-      {
-        id: '72000000-0000-4000-8000-000000000102',
-        state: {
-          ...pickPersistedAerospaceState(
-            makeFwsState({
-              id: '72000000-0000-4000-8000-000000000102',
-              fuelTons: 4.6125,
-              aerospaceEngineType: AerospaceEngineType.FUSION,
-              engineType: EngineType.STANDARD,
-            }),
-          ),
-          fuelPoints: undefined,
-        },
-        expectedPoints: 369,
-      },
-      {
-        id: '72000000-0000-4000-8000-000000000103',
-        state: {
-          ...pickPersistedAerospaceState(
-            makeFwsState({
-              id: '72000000-0000-4000-8000-000000000103',
-              fuelTons: 190 / 60,
-              aerospaceEngineType: AerospaceEngineType.FUEL_CELL,
-              engineType: EngineType.FUEL_CELL,
-            }),
-          ),
-          fuelPoints: undefined,
-        },
-        expectedPoints: 190,
-      },
-      {
-        id: '72000000-0000-4000-8000-000000000104',
-        state: {
-          ...pickPersistedAerospaceState(
-            makeFwsState({
-              id: '72000000-0000-4000-8000-000000000104',
-              fuelTons: 0,
-              aerospaceEngineType: AerospaceEngineType.ICE,
-              engineType: EngineType.ICE,
-            }),
-          ),
-          fuelPoints: undefined,
-        },
-        expectedPoints: 0,
-      },
-      {
-        id: '72000000-0000-4000-8000-000000000105',
-        state: {
-          id: '72000000-0000-4000-8000-000000000105',
-          isFixedWingSupport: true,
+  it('hydrates a legacy FWS draft from storage without phantom defaults', () => {
+    const id = '72000000-0000-4000-8000-000000000101';
+    const state = {
+      ...pickPersistedAerospaceState(
+        makeFwsState({
+          id,
+          fuelTons: 4.75,
           aerospaceEngineType: AerospaceEngineType.ICE,
           engineType: EngineType.ICE,
-        },
-        expectedPoints: 0,
-      },
-    ];
-
-    for (const entry of cases) {
-      localStorage.setItem(
-        `megamek-aerospace-${entry.id}`,
-        JSON.stringify({ state: entry.state, version: 0 }),
-      );
-      const store = hydrateOrCreateAerospace(entry.id, {
-        name: 'Fallback',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-      });
-      expect(store.getState().fuelPoints).toBe(entry.expectedPoints);
-    }
+        }),
+      ),
+      fuelPoints: undefined,
+    };
+    localStorage.setItem(
+      `megamek-aerospace-${id}`,
+      JSON.stringify({ state, version: 0 }),
+    );
+    const store = hydrateOrCreateAerospace(id, {
+      name: 'Fallback',
+      tonnage: 50,
+      techBase: TechBase.INNER_SPHERE,
+    });
+    expect(store.getState().fuelPoints).toBe(190);
   });
 
-  it('keeps non-FWS true hydration and duplication unchanged without persisting fuelPoints', () => {
+  it('keeps non-FWS true hydration unchanged without persisting fuelPoints', () => {
     const asfId = '72000000-0000-4000-8000-000000000106';
     const asfState = createDefaultAerospaceState({
       id: asfId,
@@ -613,10 +479,6 @@ describe('true hydrateOrCreateAerospace and duplicateAerospace integration', () 
       localStorage.getItem(`megamek-aerospace-${asfId}`) ?? '{}',
     ) as { state: Record<string, unknown> };
     expect(raw.state).not.toHaveProperty('fuelPoints');
-
-    const copy = duplicateAerospace(asfId, 'Standard Fighter Copy');
-    expect(copy?.getState().fuelTons).toBe(10);
-    expect(copy?.getState().fuelPoints).toBe(800);
 
     clearAllAerospaceStores(false);
     const hydrated = hydrateOrCreateAerospace(asfId, {

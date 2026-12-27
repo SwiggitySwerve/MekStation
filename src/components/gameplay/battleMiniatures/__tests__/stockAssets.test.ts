@@ -1,7 +1,6 @@
 /**
  * Exercise real artist miniature loads through both client renderers and verify
  * zero blocky procedural fallback when models or disclosures are absent.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import { readFileSync } from 'node:fs';
 
@@ -59,7 +58,6 @@ const pose = { headingSteps: 1, twistSteps: -1, posture: MechPosture.Standing };
 const oldFetch = global.fetch;
 const get = jest.fn();
 beforeEach(() => {
-  jest.clearAllMocks();
   get.mockReset();
   global.fetch = get;
   jest.mocked(resolveBody).mockResolvedValue({ id, recipe, tonnage: 100 });

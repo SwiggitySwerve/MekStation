@@ -1,20 +1,7 @@
-/**
- * Aerospace Store Registry
- *
- * Manages all active aerospace store instances.
- * Parallels vehicleStoreRegistry.ts for Combat Vehicles.
- */
-
 import { StoreApi } from 'zustand';
 
-import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
-import {
-  AerospaceEngineType,
-  AerospaceSubType,
-} from '@/types/unit/AerospaceInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
 import {
   AerospaceStore,
   AerospaceState,
@@ -27,7 +14,6 @@ import {
   FUEL_POINTS_PER_TON,
 } from '@/utils/construction/aerospace/fuelCalculations';
 import { logger } from '@/utils/logger';
-import { carriedQuirkFacts } from '@/utils/serialization/designQuirks';
 
 import {
   createAerospaceStore,
@@ -51,16 +37,9 @@ function resolveRecordedAerospaceEngineType(
   ) {
     return savedState.aerospaceEngineType;
   }
-  if (savedState.engineType !== undefined) {
-    const derived = aerospaceEngineTypeForEngine(savedState.engineType);
-    if (
-      derived !== undefined &&
-      Object.prototype.hasOwnProperty.call(FUEL_POINTS_PER_TON, derived)
-    ) {
-      return derived;
-    }
-  }
-  return undefined;
+  return savedState.engineType === undefined
+    ? undefined
+    : aerospaceEngineTypeForEngine(savedState.engineType);
 }
 
 /**
@@ -124,7 +103,6 @@ const aerospaceRegistry = createStoreRegistry<
   createNewStore: createNewAerospaceStore,
   createDefaultState: (options, id) =>
     createDefaultAerospaceState({ ...options, id }),
-  getIdFromState: (state) => state.id,
   mergeState: mergeAerospaceDraftState,
 });
 
@@ -157,127 +135,6 @@ export function unregisterAerospaceStore(aerospaceId: string): boolean {
 
 export function clearAllAerospaceStores(clearStorage = false): void {
   aerospaceRegistry.clearAll(clearStorage);
-}
-
-export function buildDuplicateAerospaceState(
-  sourceState: AerospaceState,
-  newName?: string,
-): AerospaceState {
-  const isSmallCraft =
-    sourceState.aerospaceSubType === AerospaceSubType.SMALL_CRAFT;
-  const newState = createDefaultAerospaceState({
-    name: newName ?? `${sourceState.name} (Copy)`,
-    tonnage: sourceState.tonnage,
-    techBase: sourceState.techBase,
-    isConventional: sourceState.unitType === UnitType.CONVENTIONAL_FIGHTER,
-    isSmallCraft,
-    isFixedWingSupport: sourceState.isFixedWingSupport,
-  });
-
-  return {
-    ...newState,
-    ...pickUnitTechBaseIdentity(sourceState),
-    year: sourceState.year,
-    sourcePublication: sourceState.sourcePublication,
-    rulesLevel: sourceState.rulesLevel,
-    isFixedWingSupport: sourceState.isFixedWingSupport,
-    ...(sourceState.structuralTechRating !== undefined
-      ? { structuralTechRating: sourceState.structuralTechRating }
-      : {}),
-    ...(sourceState.engineTechRating !== undefined
-      ? { engineTechRating: sourceState.engineTechRating }
-      : {}),
-    ...(sourceState.armorTechRating !== undefined
-      ? { armorTechRating: sourceState.armorTechRating }
-      : {}),
-    ...(sourceState.baseChassisFireConWeight !== undefined
-      ? { baseChassisFireConWeight: sourceState.baseChassisFireConWeight }
-      : {}),
-    ...(sourceState.omniPodHeatSinks !== undefined
-      ? { omniPodHeatSinks: sourceState.omniPodHeatSinks }
-      : {}),
-    ...(sourceState.vstol !== undefined ? { vstol: sourceState.vstol } : {}),
-    ...(sourceState.originalBuildYear !== undefined
-      ? { originalBuildYear: sourceState.originalBuildYear }
-      : {}),
-    ...(sourceState.designType !== undefined
-      ? { designType: sourceState.designType }
-      : {}),
-    isOmni: sourceState.isOmni,
-    // SI follows the copied thrust for fighters and keeps the explicit value
-    // for small craft; the defaults above were derived from default thrust.
-    structuralIntegrity: aerospaceStructuralIntegrity(sourceState),
-    motionType: sourceState.motionType,
-    crew: sourceState.crew ? { ...sourceState.crew } : null,
-    ...(sourceState.bays !== undefined
-      ? { bays: sourceState.bays.map((bay) => ({ ...bay })) }
-      : {}),
-    ...(sourceState.transporters !== undefined
-      ? { transporters: [...sourceState.transporters] }
-      : {}),
-    ...(sourceState.lifeBoats !== undefined
-      ? { lifeBoats: sourceState.lifeBoats }
-      : {}),
-    ...(sourceState.escapePods !== undefined
-      ? { escapePods: sourceState.escapePods }
-      : {}),
-    engineType: sourceState.engineType,
-    aerospaceEngineType:
-      sourceState.aerospaceEngineType ??
-      aerospaceEngineTypeForEngine(sourceState.engineType),
-    engineRating: sourceState.engineRating,
-    safeThrust: sourceState.safeThrust,
-    fuelTons: sourceState.fuelTons,
-    fuelPoints: sourceState.fuelPoints,
-    cockpitType: sourceState.cockpitType,
-    armorType: sourceState.armorType,
-    ...(sourceState.smallCraftArmorType !== undefined
-      ? { smallCraftArmorType: sourceState.smallCraftArmorType }
-      : {}),
-    ...(sourceState.smallCraftArmorTechBase !== undefined
-      ? { smallCraftArmorTechBase: sourceState.smallCraftArmorTechBase }
-      : {}),
-    ...(sourceState.armorTypeByArc !== undefined
-      ? { armorTypeByArc: { ...sourceState.armorTypeByArc } }
-      : {}),
-    ...(sourceState.usesBarArmor !== undefined
-      ? { usesBarArmor: sourceState.usesBarArmor }
-      : {}),
-    ...(sourceState.barRating !== undefined
-      ? { barRating: sourceState.barRating }
-      : {}),
-    ...(sourceState.barMaterialRating !== undefined
-      ? { barMaterialRating: sourceState.barMaterialRating }
-      : {}),
-    armorTonnage: sourceState.armorTonnage,
-    armorAllocation: { ...sourceState.armorAllocation },
-    heatSinks: sourceState.heatSinks,
-    doubleHeatSinks: sourceState.doubleHeatSinks,
-    hasBombBay: sourceState.hasBombBay,
-    bombCapacity: sourceState.bombCapacity,
-    hasReinforcedCockpit: sourceState.hasReinforcedCockpit,
-    hasEjectionSeat: sourceState.hasEjectionSeat,
-    equipment: sourceState.equipment.map((mount) => ({ ...mount })),
-    ...carriedQuirkFacts(sourceState),
-  };
-}
-
-export function duplicateAerospace(
-  sourceAerospaceId: string,
-  newName?: string,
-): StoreApi<AerospaceStore> | null {
-  const sourceStore = aerospaceRegistry.get(sourceAerospaceId);
-  if (!sourceStore) {
-    return null;
-  }
-
-  const mergedState = buildDuplicateAerospaceState(
-    sourceStore.getState(),
-    newName,
-  );
-  const store = createAerospaceStore(mergedState);
-  aerospaceRegistry.register(store);
-  return store;
 }
 
 export function createAerospaceFromFullState(

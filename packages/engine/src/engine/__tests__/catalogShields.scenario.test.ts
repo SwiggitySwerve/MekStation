@@ -9,7 +9,6 @@ import {
  */
 import {
   GameEventType,
-  MovementType,
   type CombatLocation,
   type IAttackDeclaredPayload,
   GamePhase,
@@ -27,8 +26,7 @@ import {
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
 import { catalogBattle } from './catalogBattle';
-import { closeQuarters, declared } from './meleeBattle';
-import { hasMoved } from './unitCircumstances';
+import { declared, duel } from './meleeBattle';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const EXPERIMENTAL = 'battlemechs/6-dark-age/experimental';
@@ -161,12 +159,7 @@ describe('the shield order', () => {
 
   it('allows no punch with a raised shield', () => {
     const punch = (shield: boolean) => {
-      const battle = closeQuarters(BLACK_KNIGHT, ATLAS);
-      const { session } = battle;
-      for (const id of ['target', 'attacker']) {
-        hasMoved(session, id, MovementType.Stationary, 0);
-      }
-      session.completePhysicalAttack('target');
+      const { session } = duel(BLACK_KNIGHT, ATLAS);
       if (shield)
         session.switchEquipment(
           'attacker',

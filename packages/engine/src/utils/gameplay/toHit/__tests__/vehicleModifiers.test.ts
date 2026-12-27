@@ -1,16 +1,11 @@
 /**
  * Tests for vehicle-specific to-hit modifiers.
  *
- * Closes the half-implemented chin-turret pivot penalty from archived
- * `add-vehicle-combat-behavior` task 9.3. Per design **D2** of
- * tier5-audit-cleanup, the rule is being LANDED (not de-scoped) since the
- * 360° chin-turret arc shipped with the parent change and the penalty is
- * canonical (mirrors MegaMek `Tank.java` chin-turret handling).
+ * A pivoted chin turret adds +1, as in MegaMek `Tank.java`.
  */
 
 import { describe, expect, it } from '@jest/globals';
 
-import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
 import { calculateChinTurretPivotModifier } from '../vehicleModifiers';
@@ -21,7 +16,6 @@ describe('calculateChinTurretPivotModifier', () => {
       const result = calculateChinTurretPivotModifier({
         turretType: TurretType.CHIN,
         turretPivotedThisTurn: true,
-        weaponMountLocation: VehicleLocation.TURRET,
         weaponIsTurretMounted: true,
       });
 
@@ -39,7 +33,6 @@ describe('calculateChinTurretPivotModifier', () => {
       const result = calculateChinTurretPivotModifier({
         turretType: TurretType.CHIN,
         turretPivotedThisTurn: false,
-        weaponMountLocation: VehicleLocation.TURRET,
         weaponIsTurretMounted: true,
       });
 
@@ -51,7 +44,6 @@ describe('calculateChinTurretPivotModifier', () => {
       const result = calculateChinTurretPivotModifier({
         turretType: TurretType.CHIN,
         turretPivotedThisTurn: true,
-        weaponMountLocation: VehicleLocation.FRONT,
         weaponIsTurretMounted: false,
       });
 
@@ -62,7 +54,6 @@ describe('calculateChinTurretPivotModifier', () => {
       const result = calculateChinTurretPivotModifier({
         turretType: TurretType.CHIN,
         turretPivotedThisTurn: true,
-        weaponMountLocation: VehicleLocation.LEFT,
         weaponIsTurretMounted: false, // sponson, not main turret
       });
 
@@ -73,7 +64,6 @@ describe('calculateChinTurretPivotModifier', () => {
       const result = calculateChinTurretPivotModifier({
         turretType: TurretType.SINGLE,
         turretPivotedThisTurn: true,
-        weaponMountLocation: VehicleLocation.TURRET,
         weaponIsTurretMounted: true,
       });
 
@@ -84,7 +74,6 @@ describe('calculateChinTurretPivotModifier', () => {
       const result = calculateChinTurretPivotModifier({
         turretType: TurretType.DUAL,
         turretPivotedThisTurn: true,
-        weaponMountLocation: VehicleLocation.TURRET,
         weaponIsTurretMounted: true,
       });
 
@@ -95,7 +84,6 @@ describe('calculateChinTurretPivotModifier', () => {
       const result = calculateChinTurretPivotModifier({
         turretType: undefined,
         turretPivotedThisTurn: true,
-        weaponMountLocation: VehicleLocation.TURRET,
         weaponIsTurretMounted: true,
       });
 
@@ -106,7 +94,6 @@ describe('calculateChinTurretPivotModifier', () => {
       const result = calculateChinTurretPivotModifier({
         turretType: TurretType.NONE,
         turretPivotedThisTurn: true,
-        weaponMountLocation: VehicleLocation.TURRET,
         weaponIsTurretMounted: true,
       });
 

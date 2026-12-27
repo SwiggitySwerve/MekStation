@@ -34,16 +34,20 @@ const WHOLE_NUMBER_BLOCKS: readonly (readonly [
   field: string,
 ])[] = [...TECH_RATINGS, ['internal_type', 'internalType']];
 
-// BLKTankFile.java:135-137; the support loaders never read the seats. BLKVTOLFile
-// skips them too, but BLKFile.java:1302-1304 writes them for a VTOL.
-const SEATS_IGNORED: ReadonlySet<string | undefined> = new Set([
+/** The unit types that the support vehicle loaders read. */
+export const SUPPORT_UNIT_TYPES: ReadonlySet<string | undefined> = new Set([
   'SupportTank',
   'LargeSupportTank',
   'SupportVTOL',
 ]);
 
+// BLKTankFile.java:135-137; the support loaders never read the seats. BLKVTOLFile
+// skips them too, but BLKFile.java:1302-1304 writes them for a VTOL.
 function extraCrewSeats(tags: BlkTags): number | undefined {
-  if (!tags.has('extra_seats') || SEATS_IGNORED.has(getText(tags, 'UnitType')))
+  if (
+    !tags.has('extra_seats') ||
+    SUPPORT_UNIT_TYPES.has(getText(tags, 'UnitType'))
+  )
     return undefined;
   return readInteger(tags, 'extra_seats') || undefined;
 }

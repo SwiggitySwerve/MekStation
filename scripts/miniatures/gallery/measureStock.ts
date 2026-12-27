@@ -4,7 +4,6 @@ import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeo
 /** Replay recovered weapons against the final stripped body. Each published
  * measurement names its own contact, mesh and section-loss chain. Keep all
  * working mesh arrays out of the candidate sent between workers.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { partsFromSurfaces } from '@/components/gameplay/miniatureAssets/decode';
 

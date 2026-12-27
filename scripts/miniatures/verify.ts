@@ -1,8 +1,6 @@
 /**
  * Offline check for a converted pack. Only built files and the stock unit
  * catalog are required. Exercise a second reader and both map renderers.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -39,6 +37,7 @@ import {
   mountPartPath,
   type IMiniatureAsset,
   type IMountBodyFiles,
+  type IMountManifest,
   type MiniatureFile,
   type MountPartFile,
 } from '@/components/gameplay/miniatureAssets/pack';
@@ -584,11 +583,7 @@ async function main() {
   );
   const installed = JSON.parse(
     readFileSync('public/miniature-mounts/manifest.json', 'utf8'),
-  ) as {
-    version: number;
-    models: IMiniatureAsset[];
-    mountBodies?: IMountBodyFiles[];
-  };
+  ) as IMountManifest;
   const mounts = await checkMounts(
     installed.models,
     weaponMounts(),

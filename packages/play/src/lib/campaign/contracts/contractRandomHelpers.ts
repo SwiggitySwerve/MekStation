@@ -1,10 +1,6 @@
 /**
- * Contract Random Helpers - Seeded randomness primitives
- *
- * Provides the low-level random utilities (array picking, integer ranges) and
- * the injectable RandomFn type used throughout contract generation. Extracted
- * from contractMarket.ts so both the main module and its sibling selection
- * module can share one seeded-randomness implementation for testability.
+ * Random picks and integer ranges for contract generation, on an injected
+ * RandomFn.
  *
  * @module lib/campaign/contracts/contractRandomHelpers
  */

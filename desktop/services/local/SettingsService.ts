@@ -21,21 +21,14 @@ import {
   Result,
   IDesktopSettings,
   IWindowBounds,
-  UpdateChannel,
   DEFAULT_DESKTOP_SETTINGS,
   DESKTOP_SETTINGS_VERSION,
   ISettingsChangeEvent,
 } from '../../types/BaseTypes';
 import { LocalStorageService } from './LocalStorageService';
 
-/**
- * Storage key for settings
- */
 const SETTINGS_STORAGE_KEY = 'desktop-settings';
 
-/**
- * Settings service configuration
- */
 interface ISettingsServiceConfig {
   readonly localStorage: LocalStorageService;
 }
@@ -144,7 +137,6 @@ export class SettingsService extends EventEmitter implements IService {
     try {
       console.log('🔧 Initializing SettingsService...');
 
-      // Load saved settings
       const result =
         await this.localStorage.get<Partial<IDesktopSettings>>(
           SETTINGS_STORAGE_KEY,
@@ -155,16 +147,13 @@ export class SettingsService extends EventEmitter implements IService {
         console.error('❌ Could not read saved settings:', result.error);
         this.savedFileUnread = true;
       } else if (result.data) {
-        // Migrate if needed
         const migrated = await this.migrateSettings(result.data);
 
         // Merge with defaults (saved settings override defaults)
         this.settings = this.mergeWithDefaults(migrated);
       } else {
-        // No saved settings, use defaults
         this.settings = { ...DEFAULT_DESKTOP_SETTINGS };
 
-        // Persist defaults
         await this.persistSettings();
       }
 
@@ -179,9 +168,6 @@ export class SettingsService extends EventEmitter implements IService {
     }
   }
 
-  /**
-   * Cleanup service resources
-   */
   async cleanup(): Promise<void> {
     // Ensure settings are persisted before cleanup
     if (!this.savedFileUnread) await this.persistSettings();
@@ -189,29 +175,19 @@ export class SettingsService extends EventEmitter implements IService {
     console.log('🧹 SettingsService cleanup completed');
   }
 
-  /**
-   * Get all settings
-   */
   getAll(): IDesktopSettings {
     return { ...this.settings };
   }
 
-  /**
-   * Get a specific setting value
-   */
   get<K extends keyof IDesktopSettings>(key: K): IDesktopSettings[K] {
     return this.settings[key];
   }
 
-  /**
-   * Update a single setting
-   */
   async set<K extends keyof IDesktopSettings>(
     key: K,
     value: IDesktopSettings[K],
   ): Promise<ResultType<void, string>> {
     try {
-      // Validate the value
       const validationResult = this.validateSetting(key, value);
       if (!validationResult.success) {
         return validationResult;
@@ -224,13 +200,11 @@ export class SettingsService extends EventEmitter implements IService {
         return Result.success(undefined);
       }
 
-      // Update in memory
       this.settings = {
         ...this.settings,
         [key]: value,
       };
 
-      // Persist to storage
       const saveResult = await this.persistSettings();
       if (!saveResult.success) {
         // Rollback on save failure
@@ -241,7 +215,6 @@ export class SettingsService extends EventEmitter implements IService {
         return saveResult;
       }
 
-      // Emit change event
       const changeEvent: ISettingsChangeEvent = {
         key,
         oldValue,
@@ -257,9 +230,6 @@ export class SettingsService extends EventEmitter implements IService {
     }
   }
 
-  /**
-   * Update multiple settings at once
-   */
   async setMultiple(
     updates: Partial<IDesktopSettings>,
   ): Promise<ResultType<void, string>> {
@@ -294,13 +264,11 @@ export class SettingsService extends EventEmitter implements IService {
         }
       }
 
-      // Update settings
       this.settings = {
         ...this.settings,
         ...updates,
       };
 
-      // Persist to storage
       const saveResult = await this.persistSettings();
       if (!saveResult.success) {
         // Rollback on save failure
@@ -308,7 +276,6 @@ export class SettingsService extends EventEmitter implements IService {
         return saveResult;
       }
 
-      // Emit change events
       for (const change of changes) {
         this.emit('change', change);
         this.emit(`change:${change.key}`, change);
@@ -344,10 +311,6 @@ export class SettingsService extends EventEmitter implements IService {
     return this.set(key, defaultValue);
   }
 
-  /**
-   * Update window bounds
-   * Convenience method for window state management
-   */
   async updateWindowBounds(
     bounds: Partial<IWindowBounds>,
   ): Promise<ResultType<void, string>> {
@@ -362,9 +325,6 @@ export class SettingsService extends EventEmitter implements IService {
     return this.set('windowBounds', newBounds);
   }
 
-  /**
-   * Validate a setting value
-   */
   private validateSetting<K extends keyof IDesktopSettings>(
     key: K,
     value: unknown,
@@ -372,9 +332,6 @@ export class SettingsService extends EventEmitter implements IService {
     return this.settingValidators[key](value);
   }
 
-  /**
-   * Validate window bounds object
-   */
   private isValidWindowBounds(value: unknown): value is IWindowBounds {
     if (typeof value !== 'object' || value === null) {
       return false;
@@ -392,9 +349,6 @@ export class SettingsService extends EventEmitter implements IService {
     );
   }
 
-  /**
-   * Persist settings to storage
-   */
   private async persistSettings(): Promise<ResultType<void, string>> {
     const result = await this.localStorage.set(
       SETTINGS_STORAGE_KEY,
@@ -431,9 +385,6 @@ export class SettingsService extends EventEmitter implements IService {
     };
   }
 
-  /**
-   * Migrate settings from older versions
-   */
   private async migrateSettings(
     saved: Partial<IDesktopSettings>,
   ): Promise<Partial<IDesktopSettings>> {
@@ -457,9 +408,6 @@ export class SettingsService extends EventEmitter implements IService {
         version: 1,
       };
     }
-
-    // Future migrations can be added here
-    // if (currentVersion < 2) { ... }
 
     return migrated;
   }

@@ -15,7 +15,7 @@ import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { Transaction } from '@/types/campaign/Transaction';
 
-import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
+import { selectBillablePilotCount } from '@/lib/campaign/campaignCommandSelectors';
 import { planetaryCostShare } from '@/lib/campaign/planetaryCostReductions';
 import {
   maintenanceToday,
@@ -98,9 +98,8 @@ function applyLoanRepayments(
 /**
  * Process daily costs for the campaign.
  *
- * Calculates:
- * - Flat salary, and maintenance, when role-based salaries are disabled
- * - Loan repayment: sum of every active loan's `dailyRepayment`
+ * Charges flat salary and maintenance when role-based salaries are disabled,
+ * and repays loans.
  *
  * Role-based salaries and their maintenance are charged by financialProcessor;
  * campaign loans are serviced here regardless of the salary mode.
@@ -130,7 +129,7 @@ export function processDailyCosts(
   // (the canonical source).
   // Injury and MIA statuses still draw salary; deaths, departures
   // and bondsmen do not.
-  const personnelCount = rosterEntries.filter(isRosterPilotPaid).length;
+  const personnelCount = selectBillablePilotCount(rosterEntries);
 
   // Calculate salary costs
   let salaries = Money.ZERO;

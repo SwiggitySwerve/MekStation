@@ -7,13 +7,12 @@ import { battleNews } from '../battleNews';
 import { convertToLegacyDayReport } from '../dayAdvancement';
 
 const DAY = new Date('3025-01-14T00:00:00.000Z');
-const state = (unitId: string, center: number) => ({
-  ...createInitialCombatState({
+const state = (unitId: string, center: number) =>
+  createInitialCombatState({
     unitId,
     armorPerLocation: {},
     structurePerLocation: { center_torso: center },
-  }),
-});
+  });
 const outcome = (matchId: string, appliedOn: string) => ({
   matchId,
   contractId: 'm1',

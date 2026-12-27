@@ -9,24 +9,17 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createMocks } from 'node-mocks-http';
 
 import handler from '@/pages/api/units/custom/[id]/versions';
+import { type IVersionMetadata } from '@/types/persistence/UnitPersistence';
 
 // Response types for type-safe assertions
 interface ErrorResponse {
   error: string;
 }
 
-interface VersionEntry {
-  unitId: string;
-  version: number;
-  createdAt: string;
-  description: string;
-  changeType: string;
-}
-
 interface VersionHistoryResponse {
   unitId: string;
   currentVersion: number;
-  versions: VersionEntry[];
+  versions: readonly IVersionMetadata[];
   count: number;
 }
 
@@ -63,27 +56,24 @@ const mockUnit = {
   currentVersion: 3,
 };
 
-const mockVersions = [
+const mockVersions: IVersionMetadata[] = [
   {
-    unitId: 'unit-1',
     version: 1,
-    createdAt: '2024-01-01T00:00:00.000Z',
-    description: 'Initial version',
-    changeType: 'create',
+    savedAt: '2024-01-01T00:00:00.000Z',
+    notes: 'Initial version',
+    revertSource: null,
   },
   {
-    unitId: 'unit-1',
     version: 2,
-    createdAt: '2024-01-05T00:00:00.000Z',
-    description: 'Updated armor',
-    changeType: 'update',
+    savedAt: '2024-01-05T00:00:00.000Z',
+    notes: 'Updated armor',
+    revertSource: null,
   },
   {
-    unitId: 'unit-1',
     version: 3,
-    createdAt: '2024-01-10T00:00:00.000Z',
-    description: 'Added weapons',
-    changeType: 'update',
+    savedAt: '2024-01-10T00:00:00.000Z',
+    notes: 'Added weapons',
+    revertSource: null,
   },
 ];
 

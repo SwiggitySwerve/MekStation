@@ -34,13 +34,15 @@ import {
   createGameSession,
   declareAttack,
   declareMovement,
-  type DiceRoller,
   lockMovement,
   replayToSequence,
   resolveAllAttacks,
   resolveAttack,
   startGame,
 } from '@/utils/gameplay/gameSession';
+
+import { mockDiceRoller } from './diceRoller.test-helpers';
+import { marauder, mediumLaser } from './wireSession.test-helpers';
 
 const config: IGameConfig = {
   mapRadius: 10,
@@ -71,15 +73,7 @@ function hunchbackWithBins(rounds: number): IGameUnit {
   };
 }
 
-const target: IGameUnit = {
-  id: 'marauder',
-  name: 'Marauder',
-  side: GameSide.Opponent,
-  unitRef: 'mad-3r',
-  pilotRef: 'pilot-2',
-  gunnery: 4,
-  piloting: 5,
-};
+const target = marauder();
 
 const ac10 = {
   weaponId: 'ac10-1',
@@ -91,37 +85,7 @@ const ac10 = {
   shortRange: 3,
   mediumRange: 6,
   longRange: 9,
-  isCluster: false,
 };
-
-const mediumLaser = {
-  weaponId: 'ml-1',
-  weaponName: 'Medium Laser',
-  damage: 5,
-  heat: 3,
-  category: WeaponCategory.ENERGY,
-  minRange: 0,
-  shortRange: 3,
-  mediumRange: 6,
-  longRange: 9,
-  isCluster: false,
-};
-
-function mockDiceRoller(
-  rolls: Array<{ dice: [number, number]; total: number }>,
-): DiceRoller {
-  let i = 0;
-  return () => {
-    const r = rolls[i] ?? rolls[rolls.length - 1];
-    i++;
-    return {
-      dice: r.dice,
-      total: r.total,
-      isSnakeEyes: r.total === 2,
-      isBoxcars: r.total === 12,
-    };
-  };
-}
 
 function setupAttackPhase(attacker: IGameUnit) {
   let session = createGameSession(config, [attacker, target]);
@@ -153,12 +117,8 @@ function setupAttackPhase(attacker: IGameUnit) {
   return session;
 }
 
-/** Fire one mount once per turn. A fixed miss keeps the target available
- * for the full series and must still spend a round. */
-function fireAC10(session: IGameSession, turn: number) {
-  if (turn > 1) session = advanceToNextTurnWeaponAttack(session);
-  expect(session.currentState.turn).toBe(turn);
-  session = declareAttack(
+function declareAC10(session: IGameSession) {
+  return declareAttack(
     session,
     'hbk',
     'marauder',
@@ -166,6 +126,22 @@ function fireAC10(session: IGameSession, turn: number) {
     4,
     RangeBracket.Short,
   );
+}
+
+/** A 10 to hit, then 7 for every later roll. */
+function hitRoller() {
+  return mockDiceRoller([
+    { dice: [5, 5], total: 10 },
+    { dice: [3, 4], total: 7 },
+  ]);
+}
+
+/** Fire one mount once per turn. A fixed miss keeps the target available
+ * for the full series and must still spend a round. */
+function fireAC10(session: IGameSession, turn: number) {
+  if (turn > 1) session = advanceToNextTurnWeaponAttack(session);
+  expect(session.currentState.turn).toBe(turn);
+  session = declareAC10(session);
   return resolveAllAttacks(
     session,
     mockDiceRoller([{ dice: [1, 1], total: 2 }]),
@@ -190,19 +166,8 @@ describe('wire-ammo-consumption — smoke test', () => {
 
   it('AttackResolved.ammoBinId carries the consumed bin id for ammo weapons', () => {
     let session = setupAttackPhase(hunchbackWithBins(10));
-    session = declareAttack(
-      session,
-      'hbk',
-      'marauder',
-      [ac10],
-      4,
-      RangeBracket.Short,
-    );
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 },
-      { dice: [3, 4], total: 7 },
-    ]);
-    session = resolveAllAttacks(session, roller);
+    session = declareAC10(session);
+    session = resolveAllAttacks(session, hitRoller());
 
     const resolved = session.events.find(
       (e: IGameEvent) => e.type === GameEventType.AttackResolved,
@@ -213,14 +178,7 @@ describe('wire-ammo-consumption — smoke test', () => {
 
   it('firing with empty bin emits AttackInvalid and NO AttackResolved', () => {
     let session = setupAttackPhase(hunchbackWithBins(0)); // zero rounds
-    session = declareAttack(
-      session,
-      'hbk',
-      'marauder',
-      [ac10],
-      4,
-      RangeBracket.Short,
-    );
+    session = declareAC10(session);
     session = resolveAllAttacks(session);
 
     const invalid = session.events.filter(
@@ -249,15 +207,11 @@ describe('wire-ammo-consumption — smoke test', () => {
       session,
       'hbk',
       'marauder',
-      [mediumLaser],
+      [mediumLaser('ml-1')],
       4,
       RangeBracket.Short,
     );
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 },
-      { dice: [3, 4], total: 7 },
-    ]);
-    session = resolveAllAttacks(session, roller);
+    session = resolveAllAttacks(session, hitRoller());
 
     const consumed = session.events.filter(
       (e: IGameEvent) => e.type === GameEventType.AmmoConsumed,
@@ -283,7 +237,6 @@ describe('wire-ammo-consumption — smoke test', () => {
     const consumed = session.events.filter(
       (e: IGameEvent) => e.type === GameEventType.AmmoConsumed,
     );
-    expect(consumed).toHaveLength(10);
     const remainingSeq = consumed.map(
       (e: IGameEvent) => (e.payload as IAmmoConsumedPayload).roundsRemaining,
     );
@@ -352,14 +305,10 @@ describe('wire-ammo-consumption — smoke test', () => {
       shortRange: 7,
       mediumRange: 14,
       longRange: 21,
-      isCluster: true,
     };
 
     let session = setupAttackPhase(lrmLauncher);
-    const roller = mockDiceRoller([
-      { dice: [5, 5], total: 10 },
-      { dice: [3, 4], total: 7 },
-    ]);
+    const roller = hitRoller();
     session = declareAttack(
       session,
       'arc',

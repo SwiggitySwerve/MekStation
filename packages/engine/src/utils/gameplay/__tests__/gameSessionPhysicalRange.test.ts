@@ -25,6 +25,24 @@ const PUNCH_CONTEXT: IPhysicalAttackContext = {
   arm: 'right',
 };
 
+/** Undamaged stationary state, fresh per call. */
+function stationaryState(destroyedLocations: readonly string[] = []) {
+  return {
+    heat: 0,
+    movementThisTurn: MovementType.Stationary,
+    hexesMovedThisTurn: 0,
+    armor: {},
+    structure: {},
+    destroyedLocations,
+    destroyedEquipment: [],
+    ammo: {},
+    pilotWounds: 0,
+    pilotConscious: true,
+    destroyed: false,
+    lockState: LockState.Planning,
+  };
+}
+
 function buildPhysicalSession(
   targetPosition: IHexCoordinate,
   targetUnitType: UnitType = UnitType.BATTLEMECH,
@@ -71,45 +89,49 @@ function buildPhysicalSession(
       activationIndex: 0,
       units: {
         attacker: {
+          ...stationaryState(attackerDestroyedLocations),
           id: 'attacker',
           side: GameSide.Player,
           position: { q: 0, r: 0 },
           facing: Facing.Southeast,
-          heat: 0,
-          movementThisTurn: MovementType.Stationary,
-          hexesMovedThisTurn: 0,
-          armor: {},
-          structure: {},
-          destroyedLocations: attackerDestroyedLocations,
-          destroyedEquipment: [],
-          ammo: {},
-          pilotWounds: 0,
-          pilotConscious: true,
-          destroyed: false,
-          lockState: LockState.Planning,
         },
         target: {
+          ...stationaryState(),
           id: 'target',
           side: GameSide.Opponent,
           position: targetPosition,
           facing: Facing.North,
-          heat: 0,
-          movementThisTurn: MovementType.Stationary,
-          hexesMovedThisTurn: 0,
-          armor: {},
-          structure: {},
-          destroyedLocations: [],
-          destroyedEquipment: [],
-          ammo: {},
-          pilotWounds: 0,
-          pilotConscious: true,
-          destroyed: false,
-          lockState: LockState.Planning,
         },
       },
       turnEvents: [],
     },
   };
+}
+
+/** No declaration, and an impossible resolution carrying `location`. */
+function expectImpossible(
+  next: IGameSession,
+  attackType: string,
+  location: string,
+): void {
+  expect(
+    next.events.some(
+      (event) => event.type === GameEventType.PhysicalAttackDeclared,
+    ),
+  ).toBe(false);
+  const rejection = next.events.find(
+    (event) => event.type === GameEventType.PhysicalAttackResolved,
+  );
+  expect(rejection).toBeDefined();
+  expect(rejection?.payload as IPhysicalAttackResolvedPayload).toMatchObject({
+    attackerId: 'attacker',
+    targetId: 'target',
+    attackType,
+    roll: 0,
+    toHitNumber: Infinity,
+    hit: false,
+    location,
+  });
 }
 
 describe('declarePhysicalAttack target range', () => {
@@ -124,24 +146,7 @@ describe('declarePhysicalAttack target range', () => {
       PUNCH_CONTEXT,
     );
 
-    expect(
-      next.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toBe(false);
-    const rejection = next.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    expect(rejection).toBeDefined();
-    expect(rejection?.payload as IPhysicalAttackResolvedPayload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'punch',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetNotAdjacent',
-    });
+    expectImpossible(next, 'punch', 'TargetNotAdjacent');
   });
 
   // Arms level with the target's base strike the legs (PunchAttackAction.java:348-354).
@@ -187,23 +192,7 @@ describe('declarePhysicalAttack target range', () => {
       targetUnitType: UnitType.BATTLEMECH,
     });
 
-    expect(
-      next.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toBe(false);
-    const rejection = next.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    expect(rejection?.payload as IPhysicalAttackResolvedPayload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'AttackerHullDown',
-    });
+    expectImpossible(next, 'kick', 'AttackerHullDown');
   });
 
   it('rejects adjacent physical targets when elevation blocks the attack', () => {
@@ -219,23 +208,7 @@ describe('declarePhysicalAttack target range', () => {
       },
     });
 
-    expect(
-      next.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toBe(false);
-    const rejection = next.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    expect(rejection?.payload as IPhysicalAttackResolvedPayload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'kick',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetElevationNotInRange',
-    });
+    expectImpossible(next, 'kick', 'TargetElevationNotInRange');
   });
 
   it('rejects push declarations against represented non-Mek targets', () => {
@@ -249,23 +222,7 @@ describe('declarePhysicalAttack target range', () => {
       PUNCH_CONTEXT,
     );
 
-    expect(
-      next.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toBe(false);
-    const rejection = next.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    expect(rejection?.payload as IPhysicalAttackResolvedPayload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetNotMek',
-    });
+    expectImpossible(next, 'push', 'TargetNotMek');
   });
 
   it('rejects push declarations when the target is not directly ahead', () => {
@@ -279,23 +236,7 @@ describe('declarePhysicalAttack target range', () => {
       PUNCH_CONTEXT,
     );
 
-    expect(
-      next.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toBe(false);
-    const rejection = next.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    expect(rejection?.payload as IPhysicalAttackResolvedPayload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetNotDirectlyAhead',
-    });
+    expectImpossible(next, 'push', 'TargetNotDirectlyAhead');
   });
 
   it('rejects push declarations when either attacker arm is missing', () => {
@@ -311,23 +252,7 @@ describe('declarePhysicalAttack target range', () => {
       PUNCH_CONTEXT,
     );
 
-    expect(
-      next.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toBe(false);
-    const rejection = next.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    expect(rejection?.payload as IPhysicalAttackResolvedPayload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'LimbMissing',
-    });
+    expectImpossible(next, 'push', 'LimbMissing');
   });
 
   it('rejects push declarations against represented building occupants', () => {
@@ -341,22 +266,6 @@ describe('declarePhysicalAttack target range', () => {
       },
     });
 
-    expect(
-      next.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toBe(false);
-    const rejection = next.events.find(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
-    expect(rejection?.payload as IPhysicalAttackResolvedPayload).toMatchObject({
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'push',
-      roll: 0,
-      toHitNumber: Infinity,
-      hit: false,
-      location: 'TargetInsideBuilding',
-    });
+    expectImpossible(next, 'push', 'TargetInsideBuilding');
   });
 });

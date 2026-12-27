@@ -24,7 +24,6 @@ import {
   type IGameSession,
   type IGameUnit,
   type IPhaseChangedPayload,
-  type IWeaponAttack,
 } from '@/types/gameplay';
 import {
   advancePhase,
@@ -48,7 +47,7 @@ import {
   pendingInitiativeWinner,
 } from '@/utils/gameplay/turnSequence';
 
-import { turnUnit } from './sequencedRoster';
+import { MELEE_CONTEXT, mediumLaser, turnUnit } from './sequencedRoster';
 import {
   EARLY_TURN,
   ORDINARY_TURN,
@@ -104,22 +103,7 @@ const END_HEX: Record<string, { q: number; r: number }> = {
   p: { q: 0, r: 0 },
   o: { q: 0, r: -1 },
 };
-const MELEE_CONTEXT = {
-  attackerTonnage: 50,
-  pilotingSkill: 5,
-  targetMovementComplete: true,
-  hexesMoved: 3,
-};
-const LASER = {
-  weaponId: 'medium-laser-1',
-  weaponName: 'Medium Laser',
-  damage: 5,
-  heat: 3,
-  minRange: 0,
-  shortRange: 3,
-  mediumRange: 6,
-  longRange: 9,
-} as unknown as IWeaponAttack;
+const LASER = mediumLaser('medium-laser-1');
 
 export function initialTurnState(
   streetFighter: StreetFighterSeats,
@@ -148,10 +132,6 @@ export function initialTurnState(
 
 // ---------------------------------------------------------------- commands
 
-function boundsFor(model: ITurnModelBounds, s: IGameSession): ITurnBounds {
-  return model.turns[s.currentState.turn - 1];
-}
-
 function isTerminal(model: ITurnModelBounds, state: ITurnModelState): boolean {
   const { turn, phase } = state.session.currentState;
   return turn === model.turns.length && phase === Phase.Heat;
@@ -172,7 +152,7 @@ function enabledActions(
 ): TurnAction[] {
   if (isTerminal(model, state)) return [];
   const s = state.session;
-  const bounds = boundsFor(model, s);
+  const bounds = model.turns[s.currentState.turn - 1];
   const { phase } = s.currentState;
   const actions: TurnAction[] = [{ kind: 'advance' }];
   if (phase === Phase.Initiative) {
@@ -343,7 +323,7 @@ export function turnModelSpec(
 export interface ITurnModelCoverage {
   /**
    * Turn shapes per `${streetFighter}:${p's turn-1 movement}`, one entry per
-   * distinct terminal, e.g. `early > ordinary` for an early turn 1 and an
+   * distinct shape, e.g. `early > ordinary` for an early turn 1 and an
    * ordinary turn 2.
    */
   readonly shapesByConfig: Record<string, string[]>;

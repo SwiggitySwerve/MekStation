@@ -18,6 +18,8 @@ import type {
   CampaignEventScope,
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
+import type { IContract } from '@/types/campaign/Mission';
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
@@ -29,6 +31,11 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { Money } from '@/types/campaign/Money';
+import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
+import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
 import type { IProjectCampaignStreamDeps } from '../projectCampaignStreamForGrant';
 
@@ -48,23 +55,20 @@ export const CLOCK_AT_ISSUE = ISSUED_AT;
 export const PARTICIPANT_PLAYER = 'participant-player';
 export const PARTICIPANT_GM = 'participant-gm';
 
+/** Every method throws; models a downed grant store. */
 export class BrokenCampaignGrantStore implements ICampaignGrantStore {
-  /** Always throws; models a downed grant store. */
   public issueGrant(_input: IIssueCampaignGrant): ICampaignGrant {
     throw new Error('grant store down');
   }
 
-  /** Always throws; models a downed grant store. */
   public listGrants(_campaignId: string): readonly ICampaignGrant[] {
     throw new Error('grant store down');
   }
 
-  /** Always throws; models a downed grant store. */
   public revokeGrant(_grantId: string, _revokedAt: string): ICampaignGrant {
     throw new Error('grant store down');
   }
 
-  /** Always throws; models a downed grant store. */
   public getGrant(_grantId: string): ICampaignGrant | null {
     throw new Error('grant store down');
   }
@@ -148,11 +152,7 @@ async function openCampaignDeliveryHarnessAt(
   };
 }
 
-/**
- * Closes and reopens the SAME database file, returning a fresh set of
- * adapters over it. A genuine restart: nothing in-process survives, so
- * "survives a restart" cannot pass on an in-memory leftover.
- */
+/** Resets the SQLite singleton and opens fresh adapters over the same file. */
 export async function reopenCampaignDeliveryHarness(
   harness: ICampaignDeliveryHarness,
 ): Promise<ICampaignDeliveryHarness> {
@@ -255,7 +255,53 @@ export function mappingCount(epochId: string): number {
   return row.c;
 }
 
-/** Mints a server-verified principal for the grant's participant. */
-export function mintGrantPrincipal(participantId: string) {
-  return mintVerifiedPrincipal(participantId);
+export { mintVerifiedPrincipal as mintGrantPrincipal };
+
+export class RecordingSink {
+  readonly sent: IServerMessage[] = [];
+
+  /** Records outbound frames. */
+  public send = (message: IServerMessage): void => {
+    this.sent.push(message);
+  };
+}
+
+/** Frames of one kind from a recording sink. */
+export function framesOf<K extends IServerMessage['kind']>(
+  sink: RecordingSink,
+  kind: K,
+): Extract<IServerMessage, { kind: K }>[] {
+  return sink.sent.filter(
+    (message): message is Extract<IServerMessage, { kind: K }> =>
+      message.kind === kind,
+  );
+}
+
+/** A full contract; every field here is source-only under D12. */
+export function privateContract(id: string): IContract {
+  return {
+    id,
+    name: 'Garrison Duty on Galatea',
+    status: MissionStatus.ACTIVE,
+    type: 'contract',
+    systemId: 'galatea',
+    scenarioIds: [],
+    createdAt: EVENT_TS,
+    updatedAt: EVENT_TS,
+    employerId: 'house-davion',
+    targetId: 'house-liao',
+    paymentTerms: createPaymentTerms({
+      basePayment: new Money(1_250_000),
+      successPayment: new Money(500_000),
+      partialPayment: new Money(250_000),
+      failurePayment: new Money(0),
+      salvagePercent: 35,
+      transportPayment: new Money(100_000),
+      supportPayment: new Money(75_000),
+    }),
+    salvageRights: 'Integrated',
+    commandRights: 'Independent',
+    moraleLevel: AtBMoraleLevel.OVERWHELMING,
+    atbContractType: AtBContractType.GARRISON_DUTY,
+  } as IContract;
 }

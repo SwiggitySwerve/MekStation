@@ -1,9 +1,9 @@
-/** Short ways to describe one money option for the Options page. */
+/** Short ways to describe one option for the Options page. */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 
-import { defaults, OptionGroupId } from './campaignOptionMeta';
+import { defaults } from './campaignOptionMeta';
 
 export type Limits = Pick<ICampaignOptionMeta, 'min' | 'max' | 'step'>;
 
@@ -20,7 +20,6 @@ const base = (
   description: string,
 ) => ({
   key,
-  group: OptionGroupId.Financial,
   label,
   description,
   defaultValue: defaults[key],

@@ -131,10 +131,7 @@ export function movementUnitHeightProfileFromUnitData(
   }
 
   const mountedHeight = infantryMountHeightFromUnitData(unitData, unitTypeKeys);
-  if (
-    unitTypeKeys.some(isConventionalInfantryUnitType) &&
-    mountedHeight !== undefined
-  ) {
+  if (mountedHeight !== undefined) {
     return { kind: 'infantry_mount', mountedHeight };
   }
 

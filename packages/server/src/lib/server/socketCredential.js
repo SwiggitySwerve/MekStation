@@ -1,7 +1,9 @@
 /* eslint-disable typescript-eslint/no-require-imports */
 /**
  * The credential a multiplayer socket upgrade carries: where it is read from
- * and how it is verified. multiplayerHttpServer.js is the only caller.
+ * and how it is verified. Plain CommonJS so the standalone listener can load it.
+ * `auth.ts` shares `canonicalPayload` from here; the player id derivation and
+ * the token's shape are repeated there and pinned by tests.
  */
 
 const { createPublicKey, verify: verifySignature } = require('node:crypto');
@@ -13,16 +15,6 @@ function traceSocket(message) {
   // eslint-disable-next-line no-console
   console.log(`[mp-socket:trace] ${message}`);
 }
-
-// =============================================================================
-// Inlined Wave 2 token verification (mirror of packages/server/src/lib/multiplayer/server/auth.ts)
-//
-// This file is plain CommonJS so it can't import the TS verification path
-// directly. The logic below is intentionally a small mirror of `auth.ts`
-// — both must produce byte-identical canonical signing payloads or
-// every upgrade will fail. If you change the canonical payload or the
-// playerId derivation here, also change the TS side (and vice versa).
-// =============================================================================
 
 const BASE58_ALPHABET =
   '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -87,12 +79,7 @@ function createEd25519PublicKey(publicKeyBytes) {
 
 function decodeWireToken(wire) {
   if (typeof wire !== 'string' || wire.length === 0) return null;
-  let json;
-  try {
-    json = Buffer.from(wire, 'base64').toString('utf8');
-  } catch {
-    return null;
-  }
+  const json = Buffer.from(wire, 'base64').toString('utf8');
   let parsed;
   try {
     parsed = JSON.parse(json);
@@ -196,14 +183,8 @@ function verifyWireToken(
   }
   if (issuedMs > expiresMs) return { ok: false, reason: 'malformed' };
 
-  let publicKeyBytes;
-  let signatureBytes;
-  try {
-    publicKeyBytes = new Uint8Array(Buffer.from(token.publicKey, 'base64'));
-    signatureBytes = new Uint8Array(Buffer.from(token.signature, 'base64'));
-  } catch {
-    return { ok: false, reason: 'malformed' };
-  }
+  const publicKeyBytes = new Uint8Array(Buffer.from(token.publicKey, 'base64'));
+  const signatureBytes = new Uint8Array(Buffer.from(token.signature, 'base64'));
   traceSocket(
     `verify bytes publicKey=${publicKeyBytes.length} signature=${signatureBytes.length}`,
   );

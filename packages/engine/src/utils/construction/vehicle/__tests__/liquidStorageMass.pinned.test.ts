@@ -6,7 +6,7 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 
 import { resolveVehicleVariableMass } from '../variableEquipmentMass';
-import { computeVehicleWeightBreakdown } from '../weightComposition';
+import { accessoryMassDelta } from './accessoryMassDelta.test-helpers';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -67,17 +67,8 @@ it('charges the native coolant truck twenty tons without changing its sentinel',
     lookup.getMountedById(id, isAmmo === true);
   const record = resolve('liquid-storage');
   expect(record?.weight).toBe(0);
-  const result = computeVehicleWeightBreakdown(state, resolve);
-  const without = computeVehicleWeightBreakdown(
-    {
-      ...state,
-      equipment: state.equipment.filter(
-        (m) => m.equipmentId !== 'liquid-storage',
-      ),
-    },
-    resolve,
-  );
-  expect((without.remaining ?? NaN) - (result.remaining ?? NaN)).toBe(20);
-  expect(state.tonnage - (result.remaining ?? NaN)).toBe(44);
+  const delta = accessoryMassDelta(state, ['liquid-storage'], resolve);
+  expect(delta.taken).toBe(20);
+  expect(state.tonnage - delta.remaining).toBe(44);
   expect(record?.weight).toBe(0);
 });

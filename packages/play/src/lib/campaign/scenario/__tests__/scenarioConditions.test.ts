@@ -26,7 +26,6 @@ describe('scenarioConditions', () => {
       const mockRandom: RandomFn = () => 0.5;
       const conditions = generateRandomConditions(mockRandom, HOME);
 
-      expect(conditions).toBeDefined();
       expect(conditions.light).toBeDefined();
       expect(conditions.weather).toBeDefined();
       expect(conditions.gravity).toBeDefined();

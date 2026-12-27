@@ -223,8 +223,7 @@ async function checkPortraitEdges(page: Page) {
   }
 }
 
-async function checkMap(page: Page) {
-  await expect(page.getByTestId('compact-battle')).toBeVisible();
+async function expectMapFillsViewport(page: Page) {
   const map = page.getByTestId('hex-map-container');
   await expect
     .poll(async () => {
@@ -234,6 +233,11 @@ async function checkMap(page: Page) {
       );
     })
     .toEqual(page.viewportSize());
+}
+
+async function checkMap(page: Page) {
+  await expect(page.getByTestId('compact-battle')).toBeVisible();
+  await expectMapFillsViewport(page);
   // Side by side, as every question waits for the drawn map.
   await Promise.all([
     expect(page.getByTestId('app-top-bar')).toHaveCount(0),
@@ -1175,7 +1179,6 @@ for (const sizes of [
       for (const turn of turns) expect(turn.y).toBeGreaterThan(height - 60);
       const [l, r] = turns;
       expect((l.x + r.x + r.width) / 2).toBeCloseTo(width / 2, 0);
-      await expect(tools.getByTestId('overlay-toggle-cover')).toBeHidden();
       await page.screenshot({
         path: info.outputPath('map-camera-' + width + '.png'),
         animations: 'disabled',
@@ -1597,15 +1600,7 @@ const fullscreenCalls = (page: Page) =>
 async function checkWide(page: Page) {
   const battle = await expectBattleRoot(page);
   await expect(page.getByTestId('app-top-bar')).toHaveCount(0);
-  const map = page.getByTestId('hex-map-container');
-  await expect
-    .poll(async () => {
-      const box = await map.boundingBox();
-      return (
-        box && { width: Math.round(box.width), height: Math.round(box.height) }
-      );
-    })
-    .toEqual(page.viewportSize());
+  await expectMapFillsViewport(page);
   await expect(panel(page)).toBeHidden();
   for (const id of [
     'compact-status',

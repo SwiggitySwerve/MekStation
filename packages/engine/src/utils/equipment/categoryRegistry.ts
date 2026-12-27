@@ -1,8 +1,6 @@
 /**
  * Equipment Category Registry
  *
- * Provides a centralized mapping between weapon categories and equipment categories.
- * This eliminates duplicate switch statements across the codebase.
  *
  * @module utils/equipment/categoryRegistry
  */

@@ -16,7 +16,6 @@ import {
 import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import { dislodgeByFall } from '@/utils/gameplay/battlearmor/swarmDislodge';
 import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
-import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { movementStackingDecision } from '@/utils/gameplay/movement/stacking';
@@ -30,34 +29,9 @@ import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 import { createMinimalGrid, toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 import { expectReloads } from './expectReloads';
+import { swarm, swarmAttackInput } from './swarmBattle.test-helpers';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
-
-const facts: ISwarmFacts = {
-  activeTroopers: 5,
-  magneticClaws: false,
-  cannotClimb: false,
-  swims: false,
-  targetSwarmed: false,
-  attachedToTarget: false,
-  burdened: false,
-  jumpedOnBooster: false,
-  swarming: false,
-  targetQuirks: [],
-};
-const attack = (
-  squad: Partial<ISwarmFacts> = {},
-  rest: Partial<IPhysicalAttackInput> = {},
-): IPhysicalAttackInput => ({
-  attackType: 'swarm',
-  attackerTonnage: 5,
-  pilotingSkill: 5,
-  componentDamage: DEFAULT_COMPONENT_DAMAGE,
-  targetUnitType: 'BattleMech',
-  targetDistance: 0,
-  swarm: { ...facts, ...squad },
-  ...rest,
-});
 
 // Compute.java:6172-6216, ComputeToHit.java:1210-1220.
 it.each<[number, Partial<ISwarmFacts>, Partial<IPhysicalAttackInput>]>([
@@ -69,7 +43,9 @@ it.each<[number, Partial<ISwarmFacts>, Partial<IPhysicalAttackInput>]>([
   [9, {}, { targetMovementModifier: 2, attackerMovementModifier: 3 }],
   [1, {}, { targetProne: true, targetImmobile: true }],
 ])('needs %i with %j and %j', (needed, squad, rest) => {
-  expect(calculatePhysicalToHit(attack(squad, rest)).finalToHit).toBe(needed);
+  expect(calculatePhysicalToHit(swarmAttackInput(squad, rest)).finalToHit).toBe(
+    needed,
+  );
 });
 
 it.each<[string, Partial<ISwarmFacts>, Partial<IPhysicalAttackInput>]>([
@@ -81,7 +57,7 @@ it.each<[string, Partial<ISwarmFacts>, Partial<IPhysicalAttackInput>]>([
   ['SquadSwarming', { swarming: true }, {}],
 ])('is refused as %s', (reason, squad, rest) => {
   expect(
-    calculatePhysicalToHit(attack(squad, rest)).restrictionReasonCode,
+    calculatePhysicalToHit(swarmAttackInput(squad, rest)).restrictionReasonCode,
   ).toBe(reason);
 });
 
@@ -102,14 +78,7 @@ const session = ({ session: battle }: ICatalogBattle): IGameSession =>
 const units = (battle: ICatalogBattle) => session(battle).currentState.units;
 
 /** A battle in which the squad has just attached to the Atlas. */
-function attached(): ICatalogBattle {
-  const battle = catalogBattle(SQUAD, 0);
-  battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
-  // An attack roll of 12; each die is the first of a pair.
-  battle.load([6, 3, 6, 3]);
-  battle.session.advancePhase();
-  return battle;
-}
+const attached = (): ICatalogBattle => swarm(catalogBattle(SQUAD, 0));
 
 it('attaches, cannot be shot, and damages its host every turn', () => {
   const battle = attached();
@@ -226,10 +195,7 @@ it('lets go when ordered, and does no damage that turn', () => {
 });
 
 it('is brushed off by an arm', () => {
-  const battle = catalogBattle(SQUAD, 0);
-  battle.session.applyPhysicalAttack('attacker', 'target', 'swarm');
-  battle.load([6, 3, 6, 3]);
-  battle.session.advancePhase();
+  const battle = attached();
   battle.nextWeaponPhase();
   battle.session.advancePhase();
   battle.session.applyPhysicalAttack(
@@ -244,9 +210,9 @@ it('is brushed off by an arm', () => {
   expect(units(battle).attacker.isSwarming).toBe(false);
 });
 
-it('is shaken off by a jump, a point a jump MP to each trooper', () => {
-  const battle = attached();
-  const now = session(battle);
+/** The squad's host jumps where it stands, for 3 MP. */
+function jumpInPlace() {
+  const now = session(attached());
   const from = now.currentState.units.target.position;
   const jumped = appendEvent(
     now,
@@ -263,6 +229,11 @@ it('is shaken off by a jump, a point a jump MP to each trooper', () => {
       3,
     ),
   );
+  return { jumped, at: from };
+}
+
+it('is shaken off by a jump, a point a jump MP to each trooper', () => {
+  const { jumped } = jumpInPlace();
   const held = resolveJumpShakeOff(jumped, { d6Roller: () => 1 });
   expect(held.currentState.units.target.swarmedByUnitId).toBe('attacker');
   const thrown = resolveJumpShakeOff(jumped, { d6Roller: () => 6 });
@@ -281,23 +252,7 @@ it('is shaken off by a jump, a point a jump MP to each trooper', () => {
 
 // MovePathHandler.java:1710, Terrain.java:310-384: ice is +4 on the 9.
 it('is held harder on by a host that jumps onto ice', () => {
-  const now = session(attached());
-  const at = now.currentState.units.target.position;
-  const jumped = appendEvent(
-    now,
-    createMovementDeclaredEvent(
-      now.id,
-      now.events.length,
-      now.currentState.turn,
-      'target',
-      at,
-      at,
-      Facing.South,
-      MovementType.Jump,
-      3,
-      3,
-    ),
-  );
+  const { jumped, at } = jumpInPlace();
   const grid = createMinimalGrid(20);
   const key = `${at.q},${at.r}`;
   const hex = grid.hexes.get(key);

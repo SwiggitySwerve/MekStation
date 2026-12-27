@@ -9,6 +9,7 @@ import type { IFlightState } from './state';
 import { firesWithoutAmmo } from '../ammoTracking/weapons';
 import { isTagDesignatorWeapon } from '../designatorMarkers';
 import { hexEquals } from '../hexMath';
+import { aeroState } from './flightStatus';
 
 /** A run is flown no higher than this (ComputeToHitIsImpossible.java:973). */
 export const STRAFE_ALTITUDE = 3;
@@ -18,9 +19,7 @@ export const STRAFE_HEXES = 5;
 type Flown = Pick<IUnitGameState, 'combatState'>;
 
 function flightOf(unit: Flown | undefined): IFlightState | undefined {
-  return unit?.combatState?.kind === 'aero'
-    ? unit.combatState.state.flight
-    : undefined;
+  return aeroState(unit)?.flight;
 }
 
 /** The aircraft makes, or has made, a strafing run this turn. */
@@ -73,9 +72,8 @@ export function strafeBlockedReason(
   unit: Flown,
   hexes: readonly IHexCoordinate[],
 ): string | undefined {
-  const flight = flightOf(unit);
-  const state =
-    unit.combatState?.kind === 'aero' ? unit.combatState.state : undefined;
+  const state = aeroState(unit);
+  const flight = state?.flight;
   if (!state || !flight || flight.path.length === 0)
     return 'Only an aircraft that has flown this turn strafes';
   if (state.spheroid) return 'A spheroid cannot strafe';
@@ -94,13 +92,10 @@ export function strafeBlockedReason(
 export function runsOf(unit: Flown): readonly (readonly IHexCoordinate[])[] {
   const path = flightOf(unit)?.path ?? [];
   return path.flatMap((_, start) =>
-    Array.from({ length: STRAFE_HEXES }, (_length, index) =>
-      path.slice(start, start + index + 1),
-    ).filter(
-      (hexes, index) =>
-        hexes.length === index + 1 &&
-        strafeBlockedReason(unit, hexes) === undefined,
-    ),
+    Array.from(
+      { length: Math.min(STRAFE_HEXES, path.length - start) },
+      (_length, index) => path.slice(start, start + index + 1),
+    ).filter((hexes) => strafeBlockedReason(unit, hexes) === undefined),
   );
 }
 

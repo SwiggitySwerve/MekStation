@@ -16,10 +16,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
-import {
-  useHoverIsometricOccluderInfo,
-  useHoverUnreachableReason,
-} from './HexMapDisplay.derivedStateHooks';
+import { useHoverIsometricOccluderInfo } from './HexMapDisplay.derivedStateHooks';
 import {
   renderHexCell as renderHexCellElement,
   type RenderHexCellInput,
@@ -48,7 +45,6 @@ type CellInputs = Omit<
 type CellInteractions = Pick<
   HexMapDisplayState,
   | 'hoveredHex'
-  | 'hoverUnreachableReason'
   | 'hoverMovementInfo'
   | 'hoverCombatInfo'
   | 'hoverTerrainInfo'
@@ -139,10 +135,6 @@ export function useCellInteractions({
     isIsometricView,
     isometricTerrainOccluderInfoByHex,
   });
-  const hoverUnreachableReason = useHoverUnreachableReason({
-    hoverUnreachable,
-    hoverMovementInfo,
-  });
 
   const renderHexCell = useCallback(
     (hex: IHexCoordinate): ReactElement => {
@@ -185,7 +177,6 @@ export function useCellInteractions({
 
   return {
     hoveredHex,
-    hoverUnreachableReason,
     hoverMovementInfo,
     hoverCombatInfo,
     hoverTerrainInfo,

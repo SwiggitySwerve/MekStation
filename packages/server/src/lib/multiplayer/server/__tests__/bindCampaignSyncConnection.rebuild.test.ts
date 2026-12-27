@@ -7,16 +7,11 @@
 
 import type Database from 'better-sqlite3';
 
-import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
-import type {
-  IClientMessage,
-  IServerMessage,
-} from '@/types/multiplayer/Protocol';
 
 import { importCampaignBaseline } from '@/lib/campaign/authority/campaignAuthorityMigration';
 import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
@@ -30,45 +25,53 @@ import {
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type { IMatchSocket } from '../ServerMatchSocketTypes';
-
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '../CampaignHostRegistry';
+import {
+  MockWireSocket,
+  quietLogger,
+} from './campaignGrantChannel.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-sync';
 const MATCH_ID = 'match-campaign';
 const NOW = '3025-01-03T00:00:00.000Z';
 const TTL_MS = 30_000;
 
-class MockWireSocket extends EventEmitter implements IMatchSocket {
-  readonly sent: IServerMessage[] = [];
-  readonly closes: Array<{ code?: number; reason?: string }> = [];
-  readyState = 1;
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as IServerMessage);
-  }
-
-  close(code?: number, reason?: string): void {
-    if (this.readyState === 3) return;
-    this.readyState = 3;
-    this.closes.push({ code, reason });
-    this.emit('close');
-  }
-
-  inbound(message: IClientMessage | Record<string, unknown> | string): void {
-    this.emit(
-      'message',
-      typeof message === 'string' ? message : JSON.stringify(message),
-    );
-  }
+function hostSpend(intentId: string) {
+  return {
+    kind: 'CampaignHostIntent',
+    matchId: MATCH_ID,
+    ts: nowIso(),
+    playerId: 'pid_host',
+    intent: {
+      kind: 'SpendFunds',
+      campaignId: CAMPAIGN_ID,
+      intentId,
+      payload: { amount: 250_000, reason: 'repairs' },
+    },
+  };
 }
 
-const quietLogger = {
-  error: jest.fn(),
-  log: jest.fn(),
-  warn: jest.fn(),
-};
+function spendProposal(suffix: string) {
+  return {
+    kind: 'CampaignProposal',
+    matchId: MATCH_ID,
+    ts: nowIso(),
+    playerId: 'pid_host',
+    proposal: {
+      proposalId: `proposal-${suffix}`,
+      campaignId: CAMPAIGN_ID,
+      proposingPlayerId: 'pid_host',
+      ts: nowIso(),
+      intent: {
+        kind: 'SpendFunds',
+        campaignId: CAMPAIGN_ID,
+        intentId: `intent-${suffix}`,
+        payload: { amount: 1_000, reason: 'Ammo' },
+      },
+    },
+  };
+}
 
 async function flushAsyncHandlers(): Promise<void> {
   for (let i = 0; i < 32; i += 1) {
@@ -214,18 +217,7 @@ describe('bindCampaignSyncConnection during a campaign history rebuild', () => {
     const before = streamRevision();
     acquireLease();
 
-    socket.inbound({
-      kind: 'CampaignHostIntent',
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId: 'pid_host',
-      intent: {
-        kind: 'SpendFunds',
-        campaignId: CAMPAIGN_ID,
-        intentId: 'host-during-rebuild',
-        payload: { amount: 250_000, reason: 'repairs' },
-      },
-    });
+    socket.inbound(hostSpend('host-during-rebuild'));
     await flushAsyncHandlers();
 
     expectRebuildRefusal(socket, before);
@@ -238,24 +230,7 @@ describe('bindCampaignSyncConnection during a campaign history rebuild', () => {
     const before = streamRevision();
     acquireLease();
 
-    socket.inbound({
-      kind: 'CampaignProposal',
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId: 'pid_host',
-      proposal: {
-        proposalId: 'proposal-during-rebuild',
-        campaignId: CAMPAIGN_ID,
-        proposingPlayerId: 'pid_host',
-        ts: nowIso(),
-        intent: {
-          kind: 'SpendFunds',
-          campaignId: CAMPAIGN_ID,
-          intentId: 'intent-during-rebuild',
-          payload: { amount: 1_000, reason: 'Ammo' },
-        },
-      },
-    });
+    socket.inbound(spendProposal('during-rebuild'));
     await flushAsyncHandlers();
 
     expectRebuildRefusal(socket, before);
@@ -267,24 +242,7 @@ describe('bindCampaignSyncConnection during a campaign history rebuild', () => {
 
   it('refuses CampaignDecision with PROJECTION_REBUILDING and appends nothing', async () => {
     const { socket, registry } = await openHost('host-review');
-    socket.inbound({
-      kind: 'CampaignProposal',
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId: 'pid_host',
-      proposal: {
-        proposalId: 'proposal-then-rebuild',
-        campaignId: CAMPAIGN_ID,
-        proposingPlayerId: 'pid_host',
-        ts: nowIso(),
-        intent: {
-          kind: 'SpendFunds',
-          campaignId: CAMPAIGN_ID,
-          intentId: 'intent-then-rebuild',
-          payload: { amount: 1_000, reason: 'Ammo' },
-        },
-      },
-    });
+    socket.inbound(spendProposal('then-rebuild'));
     await flushAsyncHandlers();
     expect(registry.get(MATCH_ID)?.arbiter.getPendingProposals().length).toBe(
       1,
@@ -314,39 +272,11 @@ describe('bindCampaignSyncConnection during a campaign history rebuild', () => {
   it('dispatches the same three frames when no rebuild lease is held', async () => {
     const { socket, registry } = await openHost();
 
-    socket.inbound({
-      kind: 'CampaignHostIntent',
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId: 'pid_host',
-      intent: {
-        kind: 'SpendFunds',
-        campaignId: CAMPAIGN_ID,
-        intentId: 'host-no-lease',
-        payload: { amount: 250_000, reason: 'repairs' },
-      },
-    });
+    socket.inbound(hostSpend('host-no-lease'));
     await flushAsyncHandlers();
     expect(registry.get(MATCH_ID)?.host.getState().balance).toBe(750_000);
 
-    socket.inbound({
-      kind: 'CampaignProposal',
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId: 'pid_host',
-      proposal: {
-        proposalId: 'proposal-no-lease',
-        campaignId: CAMPAIGN_ID,
-        proposingPlayerId: 'pid_host',
-        ts: nowIso(),
-        intent: {
-          kind: 'SpendFunds',
-          campaignId: CAMPAIGN_ID,
-          intentId: 'intent-no-lease',
-          payload: { amount: 1_000, reason: 'Ammo' },
-        },
-      },
-    });
+    socket.inbound(spendProposal('no-lease'));
     await flushAsyncHandlers();
     expect(
       socket.sent.some((message) => message.kind === 'CampaignDecision'),

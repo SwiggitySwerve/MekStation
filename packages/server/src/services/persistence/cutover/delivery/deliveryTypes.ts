@@ -34,7 +34,6 @@ export enum DeliveryIssueSeverity {
 }
 
 export enum DeliveryIssueCode {
-  // Hosted publication outbox and command receipts (match store).
   /** A live publication row whose event is not in the live log. */
   OutboxEventMissing = 'outbox-event-missing',
   /** A live publication row whose frame differs from the logged event. */
@@ -49,7 +48,6 @@ export enum DeliveryIssueCode {
   ReceiptEventsMissing = 'receipt-events-missing',
   /** A receipt revision with no publication row, in a match that has them. */
   ReceiptOutboxMissing = 'receipt-outbox-missing',
-  // Terminal outcomes and the campaign inbox.
   /** Published to a journal campaign that holds no inbox receipt for it. */
   OutcomePublishedUnreceived = 'outcome-published-unreceived',
   /** Published to a campaign whose journal is not in the copy. */
@@ -58,7 +56,6 @@ export enum DeliveryIssueCode {
   InboxBatchMissing = 'inbox-batch-missing',
   /** An inbox receipt naming another stream, digest or range. */
   InboxBatchMismatch = 'inbox-batch-mismatch',
-  // Delivery epochs and participant cursors.
   /** A cursor past the highest sequence its epoch assigned. */
   CursorAheadOfDelivery = 'cursor-ahead-of-delivery',
   /** A cursor naming an epoch the copy does not hold. */
@@ -71,7 +68,6 @@ export enum DeliveryIssueCode {
   MappingOrphan = 'delivery-mapping-orphan',
   /** An epoch minted at a generation the stream never reached. */
   GenerationBehind = 'delivery-generation-behind',
-  // Private records and audit links.
   /** A granted access-audit row naming no private record. */
   PrivateAuditDangling = 'private-audit-dangling',
   /** A private record whose command id resolves in no store. */
@@ -80,7 +76,6 @@ export enum DeliveryIssueCode {
   AuditCommandUnresolved = 'audit-command-unresolved',
   /** An audit row whose stream or range differs from its journal batch. */
   AuditRangeMismatch = 'audit-range-mismatch',
-  // Browser outcome publications.
   /** The snapshot fails its format or proofs; nothing browser is checked. */
   BrowserSnapshotRefused = 'browser-snapshot-refused',
   /** A pending publication whose match log is gone: never redelivered. */

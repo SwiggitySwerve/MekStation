@@ -1,10 +1,10 @@
-/** Census cells mechanically transcribed from main-39c28d025-combined/terms;
- * the full-corpus proof checks these expectations against the actual inputs. */
+/** The census cells below are a fixed sample. */
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import derivation from '../../../config/reference-policy/derivation.json';
 import { isCompoundTechLevel } from '../../../packages/engine/src/utils/construction/unitTechnology';
 import {
   readCheckedReferenceInput,
@@ -25,6 +25,9 @@ import {
 } from '../unit-construction-settings-acceptance';
 import amendmentsJson from '../unit-construction-settings-acceptance-amendments.json';
 import acceptance from '../unit-construction-settings-acceptance.json';
+import { VERIFIER_SETTINGS } from './unit-construction-behavior.test-helpers';
+
+const { goalPins } = derivation;
 
 const identity = acceptance.reference;
 const amendments = amendmentsJson as ID3AmendmentRecord;
@@ -274,15 +277,6 @@ describe('D3 acceptance is limited to the reviewed cells and reference identity'
       new Set(acceptance.cells.map((cell) => JSON.stringify(cell))).size,
     ).toBe(157);
 
-    const derivationRaw = fs.readFileSync(
-      path.join(process.cwd(), 'config/reference-policy/derivation.json'),
-      'utf8',
-    );
-    const goalPinsMatch = /"goalPins"\s*:\s*\{[\s\S]*?\}/.exec(derivationRaw);
-    expect(goalPinsMatch).not.toBeNull();
-    const { goalPins } = JSON.parse(`{${goalPinsMatch![0]}}`) as {
-      goalPins: Record<string, string>;
-    };
     expect(amendments.baseAcceptance.sha256).toBe(HISTORICAL_ACCEPTANCE_SHA256);
     expect(amendments.baseAcceptance.cellCount).toBe(157);
     expect(amendments.reference.megamekCommit).toBe(goalPins.megamek);
@@ -807,30 +801,8 @@ describe('D3 acceptance is limited to the reviewed cells and reference identity'
 });
 
 const OPTIONS: Record<string, unknown> = {
-  getWeightCeilingEngine: 'HALF_TON',
-  getWeightCeilingStructure: 'HALF_TON',
-  getWeightCeilingArmor: 'HALF_TON',
-  getWeightCeilingControls: 'HALF_TON',
-  getWeightCeilingWeapons: 'TON',
-  getWeightCeilingTargComp: 'TON',
-  getWeightCeilingGyro: 'HALF_TON',
-  getWeightCeilingTurret: 'HALF_TON',
-  getWeightCeilingLifting: 'HALF_TON',
-  getWeightCeilingPowerAmp: 'HALF_TON',
+  ...VERIFIER_SETTINGS,
   getMaxOverweight: 0.25,
-  getMinUnderweight: 1,
-  showOverweightedEntity: true,
-  showUnderweightEntity: false,
-  showCorrectArmor: true,
-  showCorrectCritical: true,
-  showFailedEquip: true,
-  showIncorrectIntroYear: true,
-  getIntroYearMargin: 5,
-  skip: false,
-  getTargetingComputerCrits: 0,
-  getPrintSize: 70,
-  gameYear: -1,
-  ammoTechLevel: 1,
 };
 const CENSUS = [
   {

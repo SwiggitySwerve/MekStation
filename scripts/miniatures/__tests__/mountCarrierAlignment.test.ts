@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { join } from 'node:path';
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
@@ -48,7 +47,7 @@ import {
   readSeatSections,
 } from '../mounts/hardpoints';
 import list from '../mounts/missingStockGuns.json';
-import { readMissingList, StockGapKind } from '../weaponSizeCheck';
+import { readMissingList } from '../weaponSizeCheck';
 
 const recipes = readBodyRecipes();
 const tables = buildPreparedHardpointTables(recipes, readSeatSections());
@@ -85,25 +84,19 @@ const CATAPULT = {
     .tonnage,
 };
 const STREAK: ModuleStyle = 'streak.srm.s1.r4';
-const gaps = readMissingList(list);
+readMissingList(list);
 
-/** The one list names this gun as having no point. */
-function expectListed(
-  body: string,
-  gun: string,
-  location: string,
-  variant?: string,
+function mounts(
+  names: readonly string[],
+  location: ISeatHardpoint['location'],
 ) {
-  expect(
-    gaps.filter(
-      (g) =>
-        g.body === body &&
-        g.gun === gun &&
-        g.location === location &&
-        g.kind === StockGapKind.Missing &&
-        (!variant || g.variant === variant),
-    ),
-  ).not.toEqual([]);
+  return names.map((name, i) => ({
+    instanceId: String(i),
+    name,
+    equipmentId: name.toLowerCase().replaceAll(' ', '-'),
+    location,
+    isRearMounted: false,
+  }));
 }
 
 /** What the assembler builds on this one point. */
@@ -123,13 +116,7 @@ function onPoint(
       ...tables.find((t) => t.chassisId === base)!,
       hardpoints: [seat],
     },
-    loadout: names.map((name, i) => ({
-      instanceId: String(i),
-      name,
-      equipmentId: name.toLowerCase().replaceAll(' ', '-'),
-      location: seat.location,
-      isRearMounted: false,
-    })),
+    loadout: mounts(names, seat.location),
   });
 }
 
@@ -182,17 +169,20 @@ function facePlate(carrier: string) {
 function expectSameMesh(
   actual: ReturnType<typeof tableFace>,
   expected: ReturnType<typeof tableFace>,
+  keys: readonly ('positions' | 'normals')[] = ['positions'],
 ) {
   expect(actual).toHaveLength(expected.length);
   for (const [j, s] of expected.entries()) {
     expect(actual[j].indices).toEqual(s.indices);
-    expect(actual[j].positions).toHaveLength(s.positions.length);
-    expect(
-      s.positions.reduce(
-        (d, n, k) => Math.max(d, Math.abs(actual[j].positions[k] - n)),
-        0,
-      ),
-    ).toBeLessThan(0.00001);
+    for (const key of keys) {
+      expect(actual[j][key]).toHaveLength(s[key].length);
+      expect(
+        s[key].reduce(
+          (d, n, k) => Math.max(d, Math.abs(actual[j][key][k] - n)),
+          0,
+        ),
+      ).toBeLessThan(0.00001);
+    }
   }
 }
 
@@ -323,13 +313,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
             level,
             bodySurfaces: [],
             table: { ...table, hardpoints: [a, b] },
-            loadout: names.map((name, i) => ({
-              instanceId: String(i),
-              name,
-              equipmentId: name.toLowerCase().replaceAll(' ', '-'),
-              location: a.location,
-              isRearMounted: false,
-            })),
+            loadout: mounts(names, a.location),
           });
         const pair = build([top, bottom]);
         expect(pair.placements.map((p) => p.style)).toEqual([first, second]);
@@ -441,18 +425,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
                 },
               ),
             );
-        for (const [j, s] of expected.entries()) {
-          const observed = actual.weapons[i][j];
-          expect(observed.indices).toEqual(s.indices);
-          expect(observed.positions).toHaveLength(s.positions.length);
-          const max = (key: 'positions' | 'normals') =>
-            s[key].reduce(
-              (d, n, k) => Math.max(d, Math.abs(observed[key][k] - n)),
-              0,
-            );
-          expect(max('positions')).toBeLessThan(0.00001);
-          expect(max('normals')).toBeLessThan(0.00001);
-        }
+        expectSameMesh(actual.weapons[i], expected, ['positions', 'normals']);
       }
     },
   );

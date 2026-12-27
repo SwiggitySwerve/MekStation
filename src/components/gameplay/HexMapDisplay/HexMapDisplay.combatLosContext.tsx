@@ -1,7 +1,5 @@
 import React from 'react';
 
-import type { ICombatRangeHex } from '@/types/gameplay';
-
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import {
@@ -13,25 +11,16 @@ import {
   tacticalProjectionSourceMetadata,
 } from './HexMapDisplay.tacticalProjectionAttributes';
 
-function formatCombatLosContextLabel(
-  combatInfo: ICombatRangeHex,
-): string | null {
-  const blocker = combatInfo.lineOfSightBlocker;
-  if (!blocker) return null;
-
-  const terrain = blocker.terrain ? `, terrain ${blocker.terrain}` : '';
-  return `LOS context: ${combatInfo.losState} via ${blocker.kind} at ${coordToKey(
-    blocker.hex,
-  )}${terrain} - ${blocker.reason}`;
-}
-
 export function CombatLosContextRows(
   props: CombatContextRowsProps,
 ): React.ReactElement | null {
   const { combatInfo, projection, testId } = props;
   const blocker = combatInfo.lineOfSightBlocker;
-  const label = formatCombatLosContextLabel(combatInfo);
-  if (!blocker || !label) return null;
+  if (!blocker) return null;
+  const terrain = blocker.terrain ? `, terrain ${blocker.terrain}` : '';
+  const label = `LOS context: ${combatInfo.losState} via ${blocker.kind} at ${coordToKey(
+    blocker.hex,
+  )}${terrain} - ${blocker.reason}`;
 
   const losSourceReferences = sourceReferencesForProjection(projection, [
     'combat',

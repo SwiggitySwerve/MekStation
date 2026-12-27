@@ -2,11 +2,6 @@
  * @jest-environment node
  */
 
-/**
- * Removing a flaw against the real repository and SQLite: the flaw and the XP
- * it granted go together, or neither does.
- */
-
 import { getAllSPAs, getSPADefinition, spaOfferRefusal } from '@/lib/spa';
 import {
   getSQLiteService,

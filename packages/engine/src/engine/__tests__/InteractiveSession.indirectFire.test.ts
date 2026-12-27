@@ -7,58 +7,28 @@
  *   - no-LOS-with-spotter → permitted, basis='los'
  *   - LOS-on-attacker → direct (isIndirect=false)
  *   - spotter-walked penalty math
- *   - multi-spotter election tiebreak (move-pen → range → id)
  *
- * The hook into the helper is tested at the function level here; the
- * helper itself has 594 LOC of existing unit tests in
- * packages/engine/src/utils/gameplay/__tests__/indirectFire.test.ts.
+ * The hook is tested at the function level here. The election itself is
+ * tested in utils/gameplay/__tests__/indirectFire.test.ts.
  */
 
 import type {
   IGameState,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  IHex,
-  IHexCoordinate,
-  IHexGrid,
-} from '@/types/gameplay/HexGridInterfaces';
+import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 
 import { MovementType, GameSide } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { computeIndirectFireContext } from '../InteractiveSession.indirectFire';
+import {
+  makeBlockedGrid,
+  makeClearGrid,
+} from './indirectFireScenario.test-helpers';
 
 // =============================================================================
 // Fixtures
 // =============================================================================
-
-function makeHex(
-  q: number,
-  r: number,
-  terrain: string = 'clear',
-  elevation: number = 0,
-): IHex {
-  return { coord: { q, r }, occupantId: null, terrain, elevation };
-}
-
-function makeClearGrid(): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -5; q <= 12; q++) {
-    for (let r = -5; r <= 12; r++) {
-      hexes.set(`${q},${r}`, makeHex(q, r));
-    }
-  }
-  return { config: { radius: 12 }, hexes };
-}
-
-function makeBlockedGrid(): IHexGrid {
-  const grid = makeClearGrid();
-  // Light + heavy woods block LOS from (0,0) -> (5,0).
-  grid.hexes.set('2,0', makeHex(2, 0, TerrainType.LightWoods));
-  grid.hexes.set('3,0', makeHex(3, 0, TerrainType.HeavyWoods));
-  return grid;
-}
 
 function makeUnit(
   id: string,

@@ -170,16 +170,7 @@ describe('deriveTurnWeaponUsage', () => {
 
   it('excludes reactive defender AMS from attackedThisTurn while retaining it in effectiveWeaponsFiredThisTurn (CE-2)', () => {
     const events: readonly IGameEvent[] = [
-      createAMSInterceptionEvent(
-        GAME_ID,
-        1,
-        1,
-        makeAmsPayload({
-          defenderId: 'spotter',
-          targetId: 'spotter',
-          amsWeaponId: 'spot-ams-1',
-        }),
-      ),
+      createAMSInterceptionEvent(GAME_ID, 1, 1, makeAmsPayload()),
     ];
     // Mirrors statusReplay.applyAMSInterception writing amsWeaponId into unitState.weaponsFiredThisTurn.
     const unitState: Pick<IUnitGameState, 'weaponsFiredThisTurn'> = {
@@ -429,25 +420,13 @@ describe('deriveTurnWeaponUsage', () => {
         3,
       ),
       // Multi-shot AMS (two interceptions on same mount in same turn).
-      createAMSInterceptionEvent(
-        GAME_ID,
-        6,
-        1,
-        makeAmsPayload({
-          defenderId: 'spotter',
-          targetId: 'spotter',
-          amsWeaponId: 'ams-1',
-        }),
-      ),
-      createAMSInterceptionEvent(
-        GAME_ID,
-        7,
-        1,
-        makeAmsPayload({
-          defenderId: 'spotter',
-          targetId: 'spotter',
-          amsWeaponId: 'ams-1',
-        }),
+      ...[6, 7].map((sequence) =>
+        createAMSInterceptionEvent(
+          GAME_ID,
+          sequence,
+          1,
+          makeAmsPayload({ amsWeaponId: 'ams-1' }),
+        ),
       ),
     ];
 
@@ -704,7 +683,6 @@ describe('resolveEventsForState and lifecycle resolvedHeat', () => {
           shortRange: 3,
           mediumRange: 6,
           longRange: 9,
-          isCluster: false,
         },
       ],
       6,

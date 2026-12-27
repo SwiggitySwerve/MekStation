@@ -235,10 +235,6 @@ export function previewMoveOrder(
     : { kind: 'refused' };
 }
 
-export function hexKey(hex: IHexCoordinate): string {
-  return `${hex.q},${hex.r}`;
-}
-
 export interface ITargetOption {
   readonly unitId: string;
   readonly name: string;

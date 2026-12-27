@@ -707,12 +707,7 @@ describe('validateAerospaceSource — shared 0.25 t rule without altering mass d
   };
 
   it('applies the aerospace allowance at hundredths of a ton', () => {
-    const mass = aerospaceSourceWeight(baseFighter);
-    expect(mass).toBeDefined();
     // Exact +0.25 over tonnage is valid under aeroOption (TestAero.java:793 -> TestEntity.java:1083)
-    const atLimit: Source = { ...baseFighter, tonnage: mass! - 0.25 };
-    const atLimitMass = aerospaceSourceWeight(atLimit);
-    expect(atLimitMass).toBeDefined();
     // Adjust tonnage so derived mass - tonnage is exactly 0.25
     const exactSource: Source = {
       ...baseFighter,

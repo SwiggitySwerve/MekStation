@@ -4,7 +4,13 @@
  * Comprehensive tests for game event factory functions and serialization utilities.
  */
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  type IHeatPayload,
+  type IPilotHitPayload,
+  type IUnitDestroyedPayload,
+} from '@/types/gameplay';
 
 import {
   createHeatGeneratedEvent,
@@ -12,10 +18,6 @@ import {
   createPilotHitEvent,
   createUnitDestroyedEvent,
 } from '../gameEvents';
-
-// =============================================================================
-// generateEventId Tests
-// =============================================================================
 
 describe('Status Event Factories', () => {
   describe('createHeatGeneratedEvent', () => {
@@ -50,12 +52,7 @@ describe('Status Event Factories', () => {
         'movement',
         8,
       );
-      const payload = event.payload as {
-        unitId: string;
-        amount: number;
-        source: string;
-        newTotal: number;
-      };
+      const payload = event.payload as IHeatPayload;
 
       expect(payload.unitId).toBe('mech-1');
       expect(payload.amount).toBe(4);
@@ -102,11 +99,7 @@ describe('Status Event Factories', () => {
 
     it('should negate the amount in payload', () => {
       const event = createHeatDissipatedEvent('game-1', 50, 5, 'unit-1', 10, 5);
-      const payload = event.payload as {
-        amount: number;
-        source: string;
-        newTotal: number;
-      };
+      const payload = event.payload as IHeatPayload;
 
       expect(payload.amount).toBe(-10);
       expect(payload.source).toBe('dissipation');
@@ -158,14 +151,7 @@ describe('Status Event Factories', () => {
         true,
         false,
       );
-      const payload = event.payload as {
-        unitId: string;
-        wounds: number;
-        totalWounds: number;
-        source: string;
-        consciousnessCheckRequired: boolean;
-        consciousnessCheckPassed: boolean | undefined;
-      };
+      const payload = event.payload as IPilotHitPayload;
 
       expect(payload.unitId).toBe('mech-1');
       expect(payload.wounds).toBe(2);
@@ -213,10 +199,7 @@ describe('Status Event Factories', () => {
         false,
         undefined,
       );
-      const payload = event.payload as {
-        consciousnessCheckRequired: boolean;
-        consciousnessCheckPassed: boolean | undefined;
-      };
+      const payload = event.payload as IPilotHitPayload;
 
       expect(payload.consciousnessCheckRequired).toBe(false);
       expect(payload.consciousnessCheckPassed).toBeUndefined();
@@ -251,10 +234,7 @@ describe('Status Event Factories', () => {
         'mech-destroyed',
         'engine_destroyed',
       );
-      const payload = event.payload as {
-        unitId: string;
-        cause: string;
-      };
+      const payload = event.payload as IUnitDestroyedPayload;
 
       expect(payload.unitId).toBe('mech-destroyed');
       expect(payload.cause).toBe('engine_destroyed');

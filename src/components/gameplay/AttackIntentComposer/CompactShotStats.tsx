@@ -151,13 +151,11 @@ export function CompactShotStats({
                 <strong>{odds}%</strong>
               </>
             )}
-            {targetId && (
-              <AppIcon
-                name={listOpen ? 'chevron-up' : 'chevron-down'}
-                size="inline"
-                className="size-3 shrink-0"
-              />
-            )}
+            <AppIcon
+              name={listOpen ? 'chevron-up' : 'chevron-down'}
+              size="inline"
+              className="size-3 shrink-0"
+            />
           </button>
         )}
         {stamp && (

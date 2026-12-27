@@ -1,12 +1,11 @@
+import { withUnitState } from '@/__tests__/helpers/sessionState';
 import {
   GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
   LockState,
-  type IGameConfig,
   type IGameSession,
-  type IGameUnit,
   type IMovementEnhancementActivatedPayload,
 } from '@/types/gameplay';
 
@@ -16,43 +15,13 @@ import {
   rollInitiative,
   startGame,
 } from '../gameSession';
-
-function makeConfig(): IGameConfig {
-  return {
-    mapRadius: 5,
-    turnLimit: 30,
-    victoryConditions: ['elimination'],
-    optionalRules: [],
-  };
-}
-
-function makeUnits(): readonly IGameUnit[] {
-  return [
-    {
-      id: 'player-1',
-      name: 'Atlas',
-      side: GameSide.Player,
-      unitRef: 'atlas-as7-d',
-      pilotRef: 'pilot-a',
-      gunnery: 4,
-      piloting: 5,
-      hasMASC: true,
-      hasSupercharger: true,
-    },
-    {
-      id: 'opponent-1',
-      name: 'Marauder',
-      side: GameSide.Opponent,
-      unitRef: 'marauder-mad-3r',
-      pilotRef: 'pilot-b',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ];
-}
+import { makeConfig, makeUnits } from './gameSessionMovementUnits.test-helpers';
 
 function makeMovementSession(): IGameSession {
-  let session = createGameSession(makeConfig(), makeUnits());
+  let session = createGameSession(
+    makeConfig(),
+    makeUnits({ hasMASC: true, hasSupercharger: true }),
+  );
   session = startGame(session, GameSide.Player);
   session = rollInitiative(session, GameSide.Player, () => 6);
   return {
@@ -112,19 +81,10 @@ describe('activateMovementEnhancement', () => {
 
   it('does not activate missing or already-active boosters', () => {
     const session = makeMovementSession();
-    const withoutMasc = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        units: {
-          ...session.currentState.units,
-          'player-1': {
-            ...session.currentState.units['player-1'],
-            hasMASC: false,
-          },
-        },
-      },
-    };
+    const withoutMasc = withUnitState(session, 'player-1', {
+      ...session.currentState.units['player-1'],
+      hasMASC: false,
+    });
 
     expect(activateMovementEnhancement(withoutMasc, 'player-1', 'MASC')).toBe(
       withoutMasc,

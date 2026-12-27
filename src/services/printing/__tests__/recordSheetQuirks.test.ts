@@ -18,6 +18,7 @@ import { buildProtoMechUnitObject } from '@/components/customizer/protomech/buil
 import { buildVehicleUnitObject } from '@/components/customizer/vehicle/buildVehicleUnitObject';
 import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
+import { mockTextWidth } from '@/services/printing/svgRecordSheetRenderer/__tests__/canvas.test-helpers';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import {
@@ -42,23 +43,7 @@ import { serveRecordSheetSVG } from './recordSheetAssets';
 beforeAll(initializeEquipment);
 beforeEach(() => {
   resetMmDataAssetService();
-  // Deterministic font boundary: half the font size per character.
-  const context = {
-    font: '',
-    measureText(text: string) {
-      const size = parseFloat(/([\d.]+)px/.exec(this.font)?.[1] ?? '10');
-      return {
-        width: (text.length * size) / 2,
-        fontBoundingBoxAscent: size * 0.8,
-        fontBoundingBoxDescent: size * 0.2,
-      };
-    },
-  };
-  jest
-    .spyOn(HTMLCanvasElement.prototype, 'getContext')
-    .mockReturnValue(
-      context as unknown as ReturnType<HTMLCanvasElement['getContext']>,
-    );
+  mockTextWidth();
 });
 afterEach(() => jest.restoreAllMocks());
 

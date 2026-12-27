@@ -1,11 +1,6 @@
 /**
- * LSC-2 credential chooser, renewal and three-identity proof.
- *
- * LS12-LS20 and LS22 drive the real components over a mocked fetch. LS21 hosts
- * the real token and local-seats routes, a temporary SQLite file, the client
- * sync transport and the authoritative campaign socket binder, so three
- * identities, guest reclaim and the GM's RemoveParticipant run end to end in
- * jsdom (admission manifestGaps G3 and G4).
+ * Credential chooser, renewal and a three-identity run. LS12-LS20 and LS22 use
+ * a mocked fetch; LS21 runs the real routes, store, transport and socket binder.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -710,21 +705,8 @@ describe('CampaignNavigation mounts renewal and recovery (LS22)', () => {
     },
   );
 });
-// ---------------------------------------------------------------------------
-// LS21: three identities on one loopback authority (manifestGaps G3 and G4).
-//
-// Real hosting, all in jsdom: the token and local-seats route handlers
-// (node-mocks-http, loopback Host) over a temporary SQLite file; the client
-// sync transport; and the authoritative campaign socket binder with the
-// production membership port. Entry points the RED receipt names:
-//  - admission: bindCampaignSyncConnection (CampaignJoin) -> membership.bind =
-//    createCampaignSessionMembershipPort().bind -> bindCampaignSessionParticipant
-//  - ordinary GM removal: ICampaignSyncTransport.sendHostIntent({kind:
-//    'RemoveParticipant'}) -> bindCampaignSyncConnection (CampaignHostIntent) ->
-//    CampaignMatchHost.applyHostIntent -> ParticipantRemoved -> membership.revoke
-//    = revokeCampaignSessionParticipant
-//  - reconnect: a new connectCampaignSyncTransport with the re-minted bearer.
-// ---------------------------------------------------------------------------
+// LS21: three identities on one loopback authority, over the real route
+// handlers, a temporary SQLite file, the sync transport and the socket binder.
 type RouteHandler = (
   req: NextApiRequest,
   res: NextApiResponse,

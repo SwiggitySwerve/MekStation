@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { fitMantisLance } from '../gallery/mantisLance';
 import { fitVariantArmLaunchers } from '../gallery/variantArmLaunchers';
 import { fitVariantAttachment } from '../gallery/variantAttachment';

@@ -3,50 +3,17 @@
  * class its known tonnage implies and its represented quad flag, so a Wasp
  * and a Wolverine no longer render the same size. Unknown stays unknown and
  * fog redaction is unchanged.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { WeightClass } from '@/types/enums/WeightClass';
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  type IUnitGameState,
-} from '@/types/gameplay';
+import { Facing, GameSide, type IUnitGameState } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 import { unitStateToToken } from '../unitStateToToken';
-
-function state(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
-    id: 'unit-1',
-    side: GameSide.Opponent,
-    position: { q: 1, r: 1 },
-    facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
-    lockState: LockState.Pending,
-    ...overrides,
-  };
-}
+import { opponentUnitState } from './opponentUnitState.test-helpers';
 
 const INFO = { name: 'Wasp WSP-1A', side: GameSide.Opponent };
-
-function fields(token: ReturnType<typeof unitStateToToken>) {
-  return token as unknown as Record<string, unknown>;
-}
 
 describe('unitStateToToken live miniature descriptors', () => {
   it.each([
@@ -58,37 +25,41 @@ describe('unitStateToToken live miniature descriptors', () => {
   ])('a visible %it BattleMech carries %s', (tonnage, weightClass) => {
     const token = unitStateToToken(
       'unit-1',
-      state({ unitType: 'BattleMech', tonnage }),
+      opponentUnitState({ unitType: 'BattleMech', tonnage }),
       INFO,
     );
-    expect(fields(token).weightClass).toBe(weightClass);
+    expect(token).toHaveProperty('weightClass', weightClass);
   });
 
   it('uses the session unit tonnage when state carries none', () => {
-    const token = unitStateToToken('unit-1', state(), {
+    const token = unitStateToToken('unit-1', opponentUnitState(), {
       ...INFO,
       tonnage: 20,
     });
-    expect(fields(token).weightClass).toBe(WeightClass.LIGHT);
+    expect(token).toHaveProperty('weightClass', WeightClass.LIGHT);
   });
 
   it('prefers the state tonnage over the session unit tonnage', () => {
-    const token = unitStateToToken('unit-1', state({ tonnage: 75 }), {
-      ...INFO,
-      tonnage: 20,
-    });
-    expect(fields(token).weightClass).toBe(WeightClass.HEAVY);
+    const token = unitStateToToken(
+      'unit-1',
+      opponentUnitState({ tonnage: 75 }),
+      {
+        ...INFO,
+        tonnage: 20,
+      },
+    );
+    expect(token).toHaveProperty('weightClass', WeightClass.HEAVY);
   });
 
   it('projects the represented quad chassis flag', () => {
     const token = unitStateToToken(
       'unit-1',
-      state({ tonnage: 50, isQuad: true }),
+      opponentUnitState({ tonnage: 50, isQuad: true }),
       { name: 'Scorpion SCP-1N', side: GameSide.Opponent },
     );
-    expect(fields(token).isQuad).toBe(true);
+    expect(token).toHaveProperty('isQuad', true);
     expect(
-      fields(unitStateToToken('unit-1', state({ isQuad: false }), INFO)),
+      unitStateToToken('unit-1', opponentUnitState({ isQuad: false }), INFO),
     ).not.toHaveProperty('isQuad');
   });
 
@@ -100,68 +71,72 @@ describe('unitStateToToken live miniature descriptors', () => {
     ['a non-finite tonnage', Number.NaN],
     ['a tonnage above the mech range', 205],
   ])('keeps the class unknown for %s', (_label, tonnage) => {
-    const token = unitStateToToken('unit-1', state({ tonnage }), INFO);
-    expect(fields(token)).not.toHaveProperty('weightClass');
+    const token = unitStateToToken(
+      'unit-1',
+      opponentUnitState({ tonnage }),
+      INFO,
+    );
+    expect(token).not.toHaveProperty('weightClass');
   });
 
   it('does not guess a class from the unit name', () => {
-    const token = unitStateToToken('unit-1', state(), {
+    const token = unitStateToToken('unit-1', opponentUnitState(), {
       name: 'Atlas AS7-D',
       side: GameSide.Opponent,
     });
-    expect(fields(token)).not.toHaveProperty('weightClass');
-    expect(fields(token)).not.toHaveProperty('isQuad');
+    expect(token).not.toHaveProperty('weightClass');
+    expect(token).not.toHaveProperty('isQuad');
   });
 
   it('adds nothing to a hidden contact', () => {
     const token = unitStateToToken(
       'unit-1',
-      state({ tonnage: 20, isQuad: true }),
+      opponentUnitState({ tonnage: 20, isQuad: true }),
       INFO,
       {},
       { fogStatus: 'hidden' },
       true,
     );
-    expect(fields(token)).not.toHaveProperty('weightClass');
-    expect(fields(token)).not.toHaveProperty('isQuad');
+    expect(token).not.toHaveProperty('weightClass');
+    expect(token).not.toHaveProperty('isQuad');
   });
 
   it('adds nothing to a last-known contact, even unredacted', () => {
     const token = unitStateToToken(
       'unit-1',
-      state({ tonnage: 20, isQuad: true }),
+      opponentUnitState({ tonnage: 20, isQuad: true }),
       INFO,
       {},
       { fogStatus: 'lastKnown', lastKnownPosition: { q: 3, r: 3 } },
       false,
     );
-    expect(fields(token)).not.toHaveProperty('weightClass');
-    expect(fields(token)).not.toHaveProperty('isQuad');
+    expect(token).not.toHaveProperty('weightClass');
+    expect(token).not.toHaveProperty('isQuad');
   });
 
   it('keeps descriptors on a contact the viewer can see', () => {
     const token = unitStateToToken(
       'unit-1',
-      state({ tonnage: 20 }),
+      opponentUnitState({ tonnage: 20 }),
       INFO,
       {},
       { fogStatus: 'visible', sensorRange: 10 },
     );
-    expect(fields(token).weightClass).toBe(WeightClass.LIGHT);
+    expect(token).toHaveProperty('weightClass', WeightClass.LIGHT);
   });
 
   it('adds nothing to a non-mech token', () => {
     const fallbackVehicle = unitStateToToken(
       'unit-1',
-      state({ unitType: 'Vehicle', tonnage: 20, isQuad: true }),
+      opponentUnitState({ unitType: 'Vehicle', tonnage: 20, isQuad: true }),
       INFO,
     );
-    expect(fields(fallbackVehicle)).not.toHaveProperty('weightClass');
-    expect(fields(fallbackVehicle)).not.toHaveProperty('isQuad');
+    expect(fallbackVehicle).not.toHaveProperty('weightClass');
+    expect(fallbackVehicle).not.toHaveProperty('isQuad');
 
     const vehicle = unitStateToToken(
       'unit-1',
-      state({
+      opponentUnitState({
         tonnage: 20,
         combatState: {
           kind: 'vehicle',
@@ -176,15 +151,15 @@ describe('unitStateToToken live miniature descriptors', () => {
       }),
       INFO,
     );
-    expect(fields(vehicle)).not.toHaveProperty('weightClass');
+    expect(vehicle).not.toHaveProperty('weightClass');
   });
 
   it('adds nothing when the unit type is not a BattleMech family type', () => {
     const token = unitStateToToken(
       'unit-1',
-      state({ unitType: 'Mystery Platform', tonnage: 20 }),
+      opponentUnitState({ unitType: 'Mystery Platform', tonnage: 20 }),
       INFO,
     );
-    expect(fields(token)).not.toHaveProperty('weightClass');
+    expect(token).not.toHaveProperty('weightClass');
   });
 });

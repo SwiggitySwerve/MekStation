@@ -1,42 +1,18 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IForce } from '@/types/campaign/Force';
+import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { loadStarMap } from '@/lib/starmap/starMap';
 /**
- * D-2 seam tests — production registration of the financial, turnover,
- * faction-standing, and vocational-training day processors.
- *
- * The 2026-06-09 audit (finding D-2) showed these four processors were
- * shipped and unit-tested but never registered by
- * `registerBuiltinProcessors()` — the only registration path production
- * uses (`useCampaignStore.advanceDay`). Per-module unit tests call the
- * processors directly, so the wiring gap was invisible to them.
- *
- * These tests exercise the WIRING: they register the builtins exactly the
- * way production does and drive a full `processDay`, asserting each
- * processor's observable day-advance effect (salary posted on payday,
- * departure applied on a failed turnover roll, regard decayed, vocational
- * timer advanced) — not the module logic in isolation.
+ * Registers the builtins and drives a full `processDay`: a processor's own
+ * tests cannot see that it was never registered.
  */
 import {
   type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignType } from '@/types/campaign/CampaignType';
-import {
-  CampaignPersonnelRole,
-  ForceRole,
-  FormationLevel,
-} from '@/types/campaign/enums';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { FactionStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
-import { Money } from '@/types/campaign/Money';
-import {
-  type IPilot,
-  PilotStatus,
-  PilotType,
-} from '@/types/pilot/PilotInterfaces';
 
 import {
   campaignDayStores,
@@ -48,6 +24,12 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '../processorRegistration';
+import { vaultPilot } from './planBattleOutcome.scenarios';
+import {
+  createTestCampaign,
+  createTestForce,
+} from './processorSuite.test-helpers';
+import { makeRosterPilot } from './rosterPilot.test-helpers';
 
 // A month start draws contract offers, which need the map.
 beforeAll(loadStarMap);
@@ -70,79 +52,36 @@ jest.mock('@/lib/campaign/utils/campaignRng', () => {
 // Fixtures
 // ---------------------------------------------------------------------------
 
-/** Minimal roster entry for store seeding (mirrors processors.test.ts). */
-function makeRosterEntry(
+const makeRosterEntry = (
   id: string,
   overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId: id,
-    pilotName: `Pilot ${id}`,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
+): ICampaignRosterEntry =>
+  makeRosterPilot(id, {
     xp: 100,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
     hireDate: new Date('3020-01-01'),
     injuries: [],
     ...overrides,
-  };
-}
+  });
 
 /** Minimal vault pilot so the processors' NPC-null guards pass. */
 function makeVaultPilot(id: string): IPilot {
   return {
-    id,
-    name: `Pilot ${id}`,
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery: 4, piloting: 5 },
-    wounds: 0,
-    abilities: [],
+    ...vaultPilot(id),
     awards: [],
     createdAt: '3000-01-01T00:00:00Z',
     updatedAt: '3025-06-15T00:00:00Z',
   };
 }
 
-function makeForce(id: string, unitIds: string[] = []): IForce {
-  return {
-    id,
-    name: `Force ${id}`,
-    parentForceId: undefined,
-    subForceIds: [],
-    unitIds,
-    forceType: ForceRole.STANDARD,
-    formationLevel: FormationLevel.LANCE,
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-  };
-}
-
 function makeCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
-  return {
+  return createTestCampaign({
     id: 'campaign-seam-1',
     name: 'Seam Test Campaign',
     currentDate: new Date('3025-07-15T00:00:00Z'),
-    factionId: 'mercenary',
-    forces: new Map<string, IForce>(),
-    rootForceId: 'force-root',
-    missions: new Map(),
-    finances: { transactions: [], balance: new Money(1_000_000) },
-    factionStandings: {},
-    shoppingList: { items: [] },
-    options: createDefaultCampaignOptions(),
-    campaignType: CampaignType.MERCENARY,
     createdAt: '3020-01-01T00:00:00Z',
     updatedAt: '3025-06-15T00:00:00Z',
     ...overrides,
-    // Per canonicalize-unit-combat-state PR-A: required ICampaign field.
-    unitCombatStates: overrides.unitCombatStates ?? {},
-  };
+  });
 }
 
 /** Seeds roster + vault stores with matched entries so lookups resolve. */
@@ -161,14 +100,7 @@ function seedStores(entries: ICampaignRosterEntry[]): void {
 }
 
 function clearStores(): void {
-  useCampaignRosterStore.setState({
-    campaignId: null,
-    units: [],
-    pilots: [],
-    missions: [],
-    activeMissionId: null,
-    missionCount: 0,
-  });
+  useCampaignRosterStore.getState().reset();
   usePilotStore.setState({ pilots: [] });
 }
 
@@ -339,7 +271,7 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
 
     seedStores([makeRosterEntry('p1')]);
     const forces = new Map<string, IForce>();
-    forces.set('force-root', makeForce('force-root', ['unit-1']));
+    forces.set('force-root', createTestForce('force-root', ['unit-1']));
     // Default options: useRoleBasedSalaries=false, payForMaintenance=true.
     const campaign = makeCampaign({ currentDate: PAYDAY, forces });
 

@@ -24,8 +24,7 @@ beforeAll(async () => {
   await getEquipmentLookupService().initialize();
 });
 
-// UL-16b at 48fcb2f6: compare native equipment terms independently of
-// still-pending carrying space/reactive armor corrections in other PRs.
+// UL-16b at 48fcb2f6.
 it.each([
   ['MASH Truck (Small)', 4.5],
   ['Fulcrum Heavy HoverTank (Hybrid)', 17],

@@ -1,7 +1,6 @@
 /**
  * Shapes and failures of the trim kernel (`trim.ts`): cut a baked
  * protrusion off one shell of a source print at a plane and cap the cut.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 export type TrimVec = readonly [number, number, number];
 
@@ -114,19 +113,13 @@ export interface ITrimNotes {
   readonly collapsed: number;
   /** Shell triangles with zero area (collapsed or collinear). */
   readonly zeroArea: number;
-  /** Vertices within tolerance of the plane but not exactly on it. */
-  readonly snapped: number;
   /** In-plane triangles removed with the piece they close. */
   readonly coplanarRemoved: number;
   /** Boundary edges listed twice (doubled geometry), used once. */
   readonly duplicateEdges: number;
-  /** Opposite boundary edge pairs that cancel (fins, flipped doubles). */
-  readonly cancelledEdges: number;
   /** Zero-area cap triangles, kept because the surface needs their edges
    * (a fan through collinear boundary points). */
   readonly thinCapTriangles: number;
-  /** Boundary loops with zero area (all points on one line), left unfilled. */
-  readonly flatLoops: number;
 }
 
 export interface ITrimResult {

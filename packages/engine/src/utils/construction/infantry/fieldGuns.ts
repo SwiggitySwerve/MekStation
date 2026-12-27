@@ -320,13 +320,6 @@ export function fieldGunAmmoLines(
 }
 
 /**
- * Return the crew count derived from the approved field-gun catalog.
- */
-export function deriveFieldGunCrewCount(weaponId: string): number | undefined {
-  return findFieldGunById(weaponId)?.crewRequired;
-}
-
-/**
  * Normalize a legacy store field gun into the current spec-compatible shape.
  */
 export function normalizeInfantryFieldGun(

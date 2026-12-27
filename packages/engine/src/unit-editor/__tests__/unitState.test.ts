@@ -1,7 +1,3 @@
-/**
- * Tests for unitState.ts
- */
-
 import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { TechBase } from '@/types/enums/TechBase';
@@ -25,7 +21,6 @@ describe('unitState', () => {
       });
 
       const maxArmor = getMaxTotalArmor(50, MechConfiguration.BIPED);
-      const _expectedTargetPoints = Math.floor(maxArmor * 0.7);
 
       expect(unit.armorTonnage).toBeGreaterThan(0);
 

@@ -13,6 +13,7 @@ import {
   GameSide,
   GameStatus,
 } from '@/types/gameplay';
+import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { buildCombatStateForUnit } from '@/utils/gameplay/gameState/combatStateInitialization';
 import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEvents';
@@ -99,15 +100,7 @@ function hit(
     attackRollTotal: 12,
     toHitNumber: 4,
     attackDirection: 'front',
-    diceRoller: () => {
-      const pair = [d6(), d6()] as const;
-      return {
-        dice: pair,
-        total: pair[0] + pair[1],
-        isSnakeEyes: false,
-        isBoxcars: false,
-      };
-    },
+    diceRoller: () => roll2d6(d6),
     d6Roller: d6,
   });
   return (events ?? []).flatMap((event) =>
@@ -373,12 +366,9 @@ it.each([SUPERHEAVY, LARGE_SUPPORT])(
       units.map(({ id, side }) => pilot(id, side)),
     );
     expect(done.currentState.status).toBe(GameStatus.Completed);
-    const locations = done.events.flatMap((event) =>
-      event.type === GameEventType.DamageApplied
-        ? [(event.payload as { location: string }).location]
-        : [],
-    );
-    expect(locations.length).toBeGreaterThan(0);
+    expect(
+      done.events.some(({ type }) => type === GameEventType.DamageApplied),
+    ).toBe(true);
     expect(
       hydrateGameSessionFromEvents(done.id, done.events).currentState.units
         .player.combatState,

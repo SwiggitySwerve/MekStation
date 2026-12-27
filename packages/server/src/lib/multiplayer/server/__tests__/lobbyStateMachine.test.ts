@@ -1,11 +1,3 @@
-/**
- * Lobby state machine tests — Wave 3b.
- *
- * These exercise pure functions, so no host/store wiring is needed.
- * Each test asserts both the happy path and the matching rejection so
- * the host's `INVALID_INTENT` envelope mapping stays accurate.
- */
-
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import {

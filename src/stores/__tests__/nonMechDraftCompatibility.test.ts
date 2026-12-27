@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import * as path from 'path';
 
 import type { VehicleState } from '@/unit-editor/vehicleState';
 import type { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
@@ -30,7 +29,6 @@ import { hydrateOrCreateAerospace } from '../aerospaceStoreRegistry';
 import {
   clearAllVehicleStores,
   createVehicleFromFullState,
-  duplicateVehicle,
   hydrateOrCreateVehicle,
 } from '../vehicleStoreRegistry';
 import fixture from './fixtures/non-mech-drafts-574f6f06f.json';
@@ -41,13 +39,9 @@ import {
 } from './nonMechSaveState.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeEach(clearNonMechSaveCases);
@@ -165,13 +159,13 @@ function restoreVehicleDraft(sample: DraftCase, rawDraft = sample.rawDraft) {
     tonnage: envelope.state.tonnage,
     techBase: envelope.state.techBase,
   });
-  return { stored: envelope.state, state: store.getState() };
+  return { stored: envelope.state, state: store.getState(), store };
 }
 const saveState = (state: VehicleState) =>
   getEditorSaveState({ store: 'vehicle', state });
 
 it.each([undefined, false, true])(
-  'keeps hasNoControlSystems=%s distinct on duplicate and draft restoration',
+  'keeps hasNoControlSystems=%s distinct on draft restoration',
   (hasNoControlSystems) => {
     const source = mapToVehicleState({
       ...JSON.parse(
@@ -183,9 +177,6 @@ it.each([undefined, false, true])(
       hasNoControlSystems,
     });
     const original = createVehicleFromFullState(source).getState();
-    const duplicate = duplicateVehicle(original.id)?.getState();
-    expect(duplicate).toBeDefined();
-    expect(duplicate?.hasNoControlSystems).toBe(hasNoControlSystems);
     clearAllVehicleStores(false);
     const restored = hydrateOrCreateVehicle(original.id, {
       name: 'Fallback',
@@ -359,11 +350,9 @@ describe('crew is unknown until the catalog is ready (4a-1 review)', () => {
   });
 });
 
-// 3.2-vd 4a-1 (STEP-4-ACCEPTANCE A, F1 crew half, F13 condition 1): crew is derived on
-// restore, and the derived count never dirties an old draft. Every draft here was written
-// by main-before (00cbe6479) and stores crew 0 in its state and both receipts; the
-// expected integers are the pinned oracle's Compute.getFullCrewSize (crew-oracle.jsonl
-// a454ee6e; an 80 t tank is ceil(80/15) = 6).
+// Crew is derived on restore and never dirties an old draft. Every draft here was written
+// at 00cbe6479 with crew 0 in its state and receipts; expected counts are pinned MegaMek
+// Compute.getFullCrewSize (an 80 t tank is ceil(80/15) = 6).
 describe('derived crew never dirties an old vehicle draft (4a-1)', () => {
   beforeAll(async () => {
     await getEquipmentLookupService().initialize();
@@ -473,13 +462,7 @@ describe('derived crew never dirties an old vehicle draft (4a-1)', () => {
   // M19: a real design edit re-derives crew at the store and the persisted draft.
   it('a tonnage edit re-derives crew in the store and the draft (M19)', () => {
     const sample = draftCase('tank80-clean-crew0');
-    const envelope = JSON.parse(sample.rawDraft) as { state: VehicleState };
-    localStorage.setItem(sample.storageKey, sample.rawDraft);
-    const store = hydrateOrCreateVehicle(envelope.state.id, {
-      name: 'fallback',
-      tonnage: envelope.state.tonnage,
-      techBase: envelope.state.techBase,
-    });
+    const { store } = restoreVehicleDraft(sample);
     expect(store.getState().crewSize).toBe(6);
     store.getState().setTonnage(95);
     // ceil(95 / 15) = 7 (Compute.java:7765-7766)
@@ -497,14 +480,7 @@ describe('derived crew never dirties an old vehicle draft (4a-1)', () => {
   // M34 (crew half): only crew is left out of the comparison; one passengerSlots
   // edit (inside vehicleEditor) stays MODIFIED and Changed Since.
   it('one passengerSlots edit on a clean draft stays modified and changed (M34)', () => {
-    const sample = draftCase('tank80-clean-crew0');
-    const envelope = JSON.parse(sample.rawDraft) as { state: VehicleState };
-    localStorage.setItem(sample.storageKey, sample.rawDraft);
-    const store = hydrateOrCreateVehicle(envelope.state.id, {
-      name: 'fallback',
-      tonnage: envelope.state.tonnage,
-      techBase: envelope.state.techBase,
-    });
+    const { store } = restoreVehicleDraft(draftCase('tank80-clean-crew0'));
     expect(saveState(store.getState())).toMatchObject({
       modification: 'clean',
     });
@@ -520,13 +496,7 @@ describe('derived crew never dirties an old vehicle draft (4a-1)', () => {
   // clean. (Vehicle stores keep no undo history; unitEditHistory is the mech store's.)
   it('a crew-only re-derivation after a clean set writes crewSize alone', () => {
     const sample = draftCase('tank80-clean-crew0');
-    const envelope = JSON.parse(sample.rawDraft) as { state: VehicleState };
-    localStorage.setItem(sample.storageKey, sample.rawDraft);
-    const store = hydrateOrCreateVehicle(envelope.state.id, {
-      name: 'fallback',
-      tonnage: envelope.state.tonnage,
-      techBase: envelope.state.techBase,
-    });
+    const { store } = restoreVehicleDraft(sample);
     // A stale count restored outside the actions (e.g. an older writer's state).
     store.setState({ crewSize: 0 });
     const transitions: Array<[VehicleState, VehicleState]> = [];

@@ -135,6 +135,20 @@ export interface IInfantryArmorSource {
   }[];
 }
 
+/** Name (or id) of the first TROOPERS row that names a known armor kit. */
+export function trooperArmorKitName(
+  rows: ReadonlyArray<{
+    readonly id: string;
+    readonly name?: string;
+    readonly location?: string;
+  }>,
+): string | undefined {
+  return rows
+    .filter((row) => row.location === 'TROOPERS')
+    .map((row) => row.name ?? row.id)
+    .find((name) => getInfantryKitDivisor(name) !== undefined);
+}
+
 export function mapSourceArmorKit(
   source: IInfantryArmorSource,
 ): InfantryArmorKit {
@@ -143,10 +157,7 @@ export function mapSourceArmorKit(
   );
   if (exact && exact !== InfantryArmorKit.NONE) return exact;
 
-  const trooperKit = (source.equipment ?? [])
-    .filter((e) => e.location === 'TROOPERS')
-    .map((e) => e.name ?? e.id)
-    .find((name) => getInfantryKitDivisor(name) !== undefined);
+  const trooperKit = trooperArmorKitName(source.equipment ?? []);
   const kitName =
     typeof source.armorKit === 'string' &&
     source.armorKit &&

@@ -8,14 +8,11 @@ import {
   playerId,
   opponentId,
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
-import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import {
   resolveCampaignAction,
   saveCampaignBattle,
   recoverCampaignBattle,
-  type ICampaignBattle,
 } from '@/lib/campaign/battle/campaignBattle';
-import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
@@ -24,26 +21,14 @@ import {
   GameSide,
   GameEventType,
   MovementType,
-  Facing,
 } from '@/types/gameplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { SoloBattleBoard } from '../../soloBattle/SoloBattleBoard';
+import { size, reach, solo, hosted } from './sharedBattle.test-helpers';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 const original = { width: window.innerWidth, height: window.innerHeight };
-function size(width: number, height: number) {
-  Object.defineProperty(window, 'innerWidth', {
-    configurable: true,
-    writable: true,
-    value: width,
-  });
-  Object.defineProperty(window, 'innerHeight', {
-    configurable: true,
-    writable: true,
-    value: height,
-  });
-}
 // These tests press each step themselves.
 beforeEach(() => useTacticalSettingsStore.getState().setAutomaticSteps(false));
 afterEach(() => useTacticalSettingsStore.getState().resetToDefaults());
@@ -51,70 +36,6 @@ afterEach(() => useTacticalSettingsStore.getState().resetToDefaults());
 beforeEach(() => size(390, 844));
 afterEach(() => size(original.width, original.height));
 
-function reach(phase: GamePhase, actor = playerId) {
-  let battle = open({ sequencedTurns: true, damaged: false, mapRadius: 4 });
-  for (let i = 0; i < 30; i++) {
-    const active = campaignActivation(battle.session);
-    if (battle.session.currentState.phase === phase && active === actor)
-      return battle;
-    if (
-      phase === GamePhase.PhysicalAttack &&
-      active === opponentId &&
-      battle.session.currentState.phase === GamePhase.Movement
-    ) {
-      const { q, r } = battle.session.currentState.units[playerId].position;
-      battle = resolveCampaignAction(battle, {
-        kind: 'Move',
-        unitId: active,
-        to: { q, r: r - 1 },
-        facing: Facing.South,
-        movementType: MovementType.Walk,
-      });
-      continue;
-    }
-    battle = resolveCampaignAction(
-      battle,
-      active
-        ? { kind: 'Pass', unitId: active }
-        : {
-            kind: 'AdvancePhase',
-            ...(pendingInitiativeWinner(battle.session)
-              ? { firstMover: GameSide.Player }
-              : {}),
-          },
-    );
-  }
-  throw new Error('Could not reach player activation');
-}
-function solo(battle: ICampaignBattle) {
-  return {
-    ...soloPlayerView(battle),
-    busy: false,
-    onAction: jest.fn(),
-    onSimulate: jest.fn(),
-    onOpponent: jest.fn(),
-  };
-}
-function hosted(battle: ICampaignBattle, side = GameSide.Player) {
-  return {
-    fitViewport: true,
-    mirrorSession: battle.session,
-    mirrorEvents: battle.session.events,
-    verifiedLocalSide: side,
-    playerId: 'seat',
-    seats: [],
-    status: 'ready' as const,
-    pausedInfo: null,
-    closedInfo: null,
-    intentError: null,
-    onClearIntentError: jest.fn(),
-    onSendGameIntent: jest.fn(() => true),
-    playerAdapted:
-      side === GameSide.Player
-        ? battle.deployment.playerAdapted
-        : battle.deployment.opponentAdapted,
-  };
-}
 function aim() {
   fireEvent.click(screen.getByTestId('weapon-wheel-grip'));
   const gun = screen
@@ -191,11 +112,7 @@ it.each([390, 1440])(
     fireEvent.click(hold);
     expect(peer.onSendGameIntent).toHaveBeenCalledTimes(1);
     expect(
-      toServerIntent(
-        (
-          peer.onSendGameIntent.mock.calls[0] as unknown[]
-        )[0] as import('@/types/gameplay').IGameIntent,
-      ),
+      toServerIntent(peer.onSendGameIntent.mock.calls[0][0]),
     ).toMatchObject({
       kind: 'Move',
       unitId: playerId,
@@ -212,13 +129,7 @@ it('sends Hold, not Pass, from the closed row of a wide board', () => {
     within(screen.getByTestId('compact-hold')).getByRole('button'),
   );
   expect(peer.onSendGameIntent).toHaveBeenCalledTimes(1);
-  expect(
-    toServerIntent(
-      (
-        peer.onSendGameIntent.mock.calls[0] as unknown[]
-      )[0] as import('@/types/gameplay').IGameIntent,
-    ),
-  ).toMatchObject({
+  expect(toServerIntent(peer.onSendGameIntent.mock.calls[0][0])).toMatchObject({
     kind: 'Move',
     unitId: playerId,
     movementType: MovementType.Stationary,
@@ -500,11 +411,7 @@ it.each([390, 1380])(
     expect(lock()).toBeEnabled();
     fireEvent.click(lock());
     expect(props.onSendGameIntent).toHaveBeenCalledTimes(1);
-    const order = toServerIntent(
-      (
-        props.onSendGameIntent.mock.calls[0] as unknown[]
-      )[0] as import('@/types/gameplay').IGameIntent,
-    );
+    const order = toServerIntent(props.onSendGameIntent.mock.calls[0][0]);
     expect(order).toMatchObject({
       kind: 'Move',
       unitId: playerId,
@@ -640,18 +547,14 @@ it('sends an individual hosted shot once, waits for authority and preserves the 
   expect(props.onSendGameIntent).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId('volley-fire-button'));
   expect(props.onSendGameIntent).toHaveBeenCalledTimes(1);
-  expect(
-    toServerIntent(
-      (
-        props.onSendGameIntent.mock.calls[0] as unknown[]
-      )[0] as import('@/types/gameplay').IGameIntent,
-    ),
-  ).toMatchObject({
-    kind: 'Attack',
-    attackerId: playerId,
-    targetId: opponentId,
-    weaponIds: [weapon],
-  });
+  expect(toServerIntent(props.onSendGameIntent.mock.calls[0][0])).toMatchObject(
+    {
+      kind: 'Attack',
+      attackerId: playerId,
+      targetId: opponentId,
+      weaponIds: [weapon],
+    },
+  );
   expect(JSON.stringify(battle.session)).toBe(before);
   view.rerender(
     <NetworkedGameSurface
@@ -691,11 +594,7 @@ it.each(['solo', 'host', 'guest'])(
     const order =
       mode === 'solo'
         ? own.onAction.mock.calls[0]?.[0]
-        : toServerIntent(
-            (
-              peer.onSendGameIntent.mock.calls[0] as unknown[]
-            )[0] as import('@/types/gameplay').IGameIntent,
-          );
+        : toServerIntent(peer.onSendGameIntent.mock.calls[0][0]);
     const origin = battle.session.currentState.units[actor].position;
     expect(order).toMatchObject({
       kind: 'Move',
@@ -818,7 +717,6 @@ it('shows the same firing wheel, edge tools and roster on the full desktop in bo
   size(1380, 860);
   const battle = reach(GamePhase.WeaponAttack);
   const view = render(<SoloBattleBoard {...solo(battle)} />);
-  expect(screen.getByTestId('desktop-battle')).toBeVisible();
   for (const mode of ['solo', 'hosted']) {
     if (mode === 'hosted')
       view.rerender(<NetworkedGameSurface {...hosted(battle)} />);
@@ -870,11 +768,7 @@ it.each(['solo', 'host'])(
     const order =
       mode === 'solo'
         ? own.onAction.mock.calls[0]?.[0]
-        : toServerIntent(
-            (
-              peer.onSendGameIntent.mock.calls[0] as unknown[]
-            )[0] as import('@/types/gameplay').IGameIntent,
-          );
+        : toServerIntent(peer.onSendGameIntent.mock.calls[0][0]);
     expect(order).toMatchObject({
       kind: 'Physical',
       attackerId: playerId,
@@ -908,13 +802,9 @@ it.each(['solo', 'hosted'])(
       expect(own.onAction.mock.calls).toEqual([[expected]]);
     } else {
       expect(peer.onSendGameIntent).toHaveBeenCalledTimes(1);
-      expect(
-        toServerIntent(
-          (
-            peer.onSendGameIntent.mock.calls[0] as unknown[]
-          )[0] as import('@/types/gameplay').IGameIntent,
-        ),
-      ).toEqual(expected);
+      expect(toServerIntent(peer.onSendGameIntent.mock.calls[0][0])).toEqual(
+        expected,
+      );
     }
   },
 );
@@ -926,13 +816,10 @@ it('does not substitute a wildcard attack when the hosted design is unavailable'
   expect(screen.queryByTestId('weapon-wheel-grip')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
   expect(props.onSendGameIntent).toHaveBeenCalledTimes(1);
-  expect(
-    toServerIntent(
-      (
-        props.onSendGameIntent.mock.calls[0] as unknown[]
-      )[0] as import('@/types/gameplay').IGameIntent,
-    ),
-  ).toEqual({ kind: 'Pass', unitId: playerId });
+  expect(toServerIntent(props.onSendGameIntent.mock.calls[0][0])).toEqual({
+    kind: 'Pass',
+    unitId: playerId,
+  });
 });
 
 it('centers the map on the unit whose turn it is only when that setting is on', async () => {

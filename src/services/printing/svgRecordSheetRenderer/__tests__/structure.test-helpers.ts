@@ -6,10 +6,7 @@
  */
 
 import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
-import {
-  STRUCTURE_TEXT_IDS,
-  SVG_NS,
-} from '@/services/printing/svgRecordSheetRenderer/constants';
+import { SVG_NS } from '@/services/printing/svgRecordSheetRenderer/constants';
 import {
   fillStructurePips,
   generateStructurePipsForLocationFallback,
@@ -58,19 +55,11 @@ function getSvgRoot(doc: Document): SVGSVGElement {
 /**
  * Creates a minimal SVG document for testing
  * @param additionalElements - Additional SVG elements to include
- * @param includeDefaultGroups - Whether to include default structurePips/canonStructurePips groups
  */
-const createMockSVGDocument = (
-  additionalElements: string = '',
-  includeDefaultGroups: boolean = false,
-): Document => {
+const createMockSVGDocument = (additionalElements: string = ''): Document => {
   const parser = new DOMParser();
-  const defaultGroups = includeDefaultGroups
-    ? '<g id="structurePips"></g><g id="canonStructurePips"></g>'
-    : '';
   const doc = parser.parseFromString(
     `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500">
-      ${defaultGroups}
       ${additionalElements}
     </svg>`,
     'image/svg+xml',
@@ -189,64 +178,49 @@ describe('structure.ts', () => {
 
   describe('fillStructurePips', () => {
     describe('Text Label Updates', () => {
-      it('should call setTextContent for each location with structure text ID', async () => {
-        const svgDoc = createMockSVGDocument();
-        const svgRoot = getSvgRoot(svgDoc);
-        const structure = createBipedStructure(50);
-
-        // Mock fetch to return valid pip SVGs
-        mockFetch.mockImplementation(structureResponse(structure));
-
-        await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
-
-        // Should call setTextContent for locations that have STRUCTURE_TEXT_IDS
-        structure.locations.forEach((loc) => {
-          const textId = STRUCTURE_TEXT_IDS[loc.abbreviation];
-          if (textId) {
-            expect(setTextContent).toHaveBeenCalledWith(
-              svgDoc,
-              textId,
-              `( ${loc.points} )`,
-            );
-          }
-        });
-      });
-
       it('should format structure points with parentheses and spaces', async () => {
         const svgDoc = createMockSVGDocument();
         const svgRoot = getSvgRoot(svgDoc);
-        const structure = createMockStructure([
-          { abbreviation: 'CT', points: 31 },
-        ]);
+        const points = {
+          HD: 3,
+          CT: 31,
+          LT: 21,
+          RT: 21,
+          LA: 17,
+          RA: 17,
+          LL: 21,
+          RL: 21,
+        };
+        const structure = createMockStructure(
+          Object.entries(points).map(([abbreviation, value]) => ({
+            abbreviation,
+            points: value,
+          })),
+        );
 
         mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 100, 'biped');
 
-        expect(setTextContent).toHaveBeenCalledWith(
-          svgDoc,
-          'textIS_CT',
-          '( 31 )',
-        );
+        // The head prints no text.
+        for (const [code, text] of [
+          ['CT', '( 31 )'],
+          ['LT', '( 21 )'],
+          ['RT', '( 21 )'],
+          ['LA', '( 17 )'],
+          ['RA', '( 17 )'],
+          ['LL', '( 21 )'],
+          ['RL', '( 21 )'],
+        ])
+          expect(setTextContent).toHaveBeenCalledWith(
+            svgDoc,
+            `textIS_${code}`,
+            text,
+          );
       });
     });
 
     describe('Biped Mech (Pre-made Pips)', () => {
-      it('should use pre-made pips for biped mech type', async () => {
-        const svgDoc = createMockSVGDocument();
-        const svgRoot = getSvgRoot(svgDoc);
-        const structure = createBipedStructure(50);
-
-        mockFetch.mockImplementation(structureResponse(structure));
-
-        await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
-
-        // Should fetch pip files for each location
-        expect(mockFetch).toHaveBeenCalled();
-        // Should NOT use ArmorPipLayout for biped
-        expect(ArmorPipLayout.addPips).not.toHaveBeenCalled();
-      });
-
       it('should default to biped when mechType is undefined', async () => {
         const svgDoc = createMockSVGDocument();
         const svgRoot = getSvgRoot(svgDoc);
@@ -304,6 +278,8 @@ describe('structure.ts', () => {
         expect(mockFetch).toHaveBeenCalledWith(
           '/record-sheets/biped_pips/BipedIS50_HD.svg',
         );
+        // Pre-made pips: the layout engine is not used.
+        expect(ArmorPipLayout.addPips).not.toHaveBeenCalled();
       });
 
       it('should create location groups with correct IDs and classes', async () => {

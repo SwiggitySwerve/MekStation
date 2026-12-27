@@ -48,26 +48,17 @@ const mockComputeVehicleWeightBreakdown = jest.mocked(
 );
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({
-    isReady: true,
-    status: 'ready',
-    error: null,
-    recheckReady: jest.fn(),
-  }),
+  useEquipmentRegistry: () =>
+    jest
+      .requireActual('@/hooks/__tests__/equipmentRegistryHook.test-helpers')
+      .equipmentRegistryHookResult('ready'),
 }));
 
-function makeBreakdown(
-  remaining: number | null,
-  tonnage: number,
-  overrides: {
-    turretMounted?: number | null;
-    verifierRounded?: number | null;
-  } = {},
-) {
+function makeBreakdown(remaining: number, tonnage: number, turretMounted = 0) {
   return {
     equipment: 0,
     turretEquipment: 0,
-    turretMounted: overrides.turretMounted ?? 0,
+    turretMounted,
     secondaryTurretEquipment: 0,
     secondaryTurretMounted: 0,
     energyWeapons: 0,
@@ -84,26 +75,24 @@ function makeBreakdown(
     structure: 0,
     armor: 0,
     powerAmplifiers: 0,
-    exact: remaining === null ? null : tonnage - remaining,
-    verifierRounded: overrides.verifierRounded ?? null,
+    exact: tonnage - remaining,
+    verifierRounded: null,
     remaining,
-    isComplete: remaining !== null,
+    isComplete: true,
   };
 }
 
 function renderVehicleBar(
-  remaining: number | null,
+  remaining: number,
   overrides: {
     tonnage?: number;
     unitType?: CreateVehicleOptions['unitType'];
-    turretMounted?: number | null;
+    turretMounted?: number;
     withTurret?: boolean;
   } = {},
 ) {
   mockComputeVehicleWeightBreakdown.mockReturnValue(
-    makeBreakdown(remaining, overrides.tonnage ?? 50, {
-      turretMounted: overrides.turretMounted,
-    }),
+    makeBreakdown(remaining, overrides.tonnage ?? 50, overrides.turretMounted),
   );
   const store = createVehicleStore({
     ...createDefaultVehicleState({

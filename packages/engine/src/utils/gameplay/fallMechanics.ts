@@ -1,9 +1,3 @@
-/**
- * Fall Mechanics
- * Implements BattleTech fall damage, fall direction,
- * prone state management, and pilot damage from falls.
- */
-
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IFallDrop } from '@/types/gameplay/GameSessionStateTypes';
 

@@ -96,13 +96,11 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     movementAnimationsByUnit,
     orderedTokens,
     hasActiveMovementAnimation,
-    isometricTerrainOcclusionInfoByUnit,
     isometricTerrainOcclusionInfosByUnit,
     isometricOcclusionUnitIds,
     combatProjectionValidTargetUnitIds,
     isometricSceneItems,
     hoveredHex,
-    hoverUnreachableReason,
     hoverMovementInfo,
     hoverCombatInfo,
     hoverTerrainInfo,
@@ -268,7 +266,6 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                 <IsometricSceneLayer
                   items={isometricSceneItems}
                   renderHexCell={renderHexCell}
-                  occlusionInfoByUnit={isometricTerrainOcclusionInfoByUnit}
                   occlusionInfosByUnit={isometricTerrainOcclusionInfosByUnit}
                   movementAnimationsByUnit={movementAnimationsByUnit}
                   events={events}
@@ -395,7 +392,6 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
             compactTabletop={compactTabletop}
             tokens={tokens}
             hoverUnreachable={props.hoverUnreachable ?? false}
-            hoverUnreachableReason={hoverUnreachableReason}
             hoverMovementInfo={hoverMovementInfo}
             hoverCombatInfo={hoverCombatInfo}
             hoverTerrainInfo={hoverTerrainInfo}

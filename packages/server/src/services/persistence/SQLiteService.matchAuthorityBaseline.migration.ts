@@ -1,30 +1,6 @@
 /**
- * Immutable match authority baseline.
- *
- * Before a match can be run from the journal, something has to record
- * WHERE its truth began. Without that, a reader cannot tell a match
- * whose whole history is in the journal from one that was adopted
- * partway through, and the difference decides which reader is truthful
- * after a rollback.
- *
- * One row per match, carrying the tuple D4 names:
- * `(streamType, streamId, branchId, revision, digest, effectiveGeneration)`.
- *
- * IMMUTABLE BY CONSTRUCTION. There is no UPDATE path in the store, and
- * the primary key makes a second insert fail rather than overwrite. A
- * baseline that can be rewritten is not a baseline - it is a guess that
- * happens to be current, and a rollback reader consulting it would be
- * told whatever the last writer believed rather than what was imported.
- *
- * MISSING PREFIXES ARE LABELLED, NEVER INVENTED. `source` records
- * whether the retained log actually began at the start of the stream or
- * whether truth begins later, and `first_retained_revision` says where.
- * Fabricating the missing prefix would put events into history that
- * nobody ever committed.
- *
- * ADDITIVE ONLY: no foreign key into matches. This row records what was
- * imported, and never becomes a second authority on whether the match
- * itself exists.
+ * Where the journal of a match begins. Written once, so a rollback reader sees
+ * what was imported. `source` marks a missing prefix; it is never invented.
  */
 
 const nonempty = (column: string): string => `length(trim(${column})) > 0`;

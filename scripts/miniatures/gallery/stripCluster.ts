@@ -1,6 +1,5 @@
 /**
  * Resolve independent, overlapping gun tubes seated in one wider housing.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ICandidate, IProtrusion } from './stripCandidates';
 import type { IStripMesh } from './stripMesh';

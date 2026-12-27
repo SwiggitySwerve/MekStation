@@ -12,13 +12,7 @@ import type { ITargetStatusFlags } from './types';
 
 export function isAMS(weaponId: string): boolean {
   const id = weaponId.toLowerCase();
-  return (
-    id === 'ams' ||
-    id.endsWith('-ams') ||
-    id.includes('anti-missile') ||
-    id === 'clan-ams' ||
-    id === 'is-ams'
-  );
+  return id === 'ams' || id.endsWith('-ams') || id.includes('anti-missile');
 }
 
 /** A TAG by name or id. A C3 master is one too: ISC3M.java:48 and

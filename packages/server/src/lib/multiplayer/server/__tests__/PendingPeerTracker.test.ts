@@ -49,6 +49,17 @@ function makeManualScheduler(graceMs: number) {
   return { schedule, cancel, advance, graceMs };
 }
 
+/** A tracker with a 100 ms grace window on its own manual clock. */
+function makeTracker() {
+  const sched = makeManualScheduler(100);
+  const tracker = new PendingPeerTracker(
+    sched.graceMs,
+    sched.schedule,
+    sched.cancel,
+  );
+  return { sched, tracker };
+}
+
 describe('PendingPeerTracker', () => {
   it('uses a 60-second grace window by default', () => {
     const sched = makeManualScheduler(RECONNECT_GRACE_MS);
@@ -72,12 +83,7 @@ describe('PendingPeerTracker', () => {
   });
 
   it('markPending registers an entry visible via isPending', () => {
-    const sched = makeManualScheduler(100);
-    const tracker = new PendingPeerTracker(
-      sched.graceMs,
-      sched.schedule,
-      sched.cancel,
-    );
+    const { sched, tracker } = makeTracker();
     const entry = tracker.markPending('p1', ['alpha-1'], () => {});
     expect(entry.playerId).toBe('p1');
     expect(entry.slotIds).toEqual(['alpha-1']);
@@ -86,12 +92,7 @@ describe('PendingPeerTracker', () => {
   });
 
   it('clearPending cancels the timer and returns true', () => {
-    const sched = makeManualScheduler(100);
-    const tracker = new PendingPeerTracker(
-      sched.graceMs,
-      sched.schedule,
-      sched.cancel,
-    );
+    const { sched, tracker } = makeTracker();
     let fired = false;
     tracker.markPending('p1', ['alpha-1'], () => {
       fired = true;
@@ -108,12 +109,7 @@ describe('PendingPeerTracker', () => {
   });
 
   it('timer fires onTimeout with the original entry after graceMs', () => {
-    const sched = makeManualScheduler(100);
-    const tracker = new PendingPeerTracker(
-      sched.graceMs,
-      sched.schedule,
-      sched.cancel,
-    );
+    const { sched, tracker } = makeTracker();
     let captured: IPendingPeerEntry | null = null;
     tracker.markPending('p1', ['alpha-1'], (e) => {
       captured = e;
@@ -127,12 +123,7 @@ describe('PendingPeerTracker', () => {
   });
 
   it('markPending twice for the same player replaces the prior timer', () => {
-    const sched = makeManualScheduler(100);
-    const tracker = new PendingPeerTracker(
-      sched.graceMs,
-      sched.schedule,
-      sched.cancel,
-    );
+    const { sched, tracker } = makeTracker();
     const fires: string[] = [];
     tracker.markPending('p1', ['alpha-1'], () => fires.push('first'));
     tracker.markPending('p1', ['alpha-1'], () => fires.push('second'));
@@ -141,12 +132,7 @@ describe('PendingPeerTracker', () => {
   });
 
   it('getAllPending returns a snapshot of every active entry', () => {
-    const sched = makeManualScheduler(100);
-    const tracker = new PendingPeerTracker(
-      sched.graceMs,
-      sched.schedule,
-      sched.cancel,
-    );
+    const { sched, tracker } = makeTracker();
     tracker.markPending('p1', ['alpha-1'], () => {});
     tracker.markPending('p2', ['bravo-1'], () => {});
     const snap = tracker.getAllPending();
@@ -155,12 +141,7 @@ describe('PendingPeerTracker', () => {
   });
 
   it('clearAll cancels every outstanding timer', () => {
-    const sched = makeManualScheduler(100);
-    const tracker = new PendingPeerTracker(
-      sched.graceMs,
-      sched.schedule,
-      sched.cancel,
-    );
+    const { sched, tracker } = makeTracker();
     let fires = 0;
     tracker.markPending('p1', ['alpha-1'], () => {
       fires += 1;
@@ -175,12 +156,7 @@ describe('PendingPeerTracker', () => {
   });
 
   it('a misbehaving onTimeout handler does not poison the tracker', () => {
-    const sched = makeManualScheduler(100);
-    const tracker = new PendingPeerTracker(
-      sched.graceMs,
-      sched.schedule,
-      sched.cancel,
-    );
+    const { sched, tracker } = makeTracker();
     tracker.markPending('p1', ['alpha-1'], () => {
       throw new Error('listener exploded');
     });

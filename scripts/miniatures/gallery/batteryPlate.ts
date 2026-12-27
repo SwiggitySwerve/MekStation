@@ -2,7 +2,6 @@
  * A tube column can be part of the supporting breastplate. Identify its
  * lip from the surviving corners and all four actual blind holes. Only
  * the interiors of the holes are replaced, leaving the surround intact.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

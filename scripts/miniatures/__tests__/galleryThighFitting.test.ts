@@ -1,7 +1,4 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
-
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -29,6 +26,7 @@ import { ShellContacts } from '../gallery/stripSupports';
 import { attached } from '../gallery/verifyFragments';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -95,13 +93,7 @@ for (const level of ['board', 'studio'] as const) {
         -4.9,
         28.45,
       );
-      const brace: IMiniatureSurface = {
-        group: G.Upper,
-        material: M.Frame,
-        positions: new Float32Array(geometry.getAttribute('position').array),
-        normals: new Float32Array(geometry.getAttribute('normal').array),
-        indices: new Uint32Array(geometry.getIndex()!.array),
-      };
+      const brace = geometrySurface(geometry, M.Frame);
       expect(attached(detail, G.Upper, [brace])).toBe(true);
       const kept = registerFlankPlates(
         [...body, brace],

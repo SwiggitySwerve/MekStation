@@ -1,7 +1,3 @@
-/**
- * Tests for equipment name abbreviations utility
- */
-
 import {
   abbreviateBattleWeapon,
   abbreviateEquipmentName,

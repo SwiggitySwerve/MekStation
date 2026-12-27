@@ -3,7 +3,7 @@
  * target penalty unless the secondary target is in the rear arc
  * (Compute.java:2648-2658, MegaMek 48fcb2f64).
  */
-import type { IAttackDeclaredPayload, IGameUnit } from '@/types/gameplay';
+import type { IAttackDeclaredPayload } from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core';
 import {
@@ -17,36 +17,14 @@ import {
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
-import {
-  catalogUnitFiles,
-  readCatalogUnit,
-  type CatalogUnitFile,
-} from './catalogBattle';
-
-function unit(name: string): CatalogUnitFile {
-  const file = catalogUnitFiles('battlemechs').find((path) =>
-    path.endsWith(`/${name}`),
-  );
-  if (!file) throw new Error(`No unit file ${name}`);
-  return readCatalogUnit(file);
-}
+import { pilot, type CatalogUnitFile } from './catalogBattle';
+import { unit } from './catalogSupport.test-helpers';
 
 function adapted(source: CatalogUnitFile, side: GameSide, id: string) {
   const result = adaptUnitFromData(source, { side });
   if (!result) throw new Error(`Unit did not load: ${id}`);
   return { ...result, id };
 }
-
-const pilot = (id: string, side: GameSide): IGameUnit =>
-  ({
-    id,
-    name: id,
-    side,
-    unitRef: id,
-    pilotRef: id,
-    gunnery: 4,
-    piloting: 5,
-  }) as IGameUnit;
 
 /**
  * The Secondary Target and Multi-Trac modifiers of a shot at a second Atlas,

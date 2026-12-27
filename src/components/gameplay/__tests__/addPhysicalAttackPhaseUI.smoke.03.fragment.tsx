@@ -2,7 +2,6 @@ import * as H from './addPhysicalAttackPhaseUI.smoke.test-helpers';
 
 const {
   GameEventType,
-  GameSide,
   MovementType,
   buildFakeInteractiveSession,
   buildSession,

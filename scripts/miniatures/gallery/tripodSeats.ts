@@ -1,7 +1,6 @@
 /**
  * Keep elevated shoulder plates independent of their wrist emitters.
  * Each contact must be present on the intended section of this mesh.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

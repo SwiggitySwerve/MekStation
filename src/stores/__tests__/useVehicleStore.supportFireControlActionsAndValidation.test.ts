@@ -4,9 +4,6 @@
  * store; its header lists the pinned MegaMek rules.
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
 import { exportVehicleUnit } from '@/services/conversion/BlkExportVehicle';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -32,13 +29,9 @@ import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weig
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

@@ -3,7 +3,6 @@
  *
  * Used by:
  *   - The pilot detail page's read-only Special Abilities summary
- *     (expanded variant)
  *
  * Empty state: when the resolved badge count is zero, the list renders
  * nothing — no empty container, no "No abilities" line. Surfaces that
@@ -22,7 +21,7 @@ import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
 import { getOwnedSPADefinition } from '@/lib/spa';
 
-import { SPABadge, type SPABadgeVariant } from './SPABadge';
+import { SPABadge } from './SPABadge';
 import { SPA_CATEGORY_LABELS } from './SPAPicker/types';
 
 // =============================================================================
@@ -40,10 +39,6 @@ export interface ISPAListEntry {
 export interface SPAListProps {
   /** Owned-ability refs in display order. */
   abilities: readonly ISPAListEntry[];
-  /** Variant forwarded to each badge. */
-  variant?: SPABadgeVariant;
-  /** When true (default), badges expose a hover/focus tooltip. */
-  withTooltip?: boolean;
   /** ARIA label for the list container. */
   ariaLabel?: string;
 }
@@ -81,8 +76,6 @@ function resolveEntries(
  */
 export function SPAList({
   abilities,
-  variant = 'compact',
-  withTooltip = true,
   ariaLabel = 'Special Pilot Abilities',
 }: SPAListProps): React.ReactElement | null {
   // Memoised on the abilities reference so re-renders don't repeat lookups.
@@ -115,8 +108,6 @@ export function SPAList({
                   spaId={entry.abilityId}
                   designation={entry.designation}
                   xpSpent={entry.xpSpent}
-                  variant={variant}
-                  withTooltip={withTooltip}
                 />
               </li>
             ))}

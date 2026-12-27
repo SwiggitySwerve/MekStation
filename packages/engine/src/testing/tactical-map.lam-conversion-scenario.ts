@@ -21,6 +21,7 @@ import {
   requireTacticalMapMovementProjection,
 } from './tactical-map.fixture-helpers';
 import { tacticalMapHexTerrain } from './tactical-map.fixtures';
+import { tacticalMapWalkLegend } from './tactical-map.scenario-helpers';
 
 const tacticalMapLamConversionOrigin = { q: 0, r: 0 } as const;
 const tacticalMapLamConversionStepOne = { q: 1, r: 0 } as const;
@@ -37,24 +38,26 @@ const tacticalMapLamConversionPath = [
 ] as const;
 
 const tacticalMapLamAirMekLongCruisePath = [
-  tacticalMapLamConversionOrigin,
-  tacticalMapLamConversionStepOne,
-  tacticalMapLamConversionStepTwo,
-  tacticalMapLamConversionClimb,
+  ...tacticalMapLamConversionPath,
   { q: 4, r: 0 },
   { q: 5, r: 0 },
   tacticalMapLamAirMekLongCruiseDestination,
 ] as const;
 
-const tacticalMapLamCapability: IMovementCapability = {
-  walkMP: 4,
-  runMP: 6,
-  jumpMP: 2,
-  movementMode: 'walk',
-  movementHeatProfile: 'mek',
-  unitHeight: 1,
-  unitHeightProfile: { kind: 'lam', standingHeight: 1 },
-};
+/** A fresh base capability of the LAM these scenarios move. */
+export function tacticalMapLamBaseCapability(): IMovementCapability {
+  return {
+    walkMP: 4,
+    runMP: 6,
+    jumpMP: 2,
+    movementMode: 'walk',
+    movementHeatProfile: 'mek',
+    unitHeight: 1,
+    unitHeightProfile: { kind: 'lam', standingHeight: 1 },
+  };
+}
+
+const tacticalMapLamCapability = tacticalMapLamBaseCapability();
 
 const tacticalMapLamMekUnit: IUnitGameState = createTacticalMapUnitState({
   id: 'attacker',
@@ -270,32 +273,14 @@ export const tacticalMapLamFighterMovementRange: readonly IMovementRangeHex[] =
     ),
   ];
 
-export const tacticalMapLamMekMpLegend: MapMovementPointLegendState = {
-  active: 'walk',
-  movementMode: tacticalMapLamMekResolvedCapability.movementMode,
-  walkMP: tacticalMapLamMekResolvedCapability.walkMP,
-  runMP: tacticalMapLamMekResolvedCapability.runMP,
-  jumpMP: tacticalMapLamMekResolvedCapability.jumpMP,
-  jumpAvailable: tacticalMapLamMekResolvedCapability.jumpMP > 0,
-};
+export const tacticalMapLamMekMpLegend: MapMovementPointLegendState =
+  tacticalMapWalkLegend(tacticalMapLamMekResolvedCapability);
 
-export const tacticalMapLamAirMekMpLegend: MapMovementPointLegendState = {
-  active: 'walk',
-  movementMode: tacticalMapLamAirMekResolvedCapability.movementMode,
-  walkMP: tacticalMapLamAirMekResolvedCapability.walkMP,
-  runMP: tacticalMapLamAirMekResolvedCapability.runMP,
-  jumpMP: tacticalMapLamAirMekResolvedCapability.jumpMP,
-  jumpAvailable: tacticalMapLamAirMekResolvedCapability.jumpMP > 0,
-};
+export const tacticalMapLamAirMekMpLegend: MapMovementPointLegendState =
+  tacticalMapWalkLegend(tacticalMapLamAirMekResolvedCapability);
 
-export const tacticalMapLamFighterMpLegend: MapMovementPointLegendState = {
-  active: 'walk',
-  movementMode: tacticalMapLamFighterResolvedCapability.movementMode,
-  walkMP: tacticalMapLamFighterResolvedCapability.walkMP,
-  runMP: tacticalMapLamFighterResolvedCapability.runMP,
-  jumpMP: tacticalMapLamFighterResolvedCapability.jumpMP,
-  jumpAvailable: tacticalMapLamFighterResolvedCapability.jumpMP > 0,
-};
+export const tacticalMapLamFighterMpLegend: MapMovementPointLegendState =
+  tacticalMapWalkLegend(tacticalMapLamFighterResolvedCapability);
 
 export function tacticalMapLamMekCommitInput(): ICommittedMovementValidationInput {
   return {

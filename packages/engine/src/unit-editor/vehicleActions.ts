@@ -36,6 +36,7 @@ import {
 } from '@/utils/construction/vehicle/powerAmplifier';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
+import { modificationPatch, modifiedPatch } from './unitStoreIdentityActions';
 import {
   type VehicleStore,
   type VehicleState,
@@ -60,8 +61,7 @@ export function setIsOmniLogic(
     ...(!isOmni && state.baseChassisFireConWeight !== undefined
       ? { baseChassisFireConWeight: undefined }
       : {}),
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -75,19 +75,10 @@ export function setBaseChassisFireConWeightLogic(
   weight: number | undefined,
 ): Partial<VehicleStore> {
   if (state.unitType !== UnitType.SUPPORT_VEHICLE) return {};
-  if (weight === undefined) {
-    return {
-      baseChassisFireConWeight: undefined,
-      isModified: true,
-      lastModifiedAt: Date.now(),
-    };
-  }
-  if (!isValidWeight(weight)) return {};
-  return {
+  if (weight !== undefined && !isValidWeight(weight)) return {};
+  return modifiedPatch({
     baseChassisFireConWeight: weight === 0 ? 0 : weight,
-    isModified: true,
-    lastModifiedAt: Date.now(),
-  };
+  });
 }
 
 export function setEngineRatingLogic(
@@ -104,8 +95,7 @@ export function setEngineRatingLogic(
     engineRating: rating,
     cruiseMP,
     flankMP: computeFlankMP(cruiseMP),
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -123,8 +113,7 @@ export function setCruiseMPLogic(
       state.unitType === UnitType.SUPPORT_VEHICLE,
       state.engineType === VehicleOnlyEngineType.NONE,
     ),
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -169,8 +158,7 @@ export function setTonnageLogic(
     isSuperheavy: getVehicleArmorProfile({ tonnage, motionType, unitType })
       .isSuperheavy,
     ...hullArmorChange(state, { ...state, tonnage }),
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -227,8 +215,7 @@ export function setMotionTypeLogic(
           motionType,
           unitType: nextUnitType,
         })),
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -248,8 +235,7 @@ export function updateEquipmentLocationLogic(
           }
         : e,
     ),
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -260,8 +246,7 @@ export function clearAllArmorLogic(state: VehicleStore): Partial<VehicleStore> {
         ? createEmptyVTOLArmorAllocation()
         : createEmptyVehicleArmorAllocation(),
     armorTonnage: 0,
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -285,8 +270,7 @@ export function setLocationArmorLogic(
   return {
     armorAllocation,
     ...armorTonnagePatch(state, { ...state, armorAllocation }),
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -324,8 +308,7 @@ export function setTurretTypeLogic(
         secondaryTurret: null,
         armorAllocation,
       }),
-      isModified: true,
-      lastModifiedAt: Date.now(),
+      ...modificationPatch(),
     };
   }
 
@@ -343,8 +326,7 @@ export function setTurretTypeLogic(
     armorAllocation: state.turret
       ? state.armorAllocation
       : getInstalledArmorAllocation(state.armorAllocation, false, true),
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -374,8 +356,7 @@ export function setHasSecondaryTurretLogic(
         secondaryTurret: null,
         armorAllocation: nextAllocation,
       }),
-      isModified: true,
-      lastModifiedAt: Date.now(),
+      ...modificationPatch(),
     };
   }
 
@@ -394,8 +375,7 @@ export function setHasSecondaryTurretLogic(
       true,
       false,
     ),
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -414,8 +394,7 @@ export function setSecondaryTurretTypeLogic(
   }
   return {
     secondaryTurret: { type, rotationArc: state.secondaryTurret.rotationArc },
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -432,8 +411,7 @@ export function autoAllocateArmorLogic(
 
   return {
     armorAllocation: newAllocation,
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }
 
@@ -462,8 +440,7 @@ export function derivePowerAmpWeightLogic(
     // Fusion/fission engines and small support vehicles need no power amps; also reset when items unavailable
     return {
       powerAmpWeight: 0,
-      isModified: true,
-      lastModifiedAt: Date.now(),
+      ...modificationPatch(),
     };
   }
 
@@ -479,7 +456,6 @@ export function derivePowerAmpWeightLogic(
 
   return {
     powerAmpWeight: computePowerAmplifierWeight(totalEnergyWeight),
-    isModified: true,
-    lastModifiedAt: Date.now(),
+    ...modificationPatch(),
   };
 }

@@ -70,23 +70,11 @@ function mappedCatalogId(
 
 function firstMappedCatalogMatch(
   catalog: EquipmentCatalogLookup,
-  mappings: Record<string, string>,
+  read: (key: string) => string | undefined,
   keys: readonly string[],
 ): string | undefined {
   for (const key of keys) {
-    const mapped = mappedCatalogId(catalog, mappings[key], key);
-    if (mapped) return mapped;
-  }
-  return undefined;
-}
-
-function firstLowerMappedCatalogMatch(
-  catalog: EquipmentCatalogLookup,
-  mappings: ReadonlyMap<string, string>,
-  keys: readonly string[],
-): string | undefined {
-  for (const key of keys) {
-    const mapped = mappedCatalogId(catalog, mappings.get(key), key);
+    const mapped = mappedCatalogId(catalog, read(key), key);
     if (mapped) return mapped;
   }
   return undefined;
@@ -96,7 +84,7 @@ function firstDirectAliasCatalogMatch(
   catalog: EquipmentCatalogLookup,
   keys: readonly string[],
 ): string | undefined {
-  return firstMappedCatalogMatch(catalog, DIRECT_ALIAS_MAP, keys);
+  return firstMappedCatalogMatch(catalog, (key) => DIRECT_ALIAS_MAP[key], keys);
 }
 
 function firstPatternCatalogMatch(
@@ -280,12 +268,11 @@ function computeEquipmentId(
   if (isAmmunitionEquipmentId(lower)) {
     const ammoToken = lower.replace(/\s*-\s*/g, '-').replace(/[\s/]+/g, '-');
     const resolved =
-      firstCatalogMatch(catalog, [lower]) ??
-      firstCatalogMatch(catalog, [ammoToken]) ??
+      firstCatalogMatch(catalog, [lower, ammoToken]) ??
       firstDirectAliasCatalogMatch(catalog, [lower]) ??
-      firstLowerMappedCatalogMatch(
+      firstMappedCatalogMatch(
         catalog,
-        getOrBuildLowerMappings(loadNameMappings()),
+        (key) => getOrBuildLowerMappings(loadNameMappings()).get(key),
         [lower],
       ) ??
       firstDirectAliasCatalogMatch(catalog, [ammoToken]) ??
@@ -316,33 +303,37 @@ function computeEquipmentId(
   if (directAliasId) return directAliasId;
 
   const nameMappings = loadNameMappings();
-  const nameMappedId = firstMappedCatalogMatch(catalog, nameMappings, [
-    equipmentId,
-  ]);
+  const nameMappedId = firstMappedCatalogMatch(
+    catalog,
+    (key) => nameMappings[key],
+    [equipmentId],
+  );
   if (nameMappedId) return nameMappedId;
 
   const lowerMappings = getOrBuildLowerMappings(nameMappings);
-  const lowerMappedId = firstLowerMappedCatalogMatch(catalog, lowerMappings, [
-    stripped,
-    lower,
-  ]);
+  const lowerMappedId = firstMappedCatalogMatch(
+    catalog,
+    (key) => lowerMappings.get(key),
+    [stripped, lower],
+  );
   if (lowerMappedId) return lowerMappedId;
 
-  const abbreviationId = firstMappedCatalogMatch(catalog, ABBREVIATION_MAP, [
-    stripped,
-  ]);
+  const abbreviationId = firstMappedCatalogMatch(
+    catalog,
+    (key) => ABBREVIATION_MAP[key],
+    [stripped],
+  );
   if (abbreviationId) return abbreviationId;
 
+  const hyphenate = (token: string): string =>
+    token.replace(/([a-z])(\d)/g, '$1-$2');
   const noSpaces = stripped.replace(/\s+/g, '');
-  const hyphenated = noSpaces.replace(/([a-z])(\d)/g, '$1-$2');
+  const hyphenated = hyphenate(noSpaces);
   const compactId = firstCatalogMatch(catalog, [noSpaces, hyphenated]);
   if (compactId) return compactId;
 
   const withoutPrefix = noSpaces.replace(/^(is|cl)-?/, '');
-  const withoutPrefixHyphenated = withoutPrefix.replace(
-    /([a-z])(\d)/g,
-    '$1-$2',
-  );
+  const withoutPrefixHyphenated = hyphenate(withoutPrefix);
   const clanId = clanPrefixCatalogMatch(catalog, noSpaces, [
     withoutPrefix,
     withoutPrefixHyphenated,
@@ -366,8 +357,10 @@ function computeEquipmentId(
     .replace(/-\d+$/, '');
   if (strippedOriginal !== equipmentId) {
     const originalMappedId =
-      firstMappedCatalogMatch(catalog, nameMappings, [strippedOriginal]) ??
-      firstLowerMappedCatalogMatch(catalog, lowerMappings, [
+      firstMappedCatalogMatch(catalog, (key) => nameMappings[key], [
+        strippedOriginal,
+      ]) ??
+      firstMappedCatalogMatch(catalog, (key) => lowerMappings.get(key), [
         strippedOriginal.toLowerCase(),
       ]);
     if (originalMappedId) return originalMappedId;

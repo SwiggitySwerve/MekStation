@@ -2,7 +2,6 @@
  * Separate a measured casting joined to the hull at one vertex. Remove
  * incidental triangles only when all three corners belong to the insert.
  * Every edge of the remaining casting must stay intact.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, type Vector3 } from 'three';
 

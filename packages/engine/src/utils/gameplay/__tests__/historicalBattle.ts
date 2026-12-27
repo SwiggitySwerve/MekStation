@@ -4,6 +4,7 @@ import {
   GameEventType,
   GamePhase,
   type IGameConfig,
+  type IGameCreatedPayload,
   type IGameUnit,
   type IGameEvent,
 } from '@/types/gameplay';
@@ -39,8 +40,7 @@ export function historicalBattleEvents(
   const [first, ...rest] = events;
   if (first?.type !== GameEventType.GameCreated)
     throw new Error('Missing test opening');
-  const payload =
-    first.payload as import('@/types/gameplay').IGameCreatedPayload;
+  const payload = first.payload as IGameCreatedPayload;
   // A six-phase reader cannot reproduce a played alternating turn.
   // Opening-only fixtures share GameStarted and can retain that placement.
   if (
@@ -59,4 +59,13 @@ export function historicalBattleEvents(
     { ...first, payload: { ...historical, config, replayFidelityVersion: 2 } },
     ...rest,
   ];
+}
+
+/** The payload of the log's `GameCreated`, which must be there. */
+export function openingOf(events: readonly IGameEvent[]): IGameCreatedPayload {
+  const created = events.find(
+    (event) => event.type === GameEventType.GameCreated,
+  );
+  if (!created) throw new Error('no GameCreated');
+  return created.payload as IGameCreatedPayload;
 }

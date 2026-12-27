@@ -26,11 +26,6 @@ import {
 interface ICampaignLogRecord {
   /** Events, kept sorted ascending by `sequence`. */
   readonly events: ICampaignEvent[];
-  /**
-   * Set of sequences already stored — an O(1) duplicate check so a
-   * long campaign log never pays an O(n) scan per append.
-   */
-  readonly sequences: Set<number>;
   /** Client-command receipts make the in-memory adapter retry-safe. */
   readonly commandReceipts: Map<string, ICampaignCommandReceipt>;
 }
@@ -89,7 +84,6 @@ export class InMemoryCampaignEventStore
     };
     for (const event of input.events) {
       record.events.push(event);
-      record.sequences.add(event.sequence);
     }
     record.commandReceipts.set(input.commandId, receipt);
     return { kind: 'committed', receipt };
@@ -135,7 +129,6 @@ export class InMemoryCampaignEventStore
     if (!record) {
       record = {
         events: [],
-        sequences: new Set(),
         commandReceipts: new Map(),
       };
       this.logs.set(campaignId, record);

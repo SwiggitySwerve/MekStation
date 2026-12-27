@@ -122,12 +122,12 @@ it('tells the other side only the hexes that were in sight', () => {
   expect(told?.facings).toEqual([4, 5, 0]);
 });
 
-/** The watching unit goes where the whole flight would be in sight. */
-const MOVES_UP = [
+/** The watching unit walks to hex row `r`, and its move is locked. */
+const blueMoves = (r: number) => [
   event(6, GameEventType.MovementDeclared, {
     unitId: 'blue-1',
     from: { q: 0, r: 5 },
-    to: { q: 0, r: 0 },
+    to: { q: 0, r },
     facing: 0,
     movementType: 'walk',
     mpUsed: 5,
@@ -135,6 +135,9 @@ const MOVES_UP = [
   }),
   event(7, GameEventType.MovementLocked, { unitId: 'blue-1' }),
 ];
+
+/** The watching unit goes where the whole flight would be in sight. */
+const MOVES_UP = blueMoves(0);
 
 it('does not tell the rest when the side moves up afterwards', () => {
   const told = flightTold(GameSide.Player, [...flight(), ...MOVES_UP]);
@@ -155,19 +158,7 @@ it('does not tell the rest in the turns after the aircraft is shot down', () => 
 });
 
 /** The unit under the flight, further back than its side could see. */
-const UNDER_THE_FLIGHT = [
-  ...flight(),
-  event(6, GameEventType.MovementDeclared, {
-    unitId: 'blue-1',
-    from: { q: 0, r: 5 },
-    to: { q: 0, r: -12 },
-    facing: 0,
-    movementType: 'walk',
-    mpUsed: 5,
-    heatGenerated: 0,
-  }),
-  event(7, GameEventType.MovementLocked, { unitId: 'blue-1' }),
-];
+const UNDER_THE_FLIGHT = [...flight(), ...blueMoves(-12)];
 
 /** Where the battle shows the aircraft for a shot, and for its choice. */
 function shotAt(

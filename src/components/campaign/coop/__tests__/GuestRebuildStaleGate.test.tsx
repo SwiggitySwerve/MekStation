@@ -58,6 +58,7 @@ import { CampaignCoopRouteSurfaceConnected } from '../CampaignCoopRouteSurfaceCo
 import { GuestProposalSurface } from '../GuestProposalSurface';
 import { HostGmReviewSurface } from '../HostGmReviewSurface';
 import { pendingProposal } from './pendingProposal.test-helpers';
+import { expectDisabledWithReason, refusal } from './rebuildGate.test-helpers';
 
 // =============================================================================
 // Fixtures
@@ -84,14 +85,6 @@ function guestUnder(standing: ICampaignCommandRefusal | null) {
   });
 }
 
-/** A refusal as received, with no server-named action unless one is given. */
-function refusal(
-  code: CampaignLifecycleRefusalCode,
-  recoveryAction: string | null = null,
-): ICampaignCommandRefusal {
-  return { code, recoveryAction };
-}
-
 /** The stub proposal API - this surface is presentational over it. */
 function guestApi() {
   return {
@@ -114,20 +107,6 @@ const GUEST_ACTIONS = [
       }) as never,
   },
 ];
-
-/**
- * Asserts the anti-dead-button contract on one control: disabled, and
- * pointing at an element that EXISTS and actually says something. A
- * `data-` attribute is not a reason - nothing reads it to a human.
- */
-function expectDisabledWithReason(control: HTMLElement): void {
-  expect(control).toBeDisabled();
-  const describedBy = control.getAttribute('aria-describedby');
-  expect(describedBy).toBeTruthy();
-  const reason = document.getElementById(describedBy as string);
-  expect(reason).not.toBeNull();
-  expect((reason as HTMLElement).textContent?.trim() ?? '').not.toBe('');
-}
 
 afterEach(() => {
   cleanup();

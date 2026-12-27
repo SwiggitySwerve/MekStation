@@ -421,11 +421,6 @@ export type SideRecord<T> = Record<GameSide.Player | GameSide.Opponent, T> &
  * the literal strings written to NDJSON and used as filesystem partition
  * directory names (e.g. ReplaySource.Swarm → simulation-reports/swarm/).
  *
- * Why an enum instead of a string union: sc2reader's 7-year deprecation pain
- * came from a string discriminator that drifted as new replay sources were
- * added with no exhaustiveness check. An enum forces every consumer to
- * handle every variant or fail compilation.
- *
  * `Encounter` sessions, launched from `/gameplay/encounters/[id]`,
  * persist their event log under `simulation-reports/encounter/<gameId>.jsonl`
  * so they appear alongside swarm / quick / pvp / campaign rows in the

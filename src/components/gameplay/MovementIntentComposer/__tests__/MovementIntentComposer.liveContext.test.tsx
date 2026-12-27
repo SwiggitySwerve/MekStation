@@ -45,12 +45,12 @@ import {
   INITIAL_MOVEMENT_INTENT_STATE,
 } from '@/lib/battle-session/planning/movementIntent';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { createTacticalMapUnitState } from '@/testing/tactical-map.fixture-helpers';
 import {
   Facing,
   GamePhase,
   GameSide,
   GameStatus,
-  LockState,
   MovementType,
 } from '@/types/gameplay';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
@@ -89,27 +89,15 @@ function makeLeg(hexCount: number, mpCost = hexCount): ILocomotionLeg {
 }
 
 function makeUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
+  return createTacticalMapUnitState({
     id: 'unit-a',
     side: GameSide.Player,
     position: ORIGIN,
     facing: Facing.North,
-    heat: 0,
-    movementThisTurn: MovementType.Stationary,
-    hexesMovedThisTurn: 0,
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    destroyedEquipment: [],
-    ammo: {},
-    pilotWounds: 0,
-    pilotConscious: true,
-    destroyed: false,
     prone: false,
     hullDown: false,
-    lockState: LockState.Pending,
     ...overrides,
-  };
+  });
 }
 
 function makeSession(params: {
@@ -174,7 +162,6 @@ function stoodEvent(turn = 1, seq = 1): IGameEvent {
 function makeCommandContext(
   capability: IMovementCapability,
   unit: IUnitGameState,
-  overrides: Partial<ITacticalCommandContext> = {},
 ): ITacticalCommandContext {
   return {
     activeUnitId: unit.id,
@@ -187,7 +174,6 @@ function makeCommandContext(
     activeUnitHullDown: unit.hullDown ?? false,
     activeUnitHeat: unit.heat,
     movementCapability: capability,
-    ...overrides,
   };
 }
 
@@ -204,18 +190,13 @@ function makeInteractiveSessionPort(
   } as unknown as IGameplaySessionPort & IGameplaySessionIntents;
 }
 
-function renderGameplayLayoutWithComposer(params: {
-  readonly session: IGameSession;
-  readonly capability?: IMovementCapability;
-}) {
-  const capability = params.capability ?? jumperCapability;
-  const interactiveSession = makeInteractiveSessionPort(
-    capability,
-    params.session,
-  );
-  return render(
+function gameplayLayout(
+  session: IGameSession,
+  capability: IMovementCapability = jumperCapability,
+) {
+  return (
     <GameplayLayout
-      session={params.session}
+      session={session}
       selectedUnitId="unit-a"
       onUnitSelect={jest.fn()}
       onAction={jest.fn()}
@@ -227,7 +208,7 @@ function renderGameplayLayoutWithComposer(params: {
       heatSinks={createDemoHeatSinks()}
       unitSpas={createDemoUnitSpas()}
       playerSide={GameSide.Player}
-      interactiveSession={interactiveSession}
+      interactiveSession={makeInteractiveSessionPort(capability, session)}
       intentComposer={{
         composerActive: true,
         composedLegs: [],
@@ -235,8 +216,15 @@ function renderGameplayLayoutWithComposer(params: {
         onPopLastWaypoint: jest.fn(),
         onFacingSelect: jest.fn(),
       }}
-    />,
+    />
   );
+}
+
+function renderGameplayLayoutWithComposer(params: {
+  readonly session: IGameSession;
+  readonly capability?: IMovementCapability;
+}) {
+  return render(gameplayLayout(params.session, params.capability));
 }
 
 describe('GameplayLayout -> MovementIntentComposer live context wiring', () => {
@@ -288,33 +276,7 @@ describe('GameplayLayout -> MovementIntentComposer live context wiring', () => {
         gravity: 4,
       }),
     });
-    rerender(
-      <GameplayLayout
-        session={crushingSession}
-        selectedUnitId="unit-a"
-        onUnitSelect={jest.fn()}
-        onAction={jest.fn()}
-        isPlayerTurn={true}
-        unitWeapons={createDemoWeapons()}
-        maxArmor={createDemoMaxArmor()}
-        maxStructure={createDemoMaxStructure()}
-        pilotNames={createDemoPilotNames()}
-        heatSinks={createDemoHeatSinks()}
-        unitSpas={createDemoUnitSpas()}
-        playerSide={GameSide.Player}
-        interactiveSession={makeInteractiveSessionPort(
-          weakJumper,
-          crushingSession,
-        )}
-        intentComposer={{
-          composerActive: true,
-          composedLegs: [],
-          lastWaypointHex: null,
-          onPopLastWaypoint: jest.fn(),
-          onFacingSelect: jest.fn(),
-        }}
-      />,
-    );
+    rerender(gameplayLayout(crushingSession, weakJumper));
 
     expect(screen.queryByTestId('ledger-budget-jump')).not.toBeInTheDocument();
     expect(screen.queryByTestId('budget-option-jump')).not.toBeInTheDocument();
@@ -453,33 +415,7 @@ describe('GameplayLayout -> MovementIntentComposer live context wiring', () => {
         ),
       ],
     });
-    rerender(
-      <GameplayLayout
-        session={fellSession}
-        selectedUnitId="unit-a"
-        onUnitSelect={jest.fn()}
-        onAction={jest.fn()}
-        isPlayerTurn={true}
-        unitWeapons={createDemoWeapons()}
-        maxArmor={createDemoMaxArmor()}
-        maxStructure={createDemoMaxStructure()}
-        pilotNames={createDemoPilotNames()}
-        heatSinks={createDemoHeatSinks()}
-        unitSpas={createDemoUnitSpas()}
-        playerSide={GameSide.Player}
-        interactiveSession={makeInteractiveSessionPort(
-          jumperCapability,
-          fellSession,
-        )}
-        intentComposer={{
-          composerActive: true,
-          composedLegs: [],
-          lastWaypointHex: null,
-          onPopLastWaypoint: jest.fn(),
-          onFacingSelect: jest.fn(),
-        }}
-      />,
-    );
+    rerender(gameplayLayout(fellSession));
 
     expect(
       screen.queryByTestId('ledger-row-paid-stand-up'),
@@ -509,8 +445,6 @@ describe('MovementIntentComposer user-boundary invariants', () => {
       capability,
       unit,
       commandContext: makeCommandContext(capability, unit),
-      startHex: ORIGIN,
-      startFacing: Facing.North,
       movementHeatProfile: capability.movementHeatProfile,
       ...overrides,
     };

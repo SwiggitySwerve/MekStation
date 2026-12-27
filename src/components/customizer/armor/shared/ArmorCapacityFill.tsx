@@ -49,6 +49,7 @@ export function ArmorCapacityFill({
         height: position.height,
         rx: radius,
       };
+  const Shape = position.path ? 'path' : 'rect';
 
   return (
     <>
@@ -62,32 +63,16 @@ export function ArmorCapacityFill({
           />
         </clipPath>
       </defs>
-      {position.path ? (
-        <path {...shapeProps} fill={emptyColor} className={className} />
-      ) : (
-        <rect {...shapeProps} fill={emptyColor} className={className} />
-      )}
-      {position.path ? (
-        <path
-          {...shapeProps}
-          data-armor-fill={marker}
-          data-armor-fill-ratio={ratio}
-          data-armor-fill-section={section}
-          fill={color}
-          clipPath={`url(#${clipId})`}
-          className={className}
-        />
-      ) : (
-        <rect
-          {...shapeProps}
-          data-armor-fill={marker}
-          data-armor-fill-ratio={ratio}
-          data-armor-fill-section={section}
-          fill={color}
-          clipPath={`url(#${clipId})`}
-          className={className}
-        />
-      )}
+      <Shape {...shapeProps} fill={emptyColor} className={className} />
+      <Shape
+        {...shapeProps}
+        data-armor-fill={marker}
+        data-armor-fill-ratio={ratio}
+        data-armor-fill-section={section}
+        fill={color}
+        clipPath={`url(#${clipId})`}
+        className={className}
+      />
     </>
   );
 }

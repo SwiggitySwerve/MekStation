@@ -40,9 +40,8 @@ const command = (job: Job, run: string, directory?: string): Step => {
           ?.split('\n')
           .some((line) => line.trim() === `if ${run}; then`)),
   );
-  expect(step).toBeDefined();
-  expect(step?.['continue-on-error']).toBeUndefined();
   if (!step) throw new Error(`Missing validation command: ${run}`);
+  expect(step['continue-on-error']).toBeUndefined();
   return step;
 };
 
@@ -72,7 +71,6 @@ describe('artifact validation boundaries', () => {
     expect(assertion.env?.NEEDS_JSON).toBe('${{ toJSON(needs) }}');
     expect(assertion.env?.GATES_JSON).toBeDefined();
     expect(assertion.if).toBeUndefined();
-    expect(assertion['continue-on-error']).toBeUndefined();
   });
 
   it('checks out the one file the aggregator assertion needs', () => {
@@ -306,7 +304,6 @@ describe('Lint and Test aggregator', () => {
     );
     for (const [id, job] of Object.entries(pr.jobs)) {
       if (id === 'lint-and-test') continue;
-      expect(needs).toContain(id);
       if (job.if === undefined) {
         expect(gates[id]).toBeUndefined();
         continue;

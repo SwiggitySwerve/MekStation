@@ -1,20 +1,25 @@
 /** The price of any design, by what kind of unit it is. */
 import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 
+import type { ILargeCraftUnit } from './largeCraftUnit';
 import type { EquipmentPriceLookup } from './priceLookup';
 
 import { calculateAeroCost } from './aeroCost';
 import { calculateBattleArmorCost } from './battleArmorCost';
+import { calculateDropShipCost } from './dropShipCost';
 import { calculateInfantryCost } from './infantryCost';
-import { calculateLargeCraftCost } from './largeCraftCost';
+import { calculateJumpShipCost } from './jumpShipCost';
 import {
   calculateMechCost,
   type IMechCostUnit,
   type IUnitCost,
 } from './mechCost';
 import { calculateProtoMechCost } from './protoMechCost';
+import { calculateSmallCraftCost } from './smallCraftCost';
+import { calculateSpaceStationCost } from './spaceStationCost';
 import { calculateSupportVehicleCost } from './supportVehicleCost';
 import { calculateVehicleCost, type IVehicleCostUnit } from './vehicleCost';
+import { calculateWarShipCost } from './warShipCost';
 
 /** Undefined for what is no design, and for a kind nobody sells. */
 export function calculateUnitCost(
@@ -40,11 +45,15 @@ export function calculateUnitCost(
     case 'fighter':
       return calculateAeroCost(design, priceOf);
     case 'smallCraft':
+      return calculateSmallCraftCost(design as ILargeCraftUnit, priceOf);
     case 'dropShip':
+      return calculateDropShipCost(design as ILargeCraftUnit, priceOf);
     case 'jumpShip':
+      return calculateJumpShipCost(design as ILargeCraftUnit, priceOf);
     case 'warShip':
+      return calculateWarShipCost(design as ILargeCraftUnit, priceOf);
     case 'spaceStation':
-      return calculateLargeCraftCost(design, priceOf);
+      return calculateSpaceStationCost(design as ILargeCraftUnit, priceOf);
     default:
       return undefined;
   }

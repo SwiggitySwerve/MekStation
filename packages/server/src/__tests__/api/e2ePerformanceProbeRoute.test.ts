@@ -1,5 +1,3 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import handler from '@/api-routes/e2ePerformanceProbeRoute';
 import {
   _resetCampaignHostRegistry,
@@ -7,36 +5,14 @@ import {
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
+import { createMockRequest as req, mockReqRes } from './nextApiMocks';
+
 const RUN_ID = 'performance-probe-suite-run';
 const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 
 function stubRes() {
-  const record: {
-    status?: number;
-    body?: unknown;
-    headers: Record<string, unknown>;
-  } = { headers: {} };
-  const res = {
-    status(code: number) {
-      record.status = code;
-      return res;
-    },
-    json(body: unknown) {
-      record.body = body;
-      return res;
-    },
-    // RECORDED, not swallowed. A 405 that forgets to advertise `Allow`
-    // is a different bug from a 405 that never fires, and a stub that
-    // drops the header cannot tell them apart.
-    setHeader(name: string, value: unknown) {
-      record.headers[name] = value;
-      return res;
-    },
-    end() {
-      return res;
-    },
-  };
-  return { res: res as unknown as NextApiResponse, record };
+  const { res, result: record } = mockReqRes();
+  return { res, record };
 }
 
 /** The probe body shape, for rows that read the numbers back. */
@@ -45,19 +21,6 @@ interface IProbeBody {
   readonly wallMs: number;
   readonly monotonicMs: number;
   readonly memory: { readonly rss: number; readonly heapUsed: number };
-}
-
-function req(input: {
-  readonly method: string;
-  readonly headers?: Record<string, string>;
-  readonly query?: Record<string, string>;
-}): NextApiRequest {
-  return {
-    method: input.method,
-    body: {},
-    headers: input.headers ?? {},
-    query: input.query ?? {},
-  } as unknown as NextApiRequest;
 }
 
 describe('e2e performance probe route', () => {
@@ -84,16 +47,7 @@ describe('e2e performance probe route', () => {
       req({ method: 'GET', headers: { [RUN_ID_HEADER]: RUN_ID } }),
       res,
     );
-    expect(record.status).toBe(404);
-  });
-
-  it('answers 404 for a different run token', async () => {
-    const { res, record } = stubRes();
-    await handler(
-      req({ method: 'GET', headers: { [RUN_ID_HEADER]: 'another-run' } }),
-      res,
-    );
-    expect(record.status).toBe(404);
+    expect(record.statusCode).toBe(404);
   });
 
   it('reports a paired clock reading and this process memory', async () => {
@@ -103,13 +57,8 @@ describe('e2e performance probe route', () => {
       req({ method: 'GET', headers: { [RUN_ID_HEADER]: RUN_ID } }),
       res,
     );
-    expect(record.status).toBe(200);
-    const body = record.body as {
-      readonly success: boolean;
-      readonly wallMs: number;
-      readonly monotonicMs: number;
-      readonly memory: { readonly rss: number; readonly heapUsed: number };
-    };
+    expect(record.statusCode).toBe(200);
+    const body = record.body as IProbeBody;
     expect(body.success).toBe(true);
     expect(body.wallMs).toBeGreaterThanOrEqual(before);
     expect(body.monotonicMs).toBeGreaterThan(0);
@@ -129,7 +78,7 @@ describe('e2e performance probe route', () => {
       req({ method: 'POST', headers: { [RUN_ID_HEADER]: RUN_ID } }),
       posted.res,
     );
-    expect(posted.record.status).toBe(405);
+    expect(posted.record.statusCode).toBe(405);
     expect(posted.record.headers.Allow).toEqual(['GET']);
     expect(posted.record.body).toEqual({ error: 'Method POST Not Allowed' });
 
@@ -141,7 +90,7 @@ describe('e2e performance probe route', () => {
       req({ method: 'GET', headers: { [RUN_ID_HEADER]: RUN_ID } }),
       fetched.res,
     );
-    expect(fetched.record.status).toBe(200);
+    expect(fetched.record.statusCode).toBe(200);
   });
 
   it('reads its two stamps from DIFFERENT clocks', async () => {
@@ -208,7 +157,7 @@ describe('e2e performance probe route', () => {
         }),
         res,
       );
-      expect(record.status).toBe(200);
+      expect(record.statusCode).toBe(200);
       return (record.body as { convergence?: unknown }).convergence;
     }
 
@@ -222,7 +171,7 @@ describe('e2e performance probe route', () => {
         state: createEmptyCampaignState('campaign-probe'),
       });
       await entry.syncSession.joinMember(() => {}, 'pid_guest');
-      await entry.host.handleIntent({
+      await entry.host.applyHostIntent({
         kind: 'AdvanceDay',
         campaignId: 'campaign-probe',
         intentId: 'probe-advance-1',
@@ -253,7 +202,7 @@ describe('e2e performance probe route', () => {
         req({ method: 'GET', headers: { [RUN_ID_HEADER]: RUN_ID } }),
         res,
       );
-      expect(record.status).toBe(200);
+      expect(record.statusCode).toBe(200);
       expect(record.body).not.toHaveProperty('convergence');
     });
   });

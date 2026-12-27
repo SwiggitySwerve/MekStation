@@ -10,15 +10,7 @@
 
 import type { IPilotBattleRecord } from '@/types/pilot';
 
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
-import {
-  getPilotRepository,
-  resetPilotRepository,
-  resetPilotService,
-} from '@/services/pilots';
+import { getPilotRepository } from '@/services/pilots';
 import { usePilotStore } from '@/stores/usePilotStore';
 import {
   markUnsavedPilotAwards,
@@ -27,33 +19,18 @@ import {
 
 import {
   answer,
-  createVaultPilot,
   drain,
   flush,
-  holdPilotRequests,
   openPut,
   serverPilot,
   vaultPilot,
+  buildOnePilotWorld,
+  resetPilotWorld,
 } from './heldPilotRequests.test-helpers';
 
 function resetWorld(): void {
   localStorage.clear();
-  jest.restoreAllMocks();
-  usePilotStore.setState({ pilots: [], error: null, isLoading: false });
-  resetPilotService();
-  resetPilotRepository();
-  resetSQLiteService();
-  resetPilotRequestsForTests();
-}
-
-function buildWorld() {
-  getSQLiteService({ path: ':memory:' }).initialize();
-  const pilotId = createVaultPilot('Alpha');
-  const held = holdPilotRequests();
-  const pilot = serverPilot(pilotId);
-  if (!pilot) throw new Error('expected pilot in SQLite');
-  usePilotStore.setState({ pilots: [pilot] });
-  return { held, pilotId };
+  resetPilotWorld();
 }
 
 const battle = (matchId: string): IPilotBattleRecord => ({
@@ -94,7 +71,7 @@ describe('battle records on the pilot award save chain', () => {
   afterEach(resetWorld);
 
   it('a marked record survives a list load answered before its save, and the save stores it', async () => {
-    const { held, pilotId } = buildWorld();
+    const { held, pilotId } = buildOnePilotWorld();
     record(pilotId, 'match-1');
 
     const load = usePilotStore.getState().loadPilots();
@@ -108,7 +85,7 @@ describe('battle records on the pilot award save chain', () => {
   });
 
   it('T6: a load with no mark replaces the records from the server', async () => {
-    const { held, pilotId } = buildWorld();
+    const { held, pilotId } = buildOnePilotWorld();
     getPilotRepository().update(pilotId, {
       battleRecords: [battle('server-only')],
     });
@@ -130,7 +107,7 @@ describe('battle records on the pilot award save chain', () => {
   });
 
   it('a save the page cut off is put back and sent again by the next page', async () => {
-    const { held, pilotId } = buildWorld();
+    const { held, pilotId } = buildOnePilotWorld();
     record(pilotId, 'match-1');
     void usePilotStore.getState().savePilotAwards(pilotId);
     await flush();
@@ -151,7 +128,7 @@ describe('battle records on the pilot award save chain', () => {
   });
 
   it('T7: a queued save carries the records the vault held when it was asked for', async () => {
-    const { held, pilotId } = buildWorld();
+    const { held, pilotId } = buildOnePilotWorld();
     record(pilotId, 'day-1');
     void usePilotStore.getState().savePilotAwards(pilotId);
     await flush();

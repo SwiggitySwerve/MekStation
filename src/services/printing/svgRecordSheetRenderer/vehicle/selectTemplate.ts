@@ -58,8 +58,6 @@ function turretFor(
     case 'Rear':
     case 'Sponson':
       return 'turret';
-    default:
-      return 'noturret';
   }
 }
 

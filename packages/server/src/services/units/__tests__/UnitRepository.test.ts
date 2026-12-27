@@ -1,12 +1,3 @@
-/**
- * Unit Repository Tests
- *
- * Tests for the SQLite-based unit repository.
- */
-
-import fs from 'fs';
-import path from 'path';
-
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -15,7 +6,6 @@ import {
   type CustomUnitRow,
   mapCustomUnitRowToIndexEntry,
 } from '@/services/units/customUnitMetadata';
-// Jest is the testing framework used in this project
 import {
   type UnitRepository,
   getUnitRepository,
@@ -30,43 +20,21 @@ import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 
-// Test database path
-const TEST_DB_PATH = './data/test-mekstation.db';
-
 describe('UnitRepository', () => {
   let repository: UnitRepository;
 
   beforeEach(() => {
-    // Clean up any existing test database
-    if (fs.existsSync(TEST_DB_PATH)) {
-      fs.unlinkSync(TEST_DB_PATH);
-    }
-
-    // Ensure data directory exists
-    const dataDir = path.dirname(TEST_DB_PATH);
-    if (!fs.existsSync(dataDir)) {
-      fs.mkdirSync(dataDir, { recursive: true });
-    }
-
-    // Reset singletons
     resetSQLiteService();
     resetUnitRepository();
 
-    // Initialize with test database
-    const sqliteService = getSQLiteService({ path: TEST_DB_PATH });
-    sqliteService.initialize();
+    getSQLiteService({ path: ':memory:' }).initialize();
 
     repository = getUnitRepository();
   });
 
   afterEach(() => {
-    // Close database and clean up
     resetSQLiteService();
     resetUnitRepository();
-
-    if (fs.existsSync(TEST_DB_PATH)) {
-      fs.unlinkSync(TEST_DB_PATH);
-    }
   });
 
   describe('create', () => {
@@ -112,14 +80,12 @@ describe('UnitRepository', () => {
     });
 
     it('should reject duplicate names', () => {
-      // Create first unit
       repository.create({
         chassis: 'Atlas',
         variant: 'AS7-D-Dup',
         data: { chassis: 'Atlas', variant: 'AS7-D-Dup', tonnage: 100 },
       });
 
-      // Try to create duplicate
       const result = repository.create({
         chassis: 'Atlas',
         variant: 'AS7-D-Dup',
@@ -284,11 +250,12 @@ describe('UnitRepository', () => {
 
   describe('update', () => {
     it.each([
-      ['BattleMech', 'VALIDATION_ERROR'],
-      ['DropShip', 'READ_ONLY'],
+      ['BattleMech', { tonnage: 55 }, 'VALIDATION_ERROR'],
+      ['DropShip', { tonnage: 55 }, 'READ_ONLY'],
+      ['BattleMech', { unitType: 'DropShip', tonnage: 3600 }, 'READ_ONLY'],
     ])(
-      'refuses malformed stored %s data without writes',
-      (unitType, errorCode) => {
+      'refuses malformed stored %s data, proposing %j, without writes',
+      (unitType, data, errorCode) => {
         const created = repository.create({
           chassis: 'Malformed',
           variant: 'A',
@@ -306,7 +273,7 @@ describe('UnitRepository', () => {
           db.prepare('SELECT * FROM unit_versions WHERE unit_id = ?').all(id);
         const history = versions();
 
-        expect(repository.update(id, { data: { tonnage: 55 } })).toMatchObject({
+        expect(repository.update(id, { data })).toMatchObject({
           success: false,
           error: { errorCode },
         });
@@ -315,38 +282,7 @@ describe('UnitRepository', () => {
       },
     );
 
-    it('returns READ_ONLY when non-capital stored data is malformed and proposed data is capital', () => {
-      const created = repository.create({
-        chassis: 'MalformedCapitalProposal',
-        variant: 'A',
-        data: { unitType: 'BattleMech', tonnage: 50 },
-      });
-      if (!created.success) throw new Error(created.error.message);
-      const id = created.data.id;
-      const db = getSQLiteService().getDatabase();
-      db.prepare('UPDATE custom_units SET data = ? WHERE id = ?').run(
-        '{broken',
-        id,
-      );
-      const before = repository.getById(id);
-      const versions = () =>
-        db.prepare('SELECT * FROM unit_versions WHERE unit_id = ?').all(id);
-      const history = versions();
-
-      expect(
-        repository.update(id, {
-          data: { unitType: 'DropShip', tonnage: 3600 },
-        }),
-      ).toMatchObject({
-        success: false,
-        error: { errorCode: 'READ_ONLY' },
-      });
-      expect(repository.getById(id)).toEqual(before);
-      expect(versions()).toEqual(history);
-    });
-
     it('should increment version on update', () => {
-      // Create unit
       const createResult = repository.create({
         chassis: 'Marauder',
         variant: 'MAD-3R-Test',
@@ -356,7 +292,6 @@ describe('UnitRepository', () => {
       expect(createResult.success).toBe(true);
       if (!createResult.success) return;
 
-      // Update unit
       const updateResult = repository.update(createResult.data.id, {
         data: {
           chassis: 'Marauder',
@@ -370,7 +305,6 @@ describe('UnitRepository', () => {
       if (!updateResult.success) return;
       expect(updateResult.data.version).toBe(2);
 
-      // Verify version incremented
       const unit = repository.getById(createResult.data.id);
       expect(unit?.currentVersion).toBe(2);
     });
@@ -470,7 +404,6 @@ describe('UnitRepository', () => {
 
   describe('delete', () => {
     it('should delete existing unit', () => {
-      // Create unit
       const createResult = repository.create({
         chassis: 'Warhammer',
         variant: 'WHM-6R-Test',
@@ -480,11 +413,9 @@ describe('UnitRepository', () => {
       expect(createResult.success).toBe(true);
       if (!createResult.success) return;
 
-      // Delete unit
       const deleteResult = repository.delete(createResult.data.id);
       expect(deleteResult.success).toBe(true);
 
-      // Verify deleted
       const unit = repository.getById(createResult.data.id);
       expect(unit).toBeNull();
     });
@@ -826,7 +757,6 @@ describe('UnitRepository', () => {
     });
 
     it('should increment suffix if name exists', () => {
-      // Create unit with -Custom-1
       repository.create({
         chassis: 'Atlas',
         variant: 'AS7-D-Custom-1',

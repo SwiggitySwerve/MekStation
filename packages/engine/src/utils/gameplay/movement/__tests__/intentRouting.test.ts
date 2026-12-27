@@ -17,8 +17,6 @@
  * Legs that change travel direction accrue facing-change MP at the pivot.
  */
 
-import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules';
-
 import {
   Facing,
   MovementType,
@@ -28,6 +26,10 @@ import {
   type IMovementCapability,
 } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import {
+  TRIPOD_TURN_RULES,
+  twoCorridorGrid,
+} from '@/utils/gameplay/movement/__tests__/commitValidation.turning.test-helpers';
 import {
   baseLegRequest,
   clearGrid,
@@ -274,25 +276,6 @@ describe('routeLeg — turn-aware ground search, jump pricing, context & memoiza
   const WATER_1 = terrainStringFromFeatures([
     { type: TerrainType.Water, level: 1 },
   ]);
-  const TRIPOD_TURN_RULES: IGroundTurnRules = {
-    turnsAreFree: false,
-    onlyFirstOfConsecutiveTurnsCosts: true,
-  };
-
-  function twoCorridorGrid(): IHexGrid {
-    let grid = clearGrid(4);
-    for (const hex of grid.hexes.values()) {
-      grid = setHex(grid, hex.coord, '', 5);
-    }
-    grid = setHex(grid, ORIGIN, '', 0);
-    grid = setHex(grid, S(2), '', 0);
-    // Straight South hill: 2 + 2 = 4 entry MP.
-    grid = setHex(grid, S(1), '', 1);
-    // Flat clear arc: 1 + 1 + 1 = 3 entry MP.
-    grid = setHex(grid, SE(1), '', 0);
-    grid = setHex(grid, { q: 1, r: 1 }, '', 0);
-    return grid;
-  }
 
   it('picks the 6 MP straight hill+woods route instead of returning null from an 8 MP flanking detour', () => {
     let grid = clearGrid(6);

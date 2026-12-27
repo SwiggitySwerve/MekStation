@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -42,4 +43,28 @@ export function linkLintStaged(fixtureRoot: string): void {
     path.join(fixtureRoot, 'node_modules/lint-staged'),
     process.platform === 'win32' ? 'junction' : 'dir',
   );
+}
+
+/** Runs git in `cwd` and returns its trimmed output; throws when it fails. */
+export function git(args: string[], cwd: string, input?: string): string {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8', input });
+  if (result.status !== 0) {
+    throw new Error(`git ${args.join(' ')}: ${result.stderr}`);
+  }
+  return result.stdout.trim();
+}
+
+/**
+ * Commits what is staged as HEAD. The commit object is written directly, so
+ * no identity, signing or config is involved.
+ */
+export function commitStaged(cwd: string): void {
+  const tree = git(['write-tree'], cwd);
+  const commit = git(
+    ['hash-object', '-t', 'commit', '-w', '--stdin'],
+    cwd,
+    `tree ${tree}\nauthor Fixture <fixture@example.invalid> 0 +0000\n` +
+      `committer Fixture <fixture@example.invalid> 0 +0000\n\nfixture\n`,
+  );
+  git(['update-ref', 'HEAD', commit], cwd);
 }

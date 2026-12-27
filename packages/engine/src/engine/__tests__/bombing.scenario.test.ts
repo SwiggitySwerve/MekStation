@@ -174,10 +174,9 @@ it('strikes the back of a unit on a die of 4 or more', () => {
     harm(resolved(armed(4), given, [3, 4], [side, 1]).events).map(
       ({ location }) => location,
     );
-  expect(places(3)).toHaveLength(2);
-  expect(places(3).filter((it) => it.endsWith('_rear'))).toEqual([]);
-  expect(places(4)).toHaveLength(2);
-  expect(places(4).every((it) => it.endsWith('_rear'))).toBe(true);
+  const rear = (side: number) => places(side).map((it) => it.endsWith('_rear'));
+  expect(rear(3)).toEqual([false, false]);
+  expect(rear(4)).toEqual([true, true]);
 });
 
 it('lets a missed bomb drift as far as its roll fell short', () => {
@@ -380,6 +379,28 @@ describe('a laser-guided bomb', () => {
   });
 });
 
+/** The declared state with the VTOL `foe` at `altitude`. */
+function vtolAt(start: ReturnType<typeof declareBombing>, altitude: number) {
+  const { foe } = start.currentState.units;
+  if (foe?.combatState?.kind !== 'vehicle') throw new Error('No VTOL');
+  const { state } = foe.combatState;
+  const currentState = {
+    ...start.currentState,
+    units: {
+      ...start.currentState.units,
+      foe: {
+        ...foe,
+        combatState: {
+          kind: 'vehicle' as const,
+          state: { ...state, altitude },
+        },
+      },
+    },
+  };
+  stampFoldRevision(currentState, start.events);
+  return currentState;
+}
+
 describe('an inferno bomb', () => {
   const inferno = order('dive-bomb', { hex: FOE, inferno: 1 });
   const on = (foe: string) => resolved(armed(4, foe), inferno);
@@ -424,23 +445,7 @@ describe('an inferno bomb', () => {
   ])('reaches a VTOL at altitude %i with %i missiles', (altitude, missiles) => {
     const battle = armed(4, 'vehicles/Balac Strike VTOL');
     const start = declareBombing(battle.getSession(), inferno);
-    const { foe } = start.currentState.units;
-    if (foe?.combatState?.kind !== 'vehicle') throw new Error('No VTOL');
-    const { state } = foe.combatState;
-    const currentState = {
-      ...start.currentState,
-      units: {
-        ...start.currentState.units,
-        foe: {
-          ...foe,
-          combatState: {
-            kind: 'vehicle' as const,
-            state: { ...state, altitude },
-          },
-        },
-      },
-    };
-    stampFoldRevision(currentState, start.events);
+    const currentState = vtolAt(start, altitude);
     const { events } = resolveHexAttacks(
       { ...start, currentState },
       dice(),
@@ -626,26 +631,11 @@ it('goes off at the level of an enemy over a building', () => {
     battle.getSession(),
     order('dive-bomb', { hex: FOE, he: 1 }),
   );
-  const { foe } = start.currentState.units;
   const grid = battle.getGrid();
   const tile = grid.hexes.get('0,0');
-  if (foe?.combatState?.kind !== 'vehicle' || !tile) throw new Error('No VTOL');
-  const { state } = foe.combatState;
+  if (!tile) throw new Error('No tile');
   const drop = (altitude: number) => {
-    const currentState = {
-      ...start.currentState,
-      units: {
-        ...start.currentState.units,
-        foe: {
-          ...foe,
-          combatState: {
-            kind: 'vehicle' as const,
-            state: { ...state, altitude },
-          },
-        },
-      },
-    };
-    stampFoldRevision(currentState, start.events);
+    const currentState = vtolAt(start, altitude);
     const terrain = JSON.stringify([
       { type: 'building', level: 2, buildingId: 'b', constructionFactor: 40 },
     ]);

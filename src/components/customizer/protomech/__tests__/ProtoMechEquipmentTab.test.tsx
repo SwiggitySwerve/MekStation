@@ -10,8 +10,6 @@
  */
 
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import fs from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
@@ -33,31 +31,16 @@ import { computeProtoWeightBreakdown } from '@/utils/construction/protomech/weig
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer.smallUnits';
 
 import { ProtoMechEquipmentTab } from '../ProtoMechEquipmentTab';
+import { open as unit } from './protoMechStore.test-helpers';
 
 // Exercise the official parser and lookup; replace only browser transport.
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (filePath: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', filePath),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 type Store = ReturnType<typeof createProtoMechStore>;
-
-function unit(file: string): Store {
-  const definition = JSON.parse(
-    fs
-      .readFileSync(
-        path.join(process.cwd(), 'public/data/units/protomechs', file),
-        'utf8',
-      )
-      .replace(/^﻿/, ''),
-  );
-  return createProtoMechStore(mapProtoMechDefinitionToState(definition));
-}
 
 function renderWith(
   store: Store,

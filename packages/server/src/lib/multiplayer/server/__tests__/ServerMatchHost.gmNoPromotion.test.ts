@@ -4,7 +4,6 @@
  */
 
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -12,29 +11,8 @@ import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-
-interface IRecordedSend {
-  parsed: IServerMessage;
-}
-
-/** Recording socket. WHY: the GM-drop row asserts pause vs HostMigrated. */
-function makeSocket(): IMatchSocket & { sent: IRecordedSend[] } {
-  const sent: IRecordedSend[] = [];
-  let closed = false;
-  return {
-    send(data: string) {
-      sent.push({ parsed: JSON.parse(data) as IServerMessage });
-    },
-    close() {
-      closed = true;
-    },
-    get readyState() {
-      return closed ? 3 : 1;
-    },
-    sent,
-  } as IMatchSocket & { sent: IRecordedSend[] };
-}
+import { ServerMatchHost } from '../ServerMatchHost';
+import { socket } from './sequencedHost.test-helpers';
 
 /** Drain the fire-and-forget drop handler (migration then pause). */
 async function flushDrop(): Promise<void> {
@@ -117,8 +95,8 @@ async function makeGmCoopHost(): Promise<{
 describe('ServerMatchHost campaign GM drop', () => {
   it('pauses the match and does not broadcast HostMigrated when the GM socket drops', async () => {
     const { host, store, matchId } = await makeGmCoopHost();
-    const hostSock = makeSocket();
-    const oppSock = makeSocket();
+    const hostSock = socket();
+    const oppSock = socket();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(oppSock, 'pid_opp');
 
@@ -128,11 +106,7 @@ describe('ServerMatchHost campaign GM drop', () => {
     const meta = await store.getMatchMeta(matchId);
     expect(meta.hostPlayerId).toBe('pid_host');
     expect(host.isPausedForReconnect()).toBe(true);
-    expect(oppSock.sent.some((row) => row.parsed.kind === 'HostMigrated')).toBe(
-      false,
-    );
-    expect(oppSock.sent.some((row) => row.parsed.kind === 'MatchPaused')).toBe(
-      true,
-    );
+    expect(oppSock.sent.some((row) => row.kind === 'HostMigrated')).toBe(false);
+    expect(oppSock.sent.some((row) => row.kind === 'MatchPaused')).toBe(true);
   });
 });

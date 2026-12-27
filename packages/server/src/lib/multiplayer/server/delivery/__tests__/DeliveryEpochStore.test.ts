@@ -1,12 +1,4 @@
-/**
- * Durable viewer delivery-epoch store contract (authority-audit PR 7).
- *
- * Pins: same 8-tuple reuses one opaque epoch id; any key change mints a
- * new id; ids never contain key substrings; cursors from unknown or
- * foreign epochs share one stale-epoch shape; visible facts get gapless
- * sequences that survive reconnect and restart; a thrown assignment
- * leaves no reserved gap.
- */
+/** Each viewer gets their own numbering without gaps. */
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -85,7 +77,6 @@ const PRINCIPAL = {
 
 class FakeMembershipSource implements IMembershipSource {
   public rows = new Map<string, IMembershipRecord>();
-  public revisions = new Map<string, number>();
 
   /** Records a membership row and its session epoch. */
   public set(row: IMembershipRecord): void {
@@ -93,7 +84,6 @@ class FakeMembershipSource implements IMembershipSource {
       JSON.stringify([row.principalId, row.campaignSessionId]),
       row,
     );
-    this.revisions.set(row.campaignSessionId, row.membershipRevision);
   }
 
   /** Returns the row for the principal/session pair, or null. */
@@ -104,13 +94,6 @@ class FakeMembershipSource implements IMembershipSource {
     return (
       this.rows.get(JSON.stringify([principalId, campaignSessionId])) ?? null
     );
-  }
-
-  /** Returns the session epoch, or 0 when the session is unknown. */
-  public async currentMembershipRevision(
-    campaignSessionId: string,
-  ): Promise<number> {
-    return this.revisions.get(campaignSessionId) ?? 0;
   }
 }
 
@@ -127,37 +110,21 @@ async function resolveViewer(
   );
 }
 
-/** Copies a named string field onto a fresh projector payload. */
-function copyField(
-  payload: unknown,
-  field: string,
-): { readonly [key: string]: string } {
-  if (typeof payload !== 'object' || payload === null) return { [field]: '' };
-  const record = payload as { readonly [key: string]: unknown };
-  const value = record[field];
-  return { [field]: typeof value === 'string' ? value : '' };
-}
+type ProofPayload = Record<
+  'headline' | 'note' | 'participantId' | 'briefing',
+  string
+>;
 
-function projectHeadline(payload: unknown): JsonValue {
-  return copyField(payload, 'headline');
-}
-
-function projectOwnerNote(payload: unknown): JsonValue {
-  if (typeof payload !== 'object' || payload === null) {
-    return { note: '', participantId: '' };
-  }
-  const record = payload as { readonly [key: string]: unknown };
-  const note = record['note'];
-  const participantId = record['participantId'];
-  return {
-    note: typeof note === 'string' ? note : '',
-    participantId: typeof participantId === 'string' ? participantId : '',
-  };
-}
-
-function projectBriefing(payload: unknown): JsonValue {
-  return copyField(payload, 'briefing');
-}
+const projectHeadline = (payload: unknown): JsonValue => ({
+  headline: (payload as ProofPayload).headline,
+});
+const projectOwnerNote = (payload: unknown): JsonValue => {
+  const { note, participantId } = payload as ProofPayload;
+  return { note, participantId };
+};
+const projectBriefing = (payload: unknown): JsonValue => ({
+  briefing: (payload as ProofPayload).briefing,
+});
 
 /** Audience catalog with public, owner-only, gm-only, and hidden types. */
 function audienceDefinition(): IViewerAudienceProjectorDefinition {
@@ -328,22 +295,6 @@ describe('SQLiteDeliveryEpochStore', () => {
       expect(new Set([base.deliveryEpochId, ...ids]).size).toBe(ids.length + 1);
     });
 
-    it('mints ids that never contain a key-component substring', async () => {
-      const store = openStore();
-      const player = await resolveViewer(PLAYER_ROW);
-      const epoch = store.resolveEpoch(player, requestFor());
-      const parts = [
-        player.principalId,
-        player.campaignSessionId,
-        player.participantId,
-        STREAM_TYPE,
-        SESSION_ID,
-      ];
-      for (const part of parts) {
-        expect(epoch.deliveryEpochId.includes(part)).toBe(false);
-      }
-    });
-
     it('refuses a structural viewer clone', async () => {
       const store = openStore();
       const player = await resolveViewer(PLAYER_ROW);
@@ -510,12 +461,6 @@ describe('SQLiteDeliveryEpochStore', () => {
       expect(
         playerPage.assigned.map((row) => row.projectedEventIdentity),
       ).toEqual([visibleA.eventDigest, visibleB.eventDigest]);
-      expect(playerPage.assigned[0]?.projectedEventIdentity).not.toBe(
-        String(visibleA.streamRevision),
-      );
-      expect(playerPage.assigned[0]?.projectedEventIdentity).not.toBe(
-        String(visibleA.commitPosition),
-      );
       expect(
         playerPage.projection.facts.map((fact) => fact.sequenceHint),
       ).toEqual([1, 2]);

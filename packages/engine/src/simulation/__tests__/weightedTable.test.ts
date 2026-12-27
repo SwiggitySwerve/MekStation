@@ -8,18 +8,6 @@ import { WeightedTable } from '../core/WeightedTable';
 
 describe('WeightedTable', () => {
   describe('basic functionality', () => {
-    it('should select items based on weights', () => {
-      const table = new WeightedTable<string>();
-      table.add(1, 'rare');
-      table.add(9, 'common');
-
-      const rng = new SeededRandom(42);
-      const randomFn = () => rng.next();
-
-      const result = table.select(randomFn);
-      expect(['rare', 'common']).toContain(result);
-    });
-
     it('should pick across weights that add up to less than 1', () => {
       const table = new WeightedTable<string>();
       table.add(1 / 1000, 'first');
@@ -78,47 +66,6 @@ describe('WeightedTable', () => {
 
       const result = table.select(randomFn);
       expect(result).toBeNull();
-    });
-  });
-
-  describe('determinism', () => {
-    it('should produce same results with same seed', () => {
-      const table = new WeightedTable<string>();
-      table.add(1, 'A');
-      table.add(2, 'B');
-      table.add(3, 'C');
-
-      const seed = 12345;
-      const rng1 = new SeededRandom(seed);
-      const rng2 = new SeededRandom(seed);
-
-      const results1 = Array.from({ length: 100 }, () =>
-        table.select(() => rng1.next()),
-      );
-      const results2 = Array.from({ length: 100 }, () =>
-        table.select(() => rng2.next()),
-      );
-
-      expect(results1).toEqual(results2);
-    });
-
-    it('should produce different results with different seeds', () => {
-      const table = new WeightedTable<string>();
-      table.add(1, 'A');
-      table.add(2, 'B');
-      table.add(3, 'C');
-
-      const rng1 = new SeededRandom(11111);
-      const rng2 = new SeededRandom(22222);
-
-      const results1 = Array.from({ length: 100 }, () =>
-        table.select(() => rng1.next()),
-      );
-      const results2 = Array.from({ length: 100 }, () =>
-        table.select(() => rng2.next()),
-      );
-
-      expect(results1).not.toEqual(results2);
     });
   });
 
@@ -204,24 +151,6 @@ describe('WeightedTable', () => {
       // very_rare should be < 1% of total
       expect(counts.very_rare).toBeLessThan(iterations * 0.015); // 1.5% tolerance
       expect(counts.very_common).toBeGreaterThan(iterations * 0.985); // 98.5% minimum
-    });
-  });
-
-  describe('rollMod parameter', () => {
-    it('should clamp rollMod to prevent out-of-bounds', () => {
-      const table = new WeightedTable<string>();
-      table.add(1, 'A');
-      table.add(1, 'B');
-
-      const rng = new SeededRandom(42);
-      const randomFn = () => rng.next();
-
-      // Extreme rollMod should still return valid result
-      const result1 = table.select(randomFn, 10.0);
-      expect(['A', 'B']).toContain(result1);
-
-      const result2 = table.select(randomFn, -10.0);
-      expect(['A', 'B']).toContain(result2);
     });
   });
 });

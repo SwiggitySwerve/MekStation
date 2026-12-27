@@ -136,10 +136,7 @@ describe('Lock In agrees with the projection on its own cheapest path', () => {
         }
       }
 
-      // Jump on a Jump-routed leg. A ground-routed leg, or a jump leg the
-      // composer charges ground turns for, is priced unlike a Jump before any
-      // facing is picked (pre-existing), so only legs priced as Lock In prices
-      // a jump (1 MP per hex of distance) are compared.
+      // Jump legs are priced at 1 MP per hex of distance.
       for (const hex of deriveReachableHexes(
         unit,
         MovementType.Jump,
@@ -148,12 +145,8 @@ describe('Lock In agrees with the projection on its own cheapest path', () => {
       )) {
         if (!hex.reachable || hexEquals(hex.hex, unit.position)) continue;
         const jumpLeg = route(hex.hex, MovementType.Jump);
-        if (
-          !jumpLeg ||
-          jumpLeg.mpCost !== hexDistance(unit.position, hex.hex)
-        ) {
-          continue;
-        }
+        if (!jumpLeg) continue;
+        expect(jumpLeg.mpCost).toBe(hexDistance(unit.position, hex.hex));
         jumpSamples++;
         const finalFacing = FACINGS[Math.floor(random() * FACINGS.length)];
         if (lockInEachBudget(jumpLeg, finalFacing, [MovementType.Jump]) > 0) {

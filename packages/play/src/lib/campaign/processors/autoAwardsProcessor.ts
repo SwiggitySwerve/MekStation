@@ -40,10 +40,6 @@ import {
  * carries personIds that resolve to a vault entry. `stackAwardGrants`
  * drops ids not in the vault as defence-in-depth.
  *
- * Roster awards cache (per spec follow-up): NOT in scope. The vault is
- * canonical; ICampaignRosterEntry has no `awards` field today and adding
- * one would duplicate state.
- *
  * Stacking (one entry per awardId, repeat grants increment `timesEarned`)
  * is owned by the store-free `stackAwardGrants` (planAutoAwards.ts).
  */

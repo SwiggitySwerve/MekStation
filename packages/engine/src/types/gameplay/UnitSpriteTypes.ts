@@ -1,21 +1,11 @@
 /**
  * Unit Sprite Types — shared types for the mech silhouette sprite system.
- *
- * Why a dedicated file: the sprite layer adds a few enums and a small set
- * of interfaces that are consumed by three different modules (the sprite
- * selector, the MechSprite component, and the armor-pip ring). Grouping
- * them here keeps `GameplayUIInterfaces.ts` from ballooning while still
- * re-exporting through `@/types/gameplay`.
  */
 
 import { WeightClass } from '@/types/enums/WeightClass';
 
 /**
  * Three silhouette archetypes covered by the sprite set.
- *
- * Why a discriminated string literal (not a class hierarchy): we only ever
- * branch on this value in the selector and the pip-ring layout — an enum
- * plus `switch` is smaller and friendlier to exhaustiveness checking.
  *
  * - `humanoid` — standard biped BattleMech
  * - `quad`     — four-legged mech (no arm locations, two front + two rear legs)
@@ -25,11 +15,6 @@ export type ChassisArchetype = 'humanoid' | 'quad' | 'lam';
 
 /**
  * Four weight buckets the sprite catalog ships silhouettes for.
- *
- * Why not reuse `WeightClass` directly: the game's `WeightClass` enum has
- * six values (Ultralight/Light/Medium/Heavy/Assault/Superheavy), but the
- * spec only demands four silhouettes. We collapse Ultralight → light and
- * Superheavy → assault at the selector boundary so the catalog stays small.
  */
 export type SpriteWeightBucket = 'light' | 'medium' | 'heavy' | 'assault';
 

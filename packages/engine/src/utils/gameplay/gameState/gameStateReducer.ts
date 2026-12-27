@@ -87,8 +87,8 @@ function foldFromHeld(
 }
 
 /**
- * deriveState, stamped with the events array it was folded from (and that
- * array's last event), for a session's `currentState`: appendEvent then folds
+ * deriveState, stamped with the events array it was folded from and its
+ * length, for a session's `currentState`: appendEvent then folds
  * onto it incrementally, and refuses it once it is out of step with its log.
  * `held` may offer a session whose log is a prefix of `events`: only the rest
  * is then folded, onto its state (`foldFromHeld`). The result is the same.

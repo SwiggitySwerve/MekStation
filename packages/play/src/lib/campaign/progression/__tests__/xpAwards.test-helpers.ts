@@ -1,23 +1,10 @@
-/**
- * XP Awards Tests
- *
- * Covers all 8 XP award functions plus buildXPAwardDelta:
- * - NPC rule: null pilot → null return
- * - Scenario, kill, task, mission, vocational, admin, education, manual XP
- * - Kill threshold logic (Math.floor(kills/threshold)*award)
- * - Task threshold logic (flat award when count >= threshold)
- * - Mission outcome amounts (fail/success/outstanding)
- * - buildXPAwardDelta: delta shape with xpDelta and campaignXpDelta
- */
-
 import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CampaignPersonnelRole } from '@/types/campaign/enums';
-import { PilotType, PilotStatus } from '@/types/pilot/PilotInterfaces';
+import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 
+import { vaultPilot } from '../../processors/__tests__/planBattleOutcome.scenarios';
+import { makeRosterPilot } from '../../processors/__tests__/rosterPilot.test-helpers';
 import {
   awardKillXP,
   awardScenarioXP,
@@ -25,126 +12,37 @@ import {
   battleXP,
 } from '../xpAwards';
 
-// =============================================================================
-// Test Factories
-// =============================================================================
-
 function makeEntry(
   overrides: Partial<ICampaignRosterEntry> = {},
 ): ICampaignRosterEntry {
-  return {
-    pilotId: 'pilot-001',
+  return makeRosterPilot('pilot-001', {
     pilotName: 'John Smith',
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
     xp: 500,
     campaignXpEarned: 1500,
-    campaignKills: 0,
     campaignMissions: 12,
     hireDate: new Date('3000-01-01'),
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
     ...overrides,
-  };
-}
-
-function makePilot(overrides: Partial<IPilot> = {}): IPilot {
-  return {
-    id: 'pilot-001',
-    name: 'John Smith',
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery: 4, piloting: 5 },
-    wounds: 0,
-    abilities: [],
-    createdAt: '3000-01-01T00:00:00Z',
-    updatedAt: '3025-01-25T00:00:00Z',
-    ...overrides,
-  };
+  });
 }
 
 function makeOptions(
   overrides: Partial<ICampaignOptions> = {},
 ): ICampaignOptions {
   return {
+    ...createDefaultCampaignOptions(),
     scenarioXP: 1,
     killsForXP: 1,
     killXPAward: 1,
-    nTasksXP: 1,
-    taskXP: 1,
-    missionFailXP: 1,
-    missionSuccessXP: 3,
-    missionOutstandingXP: 5,
     vocationalXP: 1,
-    adminXP: 0,
-    useAgingEffects: true,
-    healingRateMultiplier: 1.0,
-    salaryMultiplier: 1.0,
-    healingWaitingPeriod: 7,
-    maxPatientsPerDoctor: 4,
-    doctorsUseAdministration: false,
-    trackTimeInService: true,
-    useEdge: true,
-    startingFunds: 100000,
-    maintenanceCostMultiplier: 1.0,
-    repairCostMultiplier: 1.0,
-    acquisitionCostMultiplier: 1.0,
-    payForMaintenance: true,
-    payForRepairs: true,
-    payForSalaries: true,
-    payForAmmunition: true,
-    maintenanceCycleDays: 30,
-    useLoanSystem: false,
-    useTaxes: false,
-    taxRate: 0,
-    overheadPercent: 5,
-    useRoleBasedSalaries: false,
-    payForSecondaryRole: false,
-    maxLoanPercent: 50,
-    defaultLoanRate: 5,
-    taxFrequency: 'monthly' as const,
-    useFoodAndHousing: false,
-    clanPriceMultiplier: 2.0,
-    mixedTechPriceMultiplier: 1.5,
-    usedEquipmentMultiplier: 0.5,
-    damagedEquipmentMultiplier: 0.33,
-    allowPilotCapture: true,
-    autoEject: true,
-    maxUnitsPerLance: 4,
-    maxLancesPerCompany: 4,
-    enforceFormationRules: false,
-    allowMixedFormations: true,
-    requireForceCommanders: false,
-    useCombatTeams: false,
-    dateFormat: 'yyyy-MM-dd',
-    useFactionRules: false,
-    techLevel: 1,
-    limitByYear: false,
-    allowClanEquipment: true,
-    useRandomEvents: false,
-    enableDayReportNotifications: true,
-    useTurnover: false,
-    turnoverFixedTargetNumber: 7,
-    turnoverCheckFrequency: 'monthly',
-    turnoverCommanderImmune: true,
-    turnoverPayoutMultiplier: 1.0,
-    trackFactionStanding: false,
-    regardChangeMultiplier: 1.0,
     ...overrides,
-  } as ICampaignOptions;
+  };
 }
-
-// =============================================================================
-// awardScenarioXP
-// =============================================================================
 
 describe('awardScenarioXP', () => {
   it('should return event with scenarioXP amount from options', () => {
     const entry = makeEntry();
     const options = makeOptions({ scenarioXP: 2 });
     const event = awardScenarioXP(entry, options);
-    expect(event).not.toBeNull();
     expect(event?.personId).toBe('pilot-001');
     expect(event?.source).toBe('scenario');
     expect(event?.amount).toBe(2);
@@ -158,10 +56,6 @@ describe('awardScenarioXP', () => {
     expect(event?.amount).toBe(1);
   });
 });
-
-// =============================================================================
-// awardKillXP
-// =============================================================================
 
 describe('awardKillXP', () => {
   it('should return null if killCount < threshold', () => {
@@ -245,10 +139,6 @@ describe('kill experience over the career', () => {
   });
 });
 
-// =============================================================================
-// awardVocationalXP
-// =============================================================================
-
 describe('awardVocationalXP', () => {
   it('should return null for NPC (pilot === null)', () => {
     const entry = makeEntry();
@@ -258,7 +148,7 @@ describe('awardVocationalXP', () => {
 
   it('should return event with vocationalXP amount', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
+    const pilot = vaultPilot('pilot-001');
     const options = makeOptions({ vocationalXP: 2 });
     const event = awardVocationalXP(entry, pilot, options);
     expect(event?.amount).toBe(2);
@@ -268,7 +158,7 @@ describe('awardVocationalXP', () => {
 
   it('should default to 1 if vocationalXP not set', () => {
     const entry = makeEntry();
-    const pilot = makePilot();
+    const pilot = vaultPilot('pilot-001');
     const options = makeOptions({ vocationalXP: undefined });
     const event = awardVocationalXP(entry, pilot, options);
     expect(event?.amount).toBe(1);

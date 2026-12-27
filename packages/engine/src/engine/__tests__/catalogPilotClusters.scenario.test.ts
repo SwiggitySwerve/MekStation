@@ -6,17 +6,12 @@
  */
 import type { IAttackResolvedPayload, IGameEvent } from '@/types/gameplay';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core';
-import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
-import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
 import { GameEventType } from '@/types/gameplay';
 import { rateOfFireHits } from '@/utils/gameplay/clusterWeapons/autocannonFire';
 import { clusterHitStats } from '@/utils/gameplay/damage/expectedDamage';
-import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
-import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
+import { scriptedShot } from './catalogSupport.test-helpers';
 
 const ARCHER = 'battlemechs/1-age-of-war/standard/Archer ARC-2R';
 /** Attack roll of 12, then the cluster roll. */
@@ -58,32 +53,7 @@ function simulatedVolley(
   pilot?: object,
 ) {
   const { battle, weapon } = lrm20(distance, pilot);
-  const live = battle.session.getSession();
-  const { units } = live.currentState;
-  const events: IGameEvent[] = [];
-  const shooter = new BotPlayer(new SeededRandom(1));
-  shooter.playAttackPhase = () => ({
-    type: GameEventType.AttackDeclared,
-    payload: {
-      attackerId: 'attacker',
-      targetId: 'target',
-      weapons: [weapon.id],
-    },
-  });
-  const queue = shot(dice);
-  runWeaponAttackForUnit({
-    unitId: 'attacker',
-    events,
-    gameId: live.id,
-    grid: createRecoveredGridFromSession(live),
-    currentState: live.currentState,
-    botPlayer: shooter,
-    allAIUnits: [toAIUnitState(units.attacker, battle.attacker.weapons, 4)],
-    d6Roller: () => queue.shift() ?? 3,
-    weaponsByUnit: new Map([['attacker', battle.attacker.weapons]]),
-    getOrSeedManifest: createWeaponAttackManifestResolver(new Map()),
-  });
-  return landed(events);
+  return landed(scriptedShot(battle, weapon.id, shot(dice)).events);
 }
 
 describe.each([

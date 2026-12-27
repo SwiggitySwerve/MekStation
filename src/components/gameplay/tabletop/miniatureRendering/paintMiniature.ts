@@ -1,7 +1,6 @@
 /**
  * Shaded, transparent view of the actual posed solids. No document, asset
  * requests, time, randomness or WebGL context is needed for this pass.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IMechMaterialPalette } from '../mechMesh';
 

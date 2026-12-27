@@ -29,17 +29,8 @@ export enum InfantryMorale {
 // Combat state
 
 /**
- * Infantry platoon combat state.
- *
- * Spec requires: `survivingTroopers`, `morale`, `pinned`, `routed`,
- * `fieldGunOperational`.
- *
- * We extend that minimum with fields the damage / morale / field-gun resolvers
- * need: `startingTroopers` (reference for the 25% morale threshold),
- * `fieldGunCrew` (damage tracks individual crew), `fieldGunAmmo` (firing
- * depletes it), `moraleCheckPending` (casualty resolver queues one for the
- * morale step to consume), `hasAntiMechTraining` (set once at init from the
- * construction unit).
+ * Infantry platoon combat state: the platoon's strength, morale, pinned and
+ * routed status and field gun, as retained between events.
  */
 export interface IInfantryCombatState {
   /** A platoon that may land: 0 landed, 1 flying. Absent means flying. */

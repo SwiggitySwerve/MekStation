@@ -1,18 +1,11 @@
 import {
   Facing,
   GameSide,
-  SeededRandom,
-  InvariantRunner,
-  runAttackPhase,
-  type IGameEvent,
   type IGameState,
-  type IViolation,
   MEDIUM_LASER_ID,
-  DeclaresWeaponAttackAI,
-  createMediumLaser,
   createUnit,
-  createGrid,
   createWeaponAttackState,
+  runModifierScenario,
   attackDeclaredPayload,
   attackDeclaredPayloads,
   expectModifier,
@@ -41,37 +34,13 @@ describe('runAttackPhase to-hit modifier integration', () => {
         }),
       },
     };
-    const events: IGameEvent[] = [];
-    const violations: IViolation[] = [];
-
-    runAttackPhase({
+    const events = runModifierScenario({
       state: multiTargetState,
-      botPlayer: new DeclaresWeaponAttackAI(
-        MEDIUM_LASER_ID,
-        'opponent-1',
-        [MEDIUM_LASER_ID, secondaryWeaponId],
-        {
-          [MEDIUM_LASER_ID]: 'opponent-1',
-          [secondaryWeaponId]: 'opponent-2',
-        },
-      ),
-      grid: createGrid(),
-      invariantRunner: new InvariantRunner(),
-      violations,
-      events,
-      gameId: multiTargetState.gameId,
-      random: new SeededRandom(12345),
-      weaponsByUnit: new Map([
-        [
-          'player-1',
-          [
-            createMediumLaser(MEDIUM_LASER_ID),
-            createMediumLaser(secondaryWeaponId),
-          ],
-        ],
-        ['opponent-1', []],
-        ['opponent-2', []],
-      ]),
+      weaponIds: [MEDIUM_LASER_ID, secondaryWeaponId],
+      targets: {
+        [MEDIUM_LASER_ID]: 'opponent-1',
+        [secondaryWeaponId]: 'opponent-2',
+      },
     });
 
     const secondaryPayload = attackDeclaredPayloads(events).find(
@@ -92,29 +61,11 @@ describe('runAttackPhase to-hit modifier integration', () => {
   });
 
   it('threads per-weapon called-shot intent into AttackDeclared to-hit math', () => {
-    const events: IGameEvent[] = [];
-    const violations: IViolation[] = [];
     const state = createWeaponAttackState();
 
-    runAttackPhase({
+    const events = runModifierScenario({
       state,
-      botPlayer: new DeclaresWeaponAttackAI(
-        MEDIUM_LASER_ID,
-        'opponent-1',
-        [MEDIUM_LASER_ID],
-        undefined,
-        { [MEDIUM_LASER_ID]: true },
-      ),
-      grid: createGrid(),
-      invariantRunner: new InvariantRunner(),
-      violations,
-      events,
-      gameId: state.gameId,
-      random: new SeededRandom(12345),
-      weaponsByUnit: new Map([
-        ['player-1', [createMediumLaser(MEDIUM_LASER_ID)]],
-        ['opponent-1', []],
-      ]),
+      calledShots: { [MEDIUM_LASER_ID]: true },
     });
 
     const payload = attackDeclaredPayload(events);
@@ -128,31 +79,13 @@ describe('runAttackPhase to-hit modifier integration', () => {
   });
 
   it('uses source-backed called-shot penalties without local Marksman reductions', () => {
-    const events: IGameEvent[] = [];
-    const violations: IViolation[] = [];
     const state = createWeaponAttackState({
       attacker: { abilities: ['marksman', 'sharpshooter'] },
     });
 
-    runAttackPhase({
+    const events = runModifierScenario({
       state,
-      botPlayer: new DeclaresWeaponAttackAI(
-        MEDIUM_LASER_ID,
-        'opponent-1',
-        [MEDIUM_LASER_ID],
-        undefined,
-        { [MEDIUM_LASER_ID]: true },
-      ),
-      grid: createGrid(),
-      invariantRunner: new InvariantRunner(),
-      violations,
-      events,
-      gameId: state.gameId,
-      random: new SeededRandom(12345),
-      weaponsByUnit: new Map([
-        ['player-1', [createMediumLaser(MEDIUM_LASER_ID)]],
-        ['opponent-1', []],
-      ]),
+      calledShots: { [MEDIUM_LASER_ID]: true },
     });
 
     const payload = attackDeclaredPayload(events);
@@ -168,31 +101,13 @@ describe('runAttackPhase to-hit modifier integration', () => {
   });
 
   it('applies represented Triple-Core Processor aimed-shot relief in runner to-hit', () => {
-    const events: IGameEvent[] = [];
-    const violations: IViolation[] = [];
     const state = createWeaponAttackState({
       attacker: { abilities: ['triple_core_processor', 'bvdni'] },
     });
 
-    runAttackPhase({
+    const events = runModifierScenario({
       state,
-      botPlayer: new DeclaresWeaponAttackAI(
-        MEDIUM_LASER_ID,
-        'opponent-1',
-        [MEDIUM_LASER_ID],
-        undefined,
-        { [MEDIUM_LASER_ID]: true },
-      ),
-      grid: createGrid(),
-      invariantRunner: new InvariantRunner(),
-      violations,
-      events,
-      gameId: state.gameId,
-      random: new SeededRandom(12345),
-      weaponsByUnit: new Map([
-        ['player-1', [createMediumLaser(MEDIUM_LASER_ID)]],
-        ['opponent-1', []],
-      ]),
+      calledShots: { [MEDIUM_LASER_ID]: true },
     });
 
     const payload = attackDeclaredPayload(events);

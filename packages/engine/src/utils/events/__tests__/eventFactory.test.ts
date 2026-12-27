@@ -8,11 +8,8 @@ import { EventCategory } from '@/types/events';
 import {
   createEventId,
   getNextSequence,
-  getCurrentSequence,
   resetSequence,
-  setSequence,
   createEvent,
-  createGameEvent,
   createCampaignEvent,
 } from '../eventFactory';
 
@@ -44,21 +41,13 @@ describe('Sequence Management', () => {
     expect(getNextSequence()).toBe(1);
     expect(getNextSequence()).toBe(2);
     expect(getNextSequence()).toBe(3);
-    expect(getCurrentSequence()).toBe(3);
   });
 
   it('should reset to specified value', () => {
     getNextSequence();
     getNextSequence();
     resetSequence(100);
-    expect(getCurrentSequence()).toBe(100);
     expect(getNextSequence()).toBe(101);
-  });
-
-  it('should set to specific value', () => {
-    setSequence(500);
-    expect(getCurrentSequence()).toBe(500);
-    expect(getNextSequence()).toBe(501);
   });
 });
 
@@ -120,32 +109,6 @@ describe('createEvent', () => {
 describe('Category-specific event factories', () => {
   beforeEach(() => {
     resetSequence();
-  });
-
-  describe('createGameEvent', () => {
-    it('should create a game event', () => {
-      const event = createGameEvent(
-        'movement_declared',
-        { unitId: 'u1' },
-        'game-1',
-      );
-
-      expect(event.category).toBe(EventCategory.Game);
-      expect(event.type).toBe('movement_declared');
-      expect(event.context.gameId).toBe('game-1');
-    });
-
-    it('should include additional context', () => {
-      const event = createGameEvent(
-        'damage_applied',
-        { amount: 10 },
-        'game-1',
-        { unitId: 'u1' },
-      );
-
-      expect(event.context.gameId).toBe('game-1');
-      expect(event.context.unitId).toBe('u1');
-    });
   });
 
   describe('createCampaignEvent', () => {

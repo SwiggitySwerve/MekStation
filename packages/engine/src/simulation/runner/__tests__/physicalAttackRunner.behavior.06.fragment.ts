@@ -3,224 +3,113 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
+
 import { MovementType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
   createPhysicalGrid,
   runPhase,
-  damageEventsFor,
-  resolvedPayload,
+  expectRefused,
+  expectUnmoved,
 } from './physicalAttackRunner.behavior.test-helpers';
 
-it('skips prone charge attackers before injected physical declarations', () => {
-  const proneAttacker = runPhase('charge', {
+it.each<{
+  name: string;
+  attackType: PhysicalAttackType;
+  attacker: NonNullable<Parameters<typeof runPhase>[1]>['attacker'];
+}>([
+  {
+    name: 'skips prone charge attackers before injected physical declarations',
+    attackType: 'charge',
     attacker: {
       movementThisTurn: MovementType.Run,
       hexesMovedThisTurn: 5,
       prone: true,
     },
-  });
-
-  expect(proneAttacker.events).toEqual([]);
-  expect(proneAttacker.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(proneAttacker.result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(proneAttacker.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(proneAttacker.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
-});
-
-it('declares no DFA after mechanical jump booster movement', () => {
-  const mechanicalJumpDfa = runPhase('dfa', {
+  },
+  {
+    name: 'declares no DFA after mechanical jump booster movement',
+    attackType: 'dfa',
     attacker: {
       movementThisTurn: MovementType.Jump,
       hexesMovedThisTurn: 4,
       usedMechanicalJumpBoosterThisTurn: true,
     },
-  });
-
-  expect(mechanicalJumpDfa.events).toEqual([]);
-  expect(mechanicalJumpDfa.result.units['opponent-1'].pendingPSRs).toHaveLength(
-    0,
-  );
-  expect(mechanicalJumpDfa.result.units['player-1'].pendingPSRs).toHaveLength(
-    0,
-  );
-});
-
-it('declares no charge after backward movement', () => {
-  const backwardCharge = runPhase('charge', {
+  },
+  {
+    name: 'declares no charge after backward movement',
+    attackType: 'charge',
     attacker: {
       movementThisTurn: MovementType.Run,
       hexesMovedThisTurn: 5,
       movedBackwardThisTurn: true,
     },
-  });
-
-  expect(backwardCharge.events).toEqual([]);
-  expect(backwardCharge.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(backwardCharge.result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(backwardCharge.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(backwardCharge.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
-});
-
-it('declares no charge after jump movement', () => {
-  const jumpCharge = runPhase('charge', {
-    attacker: {
-      movementThisTurn: MovementType.Jump,
-      hexesMovedThisTurn: 5,
-    },
-  });
-
-  expect(jumpCharge.events).toEqual([]);
-  expect(jumpCharge.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(jumpCharge.result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(jumpCharge.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(jumpCharge.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
-});
-
-it('rejects injected charge declarations when target elevation does not overlap the attacker', () => {
-  const elevatedTarget = runPhase('charge', {
-    attacker: {
-      movementThisTurn: MovementType.Run,
-      hexesMovedThisTurn: 5,
-    },
-    grid: createPhysicalGrid({ targetElevation: 2 }),
-  });
-
-  expect(resolvedPayload(elevatedTarget.events)).toMatchObject({
+  },
+  {
+    name: 'declares no charge after jump movement',
     attackType: 'charge',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
+    attacker: { movementThisTurn: MovementType.Jump, hexesMovedThisTurn: 5 },
+  },
+])('$name', ({ attackType, attacker }) => {
+  const { events, result } = runPhase(attackType, { attacker });
+
+  expect(events).toEqual([]);
+  expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
+  expect(result.units['player-1'].pendingPSRs).toHaveLength(0);
+  expectUnmoved(result);
+});
+
+it.each<{
+  name: string;
+  attackType: PhysicalAttackType;
+  location: string;
+  options: Parameters<typeof runPhase>[1];
+}>([
+  {
+    name: 'rejects injected charge declarations when target elevation does not overlap the attacker',
+    attackType: 'charge',
     location: 'ElevationMismatch',
-  });
-  expect(damageEventsFor(elevatedTarget.events, 'opponent-1')).toHaveLength(0);
-  expect(damageEventsFor(elevatedTarget.events, 'player-1')).toHaveLength(0);
-  expect(elevatedTarget.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(elevatedTarget.result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(elevatedTarget.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(elevatedTarget.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
-});
-
-it('rejects injected non-Mek charge declarations against infantry or ProtoMech targets', () => {
-  const protoTarget = runPhase('charge', {
-    attacker: {
-      movementThisTurn: MovementType.Run,
-      hexesMovedThisTurn: 5,
-      unitType: UnitType.VEHICLE,
+    options: {
+      attacker: { movementThisTurn: MovementType.Run, hexesMovedThisTurn: 5 },
+      grid: createPhysicalGrid({ targetElevation: 2 }),
     },
-    target: { unitType: UnitType.PROTOMECH },
-  });
-
-  expect(resolvedPayload(protoTarget.events)).toMatchObject({
+  },
+  {
+    name: 'rejects injected non-Mek charge declarations against infantry or ProtoMech targets',
     attackType: 'charge',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
     location: 'TargetInfantryOrProtoMek',
-  });
-  expect(damageEventsFor(protoTarget.events, 'opponent-1')).toHaveLength(0);
-  expect(damageEventsFor(protoTarget.events, 'player-1')).toHaveLength(0);
-  expect(protoTarget.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(protoTarget.result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(protoTarget.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(protoTarget.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
-});
-
-it('rejects injected DFA declarations by infantry-family attackers before side effects', () => {
-  const infantryAttacker = runPhase('dfa', {
-    attacker: {
-      movementThisTurn: MovementType.Jump,
-      hexesMovedThisTurn: 4,
-      unitType: UnitType.INFANTRY,
+    options: {
+      attacker: {
+        movementThisTurn: MovementType.Run,
+        hexesMovedThisTurn: 5,
+        unitType: UnitType.VEHICLE,
+      },
+      target: { unitType: UnitType.PROTOMECH },
     },
-  });
-
-  expect(resolvedPayload(infantryAttacker.events)).toMatchObject({
+  },
+  {
+    name: 'rejects injected DFA declarations by infantry-family attackers before side effects',
     attackType: 'dfa',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
     location: 'AttackerInfantry',
-  });
-  expect(damageEventsFor(infantryAttacker.events, 'opponent-1')).toHaveLength(
-    0,
-  );
-  expect(damageEventsFor(infantryAttacker.events, 'player-1')).toHaveLength(0);
-  expect(infantryAttacker.result.units['opponent-1'].pendingPSRs).toHaveLength(
-    0,
-  );
-  expect(infantryAttacker.result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(infantryAttacker.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(infantryAttacker.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
-});
-
-it('rejects injected DFA declarations against DropShip targets before side effects', () => {
-  const dropshipTarget = runPhase('dfa', {
-    attacker: {
-      movementThisTurn: MovementType.Jump,
-      hexesMovedThisTurn: 4,
+    options: {
+      attacker: {
+        movementThisTurn: MovementType.Jump,
+        hexesMovedThisTurn: 4,
+        unitType: UnitType.INFANTRY,
+      },
     },
-    target: { unitType: UnitType.DROPSHIP },
-  });
-
-  expect(resolvedPayload(dropshipTarget.events)).toMatchObject({
+  },
+  {
+    name: 'rejects injected DFA declarations against DropShip targets before side effects',
     attackType: 'dfa',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
     location: 'TargetDropShip',
-  });
-  expect(damageEventsFor(dropshipTarget.events, 'opponent-1')).toHaveLength(0);
-  expect(damageEventsFor(dropshipTarget.events, 'player-1')).toHaveLength(0);
-  expect(dropshipTarget.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(dropshipTarget.result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(dropshipTarget.result.units['opponent-1'].position).toEqual({
-    q: 1,
-    r: 0,
-  });
-  expect(dropshipTarget.result.units['player-1'].position).toEqual({
-    q: 0,
-    r: 0,
-  });
+    options: {
+      attacker: { movementThisTurn: MovementType.Jump, hexesMovedThisTurn: 4 },
+      target: { unitType: UnitType.DROPSHIP },
+    },
+  },
+])('$name', ({ attackType, location, options }) => {
+  expectRefused(runPhase(attackType, options), attackType, location);
 });

@@ -1,7 +1,6 @@
 /**
  * A long vented brake and a raised sight displace the center of a barrel's
  * projected box. Fit the muzzle plane and the buried collar separately.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

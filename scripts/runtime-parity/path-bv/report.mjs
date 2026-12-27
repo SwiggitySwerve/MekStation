@@ -1,25 +1,14 @@
 // Capture records -> schema rows, and the counts the nightly publishes. No BV arithmetic here: the
 // capture reads BV, validity, weight, MP and terms from the app; this maps them and counts
 // agreement with the committed Java reference.
-import { assertPopulation } from '../shared/rows.mjs';
+import { assertRowPopulation, rowHead } from '../shared/rows.mjs';
 
 /** One captured record -> one load row (validated by serializeRows before it is written). */
 export function capturedToRow(record) {
-  const key = {
-    schemaVersion: 1,
-    family: record.family,
-    unitId: record.unitId,
-    path: record.path,
-    sha256: record.sha256,
-    catalog: record.catalog,
-    measure: 'load',
-  };
-  if (record.error) {
-    const { stage, name, message } = record.error;
-    return { ...key, status: 'error', error: { stage, name, message } };
-  }
+  const head = rowHead(record, 'load');
+  if (record.error) return head;
   return {
-    ...key,
+    ...head,
     status: 'ok',
     load: {
       observed: { ...record.observed, occupancy: null },
@@ -45,18 +34,13 @@ export const GATES = {
 const fmt = (n) => n.toLocaleString('en-US');
 
 /**
- * Counts against the Java reference (battleValue.total, construction.valid). Error rows and null
- * BV count as misses everywhere; nothing is skipped or treated as zero. Returns the summary and
- * the per-unit differences (also misses) so a drop names its units.
+ * Counts against the Java reference (battleValue.total, construction.valid). An error row misses in
+ * every count, a null BV only for BV and preview; nothing is skipped or treated as zero. Returns the
+ * summary and the per-unit differences so a drop names its units.
  */
 export function summarize({ rows, referenceByPath, scope, deterministic }) {
   // The counts below are only meaningful over exactly the population the scope claims.
-  assertPopulation(scope, rows.length);
-  if (
-    new Set(rows.map((row) => `${row.family}\0${row.unitId}`)).size !==
-    rows.length
-  )
-    throw new Error('Population mismatch: more than one row for a unit');
+  assertRowPopulation(scope, rows);
   const errorsByStage = {};
   const bv = { exact: 0, different: 0, missing: 0 };
   const validity = { agree: 0, disagree: 0, missing: 0 };

@@ -1,5 +1,4 @@
 /** Pre-rendered in the studio camera. No gallery-wide mesh requests.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import Image from 'next/image';
 import React, { useCallback, useEffect, useRef, useState } from 'react';

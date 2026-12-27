@@ -20,7 +20,6 @@ import {
 import {
   parseErrorResponse,
   parseImportResponse,
-  parseApiResponse,
   createMock,
 } from '../apiTestHelpers';
 
@@ -54,14 +53,6 @@ const atlas = (fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
-/**
- * Extended import response with suggested name
- */
-interface ImportConflictResponse {
-  success: boolean;
-  error?: { message: string; suggestedName?: string };
-}
-
 describe('/api/units/import', () => {
   let mockUnitRepository: {
     nameExists: jest.Mock;
@@ -92,6 +83,14 @@ describe('/api/units/import', () => {
     );
   });
 
+  function mockSuccessfulImport() {
+    mockUnitRepository.nameExists.mockReturnValue(false);
+    mockUnitRepository.create.mockReturnValue({
+      success: true,
+      data: { id: 'custom-1' },
+    });
+  }
+
   describe('Method validation', () => {
     it('should reject non-POST requests', async () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -111,8 +110,6 @@ describe('/api/units/import', () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
       });
-      // Explicitly set body to null using proper type narrowing
-      // NextApiRequest body can be set to null directly
       req.body = null;
 
       await handler(req, res);
@@ -158,11 +155,7 @@ describe('/api/units/import', () => {
     });
 
     it('accepts a BattleMech whose model is explicitly blank', async () => {
-      mockUnitRepository.nameExists.mockReturnValue(false);
-      mockUnitRepository.create.mockReturnValue({
-        success: true,
-        data: { id: 'custom-1' },
-      });
+      mockSuccessfulImport();
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
         body: atlas({ model: '', variant: undefined }),
@@ -180,11 +173,7 @@ describe('/api/units/import', () => {
     });
 
     it('should accept variant field', async () => {
-      mockUnitRepository.nameExists.mockReturnValue(false);
-      mockUnitRepository.create.mockReturnValue({
-        success: true,
-        data: { id: 'custom-1' },
-      });
+      mockSuccessfulImport();
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
@@ -202,11 +191,7 @@ describe('/api/units/import', () => {
     });
 
     it('should accept model field', async () => {
-      mockUnitRepository.nameExists.mockReturnValue(false);
-      mockUnitRepository.create.mockReturnValue({
-        success: true,
-        data: { id: 'custom-1' },
-      });
+      mockSuccessfulImport();
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
@@ -230,11 +215,7 @@ describe('/api/units/import', () => {
     ])(
       'should import variant-only legacy %s and save it with its model',
       async (_shape, wrap) => {
-        mockUnitRepository.nameExists.mockReturnValue(false);
-        mockUnitRepository.create.mockReturnValue({
-          success: true,
-          data: { id: 'custom-1' },
-        });
+        mockSuccessfulImport();
         const { model: _model, ...variantOnly } = atlas();
 
         const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -273,7 +254,6 @@ describe('/api/units/import', () => {
     });
 
     it('should refuse a structurally malformed unit without creating it', async () => {
-      mockUnitRepository.nameExists.mockReturnValue(false);
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
         body: { formatVersion: '1.0.0', unit: atlas({ armor: 'lots' }) },
@@ -328,7 +308,7 @@ describe('/api/units/import', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(409);
-      const data = parseApiResponse<ImportConflictResponse>(res);
+      const data = parseImportResponse(res);
       expect(data.success).toBe(false);
       expect(data.error?.message).toContain('already exists');
       expect(data.error?.suggestedName).toBeDefined();
@@ -337,11 +317,7 @@ describe('/api/units/import', () => {
 
   describe('Unit creation', () => {
     it('should create unit successfully', async () => {
-      mockUnitRepository.nameExists.mockReturnValue(false);
-      mockUnitRepository.create.mockReturnValue({
-        success: true,
-        data: { id: 'custom-1' },
-      });
+      mockSuccessfulImport();
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',

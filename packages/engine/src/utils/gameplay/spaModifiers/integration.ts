@@ -1,28 +1,8 @@
 /**
  * SPA Integration — Combat Modifier Aggregation
- * Combines all SPA modifiers for attacker/target into a single result.
- *
- * Designation source of truth:
- *   The flat `designated*` fields on `IAttackerState` are now considered
- *   the WIRE format. `collectAttackerDesignations()` reads them from
- *   `pilot.abilities[i].designation` through the typed
- *   `ISPADesignation` discriminated union. The modifier functions
- *   themselves continue to read flat fields — this keeps the regression
- *   suite green and contains the change.
- *
- * Honour list (designation-aware SPAs wired today):
- *   - Weapon Specialist  (weapon_type)
- *   - Gunnery Specialist (weapon_category)
- *   - Blood Stalker      (target)
- *   - Range Master       (range_bracket)
- *   - Environmental Specialist (represented fog/snow/rain/wind terrain/environment slices)
- *
- * Follow-up notes:
- *   - Sandblaster        (weapon_type damage modifier; cluster path consumes
- *                         `designatedWeaponType` outside to-hit aggregation)
- *   - Human TRO          (weapon_type critical hit shift)
- *   - Terrain Master and remaining Environmental Specialist variants (terrain)
- *   - Oblique Attacker terrain refinement (currently unconditional)
+ * Joins the attacker and target SPA modifiers into one result. Designations are
+ * read from `pilot.abilities[i].designation` into the flat `designated*` fields
+ * of `IAttackerState`, the WIRE format the modifier functions read.
  */
 
 import type { RangeBracket } from '@/types/gameplay';

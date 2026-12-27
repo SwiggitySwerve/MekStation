@@ -90,18 +90,9 @@ const session: IGameSession = {
 };
 const interactiveSession = H.createInteractiveSessionStub(session);
 const shared = {
+  ...H.createLayoutProps(),
   session,
   interactiveSession,
-  onUnitSelect: jest.fn(),
-  onAction: jest.fn(),
-  isPlayerTurn: true,
-  unitWeapons: H.createDemoWeapons(),
-  maxArmor: H.createDemoMaxArmor(),
-  maxStructure: H.createDemoMaxStructure(),
-  pilotNames: H.createDemoPilotNames(),
-  heatSinks: H.createDemoHeatSinks(),
-  unitSpas: H.createDemoUnitSpas(),
-  playerSide: H.GameSide.Player,
 };
 
 function hover(hex: IHexCoordinate): readonly string[] {

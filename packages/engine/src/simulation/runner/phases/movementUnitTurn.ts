@@ -318,7 +318,6 @@ export function runMovementUnitTurn(
     mpCost,
     heatGenerated: validation.heatGenerated,
     path: shakeOff?.path ?? validation.path,
-    pathPlanned: true,
     ...(shakeOff ? { shakeOffSwarm: true } : {}),
     turnRules,
     startsAfterStanding,

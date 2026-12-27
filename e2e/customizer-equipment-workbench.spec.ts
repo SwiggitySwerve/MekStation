@@ -1,35 +1,11 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
-async function draft(page: Page) {
-  return page.evaluate(() => {
-    const id = location.pathname.split('/')[2];
-    return JSON.parse(localStorage.getItem(`megamek-unit-${id}`)!).state as {
-      equipment: {
-        instanceId: string;
-        equipmentId: string;
-        location?: string;
-        slots?: number[];
-      }[];
-    };
-  });
-}
+import { loadStock, storedEquipment } from './helpers/customizerStock';
 
 test('catalog copies mount, move and persist independently @customizer', async ({
   page,
 }, testInfo) => {
-  await page.goto('/customizer');
-  await page.getByRole('button', { name: 'Load from Library' }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('combobox')
-    .first()
-    .selectOption('canonical');
-  await page
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill('Atlas AS7-D');
-  await page.getByText('AS7-D', { exact: true }).click();
-  await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await loadStock(page);
   const atlasId = new URL(page.url()).pathname.split('/')[2];
   await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
   const search = page.getByRole('textbox', {
@@ -60,12 +36,12 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await expect
     .poll(
       async () =>
-        (await draft(page)).equipment.filter(
+        (await storedEquipment(page)).filter(
           (e) => e.equipmentId === 'small-laser',
         ).length,
     )
     .toBe(2);
-  const copies = (await draft(page)).equipment.filter(
+  const copies = (await storedEquipment(page)).filter(
     (e) => e.equipmentId === 'small-laser',
   );
   expect(new Set(copies.map((e) => e.instanceId)).size).toBe(2);
@@ -73,20 +49,7 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await expect(
     page.getByRole('status').filter({ hasText: 'Small Laser.' }),
   ).toContainText('unassigned');
-  await page
-    .getByRole('button', { name: 'Add Unit (Ctrl+O)', exact: true })
-    .click();
-  await page
-    .getByRole('dialog')
-    .getByRole('combobox')
-    .first()
-    .selectOption('canonical');
-  await page
-    .getByPlaceholder('Search by chassis or variant...')
-    .fill('Locust LCT-1V');
-  await page.getByText('LCT-1V', { exact: true }).click();
-  await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await loadStock(page, 'Locust LCT-1V', 'LCT-1V', true);
   await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
   await expect(search).toHaveValue('');
   await search.fill('Medium Laser');
@@ -94,7 +57,7 @@ test('catalog copies mount, move and persist independently @customizer', async (
     page.getByRole('button', { name: 'Add Medium Laser', exact: true }),
   ).toBeVisible();
   expect(
-    (await draft(page)).equipment.some((e) =>
+    (await storedEquipment(page)).some((e) =>
       copies.some((copy) => copy.instanceId === e.instanceId),
     ),
   ).toBe(false);
@@ -107,7 +70,7 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
   await expect(search).toHaveValue('Small Laser');
   expect(
-    (await draft(page)).equipment.filter(
+    (await storedEquipment(page)).filter(
       (e) => e.equipmentId === 'small-laser',
     ),
   ).toHaveLength(2);
@@ -136,7 +99,7 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await expect
     .poll(
       async () =>
-        (await draft(page)).equipment.find(
+        (await storedEquipment(page)).find(
           (e) => e.instanceId === copies[0].instanceId,
         )?.slots,
     )
@@ -153,7 +116,7 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await expect
     .poll(
       async () =>
-        (await draft(page)).equipment.find(
+        (await storedEquipment(page)).find(
           (e) => e.instanceId === copies[1].instanceId,
         )?.location,
     )
@@ -172,13 +135,13 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await expect
     .poll(
       async () =>
-        (await draft(page)).equipment.find(
+        (await storedEquipment(page)).find(
           (e) => e.instanceId === copies[0].instanceId,
         )?.location,
     )
     .toBe('Left Torso');
   expect(
-    (await draft(page)).equipment.find(
+    (await storedEquipment(page)).find(
       (e) => e.instanceId === copies[1].instanceId,
     )?.location,
   ).toBe('Right Arm');
@@ -192,7 +155,7 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await expect
     .poll(
       async () =>
-        (await draft(page)).equipment.find(
+        (await storedEquipment(page)).find(
           (e) => e.instanceId === copies[0].instanceId,
         )?.location,
     )
@@ -204,7 +167,7 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await expect
     .poll(
       async () =>
-        (await draft(page)).equipment.find(
+        (await storedEquipment(page)).find(
           (e) => e.instanceId === copies[0].instanceId,
         )?.slots,
     )
@@ -214,7 +177,7 @@ test('catalog copies mount, move and persist independently @customizer', async (
     page.getByRole('tab', { name: 'Critical Slots', exact: true }),
   ).toBeVisible();
   expect(
-    (await draft(page)).equipment.find(
+    (await storedEquipment(page)).find(
       (e) => e.instanceId === copies[0].instanceId,
     )?.location,
   ).toBe('Left Arm');
@@ -245,7 +208,7 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await mobileDrawer
     .getByRole('button', { name: 'Close loadout', exact: true })
     .click();
-  const third = (await draft(page)).equipment
+  const third = (await storedEquipment(page))
     .filter((e) => e.equipmentId === 'small-laser')
     .find((e) => !copies.some((copy) => copy.instanceId === e.instanceId))!;
   expect(third.slots).toEqual([7]);
@@ -283,7 +246,7 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await remove.focus();
   await page.keyboard.press('Enter');
   expect(
-    (await draft(page)).equipment.some(
+    (await storedEquipment(page)).some(
       (e) => e.instanceId === copies[1].instanceId,
     ),
   ).toBe(true);
@@ -295,19 +258,19 @@ test('catalog copies mount, move and persist independently @customizer', async (
     .press('Enter');
   await expect
     .poll(async () =>
-      (await draft(page)).equipment.some(
+      (await storedEquipment(page)).some(
         (e) => e.instanceId === copies[1].instanceId,
       ),
     )
     .toBe(false);
   expect(
-    (await draft(page)).equipment.find(
+    (await storedEquipment(page)).find(
       (e) => e.instanceId === copies[0].instanceId,
     )?.slots,
   ).toEqual([6]);
   await page.reload();
   expect(
-    (await draft(page)).equipment.some(
+    (await storedEquipment(page)).some(
       (e) => e.instanceId === copies[1].instanceId,
     ),
   ).toBe(false);

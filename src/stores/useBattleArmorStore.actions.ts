@@ -1,11 +1,3 @@
-/**
- * Battle Armor Store Actions
- *
- * Pure action-group builders for `useBattleArmorStore.ts`, delegating domain
- * synchronization to the single Battle Armor owners in
- * `packages/engine/src/utils/construction/battlearmor/`.
- */
-
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { IEquipmentItem } from '@/types/equipment';
 import {
@@ -209,32 +201,11 @@ function createBattleArmorManipulatorActions(
 
 export function createBattleArmorCoreActions(
   set: BattleArmorStoreSet,
-): Pick<
-  BattleArmorStore,
-  | 'setTechBase'
-  | 'setChassisType'
-  | 'setWeightClass'
-  | 'setWeightPerTrooper'
-  | 'setSquadSize'
-  | 'setMotionType'
-  | 'setGroundMP'
-  | 'setJumpMP'
-  | 'setMechanicalJumpBoosters'
-  | 'setUmuMP'
-  | 'setLeftManipulator'
-  | 'setRightManipulator'
-  | 'setArmorType'
-  | 'setBaArmorType'
-  | 'setArmorPerTrooper'
-  | 'setAPMount'
-  | 'setModularMount'
-  | 'setTurretMount'
-  | 'setTurretSize'
-  | 'setModularTurret'
-  | 'setStealthSystem'
-  | 'setMimeticArmor'
-  | 'setFireResistantArmor'
-> {
+): ReturnType<typeof createBattleArmorClassificationActions> &
+  ReturnType<typeof createBattleArmorMovementActions> &
+  ReturnType<typeof createBattleArmorManipulatorActions> &
+  ReturnType<typeof createBattleArmorProtectionActions> &
+  ReturnType<typeof createBattleArmorMountAndSpecialActions> {
   return {
     ...createBattleArmorClassificationActions(set),
     ...createBattleArmorMovementActions(set),

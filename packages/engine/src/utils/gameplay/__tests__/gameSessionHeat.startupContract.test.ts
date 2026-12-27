@@ -13,7 +13,7 @@ import type {
   HeatPhaseUnitContext,
 } from '../gameSessionHeat.types';
 
-import { type DiceRoller } from '../diceTypes';
+import { createDiceRoll, type DiceRoller } from '../diceTypes';
 import {
   createHeatGeneratedEvent,
   createPilotHitEvent,
@@ -34,12 +34,7 @@ const UNIT_ID = 'unit-1';
 function makeFixedRoller(total: number, spy?: jest.Mock): DiceRoller {
   return () => {
     spy?.();
-    return {
-      dice: [Math.ceil(total / 2), Math.floor(total / 2)],
-      total,
-      isSnakeEyes: total === 2,
-      isBoxcars: total === 12,
-    };
+    return createDiceRoll(Math.ceil(total / 2), Math.floor(total / 2));
   };
 }
 

@@ -39,8 +39,6 @@ export function applyWeaponPostScanModifiers(
   }
 
   // Note: Shields do NOT halve weapon BV in MegaMek's BVCalculator.
-  // Shield arm tracking (cs.shieldArms) is kept for potential future use, but
-  // weapons in shield arms are counted at full BV per the MegaMek source code.
 
   // Artemis IV/V — location-aware assignment (Artemis links to missile weapon in same location)
   if (cs.artemisIVLocs.length > 0 || cs.artemisVLocs.length > 0) {

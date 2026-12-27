@@ -7,16 +7,15 @@
  * command route, or a HireOffer through the co-op host door, then a
  * whole-envelope PUT of what the client holds at the pre-command version.
  * Row (c2) does the same for an accepted contract and the salvage pool
- * through the co-op door. Row (s) is a client's own edit saved at the
- * pre-command version after a committed command. Row (c3) signs an offer whose
- * employer pays for the journey: host, journal and saved books agree.
+ * through the co-op door. Row (c3) signs an offer whose employer pays for the
+ * journey: host, journal and saved books agree. Its refusal rows cover
+ * invalid records.
  *
- * Each row asserts the behavior: the stale PUT answers 409 with the server
- * record (the command rewrote the saved record and advanced its version)
- * and checkpoints nothing, so the command's effect survives in the
- * journal; and a PUT of the server record at its current version is
- * accepted and its checkpoint keeps the journal's pilots, contracts and
- * salvage pool. Every row records what it read before asserting
+ * Rows (r1)-(r3) and (c1)-(c2) run the save sequence: the command rewrote the
+ * saved record and advanced its version, so the stale PUT answers 409 with
+ * the server record and checkpoints nothing, and a PUT of that record is
+ * accepted with a checkpoint that keeps the journal's pilots, contracts and
+ * salvage pool. Those rows can write what they read before asserting
  * (U35E_ROWS_DIR). Seeding and the database are in the shared fixture.
  */
 

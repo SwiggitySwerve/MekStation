@@ -1,6 +1,5 @@
 /**
  * Verify that a measurement belongs to the exact job before writing it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

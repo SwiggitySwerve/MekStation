@@ -1,95 +1,21 @@
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
 const {
-  Facing,
-  GameEventType,
-  GamePhase,
   GameSide,
   HexMapDisplay,
-  TerrainType,
-  TokenUnitType,
-  VehicleMotionType,
-  act,
   hexToPixel,
-  makeEvent,
   makeToken,
-  makeWeapon,
   render,
   screen,
-  useAnimationQueue,
+  resetAnimationQueueAroundEach,
+  renderDelayedKillShot,
 } = H;
 
-type IGameEvent = H.IGameEvent;
-type IUnitToken = H.IUnitToken;
-type IWeaponStatus = H.IWeaponStatus;
 describe('HexMapDisplay tactical visual layers', () => {
-  beforeEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
-
-  afterEach(() => {
-    act(() => {
-      useAnimationQueue.getState().reset();
-    });
-  });
+  resetAnimationQueueAroundEach();
 
   it('mounts attack and persistent damage effect layers when a shot arrives', () => {
-    const attacker = makeToken({
-      unitId: 'attacker',
-      position: { q: 0, r: 0 },
-    });
-    const target = makeToken({
-      unitId: 'target',
-      side: GameSide.Opponent,
-      position: { q: 1, r: 0 },
-    });
-    const events = [
-      makeEvent(
-        GameEventType.AttackResolved,
-        {
-          attackerId: 'attacker',
-          targetId: 'target',
-          weaponId: 'medium-laser',
-          roll: 9,
-          toHitNumber: 7,
-          hit: true,
-          damage: 5,
-          location: 'centerTorso',
-          visualCategory: 'laser',
-          visualSubtype: 'medium-laser',
-          projectileCount: 1,
-        },
-        1,
-      ),
-      makeEvent(
-        GameEventType.UnitDestroyed,
-        {
-          unitId: 'target',
-          cause: 'damage',
-          killerUnitId: 'attacker',
-        },
-        2,
-      ),
-    ];
-
-    const map = (log: readonly IGameEvent[]) => (
-      <HexMapDisplay
-        mapId="map-1"
-        radius={1}
-        tokens={[attacker, target]}
-        events={log}
-        selectedHex={null}
-      />
-    );
-    const start = makeEvent(
-      GameEventType.GameStarted,
-      { firstSide: GameSide.Player },
-      0,
-    );
-    const { rerender } = render(map([start]));
-    rerender(map([start, ...events]));
+    renderDelayedKillShot();
 
     expect(screen.getByTestId('attack-effects-layer')).toBeInTheDocument();
     expect(

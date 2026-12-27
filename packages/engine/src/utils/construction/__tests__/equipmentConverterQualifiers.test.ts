@@ -28,12 +28,11 @@ describe('native converted equipment qualifiers and aliases', () => {
     ['PintleTurret', 'pintle-mount'],
     ['SponsonTurret', 'vehicular-sponson-turret'],
     ['Tank Sprayer', 'sprayer-vehicular'],
+    ['Tank-Sprayer', 'sprayer-vehicular'],
     ['mek-taser:OMNI', 'battlemech-taser'],
   ])('resolves native naming class %s', (input, id) => {
-    for (const token of [input, input.replace(/ /g, '-')]) {
-      expect(normalizeEquipmentId(token)).toBe(id);
-      expect(getEquipmentEntry(token)?.id).toBe(id);
-    }
+    expect(normalizeEquipmentId(input)).toBe(id);
+    expect(getEquipmentEntry(input)?.id).toBe(id);
   });
 
   it('resolves the native AP Gauss ammunition spelling in the ammo catalog', () => {

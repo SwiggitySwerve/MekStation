@@ -18,8 +18,8 @@ import {
   type JavaSideProgression,
 } from '@/types/construction/ArmorIntroduction';
 import { isSupportBarArmorCode } from '@/types/construction/SupportArmorCodes';
-import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   AdvancedAerospaceTechBase,
@@ -27,14 +27,27 @@ import type {
 } from './advancedTechnology.types';
 
 import {
+  ALL_SOURCE_RULES_LEVELS,
   SOURCE_RULES_LEVEL_ORDER,
   toCompoundTechLevel,
-  UNOFFICIAL_RULES_LEVEL,
   type CompoundTechLevel,
   type SimpleRulesOrdinal,
-  type SourceRulesLevel,
 } from '../unitTechnology';
 import { DATE_NONE } from '../validationYear';
+
+/** The Any level on a mixed unit, else the unit side's level. */
+export function selectMinRulesLevel(
+  fact: {
+    readonly minRulesLevelIS: SimpleRulesOrdinal;
+    readonly minRulesLevelClan: SimpleRulesOrdinal;
+    readonly minRulesLevelAny: SimpleRulesOrdinal;
+  },
+  isClan: boolean,
+  isMixedTech: boolean,
+): SimpleRulesOrdinal {
+  if (isMixedTech) return fact.minRulesLevelAny;
+  return isClan ? fact.minRulesLevelClan : fact.minRulesLevelIS;
+}
 
 /** Uniform internal fact representation for chassis, system, and armor TAs. */
 export interface ISystemTechComponentFact {
@@ -410,16 +423,6 @@ export function resolveLargeAerospaceArmorFact(params: {
   };
 }
 
-const ORDINAL_TO_SOURCE_LEVEL: Readonly<
-  Record<SimpleRulesOrdinal, SourceRulesLevel>
-> = [
-  RulesLevel.INTRODUCTORY,
-  RulesLevel.STANDARD,
-  RulesLevel.ADVANCED,
-  RulesLevel.EXPERIMENTAL,
-  UNOFFICIAL_RULES_LEVEL,
-];
-
 /** Exact `TechConstants.getLevelDisplayableName` (`TechConstants.java:124-135`, `messages.properties`). */
 const COMPOUND_TECH_DISPLAY_NAMES: Readonly<Record<CompoundTechLevel, string>> =
   {
@@ -446,6 +449,6 @@ export function convertSimpleOrdinalToCompoundLevel(
   if (ordinal === 0) return 0;
   return toCompoundTechLevel({
     chassisTechBase: isClan ? TechBase.CLAN : TechBase.INNER_SPHERE,
-    rulesLevel: ORDINAL_TO_SOURCE_LEVEL[ordinal],
+    rulesLevel: itemAt(ALL_SOURCE_RULES_LEVELS, ordinal),
   });
 }

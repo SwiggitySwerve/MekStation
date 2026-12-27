@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- */
 import { isKnownTonnage } from '../knownTonnage';
 
 it('treats a missing or 0 weight as unknown', () => {

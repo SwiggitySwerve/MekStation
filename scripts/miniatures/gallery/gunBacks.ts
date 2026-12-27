@@ -3,7 +3,6 @@
  * corners which stand in the air. Where armor lies close behind every one, the
  * seat gets a longer heel; what still hangs is measured. This runs once, on
  * the final seats: it never chooses or moves one.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 import { Ray, Triangle, Vector3 } from 'three';

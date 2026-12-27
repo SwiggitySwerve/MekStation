@@ -1,7 +1,6 @@
 /**
  * A winged biped's projecting visor can share the chest casting that
  * supports both wings. Keep the casting and cut only its forward face.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

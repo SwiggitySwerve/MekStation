@@ -4,12 +4,21 @@ import {
   REPRESENTED_MINEFIELD_RULE_REFERENCES,
   TerrainType,
   buildTacticalMapHexProjection,
-  combat,
   formatTacticalProjectionRuleReferences,
   formatTacticalProjectionSourceReferences,
   movement,
   terrain,
 } from './tacticalMapProjection.test-helpers';
+
+/** One hex of walking that costs and heats nothing extra. */
+const freeMovement = () =>
+  movement({
+    mpCost: 1,
+    terrainCost: 0,
+    elevationDelta: 0,
+    elevationCost: 0,
+    heatGenerated: 0,
+  });
 
 describe('tacticalMapProjection', () => {
   it('includes movement cost details in the shared projection explanation', () => {
@@ -137,13 +146,7 @@ describe('tacticalMapProjection', () => {
     const projection = buildTacticalMapHexProjection({
       hex: { q: 1, r: 0 },
       terrain: terrain(),
-      movement: movement({
-        mpCost: 1,
-        terrainCost: 0,
-        elevationDelta: 0,
-        elevationCost: 0,
-        heatGenerated: 0,
-      }),
+      movement: freeMovement(),
       combat: undefined,
       pathIndex: undefined,
       inLegacyAttackRange: false,
@@ -161,13 +164,7 @@ describe('tacticalMapProjection', () => {
     const projection = buildTacticalMapHexProjection({
       hex: { q: 1, r: 0 },
       terrain: terrain(0, TerrainType.Mines),
-      movement: movement({
-        mpCost: 1,
-        terrainCost: 0,
-        elevationDelta: 0,
-        elevationCost: 0,
-        heatGenerated: 0,
-      }),
+      movement: freeMovement(),
       combat: undefined,
       pathIndex: undefined,
       inLegacyAttackRange: false,

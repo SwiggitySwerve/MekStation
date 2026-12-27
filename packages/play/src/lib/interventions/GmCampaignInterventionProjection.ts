@@ -12,6 +12,8 @@ import type {
 import { salvageReport } from '@/lib/campaign/salvage/storedSalvage';
 import { Money } from '@/types/campaign/Money';
 
+import { projectedEffectsForRecord } from './gmInterventionHelpers';
+
 type CampaignRecord = IInterventionLedgerRecord<
   IGmPrivateMetadata,
   IGmCampaignPublicEffect,
@@ -21,22 +23,21 @@ type CampaignRecord = IInterventionLedgerRecord<
 export function projectCampaignEffectsForRecord(
   record: CampaignRecord,
 ): readonly IGmCampaignProjectedEffect[] {
-  if (!record.domainPayload) return [];
-
-  return record.domainPayload.projectedEffects.map(
-    (effect) =>
-      ({
-        ...effect,
-        interventionId: record.id,
-      }) as IGmCampaignProjectedEffect,
-  );
+  return projectedEffectsForRecord(record);
 }
 
 export function applyGmCampaignProjectedEffects(
   state: IGmCampaignInterventionState,
   effects: readonly IGmCampaignProjectedEffect[],
 ): IGmCampaignInterventionState {
-  return effects.reduce(applyGmCampaignProjectedEffect, state);
+  return effects.reduce(
+    (next, effect) =>
+      appendGmCampaignEvent(
+        applyGmCampaignProjectedEffect(next, effect),
+        effect,
+      ),
+    state,
+  );
 }
 
 function applyGmCampaignProjectedEffect(
@@ -45,30 +46,15 @@ function applyGmCampaignProjectedEffect(
 ): IGmCampaignInterventionState {
   switch (effect.family) {
     case 'salvage-allocation':
-      return appendGmCampaignEvent(
-        applySalvageAllocationEffect(state, effect),
-        effect,
-      );
+      return applySalvageAllocationEffect(state, effect);
     case 'repair-ticket':
-      return appendGmCampaignEvent(
-        applyRepairTicketEffect(state, effect),
-        effect,
-      );
+      return applyRepairTicketEffect(state, effect);
     case 'funds-transaction':
-      return appendGmCampaignEvent(
-        applyFundsTransactionEffect(state, effect),
-        effect,
-      );
+      return applyFundsTransactionEffect(state, effect);
     case 'inventory-lot':
-      return appendGmCampaignEvent(
-        applyInventoryLotEffect(state, effect),
-        effect,
-      );
+      return applyInventoryLotEffect(state, effect);
     case 'base-unit-state':
-      return appendGmCampaignEvent(
-        applyBaseUnitStateEffect(state, effect),
-        effect,
-      );
+      return applyBaseUnitStateEffect(state, effect);
   }
 }
 
@@ -97,6 +83,20 @@ function applySalvageAllocationEffect(
   };
 }
 
+/**
+ * `rows` with the matching row replaced by `after`, or with `after` at the end;
+ * with no `after`, every matching row is dropped.
+ */
+function withRow<T>(
+  rows: readonly T[],
+  matches: (row: T) => boolean,
+  after: T | undefined,
+): T[] {
+  if (!after) return rows.filter((row) => !matches(row));
+  const index = rows.findIndex(matches);
+  return index < 0 ? [...rows, after] : rows.with(index, after);
+}
+
 function applyRepairTicketEffect(
   state: IGmCampaignInterventionState,
   effect: Extract<
@@ -104,32 +104,13 @@ function applyRepairTicketEffect(
     { readonly family: 'repair-ticket' }
   >,
 ): IGmCampaignInterventionState {
-  const queue = state.repairQueue ?? [];
-  const existingIndex = queue.findIndex(
-    (ticket) => ticket.ticketId === effect.ticketId,
-  );
-
-  if (!effect.after) {
-    return {
-      ...state,
-      repairQueue: queue.filter(
-        (ticket) => ticket.ticketId !== effect.ticketId,
-      ),
-    };
-  }
-
-  if (existingIndex < 0) {
-    return {
-      ...state,
-      repairQueue: [...queue, effect.after],
-    };
-  }
-
-  const next = [...queue];
-  next[existingIndex] = effect.after;
   return {
     ...state,
-    repairQueue: next,
+    repairQueue: withRow(
+      state.repairQueue ?? [],
+      (ticket) => ticket.ticketId === effect.ticketId,
+      effect.after,
+    ),
   };
 }
 
@@ -164,32 +145,13 @@ function applyInventoryLotEffect(
     { readonly family: 'inventory-lot' }
   >,
 ): IGmCampaignInterventionState {
-  const inventory = state.partsInventory ?? [];
-  const existingIndex = inventory.findIndex(
-    (item) => item.inventoryId === effect.inventoryId,
-  );
-
-  if (!effect.after) {
-    return {
-      ...state,
-      partsInventory: inventory.filter(
-        (item) => item.inventoryId !== effect.inventoryId,
-      ),
-    };
-  }
-
-  if (existingIndex < 0) {
-    return {
-      ...state,
-      partsInventory: [...inventory, effect.after],
-    };
-  }
-
-  const next = [...inventory];
-  next[existingIndex] = effect.after;
   return {
     ...state,
-    partsInventory: next,
+    partsInventory: withRow(
+      state.partsInventory ?? [],
+      (item) => item.inventoryId === effect.inventoryId,
+      effect.after,
+    ),
   };
 }
 

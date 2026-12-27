@@ -17,6 +17,7 @@ import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   loadCatalogDoc,
   openFromContract,
+  saveAndStripWrappers,
   saveFull,
   stripToPortable,
 } from '@/utils/construction/infantry/__tests__/infantryContract.test-helpers';
@@ -26,7 +27,6 @@ import {
 } from '@/utils/construction/infantry/carryingWeight';
 import {
   buildFieldGun,
-  FIELD_GUN_CATALOG,
   findFieldGunById,
 } from '@/utils/construction/infantry/fieldGuns';
 
@@ -300,13 +300,7 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
     );
   });
 
-  it('leaves default bare-row behavior, FIELD_GUN_CATALOG, unresolved rows, and ENGINEER enum intact', () => {
-    // Only ENGINEER exists in InfantrySpecialization (no COMBAT_ENGINEERS enum member).
-    expect(Object.values(InfantrySpecialization)).toContain('Engineer');
-    expect(
-      (InfantrySpecialization as Record<string, unknown>).COMBAT_ENGINEERS,
-    ).toBeUndefined();
-
+  it('leaves default bare-row behavior, unresolved rows, and the ENGINEER save intact', () => {
     // Passing InfantrySpecialization.ENGINEER serializes cleanly without ZodError.
     const engineerStore = createInfantryStore(
       openFromContract(
@@ -316,8 +310,7 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
     engineerStore.getState().setSpecialization(InfantrySpecialization.ENGINEER);
     expect(() => saveFull(engineerStore.getState())).not.toThrow();
 
-    // Approved editor FIELD_GUN_CATALOG stays 13 entries; non-approved gauss-rifle stays outside findFieldGunById.
-    expect(FIELD_GUN_CATALOG).toHaveLength(13);
+    // Non-approved ids stay outside findFieldGunById.
     expect(findFieldGunById('gauss-rifle')).toBeUndefined();
     expect(findFieldGunById('isthumper-registry')).toBeUndefined();
 
@@ -349,6 +342,13 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
     expect(unresolvedState.fieldGuns).toEqual([]);
     expect(
       computeInfantryCarryingWeightFromState(unresolvedState).available,
+    ).toBe(false);
+    const savedUnresolved = saveAndStripWrappers({
+      ...unresolvedState,
+      librarySource: undefined,
+    });
+    expect(
+      computeInfantryCarryingWeightFromContract(savedUnresolved).available,
     ).toBe(false);
   });
 });

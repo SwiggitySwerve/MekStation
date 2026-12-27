@@ -1,7 +1,6 @@
 /**
  * On the VTR-9D the articulated palm overlaps the ends of two cuff lasers.
  * The opposing arm ends in a separate, one-piece Gauss receiver.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';

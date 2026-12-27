@@ -41,7 +41,7 @@ export interface BattleView3DBoardProps {
   readonly fogView?: IFogViewState;
 }
 
-/** Props of the lazily loaded WebGL scene (the only module importing three). */
+/** Props of the lazily loaded WebGL scene. */
 export interface BattleView3DSceneProps extends BattleView3DBoardProps {
   readonly headingStep: MapIsometricRotationStep;
   readonly reducedMotion: boolean;

@@ -61,8 +61,6 @@ describe('hexPath serialization', () => {
     expect(d).toBe(
       'M-320,0L-340,34.641L-380,34.641L-400,0L-380,-34.641L-340,-34.641Z',
     );
-    expect(d).not.toMatch(/e[-+]?\d/i);
-    expect(d).not.toMatch(/(^|[ML,])-0(?=[,LZ])/);
     expect(formatSvgCoordinate(-4.898587196589413e-15)).toBe('0');
     expect(formatSvgCoordinate(-34.64101615137754)).toBe('-34.641');
   });

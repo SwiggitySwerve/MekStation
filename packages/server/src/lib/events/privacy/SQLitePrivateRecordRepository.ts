@@ -187,8 +187,7 @@ export class SQLitePrivateRecordRepository implements IPrivateRecordRepository {
       input.opaqueRef,
       'export-attempt',
     );
-    const row = this.loadRow(input.opaqueRef);
-    const view = row === null ? null : this.toView(row);
+    const view = this.load(input.opaqueRef);
     this.access.assertRecordVisible(
       input,
       viewer,
@@ -197,19 +196,11 @@ export class SQLitePrivateRecordRepository implements IPrivateRecordRepository {
       input.opaqueRef,
     );
     this.access.insertGranted(input, viewer, input.opaqueRef, 'export-attempt');
-    if (view.payloadState === 'erased') {
-      return Object.freeze({
-        opaqueRef: view.opaqueRef,
-        payloadState: view.payloadState,
-        recordKind: view.recordKind,
-        payload: null,
-      });
-    }
     return Object.freeze({
       opaqueRef: view.opaqueRef,
       payloadState: view.payloadState,
       recordKind: view.recordKind,
-      payload: view.payload,
+      payload: view.payloadState === 'erased' ? null : view.payload,
     });
   }
 

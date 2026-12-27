@@ -1,28 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-const routes = [
-  '/',
-  '/units',
-  '/compendium',
-  '/compendium/units',
-  '/compendium/equipment',
-  '/compendium/rules',
-  '/gameplay',
-  '/gameplay/campaigns',
-  '/gameplay/forces',
-  '/gameplay/pilots',
-  '/gameplay/encounters',
-  '/gameplay/quick',
-  '/gameplay/games',
-  '/multiplayer',
-  '/contacts',
-  '/shared',
-  '/share',
-  '/compare',
-  '/replay-library',
-  '/audit/timeline',
-  '/e2e/tactical-map',
-];
+import { APPEARANCE_ROUTES } from './helpers/appearance';
+
+const routes = [...APPEARANCE_ROUTES, '/e2e/tactical-map'];
 
 for (const width of [1351, 390]) {
   test(`shared icons keep their size and stroke across application surfaces at ${width}px @appearance`, async ({

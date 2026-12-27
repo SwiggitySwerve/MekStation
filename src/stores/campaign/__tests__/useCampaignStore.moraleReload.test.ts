@@ -19,51 +19,31 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums';
 import { Money } from '@/types/campaign/Money';
 import { MoraleState } from '@/types/campaign/Prestige';
 import {
-  COMBAT_OUTCOME_VERSION,
   CombatEndReason,
   type ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { resetSequence } from '@/utils/events/eventFactory';
+
+import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 beforeAll(loadStarMap);
 
-// A fixed in-game date. `createCampaign` stamps the real clock, and the morale
-// window keeps an outcome only if `capturedAt` is on or before the campaign
-// date, so an outcome stamped from `new Date()` a millisecond after the
-// campaign was created was dropped on some runs. Every test sets this date and
-// stamps its outcome from it.
-//
-// LIMIT: this fixture stamps `capturedAt` with an IN-GAME date. Production
-// stamps it with the WALL CLOCK (`combatOutcome.ts:242`, `new Date()`), so the
-// test below does not prove that a production victory is counted when the
-// campaign date and the wall clock are on different timelines. That question
-// is not answered here; it is covered by PR4c.
+// A fixed in-game date; each test stamps its outcome from it.
 const START = new Date('3025-02-01T00:00:00.000Z');
 const CAPTURED_BEFORE_START = new Date(START.getTime() - 60 * 60 * 1000);
 
 function winningOutcome(matchId: string): ICombatOutcome {
-  return {
-    version: COMBAT_OUTCOME_VERSION,
+  return battleWithoutUnits(
     matchId,
-    contractId: null,
-    scenarioId: null,
-    endReason: CombatEndReason.Destruction,
-    capturedAt: CAPTURED_BEFORE_START.toISOString(),
-    report: {
-      version: 1,
-      matchId,
-      winner: GameSide.Player,
-      reason: 'destruction',
-      turnCount: 3,
-      units: [],
-      mvpUnitId: null,
-      log: [],
+    {
+      scenarioId: null,
+      endReason: CombatEndReason.Destruction,
+      capturedAt: CAPTURED_BEFORE_START.toISOString(),
     },
-    unitDeltas: [],
-  };
+    { reason: 'destruction', turnCount: 3 },
+  );
 }
 
 function seedPilots(): void {

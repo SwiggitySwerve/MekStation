@@ -1,119 +1,41 @@
+import { scriptedD6 } from '../../__tests__/battlemechPhysicalCombat.behavior.test-helpers';
 import {
   applyPilotDamage,
   resolvePilotWakeUpCheck,
   type IUnitDamageState,
 } from '../index';
-
-const LOCATION_VALUES = {
-  head: 0,
-  center_torso: 0,
-  center_torso_rear: 0,
-  left_torso: 0,
-  left_torso_rear: 0,
-  right_torso: 0,
-  right_torso_rear: 0,
-  left_arm: 0,
-  right_arm: 0,
-  left_leg: 0,
-  right_leg: 0,
-};
+import { damageState } from './damageState.test-helpers';
 
 const BASE_STATE: IUnitDamageState = {
-  armor: LOCATION_VALUES,
-  rearArmor: {
-    center_torso: 0,
-    left_torso: 0,
-    right_torso: 0,
-  },
-  structure: LOCATION_VALUES,
-  destroyedLocations: [],
+  ...damageState({}, {}, {}),
   pilotWounds: 1,
-  pilotConscious: true,
-  destroyed: false,
 };
 
-function scriptedD6(values: readonly number[]) {
-  let index = 0;
-  return () => values[Math.min(index++, values.length - 1)];
-}
-
 describe('pilot consciousness SPA modifiers', () => {
-  it('lowers consciousness target numbers only for source-backed Pain Resistance', () => {
-    const withoutAbility = applyPilotDamage(
-      BASE_STATE,
-      1,
-      'head_hit',
-      scriptedD6([2, 2]),
-    );
-    const withPainResistance = applyPilotDamage(
-      {
-        ...BASE_STATE,
-        pilotAbilities: ['pain-resistance'],
-      },
-      1,
-      'head_hit',
-      scriptedD6([2, 2]),
-    );
-    const withIronMan = applyPilotDamage(
-      {
-        ...BASE_STATE,
-        pilotAbilities: ['iron-man'],
-      },
-      1,
-      'head_hit',
-      scriptedD6([2, 2]),
-    );
+  it.each<[string, Partial<IUnitDamageState>, number, boolean]>([
+    ['no ability', {}, 5, false],
+    ['Pain Resistance', { pilotAbilities: ['pain-resistance'] }, 4, true],
+    ['Iron Man', { pilotAbilities: ['iron-man'] }, 5, false],
+    ['the legacy toughness alias', { pilotAbilities: ['toughness'] }, 5, false],
+    ['numeric RPG Toughness', { pilotToughness: 1 }, 4, true],
+  ])(
+    'sets the consciousness target number with %s',
+    (_name, overrides, target, conscious) => {
+      const { result, state } = applyPilotDamage(
+        { ...BASE_STATE, ...overrides },
+        1,
+        'head_hit',
+        scriptedD6([2, 2]),
+      );
 
-    expect(withoutAbility.result).toMatchObject({
-      totalWounds: 2,
-      consciousnessTarget: 5,
-      conscious: false,
-    });
-    expect(withPainResistance.result).toMatchObject({
-      totalWounds: 2,
-      consciousnessTarget: 4,
-      conscious: true,
-    });
-    expect(withPainResistance.state.pilotConscious).toBe(true);
-    expect(withIronMan.result).toMatchObject({
-      totalWounds: 2,
-      consciousnessTarget: 5,
-      conscious: false,
-    });
-  });
-
-  it('lowers consciousness target numbers for explicit RPG Toughness state without using legacy ability aliases', () => {
-    const withLegacyAliasOnly = applyPilotDamage(
-      {
-        ...BASE_STATE,
-        pilotAbilities: ['toughness'],
-      },
-      1,
-      'head_hit',
-      scriptedD6([2, 2]),
-    );
-    const withNumericToughness = applyPilotDamage(
-      {
-        ...BASE_STATE,
-        pilotToughness: 1,
-      },
-      1,
-      'head_hit',
-      scriptedD6([2, 2]),
-    );
-
-    expect(withLegacyAliasOnly.result).toMatchObject({
-      totalWounds: 2,
-      consciousnessTarget: 5,
-      conscious: false,
-    });
-    expect(withNumericToughness.result).toMatchObject({
-      totalWounds: 2,
-      consciousnessTarget: 4,
-      conscious: true,
-    });
-    expect(withNumericToughness.state.pilotConscious).toBe(true);
-  });
+      expect(result).toMatchObject({
+        totalWounds: 2,
+        consciousnessTarget: target,
+        conscious,
+      });
+      expect(state.pilotConscious).toBe(conscious);
+    },
+  );
 
   it('raises the number for a score below 0, as MegaMek does', () => {
     // RulesPilot.java:72 takes the score off without a limit.
@@ -209,51 +131,31 @@ describe('pilot consciousness SPA modifiers', () => {
     expect(withUnusedEdge.state.edgePointsRemaining).toBe(1);
   });
 
-  it('applies source-backed Pain Resistance to unconscious pilot wake-up rolls', () => {
-    const withoutAbility = resolvePilotWakeUpCheck(
-      2,
-      false,
-      [],
-      scriptedD6([2, 2]),
-    );
-    const withPainResistance = resolvePilotWakeUpCheck(
-      2,
-      false,
-      ['pain-resistance'],
-      scriptedD6([2, 2]),
-    );
-
-    expect(withoutAbility).toMatchObject({
-      wakeUpCheckRequired: true,
-      wakeUpTarget: 5,
-      conscious: false,
-    });
-    expect(withPainResistance).toMatchObject({
-      wakeUpCheckRequired: true,
-      wakeUpTarget: 4,
+  it.each([
+    { name: 'no ability', abilities: [], target: 5, conscious: false },
+    {
+      name: 'Pain Resistance',
+      abilities: ['pain-resistance'],
+      target: 4,
       conscious: true,
-    });
-  });
+    },
+    { name: 'Iron Man', abilities: ['iron-man'], target: 5, conscious: false },
+  ])(
+    'sets the wake-up target number with $name',
+    ({ abilities, target, conscious }) => {
+      expect(
+        resolvePilotWakeUpCheck(2, false, abilities, scriptedD6([2, 2])),
+      ).toMatchObject({
+        wakeUpCheckRequired: true,
+        wakeUpTarget: target,
+        conscious,
+      });
+    },
+  );
 
-  it('leaves non-Pain-Resistance wake-up target behavior unchanged', () => {
-    const withIronMan = resolvePilotWakeUpCheck(
-      2,
-      false,
-      ['iron-man'],
-      scriptedD6([2, 2]),
-    );
-    const alreadyConscious = resolvePilotWakeUpCheck(
-      2,
-      true,
-      ['pain-resistance'],
-      scriptedD6([6, 6]),
-    );
-
-    expect(withIronMan).toMatchObject({
-      wakeUpCheckRequired: true,
-      wakeUpTarget: 5,
-      conscious: false,
-    });
-    expect(alreadyConscious).toEqual({ wakeUpCheckRequired: false });
+  it('rolls no wake-up check for a conscious pilot', () => {
+    expect(
+      resolvePilotWakeUpCheck(2, true, ['pain-resistance'], scriptedD6([6, 6])),
+    ).toEqual({ wakeUpCheckRequired: false });
   });
 });

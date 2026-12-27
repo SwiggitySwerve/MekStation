@@ -238,6 +238,14 @@ const PAGES = [
   },
 ] as const;
 
+/** A force as an encounter refers to it, named by its ID. */
+const reference = (forceId: string) => ({
+  forceId,
+  forceName: forceId,
+  totalBV: 100,
+  unitCount: 1,
+});
+
 beforeEach(() => {
   pageLayoutProps.length = 0;
   mockPush.mockClear();
@@ -437,12 +445,6 @@ describe('pilots who could not be loaded', () => {
         },
       ],
     }) as unknown as IForce;
-  const reference = (forceId: string) => ({
-    forceId,
-    forceName: forceId,
-    totalBV: 100,
-    unitCount: 1,
-  });
 
   /** Opens the page while the first answer to the pilot list is a failure. */
   async function openWithoutPilots(
@@ -500,15 +502,9 @@ describe('pilots who could not be loaded', () => {
 });
 
 describe('a battle of a campaign', () => {
-  const side = (forceId: string) => ({
-    forceId,
-    forceName: forceId,
-    totalBV: 100,
-    unitCount: 1,
-  });
   const encounter = makeEncounter({
-    playerForce: side('own'),
-    opponentForce: side('enemy'),
+    playerForce: reference('own'),
+    opponentForce: reference('enemy'),
   });
   /** The force the campaign sent, which names it. */
   const sent = {
@@ -594,8 +590,11 @@ describe('a battle of a campaign', () => {
     routeTo('pre-battle', 'campaignId=camp+1');
     await renderPage(PreBattlePage, {
       ...encounter,
-      playerForce: { ...side('own'), forceName: 'Lanterns Night Raid Lance' },
-      opponentForce: { ...side('enemy'), forceName: 'Night Raid OpFor' },
+      playerForce: {
+        ...reference('own'),
+        forceName: 'Lanterns Night Raid Lance',
+      },
+      opponentForce: { ...reference('enemy'), forceName: 'Night Raid OpFor' },
     });
     expect(screen.getByTestId('player-force-name')).toHaveTextContent(
       /^Lanterns$/,

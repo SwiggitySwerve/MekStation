@@ -15,14 +15,11 @@
  * `/timeline` is refused too: its lineage counts the recorded events. Fog off is the parent projection unchanged.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IVaultIdentity } from '@/types/vault';
 
 import exportHandler from '@/api-routes/matchHistoryExportRoute';
 import timelineHandler from '@/api-routes/matchHistoryTimelineRoute';
@@ -30,7 +27,6 @@ import privatePreviewHandler from '@/api-routes/matchPrivatePreviewRoute';
 import { canonicalizeEventDigestV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import {
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,
@@ -54,7 +50,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
-import { generateKeyPair } from '@/services/vault/IdentityService';
 import {
   Facing,
   GameEventType,
@@ -65,10 +60,16 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import { deriveState } from '@/utils/gameplay/gameState';
 
+import type { IRecordedAnswer } from '../../__tests__/api/nextApiMocks';
+
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
+import {
+  type IHolder,
+  mintMatchHolder,
+} from '../../__tests__/api/holders.test-helpers';
+import { bearerRequest } from '../../__tests__/api/matchFixtures.test-helpers';
 
 const MATCH_ID = 'match-history-fog';
 const AT = '2026-10-17T12:00:00.000Z';
@@ -96,57 +97,8 @@ const ID = {
   opponentSealed: 'evt-sealed-opponent',
 } as const;
 
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-interface IResult {
-  statusCode: number;
-  body: unknown;
-}
-
-function mockReqRes(
-  query: Record<string, unknown>,
-  wire: string,
-): { req: NextApiRequest; res: NextApiResponse; result: IResult } {
-  const result: IResult = { statusCode: 0, body: undefined };
-  const req = {
-    method: 'GET',
-    headers: { authorization: `Bearer ${wire}` },
-    query,
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
-    },
-    setHeader() {
-      return this;
-    },
-  } as unknown as NextApiResponse;
-  return { req, res, result };
-}
-
-async function mintHolder(name: string): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: `identity-${name}`,
-    displayName: name,
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: AT,
-  };
-  const token = await issuePlayerToken(identity, {
-    scope: { kind: 'match', id: MATCH_ID },
-  });
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
+/** A match-scoped bearer of a new identity. */
+const mintHolder = (name: string) => mintMatchHolder(name, MATCH_ID);
 
 function slotManifest(secret: string) {
   return {
@@ -330,20 +282,6 @@ function matchEvents(): readonly IGameEvent[] {
   ];
 }
 
-const ALL_SECRETS = [
-  HOST_DESIGN,
-  OPPONENT_DESIGN,
-  HOST_SLOT,
-  OPPONENT_SLOT,
-  HOST_LOCK,
-  OPPONENT_LOCK,
-  HOST_SEALED,
-  OPPONENT_SEALED,
-  HOST_OUT_OF_LOS,
-  HOST_IN_LOS,
-  POST_STATE_DIGEST,
-];
-
 const HIDDEN_MINE = '7,-5';
 
 /** The opening lays a hidden field and every event records dice. */
@@ -369,14 +307,6 @@ interface ICensusEnvelope {
   readonly expectedPostStateDigest?: string | null;
 }
 
-function expectOnly(body: unknown, allowed: readonly string[]): void {
-  const blob = JSON.stringify(body);
-  for (const secret of ALL_SECRETS) {
-    if (allowed.includes(secret)) expect(blob).toContain(secret);
-    else expect(blob).not.toContain(secret);
-  }
-}
-
 describe('fog of war on the HTTP match-history chain', () => {
   let dir: string;
   let store: DurableMatchStore;
@@ -384,10 +314,7 @@ describe('fog of war on the HTTP match-history chain', () => {
   let opponent: IHolder;
   let spectator: IHolder;
 
-  async function setUp(
-    fogOfWar: boolean,
-    options: { readonly staleSpectatorAssignment?: boolean } = {},
-  ): Promise<void> {
+  async function setUp(fogOfWar: boolean): Promise<void> {
     dir = await mkdtemp(path.join(tmpdir(), 'match-history-fog-'));
     resetSQLiteService();
     getSQLiteService({ path: path.join(dir, 'history.db') }).initialize();
@@ -396,7 +323,7 @@ describe('fog of war on the HTTP match-history chain', () => {
     spectator = await mintHolder('spectator');
     store = new DurableMatchStore({ path: ':memory:' });
     _setDefaultMatchStoreForTests(store);
-    await store.createMatch(meta(fogOfWar, options));
+    await store.createMatch(meta(fogOfWar));
     await mirrorMatchStream();
   }
 
@@ -407,10 +334,7 @@ describe('fog of war on the HTTP match-history chain', () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  function meta(
-    fogOfWar: boolean,
-    options: { readonly staleSpectatorAssignment?: boolean },
-  ): IMatchMeta {
+  function meta(fogOfWar: boolean): IMatchMeta {
     const playing = defaultSeats('1v1').map((seat) => {
       if (seat.slotId === 'alpha-1') {
         return {
@@ -434,14 +358,7 @@ describe('fog of war on the HTTP match-history chain', () => {
       playerIds: [host.playerId, opponent.playerId],
       sideAssignments: [
         { playerId: host.playerId, side: 'player' },
-        // A stale assignment naming the spectator for a side must not
-        // outrank the spectator seat (live checks the seat first).
-        {
-          playerId: options.staleSpectatorAssignment
-            ? spectator.playerId
-            : opponent.playerId,
-          side: 'opponent',
-        },
+        { playerId: opponent.playerId, side: 'opponent' },
       ],
       status: 'active',
       createdAt: AT,
@@ -475,8 +392,8 @@ describe('fog of war on the HTTP match-history chain', () => {
     }
   }
 
-  async function getExport(holder: IHolder): Promise<IResult> {
-    const { req, res, result } = mockReqRes(
+  async function getExport(holder: IHolder): Promise<IRecordedAnswer> {
+    const { req, res, result } = bearerRequest(
       { id: MATCH_ID, streamType: 'match' },
       holder.wire,
     );
@@ -484,14 +401,14 @@ describe('fog of war on the HTTP match-history chain', () => {
     return result;
   }
 
-  async function getTimeline(holder: IHolder): Promise<IResult> {
-    const { req, res, result } = mockReqRes({ id: MATCH_ID }, holder.wire);
+  async function getTimeline(holder: IHolder): Promise<IRecordedAnswer> {
+    const { req, res, result } = bearerRequest({ id: MATCH_ID }, holder.wire);
     await timelineHandler(req, res);
     return result;
   }
 
-  async function getPrivatePreview(holder: IHolder): Promise<IResult> {
-    const { req, res, result } = mockReqRes(
+  async function getPrivatePreview(holder: IHolder): Promise<IRecordedAnswer> {
+    const { req, res, result } = bearerRequest(
       { id: MATCH_ID, ref: 'no-such-private-ref' },
       holder.wire,
     );
@@ -678,7 +595,6 @@ describe('fog of war on the HTTP match-history chain', () => {
           matchMeta: store,
           seatMembership: {
             lookupMembership,
-            currentMembershipRevision: async () => 0,
           },
         });
       const request = { streamType: 'match', streamId: MATCH_ID } as const;

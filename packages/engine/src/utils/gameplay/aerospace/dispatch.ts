@@ -1,6 +1,5 @@
 import type { AerospaceAttackDirection } from './state';
 
-/** The hit location of a target that takes hits as an aircraft does. */
 import { hasSmallCraftUnitType as targetIsSmallCraft } from '../../../types/unit/AerospaceInterfaces';
 import { UnitType } from '../../../types/unit/BattleMechInterfaces';
 import {

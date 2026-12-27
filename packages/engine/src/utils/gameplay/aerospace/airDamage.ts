@@ -22,7 +22,6 @@ import { isRotaryAutocannon, isUltraAutocannon } from '../autocannonModes';
 import { clusterRackSize } from '../clusterWeapons/missileRack';
 import { isFragmentationBin } from '../fragmentation';
 import { flightRanges } from './flightRanges';
-import { isInFlight } from './flightStatus';
 
 /** How a value lands: five points at a time, or in two halves. */
 type AirGroups = 'fives' | 'halves';
@@ -142,8 +141,7 @@ export function airAttackValue(
 ): { readonly value: number; readonly groups: AirGroups } | undefined {
   if (!shot.attackValues || shot.mode === 'Heat') return undefined;
   if (isFragmentationBin(shot.bin)) return undefined;
-  if (!isInFlight(target) && target.combatState?.kind === 'platoon')
-    return undefined;
+  if (target.combatState?.kind === 'platoon') return undefined;
   const groups = groupsOf(shot);
   return (
     groups && { value: shot.attackValues[INDEX[bracketAt(distance)]], groups }

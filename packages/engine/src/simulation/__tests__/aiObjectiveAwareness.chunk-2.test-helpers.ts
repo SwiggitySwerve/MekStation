@@ -1,24 +1,17 @@
 /**
- * Tests for AI objective awareness (A3b) — the objective tier parameters,
- * objective ingestion / classification, the objective layer on the lance
- * plan, objective-seeking movement, and objective-aware target discipline.
- *
- * Covers `add-ai-objective-awareness` Requirements:
- *   - Objective-Awareness Tier Parameters
- *   - Objective Ingestion and Classification
- *   - Objective-Aware Lance Planning
- *   - Objective-Seeking Movement
- *   - Objective-Aware Target Discipline
+ * Tests for AI objective awareness (A3b): objective-seeking movement,
+ * objective-aware target discipline and Veteran determinism.
  */
 
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type { IHexCoordinate } from '@/types/gameplay';
 
 import { Facing, MovementType } from '@/types/gameplay';
+import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 
 import type { IObjectiveLancePlan } from '../ai/AIObjectivePlanner';
 import type { IAILanceContext } from '../ai/BotPlayer';
 import type { IScoreMoveContext } from '../ai/MoveAI';
-import type { IAIUnitState, IBotBehavior, IMove, IWeapon } from '../ai/types';
+import type { IAIUnitState, IBotBehavior, IMove } from '../ai/types';
 
 import {
   AI_TIER_REGISTRY,
@@ -27,60 +20,11 @@ import {
 import { BotPlayer } from '../ai/BotPlayer';
 import { scoreMove } from '../ai/MoveAI';
 import { SeededRandom } from '../core/SeededRandom';
+import { unit, weapon } from './aiObjectiveAwareness.fixtures.test-helpers';
 
 // =============================================================================
 // Fixtures
 // =============================================================================
-
-function weapon(overrides: Partial<IWeapon> = {}): IWeapon {
-  return {
-    id: 'mlas',
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-    ...overrides,
-  };
-}
-
-function unit(
-  overrides: Partial<IAIUnitState> & { unitId: string },
-): IAIUnitState {
-  return {
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    weapons: [weapon()],
-    ammo: {},
-    destroyed: false,
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    ...overrides,
-  };
-}
-
-/** A flat clear-terrain hex grid of the given radius. */
-function makeGrid(radius: number): IHexGrid {
-  const hexes = new Map();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
 
 const ELITE: IBotBehavior = {
   retreatEdge: 'nearest',
@@ -99,7 +43,7 @@ const VETERAN: IBotBehavior = {
 // =============================================================================
 
 describe('scoreMove — objective-seeking movement', () => {
-  const grid = makeGrid(10);
+  const grid = createMinimalGrid(10);
 
   function moveTo(dest: IHexCoordinate): IMove {
     return {
@@ -328,7 +272,7 @@ describe('playAttackPhase — objective-aware target discipline', () => {
 
 describe('A3b determinism — non-objective-aware tiers are unchanged', () => {
   it('a Veteran bot ignores an objective plan threaded into the lance context', () => {
-    const grid = makeGrid(8);
+    const grid = createMinimalGrid(8);
     const veteranUnit = unit({
       unitId: 'vet',
       position: { q: 0, r: 4 },

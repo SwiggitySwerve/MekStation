@@ -3,14 +3,12 @@ import { UnitContract } from '@/types/contracts';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
-import {
-  contractUnitToBVUnit,
-  type IContractBVSource,
-} from '@/utils/construction/contractBVUnitAdapter';
+import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
 
 import { toVehicleBVInputFromUnit } from '../vehicleBVAdapter';
 import { calculateVehicleOffensiveBV } from '../vehicleBVOffensive';
 import { type VehicleBVInput } from '../vehicleBVTypes';
+import { toVehicleSource } from './vehicleBV.contractSource.test-helpers';
 
 // MegaMek 48fcb2f64 MiscType.java:1322-1347 and BVCalculator.java:845-882.
 describe('vehicle linked PPC capacitor BV', () => {
@@ -21,7 +19,6 @@ describe('vehicle linked PPC capacitor BV', () => {
     ['zephyr-hovertank-omnidrone-prime', 694],
   ])('%s matches pinned Java', (id, expected) => {
     const unit = catalogUnitById(`vehicles:${id}`);
-    expect(unit).not.toBeNull();
     expect(calculateUnitBV(unit)).toBe(expected);
   });
 
@@ -63,14 +60,7 @@ it('uses domain metadata year for the native Clan PPC capacitor gate', () => {
   );
   if (source.unitType !== UnitType.VEHICLE)
     throw new Error('Expected a vehicle source fixture');
-  if (source.tonnage === undefined || !source.movement || !source.armor)
-    throw new Error('Missing fixture facts');
-  const vehicle = contractUnitToBVUnit({
-    ...source,
-    tonnage: source.tonnage,
-    armor: source.armor,
-    movement: source.movement as IContractBVSource['movement'],
-  });
+  const vehicle = contractUnitToBVUnit(toVehicleSource(source));
   if (vehicle.unitType !== UnitType.VEHICLE)
     throw new Error('Expected a vehicle fixture');
   const linkedBV = (year: number) => {

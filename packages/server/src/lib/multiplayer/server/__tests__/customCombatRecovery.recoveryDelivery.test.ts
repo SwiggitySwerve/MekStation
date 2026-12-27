@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
@@ -22,19 +21,16 @@ import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
-import {
-  GameEventType,
-  type IGameCreatedPayload,
-  type IGameEvent,
-} from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
-import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { ServerMatchHost } from '../ServerMatchHost';
+import { snapshotIds, unitFieldIds } from './constructionScanners.test-helpers';
+import { createdPayload, persistCustomUnit } from './customAtlas.test-helpers';
+import { RecordingSocket } from './recordingSocket.test-helpers';
 
 const AT = '3025-09-09T00:00:00.000Z';
 const MATCH_ID = 'custom-combat-recovery-delivery';
@@ -46,77 +42,6 @@ let dir = '';
 let sqlitePath = '';
 let matchDbPath = '';
 let store: DurableMatchStore;
-
-function libraryPayload(
-  variant: string,
-  leftArm: number,
-): Record<string, unknown> {
-  return {
-    ...atlas,
-    id: 'ignored-inner-id',
-    variant,
-    armor: {
-      ...atlas.armor,
-      allocation: { ...atlas.armor.allocation, LEFT_ARM: leftArm },
-    },
-  };
-}
-
-/** Persist one saved design and return the `custom-` reference it got. */
-function persistCustomUnit(variant: string, leftArm: number): string {
-  const created = getUnitRepository().create({
-    chassis: 'Atlas',
-    variant,
-    data: libraryPayload(variant, leftArm),
-    notes: 'recovery-delivery redaction fixture',
-  });
-  if (!created.success || !created.data) {
-    throw new Error(
-      `custom unit create failed: ${created.error?.message ?? 'unknown'}`,
-    );
-  }
-  return created.data.id;
-}
-
-function createdPayload(events: readonly IGameEvent[]): IGameCreatedPayload {
-  const created = events.find(
-    (event) => event.type === GameEventType.GameCreated,
-  );
-  if (!created) {
-    throw new Error('expected GameCreated in the persisted log');
-  }
-  return created.payload as IGameCreatedPayload;
-}
-
-function makeSocket(): IMatchSocket & { sent: IServerMessage[] } {
-  const sent: IServerMessage[] = [];
-  return {
-    send: (data) => {
-      sent.push(JSON.parse(data) as IServerMessage);
-    },
-    close: () => {},
-    readyState: 1,
-    sent,
-  };
-}
-
-/**
- * Every `customUnitDefinition.id` anywhere in a delivered structure.
- * Same shape the live transport suite uses, so the two answers are
- * directly comparable rather than merely similar.
- */
-function snapshotIds(value: unknown): string[] {
-  if (Array.isArray(value)) return value.flatMap(snapshotIds);
-  if (!value || typeof value !== 'object') return [];
-  const record = value as Record<string, unknown>;
-  const snapshot = record.customUnitDefinition as { id?: string } | undefined;
-  return [
-    ...(snapshot?.id ? [snapshot.id] : []),
-    ...Object.entries(record)
-      .filter(([key]) => key !== 'customUnitDefinition')
-      .flatMap(([, child]) => snapshotIds(child)),
-  ];
-}
 
 function matchMeta(ownerRef: string, opponentRef: string): IMatchMeta {
   const seats = addSpectatorSeat(
@@ -162,58 +87,20 @@ function matchMeta(ownerRef: string, opponentRef: string): IMatchMeta {
   };
 }
 
-function unitFieldIds(
-  value: unknown,
-  field: 'weaponLocationById' | 'ammoConstruction' | 'criticalSlotManifest',
-): string[] {
-  if (Array.isArray(value)) {
-    return value.flatMap((item) => unitFieldIds(item, field));
-  }
-  if (!value || typeof value !== 'object') return [];
-  const record = value as Record<string, unknown>;
-  const unitId = typeof record.id === 'string' ? record.id : undefined;
-  const present =
-    unitId !== undefined && record[field] !== undefined ? [unitId] : [];
-  // A view names an own unit twice: in its roster and in its state.
-  return [
-    ...new Set([
-      ...present,
-      ...Object.entries(record)
-        .filter(
-          ([key]) =>
-            key !== 'customUnitDefinition' &&
-            key !== 'weaponLocationById' &&
-            key !== 'ammoConstruction' &&
-            key !== 'criticalSlotManifest',
-        )
-        .flatMap(([, child]) => unitFieldIds(child, field)),
-    ]),
-  ];
+interface IPrivateConstruction {
+  readonly snapshots: string[];
+  readonly weaponLocations: string[];
+  readonly ammoConstruction: string[];
+  readonly criticalSlotManifests: string[];
 }
 
 /** What each audience actually receives on its join-replay stream. */
-async function deliveredPrivateConstruction(host: ServerMatchHost): Promise<
-  Record<
-    Viewer,
-    {
-      readonly snapshots: string[];
-      readonly weaponLocations: string[];
-      readonly ammoConstruction: string[];
-      readonly criticalSlotManifests: string[];
-    }
-  >
-> {
-  const delivered = {} as Record<
-    Viewer,
-    {
-      readonly snapshots: string[];
-      readonly weaponLocations: string[];
-      readonly ammoConstruction: string[];
-      readonly criticalSlotManifests: string[];
-    }
-  >;
+async function deliveredPrivateConstruction(
+  host: ServerMatchHost,
+): Promise<Record<Viewer, IPrivateConstruction>> {
+  const delivered = {} as Record<Viewer, IPrivateConstruction>;
   for (const viewer of VIEWERS) {
-    const socket = makeSocket();
+    const socket = new RecordingSocket();
     expect(await host.admitSocket(socket, viewer)).not.toBeNull();
     await host.handleSessionJoin(
       socket,
@@ -223,14 +110,17 @@ async function deliveredPrivateConstruction(host: ServerMatchHost): Promise<
       undefined,
       REPLAY_FIDELITY_READER_MAX_VERSION,
     );
-    expect(socket.sent.some((message) => message.kind === 'ReplayEnd')).toBe(
+    expect(socket.frames.some((message) => message.kind === 'ReplayEnd')).toBe(
       true,
     );
     delivered[viewer] = {
-      snapshots: snapshotIds(socket.sent),
-      weaponLocations: unitFieldIds(socket.sent, 'weaponLocationById'),
-      ammoConstruction: unitFieldIds(socket.sent, 'ammoConstruction'),
-      criticalSlotManifests: unitFieldIds(socket.sent, 'criticalSlotManifest'),
+      snapshots: snapshotIds(socket.frames),
+      weaponLocations: unitFieldIds(socket.frames, 'weaponLocationById'),
+      ammoConstruction: unitFieldIds(socket.frames, 'ammoConstruction'),
+      criticalSlotManifests: unitFieldIds(
+        socket.frames,
+        'criticalSlotManifest',
+      ),
     };
   }
   return delivered;
@@ -265,20 +155,12 @@ describe('the recovery delivery stream redacts like the live one', () => {
       store,
       await buildMatchHostBootstrapFromMeta(meta),
     );
-    // `create` persists GameCreated on its own microtask chain.
-    for (let attempt = 0; attempt < 50; attempt += 1) {
-      if ((await store.getEvents(MATCH_ID)).length > 0) break;
-      await Promise.resolve();
-    }
+    await live.whenOpeningSaved();
     expect(
       snapshotIds(createdPayload(await store.getEvents(MATCH_ID))),
     ).toEqual([ownerRef, opponentRef]);
 
-    // Captured, not yet asserted: the RECOVERED delivery is what this
-    // row is about, so it is the one compared against the literal
-    // first. Asserting the live host here instead would let a mutation
-    // that removes the redaction die on the live path and never reach
-    // the recovery claim - which is the inference this row replaces.
+    // Captured, not yet asserted: the recovered delivery is compared first.
     const liveDelivery = await deliveredPrivateConstruction(live);
 
     // Delete both designs: a recovery stream that reached the mutable

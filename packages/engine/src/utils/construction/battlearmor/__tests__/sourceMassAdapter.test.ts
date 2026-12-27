@@ -9,23 +9,12 @@ import {
   computeBattleArmorStructureWeightTons,
   computeBattleArmorTurretWeightTons,
 } from '../sourceStructure';
+import { parseBattleArmorTags } from './blkFixtures.test-helpers';
 
 // Pinned MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 & mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985.
 const parser = new BlkParserService();
-
-function parseBlk(tags: Record<string, string>) {
-  const text = Object.entries({
-    UnitType: 'BattleArmor',
-    Name: 'Fixture BA',
-    year: '3064',
-    ...tags,
-  })
-    .map(([tag, value]) => `<${tag}>\n${value}\n</${tag}>`)
-    .join('\n');
-  const parsed = parser.parse(text);
-  if (!parsed.success) throw new Error(parsed.error.errors.join('; '));
-  return parsed.data.document;
-}
+const parseBlk = (tags: Record<string, string>) =>
+  parseBattleArmorTags('3064', tags);
 
 describe('deriveBattleArmorSourceMass (pinned MegaMek 48fcb2f64)', () => {
   // MiscType.java:4982-4989,5008-5017 at the pin. These identifiers

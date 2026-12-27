@@ -1,7 +1,6 @@
 /**
  * Replay recoverable artist pieces against the verified, untouched GLB.
  * The stripped body and its encoded library never cross the worker boundary.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

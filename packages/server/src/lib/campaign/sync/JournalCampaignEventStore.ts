@@ -16,11 +16,6 @@
  * equation is the default. An explicit `expectedRevision` overrides it
  * so a batch can land on a branch whose head is not the campaign
  * sequence.
- *
- * Cutover flag: `CAMPAIGN_JOURNAL_AUTHORITY_ENABLED` is `true`.
- * `isCampaignJournalAuthorityEnabled` answers it, so a campaign create or
- * adoption appends its genesis and journal-native marker. Explicit test/dev
- * adapters remain available either way.
  */
 
 import type Database from 'better-sqlite3';
@@ -78,6 +73,7 @@ import {
  * Cutover flag, on in production with no override: the campaign
  * routes read it through `isCampaignJournalAuthorityEnabled`, so every
  * create and adoption appends its genesis and journal-native marker.
+ * Explicit test/dev adapters remain available either way.
  */
 export const CAMPAIGN_JOURNAL_AUTHORITY_ENABLED = true;
 
@@ -367,13 +363,7 @@ async function appendControlledCampaignBatch(
       ? await journal.appendWithExtension(
           batch,
           (db, append) => {
-            const recorded =
-              db
-                .prepare(
-                  'SELECT 1 AS ok FROM event_journal_batches WHERE command_id = ?',
-                )
-                .get(batch.commandId) !== undefined;
-            if (recorded) return append();
+            if (journal.hasCommandId(batch.commandId)) return append();
             // A live host may predate the damage. Do not rewrite its row
             // or append events even if its in-memory state is still sound.
             if (canWrite && !canWrite(db, input.campaignId))
@@ -444,17 +434,12 @@ async function appendControlledCampaignBatch(
   return { kind: 'integrity-conflict' };
 }
 
-/**
- * `ICampaignEventStore` over the shared journal. Single-event appends are
- * one-event command batches (commandId = the deterministic event id), so
- * the existing `CampaignEventLog` facade and host keep working unchanged
- * with the cutover flag on.
- */
 export {
   CAMPAIGN_STREAM_TYPE,
   CampaignStaleBranchError,
 } from '@/lib/campaign/sync/campaignBranchRule';
 
+/** `ICampaignEventStore` over the shared journal, written one command batch at a time. */
 export class JournalCampaignEventStore implements ICampaignEventStore {
   // Port members are assigned only when a server site passes capabilityPorts; declare keeps them on the type with no runtime emit and no class/interface merge.
   declare readBranch: IEventHistoryBranchPort['readBranch'];

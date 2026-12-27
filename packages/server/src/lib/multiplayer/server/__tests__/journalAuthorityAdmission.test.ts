@@ -28,7 +28,6 @@ import { type IMatchJournalAuthorityBaseline } from '@/lib/multiplayer/server/ma
 import { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
 import {
   GameEventType,
   GamePhase,
@@ -37,30 +36,9 @@ import {
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
 
-const MATCH_ID = 'match-journal-admission';
+import { digestLockRoster } from './commandDigestLock.test-helpers';
 
-function twoSidedRoster(): IGameUnit[] {
-  return [
-    {
-      id: 'lock-player',
-      name: 'lock-player',
-      side: GameSide.Player,
-      unitRef: 'lock-player',
-      pilotRef: 'lock-player-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'lock-opponent',
-      name: 'lock-opponent',
-      side: GameSide.Opponent,
-      unitRef: 'lock-opponent',
-      pilotRef: 'lock-opponent-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ] as IGameUnit[];
-}
+const MATCH_ID = 'match-journal-admission';
 
 function intent(intentId: string, matchId: string): IIntent {
   return {
@@ -140,18 +118,12 @@ async function makeHost(options: {
     grid: createMinimalGrid(4),
     playerUnits: [],
     opponentUnits: [],
-    gameUnits: twoSidedRoster(),
+    gameUnits: digestLockRoster(),
     diceSeed: 42,
     journalAuthority: options.journalAuthority,
     privacyGates: options.privacyGates,
   });
-  const deadline = Date.now() + 1000;
-  while ((await store.getEvents(matchId)).length < 2) {
-    if (Date.now() > deadline) {
-      throw new Error('initial events did not persist');
-    }
-    await Promise.resolve();
-  }
+  await host.whenOpeningSaved();
   return { host, store };
 }
 
@@ -168,7 +140,6 @@ describe('journal authority admission', () => {
       journalAuthority: true,
     });
 
-    // Falsification: expect(host.isJournalAuthorityEnabled()).toBe(false)
     expect(host.isJournalAuthorityEnabled()).toBe(true);
     const baseline = store.getJournalAuthorityBaseline('match-admit-happy');
     expect(baseline).not.toBeNull();
@@ -184,10 +155,7 @@ describe('journal authority admission', () => {
     expect(getJournalAuthorityAdmissionRefusal('match-admit-happy')).toBeNull();
 
     await host.handleIntent(intent('lock-1', host.matchId));
-    // Task 1.3, sub-prefix 3: the first command no longer writes a
-    // started marker. The admission baseline asserted above is the
-    // pre-command record this row is named for; "started" is the
-    // mirrored journal head, which an in-memory store does not have.
+    // Commands write no started marker.
     expect(await store.getJournalAuthorityStarted!(host.matchId)).toBeNull();
   });
 
@@ -201,7 +169,6 @@ describe('journal authority admission', () => {
       privacyGates: missingGates(),
     });
 
-    // Falsification: admit when viewerPublicationBoundary is null
     expect(host.isJournalAuthorityEnabled()).toBe(false);
     expect(
       getJournalAuthorityAdmissionRefusal('match-admit-gates')?.reason,
@@ -257,23 +224,18 @@ describe('journal authority admission', () => {
         grid: createMinimalGrid(4),
         playerUnits: [],
         opponentUnits: [],
-        gameUnits: twoSidedRoster(),
+        gameUnits: digestLockRoster(),
         diceSeed: 42,
         journalAuthority: true,
       });
 
-      // MUTATION B: let an imported match through — this row reds
       expect(host.isJournalAuthorityEnabled()).toBe(false);
       expect(store.getJournalAuthorityBaseline(matchId)).toBeNull();
       expect(getJournalAuthorityAdmissionRefusal(matchId)?.reason).toBe(
         'imported-legacy',
       );
 
-      const deadline = Date.now() + 1000;
-      while ((await store.getEvents(matchId)).length < 4) {
-        if (Date.now() > deadline) break;
-        await Promise.resolve();
-      }
+      await host.whenOpeningSaved();
       await host.handleIntent(intent('lock-1', matchId));
       expect(await store.getJournalAuthorityStarted(matchId)).toBeNull();
     } finally {
@@ -300,7 +262,6 @@ describe('journal authority admission', () => {
         genesis.digest,
       );
 
-      // Falsification: INSERT OR REPLACE / UPDATE the digest
       expect(() =>
         store.insertJournalAuthorityBaseline({
           ...genesis,
@@ -338,7 +299,6 @@ describe('journal authority admission', () => {
       journalAuthority: true,
     });
 
-    // Falsification: write a baseline while mode is off
     expect(matchJournalAuthority.getCombatJournalAuthorityMode()).toBe('off');
     expect(host.isJournalAuthorityEnabled()).toBe(true);
     expect(store.getJournalAuthorityBaseline('match-admit-off')).toBeNull();

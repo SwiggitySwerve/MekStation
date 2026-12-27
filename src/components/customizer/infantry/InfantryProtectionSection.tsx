@@ -8,19 +8,13 @@ import type {
 import { Select } from '@/components/ui/Input';
 
 import { CheckField, EditorCard, FieldGrid } from '../shared/EditorParts';
-import { SNEAK_SUIT_MOTIVE_ERROR } from './InfantryBuildTab.logic';
+import {
+  SNEAK_SUIT_MOTIVE_ERROR,
+  type InfantryProtectionControls,
+} from './InfantryBuildTab.logic';
 
-interface InfantryProtectionSectionProps {
+interface InfantryProtectionSectionProps extends InfantryProtectionControls {
   readOnly: boolean;
-  armorKit: InfantryArmorKit;
-  armorKitOptions: readonly InfantryArmorKit[];
-  specialization: InfantrySpecialization;
-  specializationOptions: readonly InfantrySpecialization[];
-  hasAntiMechTraining: boolean;
-  showSneakSuitError: boolean;
-  setArmorKit: (kit: InfantryArmorKit) => void;
-  setSpecialization: (specialization: InfantrySpecialization) => void;
-  setAntiMechTraining: (enabled: boolean) => void;
 }
 
 export function InfantryProtectionSection({

@@ -62,7 +62,6 @@ export function linkMachineGunArrayBVWeapons<Location>(
     const group = array.arrayGroup;
     if (!group) continue;
     let base = 0;
-    let count = 0;
     const linkedGuns: IMachineGunArrayBVWeapon<Location>[] = [];
     const eligible = (w: IMachineGunArrayBVWeapon<Location>) =>
       !used.has(w) && w.ammoGroup === group && !w.arrayGroup;
@@ -70,16 +69,15 @@ export function linkMachineGunArrayBVWeapons<Location>(
       used.add(w);
       linkedGuns.push(w);
       base += w.baseBV;
-      count++;
     };
     for (const mount of criticalSlots?.get(array.location) ?? []) {
       if (mount && mount.location === array.location && eligible(mount)) {
         assign(mount);
-        if (count >= 4) break;
-      } else if (count > 0) break;
+        if (linkedGuns.length >= 4) break;
+      } else if (linkedGuns.length > 0) break;
     }
     // Native fallback applies only when critical scanning linked no guns.
-    if (count === 0)
+    if (linkedGuns.length === 0)
       for (let i = 0; i < 4; i++) {
         const unmatched = linkBVWeapons(weapons, [array], eligible, assign);
         if (unmatched.length) break;
@@ -285,12 +283,7 @@ export function linkMountedWeaponBVModifiers<
       !w.artemisType && (type === 'risc' ? isRiscLaser(w.id) : w.compatible);
     const previous =
       type === 'risc'
-        ? weapons.find(
-            (w) =>
-              order.get(w) === index - 1 &&
-              w.location === mount.location &&
-              eligible(w),
-          )
+        ? weapons.find((w) => order.get(w) === index - 1)
         : undefined;
     unmatched.push(
       ...linkBVWeapons(

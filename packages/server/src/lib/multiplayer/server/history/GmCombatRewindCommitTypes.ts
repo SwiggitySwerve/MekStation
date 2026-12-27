@@ -1,11 +1,4 @@
-/**
- * Closed result vocabulary for the combat rewind COMMIT.
- *
- * Preview members are reused verbatim so a surface that already branches
- * on `GmCombatRewindPreviewRefusal` can keep one switch. The three
- * extra members are commit-only: they name failures that a read-only
- * preview cannot produce.
- */
+/** What a rewind commit needs, and how its errors become refusals. */
 
 import type Database from 'better-sqlite3';
 
@@ -13,7 +6,6 @@ import type { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journ
 import type { IBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import type { ICandidateVerificationOptions } from '@/lib/events/journal/EventHistoryCandidateVerification';
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
-import type { IEventHistoryCorrectionLease } from '@/lib/events/journal/EventHistoryCorrectionLeaseContract';
 import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryImpactDerivation';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import type { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
@@ -52,14 +44,6 @@ export interface IGmCombatRewindCommitDeps<
   readonly owner: string;
   readonly ttlMs?: number;
   readonly nowIso: () => string;
-  /**
-   * Fires while the lease is live (after acquire, and again just before
-   * activate) so a test can observe the shipped 14.3 window without a
-   * new gate here.
-   */
-  readonly onLeaseHeld?: (
-    lease: IEventHistoryCorrectionLease,
-  ) => void | Promise<void>;
 }
 
 export function refuseCommit(

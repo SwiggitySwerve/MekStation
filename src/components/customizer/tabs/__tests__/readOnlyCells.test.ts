@@ -4,7 +4,6 @@
  * still saves.
  */
 import fs from 'node:fs';
-import path from 'node:path';
 
 import { buildLocationSlots } from '@/components/customizer/tabs/CriticalSlotsTab.slotBuilders';
 import { keptSourceCells } from '@/services/construction/editableMechProjection';
@@ -28,13 +27,9 @@ import {
 } from '../CriticalSlotsTab.slotActions';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 beforeAll(async () => {

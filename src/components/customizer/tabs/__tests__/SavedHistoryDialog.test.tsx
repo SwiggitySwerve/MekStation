@@ -135,11 +135,8 @@ describe('SavedHistoryDialog session keying', () => {
       }));
   });
 
-  it('starts fresh with no previous rows and Restore disabled in the first open commit for another unit', async () => {
-    const onClose = jest.fn();
-    const onRestoreDraft = jest.fn().mockResolvedValue(undefined);
-    const lbCommits: CommitSnapshot[] = [];
-
+  /** Opens A, selects its loaded v2, then closes the host with empty props. */
+  async function openThenClose(onClose: () => void, onRestoreDraft: jest.Mock) {
     const view = render(
       <SavedHistoryHost
         isOpen={false}
@@ -184,6 +181,15 @@ describe('SavedHistoryDialog session keying', () => {
         onRestoreDraft={onRestoreDraft}
       />,
     );
+    return view;
+  }
+
+  it('starts fresh with no previous rows and Restore disabled in the first open commit for another unit', async () => {
+    const onClose = jest.fn();
+    const onRestoreDraft = jest.fn().mockResolvedValue(undefined);
+    const lbCommits: CommitSnapshot[] = [];
+
+    const view = await openThenClose(onClose, onRestoreDraft);
 
     view.rerender(
       <SavedHistoryHost
@@ -222,49 +228,7 @@ describe('SavedHistoryDialog session keying', () => {
     const onRestoreDraft = jest.fn().mockResolvedValue(undefined);
     let clickOnFirstCommit = false;
 
-    const view = render(
-      <SavedHistoryHost
-        isOpen={false}
-        tabId=""
-        libraryId=""
-        unitName=""
-        currentVersion={0}
-        onClose={onClose}
-        onRestoreDraft={onRestoreDraft}
-      />,
-    );
-
-    view.rerender(
-      <SavedHistoryHost
-        isOpen
-        tabId="tab-a"
-        libraryId="LA"
-        unitName="Atlas AS7-D"
-        currentVersion={3}
-        onClose={onClose}
-        onRestoreDraft={onRestoreDraft}
-      />,
-    );
-
-    await settle();
-    fireEvent.click(screen.getByRole('button', { name: /^v2\b/ }));
-    await settle();
-    expect(screen.getByText('Version 2 Details')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Restore v2 into Draft' }),
-    ).toBeEnabled();
-
-    view.rerender(
-      <SavedHistoryHost
-        isOpen={false}
-        tabId=""
-        libraryId=""
-        unitName=""
-        currentVersion={0}
-        onClose={onClose}
-        onRestoreDraft={onRestoreDraft}
-      />,
-    );
+    const view = await openThenClose(onClose, onRestoreDraft);
 
     clickOnFirstCommit = true;
     view.rerender(

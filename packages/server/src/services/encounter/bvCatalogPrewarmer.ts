@@ -35,11 +35,6 @@ import type { ICanonicalUnitService } from '@/services/units/CanonicalUnitServic
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import {
-  applyPrewarmedBV,
-  getPrewarmSource,
-  type PrewarmSource,
-} from '@/services/encounter/bvCatalogPrewarmer.helpers';
-import {
   buildBVReportLookupFromJson,
   normalizeValidBV,
   resolveCatalogEntryIdentity,
@@ -47,6 +42,32 @@ import {
   type ResolvedCatalogEntryIdentity,
 } from '@/services/units/catalogBVReport';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+
+export type PrewarmSource = 'report' | 'fallback' | 'mixed';
+
+function getPrewarmSource(
+  reportHits: number,
+  fallbackHits: number,
+): PrewarmSource {
+  if (reportHits > 0 && fallbackHits > 0) return 'mixed';
+  if (reportHits > 0) return 'report';
+  return 'fallback';
+}
+
+/**
+ * A legitimate zero BV stays on the entry (MegaMek `48fcb2f64`
+ * `battlevalue/BVCalculator.java:232-242`); an unavailable one leaves no `bv`.
+ */
+function applyPrewarmedBV(
+  entry: IUnitIndexEntry,
+  bv: number | undefined,
+): IUnitIndexEntry {
+  if (bv !== undefined) {
+    return { ...entry, bv };
+  }
+  const { bv: _unavailable, ...withoutBV } = entry;
+  return withoutBV;
+}
 
 export interface PrewarmOptions {
   /** Explicit BV report path override; automatic prewarming never reads disk reports. */

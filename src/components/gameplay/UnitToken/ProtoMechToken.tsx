@@ -6,7 +6,7 @@
  * cluster within the single hex token using a point-of-5 arrangement.
  *
  * Indicators:
- *   - Glider mode: extended triangular wing overlays replace the standard body
+ *   - Glider mode: extended triangular wing overlays added to the body
  *   - Main gun: small weapon-circle symbol overlay
  *   - 6-hex facing arrow (ProtoMechs use the same facing rules as mechs)
  */
@@ -91,7 +91,6 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
         strokeWidth={TOKEN_BODY_STROKE_WIDTH}
       />
 
-      {/* Glider wing overlays — extended triangles replacing normal body */}
       {isGlider && (
         <g data-testid="proto-glider-wings">
           <polygon
@@ -160,12 +159,10 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
         </g>
       )}
 
-      {/* Designation label */}
       <TokenDesignationLabel y={PROTO_RING_RADIUS + 10} fontSize={7}>
         {token.designation}
       </TokenDesignationLabel>
 
-      {/* Destroyed cross overlay */}
       {isDestroyed && <DestroyedCrossOverlay xRadius={10} strokeWidth={2.5} />}
     </>
   );

@@ -96,18 +96,23 @@ it('reserves the secondary portion of a fixed Omni mount', () => {
   expect(store.getState().isModified).toBe(false);
 });
 
+const layoutOf = (
+  state: ReturnType<ReturnType<typeof createStore>['getState']>,
+) => ({
+  equipment: state.equipment,
+  engineType: state.engineType,
+  engineRating: state.engineRating,
+  gyroType: state.gyroType,
+  configuration: state.configuration,
+  isOmni: false,
+});
+
 it.each([compactEquipmentSlots, sortEquipmentBySize])(
   'organizes a split mount without losing either part (%p)',
   (organize) => {
     const store = createStore();
     const before = store.getState();
-    const result = organize(
-      before.equipment,
-      before.engineType,
-      before.engineRating,
-      before.gyroType,
-      before.configuration,
-    );
+    const result = organize(layoutOf(before));
     expect(result.unassigned).toEqual([]);
     before.bulkUpdateEquipmentLocations(result.assignments);
     expect(store.getState().equipment[0]).toEqual(cannon);
@@ -130,13 +135,7 @@ it('keeps the original layout when one portion cannot be organized', () => {
   };
   store.setState({ equipment: [invalid, neighbor] });
   const before = store.getState();
-  const result = compactEquipmentSlots(
-    before.equipment,
-    before.engineType,
-    before.engineRating,
-    before.gyroType,
-    before.configuration,
-  );
+  const result = compactEquipmentSlots(layoutOf(before));
   before.bulkUpdateEquipmentLocations(result.assignments);
   expect(store.getState().equipment).toEqual([invalid, neighbor]);
 });

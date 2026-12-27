@@ -1,6 +1,5 @@
 /**
- * Real edited-store VehicleStatusBar tests for small & medium support vehicles,
- * unmodified combat vehicle controls, and fail-closed completeness (Issue 2).
+ * Real edited-store VehicleStatusBar tests: support edits and fail-closed mass.
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -8,8 +7,6 @@ import React from 'react';
 
 import type { IEquipmentItem } from '@/types/equipment';
 
-import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   createVehicleStore,
   VehicleStoreContext,
@@ -22,9 +19,13 @@ import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
-import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
+import {
+  createDefaultVehicleState,
+  createEmptyVehicleArmorAllocation,
+} from '@/unit-editor/vehicleState';
 
 import { VehicleStatusBar } from '../VehicleStatusBar';
+import { resetFakeCatalog } from './VehicleStatusBar.test-support';
 
 const catalog = new Map<string, IEquipmentItem>();
 
@@ -37,12 +38,10 @@ const supportArmor = {
 };
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({
-    isReady: true,
-    status: 'ready',
-    error: null,
-    recheckReady: jest.fn(),
-  }),
+  useEquipmentRegistry: () =>
+    jest
+      .requireActual('@/hooks/__tests__/equipmentRegistryHook.test-helpers')
+      .equipmentRegistryHookResult('ready'),
 }));
 
 const SUPPORT_LASER: IEquipmentItem = {
@@ -78,14 +77,8 @@ function expectChecks(text: string) {
 }
 
 beforeEach(() => {
-  localStorage.clear();
-  catalog.clear();
+  resetFakeCatalog(catalog);
   catalog.set(SUPPORT_LASER.id, SUPPORT_LASER);
-  jest.restoreAllMocks();
-  jest.spyOn(getEquipmentRegistry(), 'isReady').mockReturnValue(true);
-  jest
-    .spyOn(getEquipmentLookupService(), 'getMountedById')
-    .mockImplementation((id) => catalog.get(id));
 });
 
 describe('VehicleStatusBar support editor live updates and fail-closed UI', () => {
@@ -106,11 +99,7 @@ describe('VehicleStatusBar support editor live updates and fail-closed UI', () =
       ...supportArmor,
       armorType: ArmorTypeEnum.STANDARD,
       armorAllocation: {
-        ...createDefaultVehicleState({
-          name: 'x',
-          tonnage: 4.999,
-          techBase: TechBase.INNER_SPHERE,
-        }).armorAllocation,
+        ...createEmptyVehicleArmorAllocation(),
         [VehicleLocation.FRONT]: 3,
         [VehicleLocation.LEFT]: 2,
         [VehicleLocation.RIGHT]: 2,
@@ -237,11 +226,7 @@ describe('VehicleStatusBar support editor live updates and fail-closed UI', () =
       ...supportArmor,
       armorType: ArmorTypeEnum.STANDARD,
       armorAllocation: {
-        ...createDefaultVehicleState({
-          name: 'x',
-          tonnage: 20,
-          techBase: TechBase.INNER_SPHERE,
-        }).armorAllocation,
+        ...createEmptyVehicleArmorAllocation(),
         [VehicleLocation.FRONT]: 4,
       },
       powerAmpWeight: 0,

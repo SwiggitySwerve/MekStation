@@ -1,9 +1,3 @@
-/**
- * BLK Parser Service Tests
- *
- * Tests parsing of BLK files for various unit types.
- */
-
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { BlkParserService } from '../BlkParserService';
@@ -163,7 +157,6 @@ biped
       expect(result.data.document.jumpingMP).toBe(3);
       expect(result.data.document.weightClass).toBe(1);
 
-      expect(result.data.document.equipmentByLocation['Squad']).toBeDefined();
       expect(result.data.document.equipmentByLocation['Squad']).toContain(
         'BADavidLightGaussRifle:RA',
       );

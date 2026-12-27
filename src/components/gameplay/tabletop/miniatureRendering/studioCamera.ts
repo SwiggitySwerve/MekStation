@@ -1,7 +1,6 @@
 import type { TabletopVertexProjector } from '../mechMeshGround';
 
 /** The same view for pre-rendered thumbnails and the live workshop.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { rotateMapPoint } from '../../HexMapDisplay/projection';
 

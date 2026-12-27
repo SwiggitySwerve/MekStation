@@ -13,21 +13,14 @@ import { asOrdered } from '../../acquisition/searchPlaces';
 import { createAcquisitionRequest } from '../../acquisition/shoppingList';
 import { unitNewPrice } from '../../maxState/unitNewPrice';
 import { orderRating } from '../orderedKind';
+import { fiftyTonMek } from './mekDesign.test-helpers';
 
 const limits = (unitId: string, armor: string, structure: string) => ({
   unitId,
   newPrice: unitNewPrice({
-    unitType: 'BattleMech',
-    techBase: 'INNER_SPHERE',
-    tonnage: 50,
-    engine: { type: 'FUSION', rating: 200 },
-    gyro: { type: 'STANDARD' },
-    cockpit: 'STANDARD',
+    ...fiftyTonMek,
     structure: { type: structure },
     armor: { type: armor, allocation: {} },
-    movement: { walk: 4, jump: 0 },
-    equipment: [],
-    criticalSlots: {},
   }),
   maxArmorPerLocation: {},
   maxStructurePerLocation: {},

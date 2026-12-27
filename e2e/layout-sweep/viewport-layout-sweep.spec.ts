@@ -5,12 +5,10 @@
  *  - The directly navigable screens (standalone + recovery +
  *    static-catalog): each test navigates once, then loops the four
  *    canonical sweep viewports (`SWEEP_VIEWPORTS`).
- *  - The 17 navigation-pack-seeded campaign screens (task 5.1, design D5/D10a):
- *    one `loadCampaignPack('navigation-briefing', ...)` call per worker
- *    (`test.beforeAll`, amortized across every test in the describe block --
- *    "seed once, sweep many"), then 16 direct-`goto` subroutes against the
- *    stamped campaign id read from the loader's post-navigation URL, plus
- *    the mission-launch screen reached by front-door in-page discovery from
+ *  - Campaign-pack-seeded screens (design D5/D10a): each campaign group
+ *    seeds once per worker (`test.beforeAll`), reads the campaign id from the
+ *    loader's final URL and goes straight to each subroute, except the
+ *    mission-launch screen, reached by front-door in-page discovery from
  *    the pack-seeded missions screen (goto missions, click the mission's
  *    launch-briefing affordance -- never construct a mission id, never
  *    actuate the launch control itself).
@@ -238,6 +236,21 @@ async function runViewportChecks(
 // Group 1: directly navigable screens.
 // =============================================================================
 
+/** Resizes to each sweep viewport in turn and runs the checks there. */
+async function checkAtEveryViewport(
+  page: Page,
+  entry: SweepCheckable,
+): Promise<void> {
+  for (const viewport of SWEEP_VIEWPORTS) {
+    await page.setViewportSize({
+      width: viewport.width,
+      height: viewport.height,
+    });
+    await page.waitForTimeout(VIEWPORT_SETTLE_MS);
+    await runViewportChecks(page, entry, viewport);
+  }
+}
+
 test.describe('Viewport layout sweep', () => {
   for (const entry of SWEPT_NOW_ENTRIES) {
     test(`${entry.label} [${entry.id}]`, async ({ page }) => {
@@ -246,15 +259,7 @@ test.describe('Viewport layout sweep', () => {
       await page.goto(entry.goto, { waitUntil: 'domcontentloaded' });
       await waitForPageReady(page);
 
-      for (const viewport of SWEEP_VIEWPORTS) {
-        await page.setViewportSize({
-          width: viewport.width,
-          height: viewport.height,
-        });
-        await page.waitForTimeout(VIEWPORT_SETTLE_MS);
-
-        await runViewportChecks(page, entry, viewport);
-      }
+      await checkAtEveryViewport(page, entry);
     });
   }
 });
@@ -351,14 +356,7 @@ for (const group of groupPackSeededEntriesByPack(PACK_SEEDED_SWEPT_ENTRIES)) {
         });
         await waitForPageReady(page);
 
-        for (const viewport of SWEEP_VIEWPORTS) {
-          await page.setViewportSize({
-            width: viewport.width,
-            height: viewport.height,
-          });
-          await page.waitForTimeout(VIEWPORT_SETTLE_MS);
-          await runViewportChecks(page, entry, viewport);
-        }
+        await checkAtEveryViewport(page, entry);
       });
     }
 
@@ -394,14 +392,7 @@ for (const group of groupPackSeededEntriesByPack(PACK_SEEDED_SWEPT_ENTRIES)) {
         await launchDiscoveryLink.click();
         await waitForPageReady(page);
 
-        for (const viewport of SWEEP_VIEWPORTS) {
-          await page.setViewportSize({
-            width: viewport.width,
-            height: viewport.height,
-          });
-          await page.waitForTimeout(VIEWPORT_SETTLE_MS);
-          await runViewportChecks(page, entry, viewport);
-        }
+        await checkAtEveryViewport(page, entry);
       });
     }
   });
@@ -425,14 +416,7 @@ test.describe('Viewport layout sweep -- pack-seeded (combat)', () => {
         workerIndex: testInfo.workerIndex,
       });
 
-      for (const viewport of SWEEP_VIEWPORTS) {
-        await page.setViewportSize({
-          width: viewport.width,
-          height: viewport.height,
-        });
-        await page.waitForTimeout(VIEWPORT_SETTLE_MS);
-        await runViewportChecks(page, entry, viewport);
-      }
+      await checkAtEveryViewport(page, entry);
     });
   }
 });

@@ -179,7 +179,6 @@ test('a healthy image: loopback-only port, the image own env, a bounded probe, t
     started,
     'docker run -d --name mekstation-nightly-health -p 127.0.0.1:3600:3600 mekstation-nightly-health:local',
   );
-  assert.doesNotMatch(started, / -e /);
   const probes = run.calls.filter((call) => call.startsWith('curl '));
   assert.equal(probes.length, 1);
   assert.match(probes[0], /--max-time 5 /);

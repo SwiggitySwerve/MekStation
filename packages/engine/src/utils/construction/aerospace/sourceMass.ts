@@ -83,10 +83,9 @@ export type AerospaceSourceMassResult =
 function setValidTerm(
   terms: Record<string, number>,
   key: string,
-  value: number | undefined,
+  value: number,
   reasons: string[],
 ): void {
-  if (value === undefined) return;
   if (!isValidWeight(value)) {
     reasons.push(`Invalid non-finite or negative mass term ${key}: ${value}`);
     return;

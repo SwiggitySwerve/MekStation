@@ -12,10 +12,6 @@
  * and variable-weight miscellany and is not part of this rule.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-
-import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV';
@@ -26,6 +22,7 @@ import {
   getProtoPlacementErrors,
 } from '@/utils/construction/protomech';
 
+import { loadCanonicalProtoStates } from './canonicalProtoStates.test-helpers';
 import fixture from './fixtures/main-gun-java-verdicts.json';
 
 interface JavaMount {
@@ -33,13 +30,10 @@ interface JavaMount {
   l: string;
   t: number;
   s: boolean;
-  w: boolean;
-  p: boolean;
 }
 interface JavaUnit {
   chassis: string;
   model: string;
-  tonnage: number;
   quad: boolean;
   ultra: boolean;
   hasMainGun: boolean;
@@ -63,25 +57,9 @@ const LOCATIONS_UNDER_RULE = [
   [L.RIGHT_ARM, 'RA'],
 ] as const;
 
-const DIR = path.join(process.cwd(), 'public/data/units/protomechs');
 const normalize = (id: string) => id.replace(/\s*\(\d+\)$/, '').toLowerCase();
 
-function loadStates() {
-  return fs
-    .readdirSync(DIR)
-    .filter((file) => file !== 'index.json')
-    .map((file) => {
-      const definition = JSON.parse(
-        fs.readFileSync(path.join(DIR, file), 'utf8').replace(/^﻿/, ''),
-      );
-      return {
-        key: `${definition.chassis}|${definition.model ?? ''}`,
-        state: mapProtoMechDefinitionToState(definition),
-      };
-    });
-}
-
-const STATES = loadStates();
+const STATES = loadCanonicalProtoStates();
 const JAVA = new Map(UNITS.map((u) => [`${u.chassis}|${u.model}`, u]));
 
 /** Java mounts for a state mount, matched by location and name. */

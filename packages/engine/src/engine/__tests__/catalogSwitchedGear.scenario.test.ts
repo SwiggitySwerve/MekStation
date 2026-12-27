@@ -143,13 +143,19 @@ describe('a Colossus CLS-5S with PPC capacitors', () => {
     ).toContain(ppc);
   });
 
-  it('explodes for 15 when a charged PPC takes a critical hit', () => {
+  /** A Colossus with its left-arm PPC charged, in the next weapon phase. */
+  function chargedColossus() {
     const battle = catalogBattle(ATLAS, 3, COLOSSUS);
     const ppc = battle.target.weapons.find(
       (weapon) => weapon.name === 'PPC' && weapon.location === 'LEFT_ARM',
     )!.id;
     order(battle, 'target', true, ppc);
     battle.nextWeaponPhase();
+    return { battle, ppc };
+  }
+
+  it('explodes for 15 when a charged PPC takes a critical hit', () => {
+    const { battle, ppc } = chargedColossus();
     const slots = () =>
       state(battle).units.target.criticalSlotManifest?.left_arm ?? [];
     expect(
@@ -181,12 +187,7 @@ describe('a Colossus CLS-5S with PPC capacitors', () => {
   // A 10 is two critical hits: 1 then 6 picks the capacitor, then 1 then 3 a
   // PPC slot among those left.
   it('explodes once when one roll hits both the capacitor and its PPC', () => {
-    const battle = catalogBattle(ATLAS, 3, COLOSSUS);
-    const ppc = battle.target.weapons.find(
-      (weapon) => weapon.name === 'PPC' && weapon.location === 'LEFT_ARM',
-    )!.id;
-    order(battle, 'target', true, ppc);
-    battle.nextWeaponPhase();
+    const { battle } = chargedColossus();
     const ac20 = battle.attacker.weapons.find(({ name }) =>
       name.includes('AC/20'),
     )!.id;

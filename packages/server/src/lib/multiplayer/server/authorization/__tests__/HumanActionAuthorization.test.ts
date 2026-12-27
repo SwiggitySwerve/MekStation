@@ -1,26 +1,19 @@
 /**
- * Human command and read authorization gate (authority-audit PR 3).
- *
- * Pins: each of the six request kinds refuses with a typed error when
- * no current viewer exists; a seated member cannot send an
- * engine-mutating intent as the other player (no event appended); a
- * seated member acting as themselves still dispatches and appends; force
- * scope must be a subset of server-derived ownedForceIds; a principal
- * with no membership row cannot pass any kind; stream requests for
- * another match refuse with wrong-session without revealing whether
- * that match exists; a broken store surfaces
- * MembershipSourceUnavailableError rather than an authorization refusal.
+ * Human command and read authorization gate. Every kind of request is checked
+ * against the players who are members now, and only the player seated on a
+ * side may give its orders.
  */
 
-import type { IGameUnit } from '@/types/gameplay';
+import type { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
+import type { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { FakeMembershipSource } from '@/lib/multiplayer/server/__tests__/fakeMembershipSource.test-helpers';
+import { socket as makeMockSocket } from '@/lib/multiplayer/server/__tests__/sequencedHost.test-helpers';
 import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
   type IMembershipRecord,
-  type IMembershipSource,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
   HUMAN_ACTION_KINDS,
@@ -33,19 +26,9 @@ import {
   MatchSeatMembershipSource,
   MembershipSourceUnavailableError,
 } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
-import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
-import {
-  ServerMatchHost,
-  type IMatchSocket,
-} from '@/lib/multiplayer/server/ServerMatchHost';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { makeSeatedHost } from '@/lib/multiplayer/server/projection/__tests__/seatedDuel.test-helpers';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
-
-interface IRecorded {
-  parsed: { kind: string; code?: string; reason?: string };
-}
 
 const HUMAN_ROW: IMembershipRecord = {
   principalId: 'user-player',
@@ -59,35 +42,6 @@ const HUMAN_ROW: IMembershipRecord = {
   membershipRevision: 3,
   active: true,
 };
-
-class FakeMembershipSource implements IMembershipSource {
-  public rows = new Map<string, IMembershipRecord>();
-  public revisions = new Map<string, number>();
-
-  /** Records a membership row and its session epoch. */
-  public set(row: IMembershipRecord): void {
-    this.rows.set(
-      JSON.stringify([row.principalId, row.campaignSessionId]),
-      row,
-    );
-    this.revisions.set(row.campaignSessionId, row.membershipRevision);
-  }
-
-  /** Returns the row for the principal/session pair, or null. */
-  async lookupMembership(
-    principalId: string,
-    campaignSessionId: string,
-  ): Promise<IMembershipRecord | null> {
-    return (
-      this.rows.get(JSON.stringify([principalId, campaignSessionId])) ?? null
-    );
-  }
-
-  /** Returns the session epoch, or 0 when the session is unknown. */
-  async currentMembershipRevision(campaignSessionId: string): Promise<number> {
-    return this.revisions.get(campaignSessionId) ?? 0;
-  }
-}
 
 const STREAM_KINDS: ReadonlyArray<Exclude<HumanActionKind, 'command'>> = [
   'history-read',
@@ -109,83 +63,13 @@ function requestForKind(
   return { kind, streamType: kind, streamId };
 }
 
-/**
- * Records outbound frames and close() for admission/command proofs.
- */
-function makeMockSocket(): IMatchSocket & {
-  sent: IRecorded[];
-  closed: boolean;
-} {
-  const sent: IRecorded[] = [];
-  const socket = {
-    send(data: string) {
-      sent.push({ parsed: JSON.parse(data) as IRecorded['parsed'] });
-    },
-    close() {
-      socket.closed = true;
-    },
-    get readyState() {
-      return 1;
-    },
-    sent,
-    closed: false,
-  } as IMatchSocket & { sent: IRecorded[]; closed: boolean };
-  return socket;
-}
-
-/**
- * Real ServerMatchHost plus in-memory store with both 1v1 seats occupied.
- */
-async function makeSeatedHost(): Promise<{
-  host: ServerMatchHost;
-  store: InMemoryMatchStore;
-  matchId: string;
-}> {
-  const store = new InMemoryMatchStore({ quiet: true });
-  const matchId = 'match-human-action';
-  const now = new Date().toISOString();
-  await store.createMatch({
-    matchId,
-    hostPlayerId: 'pid_host',
-    playerIds: ['pid_host', 'pid_guest'],
-    sideAssignments: [
-      { playerId: 'pid_host', side: 'player' },
-      { playerId: 'pid_guest', side: 'opponent' },
-    ],
+const seatedMatch = () =>
+  makeSeatedHost({
+    matchId: 'match-human-action',
     status: 'active',
-    createdAt: now,
-    updatedAt: now,
-    config: { mapRadius: 4, turnLimit: 5 },
-    layout: '1v1',
-    seats: defaultSeats('1v1').map((seat) => {
-      if (seat.slotId === 'alpha-1')
-        return {
-          ...seat,
-          occupant: { playerId: 'pid_host', displayName: 'Host' },
-        };
-      if (seat.slotId === 'bravo-1')
-        return {
-          ...seat,
-          occupant: { playerId: 'pid_guest', displayName: 'Guest' },
-        };
-      return seat;
-    }),
     roomCode: 'ACTION',
+    seed: 7,
   });
-
-  const host = ServerMatchHost.create(matchId, store, {
-    mapRadius: 4,
-    turnLimit: 5,
-    random: new SeededRandom(7),
-    grid: createMinimalGrid(4),
-    playerUnits: [],
-    opponentUnits: [],
-    gameUnits: [] as readonly IGameUnit[],
-  });
-  await Promise.resolve();
-  await Promise.resolve();
-  return { host, store, matchId };
-}
 
 /**
  * Engine-mutating AdvancePhase envelope used by the real-host proofs.
@@ -232,6 +116,45 @@ async function admitCommandSockets(host: ServerMatchHost) {
   return { guestSocket, hostSocket, secondGuestSocket };
 }
 
+/**
+ * The order was refused to its sender alone: no event was stored or applied,
+ * nothing reached the other sockets and none was closed.
+ */
+async function expectRefusedOnlyToGuest(
+  broadcasts: Awaited<ReturnType<ServerMatchHost['handleIntent']>>,
+  {
+    host,
+    store,
+    matchId,
+    eventsBefore,
+    sessionBefore,
+    sockets,
+  }: {
+    readonly host: ServerMatchHost;
+    readonly store: InMemoryMatchStore;
+    readonly matchId: string;
+    readonly eventsBefore: Awaited<ReturnType<InMemoryMatchStore['getEvents']>>;
+    readonly sessionBefore: readonly unknown[];
+    readonly sockets: Awaited<ReturnType<typeof admitCommandSockets>>;
+  },
+): Promise<void> {
+  const { guestSocket, hostSocket, secondGuestSocket } = sockets;
+  expect(broadcasts).toHaveLength(1);
+  expect(broadcasts[0]).toMatchObject({
+    kind: 'Error',
+    code: 'AUTH_REJECTED',
+    reason: 'Intent is not authorized.',
+  });
+  expect((await store.getEvents(matchId)).length).toBe(eventsBefore.length);
+  expect(await store.getEvents(matchId)).toEqual(eventsBefore);
+  expect(host.getSessionForTests().events).toEqual(sessionBefore);
+  expect(guestSocket.sent).toEqual(broadcasts);
+  expect(hostSocket.sent).toEqual([]);
+  expect(secondGuestSocket.sent).toEqual([]);
+  for (const socket of [guestSocket, hostSocket, secondGuestSocket])
+    expect(socket.readyState).toBe(1);
+}
+
 afterEach(() => jest.restoreAllMocks());
 
 describe('human action authorization gate', () => {
@@ -257,12 +180,11 @@ describe('human action authorization gate', () => {
   });
 
   it('command scope escalation on a real host appends no event', async () => {
-    const { host, store, matchId } = await makeSeatedHost();
+    const { host, store, matchId } = await seatedMatch();
     const { guestSocket, hostSocket, secondGuestSocket } =
       await admitCommandSockets(host);
     const refused = jest.spyOn(logger, 'warn').mockImplementation(() => {});
     const eventsBefore = await store.getEvents(matchId);
-    const before = eventsBefore.length;
     const sessionBefore = [...host.getSessionForTests().events];
 
     const broadcasts = await host.handleIntent(
@@ -271,20 +193,14 @@ describe('human action authorization gate', () => {
       'pid_guest',
     );
 
-    expect(broadcasts).toHaveLength(1);
-    expect(broadcasts[0]?.kind).toBe('Error');
-    if (broadcasts[0]?.kind === 'Error') {
-      expect(broadcasts[0].code).toBe('AUTH_REJECTED');
-      expect(broadcasts[0].reason).toBe('Intent is not authorized.');
-    }
-    expect((await store.getEvents(matchId)).length).toBe(before);
-    expect(await store.getEvents(matchId)).toEqual(eventsBefore);
-    expect(host.getSessionForTests().events).toEqual(sessionBefore);
-    expect(guestSocket.sent.map((frame) => frame.parsed)).toEqual(broadcasts);
-    expect(hostSocket.sent).toEqual([]);
-    expect(secondGuestSocket.sent).toEqual([]);
-    for (const socket of [guestSocket, hostSocket, secondGuestSocket])
-      expect(socket.closed).toBe(false);
+    await expectRefusedOnlyToGuest(broadcasts, {
+      host,
+      store,
+      matchId,
+      eventsBefore,
+      sessionBefore,
+      sockets: { guestSocket, hostSocket, secondGuestSocket },
+    });
     expect(refused).toHaveBeenCalledWith(
       '[multiplayer] intent refused',
       expect.objectContaining({
@@ -296,7 +212,7 @@ describe('human action authorization gate', () => {
   });
 
   it('a seated member acting as themselves dispatches and appends', async () => {
-    const { host, store, matchId } = await makeSeatedHost();
+    const { host, store, matchId } = await seatedMatch();
     const guestSocket = makeMockSocket();
     expect(await host.admitSocket(guestSocket, 'pid_guest')).not.toBeNull();
     const before = (await store.getEvents(matchId)).length;
@@ -309,13 +225,11 @@ describe('human action authorization gate', () => {
 
     expect(broadcasts.some((frame) => frame.kind === 'Event')).toBe(true);
     expect((await store.getEvents(matchId)).length).toBeGreaterThan(before);
-    expect(
-      guestSocket.sent.some((frame) => frame.parsed.kind === 'Event'),
-    ).toBe(true);
+    expect(guestSocket.sent.some((frame) => frame.kind === 'Event')).toBe(true);
   });
 
   it('an admitted member whose membership was revoked cannot command', async () => {
-    const { host, store, matchId } = await makeSeatedHost();
+    const { host, store, matchId } = await seatedMatch();
     const { guestSocket, hostSocket, secondGuestSocket } =
       await admitCommandSockets(host);
     const refused = jest.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -329,7 +243,6 @@ describe('human action authorization gate', () => {
       ),
     });
     const eventsBefore = await store.getEvents(matchId);
-    const before = eventsBefore.length;
     const sessionBefore = [...host.getSessionForTests().events];
 
     // playerId matches the connection principal, so only the gate's
@@ -340,20 +253,14 @@ describe('human action authorization gate', () => {
       'pid_guest',
     );
 
-    expect(broadcasts).toHaveLength(1);
-    expect(broadcasts[0]?.kind).toBe('Error');
-    if (broadcasts[0]?.kind === 'Error') {
-      expect(broadcasts[0].code).toBe('AUTH_REJECTED');
-      expect(broadcasts[0].reason).toBe('Intent is not authorized.');
-    }
-    expect((await store.getEvents(matchId)).length).toBe(before);
-    expect(await store.getEvents(matchId)).toEqual(eventsBefore);
-    expect(host.getSessionForTests().events).toEqual(sessionBefore);
-    expect(guestSocket.sent.map((frame) => frame.parsed)).toEqual(broadcasts);
-    expect(hostSocket.sent).toEqual([]);
-    expect(secondGuestSocket.sent).toEqual([]);
-    for (const socket of [guestSocket, hostSocket, secondGuestSocket])
-      expect(socket.closed).toBe(false);
+    await expectRefusedOnlyToGuest(broadcasts, {
+      host,
+      store,
+      matchId,
+      eventsBefore,
+      sessionBefore,
+      sockets: { guestSocket, hostSocket, secondGuestSocket },
+    });
     expect(refused).toHaveBeenCalledWith(
       '[multiplayer] intent refused',
       expect.objectContaining({
@@ -386,7 +293,7 @@ describe('human action authorization gate', () => {
     );
     expect(owned.ownedForceIds).toEqual(['force-1']);
 
-    const { store, matchId } = await makeSeatedHost();
+    const { store, matchId } = await seatedMatch();
     const seatedResolver = new AuthorizedViewerResolver(
       new MatchSeatMembershipSource(store),
     );
@@ -449,7 +356,7 @@ describe('human action authorization gate', () => {
   });
 
   it('read kinds refuse another match without revealing whether it exists', async () => {
-    const { store, matchId } = await makeSeatedHost();
+    const { store, matchId } = await seatedMatch();
     const otherMatchId = 'match-other-session';
     const now = new Date().toISOString();
     await store.createMatch({
@@ -491,7 +398,7 @@ describe('human action authorization gate', () => {
   });
 
   it('a broken store surfaces MembershipSourceUnavailableError from the gate', async () => {
-    const { store, matchId } = await makeSeatedHost();
+    const { store, matchId } = await seatedMatch();
     const originalGet = store.getMatchMeta.bind(store);
     store.getMatchMeta = async () => {
       throw new Error('disk exploded');

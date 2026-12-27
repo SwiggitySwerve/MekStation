@@ -11,30 +11,13 @@ import {
   surgeonFor,
   surgeryRefusal,
 } from '../doctorCapacity';
+import { person as medicalPerson } from './medicalPeople.test-helpers';
 
 const options = createDefaultCampaignOptions();
 const NOBODY = new Map();
 
-function person(
-  pilotId: string,
-  overrides: Partial<ICampaignRosterEntry> = {},
-): ICampaignRosterEntry {
-  return {
-    pilotId,
-    pilotName: pilotId,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    hireDate: new Date(0),
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
-    ...overrides,
-  };
-}
+const person = (id: string, overrides: Partial<ICampaignRosterEntry> = {}) =>
+  medicalPerson(id, { hireDate: new Date(0), ...overrides });
 
 const doctor = (id: string, overrides: Partial<ICampaignRosterEntry> = {}) =>
   person(id, {

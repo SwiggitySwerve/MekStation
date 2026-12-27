@@ -56,20 +56,17 @@ e2e/
     encounter.ts      # createTestEncounter(), etc.
     force.ts          # createTestForce(), etc.
     pilot.ts          # createTestPilot(), etc.
-    index.ts          # Barrel export
 
   helpers/            # Shared utilities
-    navigation.ts     # navigateTo(), navigateToCampaigns(), etc.
-    wait.ts           # waitForPageReady(), waitForListItems(), etc.
-    store.ts          # resetStores(), getStoreState(), etc.
-    index.ts          # Barrel export
+    navigation.ts     # gotoWithRetry()
+    wait.ts           # waitForPageReady(), assertNoMekStationLoading(), etc.
+    store.ts          # getStoreState(), etc.
 
   pages/              # Page object models
     base.page.ts      # BasePage abstract class
     campaign.page.ts  # CampaignListPage, CampaignDetailPage, etc.
     encounter.page.ts # EncounterListPage, etc.
     force.page.ts     # ForceListPage, etc.
-    index.ts          # Barrel export
 
   *.spec.ts           # Test files
 ```
@@ -79,10 +76,10 @@ e2e/
 Tests can inject data via exposed stores when `NEXT_PUBLIC_E2E_MODE=true`:
 
 ```typescript
-// Access stores in tests
-const campaignId = await page.evaluate(() => {
-  return window.__ZUSTAND_STORES__.campaign.getState().createCampaign({...});
-});
+// In e2e/*.spec.ts
+import { createTestCampaign } from './fixtures/campaign';
+
+const campaignId = await createTestCampaign(page, { name: 'My campaign' });
 ```
 
 ---

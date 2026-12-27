@@ -1,15 +1,6 @@
 /**
- * A player edits a catalog Stuka STU-K5 in the aerospace editor, moving aft
- * armor to the nose at the same total, and saves it to the production
- * library. After a restart the server lists it as an aerospace combat unit,
- * the editor reopens the saved revision unchanged, and the server's
- * pinned-revision reader adapts it after a later revision restores the stock
- * armor. The real engine then plays one turn under player command: its hex
- * move and weapon attack are accepted, and replay rebuilds the same fighter.
- *
- * The saved design report says the fighter can fight but cannot join a Solo
- * campaign, and Solo's own design check accepts the catalog Stuka, so the
- * refusal is the saved custom family rule, not the fighter.
+ * A catalog Stuka, edited and saved to the production library, is reopened
+ * after a restart, read at its pinned revision and fought.
  *
  * Scope: this proves the engine's live handling of the saved fighter as it
  * stands (one hex move at safe thrust on the ground map, then fire). It does

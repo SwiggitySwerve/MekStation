@@ -7,7 +7,6 @@
  * 256 values. A model file stores these numbers as text, so computing them
  * would make a file's bytes, and its SHA-256 in the manifest, depend on the
  * Node version that built it. Reading them from this table does not.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 const SRGB_TO_LINEAR: readonly number[] = [
   0, 0.0003035269835488375, 0.000607053967097675, 0.0009105809506465125,

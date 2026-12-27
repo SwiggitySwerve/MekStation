@@ -1,6 +1,6 @@
 /**
- * Catalog fixture shared by the engine and store cases of the aerospace editor
- * mass tests.
+ * Catalog fixtures shared by the aerospace editor mass, state->BV projection and
+ * BV input tests.
  */
 
 import fs from 'node:fs';
@@ -10,12 +10,14 @@ import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderServic
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { UnitContract } from '@/types/contracts';
 
-export function loadCatalogAerospaceState(fileName: string) {
+export const AEROSPACE_DATA_DIR = path.join(
+  process.cwd(),
+  'public/data/units/aerospace',
+);
+
+export function loadCatalogAerospaceState(fileName: string, id?: string) {
   const raw = JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/aerospace', fileName),
-      'utf8',
-    ),
+    fs.readFileSync(path.join(AEROSPACE_DATA_DIR, fileName), 'utf8'),
   );
   const parsed = UnitContract.parse(raw);
   if (!isDefinitionForFamily('aerospace', parsed)) {
@@ -23,7 +25,7 @@ export function loadCatalogAerospaceState(fileName: string) {
   }
   return {
     definition: parsed,
-    state: mapAerospaceDefinitionToState(parsed),
+    state: mapAerospaceDefinitionToState(parsed, { id }),
   };
 }
 

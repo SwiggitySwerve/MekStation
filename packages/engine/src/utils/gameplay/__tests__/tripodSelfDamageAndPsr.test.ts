@@ -13,9 +13,9 @@
  * - `TWRulesEquipment.java:299-312`: MASC failure crits on every leg
  */
 import type {
+  IDamageAppliedPayload,
   IGameEvent,
   IGameState,
-  IPhysicalAttackDeclaredPayload,
   IUnitGameState,
 } from '@/types/gameplay';
 
@@ -26,7 +26,7 @@ import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.set
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movementMines';
 import { applyDfaAttackerLegDamage } from '@/simulation/runner/phases/physicalAttackDamage';
-import { resolveRunnerPSRs } from '@/simulation/runner/phases/psrEdgeRerolls';
+import { resolveRunnerPSRs } from '@/simulation/runner/phases/postCombatPsr';
 import { applyRunnerCombatLog } from '@/simulation/runner/phases/runnerUnitFall';
 import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
@@ -37,7 +37,6 @@ import {
   GameSide,
   GameStatus,
   MovementType,
-  PSRTrigger,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { resolveFall } from '@/utils/gameplay/fallMechanics';
@@ -56,6 +55,7 @@ import { resolvePendingPSRs } from '@/utils/gameplay/gameSessionPSRResolution';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/gameState/initialization';
+import { createDiceRoll } from '@/utils/gameplay/hitLocation';
 import { rollStuckRecoveryPSR } from '@/utils/gameplay/movement/stuckRecovery';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import {
@@ -65,21 +65,7 @@ import {
 } from '@/utils/gameplay/pilotingSkillRolls';
 import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
 
-function loadCatalogUnit(id: string) {
-  const unit = catalogUnitById(id);
-  if (!unit) throw new Error(`Missing catalog fixture: ${id}`);
-  return unit;
-}
-
-function scriptedD6(values: readonly number[]): () => number {
-  let index = 0;
-  return () => {
-    if (index >= values.length) {
-      throw new Error(`Scripted roller exhausted after ${values.length} rolls`);
-    }
-    return values[index++];
-  };
-}
+import { scriptedD6 } from './d6Stream.test-helpers';
 
 function cyclingD6(values: readonly number[]): () => number {
   let index = 0;
@@ -91,7 +77,7 @@ function runnerTripod(id = 'tripod'): IUnitGameState {
     runnerUnitId: id,
     side: GameSide.Player,
     position: { q: 0, r: 0 },
-    fullUnit: loadCatalogUnit('battle-tripod-r-h3l-2x'),
+    fullUnit: catalogUnitById('battle-tripod-r-h3l-2x'),
   }).state;
 }
 
@@ -109,13 +95,10 @@ function runnerState(units: Record<string, IUnitGameState>): IGameState {
 
 function damagedLocations(events: readonly IGameEvent[], unitId: string) {
   return events
-    .filter(
-      (e) =>
-        e.type === GameEventType.DamageApplied &&
-        (e.payload as { unitId: string }).unitId === unitId &&
-        (e.payload as { damage: number }).damage > 0,
-    )
-    .map((e) => (e.payload as { location: string }).location);
+    .filter((e) => e.type === GameEventType.DamageApplied)
+    .map((e) => e.payload as IDamageAppliedPayload)
+    .filter((p) => p.unitId === unitId && p.damage > 0)
+    .map((p) => p.location);
 }
 
 function seededTripodGameUnit(
@@ -123,7 +106,7 @@ function seededTripodGameUnit(
   side: GameSide,
   catalogId = 'ares-ars-v1-zeus',
 ) {
-  const adapted = adaptUnitFromData(loadCatalogUnit(catalogId), {
+  const adapted = adaptUnitFromData(catalogUnitById(catalogId), {
     side,
   });
   const [seeded] = gameUnitsWithAdaptedCombatSeeds(
@@ -217,33 +200,7 @@ describe('S1: tripod DFA self-damage reaches the center leg', () => {
   });
 
   it('interactive DFA attacker leg damage rolls the tripod kick table and stores the location', () => {
-    const session = tripodSession();
-    const payload: IPhysicalAttackDeclaredPayload = {
-      attackerId: 'attacker',
-      targetId: 'target',
-      attackType: 'dfa',
-      toHitNumber: 7,
-    };
-    const next = appendPhysicalAttackDamageEvents({
-      session,
-      turn: 1,
-      payload,
-      result: {
-        attackType: 'dfa',
-        toHitNumber: 7,
-        roll: 12,
-        hit: true,
-        targetDamage: 0,
-        attackerDamage: 10,
-        targetPSR: false,
-        attackerPSR: false,
-        attackerPSRModifier: 0,
-        targetDisplaced: false,
-      },
-      attackerState: session.currentState.units.attacker,
-      targetState: session.currentState.units.target,
-      d6Roller: scriptedD6([4, 2]),
-    });
+    const next = appendSelfDamage(tripodSession(), 'dfa', 10, [4, 2]);
     expect(damagedLocations(next.events, 'attacker')).toEqual([
       'center_leg',
       'right_leg',
@@ -352,7 +309,7 @@ describe('S4: stand-up leg profile comes from the tripod identity owner', () => 
 
 describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
   it('MASC failure rolls a critical slot on the tripod center leg', () => {
-    const fullUnit = loadCatalogUnit('battle-tripod-r-h3l-2x');
+    const fullUnit = catalogUnitById('battle-tripod-r-h3l-2x');
     const manifest = hydrateCriticalSlotManifestFromFullUnit(fullUnit);
     if (!manifest) throw new Error('battle tripod has no critical manifest');
     expect(manifest.center_leg?.length).toBeGreaterThan(0);
@@ -444,12 +401,34 @@ const SELF_DAMAGE_RESULT = {
   roll: 12,
   hit: true,
   targetDamage: 0,
-  attackerDamage: 0,
   targetPSR: false,
   attackerPSR: false,
   attackerPSRModifier: 0,
   targetDisplaced: false,
 } as const;
+
+/** The attacker's own damage from a physical attack on the target. */
+function appendSelfDamage(
+  session: ReturnType<typeof tripodSession>,
+  attackType: 'dfa' | 'charge',
+  attackerDamage: number,
+  dice: readonly number[],
+) {
+  return appendPhysicalAttackDamageEvents({
+    session,
+    turn: 1,
+    payload: {
+      attackerId: 'attacker',
+      targetId: 'target',
+      attackType,
+      toHitNumber: 7,
+    },
+    result: { ...SELF_DAMAGE_RESULT, attackType, attackerDamage },
+    attackerState: session.currentState.units.attacker,
+    targetState: session.currentState.units.target,
+    d6Roller: scriptedD6(dice),
+  });
+}
 
 describe('Round 2: interactive self-damage clusters build on each other', () => {
   it('two DFA clusters on the tripod center leg take all 10 points, as in the runner, and replay agrees', () => {
@@ -459,24 +438,7 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
       'attacker',
       'center_leg',
     );
-    const next = appendPhysicalAttackDamageEvents({
-      session,
-      turn: 1,
-      payload: {
-        attackerId: 'attacker',
-        targetId: 'target',
-        attackType: 'dfa',
-        toHitNumber: 7,
-      },
-      result: {
-        ...SELF_DAMAGE_RESULT,
-        attackType: 'dfa',
-        attackerDamage: 10,
-      },
-      attackerState: session.currentState.units.attacker,
-      targetState: session.currentState.units.target,
-      d6Roller: scriptedD6([3, 4]),
-    });
+    const next = appendSelfDamage(session, 'dfa', 10, [3, 4]);
     expect(before).toBe(84);
     expect(locationPoints(next.currentState, 'attacker', 'center_leg')).toBe(
       74,
@@ -495,7 +457,7 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
           runnerUnitId: 'attacker',
           side: GameSide.Player,
           position: { q: 0, r: 0 },
-          fullUnit: loadCatalogUnit('ares-ars-v1-zeus'),
+          fullUnit: catalogUnitById('ares-ars-v1-zeus'),
         }).state,
       }),
       events: [],
@@ -520,24 +482,7 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
       'attacker',
       'right_leg',
     );
-    const next = appendPhysicalAttackDamageEvents({
-      session,
-      turn: 1,
-      payload: {
-        attackerId: 'attacker',
-        targetId: 'target',
-        attackType: 'dfa',
-        toHitNumber: 7,
-      },
-      result: {
-        ...SELF_DAMAGE_RESULT,
-        attackType: 'dfa',
-        attackerDamage: 16,
-      },
-      attackerState: session.currentState.units.attacker,
-      targetState: session.currentState.units.target,
-      d6Roller: scriptedD6([4, 1, 4, 1]),
-    });
+    const next = appendSelfDamage(session, 'dfa', 16, [4, 1, 4, 1]);
     // 16 points -> clusters 5, 5, 5, 1 on d6 4, 1, 4, 1: left, right, left, right.
     expect(
       leftBefore - locationPoints(next.currentState, 'attacker', 'left_leg'),
@@ -552,24 +497,7 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
 
   it('two charge self-damage clusters on the same location take all 10 points', () => {
     const session = tripodSession('atlas-as7-d');
-    const next = appendPhysicalAttackDamageEvents({
-      session,
-      turn: 1,
-      payload: {
-        attackerId: 'attacker',
-        targetId: 'target',
-        attackType: 'charge',
-        toHitNumber: 7,
-      },
-      result: {
-        ...SELF_DAMAGE_RESULT,
-        attackType: 'charge',
-        attackerDamage: 10,
-      },
-      attackerState: session.currentState.units.attacker,
-      targetState: session.currentState.units.target,
-      d6Roller: scriptedD6([3, 3]),
-    });
+    const next = appendSelfDamage(session, 'charge', 10, [3, 3]);
     // Punch table d6 3 -> center torso, twice.
     expect(damagedLocations(next.events, 'attacker')).toEqual([
       'center_torso',
@@ -605,12 +533,7 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
   });
 
   it('interactive batch (resolvePendingPSRs) applies the -1 leg bonus with every leg intact and +5 once a leg is destroyed', () => {
-    const boxcars = () => ({
-      dice: [6, 6],
-      total: 12,
-      isSnakeEyes: false,
-      isBoxcars: true,
-    });
+    const boxcars = () => createDiceRoll(6, 6);
     const withDamagePsr = (session: ReturnType<typeof tripodSession>) =>
       appendEvent(
         session,

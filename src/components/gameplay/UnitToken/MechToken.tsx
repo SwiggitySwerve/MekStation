@@ -2,8 +2,7 @@
  * MechToken — renders a BattleMech on the hex map using the Phase-7 homemade
  * silhouette sprite set.
  *
- * This file used to emit a flat coloured disc plus an arrow; the Wave-5 UI
- * polish swaps that for:
+ * The flat view draws:
  *   - `MechSprite` — resolves the right archetype × weight silhouette,
  *     rotates it to match `token.facing`, applies side tint + selection ring
  *     + colorblind-safe shape overlay.
@@ -41,11 +40,6 @@ import {
   SECONDARY_TARGET_RING_COLOR,
   tokenSideBodyColor,
 } from './tokenVisuals';
-
-// =============================================================================
-// Token radius constants — re-exported so callers (dispatcher, tests) can
-// place effects relative to the token body without re-deriving the math.
-// =============================================================================
 
 /**
  * Approximate body radius (the sprite is 80% of the hex diameter); places the
@@ -213,7 +207,6 @@ export const MechToken = React.memo(function MechToken({
         </>
       )}
 
-      {/* Destroyed cross overlay */}
       {isDestroyed && <DestroyedCrossOverlay xRadius={12} strokeWidth={3} />}
     </>
   );

@@ -20,6 +20,10 @@ import {
   getUnitRepository,
   type UnitRepository,
 } from '@/services/units/UnitRepository';
+import {
+  type IUnitOperationResult,
+  UnitErrorCode,
+} from '@/types/persistence/UnitPersistence';
 
 // Mock dependencies
 jest.mock('@/services/persistence/SQLiteService');
@@ -32,20 +36,13 @@ const mockGetUnitRepository = getUnitRepository as jest.MockedFunction<
   typeof getUnitRepository
 >;
 
-/**
- * Create response type
- */
-interface CreateResponse {
-  success: boolean;
-  id?: string;
-  version?: number;
-  error?: string;
-}
-
 describe('/api/units/custom', () => {
   let mockUnitRepository: {
     list: jest.Mock;
-    create: jest.Mock;
+    create: jest.Mock<
+      IUnitOperationResult,
+      Parameters<UnitRepository['create']>
+    >;
   };
 
   beforeEach(() => {
@@ -148,8 +145,7 @@ describe('/api/units/custom', () => {
 
       mockUnitRepository.create.mockReturnValue({
         success: true,
-        id: 'custom-1',
-        version: 1,
+        data: { id: 'custom-1', version: 1 },
       });
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -160,51 +156,22 @@ describe('/api/units/custom', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(201);
-      const data = parseApiResponse<CreateResponse>(res);
-      expect(data.success).toBe(true);
-      expect(data.id).toBe('custom-1');
+      const data = parseApiResponse<IUnitOperationResult>(res);
+      expect(data).toEqual({
+        success: true,
+        data: { id: 'custom-1', version: 1 },
+      });
       expect(mockUnitRepository.create).toHaveBeenCalledWith(requestBody);
     });
 
-    it('should reject missing chassis', async () => {
+    it.each<[string, Record<string, unknown>]>([
+      ['chassis', { variant: 'AS7-X', data: {} }],
+      ['variant', { chassis: 'Atlas', data: {} }],
+      ['data', { chassis: 'Atlas', variant: 'AS7-X' }],
+    ])('should reject missing %s', async (_field, body) => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
-        body: {
-          variant: 'AS7-X',
-          data: {},
-        },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Missing required fields');
-    });
-
-    it('should reject missing variant', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          chassis: 'Atlas',
-          data: {},
-        },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('Missing required fields');
-    });
-
-    it('should reject missing data', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          chassis: 'Atlas',
-          variant: 'AS7-X',
-        },
+        body,
       });
 
       await handler(req, res);
@@ -217,8 +184,10 @@ describe('/api/units/custom', () => {
     it('should handle creation failure', async () => {
       mockUnitRepository.create.mockReturnValue({
         success: false,
-        error: 'Name conflict',
-        errorCode: 'DUPLICATE_NAME',
+        error: {
+          message: 'Name conflict',
+          errorCode: UnitErrorCode.DUPLICATE_NAME,
+        },
       });
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -233,9 +202,11 @@ describe('/api/units/custom', () => {
       await handler(req, res);
 
       expect(res._getStatusCode()).toBe(400);
-      const data = parseApiResponse<CreateResponse>(res);
-      expect(data.success).toBe(false);
-      expect(data.error).toBe('Name conflict');
+      const data = parseApiResponse<IUnitOperationResult>(res);
+      expect(data).toEqual({
+        success: false,
+        error: { message: 'Name conflict', errorCode: 'DUPLICATE_NAME' },
+      });
     });
 
     it('should handle creation errors', async () => {

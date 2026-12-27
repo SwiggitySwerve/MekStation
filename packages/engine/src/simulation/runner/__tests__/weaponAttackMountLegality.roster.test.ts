@@ -15,11 +15,6 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IAttackDeclaredPayload,
-  IAttackInvalidPayload,
-  IAttackResolvedPayload,
-} from '@/types/gameplay/GameSessionAttackEvents';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
@@ -27,33 +22,17 @@ import {
   Facing,
   FiringArc,
   GameEventType,
-  GamePhase,
   GameSide,
-  GameStatus,
   LockState,
   MovementType,
   type IGameEvent,
-  type IGameState,
-  type IHexGrid,
-  type IMovementCapability,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import type {
-  IAIPlayer,
-  IAIUnitState,
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-} from '../../ai/IAIPlayer';
+import type { IAttackEvent } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
-import type { IViolation } from '../../invariants/types';
 
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { runAttackPhase } from '../phases/weaponAttack';
 import { buildWeaponLookup } from '../phases/weaponAttackContext';
 import { createWeaponAttackManifestResolver } from '../phases/weaponAttackManifest';
 import { declareWeaponAttackMount } from '../phases/weaponAttackMount';
@@ -63,60 +42,15 @@ import {
 } from '../phases/weaponAttackMountLegality';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import { toAIUnitState } from '../SimulationRunnerSupport';
-
-class CountingRandom extends SeededRandom {
-  public rollsConsumed = 0;
-
-  constructor(private readonly fixedDie = 4) {
-    super(0);
-  }
-
-  override next(): number {
-    this.rollsConsumed++;
-    return (this.fixedDie - 0.5) / 6;
-  }
-}
-
-class ScriptedPayloadAI implements IAIPlayer {
-  constructor(
-    private readonly plans: Readonly<
-      Record<
-        string,
-        Omit<IAttackEvent['payload'], 'attackerId'> & {
-          readonly attackerId?: string;
-        }
-      >
-    >,
-  ) {}
-
-  evaluateRetreat(): IRetreatEvent | null {
-    return null;
-  }
-
-  playMovementPhase(
-    _unit: IAIUnitState,
-    _grid: IHexGrid,
-    _capability: IMovementCapability,
-  ): IMovementEvent | null {
-    return null;
-  }
-
-  playAttackPhase(attacker: IAIUnitState): IAttackEvent | null {
-    const plan = this.plans[attacker.unitId];
-    if (!plan) return null;
-    return {
-      type: GameEventType.AttackDeclared,
-      payload: {
-        ...plan,
-        attackerId: plan.attackerId ?? attacker.unitId,
-      },
-    };
-  }
-
-  playPhysicalAttackPhase(): IPhysicalAttackEvent | null {
-    return null;
-  }
-}
+import {
+  CountingRandom,
+  declaredPayloads,
+  invalidPayloads,
+  makeMediumLaser,
+  makeState as makeLegalityState,
+  resolvedPayloads,
+  runScenario,
+} from './weaponAttackLegality.test-helpers';
 
 function makeUnit(
   id: string,
@@ -177,26 +111,8 @@ function makeUnit(
   };
 }
 
-function makeMediumLaser(
-  id: string,
-  overrides: Partial<IWeapon> = {},
-): IWeapon {
-  return {
-    id,
-    name: 'Medium Laser',
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    ammoPerTon: -1,
-    destroyed: false,
-    location: 'center_torso',
-    mountingArc: FiringArc.Front,
-    ...overrides,
-  };
-}
+const makeState = (units: Readonly<Record<string, IUnitGameState>>) =>
+  makeLegalityState(units, 1, 'runner-roster-legality-test');
 
 function makeSrm2(id: string, overrides: Partial<IWeapon> = {}): IWeapon {
   return {
@@ -215,77 +131,6 @@ function makeSrm2(id: string, overrides: Partial<IWeapon> = {}): IWeapon {
     mountingArc: FiringArc.Front,
     ...overrides,
   };
-}
-
-function makeState(
-  units: Readonly<Record<string, IUnitGameState>>,
-  turn = 1,
-): IGameState {
-  return {
-    gameId: 'runner-roster-legality-test',
-    status: GameStatus.Active,
-    turn,
-    phase: GamePhase.WeaponAttack,
-    activationIndex: 0,
-    units,
-    turnEvents: [],
-  };
-}
-
-function runScenario(options: {
-  readonly state: IGameState;
-  readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
-  readonly plans: Readonly<
-    Record<
-      string,
-      Omit<IAttackEvent['payload'], 'attackerId'> & {
-        readonly attackerId?: string;
-      }
-    >
-  >;
-  readonly fixedDie?: number;
-}) {
-  const random = new CountingRandom(options.fixedDie ?? 4);
-  const botPlayer = new ScriptedPayloadAI(options.plans);
-  const events: IGameEvent[] = [];
-  const violations: IViolation[] = [];
-
-  const result = runAttackPhase({
-    state: options.state,
-    botPlayer,
-    invariantRunner: new InvariantRunner(),
-    violations,
-    events,
-    gameId: options.state.gameId,
-    random,
-    weaponsByUnit: options.weaponsByUnit,
-  });
-
-  return { result, events, random, violations };
-}
-
-function invalidPayloads(
-  events: readonly IGameEvent[],
-): IAttackInvalidPayload[] {
-  return events
-    .filter((event) => event.type === GameEventType.AttackInvalid)
-    .map((event) => event.payload as IAttackInvalidPayload);
-}
-
-function declaredPayloads(
-  events: readonly IGameEvent[],
-): IAttackDeclaredPayload[] {
-  return events
-    .filter((event) => event.type === GameEventType.AttackDeclared)
-    .map((event) => event.payload as IAttackDeclaredPayload);
-}
-
-function resolvedPayloads(
-  events: readonly IGameEvent[],
-): IAttackResolvedPayload[] {
-  return events
-    .filter((event) => event.type === GameEventType.AttackResolved)
-    .map((event) => event.payload as IAttackResolvedPayload);
 }
 
 describe('SimulationRunner manifest-less sibling legality roster forwarding', () => {

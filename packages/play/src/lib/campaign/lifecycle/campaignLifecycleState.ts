@@ -1,43 +1,8 @@
 /**
- * Campaign and GM lifecycle postures in the shared vocabulary.
- *
- * The campaign guest surface already had a sync posture, in its own
- * private vocabulary (`resyncing` / `retrying` / `catching-up`). The GM
- * surface had nothing: the host could press Approve on a proposal the
- * server was already refusing and learn about it only from a frame
- * nothing rendered. This module supplies both halves in the one
- * vocabulary `packages/play/src/lib/lifecycle/lifecycleState.ts` defines.
- *
- * WHAT IS REAL AND WHAT IS RESERVED. Three of the four refusal codes are
- * produced by a server today: `CAMPAIGN_NOT_CONVERGED` on the campaign
- * wire when a progression commit is attempted while a retained
- * participant is behind the log head; `PROJECTION_REBUILDING` from the
- * command-admission gate while a correction lease rebuilds; and the
- * staleness family from the expected-head guard and the typed
- * conflict. `PROJECTION_REWOUND` is emitted by nothing and is the one
- * that stays reserved - declared and routed so the day something emits it
- * is a server change rather than new UI, and guarded so nothing live can
- * wander into it in the meantime. Simulating it would be a lie about what
- * the product does.
- *
- * ONE DOOR: `campaignRefusalFromServerErrorCode` takes a member of the
- * socket's own `ErrorCodeSchema`. That enum contains
- * `CAMPAIGN_NOT_CONVERGED`, `PROJECTION_REBUILDING`, `CAMPAIGN_STALE_HEAD`,
- * and `STALE_BRANCH`; this door admits the first three, and the tactical
- * `STALE_BRANCH` member is turned away. `PROJECTION_REWOUND` is not in it:
- * it appears in no server vocabulary, only in this one.
- *
- * WHAT A REFUSAL SAYS TO DO IS THE SERVER'S TO SAY - BUT IT IS NOT WHAT
- * THE BUTTON DOES. Both admission arms ship a named action:
- * `EXPECTED_HEAD_RESYNC_ACTION` ('resync-to-active-head') and
- * `REBUILD_RETRY_ACTION` ('retry-after-rebuild'). Those reach the human
- * verbatim through `serverAction`, rendered beside the control - never as
- * the control's label, because no client here can carry either
- * instruction out: the only handler any of these controls has clears a
- * local hint so the server answers again. Paraphrasing the
- * server would eventually paraphrase it wrongly; labelling a button with
- * it promises a movement the press cannot perform. Both are avoided by
- * keeping the two sentences apart.
+ * Campaign and GM lifecycle postures in the shared vocabulary of
+ * `packages/play/src/lib/lifecycle/lifecycleState.ts`, one owner for the guest
+ * and the GM surfaces. `PROJECTION_REWOUND` is a reserved signal: nothing
+ * emits it, and nothing live may reach its posture.
  */
 
 import type {
@@ -67,15 +32,9 @@ export type CampaignLifecycleRefusalCode =
   | LifecycleProjectionSignal;
 
 /**
- * A refusal as RECEIVED: the code, plus whatever the server said to do
- * about it.
- *
- * `recoveryAction` is null when the refusal named none - the wire's
- * `Error` frame has no action field at all. The campaign commands route
- * DOES carry one since its #66 fix (a rebuild answers 409 with
- * `recoveryAction: 'retry-after-rebuild'`), and the door reads the field
- * generically, so the verbatim rule below covers both doors without a
- * special case for either.
+ * A refusal as RECEIVED: the code, plus the server's recovery instruction, null
+ * when it named none (an empty string included). The wire `Error` frame and
+ * the commands route can both carry one.
  */
 export interface ICampaignCommandRefusal {
   readonly code: CampaignLifecycleRefusalCode;
@@ -141,17 +100,10 @@ export interface IGmRecoveryAction {
 }
 
 /**
- * The postures the GM surface can actually reach.
- *
- * `GM_MESSAGES` has to be total over `LifecycleState` to be a Record, and
- * a total map reads as a claim that all ten are reachable here - they are
- * not. `deriveGmLifecyclePosture` returns exactly these six: a campaign
- * has no declare-then-reveal phase (`sealed`), the host is the authority
- * rather than a replica of it (`syncing` / `behind`), and
- * nothing on this surface reports a decision as `finalized`. Naming the
- * reachable set makes the compiler enforce what a comment could only
- * assert; the branch work widens this alias in one visible line rather
- * than silently satisfying a claim that was already written down.
+ * The postures the GM surface can reach. A campaign has no reveal phase
+ * (`sealed`), the host is not a replica (`syncing` / `behind`) and never waits
+ * for an away GM (`paused`), and nothing here reports a decision as
+ * `finalized`.
  */
 export type GmReachableState = Extract<
   LifecycleState,
@@ -264,40 +216,9 @@ const REFUSAL_MESSAGES: Readonly<Record<CampaignLifecycleRefusalCode, string>> =
   };
 
 /**
- * What each refusal offers the actor.
- *
- * TWO shapes, not four, because there are only two things a person can
- * actually do here:
- *
- *   - every ACTIONABLE refusal -> `CLEAR_HINT_LABEL`. They share one
- *     handler, which clears a local hint so the SERVER - the only
- *     authority on any of these conditions - answers again. An earlier
- *     version gave the staleness family `Resync to active head`, on the
- *     reasoning that it was the human rendering of the server's own
- *     `resync-to-active-head`. It was not: it was a promise about a
- *     movement the button does not perform, and the description repeated
- *     it. What distinguishes the refusals lives in
- *     `REFUSAL_MESSAGES` and in the descriptions below, where a sentence
- *     can explain a situation without claiming to change it.
- *   - rebuilding -> `Wait for rebuild`, and NOT actionable. The head a
- *     client would resync to is the one the rebuild is replacing, which
- *     is exactly why `EventHistoryCommandAdmission` names its action
- *     `retry-after-rebuild` rather than a resync.
- *
- * The server's own instruction is not lost - `resolveRecovery` carries it
- * verbatim into `serverAction`, which the surfaces render beside the
- * control rather than on it.
- *
- * Nothing here commits anything, which is what makes it safe to offer to
- * an actor whose last command was refused.
- */
-/**
- * What the one shared recovery handler actually does, in the user"s words.
- *
- * Every actionable recovery on both surfaces is wired to `onClearRefusal`,
- * which clears a local hint so the SERVER answers again. One handler, one
- * label: naming them differently would be describing one action three ways,
- * and two of those descriptions would be wrong.
+ * Every actionable recovery runs the same local clear (`onClearRefusal`), so
+ * they share this label and pressing it sends no command; a rebuild is only
+ * waited out until its lease ends.
  */
 const CLEAR_HINT_LABEL = 'Check again';
 
@@ -338,14 +259,6 @@ const RECOVERIES: Readonly<
   },
 };
 
-/**
- * The recovery a refusal actually offers.
- *
- * The server"s named action is carried VERBATIM into `serverAction` and
- * deliberately NOT onto the `label`. The server names WHAT SHOULD HAPPEN; the label names WHAT
- * THIS CONTROL DOES; they are only the same sentence when the client can
- * actually carry the instruction out, and today it cannot.
- */
 function resolveRecovery(refusal: ICampaignCommandRefusal): IGmRecoveryAction {
   const local = RECOVERIES[refusal.code];
   if (refusal.recoveryAction === null || refusal.recoveryAction === '') {
@@ -355,19 +268,9 @@ function resolveRecovery(refusal: ICampaignCommandRefusal): IGmRecoveryAction {
 }
 
 /**
- * The WIRE door: a member of the socket's `ErrorCodeSchema` to a refusal.
- *
- * Three of that enum's 17 members are campaign lifecycle refusals:
- * `CAMPAIGN_NOT_CONVERGED`, `PROJECTION_REBUILDING`, and
- * `CAMPAIGN_STALE_HEAD` (mapped onto the existing blocked posture).
- * Everything else - `RATE_LIMITED`, `MATCH_PAUSED`, `AUTH_REJECTED`,
- * the tactical `STALE_BRANCH`, and the rest - returns null, so a
- * posture the product cannot reach cannot be reached by accident
- * either. `PROJECTION_REWOUND` is not a member of that enum.
- *
- * A wire `Error` frame may carry `recoveryAction` and `conflictHead`.
- * This door forwards `recoveryAction` so the recovery can render the
- * server's wording verbatim.
+ * The WIRE door, from a socket `ErrorCodeSchema` member to a refusal. The
+ * tactical `STALE_BRANCH` is turned away, `CAMPAIGN_STALE_HEAD` becomes the
+ * local `STALE_BRANCH`, and `PROJECTION_REWOUND` stays reserved.
  */
 const WIRE_REFUSALS: Readonly<Record<string, CampaignLifecycleRefusalCode>> = {
   CAMPAIGN_NOT_CONVERGED: 'CAMPAIGN_NOT_CONVERGED',

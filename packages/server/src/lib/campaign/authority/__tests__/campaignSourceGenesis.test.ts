@@ -14,8 +14,8 @@
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { SerializedCampaignRosterState } from '@/types/campaign/SerializedCampaign';
 
+import { disjointCampaign as disjointForces } from '@/__tests__/api/campaigns/campaignRouteFixture';
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 
@@ -30,23 +30,10 @@ import {
 
 const NOW = '3025-01-03T00:00:00.000Z';
 
-/**
- * The shared fixture gives both forces the same unitIds, which BOTH
- * builders reject as a double claim - re-map to disjoint memberships so
- * the campaign is force-valid for the parity and genesis rows.
- */
+/** The disjoint-force fixture with a standing for the parity row. */
 function disjointCampaign() {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
-  const remapped = new Map(
-    forces.map((force, index) => [
-      force.id,
-      { ...force, unitIds: [`unit-${index}`] },
-    ]),
-  );
   return {
-    ...campaign,
-    forces: remapped,
+    ...disjointForces(),
     // Non-empty standing so the parity row actually exercises the
     // factionStanding mapping (an empty record hides a dropped field).
     factionStandings: {

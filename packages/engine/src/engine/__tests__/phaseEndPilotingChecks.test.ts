@@ -50,20 +50,19 @@ const checks = (host: InteractiveSession): readonly IGameEvent[] =>
 /** 20 points of damage in the running phase. */
 function hurt(host: InteractiveSession, unitId = PSR_FIXTURE_PLAYER): void {
   const { id, events, currentState } = host.getSession();
-  host.appendEvent({
-    ...createDamageAppliedEvent({
-      gameId: id,
-      sequence: events.length,
-      turn: currentState.turn,
-      unitId,
-      location: 'center_torso',
-      damage: 20,
-      armorRemaining: 11,
-      structureRemaining: 21,
-      locationDestroyed: false,
-    }),
+  const event = createDamageAppliedEvent({
+    gameId: id,
+    sequence: events.length,
+    turn: currentState.turn,
+    unitId,
+    location: 'center_torso',
+    damage: 20,
+    armorRemaining: 11,
+    structureRemaining: 21,
+    locationDestroyed: false,
     phase: currentState.phase,
   });
+  host.appendEvent(event);
 }
 
 it.each([GamePhase.Movement, GamePhase.WeaponAttack, GamePhase.PhysicalAttack])(

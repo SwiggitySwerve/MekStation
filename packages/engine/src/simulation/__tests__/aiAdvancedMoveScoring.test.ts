@@ -8,87 +8,43 @@
  * repositions to scout an unspotted enemy".
  */
 
-import type { IHex, IHexCoordinate, IHexGrid } from '@/types/gameplay';
 import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
 
-import { Facing, MovementType } from '@/types/gameplay';
+import { MovementType } from '@/types/gameplay';
+import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 
 import type { IElectronicWarfareContext } from '../ai/AIElectronicWarfareAdvisor';
 import type { IVisionContext } from '../ai/AIVisionAdvisor';
-import type { IAIUnitState, IMove } from '../ai/types';
 
 import { getTierParameters } from '../ai/AITierRegistry';
 import { scoreMove, type IScoreMoveContext } from '../ai/MoveAI';
-
-function buildGrid(radius: number): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
-
-function makeUnit(
-  overrides: Partial<IAIUnitState> & { unitId: string },
-): IAIUnitState {
-  return {
-    position: { q: 0, r: 0 },
-    facing: Facing.North,
-    heat: 0,
-    weapons: [],
-    ammo: {},
-    destroyed: false,
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    ...overrides,
-  };
-}
-
-function makeMove(
-  overrides: Partial<IMove> & { destination: IHexCoordinate },
-): IMove {
-  return {
-    facing: Facing.North,
-    movementType: MovementType.Walk,
-    mpCost: 1,
-    heatGenerated: 1,
-    ...overrides,
-  };
-}
+import { makeMove, makeUnit } from './botCombatFixtures.test-helpers';
 
 const ELITE_ADVANCED = getTierParameters('Elite').advanced;
 const VETERAN_ADVANCED = getTierParameters('Veteran').advanced;
 
 describe('A4 advanced move scoring — ECM avoidance', () => {
+  const ewState: IElectronicWarfareState = {
+    ecmSuites: [
+      {
+        type: 'guardian',
+        mode: 'ecm',
+        operational: true,
+        entityId: 'enemy-ecm',
+        teamId: 'enemy',
+        position: { q: 8, r: 0 },
+      },
+    ],
+    activeProbes: [],
+  };
+
   it('an Elite bot scores a hex outside a hostile ECM bubble higher', () => {
     // Two destinations equidistant from the single enemy so LOS and
     // closing-distance terms are equal — only the ECM term separates them.
-    const grid = buildGrid(20);
+    const grid = createMinimalGrid(20);
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 0 } });
 
-    const ewState: IElectronicWarfareState = {
-      ecmSuites: [
-        {
-          type: 'guardian',
-          mode: 'ecm',
-          operational: true,
-          entityId: 'enemy-ecm',
-          teamId: 'enemy',
-          position: { q: 8, r: 0 },
-        },
-      ],
-      activeProbes: [],
-    };
     const electronicWarfare: IElectronicWarfareContext = {
       movingUnitTeamId: 'friendly',
       ewState,
@@ -113,22 +69,9 @@ describe('A4 advanced move scoring — ECM avoidance', () => {
   });
 
   it('a Veteran bot is unaffected by the ECM term', () => {
-    const grid = buildGrid(20);
+    const grid = createMinimalGrid(20);
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 0 } });
-    const ewState: IElectronicWarfareState = {
-      ecmSuites: [
-        {
-          type: 'guardian',
-          mode: 'ecm',
-          operational: true,
-          entityId: 'enemy-ecm',
-          teamId: 'enemy',
-          position: { q: 8, r: 0 },
-        },
-      ],
-      activeProbes: [],
-    };
     const ctx: IScoreMoveContext = {
       attacker,
       allUnits: [attacker, enemy],
@@ -148,7 +91,7 @@ describe('A4 advanced move scoring — ECM avoidance', () => {
 
 describe('A4 advanced move scoring — ECM coverage', () => {
   it('an Elite ECM carrier scores a lance-covering hex higher', () => {
-    const grid = buildGrid(30);
+    const grid = createMinimalGrid(30);
     const carrier = makeUnit({ unitId: 'carrier', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 0 } });
     const mate1 = makeUnit({ unitId: 'm1', position: { q: 12, r: 0 } });
@@ -196,7 +139,7 @@ describe('A4 advanced move scoring — ECM coverage', () => {
 
 describe('A4 advanced move scoring — vision / scouting', () => {
   it('an Elite bot scores a destination that scouts an unspotted enemy higher', () => {
-    const grid = buildGrid(30);
+    const grid = createMinimalGrid(30);
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     // Enemy 20 hexes away — beyond sensor range, unspotted.
     const enemy = makeUnit({ unitId: 'e', position: { q: 20, r: 0 } });
@@ -228,7 +171,7 @@ describe('A4 advanced move scoring — vision / scouting', () => {
   });
 
   it('a Veteran bot is unaffected by the vision term', () => {
-    const grid = buildGrid(30);
+    const grid = createMinimalGrid(30);
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'e', position: { q: 20, r: 0 } });
     const ctxBase = {
@@ -258,7 +201,7 @@ describe('A4 advanced move scoring — vision / scouting', () => {
 
 describe('A4 advanced move scoring — jump tactics term', () => {
   it('an Elite bot lifts a jump move by its weighted jump-evaluation score', () => {
-    const grid = buildGrid(20);
+    const grid = createMinimalGrid(20);
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 5 } });
 
@@ -289,7 +232,7 @@ describe('A4 advanced move scoring — jump tactics term', () => {
   });
 
   it('does not apply the jump term to a jump move on a Veteran tier', () => {
-    const grid = buildGrid(20);
+    const grid = createMinimalGrid(20);
     const attacker = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
     const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 5 } });
     const ctx: IScoreMoveContext = {

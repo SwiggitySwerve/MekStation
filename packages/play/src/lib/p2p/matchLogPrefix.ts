@@ -82,10 +82,10 @@ export async function reconcileMatchLogMirror(input: {
     return { kind: 'match' };
   }
 
-  if (
-    !input.assumePrefixSnapshot &&
-    !isAuthoritativePrefix(storedEvents, input.receivedEvents)
-  ) {
+  // Received events that start elsewhere are not a snapshot of this log.
+  const startsWithSameEvent =
+    storedEvents[0]?.id === input.receivedEvents[0]?.id;
+  if (!input.assumePrefixSnapshot && !startsWithSameEvent) {
     return { kind: 'match' };
   }
 
@@ -94,14 +94,4 @@ export async function reconcileMatchLogMirror(input: {
     await input.storage.deleteEventsForMatch(input.matchId);
   }
   return verdict;
-}
-
-function isAuthoritativePrefix(
-  storedEvents: readonly IMatchLogPrefixEvent[],
-  receivedEvents: readonly IMatchLogPrefixEvent[],
-): boolean {
-  if (storedEvents.length === 0 || receivedEvents.length === 0) {
-    return false;
-  }
-  return storedEvents[0]?.id === receivedEvents[0]?.id;
 }

@@ -2,7 +2,6 @@
  * Retain any pre-existing source boundaries. A simplifier can leave a long
  * edge opposite two short ones. Split it at the original vertex before
  * applying relief so the two sides follow exactly the same bevel.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Line3, Vector3 } from 'three';
 

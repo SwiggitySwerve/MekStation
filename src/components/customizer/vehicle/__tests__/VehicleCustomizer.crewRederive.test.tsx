@@ -1,6 +1,4 @@
 import { render, waitFor } from '@testing-library/react';
-import * as fs from 'fs';
-import * as path from 'path';
 import React from 'react';
 
 import type { VehicleState } from '@/unit-editor/vehicleState';
@@ -16,13 +14,9 @@ import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 import legacyVehicleDrafts from '../../../../stores/__tests__/fixtures/vehicle-legacy-drafts-00cbe6479.json';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
-  readJsonFile: async (file: string) =>
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/equipment/official', file),
-        'utf8',
-      ),
-    ),
+  readJsonFile: jest.requireActual(
+    '@/__tests__/helpers/officialEquipmentDiskReader.test-helpers',
+  ).readOfficialEquipmentJson,
 }));
 
 afterEach(() => clearAllVehicleStores(true));

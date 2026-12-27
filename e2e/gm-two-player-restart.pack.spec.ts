@@ -44,6 +44,7 @@ import {
   expectServerRestarted,
   readServerStartMs,
   resumeSeatAfterRestart,
+  waitForServerBack,
 } from './helpers/serverRestartEvidence';
 
 const HOST_PASSWORD = 'HostPassword123!';
@@ -109,22 +110,6 @@ async function waitForQuiescence(matchId: string): Promise<number> {
   return last;
 }
 
-async function waitForServerBack(request: APIRequestContext): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        try {
-          const response = await request.get('/api/campaigns');
-          return response.status();
-        } catch {
-          return 0;
-        }
-      },
-      { timeout: 90_000 },
-    )
-    .toBe(200);
-}
-
 async function openLiveMatch(
   browser: Browser,
   request: APIRequestContext,
@@ -137,7 +122,6 @@ async function openLiveMatch(
   const hostPage = await openContextPage(browser);
   const guestPage = await openContextPage(browser);
   const { match, identityIds } = await launchOneVersusOne({
-    browser,
     request,
     hostPage,
     guestPage,

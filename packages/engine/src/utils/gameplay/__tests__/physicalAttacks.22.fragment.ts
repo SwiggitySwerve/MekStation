@@ -1,3 +1,4 @@
+import { PHYSICAL_ATTACK_TYPES } from './physicalAttacks.rows.test-helpers';
 import {
   ActuatorType,
   DEFAULT_COMPONENT_DAMAGE,
@@ -8,11 +9,15 @@ import {
 
 describe('physicalAttacks', () => {
   describe('calculatePhysicalToHit (dispatch)', () => {
-    it('should dispatch punch', () => {
+    it.each([
+      ['punch', 5],
+      ['kick', 3],
+      ['push', 4],
+    ] as const)('should dispatch %s', (attackType, baseToHit) => {
       const result = calculatePhysicalToHit(
-        makeInput({ attackType: 'punch', pilotingSkill: 5 }),
+        makeInput({ attackType, pilotingSkill: 5 }),
       );
-      expect(result.baseToHit).toBe(5);
+      expect(result.baseToHit).toBe(baseToHit);
     });
 
     it('rejects explicit two-handed Zweihander punch declarations without represented prerequisites', () => {
@@ -82,39 +87,41 @@ describe('physicalAttacks', () => {
       }
     });
 
-    it('applies represented off-arm actuator penalties to two-handed Zweihander punches', () => {
-      const result = calculatePhysicalToHit(
-        makeInput({
-          attackType: 'punch',
-          pilotAbilities: ['zweihander'],
-          twoHandedZweihander: true,
-          componentDamage: {
-            ...DEFAULT_COMPONENT_DAMAGE,
-            actuatorsByLocation: {
-              left_arm: {
-                [ActuatorType.UPPER_ARM]: true,
-                [ActuatorType.LOWER_ARM]: true,
-              },
+    const offArmDamaged = (attackType: 'punch' | 'hatchet') =>
+      makeInput({
+        attackType,
+        pilotAbilities: ['zweihander'],
+        twoHandedZweihander: true,
+        componentDamage: {
+          ...DEFAULT_COMPONENT_DAMAGE,
+          actuatorsByLocation: {
+            left_arm: {
+              [ActuatorType.UPPER_ARM]: true,
+              [ActuatorType.LOWER_ARM]: true,
             },
           },
-        }),
-      );
+        },
+      });
+    const OFF_ARM_MODIFIERS = [
+      {
+        name: 'Off-arm upper arm actuator destroyed',
+        value: 2,
+        source: 'actuator',
+      },
+      {
+        name: 'Off-arm lower arm actuator destroyed',
+        value: 2,
+        source: 'actuator',
+      },
+    ];
+
+    it('applies represented off-arm actuator penalties to two-handed Zweihander punches', () => {
+      const result = calculatePhysicalToHit(offArmDamaged('punch'));
 
       expect(result.allowed).toBe(true);
       expect(result.finalToHit).toBe(9);
       expect(result.modifiers).toEqual(
-        expect.arrayContaining([
-          {
-            name: 'Off-arm upper arm actuator destroyed',
-            value: 2,
-            source: 'actuator',
-          },
-          {
-            name: 'Off-arm lower arm actuator destroyed',
-            value: 2,
-            source: 'actuator',
-          },
-        ]),
+        expect.arrayContaining([...OFF_ARM_MODIFIERS]),
       );
     });
 
@@ -141,22 +148,7 @@ describe('physicalAttacks', () => {
     });
 
     it('applies represented two-handed Zweihander physical-weapon gates and off-arm penalties', () => {
-      const result = calculatePhysicalToHit(
-        makeInput({
-          attackType: 'hatchet',
-          pilotAbilities: ['zweihander'],
-          twoHandedZweihander: true,
-          componentDamage: {
-            ...DEFAULT_COMPONENT_DAMAGE,
-            actuatorsByLocation: {
-              left_arm: {
-                [ActuatorType.UPPER_ARM]: true,
-                [ActuatorType.LOWER_ARM]: true,
-              },
-            },
-          },
-        }),
-      );
+      const result = calculatePhysicalToHit(offArmDamaged('hatchet'));
 
       expect(result.allowed).toBe(true);
       expect(result.finalToHit).toBe(8);
@@ -167,16 +159,7 @@ describe('physicalAttacks', () => {
             value: -1,
             source: 'weapon',
           },
-          {
-            name: 'Off-arm upper arm actuator destroyed',
-            value: 2,
-            source: 'actuator',
-          },
-          {
-            name: 'Off-arm lower arm actuator destroyed',
-            value: 2,
-            source: 'actuator',
-          },
+          ...OFF_ARM_MODIFIERS,
         ]),
       );
 
@@ -201,37 +184,8 @@ describe('physicalAttacks', () => {
       expect(firedArm.restrictionReasonCode).toBe('WeaponFiredThisTurn');
     });
 
-    it('should dispatch kick', () => {
-      const result = calculatePhysicalToHit(
-        makeInput({ attackType: 'kick', pilotingSkill: 5 }),
-      );
-      expect(result.baseToHit).toBe(3);
-    });
-
-    it('should dispatch push', () => {
-      const result = calculatePhysicalToHit(
-        makeInput({ attackType: 'push', pilotingSkill: 5 }),
-      );
-      expect(result.baseToHit).toBe(4);
-    });
-
     it('applies source-backed Frogman to every physical to-hit path in depth-2 water', () => {
-      const attackTypes = [
-        'punch',
-        'kick',
-        'charge',
-        'dfa',
-        'push',
-        'hatchet',
-        'sword',
-        'mace',
-        'lance',
-        'retractable-blade',
-        'flail',
-        'wrecking-ball',
-      ] as const satisfies readonly IPhysicalAttackInput['attackType'][];
-
-      for (const attackType of attackTypes) {
+      for (const attackType of PHYSICAL_ATTACK_TYPES) {
         const result = calculatePhysicalToHit(
           makeInput({
             attackType,
@@ -254,22 +208,7 @@ describe('physicalAttacks', () => {
     });
 
     it('applies source-backed Environmental Specialist Light to represented physical to-hit paths', () => {
-      const attackTypes = [
-        'punch',
-        'kick',
-        'charge',
-        'dfa',
-        'push',
-        'hatchet',
-        'sword',
-        'mace',
-        'lance',
-        'retractable-blade',
-        'flail',
-        'wrecking-ball',
-      ] as const satisfies readonly IPhysicalAttackInput['attackType'][];
-
-      for (const attackType of attackTypes) {
+      for (const attackType of PHYSICAL_ATTACK_TYPES) {
         const result = calculatePhysicalToHit(
           makeInput({
             attackType,

@@ -6,6 +6,7 @@ import { AerospaceArc } from '../../../../types/unit/AerospaceInterfaces';
 import { aerospaceResolveDamage } from '../damage';
 import { AerospaceEventType } from '../events';
 import { AerospaceAttackDirection, createAerospaceCombatState } from '../state';
+import { dice } from './aircraftDice.test-helpers';
 
 const fighter = (nose: number, si = 6) => ({
   ...createAerospaceCombatState({
@@ -33,11 +34,7 @@ function hit(
     damage,
     luckyHit: options.luckyHit,
     location: { direction: AerospaceAttackDirection.FRONT, total: 8 },
-    diceRoller: () => {
-      const face = faces.shift();
-      if (face === undefined) throw new Error('The test ran out of dice');
-      return face;
-    },
+    diceRoller: dice(faces),
   });
   expect(faces).toEqual([]);
   return result;

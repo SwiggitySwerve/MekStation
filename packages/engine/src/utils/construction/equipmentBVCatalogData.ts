@@ -1,3 +1,5 @@
+import type { RawCatalogFile as CatalogDataFile } from './equipmentBV/types';
+
 import nameMappings from '../../../../../public/data/equipment/name-mappings.json';
 import ammunitionArtillery from '../../../../../public/data/equipment/official/ammunition/artillery.json';
 import ammunitionAtm from '../../../../../public/data/equipment/official/ammunition/atm.json';
@@ -39,10 +41,6 @@ import weaponsPhysical from '../../../../../public/data/equipment/official/weapo
 import registryRouting from '../../../../../public/data/equipment/registry-routing.json';
 import { parseNameMappings } from './equipmentBV/nameMappingsContractAdapter';
 import { nativeIdentityId } from './equipmentBV/sourceLookupAliases';
-
-interface CatalogDataFile {
-  items?: Array<Record<string, unknown>>;
-}
 
 const WEAPON_LISTS: Readonly<Record<string, CatalogDataFile>> = {
   'weapons/java-registry.json': registryWeapons,

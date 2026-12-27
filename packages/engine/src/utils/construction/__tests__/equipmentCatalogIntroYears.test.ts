@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { record } from './equipmentCatalog.test-helpers';
 
 // Introduction years corrected to pinned MegaMek 48fcb2f6. The catalog held the
 // production year; EquipmentType.getIntroductionDate is the prototype date, less
@@ -57,13 +56,5 @@ it.each(
     rows.map(([id, year, source]) => [file, id, year, source] as const),
   ),
 )('%s %s introductionYear is %i (%s)', (file, id, year) => {
-  const { items } = JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'public/data/equipment/official', file),
-      'utf8',
-    ),
-  ) as { items: { id: string; introductionYear?: number }[] };
-  expect(
-    items.filter((item) => item.id === id).map((item) => item.introductionYear),
-  ).toEqual([year]);
+  expect(record(file, id).introductionYear).toBe(year);
 });

@@ -64,15 +64,6 @@ interface MobileLoadoutHeaderProps {
 }
 
 // =============================================================================
-// Helper Functions
-// =============================================================================
-
-type StatusLevel = StatStatus;
-
-/** Shared readout colors: legal-but-high in the note hue, errors red. */
-const statusColors: Record<StatusLevel, string> = STAT_STATUS_TEXT_CLASS;
-
-// =============================================================================
 // Stat Display Component
 // =============================================================================
 
@@ -80,7 +71,7 @@ interface StatDisplayProps {
   label: string;
   value: string | number;
   max?: string | number;
-  status?: StatusLevel;
+  status?: StatStatus;
 }
 
 function StatDisplay({
@@ -95,7 +86,9 @@ function StatDisplay({
         {label}
       </span>
       <div className="flex items-baseline gap-0.5">
-        <span className={`text-sm leading-4 font-bold ${statusColors[status]}`}>
+        <span
+          className={`text-sm leading-4 font-bold ${STAT_STATUS_TEXT_CLASS[status]}`}
+        >
           {value}
         </span>
         {max !== undefined && (

@@ -3,7 +3,7 @@ import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { formatUnitReference } from '@/types/unit/UnitIndex';
+import { formatUnitReference, type UnitFamily } from '@/types/unit/UnitIndex';
 
 import ares from '../../../../../../../public/data/units/aerospace/Ares Assault Craft Mk.III.json';
 import gotha from '../../../../../../../public/data/units/aerospace/Gotha GTHA-100.json';
@@ -26,6 +26,34 @@ import { unitUpkeepFacts } from '../unitUpkeepFacts';
 const limitsOf = (data: unknown) =>
   unitMaxStateFromAdapted('unit-1', adaptUnitFromData(data as never));
 
+/** Reconciles limits saved for `unit-1`, bound to `data`. */
+const boundLoad =
+  (data: { readonly id: string }, family: UnitFamily) =>
+  (existing: IUnitMaxState) =>
+    reconcileAssignedUnitMaxStates(
+      [
+        {
+          unitId: 'unit-1',
+          unitRef: formatUnitReference(data.id, family),
+          unitSource: 'canonical',
+        },
+      ],
+      { 'unit-1': existing },
+      async () => ({
+        kind: 'bound',
+        unitSource: 'canonical',
+        digest: 'digest-1',
+        design: data as never,
+      }),
+    );
+
+/** What that load writes for `unit-1`; undefined when nothing changed. */
+const entryLoad = (data: { readonly id: string }, family: UnitFamily) => {
+  const load = boundLoad(data, family);
+  return async (existing: IUnitMaxState) =>
+    (await load(existing)).get('unit-1');
+};
+
 describe('design movement in the limits', () => {
   it('keeps the cruise MP of a VTOL and the safe thrust of a fighter only', () => {
     expect(limitsOf(warrior)).toMatchObject({ cruiseMP: 9 });
@@ -44,22 +72,7 @@ describe('design movement in the limits', () => {
   ] as const)(
     'fills %s on a load of limits saved without it',
     async (field, data, family, value) => {
-      const unit = {
-        unitId: 'unit-1',
-        unitRef: formatUnitReference(data.id, family),
-        unitSource: 'canonical',
-      };
-      const load = (existing: IUnitMaxState) =>
-        reconcileAssignedUnitMaxStates(
-          [unit],
-          { 'unit-1': existing },
-          async () => ({
-            kind: 'bound',
-            unitSource: 'canonical',
-            digest: 'digest-1',
-            design: data as never,
-          }),
-        );
+      const load = boundLoad(data, family);
       const first = await load(limitsOf(data));
       // No change is answered when the design has no price to add.
       const bound = first.get('unit-1') ?? limitsOf(data);
@@ -71,24 +84,7 @@ describe('design movement in the limits', () => {
   );
 
   it('fills the facts of upkeep on a load of a price saved without them', async () => {
-    const unit = {
-      unitId: 'unit-1',
-      unitRef: formatUnitReference(scorpion.id, 'vehicles'),
-      unitSource: 'canonical',
-    };
-    const load = async (existing: IUnitMaxState) =>
-      (
-        await reconcileAssignedUnitMaxStates(
-          [unit],
-          { 'unit-1': existing },
-          async () => ({
-            kind: 'bound',
-            unitSource: 'canonical',
-            digest: 'digest-1',
-            design: scorpion as never,
-          }),
-        )
-      ).get('unit-1');
+    const load = entryLoad(scorpion, 'vehicles');
     const saved = (await load(limitsOf(scorpion)))!;
     expect(saved.newPrice?.upkeep?.tons).toBe(25);
     const { upkeep, ...older } = saved.newPrice!;
@@ -144,25 +140,7 @@ describe('design movement in the limits', () => {
   });
 
   it('gives a squad saved before suits were priced its suit', async () => {
-    const load = async (existing: IUnitMaxState) =>
-      (
-        await reconcileAssignedUnitMaxStates(
-          [
-            {
-              unitId: 'unit-1',
-              unitRef: formatUnitReference(elementals.id, 'battlearmor'),
-              unitSource: 'canonical',
-            },
-          ],
-          { 'unit-1': existing },
-          async () => ({
-            kind: 'bound',
-            unitSource: 'canonical',
-            digest: 'digest-1',
-            design: elementals as never,
-          }),
-        )
-      ).get('unit-1');
+    const load = entryLoad(elementals, 'battlearmor');
     const saved = (await load(limitsOf(elementals)))!;
     const { suitPart, partPrices, ...older } = saved.newPrice!;
     expect(suitPart).toBe('Battle Suit, Elemental Battle Armor [AP Gauss]');
@@ -187,25 +165,7 @@ describe('design movement in the limits', () => {
   });
 
   it('gives a platoon saved without its movement that fact on a load', async () => {
-    const load = async (existing: IUnitMaxState) =>
-      (
-        await reconcileAssignedUnitMaxStates(
-          [
-            {
-              unitId: 'unit-1',
-              unitRef: formatUnitReference(platoon.id, 'infantry'),
-              unitSource: 'canonical',
-            },
-          ],
-          { 'unit-1': existing },
-          async () => ({
-            kind: 'bound',
-            unitSource: 'canonical',
-            digest: 'digest-1',
-            design: platoon as never,
-          }),
-        )
-      ).get('unit-1');
+    const load = entryLoad(platoon, 'infantry');
     const limits = limitsOf(platoon);
     const saved = (await load(limits)) ?? limits;
     const { infantryMotion, ...upkeep } = saved.newPrice!.upkeep!;

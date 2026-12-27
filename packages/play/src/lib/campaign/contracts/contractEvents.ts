@@ -34,9 +34,6 @@ export enum ContractEventType {
   BIG_BATTLE = 'big_battle',
 }
 
-/**
- * Sub-types of betrayal events.
- */
 export enum BetrayalSubType {
   /** Employer feeds false intelligence */
   FALSE_INTEL = 'false_intel',
@@ -50,9 +47,6 @@ export enum BetrayalSubType {
   CONTRACT_BREACH = 'contract_breach',
 }
 
-/**
- * Union type for contract event effects.
- */
 export type ContractEventEffect =
   | { readonly type: 'morale_change'; readonly value: number }
   | { readonly type: 'scenario_trigger'; readonly scenarioType: string }

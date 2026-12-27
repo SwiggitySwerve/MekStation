@@ -19,7 +19,6 @@ import { useProtoMechUnitObject } from './useProtoMechUnitObject';
 interface ProtoMechRecordSheetPreviewProps {
   /** Paper size for rendering. */
   paperSize?: PaperSize;
-  /** Display scale factor. */
   scale?: number;
   /** CSS class name. */
   className?: string;
@@ -31,7 +30,6 @@ interface ProtoMechRecordSheetPreviewProps {
  */
 export function ProtoMechRecordSheetPreview({
   paperSize = PaperSize.LETTER,
-  scale = 0.75,
   className = '',
 }: ProtoMechRecordSheetPreviewProps): React.ReactElement {
   const unitObject = useProtoMechUnitObject();
@@ -49,7 +47,6 @@ export function ProtoMechRecordSheetPreview({
       testId="protomech-record-sheet-canvas"
       width={width}
       height={height}
-      scale={scale}
       className={className}
     />
   );

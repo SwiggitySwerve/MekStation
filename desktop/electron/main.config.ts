@@ -1,7 +1,6 @@
 import * as path from 'path';
 
 export interface IDesktopAppConfig {
-  readonly autoSaveInterval: number;
   readonly developmentMode: boolean;
   readonly enableAutoUpdater: boolean;
   readonly enableSystemTray: boolean;
@@ -29,7 +28,6 @@ export function createDesktopAppConfig(): IDesktopAppConfig {
   return {
     enableAutoUpdater: !process.env.NODE_ENV?.includes('dev'),
     enableSystemTray: true,
-    autoSaveInterval: 30000,
     updateCheckIntervalMs:
       (isValidInterval ? envIntervalMinutes : 60) * 60 * 1000,
     windowBounds: {
@@ -54,11 +52,6 @@ export function getAppIcon(baseDir: string): string {
 }
 
 export function getTrayIcon(baseDir: string): string {
-  const iconName =
-    process.platform === 'win32'
-      ? 'tray.ico'
-      : process.platform === 'darwin'
-        ? 'tray.png'
-        : 'tray.png';
+  const iconName = process.platform === 'win32' ? 'tray.ico' : 'tray.png';
   return path.join(baseDir, '../../assets/icons', iconName);
 }

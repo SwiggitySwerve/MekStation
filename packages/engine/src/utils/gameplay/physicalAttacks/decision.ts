@@ -79,7 +79,6 @@ export function chooseBestPhysicalAttack(
     tacOpsGrapplingEnabled: options.tacOpsGrapplingEnabled,
     grappleSide: options.grappleSide,
     attackerGrappledTargetId: options.attackerGrappledTargetId,
-    targetGrappledTargetId: options.targetGrappledTargetId,
     attackerIsGrappleAttacker: options.attackerIsGrappleAttacker,
     targetIsGrappleAttacker: options.targetIsGrappleAttacker,
     attackerChainWhipGrappled: options.attackerChainWhipGrappled,

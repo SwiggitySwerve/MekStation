@@ -60,9 +60,6 @@ const EndPhaseCommand: ITacticalCommand = {
     GamePhase.WeaponAttack,
     GamePhase.PhysicalAttack,
   ],
-  // Per spec `End phase distinguishes no-op from unresolved actions` —
-  // the dock asks first because it can't tell whether required
-  // actions remain.
   requiresConfirmation: true,
   undoable: false,
   availability: canActAvailability,

@@ -47,6 +47,7 @@ import {
   resolveCampaignLaunchHead,
 } from './campaignLaunchHead';
 import { commitHouseRules } from './campaignRulesCommand';
+import { ruleBase } from './soloAuthority';
 import { readSoloJournalState } from './soloJournal';
 
 export class SharedRulesForbidden extends Error {
@@ -105,18 +106,16 @@ export function readSharedRuleSource(
   )
     throw new SharedRulesConflict();
   const removed = new Set<string>();
-  const expected = command?.expected;
-  const base =
-    expected?.kind === 'head' &&
-    expected.branchId === head.branchId &&
-    expected.effectiveGeneration === head.effectiveGeneration &&
-    expected.revision < head.revision
-      ? expected.revision
-      : undefined;
-  const journal = readSoloJournalState(db, campaignId, head.revision, base, {
-    scope: 'shared',
-    onRemoval: (id) => removed.add(id),
-  });
+  const journal = readSoloJournalState(
+    db,
+    campaignId,
+    head.revision,
+    ruleBase(head, command?.expected),
+    {
+      scope: 'shared',
+      onRemoval: (id) => removed.add(id),
+    },
+  );
   const selection = campaignHouseRulesSchema
     .optional()
     .parse(journal.journalState.houseRules);

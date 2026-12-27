@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { parse } from 'yaml';
 
 test('release publishes only after the build and the environment approval, and permits private builds', () => {
   const workflow = fs.readFileSync('.github/workflows/release.yml', 'utf8');
@@ -23,6 +24,23 @@ test('release publishes only after the build and the environment approval, and p
     /docker\/login-action|DOCKERHUB_PAT|docker\.io\/|ghcr\.io\/|push:\s*true/,
   );
   assert.doesNotMatch(workflow, /^  workflow_run:/m);
+});
+
+test('local and release Windows targets use the shipped x64 SQLite binary', () => {
+  const { win } = parse(fs.readFileSync('electron-builder.yml', 'utf8'));
+  assert.deepEqual(win.target, [
+    { target: 'nsis', arch: ['x64'] },
+    { target: 'portable', arch: ['x64'] },
+  ]);
+  const workflow = fs.readFileSync('.github/workflows/release.yml', 'utf8');
+  const command = workflow
+    .split(/\r?\n/)
+    .find((line) => line.includes('electron-builder --win '));
+  assert.match(command ?? '', /--win nsis portable --x64\b/);
+  assert.doesNotMatch(command, /--(?:ia32|arm64|armv7l|universal)\b/);
+  assert.ok(
+    fs.existsSync('node_modules/better-sqlite3/prebuilds/win32-x64.node'),
+  );
 });
 
 test('releases support partial Windows updates', () => {

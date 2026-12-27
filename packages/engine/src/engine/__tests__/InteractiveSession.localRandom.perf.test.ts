@@ -50,6 +50,10 @@ import type { IAdaptedUnit } from '../types';
 import { GameEngine } from '../GameEngine';
 import { InteractiveSession } from '../InteractiveSession';
 import { LocalRandomRecorder } from '../InteractiveSession.localRandom';
+import {
+  decided as canonicalizeEvents,
+  drive,
+} from './localRandomDrive.test-helpers';
 
 const SEED = 42;
 
@@ -221,36 +225,6 @@ function withTrackedEvents(
   return { ...session, events: proxiedEvents, currentState };
 }
 
-function drive(session: InteractiveSession, steps: number): InteractiveSession {
-  for (let i = 0; i < steps && !session.isGameOver(); i++) {
-    session.runAITurn(GameSide.Player);
-    session.runAITurn(GameSide.Opponent);
-    session.advancePhase();
-  }
-  return session;
-}
-
-function canonicalizeEvents(events: readonly IGameEvent[]): unknown {
-  return events.map(
-    ({ id: _id, timestamp: _ts, gameId: _gid, payload, ...rest }) => {
-      const {
-        aiDraws,
-        rolls,
-        diceDraws: _dice,
-        localBatchSize: _size,
-        ...clean
-      } = payload as unknown as Record<string, unknown>;
-      return {
-        ...rest,
-        payload:
-          aiDraws === undefined && rolls !== undefined
-            ? { ...clean, rolls }
-            : clean,
-      };
-    },
-  );
-}
-
 function runDeterministicBatchSequence(batchCount: number): {
   readonly calls: number;
   readonly staleCalls: number;
@@ -379,7 +353,6 @@ describe('LocalRandomRecorder fast path and invariants', () => {
     // fresh batches, <= 3 reads on 2-batch stale batches). A quadratic prefix
     // walk reads ~22/call at 20 batches and ~62/call at 60 batches.
     expect(longRun.indexReads).toBeLessThanOrEqual(longRun.calls * 4);
-    expect(longReadsPerCall).toBeLessThanOrEqual(4);
     expect(longReadsPerCall / Math.max(1, shortReadsPerCall)).toBeLessThan(1.5);
   });
 

@@ -1,17 +1,8 @@
 /**
- * Recovery has ONE source of "started": the mirrored journal head. The
- * `mp_journal_authority_started` marker is not read, and an unreadable head
- * answers `legacy-compatible`.
- *
- * An unreadable head cannot be refused on the admission record
- * (`mp_journal_authority_baseline`): `DurableMatchStore.mirrorCommittedBatch`
- * returns early when `isCapabilityDbAvailable()` is false, so a match can be
- * admitted at mode `enabled` and never journal a row, and it must stay
- * readable.
- *
- * Two temp-file SQLite databases opened the way production opens them (match
- * db + campaign capability db): the capability-db-closed state these rows turn
- * on does not exist in a fake.
+ * Recovery takes "started" from the mirrored journal head alone, not from the
+ * marker. An unreadable head answers `legacy-compatible`: a match can be
+ * admitted at mode `enabled` and never journal a row (the mirror returns early
+ * without the capability database), and it must stay readable.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -40,7 +31,6 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
@@ -51,6 +41,7 @@ import {
   ServerMatchHost,
 } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
+import { digestLockRoster } from './commandDigestLock.test-helpers';
 
 const MATCH_ID = 'match-marker-retirement';
 const AT = '2026-09-15T00:00:00.000Z';
@@ -69,29 +60,6 @@ function meta(): IMatchMeta {
     updatedAt: AT,
     config: { mapRadius: 4, turnLimit: 5 },
   };
-}
-
-function twoSidedRoster(): IGameUnit[] {
-  return [
-    {
-      id: 'retire-player',
-      name: 'retire-player',
-      side: GameSide.Player,
-      unitRef: 'retire-player',
-      pilotRef: 'retire-player-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'retire-opponent',
-      name: 'retire-opponent',
-      side: GameSide.Opponent,
-      unitRef: 'retire-opponent',
-      pilotRef: 'retire-opponent-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ] as IGameUnit[];
 }
 
 /** The one-time fact the OLD (still-off) task-2.3/2.4 path writes. */
@@ -178,7 +146,7 @@ async function recoverySession(): Promise<InteractiveSession> {
 async function openingEvents(): Promise<IGameEvent[]> {
   const scratch = new InMemoryMatchStore({ quiet: true });
   await scratch.createMatch(meta());
-  ServerMatchHost.create(MATCH_ID, scratch, {
+  const host = ServerMatchHost.create(MATCH_ID, scratch, {
     mapRadius: 4,
     turnLimit: 5,
     random: new SeededRandom(42),
@@ -186,16 +154,10 @@ async function openingEvents(): Promise<IGameEvent[]> {
     grid: createMinimalGrid(4),
     playerUnits: [],
     opponentUnits: [],
-    gameUnits: twoSidedRoster(),
+    gameUnits: digestLockRoster(),
     diceSeed: 42,
   });
-  const deadline = Date.now() + 2000;
-  while ((await scratch.getEvents(MATCH_ID)).length < 2) {
-    if (Date.now() > deadline) {
-      throw new Error('initial events did not persist');
-    }
-    await Promise.resolve();
-  }
+  await host.whenOpeningSaved();
   return [...(await scratch.getEvents(MATCH_ID))];
 }
 
@@ -269,13 +231,7 @@ describe('recovery has one source of started after the marker retires', () => {
   });
 
   it('still selects the legacy reader for an admitted match whose head is unreadable', async () => {
-    // Admission is not mirroring: this match was admitted at mode enabled and then
-    // recovered with no campaign database, so it has an admission
-    // record and no readable journal state of any kind. Refusing here
-    // would block a legitimately legacy-readable configuration, so the
-    // legacy answer stands until a durable per-match migration state
-    // can tell "admitted and mirrored" from "admitted and never
-    // journalled".
+    // Admitted is not recorded: this match has no readable journal state.
     _setCombatJournalAuthorityModeForTests('enabled');
     const events = await createAndSeed();
     store.insertJournalAuthorityBaseline(admissionBaseline(events));
@@ -310,9 +266,6 @@ describe('recovery has one source of started after the marker retires', () => {
   });
 
   it('still selects the journal reader from the mirrored head it can read', async () => {
-    // The guard that keeps the retirement from being "refuse, or fall
-    // back to legacy, everywhere": a readable head is still the answer,
-    // and it is reached with no marker written anywhere.
     _setCombatJournalAuthorityModeForTests('enabled');
     await commitFirstBatch(await openingEvents());
     const session = await recoverySession();

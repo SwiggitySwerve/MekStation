@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
@@ -42,19 +41,25 @@ function measurement() {
   return measured;
 }
 
+/** The record both tests start from: four variants, clear but for the listed. */
+async function checkedRecord() {
+  const { record, row } = await measurement();
+  await expectListedGaps(record);
+  expect(row.variants).toBe(4);
+  expect(row.clear).toBe(row.variants - listedVariants(record).length);
+  expect(record.checks).toMatchObject({
+    registration: true,
+    sections: true,
+    custom: true,
+  });
+  return record;
+}
+
 itWithModels(
   'seats the opposite Gauss rifle inside the short flared sleeve at both detail levels',
   async () => {
     const { studio, board } = await print();
-    const { record, row } = await measurement();
-    await expectListedGaps(record);
-    expect(row.variants).toBe(4);
-    expect(row.clear).toBe(row.variants - listedVariants(record).length);
-    expect(record.checks).toMatchObject({
-      registration: true,
-      sections: true,
-      custom: true,
-    });
+    const record = await checkedRecord();
     for (const level of [MountLevel.Studio, MountLevel.Board]) {
       const detail = level === MountLevel.Board ? board : studio;
       const { table, stockPlacements } = record.levels[level];
@@ -207,15 +212,7 @@ itWithModels(
 itWithModels(
   'separates each light PPC and reserves opposite corners for a Streak launcher and an EMP cannon',
   async () => {
-    const { record, row } = await measurement();
-    await expectListedGaps(record);
-    expect(row.variants).toBe(4);
-    expect(row.clear).toBe(row.variants - listedVariants(record).length);
-    expect(record.checks).toMatchObject({
-      registration: true,
-      sections: true,
-      custom: true,
-    });
+    const record = await checkedRecord();
     expect(record.approved).toBe(false);
     for (const level of ['studio', 'board'] as const) {
       const selected = record.levels[level];

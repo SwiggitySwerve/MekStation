@@ -2,7 +2,6 @@
  * Friends at the host's computer: one player holds several sides of a hosted
  * match, orders each of them, gives up only what is theirs, and is awaited for all.
  */
-import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 

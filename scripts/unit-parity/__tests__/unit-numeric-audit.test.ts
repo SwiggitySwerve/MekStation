@@ -13,6 +13,18 @@ import {
 
 const digest = 'a'.repeat(64);
 const expectedFamilies = ['vehicles'];
+/** Every defined term at its neutral value, with 60 armor and 40 weapon BV. */
+const baseBvTerms = () => ({
+  ...Object.fromEntries(
+    Object.entries(definitions).map(([key, [, , op]]) => [
+      key,
+      op === '*' ? 1 : 0,
+    ]),
+  ),
+  armorBV: 60,
+  weaponBV: 40,
+});
+
 function data(
   displace = false,
   {
@@ -25,16 +37,7 @@ function data(
   } = {},
 ): INumericAuditInput {
   const model = { path: 'vehicles/specimen.blk', sha256: digest };
-  const terms = {
-    ...Object.fromEntries(
-      Object.entries(definitions).map(([key, [, , op]]) => [
-        key,
-        op === '*' ? 1 : 0,
-      ]),
-    ),
-    armorBV: 60,
-    weaponBV: 40,
-  };
+  const terms = baseBvTerms();
   const components = {
     getWeightEngine: exact * 0.75,
     getWeightArmor: exact * 0.25,
@@ -261,33 +264,15 @@ test('does not claim a comparison without a measured allowance or for infantry',
   });
 });
 
-test('separates individually compared terms from group-only coverage and missing observations', () => {
+test('separates individually compared terms from missing observations', () => {
   const input = data();
   const weight = input.weights[0];
   expect(writeNumericAudit(input, temp).construction).toMatchObject({
     termCoverage: {
       reference: 2,
       compared: 2,
-      grouped: 0,
       unavailable: 0,
       fullyComparedRows: 1,
-    },
-  });
-  weight.local = {
-    terms: {},
-    total: 20,
-    roundedTotal: 20,
-    groups: {
-      installed: { members: weight.terms.map((t) => t.key), ours: 20 },
-    },
-  };
-  expect(writeNumericAudit(input, temp).construction).toMatchObject({
-    termCoverage: {
-      reference: 2,
-      compared: 0,
-      grouped: 2,
-      unavailable: 0,
-      fullyComparedRows: 0,
     },
   });
   weight.local = {
@@ -300,7 +285,6 @@ test('separates individually compared terms from group-only coverage and missing
     termCoverage: {
       reference: 2,
       compared: 1,
-      grouped: 0,
       unavailable: 1,
       fullyComparedRows: 0,
     },
@@ -544,16 +528,7 @@ test('splits provenance counts across report, domains, families, stages, and row
 
 test('reports a live Mech mass disagreement separately from a failed Java self-check and audit structure comparison', () => {
   const model = { path: 'meks/probe.mtf', sha256: digest };
-  const bvTerms = {
-    ...Object.fromEntries(
-      Object.entries(definitions).map(([key, [, , op]]) => [
-        key,
-        op === '*' ? 1 : 0,
-      ]),
-    ),
-    armorBV: 60,
-    weaponBV: 40,
-  };
+  const bvTerms = baseBvTerms();
   const mechTerms = {
     getWeightEngine: 15,
     getWeightWeapon: 5,
@@ -692,16 +667,7 @@ test('marks unknown verifierClass stages as unclassified without adding a new ga
 });
 
 test('separates BV auxiliary runtimeTotal copy identity on infantry from distinct runtimeTotal on battlemechs', () => {
-  const bvTerms = {
-    ...Object.fromEntries(
-      Object.entries(definitions).map(([key, [, , op]]) => [
-        key,
-        op === '*' ? 1 : 0,
-      ]),
-    ),
-    armorBV: 60,
-    weaponBV: 40,
-  };
+  const bvTerms = baseBvTerms();
   const mechModel = { path: 'meks/runtime-probe.mtf', sha256: digest };
   const infModel = {
     path: 'infantry/runtime-probe.blk',

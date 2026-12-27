@@ -1,18 +1,13 @@
 /**
- * A refused physical commit must not report success.
- *
- * In sequenced play the engine refuses an illegal physical declaration by
- * leaving the session unchanged (no event). Before this fix
- * `commitPhysicalAttack` cleared the draft and returned that unchanged
- * session, so the panel announced "Declared ..." although nothing was
- * declared. A refusal now returns `null` and keeps the draft editable.
+ * A refused physical declaration leaves the session unchanged, returns `null`
+ * and keeps the draft editable.
  */
 import {
   applyPhysicalAttackCommitResult,
   commitPhysicalAttackSelection,
 } from '@/components/gameplay/PhysicalAttackPanel.commit';
 import { GameEngine } from '@/engine/GameEngine';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import { classifyPhysicalCommit } from '@/stores/useGameplayStore.physicalAttackPlan';
 import { GamePhase, GameSide, type IGameUnit } from '@/types/gameplay';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';

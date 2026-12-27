@@ -108,9 +108,10 @@ export function clipsDestination(
 const FOCUS_SLIDE_STEPS = 4;
 
 /**
- * The smallest screen offset (px) from the centred position that keeps every
- * framed point `edge` px inside the viewport and every framed or clear point
- * a hex clear of the measured controls, or null when none does.
+ * A screen offset (px) from the centred position that keeps every framed point
+ * `edge` px inside the viewport and every framed or clear point a hex clear of
+ * the measured controls: the `preferred` offset if it does, else the nearest to
+ * it on a 9 by 9 grid over the spare room. Null when no sampled offset does.
  */
 export function focusPlacement({
   points,

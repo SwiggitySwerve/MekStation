@@ -17,11 +17,8 @@
  * critical section has to span validate -> commit, and why the row below
  * that pins it is the one worth keeping.
  *
- * IN-PROCESS ONLY, stated plainly: the serializer is per host object. A
- * second host instance, or the HTTP command route, is still a separate
- * writer, and its race still ends in the collision throw. Answering
- * THAT with a typed refusal is a separate seam; this one removes the
- * races a host has with itself, which is the reproduced defect.
+ * IN-PROCESS ONLY: the serializer is per host object. A second host
+ * instance, or the HTTP command route, is still a separate writer.
  */
 
 import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
@@ -93,7 +90,7 @@ describe('CampaignMatchHost single-writer serialization', () => {
     const thrown = settled.filter((entry) => entry.status === 'rejected');
     expect(thrown).toEqual([]);
 
-    // The log is gapless: 0..50 (baseline snapshot plus 50 spends).
+    // The log is gapless: 0..49 (baseline snapshot plus 49 spends).
     const committed = await sequences(store);
     expect(committed).toEqual(
       Array.from({ length: committed.length }, (_u, index) => index),

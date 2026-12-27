@@ -1,7 +1,4 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
-
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -23,6 +20,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
+import { geometrySurface } from './geometrySurface.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -95,13 +93,7 @@ describe('unlabeled stacked arm optics', () => {
         8.9,
         34.79,
       );
-      const obstruction: IMiniatureSurface = {
-        group: G.Upper,
-        material: M.Armor,
-        indices: Uint32Array.from(blocker.getIndex()!.array),
-        positions: Float32Array.from(blocker.getAttribute('position').array),
-        normals: Float32Array.from(blocker.getAttribute('normal').array),
-      };
+      const obstruction = geometrySurface(blocker);
       for (const level of [MountLevel.Studio, MountLevel.Board]) {
         const { strip } = choice[level];
         const edits = [

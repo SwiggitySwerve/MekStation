@@ -33,6 +33,15 @@ const FIVE_FIELD_BODY = JSON.stringify({
   expectedGeneration: 1,
 });
 
+const committedBody: GmCombatRewindCommitResult = {
+  kind: 'committed',
+  matchId: 'match-1',
+  activatedBranchId: 'candidate-1',
+  priorBranchId: 'root',
+  effectiveGeneration: 2,
+  invalidations: [],
+};
+
 function mockJsonResponse(status: number, body: unknown): void {
   global.fetch = jest.fn(async () => ({
     ok: status >= 200 && status < 300,
@@ -47,14 +56,6 @@ describe('commitGmCombatRewind', () => {
   });
 
   it("POSTs the preview's body verbatim to the commit route with the bearer", async () => {
-    const committedBody: GmCombatRewindCommitResult = {
-      kind: 'committed',
-      matchId: 'match-1',
-      activatedBranchId: 'candidate-1',
-      priorBranchId: 'root',
-      effectiveGeneration: 2,
-      invalidations: [],
-    };
     mockJsonResponse(200, committedBody);
 
     await expect(commitGmCombatRewind(REQUEST)).resolves.toBe(committedBody);
@@ -105,14 +106,6 @@ describe('commitGmCombatRewind', () => {
   );
 
   it('does not echo the private reason into the committed outcome', async () => {
-    const committedBody: GmCombatRewindCommitResult = {
-      kind: 'committed',
-      matchId: 'match-1',
-      activatedBranchId: 'candidate-1',
-      priorBranchId: 'root',
-      effectiveGeneration: 2,
-      invalidations: [],
-    };
     mockJsonResponse(200, committedBody);
     const input: ICommitGmCombatRewindInput = {
       ...REQUEST,

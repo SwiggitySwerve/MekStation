@@ -32,8 +32,6 @@ import atlas from '../../../public/data/units/battlemechs/2-star-league/standard
 
 const ROOM_CODE = 'COOP12';
 const MATCH_ID = 'match-coop-persistence';
-const HOST_PEER = 'host-peer';
-const GUEST_PEER = 'guest-peer';
 
 interface ServerHarness {
   readonly putBodies: Array<{
