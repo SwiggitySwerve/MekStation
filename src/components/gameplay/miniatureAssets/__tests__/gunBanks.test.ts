@@ -340,6 +340,167 @@ describe('a bank of guns', () => {
   describe.each(['board', 'studio'] as const)(
     'bank priority at %s detail',
     (level) => {
+      describe('a tied single before a second bank', () => {
+        const plain = seat('first', 0);
+        const first = {
+          ...plain,
+          weaponLayouts: [bank('laser.s2', 'laser.s2')],
+        };
+        const bay = seat('bay', 14, {
+          splitWith: L.RIGHT_ARM,
+          weaponLayouts: [bank('autocannon.lb-x.s3.r20', 'laser.er.s2')],
+        });
+        const split = {
+          ...gun('split', 'clan-lb-20-x-ac', L.RIGHT_ARM),
+          splitSlots: { location: L.RIGHT_TORSO, slots: [0] },
+        };
+        const er = gun('er', 'er-medium-laser');
+        const standard = laser('standard');
+        const fronts = [
+          [standard, er, split],
+          [er, standard, split],
+        ];
+        const rear = (id: string, z: number, width = 1.8) => {
+          const point = seat(id, 7);
+          return seat(id, 7, {
+            facing: HardpointFacing.REAR,
+            barrelFit: { width, height: width, front: 1 },
+            collarFront: 1,
+            anchor: {
+              ...point.anchor,
+              rest: {
+                ...point.anchor.rest,
+                origin: [7, -4, z],
+                forward: [0, -1, 0],
+              },
+            },
+          });
+        };
+        const aft = (id: string, equipment: string, weight: number) => ({
+          ...gun(id, equipment),
+          isRearMounted: true,
+          weight,
+        });
+
+        it('keeps the rear racks apart when the front bank needs a retry', () => {
+          const points = [
+            first,
+            bay,
+            rear('base', 35),
+            rear('near', 37.27),
+            rear('outer', 39.55),
+          ];
+          expect(hardpointTableErrors(tableFor(points))).toEqual([]);
+          for (const front of fronts) {
+            const result = assemble(
+              points,
+              [...front, aft('a', 'srm-6', 3), aft('b', 'srm-6', 3)],
+              [],
+              level,
+            );
+            expect(result.leftOff).toEqual([]);
+            expect(seats(result)).toEqual({
+              standard: 'first',
+              er: 'bay',
+              split: 'bay',
+              a: 'base',
+              b: 'outer',
+            });
+          }
+        });
+
+        it('keeps the heavier rear weapon in the larger bore', () => {
+          const points = [
+            first,
+            bay,
+            rear('wide', 35, 4),
+            rear('narrow', 41, 2),
+          ];
+          expect(hardpointTableErrors(tableFor(points))).toEqual([]);
+          for (const front of fronts) {
+            const result = assemble(
+              points,
+              [
+                ...front,
+                aft('light', 'medium-laser', 1),
+                aft('heavy', 'ac-5', 8),
+              ],
+              [],
+              level,
+            );
+            expect(result.leftOff).toEqual([]);
+            expect(seats(result)).toMatchObject({
+              light: 'narrow',
+              heavy: 'wide',
+            });
+          }
+        });
+
+        it('keeps the earlier small laser on the only spare point', () => {
+          const tiny = seat('tiny', 30, {
+            extraPoint: gunBox('laser.s1', { tonnage: TONNAGE }),
+          });
+          for (const front of fronts) {
+            for (const pair of orders([
+              gun('a', 'small-laser'),
+              gun('b', 'small-laser'),
+            ])) {
+              const result = assemble(
+                [first, bay, tiny],
+                [...front, ...pair],
+                [],
+                level,
+              );
+              expect(result.leftOff).toEqual([pair[1].instanceId]);
+              expect(seats(result)).toEqual({
+                standard: 'first',
+                er: 'bay',
+                split: 'bay',
+                [pair[0].instanceId]: 'tiny',
+              });
+            }
+          }
+        });
+
+        it('revisits a tie only when it frees a later bank for another gun', () => {
+          for (const points of [
+            [plain, bay],
+            [bay, first],
+            [first, bay],
+          ]) {
+            expect(hardpointTableErrors(tableFor(points))).toEqual([]);
+            for (const order of orders([er, standard, split])) {
+              const result = assemble(points, order, [], level);
+              expect(result.leftOff).toEqual([]);
+              expect(seats(result)).toEqual({
+                standard: 'first',
+                er: 'bay',
+                split: 'bay',
+              });
+            }
+          }
+          const ample = assemble(
+            [first, bay, spare(3)],
+            [er, standard, split],
+            [],
+            level,
+          );
+          expect(seats(ample)).toEqual({
+            er: 'first',
+            standard: 'spare-3',
+            split: 'bay',
+          });
+          const blocked = assemble(
+            [first, bay],
+            [er, standard, { ...split, equipmentId: 'gauss-rifle' }],
+            [],
+            level,
+          );
+          expect(seats(blocked)).toEqual({ er: 'first', split: 'bay' });
+          expect(blocked.leftOff).toEqual(['standard']);
+        });
+      });
+
       it('keeps a split cannon in its only housing when its twin can move', () => {
         const style = 'autocannon.lb-x.s3.r20';
         const bay = seat('bay', 0, {

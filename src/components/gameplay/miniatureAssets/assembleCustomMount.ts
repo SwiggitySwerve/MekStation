@@ -29,7 +29,7 @@ import { effectiveSection } from '../miniatureHierarchy/sectionHierarchy';
 import { weaponLayout } from '../miniatureHierarchy/weaponLayouts';
 import { partsFromSurfaces } from './decode';
 import { holds, refit, type ISeatRequest } from './extraPointFit';
-import { seatBanks, showsSplit } from './gunBanks';
+import { type IBankAssignments, seatBanks, showsSplit } from './gunBanks';
 import { isKnownTonnage } from './knownTonnage';
 import { loadoutSizing } from './loadoutSizing';
 import { bayPairs, customMountSeats, seatHardware } from './seatHardware';
@@ -285,13 +285,32 @@ function assignSeats(
     }
     return [{ mount, style, ranked, fallback, aft, extras, seat }];
   });
-  const { inOrder, at, fixed } = seatBanks(
+  const { inOrder, at } = seatBanks(
     all,
     seats,
     now,
     sizing,
     weaponsClear,
+    (choice) => fitOrdinary(choice, now, sizing),
   );
+
+  // The requests are in the caller's original order.
+  const placed: Assigned[] = [];
+  for (const request of inOrder) {
+    const { mount, style } = request;
+    const seat = at.get(request);
+    if (seat) placed.push({ mount, style, seat: now.get(seat)! });
+    else leftOff.push(mount);
+  }
+  return { placed, leftOff };
+}
+
+/** Apply the same ordinary fitting rules to every set of bank reservations. */
+function fitOrdinary(
+  { inOrder, at, fixed }: IBankAssignments,
+  now: ReadonlyMap<ISeatHardpoint, ISeatHardpoint>,
+  sizing: IGunSizing,
+) {
   const used = new Set(at.values());
   const requests = inOrder.filter((request) => !at.has(request));
   const free = (points: readonly ISeatHardpoint[], style: ModuleStyle) =>
@@ -391,16 +410,6 @@ function assignSeats(
       sizing,
       pairs,
     );
-
-  // The requests are in the caller's original order.
-  const placed: Assigned[] = [];
-  for (const request of inOrder) {
-    const { mount, style } = request;
-    const seat = at.get(request);
-    if (seat) placed.push({ mount, style, seat: now.get(seat)! });
-    else leftOff.push(mount);
-  }
-  return { placed, leftOff };
 }
 
 /** One table may serve both levels with an origin of each. */

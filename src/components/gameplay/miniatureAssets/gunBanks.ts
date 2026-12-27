@@ -10,7 +10,7 @@ import type { ModuleStyle } from './weapons';
 
 import { HardpointFacing } from '../miniatureHierarchy/hardpoints';
 import { banksOf } from '../miniatureHierarchy/weaponLayouts';
-import { holds } from './extraPointFit';
+import { holds, MOST_REFIT_PLACES } from './extraPointFit';
 import { parseStyle } from './weapons/styles';
 import { gunBox, SIZE_TOLERANCE, type IGunSizing } from './weaponSize';
 
@@ -94,26 +94,34 @@ function inOpening(
   return { winners: [ties[0]], ties };
 }
 
-interface IBankAssignments {
+export interface IBankAssignments {
   readonly inOrder: readonly ISeatRequest[];
   readonly at: Map<ISeatRequest, ISeatHardpoint>;
   readonly fixed: ReadonlySet<ISeatRequest>;
 }
 
-/** Reserve complete banks. When a lone gun wins, another gun tied for the
- * opening can still take it during a refit if that avoids leaving a gun off. */
-export function seatBanks(
+/** A tied single in an earlier opening can be part of a later bank. Only
+ * explore its alternatives if the ordinary refit still leaves a gun off. */
+function* bankChoices(
   requests: readonly ISeatRequest[],
   seats: readonly ISeatHardpoint[],
   now: ReadonlyMap<ISeatHardpoint, ISeatHardpoint>,
   sizing: IGunSizing,
   clear: ClearanceCheck,
-): IBankAssignments {
-  const reserved = new Map<ISeatRequest, ISeatHardpoint>();
-  const eligible = new Map<ISeatHardpoint, Set<ISeatRequest>>();
-  for (const seat of seats) {
-    const drawn = now.get(seat);
-    if (!drawn?.weaponLayouts?.some(({ bank }) => bank)) continue;
+  search?: {
+    readonly start: number;
+    readonly reserved: Map<ISeatRequest, ISeatHardpoint>;
+    readonly eligible: Map<ISeatHardpoint, Set<ISeatRequest>>;
+  },
+): Generator<IBankAssignments> {
+  const { reserved, eligible, start } = search ?? {
+    reserved: new Map<ISeatRequest, ISeatHardpoint>(),
+    eligible: new Map<ISeatHardpoint, Set<ISeatRequest>>(),
+    start: 0,
+  };
+  for (let i = start; i < seats.length; i++) {
+    const seat = seats[i];
+    const drawn = now.get(seat)!;
     const there = requests.filter(
       (r) =>
         !r.fallback &&
@@ -122,12 +130,34 @@ export function seatBanks(
     );
     if (!there.length) continue;
     const { winners, ties } = inOpening(drawn, there, sizing, clear);
-    for (const gun of winners) reserved.set(gun, seat);
     eligible.set(seat, new Set(ties));
+    if (search && ties.length > 1 && i + 1 < seats.length) {
+      // Identical styles with the same options are interchangeable here.
+      const seen = new Set<string>();
+      for (const gun of ties) {
+        const key = JSON.stringify([
+          gun.style,
+          gun.ranked.map((p) => p.seat.id),
+          gun.extras.map((p) => p.id),
+        ]);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        yield* bankChoices(requests, seats, now, sizing, clear, {
+          reserved: new Map(reserved).set(gun, seat),
+          eligible: new Map(eligible),
+          start: i + 1,
+        });
+      }
+      return;
+    }
+    for (const gun of winners) reserved.set(gun, seat);
   }
   const at = new Map<ISeatRequest, ISeatHardpoint>();
   const fixed = new Set<ISeatRequest>();
-  if (!reserved.size) return { inOrder: requests, at, fixed };
+  if (!reserved.size) {
+    yield { inOrder: requests, at, fixed };
+    return;
+  }
   const inOrder = requests.map((request) => {
     const taken = reserved.get(request);
     if (taken && eligible.get(taken)!.size < 2) {
@@ -142,7 +172,58 @@ export function seatBanks(
     if (taken) at.set(candidate, taken);
     return candidate;
   });
-  return { inOrder, at, fixed };
+  yield { inOrder, at, fixed };
+}
+
+/** Keep the first fit on a tie. Retry only the affected location, so two
+ * independent sets of banks never multiply each other's choices. */
+export function seatBanks(
+  requests: readonly ISeatRequest[],
+  seats: readonly ISeatHardpoint[],
+  now: ReadonlyMap<ISeatHardpoint, ISeatHardpoint>,
+  sizing: IGunSizing,
+  clear: ClearanceCheck,
+  fitOrdinary: (choice: IBankAssignments) => void,
+) {
+  const openings = seats.filter((seat) =>
+    now.get(seat)?.weaponLayouts?.some((layout) => layout.bank),
+  );
+  const [initial] = bankChoices(requests, openings, now, sizing, clear);
+  fitOrdinary(initial);
+  const { inOrder, at } = initial;
+  const short = inOrder.filter((gun) => !at.has(gun));
+  for (const location of new Set(short.map((r) => r.mount.location))) {
+    const here = openings.filter((seat) => seat.location === location);
+    if (
+      here.length < 2 ||
+      seats.filter((seat) => seat.location === location).length >
+        MOST_REFIT_PLACES
+    )
+      continue;
+    const local = inOrder.filter((r) => r.mount.location === location);
+    let count = local.filter((gun) => at.has(gun)).length;
+    const original = requests.filter((r) => r.mount.location === location);
+    const choices = bankChoices(original, here, now, sizing, clear, {
+      reserved: new Map(),
+      eligible: new Map(),
+      start: 0,
+    });
+    choices.next(); // Already tried in loadout order.
+    for (const choice of choices) {
+      // Rebuild ordinary assignments from these reservations. Refitting
+      // alone would lose bore priority, launcher spacing and spare order.
+      fitOrdinary(choice);
+      if (choice.at.size <= count) continue;
+      count = choice.at.size;
+      local.forEach((request, i) => {
+        const seat = choice.at.get(choice.inOrder[i]);
+        if (seat) at.set(request, seat);
+        else at.delete(request);
+      });
+      if (count === local.length) break;
+    }
+  }
+  return { inOrder, at };
 }
 
 /** The housing must explicitly name the owner and hold this weapon's

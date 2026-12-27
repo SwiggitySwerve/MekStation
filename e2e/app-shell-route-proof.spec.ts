@@ -315,7 +315,11 @@ const routeProofs: readonly RouteProof[] = [
     affordances: [
       { label: 'room code', role: 'textbox', name: 'Room Code' },
       { label: 'create match heading', role: 'heading', name: /Create match/i },
-      { label: 'join match heading', role: 'heading', name: /Join match/i },
+      {
+        label: 'join on this computer heading',
+        role: 'heading',
+        name: /^Join on This Computer$/,
+      },
     ],
   },
   {
