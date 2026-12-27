@@ -21,7 +21,7 @@ import {
   type IDrawnGun,
   type IFittedView,
 } from './fittedGuns.test-support';
-import { hasFaces } from './meshRays.test-support';
+import { hasFaces, type Tree } from './meshRays.test-support';
 
 /** Farther out than any part of a model at either detail level. */
 const AHEAD = 200;
@@ -49,6 +49,7 @@ function tubeReach({ seat, style, sizing }: IDrawnGun): number {
 export function hiddenShare(
   drawn: IDrawnGun,
   others: readonly IMiniatureSurface[],
+  body?: Tree,
 ): number {
   const { seat, style, surfaces, supports } = drawn;
   // A gun may fire back as well as ahead.
@@ -74,6 +75,7 @@ export function hiddenShare(
             ray.origin.z - (min.z + max.z) / 2,
           ) > reach;
         const hidden =
+          (body !== undefined && firstHit(body, ray, hit) < away) ||
           firstHit(rest, ray, hit) < away ||
           (!rim && firstHit(own, ray, hit) < away);
         points.push({ away, hidden });
@@ -91,12 +93,14 @@ export function hiddenShare(
 /** Every gun whose muzzle is partly hidden along its line of fire. */
 export function hiddenMuzzles({ surfaces: body, ...view }: IFittedView) {
   if (!hasFaces(body)) throw Error(`${view.assetId} has no body`);
+  // The same armor stands behind every loadout. Build its tree once.
+  const armor = meshTree(body);
   return fittedGuns(view).flatMap(({ id, guns }) =>
     guns.flatMap((gun) => {
       const others = guns
         .filter((g) => g !== gun)
         .flatMap((g) => [...g.surfaces, ...g.supports]);
-      const share = hiddenShare(gun, [...body, ...others]);
+      const share = hiddenShare(gun, others, armor);
       return share
         ? [
             `${id}: ${gun.seat.id} ${gun.style}, ${(share * 100).toFixed(1)}% hidden`,
