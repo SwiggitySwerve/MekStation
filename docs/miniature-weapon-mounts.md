@@ -373,11 +373,15 @@ Offline preparation SHALL place the seats with the lengths which belong to a pla
 
 ### Requirement: One gun per connection point
 
-A connection point SHALL hold one gun. The one exception is a reviewed pair: a reviewed layout for exactly those weapons, or a paired launcher bay, which holds both at full table size at both detail levels without overlap. Two equal launchers on one plain printed bay SHALL each take half of its face, side by side, else one above the other, where the table's tubes fit inside the rims of both halves. Guns SHALL NOT be narrowed, lined up or otherwise made to share a point. A gun with no point SHALL be left off.
+A connection point SHALL hold one gun unless it has a reviewed pair or bank. A reviewed pair uses a layout for exactly those weapons or a paired launcher bay. Both weapons must fit at full table size at both detail levels without overlap. Two equal launchers on one plain printed bay SHALL each take half of its face, side by side, else one above the other, where the table's tubes fit inside the rims of both halves. Guns SHALL NOT be narrowed, lined up or otherwise made to share a point. A gun with no point SHALL be left off.
+
+A weapon layout marked `bank: true` gives two or more guns distinct slots in one opening. The first complete bank in file order wins if its guns fit at both detail levels and no other gun of that location and facing is larger than every bank member. Compare the volumes of the guns' table-size bounding boxes, treating standard and ER versions of the same weapon as equals. If no bank qualifies, the largest gun takes the opening alone. The other guns keep their usual fitting order. A bank uses its own support in place of the saddle. Each slot counts separately in the weapon size check.
+
+A primary seat may name the owner of a split weapon with `splitWith`. The weapon must have slots at the seat's location and match its facing. Draw it in that housing and remove it with that section. Keep its original identity and location in the loadout. A centered saddle with `mouth: [radius, depth]` forms a round collar around the bore. Its width and height give the outside diameter.
 
 #### Scenario: More guns than points
 
-- **WHEN** a location and facing has more weapons than points and no reviewed pair fits them
+- **WHEN** a location and facing has more weapons than points and no reviewed pair or bank fits them
 - **THEN** the extra weapons SHALL be left off and named, and the weapons drawn SHALL keep their table size
 
 #### Scenario: A reviewed pair that fits
@@ -690,8 +694,8 @@ The 122 reviewed weapon module sculptors (`MODULE_STYLES`) and their surface-bui
 A deterministic total mapper SHALL classify any BattleTech equipment mount through the shared `mountStyle` owner and map every exterior weapon to one of the 122 `MODULE_STYLES` (returning `undefined` for internal or non-weapon gear). A pure runtime custom assembler (`assembleCustomMount`) SHALL accept a chassis's real artist bare body surfaces, its hardpoint table, a disclosed loadout, and optional omitted sections:
 
 1. When omitted sections are non-empty, it SHALL segment and cap the bare body surfaces first.
-2. It SHALL mount only non-omitted exterior weapons onto non-omitted `PRIMARY` seat hardpoints matching location and facing (falling back to front seats in the same location when no rear seat exists), skipping `ALTERNATE` and `CLEAR_ONLY` seats so co-located seats never double-stack.
-3. A seat SHALL hold one weapon, except a reviewed pair which holds both at full size. Every weapon SHALL have the one size of its kind and the weight class of the mech, with a physical connection to the correct pose group, either directly or through a mounting plate or saddle. Recessed seats SHALL keep their muzzles outside the retained housing. A weapon without a point SHALL be left off and named. The rules for sizes, extra and moved points and left-off weapons are in the [gallery part above](#gallery-bodies-connection-points-gun-size-and-length-extra-points-loss-cuts).
+2. It SHALL mount only non-omitted exterior weapons onto non-omitted `PRIMARY` seat hardpoints matching the drawing location and facing (using the declared housing for a split weapon and falling back to front seats in the same location when no rear seat exists), skipping `ALTERNATE` and `CLEAR_ONLY` seats so co-located seats never double-stack.
+3. A seat SHALL hold one weapon unless a reviewed pair or bank holds every gun at full size. Every weapon SHALL have the one size of its kind and the weight class of the mech, with a physical connection to the correct pose group, either directly or through a mounting plate or saddle. Recessed seats SHALL keep their muzzles outside the retained housing. A weapon without a point SHALL be left off and named. The rules for sizes, extra and moved points and left-off weapons are in the [gallery part above](#gallery-bodies-connection-points-gun-size-and-length-extra-points-loss-cuts).
 4. Any unoccupied seat carrying an `emptyCover` specification SHALL receive a flush cover plate so stripped artist bodies leave no open holes when weapons are removed.
 5. A retained launcher housing SHALL use its own reviewed opening, forward depth and rest frame. Missile swaps SHALL replace the face with the correct number of bores at the table tube size. A gun or an empty port SHALL use a backing plate that reaches the housing. All hardware SHALL disappear with its seat.
 
@@ -704,7 +708,7 @@ A deterministic total mapper SHALL classify any BattleTech equipment mount throu
 
 #### Scenario: A second weapon has no point of its own
 
-- **GIVEN** a body location with one seat, no extra point and no reviewed pair
+- **GIVEN** a body location with one seat, no extra point and no reviewed pair or bank
 - **WHEN** the loadout puts two lasers on that location
 - **THEN** one laser SHALL be drawn at full size, clear of any printed collar, and the other SHALL be left off and named
 
@@ -718,7 +722,7 @@ A deterministic total mapper SHALL classify any BattleTech equipment mount throu
 
 - **GIVEN** a chassis hardpoint table with `PRIMARY` and `ALTERNATE` seats sharing one coordinate (such as Panther `right-forearm` and `right-forearm-turned`)
 - **WHEN** `assembleCustomMount` mounts two Right Arm weapons
-- **THEN** the `ALTERNATE` seat SHALL NOT be selected as a second slot, and the second weapon SHALL take an extra point or a reviewed pair of that location, or be left off and named
+- **THEN** the `ALTERNATE` seat SHALL NOT be selected as a second slot, and the second weapon SHALL take an extra point, reviewed pair or bank of that location, or be left off and named
 
 #### Scenario: Removing weapons caps stripped required seats
 

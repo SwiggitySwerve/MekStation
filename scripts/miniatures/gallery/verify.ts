@@ -1,13 +1,14 @@
 /**
  * Cross-check candidate placements from the runtime assembler against the
  * requested exterior equipment. No inspection here approves a gallery model.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
+import { showsSplit } from '@/components/gameplay/miniatureAssets/gunBanks';
 import { placedSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import { customMountSeats } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
@@ -85,7 +86,8 @@ export function createGalleryVerifier(
       if (
         !expected ||
         !seat ||
-        seat.location !== expected.mount.location ||
+        (seat.location !== expected.mount.location &&
+          !showsSplit(seat, expected.mount)) ||
         style !== expected.style ||
         section !== effectiveSection(seat.section, seat.location)
       ) {

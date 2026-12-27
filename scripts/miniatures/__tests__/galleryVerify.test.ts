@@ -1,7 +1,7 @@
 /**
  * Tiny discontinuities are deliberate. The verifier must not let another
  * weapon or motion group mask the faulty part.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import { BoxGeometry } from 'three';
 
@@ -123,6 +123,25 @@ const table: IChassisHardpointTable = {
 };
 
 describe('gallery loadout verification', () => {
+  it('accepts the declared split housing and still checks the original owner', () => {
+    const splitWith = L.CENTER_TORSO;
+    const split = {
+      ...laser,
+      location: splitWith,
+      splitSlots: { location: L.LEFT_TORSO, slots: [2] },
+    };
+    const verifier = createGalleryVerifier(
+      body,
+      { ...table, hardpoints: [{ ...seat(), splitWith }] },
+      MountLevel.Board,
+      TONNAGE,
+    );
+    expect(verifier.checkLoadout([split])).toEqual([]);
+    expect(verifier.checkLoadout([{ ...split, location: L.HEAD }])).toContain(
+      'missing:l',
+    );
+  });
+
   it.each([MountLevel.Board, MountLevel.Studio])(
     'accepts connected weapons and ignores internal gear at %s detail',
     (level) => {

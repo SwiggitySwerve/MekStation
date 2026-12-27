@@ -1,6 +1,6 @@
 /**
  * The committed connection points of a body, and the named weapon size check.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ * @spec docs/miniature-weapon-mounts.md
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -119,6 +119,17 @@ const file = (...seats: ISeatPoint[]): IPointsFile => ({
 const why = { from: [4, 2, 30], why: 'centred' };
 
 describe('points file', () => {
+  it('fits a split weapon on a moved seat only when the point names its owner', () => {
+    const splitWith = MechLocation.RIGHT_TORSO;
+    const housing = point([8, 2, 30], { moved: why, splitWith });
+    const merged = mergePoints(table, file(housing));
+    expect(merged.hardpoints[0].splitWith).toBe(splitWith);
+    expect(hardpointTableErrors(merged)).toEqual([]);
+    expect(() => mergePoints(table, file({ ...extra, splitWith }))).toThrow(
+      /splitWith/,
+    );
+  });
+
   it('moves a seat and drops what was measured at the old place', () => {
     const merged = mergePoints(table, file(point([8, 2, 30], { moved: why })));
     const [got] = merged.hardpoints as ISeatHardpoint[];
