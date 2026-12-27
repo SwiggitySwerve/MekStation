@@ -138,8 +138,9 @@ async function unitSelection(page: Page) {
 
 async function enterBattle(page: Page) {
   await page.getByTestId('next-step-btn').click();
-  // The battle modifiers may bring darkness or fog. Every hex then costs up to
-  // 3 MP more and a short route leaves nothing in reach to put a price on.
+  // Allied Reinforcements would add a unit to the chosen roster. Keep the
+  // route affordable too, since darkness or fog can add 3 MP per hex.
+  await page.getByLabel('Battle Modifiers', { exact: true }).fill('0');
   await page
     .getByRole('combobox', { name: 'Light', exact: true })
     .selectOption('daylight');
