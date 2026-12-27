@@ -199,6 +199,16 @@
 .matchDetails [data-testid='declare-result'][open] {
   margin-bottom: 8px;
 }
+/* On a phone the open form takes its room from the gaps, so that the sheet
+   leaves the map buttons free and still shows the game master's tools. */
+@media (max-width: 639.98px) {
+  .matchDetails:has([data-testid='declare-result'][open]) {
+    gap: 4px;
+  }
+  .matchDetails [data-testid='declare-result'][open] {
+    margin-bottom: 4px;
+  }
+}
 .gmTools {
   display: flex;
   flex-wrap: wrap;

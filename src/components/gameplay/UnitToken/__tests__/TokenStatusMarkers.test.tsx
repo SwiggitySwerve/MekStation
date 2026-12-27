@@ -3,6 +3,7 @@ import React from 'react';
 
 import type { IUnitToken } from '@/types/gameplay';
 
+import { TabletopScaleContext } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { TokenStatusMarkers } from '@/components/gameplay/UnitToken/TokenStatusMarkers';
 import { HEX_COLORS } from '@/constants/hexMap';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
@@ -76,7 +77,12 @@ describe('TokenStatusMarkers', () => {
     const chevron = container.querySelector(
       '[data-testid="unit-active-marker-u1"] path',
     );
-    const tagTop = Number(tag?.querySelector('rect')?.getAttribute('y'));
+    const [, foot, zoom] = /translate\(0 (-?[\d.]+)\) scale\(([\d.]+)\)/.exec(
+      tag?.getAttribute('transform') ?? '',
+    )!;
+    const tagTop =
+      Number(foot) +
+      Number(tag?.querySelector('rect')?.getAttribute('y')) * Number(zoom);
     const chevronTip = Number(
       chevron?.getAttribute('d')?.match(/L 0 (-?[\d.]+)/)?.[1],
     );
@@ -91,4 +97,32 @@ describe('TokenStatusMarkers', () => {
     });
     expect(container.querySelector('svg')?.childElementCount).toBe(0);
   });
+
+  it.each([0.45, 0.56, 1, 2])(
+    'keeps the prone tag readable at %f pixels per world unit',
+    (scale) => {
+      const { container } = render(
+        <TabletopScaleContext.Provider value={scale}>
+          <svg>
+            <TokenStatusMarkers
+              token={
+                {
+                  unitId: 'u1',
+                  side: GameSide.Player,
+                  isDestroyed: false,
+                  isProne: true,
+                } as IUnitToken
+              }
+            />
+          </svg>
+        </TabletopScaleContext.Provider>,
+      );
+      const tag = container.querySelector('[data-testid="unit-prone-tag-u1"]')!;
+      const zoom = Number(
+        /scale\(([\d.]+)\)/.exec(tag.getAttribute('transform') ?? '')?.[1] ?? 1,
+      );
+      const font = Number(tag.querySelector('text')!.getAttribute('font-size'));
+      expect(font * zoom * scale).toBeGreaterThanOrEqual(11);
+    },
+  );
 });

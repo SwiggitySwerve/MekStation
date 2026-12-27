@@ -135,7 +135,7 @@ describe('Wide battle uses the shared edge controls', () => {
       'compact-targeting',
       'compact-unit',
       'compact-focus',
-      'compact-pass',
+      'compact-hold',
       'compact-orders',
     ]) {
       expect(within(controls).getByTestId(id)).toBeVisible();
@@ -176,15 +176,16 @@ describe('Wide battle uses the shared edge controls', () => {
     // Orders keeps the one explicit commit and stows cost and posture.
     const orders = screen.getByTestId('compact-orders');
     expect(orders).toHaveAttribute('data-map-fit-inset');
-    expect(screen.getByTestId('compact-pass')).toHaveAttribute(
+    expect(screen.getByTestId('compact-hold')).toHaveAttribute(
       'data-map-fit-inset',
     );
-    // The open movement tools leave Pass its place in the row.
-    expect(root()).toHaveAttribute('data-pass-beside');
+    // Hold leaves the row for the open movement tools; Pass never stands there.
+    expect(screen.queryByTestId('compact-pass')).toBeNull();
+    expect(root()).not.toHaveAttribute('data-pass-beside');
     expect(orders).toHaveAttribute('data-move-step', 'plot-or-stay');
     expect(orders).toHaveAccessibleName(/Plot or stay/);
     expect(orders).toHaveAttribute('aria-expanded', 'false');
-    const lock = onlyLockIn();
+    onlyLockIn();
     expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Concede/i })).toBeNull();
     const ledger = screen.getByTestId('movement-cost-ledger');
@@ -194,7 +195,9 @@ describe('Wide battle uses the shared edge controls', () => {
     fireEvent.click(orders);
     expect(orders).toHaveAttribute('aria-expanded', 'true');
     expect(openPanel()).toBe('orders');
-    expect(onlyLockIn()).toBe(lock);
+    // The one Hold moves from the row into the tools.
+    const lock = onlyLockIn();
+    expect(panel()).toContainElement(lock);
     expect(lock).toBeVisible();
     expect(lock).toHaveAccessibleName(/^Hold Position/);
     // A bare icon on the board: hovering it says what it does.
@@ -235,7 +238,8 @@ describe('Wide battle uses the shared edge controls', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(openPanel()).toBeNull();
     expect(screen.getByTestId('map-panel')).toBe(map);
-    expect(onlyLockIn()).toBe(lock);
+    // And back into the row.
+    expect(screen.getByTestId('compact-hold')).toContainElement(onlyLockIn());
     expect(onAction).not.toHaveBeenCalled();
   });
 
@@ -565,7 +569,7 @@ describe('Wide battle uses the shared edge controls', () => {
     // Cycling is a camera action: the order and its commit stay put.
     expect(screen.getByTestId('compact-orders')).toBe(orders);
     expect(orders).toHaveAttribute('data-move-step', step);
-    expect(screen.getByTestId('compact-pass')).toBeVisible();
+    expect(screen.getByTestId('compact-hold')).toBeVisible();
     onlyLockIn();
     expect(onUnitSelect).not.toHaveBeenCalled();
     expect(onAction).not.toHaveBeenCalled();

@@ -1,7 +1,7 @@
 /**
  * Reading drawer for the floating event log: a native modal
  * <dialog> (top layer, so small backdrop-filter or overflow ancestors cannot
- * clip it). Opening focuses the search box; Escape, the close button, the
+ * clip it). Opening focuses the search box, on touch the close button; Escape, the close button, the
  * native cancel request and a click on the backdrop all close it, and a
  * close from inside returns focus to the trigger.
  */
@@ -53,7 +53,13 @@ export function EventLogDrawer({
     } else {
       dialog.setAttribute('open', '');
     }
-    dialog.querySelector<HTMLInputElement>('input[type=search]')?.focus();
+    // On touch the keyboard would cover the log somebody opened to read.
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    dialog
+      .querySelector<HTMLElement>(
+        touch ? '[data-testid="event-log-close"]' : 'input[type=search]',
+      )
+      ?.focus();
     return () => {
       // A close from inside (or the drawer unmounting with focus in it)
       // returns focus to the trigger; a parent closing it on another panel's

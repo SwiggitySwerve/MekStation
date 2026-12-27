@@ -79,5 +79,6 @@ export {
   automaticWigeLandingRuntimePatch,
   withAutomaticWigeLandingProjection,
 } from './automaticWigeLanding';
+export { stayOrders } from './stayOrders';
 export { gridWithUnitOccupants } from './occupancy';
 export { movementDeclarationLockInvalidState } from './declarationEligibility';

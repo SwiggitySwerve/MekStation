@@ -1,10 +1,11 @@
 import type { AddPart, Mesh } from '../mesh';
 
 import { bevelled, inset, planesOf } from '../plates';
-import { at, loft, plates, tile, vent, Z } from '../sculpt';
+import { at, loft, plates, tile, vent } from '../sculpt';
 import { beam, eachSide, mirrorX, turned, ring } from '../shapes';
-import { lathe, place } from '../solids';
+import { hull, lathe, place } from '../solids';
 import { form, shell } from './forms';
+import { band } from './jets';
 import { web } from './web';
 export function trunk(part: AddPart, base: AddPart): void {
   base(
@@ -129,27 +130,58 @@ export function trunk(part: AddPart, base: AddPart): void {
       [85.1, 5.0, -4.9, 2.25],
     ]),
   );
-  part(
-    'ct-frame-pack',
-    form([
+  part('ct-frame-pack', [
+    ...form([
       [56.8, 6.31, -3.7, 0],
       [61.2, 7.3, -4.7, 0],
       [73, 8.7, -7.75, 2],
       [80.5, 7.75, -10.3, 1],
       [83.5, 6.85, -9.5, 0],
     ]),
-  );
+    // Closes the dark bed between the towers, a hair behind both side beds.
+    ...shell(
+      [
+        [78.55, -1.2, 1.2, -7.95, -5.35, 0.3],
+        [88.15, -1.2, 1.2, -10.95, -5.95, 0.3],
+      ],
+      0.2,
+    ),
+  ]);
   part(
     'ct-spine',
-    plates(
-      loft([
-        [60.7, -1.35, 1.35, -6.45, -2.4],
-        [66.9, -3.5, 3.5, -10.55, -3.6],
-        [75.25, -4.12, 4.12, -12.8, -4.5],
-        [81.6, -1.8, 1.8, -12.4, -4.5],
-      ]),
-      { cuts: [Z(67.2), Z(75.8)], gap: 0.4, bevel: 0.45 },
-    ),
+    [
+      // Cap, body and lower block, with a lug at each lower corner.
+      shell(
+        [
+          [75.2, -2.2, 2.2, -12.1, -4.5, 0.5],
+          [79.4, -1.8, 1.8, -12.3, -4.5, 0.5],
+        ],
+        0.4,
+      ),
+      shell(
+        [
+          [69.9, -2.8, 2.8, -10.2, -3.6, 0.5],
+          [76, -3.65, 3.65, -11.4, -4.5, 0.5],
+        ],
+        0.4,
+      ),
+      shell(
+        [
+          [60.7, -1.35, 1.35, -6.45, -2.4, 0.4],
+          [70.4, -1.6, 1.6, -9.75, -3.6, 0.4],
+        ],
+        0.4,
+      ),
+      ...[-3.05, 3.05].map((x) =>
+        shell(
+          [
+            [70.6, x - 0.75, x + 0.75, -10.8, -4, 0.3],
+            [73.2, x - 0.75, x + 0.75, -11.35, -4, 0.3],
+          ],
+          0.3,
+        ),
+      ),
+    ].flat(),
   );
   eachSide((s) => {
     const side = (name: string, mesh: Mesh) =>
@@ -194,11 +226,22 @@ export function trunk(part: AddPart, base: AddPart): void {
     // Carry the middle bells up to the pack independently of the winglets.
     side(
       'frame-pack-bed',
-      shell([
-        [58.6, 4.45, 7.2, -4.1, -0.5],
-        [68.7, 4.9, 9.1, -7.22, -1, 1.6],
-        [76.2, 5.6, 9.65, -10.58, -3.15, 1.2],
-      ]),
+      [
+        shell([
+          [58.6, 4.45, 7.2, -4.1, -0.5],
+          [68.7, 4.9, 9.1, -7.22, -1, 1.6],
+          [76.2, 5.6, 9.65, -10.58, -3.15, 1.2],
+        ]),
+        // A raised block fills the flank above the slats.
+        shell(
+          [
+            [69.3, 6.5, 10.7, -7, -1.4, 0.9],
+            [71.6, 6.5, 11.6, -8.1, -1.4, 1],
+            [74.6, 6.47, 11, -8.2, -1.6, 0.9],
+          ],
+          0.45,
+        ),
+      ].flat(),
     );
     side(
       'frame-pack-ribs',
@@ -208,61 +251,98 @@ export function trunk(part: AddPart, base: AddPart): void {
       'bezel',
       shell(
         [
-          [79.7, 0.6, 7.55, -11.7, -5.4, 1.35],
-          [83.55, 0.23, 7.89, -14.3, -6.15, 1.1],
-          [85.6, 0.65, 7.62, -13.95, -6.4, 1.0],
-          [86.72, 0.92, 7.22, -12.72, -7.45, 0.9],
+          [79.7, 0.6, 7.55, -9.6, -7, 0.9],
+          [83.55, 0.23, 7.89, -11.9, -8, 1.1],
+          [86.6, 0.45, 7.7, -12.9, -9, 1.0],
+          [88.6, 0.8, 7.3, -12.6, -9.8, 0.9],
         ],
         0.56,
       ),
     );
-    side(
-      'frame-tower-recess',
-      tile([4.03, -6.18, 89.2], [0, 1, 1.17], 3.94, 2.36, 0.14, 0.23),
-    );
+    // A dark bed for the raised panel, and the hollow under the fin's arch.
+    side('frame-tower-recess', [
+      ...tile([4.1, -8.86, 90.6], [0, 1, 1.129], 3.94, 1.9, 0.14, 0.23),
+      ...shell(
+        [
+          [78.5, 0.05, 8.5, -8, -5.3, 0.4],
+          [88.2, 0.05, 6.4, -11, -5.9, 0.4],
+        ],
+        0.3,
+      ),
+    ]);
     side(
       'tower-panel',
-      tile([4.03, -6.06, 89.32], [0, 1, 1.17], 3.46, 1.85, 0.19, 0.26),
+      tile([4.1, -8.74, 90.7], [0, 1, 1.129], 3.46, 1.4, 0.19, 0.26),
     );
-    side(
-      'tower',
-      plates(
-        loft([
-          [77.6, 0.3, 7.8, -10.55, -0.55, 1.5],
-          [87.2, 0.4, 7.65, -12.7, -4.35, 1.5],
-          [94, 1, 6.96, -16.1, -10.5, 1.4],
-        ]),
-        { cuts: [at([0, -5, 88], [0, -0.3, 1])], bevel: 0.56 },
+    // Each fin stands on an arch: a brow above the head and a leg that
+    // spreads into the shoulder.
+    side('tower', [
+      ...shell(
+        [
+          [85, 0.6, 7.6, -13.3, -8.4, 1.2],
+          [87.4, 0.55, 7.8, -14.1, -5.24, 1.3],
+          [92.4, 1.2, 6.9, -17.4, -10.9, 1.2],
+        ],
+        0.5,
       ),
-    );
+      ...shell(
+        [
+          [77.6, 0.3, 7.8, -10.55, -6.5, 1.2],
+          [88.4, 0.5, 7.6, -14.6, -9, 1.2],
+        ],
+        0.5,
+      ),
+      ...band(
+        [
+          [9, 77.6, 1.6, -7, 0.4],
+          [8.8, 82.2, 1.6, -8, -1.2],
+          [7.6, 85.8, 1.5, -10, -2.9],
+          [5.6, 87.3, 1.4, -11, -3.9],
+          [0.6, 87.6, 1.4, -11, -4.3],
+        ],
+        0.4,
+      ),
+    ]);
+    // The tip narrows on every side to a small rounded end.
     side(
       'tip',
-      shell(
-        [
-          [92, 1.6, 6.7, -15.5, -11.1],
-          [100, 2.44, 6.1, -21.2, -18.5, 0.8],
-        ],
-        0.42,
+      plates(
+        loft([
+          [91, 1.4, 6.7, -16.3, -10.4, 0.9],
+          [98.5, 2.95, 5.25, -23.4, -18.2, 0.85],
+        ]),
+        {
+          keep: [
+            at([4.1, -19.6, 97.2], [0, -0.6, 1]),
+            at([4.95, -19.6, 97.1], [1, -0.45, 0.75]),
+            at([3.25, -19.6, 97.1], [-1, -0.45, 0.75]),
+            at([4.1, -18.4, 97.3], [0, 0.45, 1]),
+            at([4.1, -21.7, 95.9], [0, -1, 0.25]),
+          ],
+          bevel: 0.35,
+        },
       ),
     );
-    // A shallow rise along the swept edge leaves the tips visible above
-    // the two shoulder heights after the torso leans forward.
+    // The swept outer fins bracket the second row of exhausts.
     const wing = (x: number, y: number): [number, number, number] => [
       x * 0.938,
       y,
-      83.52 + (x - 8) * 0.056,
+      77.1 - (x - 8) * 0.085,
     ];
-    side(
-      'wing',
-      beam(wing(8, -3.8), wing(16.1, -10), [6.7, 7], [5, 5.7], 0.95),
-    );
+    side('wing', beam(wing(8, -3.8), wing(16.1, -10), [6.7, 7], [4, 5.2], 0.8));
     side(
       'frame-wing-joint',
-      beam(wing(15.4, -9.5), wing(17.15, -10.9), [4.65, 5], [4.28, 4.64], 0.83),
+      beam(wing(15.4, -9.5), wing(17.15, -10.9), [3.4, 4.5], [3.2, 4.2], 0.6),
     );
+    // Drawn in to a small rounded end.
     side(
       'wing-tip',
-      beam(wing(16.9, -10.68), wing(20.6, -14), [4.1, 4.6], [2.9, 3.3], 0.65),
+      hull(
+        [
+          beam(wing(15.9, -9.85), wing(20.1, -13.55), [3.3, 4.4], [2.3, 3.5]),
+          beam(wing(19.5, -13), wing(20.8, -14.17), [2.1, 3.3], [1.4, 2.4]),
+        ].flat(2),
+      ),
     );
   });
 }

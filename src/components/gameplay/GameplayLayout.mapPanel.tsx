@@ -225,8 +225,11 @@ export function GameplayMapPanel({
       ? selectedUnit.position
       : undefined;
   const bands = useMemo(
-    () => (origin ? buildMovementBands(movementRange, origin) : []),
-    [movementRange, origin],
+    () =>
+      origin && selectedUnit
+        ? buildMovementBands(movementRange, origin, selectedUnit)
+        : [],
+    [movementRange, origin, selectedUnit],
   );
   const route = useMemo(
     () =>

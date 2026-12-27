@@ -11,6 +11,8 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 
 import type { Vec3 } from '../bodies/mesh';
 
+import { hasFaces } from './meshRays.test-support';
+
 /** One outlet, in the units of a body 100 high. Each model keeps its own, and
  * its body test compares them with the STL. */
 export interface IJet {
@@ -74,7 +76,7 @@ export function jetPaths(
     return { part, blocks };
   });
   return (hardware) => {
-    if (!hardware.length) throw Error('No hardware to look for in the jets');
+    if (!hasFaces(hardware)) throw Error('No hardware to look for in the jets');
     return paths
       .filter(({ blocks }) => hardware.some(blocks))
       .map(({ part }) => part);

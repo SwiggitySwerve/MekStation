@@ -218,7 +218,7 @@ export function networkedMovementBands(
   range: readonly IMovementRangeHex[],
   context: INetworkedMoverContext,
 ): readonly IMovementBandCell[] {
-  return buildMovementBands(range, context.unit.position);
+  return buildMovementBands(range, context.unit.position, context.unit);
 }
 
 export interface INetworkedMoveDraft {

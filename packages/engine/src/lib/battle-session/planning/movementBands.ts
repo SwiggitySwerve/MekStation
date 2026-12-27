@@ -2,13 +2,15 @@ import {
   MovementType,
   type IHexCoordinate,
   type IMovementRangeHex,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import {
   coordToKey,
   hexDistance,
   hexNeighbors,
 } from '@/utils/gameplay/hexMath';
-import { calculateTMM } from '@/utils/gameplay/movement/modifiers';
+import { calculateTMM } from '@/utils/gameplay/toHit/movementModifiers';
+import { buildWeaponAttackTargetToHitState } from '@/utils/gameplay/toHit/stateHydration';
 
 export type MovementBandMode = 'walk' | 'run' | 'jump';
 export type MovementBandEdgeKind = 'walk' | 'run' | 'evasion';
@@ -89,14 +91,16 @@ const isGround = (mode: MovementBandMode | undefined): boolean =>
  * Boundary segments between achievable hexes, each emitted by exactly one
  * owner: walk edges by the walk cell, run edges by the ground cell on the
  * inside of the outer run perimeter, and evasion edges by the cell on the
- * lower displacement bracket. Evasion brackets come from the shared TMM rule
- * (`movement/modifiers.ts#calculateTMM`) by displacement from the origin, and
- * are only drawn between two reachable ground cells. A jump-only landing
+ * lower displacement bracket. Evasion brackets come from the to-hit rule
+ * (`toHit/movementModifiers.ts#calculateTMM`) by displacement from the origin,
+ * with what the mover itself adds (a VTOL in flight), and are only drawn
+ * between two reachable ground cells. A jump-only landing
  * keeps its own bonus in the route forecast.
  */
 export function buildMovementBands(
   range: readonly IMovementRangeHex[],
   origin: IHexCoordinate,
+  mover?: IUnitGameState,
 ): readonly IMovementBandCell[] {
   const modes = new Map<
     string,
@@ -133,10 +137,23 @@ export function buildMovementBands(
     ...modes,
   ]);
 
+  const target = mover && buildWeaponAttackTargetToHitState(mover, false);
+  const evasionAt = (hex: IHexCoordinate, type: MovementType): number => {
+    const { movement } = all.get(coordToKey(hex)) ?? {};
+    const distance = hexDistance(origin, hex);
+    return calculateTMM(
+      distance === 0 ? MovementType.Stationary : type,
+      distance,
+      // A WiGE that flies too short a way is on the ground when it is shot at.
+      target && movement?.automaticLandingRequired
+        ? { ...target, isAirborne: false }
+        : target,
+    ).value;
+  };
   const bracket = (hex: IHexCoordinate): number =>
-    calculateTMM(MovementType.Walk, hexDistance(origin, hex));
+    evasionAt(hex, MovementType.Walk);
 
-  return Array.from(all, ([key, { hex, mode, movement }]) => {
+  return Array.from(all.values(), ({ hex, mode, movement }) => {
     const edges: IMovementBandEdge[] = [];
     const own = bracket(hex);
     for (const neighbor of hexNeighbors(hex)) {
@@ -152,10 +169,7 @@ export function buildMovementBands(
       hex,
       mode,
       movement,
-      evasion:
-        key === originKey
-          ? calculateTMM(MovementType.Stationary, 0)
-          : calculateTMM(MODE_MOVEMENT[mode], hexDistance(origin, hex)),
+      evasion: evasionAt(hex, MODE_MOVEMENT[mode]),
       edges,
     };
   });

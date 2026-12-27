@@ -21,6 +21,7 @@ import {
   type IDrawnGun,
   type IFittedView,
 } from './fittedGuns.test-support';
+import { hasFaces } from './meshRays.test-support';
 
 /** Farther out than any part of a model at either detail level. */
 const AHEAD = 200;
@@ -89,7 +90,7 @@ export function hiddenShare(
 
 /** Every gun whose muzzle is partly hidden along its line of fire. */
 export function hiddenMuzzles({ surfaces: body, ...view }: IFittedView) {
-  if (!body.length) throw Error(`${view.assetId} has no body`);
+  if (!hasFaces(body)) throw Error(`${view.assetId} has no body`);
   return fittedGuns(view).flatMap(({ id, guns }) =>
     guns.flatMap((gun) => {
       const others = guns

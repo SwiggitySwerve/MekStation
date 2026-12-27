@@ -100,7 +100,7 @@ section.flyout[data-battle-panel] {
   pointer-events: none;
   top: calc(
     max(var(--edge), env(safe-area-inset-top)) + var(--tool-top) +
-      var(--tool-index) * var(--tool-step)
+      var(--tool-index) * var(--map-step)
   );
   right: calc(var(--panel-right) + var(--tool-step));
   width: max-content;

@@ -43,6 +43,7 @@ import {
   battlePanel,
   battleMenu,
   closeBattlePanel,
+  declineActivation,
   mapTools,
   showEventLogToggle,
 } from './helpers/sharedBattle';
@@ -688,9 +689,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       .poll(async () => (await rings(page, unitId))?.selection)
       .toBe('#fbbf24');
     await waitForNextFrame(page, beforeActivation);
-    await page
-      .getByRole('button', { name: 'Pass Activation', exact: true })
-      .click();
+    await declineActivation(page).click();
     await completePhase(page, 'Lock Movement');
     await expect(page.getByTestId('weapon-wheel-grip')).toBeVisible();
     await expect.poll(() => selectedUnitId(page)).toBe(unitId);

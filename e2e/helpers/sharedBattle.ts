@@ -10,9 +10,14 @@ export const battlePhase = (page: Page): Locator =>
   page.getByTestId('compact-status');
 export const battleAdvance = (page: Page): Locator =>
   page.getByTestId('sp-advance-phase-button');
-/** Only one of these can end an empty activation. Locators stay strict. */
+/**
+ * Only one of these can end an empty activation. Locators stay strict. Open
+ * movement tools offer Hold Position in the place of Pass.
+ */
 export const declineActivation = (page: Page): Locator =>
-  page.getByRole('button', { name: /^(Pass Activation|Hold Fire)$/ });
+  page.getByRole('button', {
+    name: /^(Pass Activation|Hold Fire|Hold Position\b.*)$/,
+  });
 
 /** Only the root name changes when a live battle crosses the breakpoint. */
 export async function expectBattleRoot(

@@ -373,19 +373,34 @@ export function BudgetResolver({
               else if (pendingMode !== null) onLockIn(pendingMode);
             }}
             data-testid="movement-lock-in-btn"
-            data-lock-tone={lockInDisabled ? 'disabled' : 'primary'}
+            data-lock-tone={
+              lockInDisabled
+                ? 'disabled'
+                : stationaryLockIn
+                  ? 'secondary'
+                  : 'primary'
+            }
             aria-disabled={lockInDisabled}
             aria-describedby={lockInDescribedBy}
             aria-label={lockInLabel}
             // A round button shows only the first word of a long name
             // (CompactBattle.module.css); the tooltip has all of it.
-            title={effortStops ? lockInLabel : undefined}
+            title={
+              surface?.holdFor && stationaryLockIn
+                ? `Hold Position · ${surface.holdFor}`
+                : effortStops
+                  ? lockInLabel
+                  : undefined
+            }
             // Override the global button fade. A newly enabled commit must
             // show its actionable state on the same frame as the chosen mode.
             className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface ml-auto inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md border px-4 text-sm !font-semibold !transition-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
               lockInDisabled
                 ? 'border-tactical-border bg-tactical-surface-raised/60 text-tactical-text-muted cursor-not-allowed'
-                : 'border-tactical-primary bg-tactical-primary text-tactical-surface hover:bg-tactical-primary-hover cursor-pointer'
+                : stationaryLockIn
+                  ? // One choice among others until a route is planned.
+                    'border-tactical-border-strong bg-tactical-surface-raised text-tactical-text-strong hover:bg-tactical-surface-hover cursor-pointer'
+                  : 'border-tactical-primary bg-tactical-primary text-tactical-surface hover:bg-tactical-primary-hover cursor-pointer'
             }`}
           >
             {effortStops && (
