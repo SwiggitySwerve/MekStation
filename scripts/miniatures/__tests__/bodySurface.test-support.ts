@@ -171,11 +171,11 @@ export function sharedPlanes(
   return refined.flatMap(({ name, area }) => {
     const measured = disputed.get(name);
     if (measured === undefined) return [{ name, area }];
-    // Clipping and summing the cells of an exact unit can round a few
-    // double-precision steps above one, depending on the order of the parts.
-    return measured - limit > 32 * Number.EPSILON
-      ? [{ name, area: measured }]
-      : [];
+    // Clipping a slanted panel at body scale can move an exact unit above
+    // one as the order of the covers changes. This allowance is a millionth
+    // of the smallest face area we compare and applies only after clipping.
+    const areaRoundoff = 1e-12;
+    return measured - limit > areaRoundoff ? [{ name, area: measured }] : [];
   });
 }
 

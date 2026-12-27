@@ -166,6 +166,38 @@ it('allows exactly one square unit of exposed paint in either part order', () =>
   }
 });
 
+/** @spec docs/miniature-weapon-mounts.md */
+it('keeps the paint limit when guards on a slanted panel change order', () => {
+  // On the shared plane this shear preserves area. Both guards together
+  // hide half a unit of the 4.5-unit strip, which is a quarter unit wide.
+  const panel = (lo: Vec3, hi: Vec3) =>
+    mapVertices(
+      gridBox(lo, hi, () => 1),
+      ([x, y, z]) => [y - 2, z, x + 72 - y / 8],
+    );
+  const inspect = (end: number, swap: boolean) => {
+    const pieces: [string, Mesh][] = [
+      ['ct-deck', panel([0, 0, 2], [11, 4.75, 3])],
+      ['ct-rim', panel([10.75, 0.25, 2.5], [21.75, 5, 3])],
+      ['ct-guard-0', panel([10.5, 1.5, 2.75], [11.25, 1.75, 3.25])],
+      ['ct-guard-1', panel([10.5, 3, 2.75], [11.25, end, 3.25])],
+    ];
+    if (swap) [pieces[2], pieces[3]] = [pieces[3], pieces[2]];
+    const parts = pieces.map(([name, mesh]) => ({ name, mesh: written(mesh) }));
+    return sharedPlanes(
+      { body: body(pieces).sculpted, parts },
+      { ignoreGround: true },
+    );
+  };
+  for (const swap of [false, true]) {
+    expect(inspect(3.25, swap)).toEqual([]);
+    expect(inspect(3.28125, swap)).toEqual([]);
+    const over = inspect(3.21875, swap);
+    expect(over.map(({ name }) => name).sort()).toEqual(['ct-deck', 'ct-rim']);
+    for (const { area } of over) expect(area).toBeCloseTo(1.0078125, 10);
+  }
+});
+
 /** A map that keeps every corner in its place. */
 const whole = ({ positions }: ReturnType<typeof readStl>) =>
   Uint32Array.from({ length: positions.length / 3 }, (_, i) => i);
