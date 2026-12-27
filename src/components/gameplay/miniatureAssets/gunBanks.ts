@@ -19,20 +19,28 @@ function roomOf({ style }: ISeatRequest, sizing: IGunSizing): number {
   return width * height * length;
 }
 
-/** Whether a gun is larger than another one. Two versions of one weapon, such
- * as a laser and its longer ER twin, are equals. */
-function isLarger(
+/** Only a standard weapon and its ER twin share priority across variants. */
+const bankVariant = (variant?: string) =>
+  variant === 'er' ? undefined : variant;
+
+/** Positive when the first gun has priority, zero for a tie. */
+function compareSize(
   gun: ISeatRequest,
   other: ISeatRequest,
   sizing: IGunSizing,
-): boolean {
+): number {
   const [a, b] = [gun, other].map(({ style }) => parseStyle(style));
   const equals =
-    a.family === b.family && a.size === b.size && a.rating === b.rating;
-  return (
-    !equals &&
-    roomOf(gun, sizing) > roomOf(other, sizing) * (1 + SIZE_TOLERANCE)
-  );
+    a.family === b.family &&
+    a.size === b.size &&
+    a.rating === b.rating &&
+    bankVariant(a.variant) === bankVariant(b.variant);
+  if (equals) return 0;
+  const left = roomOf(gun, sizing);
+  const right = roomOf(other, sizing);
+  if (left > right * (1 + SIZE_TOLERANCE)) return 1;
+  if (right > left * (1 + SIZE_TOLERANCE)) return -1;
+  return 0;
 }
 
 type ClearanceCheck = (
@@ -54,7 +62,8 @@ function inOpening(
     const bank = places.map((i) => there[i]);
     const outsized = there.some(
       (gun) =>
-        !bank.includes(gun) && bank.every((own) => isLarger(gun, own, sizing)),
+        !bank.includes(gun) &&
+        bank.every((own) => compareSize(gun, own, sizing) > 0),
     );
     if (
       !outsized &&
@@ -66,44 +75,67 @@ function inOpening(
     )
       return bank;
   }
-  // Array.sort is stable: of two equal guns the earlier one comes first.
-  return [...there]
-    .sort((a, b) => roomOf(b, sizing) - roomOf(a, sizing))
-    .slice(0, 1);
+  // Use the same size rule for a lone occupant. Keep the first gun on ties.
+  return [
+    there.reduce((best, gun) =>
+      compareSize(gun, best, sizing) > 0 ? gun : best,
+    ),
+  ];
 }
 
-/** Fill every opening which has banks and record its guns in `at`. The other
- * requests come back without the seats that are taken now. `now` gives each
- * seat as it is drawn, with the banks of a points file. */
+interface IBankAssignments {
+  readonly inOrder: readonly ISeatRequest[];
+  readonly at: Map<ISeatRequest, ISeatHardpoint>;
+  readonly fixed: ReadonlySet<ISeatRequest>;
+}
+
+/** Reserve complete banks. When a lone gun wins, another gun tied for the
+ * opening can still take it during a refit if that avoids leaving a gun off. */
 export function seatBanks(
   requests: readonly ISeatRequest[],
   seats: readonly ISeatHardpoint[],
   now: ReadonlyMap<ISeatHardpoint, ISeatHardpoint>,
-  at: Map<ISeatRequest, ISeatHardpoint>,
   sizing: IGunSizing,
   clear: ClearanceCheck,
-): readonly ISeatRequest[] {
-  const taken = new Set<ISeatHardpoint>();
+): IBankAssignments {
+  const reserved = new Map<ISeatRequest, ISeatHardpoint>();
+  const eligible = new Map<ISeatHardpoint, Set<ISeatRequest>>();
   for (const seat of seats) {
     const drawn = now.get(seat);
     if (!drawn?.weaponLayouts?.some(({ bank }) => bank)) continue;
     const there = requests.filter(
       (r) =>
         !r.fallback &&
-        !at.has(r) &&
+        !reserved.has(r) &&
         r.ranked.some((option) => option.seat === seat),
     );
     if (!there.length) continue;
-    taken.add(seat);
-    for (const gun of inOpening(drawn, there, sizing, clear)) at.set(gun, seat);
+    const winners = inOpening(drawn, there, sizing, clear);
+    for (const gun of winners) reserved.set(gun, seat);
+    const ties =
+      winners.length === 1
+        ? there.filter((gun) => compareSize(gun, winners[0], sizing) === 0)
+        : [];
+    eligible.set(seat, new Set(ties));
   }
-  if (!taken.size) return requests;
-  return requests.map((request) => {
-    if (at.has(request)) return request;
-    const ranked = request.ranked.filter(({ seat }) => !taken.has(seat));
-    // The allocator sets seat when it takes a point. Overflow may have none.
-    return { ...request, ranked };
+  const at = new Map<ISeatRequest, ISeatHardpoint>();
+  const fixed = new Set<ISeatRequest>();
+  if (!reserved.size) return { inOrder: requests, at, fixed };
+  const inOrder = requests.map((request) => {
+    const taken = reserved.get(request);
+    if (taken && eligible.get(taken)!.size < 2) {
+      at.set(request, taken);
+      fixed.add(request);
+      return request;
+    }
+    const ranked = request.ranked.filter(
+      ({ seat }) => eligible.get(seat)?.has(request) ?? true,
+    );
+    const candidate = { ...request, ranked };
+    if (taken) at.set(candidate, taken);
+    return candidate;
   });
+  return { inOrder, at, fixed };
 }
 
 /** The housing must explicitly name the owner and hold this weapon's

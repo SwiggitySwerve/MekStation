@@ -33,6 +33,7 @@ import { assembleCustomMount } from '../assembleCustomMount';
 import { seatHardware } from '../seatHardware';
 import { groupBounds } from '../surfaces';
 import { MountLevel } from '../weaponGeometry';
+import { gunBox } from '../weaponSize';
 
 const TONNAGE = 50;
 const HUGE = { width: 100, height: 100, length: 100 };
@@ -106,10 +107,11 @@ function assemble(
   hardpoints: readonly ISeatHardpoint[],
   loadout: readonly IMiniatureMount[],
   omittedSections: readonly S[] = [],
+  level: 'board' | 'studio' = 'board',
 ) {
   const { placements, leftOff } = assembleCustomMount({
     assetId: 'probe',
-    level: 'board',
+    level,
     bodySurfaces: [],
     table: tableFor(hardpoints),
     loadout,
@@ -335,6 +337,69 @@ describe('a bank of guns', () => {
       );
   });
 
+  describe.each(['board', 'studio'] as const)(
+    'bank priority at %s detail',
+    (level) => {
+      it('leaves laser-sized spares for the smaller guns when a VSP needs the opening', () => {
+        const opening = seat('house', 0, {
+          weaponLayouts: [bank('laser.s2', 'laser.s2')],
+        });
+        const extras = [1, 2].map((i) => ({
+          ...spare(i),
+          extraPoint: gunBox('laser.s2', { tonnage: TONNAGE }),
+        }));
+        const vsp = gun('v', 'medium-variable-speed-pulse-laser');
+        for (const guns of orders([vsp, laser('a'), laser('b')])) {
+          const result = assemble([opening, ...extras], guns, [], level);
+          expect(result.leftOff).toEqual([]);
+          expect(seats(result).v).toBe('house');
+        }
+      });
+
+      it('distinguishes ATM and MML racks with the same rating', () => {
+        const opening = seat('house', 0, {
+          weaponLayouts: [bank('missile.mml.s2.r9', 'laser.er.s2')],
+        });
+        const load = [
+          gun('m', 'mml-9'),
+          gun('e', 'er-medium-laser'),
+          gun('x', 'atm-9'),
+        ];
+        for (const guns of orders(load)) {
+          const result = assemble(
+            [opening, spare(1), spare(2)],
+            guns,
+            [],
+            level,
+          );
+          expect(seats(result).x).toBe('house');
+          expect(result.leftOff).toEqual([]);
+        }
+      });
+
+      it('keeps the earlier standard or ER twin when no bank is complete', () => {
+        for (const guns of orders([laser('a'), gun('e', 'er-medium-laser')])) {
+          expect(seats(assemble(table, guns, [], level))).toEqual({
+            [guns[0].instanceId]: 'house',
+            [guns[1].instanceId]: 'spare-1',
+          });
+        }
+      });
+
+      it('refits tied guns when only the standard fits the spare', () => {
+        const short = {
+          ...spare(1),
+          extraPoint: gunBox('laser.s2', { tonnage: TONNAGE }),
+        };
+        for (const guns of orders([laser('a'), gun('e', 'er-medium-laser')])) {
+          const result = assemble([house, short], guns, [], level);
+          expect(result.leftOff).toEqual([]);
+          expect(seats(result)).toEqual({ a: 'spare-1', e: 'house' });
+        }
+      });
+    },
+  );
+
   it('leaves the opening to one gun when the others are missing', () => {
     expect(seats(assemble(table, [laser('a'), laser('b')]))).toEqual({
       a: 'house',
@@ -375,6 +440,37 @@ describe('a weapon split over two locations', () => {
     splitSlots: { location: L.RIGHT_TORSO, slots: [2, 3] },
   };
   const housing = seat('housing', 8, { splitWith: L.CENTER_TORSO });
+
+  it.each(['board', 'studio'] as const)(
+    'only swaps bores when both guns can move at %s detail',
+    (level) => {
+      const large = seat('large', 8, {
+        splitWith: L.RIGHT_ARM,
+        barrelFit: { width: 4, height: 4, front: 4 },
+      });
+      const small = seat('small', 4, {
+        barrelFit: { width: 2, height: 2, front: 4 },
+      });
+      const bores = [large, small];
+      expect(hardpointTableErrors(tableFor(bores))).toEqual([]);
+      const split = { ...cannon, location: L.RIGHT_ARM, weight: 14 };
+      const heavier = { ...gun('g', 'gauss-rifle'), weight: 15 };
+      for (const guns of [
+        [split, heavier],
+        [heavier, split],
+      ]) {
+        expect(seats(assemble(bores, guns, [], level))).toEqual({
+          x: 'large',
+          g: 'small',
+        });
+      }
+      const ordinary = { ...gun('x', 'lb-20-x-ac'), weight: 14 };
+      expect(seats(assemble(bores, [ordinary, heavier], [], level))).toEqual({
+        x: 'small',
+        g: 'large',
+      });
+    },
+  );
 
   it('stands where the body shows it and goes with that section', () => {
     const table = [chest, seat('other', 4), housing];

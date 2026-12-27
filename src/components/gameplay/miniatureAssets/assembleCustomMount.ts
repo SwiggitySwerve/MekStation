@@ -134,21 +134,23 @@ export function tiedBores(
 }
 
 /**
- * The request's tied pair while it sits in the smaller bore and another
- * weapon holds the larger one. Only a weapon that outranks that occupant may
- * take the larger bore.
+ * Swap tied bores only if the weapon in the smaller one outranks its
+ * partner and both weapons can use the other bore.
  */
-function tiedBorePair(
+function takeLargerBore(
   request: ISeatRequest,
   requests: readonly ISeatRequest[],
-) {
+): void {
   const bores = tiedBores(request.ranked.map(({ seat }) => seat));
   if (!bores) return;
   const [small, large] = bores;
   if (request.seat !== small) return;
   const partner = requests.find((r) => r.seat === large);
-  if (!partner || !outranks(request, partner)) return;
-  return { small, large, partner };
+  // A split weapon may be restricted to the larger housing.
+  if (!partner?.ranked.some(({ seat }) => seat === small)) return;
+  if (!outranks(request, partner)) return;
+  request.seat = large;
+  partner.seat = small;
 }
 
 /** The barrel envelope is local to each seat, so compare in body units. */
@@ -160,17 +162,6 @@ function clearlyLargerBore(small: MeasuredBore, large: MeasuredBore) {
     large.barrelFit.height * ratio >=
       small.barrelFit.height * CLEARLY_LARGER_BORE
   );
-}
-
-/** Move the request into the clearly larger bore of its tied pair. */
-function takeLargerBore(
-  request: ISeatRequest,
-  requests: readonly ISeatRequest[],
-) {
-  const pair = tiedBorePair(request, requests);
-  if (!pair) return;
-  request.seat = pair.large;
-  pair.partner.seat = pair.small;
 }
 
 function socketPriority(seat: ISeatHardpoint, style: ModuleStyle): number {
@@ -294,9 +285,13 @@ function assignSeats(
     }
     return [{ mount, style, ranked, fallback, aft, extras, seat }];
   });
-  /** The point of every gun that has one. */
-  const at = new Map<ISeatRequest, ISeatHardpoint>();
-  const inOrder = seatBanks(all, seats, now, at, sizing, weaponsClear);
+  const { inOrder, at, fixed } = seatBanks(
+    all,
+    seats,
+    now,
+    sizing,
+    weaponsClear,
+  );
   const used = new Set(at.values());
   const requests = inOrder.filter((request) => !at.has(request));
   const free = (points: readonly ISeatHardpoint[], style: ModuleStyle) =>
@@ -391,7 +386,7 @@ function assignSeats(
   const short = requests.filter((request) => !at.has(request));
   for (const location of new Set(short.map((r) => r.mount.location)))
     refit(
-      requests.filter((r) => r.mount.location === location),
+      inOrder.filter((r) => !fixed.has(r) && r.mount.location === location),
       at,
       sizing,
       pairs,
