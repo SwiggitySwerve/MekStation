@@ -17,6 +17,7 @@ import { quickdraw } from './quickdraw';
 import { stalker } from './stalker';
 import { valkyrie } from './valkyrie';
 import { vindicator } from './vindicator';
+import { zeus } from './zeus';
 
 export const SCULPTED: Readonly<Record<string, ISculptedBody>> = {
   awesome,
@@ -35,4 +36,5 @@ export const SCULPTED: Readonly<Record<string, ISculptedBody>> = {
   stalker,
   valkyrie,
   vindicator,
+  zeus,
 };
