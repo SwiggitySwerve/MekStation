@@ -8,9 +8,8 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
-import type { Mesh, Vec3 } from '../bodies/mesh';
-
 import { simplifyBoardParts, splitBoardParts } from '../boardParts';
+import { mapVertices, type Mesh, type Vec3 } from '../bodies/mesh';
 import { partFinishes, sculptedBody, splitParts } from '../bodies/sculpted';
 import { SCULPTED } from '../bodies/sculptedBodies';
 import { lathe, place } from '../bodies/solids';
@@ -21,6 +20,7 @@ import { modelTreatment, type IRecipe } from '../recipes';
 import { readStl } from '../stl';
 import { bodyFile } from './bodyFiles.test-support';
 import { cube, gridBox } from './bodyShapes.test-support';
+import { sharedPlanes } from './bodySurface.test-support';
 
 const block = (at: Vec3, scale = 1): Mesh => place(cube(), { at, scale });
 const shapes: [string, Mesh][] = [
@@ -41,6 +41,35 @@ function body(parts = shapes) {
   };
   return { bytes, list, sculpted: sculptedBody(list, lower) };
 }
+
+/** @spec docs/miniature-weapon-mounts.md */
+it('separates a crossing edge from two paints sharing a plane', () => {
+  const deck = gridBox([0, 0, 0], [10, 10, 1], () => 1);
+  const inspect = (tilt: number, width = 8) => {
+    const inset = gridBox([1, 1, 0.6], [1 + width, 1 + width, 1], () => 1);
+    // The sloping top meets the deck along a row of sample points.
+    const rim = mapVertices(inset, ([x, y, z]) => [
+      x,
+      y,
+      z + tilt * (y - 4.926),
+    ]);
+    const pieces: [string, Mesh][] = [
+      ['ct-deck', deck],
+      ['ct-rim', rim],
+    ];
+    const { sculpted } = body(pieces);
+    return sharedPlanes(
+      { body: sculpted, parts: pieces.map(([name, mesh]) => ({ name, mesh })) },
+      { ignoreGround: false },
+    );
+  };
+  expect(inspect(0).map((part) => part.name)).toEqual(['ct-deck', 'ct-rim']);
+  expect(inspect(0.12)).toEqual([]);
+  expect(inspect(0, 0.98)).toEqual([]);
+  expect(
+    inspect(0, 1.01).find((part) => part.name === 'ct-rim')?.area,
+  ).toBeCloseTo(1.01 ** 2);
+});
 
 /** A map that keeps every corner in its place. */
 const whole = ({ positions }: ReturnType<typeof readStl>) =>

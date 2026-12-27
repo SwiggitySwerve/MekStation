@@ -99,14 +99,14 @@ export function sharedPlanes(
       ),
     ]),
   );
-  const shared = parts.map(({ name, mesh }) => {
+  const sharedArea = ({ name, mesh }: IPart, density: number) => {
     let area = 0;
     for (const t of mesh) {
       const size = areaOf([t]);
       if (size < 0.01) continue;
       if (ignoreGround && t.every((v) => v[2] < 0.01)) continue;
       const out = mul(unit(areaVector(t)), HAIR);
-      const n = Math.ceil(Math.sqrt(size / 0.1));
+      const n = Math.ceil(Math.sqrt(size / 0.1) * density);
       for (let i = 0; i < n; i++)
         for (let j = 0; j < n - i; j++) {
           const u = (i + 0.33) / n,
@@ -122,9 +122,16 @@ export function sharedPlanes(
             area += (2 * size) / (n * (n + 1));
         }
     }
-    return { name, area };
+    return area;
+  };
+  // A crossing edge can line up with an entire row of samples. Remeasure
+  // suspected overlaps on a finer grid before applying the same area limit.
+  const limit = 1;
+  return parts.flatMap((part) => {
+    if (sharedArea(part, 1) <= limit) return [];
+    const area = sharedArea(part, 6);
+    return area > limit ? [{ name: part.name, area }] : [];
   });
-  return shared.filter((s) => s.area > 1);
 }
 
 /** Faces closer than this, in body units, lie in one plane. */
