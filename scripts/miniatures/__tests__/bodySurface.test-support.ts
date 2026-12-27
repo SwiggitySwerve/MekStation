@@ -13,11 +13,15 @@ import {
   areaVector,
   bounds,
   type IBounds,
+  shells,
   windingAt,
 } from '../bodies/measure';
 import {
   add,
+  cross,
+  dot,
   type IPart,
+  type Mesh,
   mul,
   sub,
   toIndexed,
@@ -121,4 +125,97 @@ export function sharedPlanes(
     return { name, area };
   });
   return shared.filter((s) => s.area > 1);
+}
+
+/** Faces closer than this, in body units, lie in one plane. */
+const LEVEL = 0.001;
+const MIN_AREA = LEVEL * LEVEL;
+
+/** Clip the face against the three inward half-planes of the other triangle. */
+function clipped(face: Mesh[number], by: Mesh[number], normal: Vec3): Vec3[] {
+  return [0, 1, 2].reduce<Vec3[]>(
+    (ring, i) => {
+      const inward = cross(normal, sub(by[(i + 1) % 3], by[i]));
+      const side = (p: Vec3) => dot(inward, sub(p, by[i]));
+      return ring.flatMap((p, k) => {
+        const q = ring[(k + 1) % ring.length];
+        const [a, b] = [side(p), side(q)];
+        const kept = a >= 0 ? [p] : [];
+        return a >= 0 === b >= 0
+          ? kept
+          : [...kept, add(p, mul(sub(q, p), a / (a - b)))];
+      });
+    },
+    [...face],
+  );
+}
+
+/** Pairs of shells whose faces cover each other in one plane, facing the same
+ * way, with open air in front. Area counts whole overlap triangles with at
+ * least one exposed sample. A renderer picks either
+ * face there, so an edge or a shade can flicker. The shells may belong to one
+ * part. Only shells of the parts that `among` accepts are compared; the whole
+ * body decides what is open air. */
+export function doubledFaces(
+  parts: readonly IPart[],
+  among: (name: string) => boolean = () => true,
+): { shells: string; area: number }[] {
+  const solid = windingAt(parts.flatMap((p) => p.mesh));
+  const all = parts
+    .filter((p) => among(p.name))
+    .flatMap(({ name, mesh }) =>
+      shells(mesh).map((shell) => ({
+        ...shell,
+        name,
+        faces: shell.mesh
+          .filter((face) => areaOf([face]) > MIN_AREA)
+          .map((face) => ({
+            face,
+            normal: unit(areaVector(face)),
+            ...bounds([face]),
+          })),
+      })),
+    );
+  const meet = (a: IBounds, b: IBounds) =>
+    [0, 1, 2].every(
+      (i) => a.lo[i] <= b.hi[i] + LEVEL && b.lo[i] <= a.hi[i] + LEVEL,
+    );
+  return all.flatMap((one, i) =>
+    all.slice(i + 1).flatMap((two) => {
+      if (!meet(one, two)) return [];
+      const near = two.faces.filter((f) => meet(f, one));
+      let area = 0;
+      for (const f of one.faces) {
+        if (!near.length || !meet(f, two)) continue;
+        for (const g of near) {
+          if (dot(f.normal, g.normal) < 0.99999 || !meet(f, g)) continue;
+          if (
+            g.face.some(
+              (p) => Math.abs(dot(f.normal, sub(f.face[0], p))) > LEVEL,
+            )
+          )
+            continue;
+          const ring = clipped(f.face, g.face, f.normal);
+          for (let k = 1; k + 1 < ring.length; k++) {
+            const piece: Mesh[number] = [ring[0], ring[k], ring[k + 1]];
+            const middle = mul(add(add(piece[0], piece[1]), piece[2]), 1 / 3);
+            // A cover can hide the centre but leave an exposed strip. Probe
+            // just inside each corner too, avoiding the shared edges.
+            const out = mul(f.normal, HAIR);
+            if (
+              solid(add(middle, out)) === 0 ||
+              piece.some((p) => {
+                const inside = add(p, mul(sub(middle, p), 0.01));
+                return solid(add(inside, out)) === 0;
+              })
+            )
+              area += areaOf([piece]);
+          }
+        }
+      }
+      return area > MIN_AREA
+        ? [{ shells: one.name + ' / ' + two.name, area }]
+        : [];
+    }),
+  );
 }

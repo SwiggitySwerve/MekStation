@@ -16,7 +16,8 @@ import { cutRect, facePart, slab } from '../bodies/shapes';
 import * as solids from '../bodies/solids';
 import { sweep } from '../bodies/spider/forms';
 import * as stinger from '../bodies/stinger/parts';
-import { cube } from './bodyShapes.test-support';
+import { cube, gridBox } from './bodyShapes.test-support';
+import { doubledFaces } from './bodySurface.test-support';
 
 const rounded = (p: Vec3): number[] => p.map((v) => +v.toFixed(3) + 0);
 const size = (mesh: Mesh): number[] => rounded(bounds(mesh).size);
@@ -24,6 +25,18 @@ const size = (mesh: Mesh): number[] => rounded(bounds(mesh).size);
 /** Where a placement puts one point. */
 const moved = (place: (mesh: Mesh) => Mesh, p: Vec3): number[] =>
   rounded(place([[p, p, p]])[0][0]);
+
+/** @spec docs/miniature-weapon-mounts.md */
+it('detects a thin strip of overlapping faces beside a cover', () => {
+  const underCover = (end: number) =>
+    doubledFaces([
+      { name: 'base', mesh: gridBox([0, 0, 0], [10, 10, 1], () => 1) },
+      { name: 'inset', mesh: gridBox([1, 1, 0.2], [9, 9, 1], () => 1) },
+      { name: 'cover', mesh: gridBox([0.8, 0.8, 0.5], [end, 9.1, 2], () => 1) },
+    ]);
+  expect(underCover(9.1)).toEqual([]);
+  expect(underCover(8.9).map((pair) => pair.shells)).toEqual(['base / inset']);
+});
 
 describe('alongLine', () => {
   it('runs +Z along the line and turns +Y to the front', () => {

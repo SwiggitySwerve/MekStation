@@ -4,7 +4,8 @@ import type { IPlane } from '../plates';
 import { type Level, loft, plates } from '../sculpt';
 import { cutRect, extrude } from '../shapes';
 
-function skin(points: Vec3[], bevel: number, cuts: IPlane[]): Mesh {
+/** Plates over a core with the seams this body uses throughout. */
+export function skin(points: Vec3[], bevel: number, cuts: IPlane[]): Mesh {
   return plates(points, {
     bevel,
     cuts,
