@@ -1,5 +1,5 @@
 /** What can be seen of a sculpted body from outside, checked on its real STL. */
-import { Box3, Triangle, Vector3 } from 'three';
+import { Box3, Plane, Triangle, Vector3 } from 'three';
 
 import {
   MechPartGroup as G,
@@ -28,6 +28,7 @@ import {
   unit,
   type Vec3,
 } from '../bodies/mesh';
+import { clipToHalfPlane } from '../gallery/launcherClearance';
 import { rayHits } from '../gallery/rayHits';
 
 /** The measured bounds of a named solid. */
@@ -143,7 +144,7 @@ export function sharedPlanes(
       (disputed.has(a) || disputed.has(b)) && paint(a) !== paint(b);
     for (const { first, second, area } of exposedOverlaps(
       parts,
-      solid,
+      visiblePaint(parts, solid),
       compare,
       ignoreGround,
     )) {
@@ -164,22 +165,88 @@ const LEVEL = 0.001;
 const MIN_AREA = LEVEL * LEVEL;
 
 /** Clip the face against the three inward half-planes of the other triangle. */
-function clipped(face: Mesh[number], by: Mesh[number], normal: Vec3): Vec3[] {
-  return [0, 1, 2].reduce<Vec3[]>(
+function clipped(
+  face: Mesh[number],
+  by: Mesh[number],
+  normal: Vec3,
+): Vector3[] {
+  return [0, 1, 2].reduce<Vector3[]>(
     (ring, i) => {
       const inward = cross(normal, sub(by[(i + 1) % 3], by[i]));
-      const side = (p: Vec3) => dot(inward, sub(p, by[i]));
-      return ring.flatMap((p, k) => {
-        const q = ring[(k + 1) % ring.length];
-        const [a, b] = [side(p), side(q)];
-        const kept = a >= 0 ? [p] : [];
-        return a >= 0 === b >= 0
-          ? kept
-          : [...kept, add(p, mul(sub(q, p), a / (a - b)))];
-      });
+      return clipToHalfPlane(ring, (p) => dot(inward, sub(p.toArray(), by[i])));
     },
-    [...face],
+    face.map((p) => new Vector3(...p)),
   );
+}
+
+type Exposure = (piece: Mesh[number], normal: Vec3) => number;
+
+/** Split a disputed patch just outside the paint wherever a solid can cross
+ * it. Each cell is convex and its interior is either all air or all covered.
+ * A narrow rib can cover every sample without covering much of the patch. */
+function visiblePaint(
+  parts: readonly IPart[],
+  solid: ReturnType<typeof windingAt>,
+): Exposure {
+  const covers = parts.map(({ mesh }) => {
+    const { lo, hi } = bounds(mesh);
+    return { mesh, box: new Box3(new Vector3(...lo), new Vector3(...hi)) };
+  });
+  const face = new Triangle();
+  const plane = new Plane();
+  return (piece, normal) => {
+    const out = mul(normal, HAIR);
+    const patch = piece.map((p) => new Vector3(...add(p, out)));
+    const box = new Box3().setFromPoints(patch);
+    let cells = [patch];
+    for (const part of covers) {
+      if (!box.intersectsBox(part.box)) continue;
+      for (const [a, b, c] of part.mesh) {
+        face.a.set(...a);
+        face.b.set(...b);
+        face.c.set(...c);
+        if (!box.intersectsTriangle(face)) continue;
+        face.getPlane(plane);
+        const side = (p: Vector3) => plane.distanceToPoint(p);
+        cells = cells.flatMap((cell) => {
+          // Don't split an edge again along the plane that just made it.
+          const distances = cell.map(side);
+          if (Math.min(...distances) >= -1e-9 || Math.max(...distances) <= 1e-9)
+            return [cell];
+          return [
+            clipToHalfPlane(cell, side),
+            clipToHalfPlane(cell, (p) => -side(p)),
+          ];
+        });
+      }
+    }
+    let area = 0;
+    for (const cell of cells) {
+      const middle = cell.reduce((sum, p) => sum.add(p), new Vector3());
+      if (solid(middle.divideScalar(cell.length).toArray()) !== 0) continue;
+      for (let i = 1; i + 1 < cell.length; i++)
+        area += face.set(cell[0], cell[i], cell[i + 1]).getArea();
+    }
+    return area;
+  };
+}
+
+/** Count a whole triangle if its centre or a point just inside a corner
+ * is exposed. A cover can hide the middle and leave a visible strip. */
+function sampledExposure(solid: ReturnType<typeof windingAt>): Exposure {
+  return (piece, normal) => {
+    const out = mul(normal, HAIR);
+    const middle = mul(add(add(piece[0], piece[1]), piece[2]), 1 / 3);
+    if (
+      solid(add(middle, out)) === 0 ||
+      piece.some((p) => {
+        const inside = add(p, mul(sub(middle, p), 0.01));
+        return solid(add(inside, out)) === 0;
+      })
+    )
+      return areaOf([piece]);
+    return 0;
+  };
 }
 
 /** Pairs of shells whose faces cover each other in one plane, facing the same
@@ -195,7 +262,7 @@ export function doubledFaces(
   const solid = windingAt(parts.flatMap((p) => p.mesh));
   return exposedOverlaps(
     parts.filter((p) => among(p.name)),
-    solid,
+    sampledExposure(solid),
   ).map(({ first, second, area }) => ({
     shells: first + ' / ' + second,
     area,
@@ -205,7 +272,7 @@ export function doubledFaces(
 /** Compare selected shells, but count exposure against the complete body. */
 function exposedOverlaps(
   parts: readonly IPart[],
-  solid: ReturnType<typeof windingAt>,
+  exposed: Exposure,
   compare: (a: string, b: string) => boolean = () => true,
   ignoreGround = false,
 ): { first: string; second: string; area: number }[] {
@@ -246,19 +313,12 @@ function exposedOverlaps(
             continue;
           const ring = clipped(f.face, g.face, f.normal);
           for (let k = 1; k + 1 < ring.length; k++) {
-            const piece: Mesh[number] = [ring[0], ring[k], ring[k + 1]];
-            const middle = mul(add(add(piece[0], piece[1]), piece[2]), 1 / 3);
-            // A cover can hide the centre but leave an exposed strip. Probe
-            // just inside each corner too, avoiding the shared edges.
-            const out = mul(f.normal, HAIR);
-            if (
-              solid(add(middle, out)) === 0 ||
-              piece.some((p) => {
-                const inside = add(p, mul(sub(middle, p), 0.01));
-                return solid(add(inside, out)) === 0;
-              })
-            )
-              area += areaOf([piece]);
+            const piece: Mesh[number] = [
+              ring[0].toArray(),
+              ring[k].toArray(),
+              ring[k + 1].toArray(),
+            ];
+            area += exposed(piece, f.normal);
           }
         }
       }

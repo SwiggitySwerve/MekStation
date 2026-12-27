@@ -73,11 +73,22 @@ it('separates a crossing edge from two paints sharing a plane', () => {
 });
 
 it('measures thin strips of exposed paint when the two sample grids disagree', () => {
-  const inspect = (name: string, start: number, ground = false) => {
+  const inspect = (
+    name: string,
+    start: number,
+    ground = false,
+    ribs: [number, number][] = [],
+  ) => {
     const pieces: [string, Mesh][] = [
       ['ct-deck', written(gridBox([0, 0, 2], [6.6, 6.6, 3], () => 1))],
       [name, written(gridBox([start, 0.05, 2.5], [13.03, 6.65, 3], () => 1))],
     ];
+    for (const [i, [from, to]] of ribs.entries()) {
+      pieces.push([
+        'ct-guard-' + i,
+        written(gridBox([6.32, from, 2.8], [6.74, to, 3.3], () => 1)),
+      ]);
+    }
     const { sculpted } = body(pieces);
     const parts = pieces.map(([name, mesh]) => ({
       name,
@@ -92,6 +103,16 @@ it('measures thin strips of exposed paint when the two sample grids disagree', (
   expect(inspect('ct-rim', 6.46)).toEqual([]);
   expect(inspect('ct-panel', 6.43)).toEqual([]);
   expect(inspect('ct-rim', 6.43, true)).toEqual([]);
+  // A bar covers one unit of the strip. The thinner ribs happen to cover
+  // all four sample points on a triangle but leave over one unit of paint.
+  expect(inspect('ct-rim', 6.43, false, [[3, 4]])).toEqual([]);
+  const between = inspect('ct-rim', 6.43, false, [
+    [0.06, 0.26],
+    [2.2, 2.4],
+    [6.53, 6.73],
+  ]);
+  expect(between.map((p) => p.name)).toEqual(['ct-deck', 'ct-rim']);
+  for (const { area } of between) expect(area).toBeCloseTo(0.17 * 6.08, 4);
 });
 
 /** A map that keeps every corner in its place. */
