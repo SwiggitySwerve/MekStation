@@ -92,9 +92,12 @@ test('server-saved construction reaches campaign persistence with distinct ident
 
     await page.goto(`/gameplay/campaigns/${campaignId}/mech-bay`);
     await expect(page.getByTestId('mech-bay-grid')).toBeVisible();
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    const savedUnit = page
+      .getByTestId(`mech-bay-row-${rosterId}`)
+      .getByRole('heading', { name, exact: true });
+    await expect(savedUnit).toBeVisible();
     await page.reload();
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    await expect(savedUnit).toBeVisible();
     const persistedAgain = await (
       await request.get(`/api/campaigns/${campaignId}`)
     ).json();

@@ -17,7 +17,11 @@ import {
   pendingUnits,
   waitForActivationChange,
 } from './play-box-checks';
-import { combatOrder, verifySheets } from './play-box-combat';
+import {
+  combatOrder,
+  openingWalkPending,
+  verifySheets,
+} from './play-box-combat';
 import { nextOrder, waitForTurnUpdate } from './play-box-orders';
 import { events, seats, receipt } from './play-box-record';
 
@@ -401,8 +405,7 @@ async function run() {
         action = await combatOrder(
           actor,
           action,
-          actor === phone &&
-            !before.some((e) => e.type === 'movement_declared'),
+          actor === phone && openingWalkPending(before),
         );
       const phase = await battlePhase(host).innerText();
       const label = await action

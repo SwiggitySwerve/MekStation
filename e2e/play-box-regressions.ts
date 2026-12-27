@@ -3,7 +3,26 @@ import { test } from 'node:test';
 
 import { recordedRoster } from '../scripts/e2e/play-box-sheets';
 import { checkResult, waitForActivationChange } from './play-box-checks';
-import { verifyRosterViews } from './play-box-combat';
+import { openingWalkPending, verifyRosterViews } from './play-box-combat';
+
+test('the phone walks once whether it goes first or Alpha holds first', () => {
+  const hold = {
+    type: 'movement_declared',
+    payload: { movementType: 'stationary', hexesMoved: 0 },
+  };
+  const lock = { type: 'movement_locked', payload: {} };
+  const walk = {
+    type: 'movement_declared',
+    payload: { movementType: 'walk', hexesMoved: 2 },
+  };
+  for (const opening of [[], [hold, lock, hold, lock]]) {
+    assert.equal(openingWalkPending(opening), true);
+    assert.equal(
+      openingWalkPending([...opening, walk, lock, hold, lock]),
+      false,
+    );
+  }
+});
 
 const draw = {
   type: 'game_ended',
