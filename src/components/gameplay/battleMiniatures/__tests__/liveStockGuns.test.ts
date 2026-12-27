@@ -230,6 +230,30 @@ describe('a split weapon with an explicit firing arc', () => {
     }
   });
 
+  it.each([FiringArc.Left, FiringArc.Right, null])(
+    'does not borrow a front split mount for a %s arc, even when another row needs stock facing',
+    async (arc) => {
+      // Include malformed serialized input alongside the two valid side arcs.
+      const side = { ...row, mountingArc: arc as FiringArc };
+      const bare = await drawn(request({ name: 'Medium Laser' }));
+      jest.clearAllMocks();
+      const alone = await drawn(stock(design, { weapons: [side] }));
+      expect(triangles(alone)).toBe(triangles(bare));
+      expect(loadStockMounts).not.toHaveBeenCalled();
+
+      const other = { id: 'other', name: 'Medium Laser', location: 'LT' };
+      const ordinary = await drawn(stock(design, { weapons: [other] }));
+      for (const weapons of [
+        [side, other],
+        [other, side],
+      ]) {
+        expect(triangles(await drawn(stock(design, { weapons })))).toBe(
+          triangles(ordinary),
+        );
+      }
+    },
+  );
+
   it('never supplies a location, contradicts facing or uses an unrelated housing', async () => {
     expect(
       await loadBattleParts(request({ location: undefined }), signal),

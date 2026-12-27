@@ -46,6 +46,12 @@ import { registerArtistSurfaces } from './omittedParts';
 import { recordedMounts } from './recordedFittings';
 import { resolveBody, resolveCustomBody } from './resolveBody';
 
+/** Split housings have only front and rear facings. An omitted arc can
+ * come from stock, but a side arc or invalid value cannot confirm either. */
+function canMatchSplit(arc: Weapons[number]['mountingArc']): boolean {
+  return arc === undefined || arc === FiringArc.Front || arc === FiringArc.Rear;
+}
+
 /** A roster is an allow-list, not a reason to draw the rest of a catalog
  * entry. Match one disclosed weapon at a time. The loader can supply its
  * slot and (R) cell, never an extra gun or a missing location. */
@@ -63,6 +69,7 @@ export function rosterMounts(
       mountingArc === undefined ? undefined : mountingArc === FiringArc.Rear;
     const index = remaining.findIndex(
       (m) =>
+        (!m.splitSlots || canMatchSplit(mountingArc)) &&
         stockWeaponMatches(m, location, key) &&
         (rear === undefined || m.isRearMounted === rear),
     );
@@ -208,7 +215,9 @@ async function disclosedStockLoadout(
       seat.splitWith !== undefined &&
       weapons.some(
         (row) =>
-          row.location && mapMechLocation(row.location) === seat.splitWith,
+          canMatchSplit(row.mountingArc) &&
+          row.location &&
+          mapMechLocation(row.location) === seat.splitWith,
       ),
   );
   if (needsFacing || housings.length) {
