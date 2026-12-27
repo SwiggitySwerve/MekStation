@@ -2,7 +2,6 @@
  * Loft rounded mechanical profiles inside the fitted solids. The original
  * planes remain the seating planes. Turned fittings use their bore axis and
  * a full circle, broad armor has a continuous rolled edge and a flat land.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   MechPartMaterial as M,
@@ -53,11 +52,10 @@ function profile(part: IMechPart) {
   };
 }
 
-type LocalMesh = IPartMesh;
-const closeMeshes = new WeakMap<IMechPart, LocalMesh>();
-const boardMeshes = new WeakMap<IMechPart, LocalMesh>();
+const closeMeshes = new WeakMap<IMechPart, IPartMesh>();
+const boardMeshes = new WeakMap<IMechPart, IPartMesh>();
 
-function loft(part: IMechPart, close: boolean): LocalMesh {
+function loft(part: IMechPart, close: boolean): IPartMesh {
   const cache = close ? closeMeshes : boardMeshes;
   const found = cache.get(part);
   if (found) return found;

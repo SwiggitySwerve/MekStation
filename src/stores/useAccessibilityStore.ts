@@ -1,9 +1,3 @@
-/**
- * Accessibility Store
- *
- * Manages accessibility settings: high contrast mode and reduce motion preference.
- */
-
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 

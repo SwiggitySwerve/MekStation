@@ -1,25 +1,14 @@
 /**
- * Custom-unit list card projection.
+ * The custom unit list index holds no design and no cached BV, so a row whose
+ * full design is missing or incomplete shows unavailable, never 0.
  *
- * Projects Battle Value and movement summaries for saved custom units using
- * the single verified BV path (`packages/engine/src/utils/construction/bvAdapter.ts:calculateUnitBV`,
- * with `computeSerializedMechBV` enforcing serialized BattleMech completeness).
- *
- * `UnitEntry` / `ICustomUnitIndexEntry` (from `GET /api/units/custom`) is an
- * intentionally lightweight index without design payload or cached BV. When a
- * unit's full saved design is absent, fails to load, or lacks required
- * construction facts, this projection returns explicit unavailable/null states
- * rather than fabricating placeholder zeros (`BV 0` or `0/0/0`).
- *
- * Pinned upstream reference (`config/reference-policy/derivation.json` `goalPins`):
- * - MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
- *   - `battlevalue/BVCalculator.java:103-120,131-168,232-242`
- *
- * @module pages-modules/units/list.projection
+ * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
+ * battlevalue/BVCalculator.java:103-120,131-168,232-242
  */
 
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
+import { asDict, type Dict } from '@/pages-modules/compare/compareRecord';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { computeSerializedMechBV } from '@/services/units/UnitFactoryService.bv';
@@ -34,14 +23,6 @@ type CustomUnitListBV =
 export interface CustomUnitListCardProjection {
   readonly battleValue: CustomUnitListBV;
   readonly movementLabel: string | null;
-}
-
-type Dict = Record<string, unknown>;
-
-function asDict(value: unknown): Dict | undefined {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Dict)
-    : undefined;
 }
 
 function asNonNegativeFinite(value: unknown): number | undefined {

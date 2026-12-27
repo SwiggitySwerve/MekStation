@@ -2,7 +2,6 @@
  * How much of a cut stays open under its cap. Judged by the finished cap: a
  * traced loop can still get no cap, because it runs the wrong way round or
  * crosses another loop.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { Uv2 } from './planarClip';
 

@@ -1,9 +1,8 @@
 /**
  * Utility command family — eject, withdraw, concede, request-spot.
  *
- * Utility commands are non-phase-specific abilities that the player
- * may invoke whenever the gameplay loop is active. They surface in
- * the dock's overflow group and the token context menu.
+ * Eject and Withdraw need an active unit on its turn, Concede needs neither,
+ * and Request Spot is offered in the weapon attack phase only.
  */
 
 import {

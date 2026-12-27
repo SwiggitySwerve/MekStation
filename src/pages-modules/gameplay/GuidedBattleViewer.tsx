@@ -1,5 +1,3 @@
-/** A standalone viewer. No gameplay store, campaign or replay adapter.
- */
 import React, {
   useCallback,
   useEffect,

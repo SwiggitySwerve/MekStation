@@ -8,13 +8,12 @@
 import React, { useMemo } from 'react';
 
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
-import { HeatSinkType } from '@/types/construction/HeatSinkType';
+import { aerospaceHeatSinkPool } from '@/unit-editor/aerospaceState';
 import { computeAerospaceBVFromState } from '@/utils/construction/aerospace/aerospaceStateBVProjection';
 import {
   computeAerospaceEditorMass,
   describeAerospaceMassUnavailableHint,
 } from '@/utils/construction/aerospace/editorMass';
-import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { ceilSupportWeight } from '@/utils/construction/vehicle/supportRounding';
 import { formatTons } from '@/utils/formatting';
 import {
@@ -85,10 +84,7 @@ export function AerospaceStatusBar({
   const armorBudget = useAerospaceArmorBudget(state);
 
   // Heat dissipation
-  const heatDissipation = calculateHeatDissipation(
-    doubleHeatSinks ? HeatSinkType.DOUBLE_IS : HeatSinkType.SINGLE,
-    heatSinks,
-  );
+  const heatDissipation = aerospaceHeatSinkPool(heatSinks, doubleHeatSinks);
 
   // Live BV breakdown via single shared aerospace BV projection owner
   const bvInput = useStableAerospaceBVInput(state);

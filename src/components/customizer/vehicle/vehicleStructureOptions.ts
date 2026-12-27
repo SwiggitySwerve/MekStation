@@ -52,11 +52,33 @@ export function getEngineTypeOptions(
   ];
 }
 
-export const TURRET_TYPE_OPTIONS: { value: TurretType; label: string }[] = [
-  { value: TurretType.NONE, label: 'No Turret' },
-  { value: TurretType.SINGLE, label: 'Single Turret' },
-  { value: TurretType.DUAL, label: 'Dual Turret' },
-  { value: TurretType.CHIN, label: 'Chin Turret (VTOL)' },
+export type TurretOption = {
+  value: TurretType;
+  label: string;
+  description: string;
+};
+
+export const TURRET_TYPE_OPTIONS: TurretOption[] = [
+  {
+    value: TurretType.NONE,
+    label: 'No Turret',
+    description: 'Fixed weapon mounts only',
+  },
+  {
+    value: TurretType.SINGLE,
+    label: 'Single Turret',
+    description: '360\u00b0 rotation for weapons',
+  },
+  {
+    value: TurretType.DUAL,
+    label: 'Dual Turret',
+    description: 'Two independent turrets',
+  },
+  {
+    value: TurretType.CHIN,
+    label: 'Chin Turret (VTOL)',
+    description: 'Forward-facing VTOL turret',
+  },
 ];
 
 export const STRUCTURE_TYPE_OPTIONS: {

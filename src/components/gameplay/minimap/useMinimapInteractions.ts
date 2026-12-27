@@ -133,22 +133,8 @@ export function useMinimapInteractions({
     [],
   );
 
-  const eventToWorld = useCallback(
-    (clientX: number, clientY: number): WorldPoint | null => {
-      const pixel = eventToMinimapPixel(
-        svgRef.current,
-        frame,
-        clientX,
-        clientY,
-      );
-      return pixel ? minimapPixelToWorld(pixel, bounds, frame) : null;
-    },
-    [bounds, frame],
-  );
-
   const handleMouseDown = useCallback(
     (e: React.MouseEvent<SVGSVGElement>) => {
-      if (e.button !== 0) return;
       const pixel = eventToMinimapPixel(
         svgRef.current,
         frame,
@@ -166,10 +152,10 @@ export function useMinimapInteractions({
         return;
       }
 
-      const world = eventToWorld(e.clientX, e.clientY);
-      if (world) onCenterAt(resolveCenter ? resolveCenter(world) : world);
+      const world = minimapPixelToWorld(pixel, bounds, frame);
+      onCenterAt(resolveCenter ? resolveCenter(world) : world);
     },
-    [eventToWorld, frame, onCenterAt, resolveCenter, viewportRect],
+    [bounds, frame, onCenterAt, resolveCenter, viewportRect],
   );
 
   const handleMouseMove = useCallback(

@@ -18,7 +18,6 @@ interface ErrorResponse {
 interface SuggestNameResponse {
   suggestedChassis: string;
   suggestedVariant: string;
-  isOriginalAvailable: boolean;
 }
 
 // Mock SQLiteService
@@ -30,12 +29,10 @@ jest.mock('@/services/persistence/SQLiteService', () => ({
 }));
 
 // Mock UnitRepository
-const mockNameExists = jest.fn();
 const mockSuggestCloneName = jest.fn();
 
 jest.mock('@/services/units/UnitRepository', () => ({
   getUnitRepository: jest.fn(() => ({
-    nameExists: mockNameExists,
     suggestCloneName: mockSuggestCloneName,
   })),
 }));
@@ -43,7 +40,6 @@ jest.mock('@/services/units/UnitRepository', () => ({
 describe('POST /api/units/custom/suggest-name', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockNameExists.mockReturnValue(false);
     mockSuggestCloneName.mockReturnValue({
       suggestedChassis: 'Atlas',
       suggestedVariant: 'AS7-D Custom',
@@ -61,10 +57,13 @@ describe('POST /api/units/custom/suggest-name', () => {
     expect(res._getJSONData()).toEqual({ error: 'Method GET Not Allowed' });
   });
 
-  it('should return 400 if chassis is missing', async () => {
+  it.each([
+    ['chassis', { variant: 'AS7-D' }],
+    ['variant', { chassis: 'Atlas' }],
+  ])('should return 400 if %s is missing', async (_field, body) => {
     const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
       method: 'POST',
-      body: { variant: 'AS7-D' },
+      body,
     });
 
     await handler(req, res);
@@ -75,27 +74,7 @@ describe('POST /api/units/custom/suggest-name', () => {
     );
   });
 
-  it('should return 400 if variant is missing', async () => {
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-      method: 'POST',
-      body: { chassis: 'Atlas' },
-    });
-
-    await handler(req, res);
-
-    expect(res._getStatusCode()).toBe(400);
-    expect((res._getJSONData() as ErrorResponse).error).toContain(
-      'Missing required fields',
-    );
-  });
-
-  it('should return name suggestion when original is available', async () => {
-    mockNameExists.mockReturnValue(false);
-    mockSuggestCloneName.mockReturnValue({
-      suggestedChassis: 'Atlas',
-      suggestedVariant: 'AS7-D Custom',
-    });
-
+  it('should return the suggested name', async () => {
     const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
       method: 'POST',
       body: { chassis: 'Atlas', variant: 'AS7-D' },
@@ -107,12 +86,10 @@ describe('POST /api/units/custom/suggest-name', () => {
     expect(res._getJSONData() as SuggestNameResponse).toEqual({
       suggestedChassis: 'Atlas',
       suggestedVariant: 'AS7-D Custom',
-      isOriginalAvailable: true,
     });
   });
 
-  it('should return name suggestion when original is not available', async () => {
-    mockNameExists.mockReturnValue(true);
+  it('should return a numbered suggestion', async () => {
     mockSuggestCloneName.mockReturnValue({
       suggestedChassis: 'Atlas',
       suggestedVariant: 'AS7-D (2)',
@@ -129,7 +106,6 @@ describe('POST /api/units/custom/suggest-name', () => {
     expect(res._getJSONData() as SuggestNameResponse).toEqual({
       suggestedChassis: 'Atlas',
       suggestedVariant: 'AS7-D (2)',
-      isOriginalAvailable: false,
     });
   });
 
@@ -147,17 +123,6 @@ describe('POST /api/units/custom/suggest-name', () => {
 
     expect(res._getStatusCode()).toBe(500);
     expect((res._getJSONData() as ErrorResponse).error).toBe('Database error');
-  });
-
-  it('should call nameExists with correct parameters', async () => {
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-      method: 'POST',
-      body: { chassis: 'Marauder', variant: 'MAD-3R' },
-    });
-
-    await handler(req, res);
-
-    expect(mockNameExists).toHaveBeenCalledWith('Marauder', 'MAD-3R');
   });
 
   it('should call suggestCloneName with correct parameters', async () => {

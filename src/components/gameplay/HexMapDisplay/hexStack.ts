@@ -68,8 +68,8 @@ function standingOrder(a: IUnitToken, b: IUnitToken): number {
 }
 
 /**
- * The units the viewer knows at a hex: those that can fight, then contacts,
- * then wrecks. A squad riding on a unit there is picked through its host.
+ * The units the viewer knows at a hex: those that can fight, then wrecks,
+ * then contacts. A squad riding on a unit there is picked through its host.
  */
 export function unitsKnownAt(
   tokens: readonly IUnitToken[],
@@ -94,8 +94,9 @@ function rides(token: IUnitToken, tokens: readonly IUnitToken[]): boolean {
 }
 
 /**
- * Every hex that shows more than one unit, as text: two equal boards give the
- * same key, so the map redraws only when a stack changes. Wrecks lie under
+ * Every hex that shows more than one unit, as text. Units are ordered within a
+ * stack; the stacks themselves follow token order. Equal tokens in equal order
+ * give the same key, so the map redraws only when a stack changes. Wrecks lie under
  * the units, and a unit on the move takes its place when it arrives.
  */
 export function hexStackKey(

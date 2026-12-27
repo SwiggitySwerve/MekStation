@@ -1,8 +1,6 @@
 /**
  * Pure, browser-safe (zero Node, zero Three.js) anatomical section
  * segmentation and cross-section capping on real artist miniature meshes.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 

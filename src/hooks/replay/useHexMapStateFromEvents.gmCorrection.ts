@@ -68,8 +68,8 @@ function setCorrectedPip(
 
 /**
  * Puts the values of a GM correction on the replayed unit's token. A token
- * shows nothing of ammunition, initiative or objectives, and a rescued unit's
- * is removed.
+ * shows nothing of heat, ammunition, initiative or objectives, and a rescued
+ * unit's is removed.
  */
 export function applyGmCorrectionToToken(
   event: IGameEvent,
@@ -81,8 +81,6 @@ export function applyGmCorrectionToToken(
   if (!acc) return;
   if (payload.family === 'rescue') {
     accumulators.delete(payload.unitId);
-  } else if (payload.family === 'heat') {
-    acc.currentHeat = payload.heat;
   } else if (payload.family === 'position-facing') {
     acc.position = payload.position;
     acc.facing = payload.facing;

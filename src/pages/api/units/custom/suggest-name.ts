@@ -23,16 +23,9 @@ interface SuggestNameRequest {
   variant: string;
 }
 
-/**
- * Response types
- */
-type SuggestNameResponse = ICloneNameSuggestion & {
-  isOriginalAvailable: boolean;
-};
-
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<SuggestNameResponse | ApiErrorResponse>,
+  res: NextApiResponse<ICloneNameSuggestion | ApiErrorResponse>,
 ): Promise<void> {
   if (!initializeApiDatabase(res)) return;
 
@@ -49,22 +42,12 @@ export default async function handler(
   const unitRepository = getUnitRepository();
 
   try {
-    // Check if original name is available
-    const isOriginalAvailable = !unitRepository.nameExists(
-      body.chassis,
-      body.variant,
-    );
-
-    // Get suggestion
     const suggestion = unitRepository.suggestCloneName(
       body.chassis,
       body.variant,
     );
 
-    return res.status(200).json({
-      ...suggestion,
-      isOriginalAvailable,
-    });
+    return res.status(200).json(suggestion);
   } catch (error) {
     sendCaughtApiError(res, error, 'Failed to suggest name');
     return;

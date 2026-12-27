@@ -1,7 +1,6 @@
 /**
  * The eye and the key light share the same posed triangles. The orthographic
  * projections have a right-handed basis, so positive signed areas face us.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IPartMesh } from '../mechKitParts';
 

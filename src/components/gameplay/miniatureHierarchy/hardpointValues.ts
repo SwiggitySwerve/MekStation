@@ -1,15 +1,16 @@
 /**
  * Value guards shared by every hardpoint table check.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechPartMaterial } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { frameErrors, type FrameVec3, type IFrame } from './frames';
 
-export const MATERIAL_VALUES: ReadonlySet<string> = new Set(
+const MATERIAL_VALUES: ReadonlySet<string> = new Set(
   Object.values(MechPartMaterial),
 );
+
+export const isMaterial = (value: unknown): boolean =>
+  typeof value === 'string' && MATERIAL_VALUES.has(value);
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

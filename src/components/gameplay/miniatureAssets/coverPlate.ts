@@ -3,9 +3,7 @@
  * body around it. A plate in the shape of that face closes it. The face is
  * measured once from the body and stored with the seat. Where the face cannot
  * be told apart from the armour around it, there is no plate.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import type { FrameVec3 } from '../miniatureHierarchy/frames';
 import type {
   IChassisHardpointTable,
   ICoverPlate,
@@ -14,7 +12,7 @@ import type {
 import type { IMiniatureSurface } from './format';
 import type { ModuleStyle } from './weapons';
 
-import { invertFrame } from '../miniatureHierarchy/frames';
+import { cross, dot, invertFrame } from '../miniatureHierarchy/frames';
 import { HEEL_INSET, isPrimarySeat } from '../miniatureHierarchy/hardpoints';
 import { MechPartMaterial as M } from '../tabletop/mechKitParts';
 import { transformByFrame } from './weaponGeometry';
@@ -44,12 +42,6 @@ const BROADEST = 1.5;
 
 type Vec = readonly [number, number, number];
 const sub = (a: Vec, b: Vec): Vec => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Vec, b: Vec): Vec => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
 const unit = (a: Vec): Vec => {
   const length = Math.hypot(...a) || 1;
   return [a[0] / length, a[1] / length, a[2] / length];
@@ -281,10 +273,7 @@ export function coverPlateSurface(
     indices: Uint32Array.from({ length: positions.length / 3 }, (_, i) => i),
   };
   const frame = { ...seat.anchor.rest, scale: 1 };
-  const [drawnPlate] = transformByFrame([mesh], {
-    ...frame,
-    origin: frame.origin as FrameVec3,
-  });
+  const [drawnPlate] = transformByFrame([mesh], frame);
   drawnPlates.add(drawnPlate);
   return drawnPlate;
 }

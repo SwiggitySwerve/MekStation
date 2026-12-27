@@ -1,7 +1,6 @@
 /** Lights lane: hand-directed original miniatures for 30-35 ton bipeds.
  * Arms and shoulders read [left, right] from the figure's own view.
  * One row per model keeps the roster scannable, so the table opts out of oxfmt.
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
  */
 import { model } from '../recipe';
 

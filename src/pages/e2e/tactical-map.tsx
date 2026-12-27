@@ -1,7 +1,4 @@
-import { useEffect, useState } from 'react';
-
-type TacticalMapHarnessComponent =
-  (typeof import('@/pages-modules/test-pages/TacticalMapE2EHarness'))['default'];
+import dynamic from 'next/dynamic';
 
 const isTestEnv =
   process.env.NODE_ENV === 'development' ||
@@ -12,42 +9,21 @@ function NotAvailable(): React.JSX.Element {
   return <main style={{ padding: 40 }}>Not Available</main>;
 }
 
-export default function TacticalMapE2EPage(): React.JSX.Element {
-  const [Harness, setHarness] = useState<TacticalMapHarnessComponent | null>(
-    null,
-  );
-
-  useEffect(() => {
-    if (!isTestEnv) return;
-
-    let cancelled = false;
-    void import('@/pages-modules/test-pages/TacticalMapE2EHarness').then(
-      ({ default: Loaded }) => {
-        if (!cancelled) {
-          setHarness(() => Loaded);
-        }
-      },
-    );
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!isTestEnv) {
-    return <NotAvailable />;
-  }
-
-  if (!Harness) {
-    return (
+const Harness = dynamic(
+  () => import('@/pages-modules/test-pages/TacticalMapE2EHarness'),
+  {
+    ssr: false,
+    loading: () => (
       <main
         className="bg-surface-deep text-text-theme-primary min-h-screen p-4"
         data-testid="tactical-map-e2e-loading"
       >
         Loading tactical map harness...
       </main>
-    );
-  }
+    ),
+  },
+);
 
-  return <Harness />;
+export default function TacticalMapE2EPage(): React.JSX.Element {
+  return isTestEnv ? <Harness /> : <NotAvailable />;
 }

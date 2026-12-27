@@ -40,9 +40,6 @@ export function withBattleQueueAttached(
       pendingBattleOutcomes: pending,
       processedBattleIds: processed,
     }),
-  } as ICampaign & {
-    readonly pendingBattleOutcomes: readonly ICombatOutcome[];
-    readonly processedBattleIds: readonly string[];
   };
 }
 export function snapshotRosterPilots(): readonly ICampaignRosterEntry[] {

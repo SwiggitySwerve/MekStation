@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- */
 import React from 'react';
 
 import type { IMiniatureAsset } from './pack';

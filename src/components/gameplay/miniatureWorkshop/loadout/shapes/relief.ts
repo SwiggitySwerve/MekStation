@@ -1,7 +1,6 @@
 import type { VoxelLayer } from '../../voxelStudies/blocks';
 import type { IMountStyle, VoxelDetail } from '../types';
 
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { MechPartMaterial } from '../../../tabletop/mechKitParts';
 
 export type Shape = (

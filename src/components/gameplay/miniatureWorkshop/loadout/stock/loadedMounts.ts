@@ -4,7 +4,6 @@
  * only drops what it cannot know. Its `isRearMounted: false` is a default for
  * a mount that no cell or explicit field placed, so that facing stays unknown.
  * Endo Steel, Ferro-Fibrous and other type slots are no fittings; leave them out.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 

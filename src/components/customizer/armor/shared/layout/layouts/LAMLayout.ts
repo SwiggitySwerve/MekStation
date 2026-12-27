@@ -17,7 +17,7 @@ import { MechLocation } from '@/types/construction';
 
 import type { MechLayoutConfig, PartDefinition } from '../LayoutTypes';
 
-import { HUMANOID_JOINTS } from './BipedLayout';
+import { BIPED_PARTS, HUMANOID_JOINTS } from './BipedLayout';
 import {
   edgeAnchor,
   layoutConfig,
@@ -71,33 +71,25 @@ const RIGHT_TORSO: PartDefinition = rectangularPart({
   ],
 });
 
-const LEFT_ARM: PartDefinition = rectangularPart({
-  id: MechLocation.LEFT_ARM,
-  baseWidth: 30,
-  baseHeight: 130,
-  anchors: [offsetAnchor('shoulder', 'top-right')],
-});
+/** A biped limb at the LAM's size, with anchors the two do not share. */
+function lamLimb(
+  part: PartDefinition,
+  baseWidth: number,
+  baseHeight: number,
+): PartDefinition {
+  return {
+    ...resizePart(part, baseWidth, baseHeight),
+    anchors: part.anchors.map((anchor) => ({
+      ...anchor,
+      offset: anchor.offset && { ...anchor.offset },
+    })),
+  };
+}
 
-const RIGHT_ARM: PartDefinition = rectangularPart({
-  id: MechLocation.RIGHT_ARM,
-  baseWidth: 30,
-  baseHeight: 130,
-  anchors: [offsetAnchor('shoulder', 'top-left')],
-});
-
-const LEFT_LEG: PartDefinition = rectangularPart({
-  id: MechLocation.LEFT_LEG,
-  baseWidth: 50,
-  baseHeight: 130,
-  anchors: [offsetAnchor('hip', 'top-right')],
-});
-
-const RIGHT_LEG: PartDefinition = rectangularPart({
-  id: MechLocation.RIGHT_LEG,
-  baseWidth: 50,
-  baseHeight: 130,
-  anchors: [offsetAnchor('hip', 'top-left')],
-});
+const LEFT_ARM = lamLimb(BIPED_PARTS.LEFT_ARM, 30, 130);
+const RIGHT_ARM = lamLimb(BIPED_PARTS.RIGHT_ARM, 30, 130);
+const LEFT_LEG = lamLimb(BIPED_PARTS.LEFT_LEG, 50, 130);
+const RIGHT_LEG = lamLimb(BIPED_PARTS.RIGHT_LEG, 50, 130);
 
 // ============================================================================
 // Layout Configuration

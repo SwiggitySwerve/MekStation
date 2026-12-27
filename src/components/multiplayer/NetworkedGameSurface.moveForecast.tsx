@@ -12,7 +12,7 @@ import { MOVEMENT_TYPE_LABEL } from '@/components/gameplay/movementTypeLabels';
 import { boosterCheckName } from '@/components/gameplay/pilotingReadout';
 import { MovementType } from '@/types/gameplay';
 
-const signed = (n: number): string => (n > 0 ? '+' + n : String(n));
+import { formatSigned } from '../gameplay/formatSigned';
 
 export interface INetworkedMoveForecastProps {
   readonly movementType: MovementType;
@@ -62,7 +62,7 @@ export function NetworkedMoveForecast({
             />
             <Fact
               label="Heat"
-              value={signed(preview.forecast.heatGenerated)}
+              value={formatSigned(preview.forecast.heatGenerated)}
               testId="heat"
             />
             <Fact
@@ -70,13 +70,13 @@ export function NetworkedMoveForecast({
               value={
                 movementType === MovementType.Sprint
                   ? 'No Attacks'
-                  : signed(preview.forecast.attackerToHitModifier)
+                  : formatSigned(preview.forecast.attackerToHitModifier)
               }
               testId="to-hit"
             />
             <Fact
               label="Defense"
-              value={signed(preview.forecast.evasion)}
+              value={formatSigned(preview.forecast.evasion)}
               testId="evasion"
             />
           </dl>

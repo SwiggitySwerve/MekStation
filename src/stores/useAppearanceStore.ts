@@ -51,25 +51,20 @@ export interface AppearanceSettings {
   uiTheme: UITheme;
 }
 
-/**
- * Appearance store state
- */
-export interface AppearanceState {
-  // Appearance (persisted)
-  accentColor: AccentColor;
-  fontSize: FontSize;
-  animationLevel: AnimationLevel;
-  uiTheme: UITheme;
-
+/** Appearance store state without its actions. */
+interface AppearanceData extends AppearanceSettings {
   // Draft appearance for live preview (not persisted)
   draftAppearance: AppearanceSettings | null;
   hasUnsavedUITheme: boolean;
   hasUnsavedOtherAppearance: boolean;
+}
 
+/**
+ * Appearance store state
+ */
+export interface AppearanceState extends AppearanceData {
   // Actions for persisted settings (immediate save)
   setAccentColor: (color: AccentColor) => void;
-  setFontSize: (size: FontSize) => void;
-  setAnimationLevel: (level: AnimationLevel) => void;
   setUITheme: (theme: UITheme) => void;
 
   // Draft actions for live preview (requires explicit save)
@@ -86,23 +81,7 @@ export interface AppearanceState {
   resetToDefaults: () => void;
 }
 
-/** Keys that are action functions, not state */
-type ActionKeys =
-  | 'setAccentColor'
-  | 'setFontSize'
-  | 'setAnimationLevel'
-  | 'setUITheme'
-  | 'setDraftAccentColor'
-  | 'setDraftFontSize'
-  | 'setDraftAnimationLevel'
-  | 'setDraftUITheme'
-  | 'saveUITheme'
-  | 'saveOtherAppearance'
-  | 'revertAppearance'
-  | 'initDraftAppearance'
-  | 'resetToDefaults';
-
-const DEFAULT_APPEARANCE: Omit<AppearanceState, ActionKeys> = {
+const DEFAULT_APPEARANCE: AppearanceData = {
   accentColor: 'amber',
   fontSize: 'medium',
   animationLevel: 'full',
@@ -111,6 +90,25 @@ const DEFAULT_APPEARANCE: Omit<AppearanceState, ActionKeys> = {
   hasUnsavedUITheme: false,
   hasUnsavedOtherAppearance: false,
 };
+
+/** The four saved settings, without drafts and flags. */
+const savedAppearance = (state: AppearanceSettings): AppearanceSettings => ({
+  accentColor: state.accentColor,
+  fontSize: state.fontSize,
+  animationLevel: state.animationLevel,
+  uiTheme: state.uiTheme,
+});
+
+/** The draft with `change` on it, started from the saved settings. */
+const editDraft = (
+  state: AppearanceState,
+  change: Partial<AppearanceSettings>,
+) => ({
+  draftAppearance: {
+    ...(state.draftAppearance ?? savedAppearance(state)),
+    ...change,
+  },
+});
 
 /**
  * Appearance store with localStorage persistence
@@ -128,8 +126,6 @@ export const useAppearanceStore = create<AppearanceState>()(
             ? { ...state.draftAppearance, accentColor: color }
             : null,
         })),
-      setFontSize: (size) => set({ fontSize: size }),
-      setAnimationLevel: (level) => set({ animationLevel: level }),
       setUITheme: (theme) =>
         set((state) => ({
           uiTheme: theme,
@@ -142,70 +138,33 @@ export const useAppearanceStore = create<AppearanceState>()(
       // Draft setters for live preview (not persisted until save)
       setDraftAccentColor: (color) =>
         set((state) => ({
-          draftAppearance: {
-            ...(state.draftAppearance ?? {
-              accentColor: state.accentColor,
-              fontSize: state.fontSize,
-              animationLevel: state.animationLevel,
-              uiTheme: state.uiTheme,
-            }),
-            accentColor: color,
-          },
+          ...editDraft(state, { accentColor: color }),
           hasUnsavedOtherAppearance: true,
         })),
 
       setDraftFontSize: (size) =>
         set((state) => ({
-          draftAppearance: {
-            ...(state.draftAppearance ?? {
-              accentColor: state.accentColor,
-              fontSize: state.fontSize,
-              animationLevel: state.animationLevel,
-              uiTheme: state.uiTheme,
-            }),
-            fontSize: size,
-          },
+          ...editDraft(state, { fontSize: size }),
           hasUnsavedOtherAppearance: true,
         })),
 
       setDraftAnimationLevel: (level) =>
         set((state) => ({
-          draftAppearance: {
-            ...(state.draftAppearance ?? {
-              accentColor: state.accentColor,
-              fontSize: state.fontSize,
-              animationLevel: state.animationLevel,
-              uiTheme: state.uiTheme,
-            }),
-            animationLevel: level,
-          },
+          ...editDraft(state, { animationLevel: level }),
           hasUnsavedOtherAppearance: true,
         })),
 
       // Draft UITheme - tracked separately from other appearance settings
       setDraftUITheme: (theme) =>
         set((state) => ({
-          draftAppearance: {
-            ...(state.draftAppearance ?? {
-              accentColor: state.accentColor,
-              fontSize: state.fontSize,
-              animationLevel: state.animationLevel,
-              uiTheme: state.uiTheme,
-            }),
-            uiTheme: theme,
-          },
+          ...editDraft(state, { uiTheme: theme }),
           hasUnsavedUITheme: true,
         })),
 
       // Initialize draft with current saved values (call when entering settings)
       initDraftAppearance: () =>
         set((state) => ({
-          draftAppearance: {
-            accentColor: state.accentColor,
-            fontSize: state.fontSize,
-            animationLevel: state.animationLevel,
-            uiTheme: state.uiTheme,
-          },
+          draftAppearance: savedAppearance(state),
           hasUnsavedUITheme: false,
           hasUnsavedOtherAppearance: false,
         })),
@@ -267,12 +226,7 @@ export const useAppearanceStore = create<AppearanceState>()(
         };
       },
       // Don't persist draft state
-      partialize: (state) => ({
-        accentColor: state.accentColor,
-        fontSize: state.fontSize,
-        animationLevel: state.animationLevel,
-        uiTheme: state.uiTheme,
-      }),
+      partialize: (state) => savedAppearance(state),
     },
   ),
 );

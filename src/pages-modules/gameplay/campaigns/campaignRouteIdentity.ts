@@ -1,5 +1,7 @@
 import type { NextRouter } from 'next/router';
 
+import { decodePathSegment } from '@/utils/routeSegments';
+
 type CampaignRouteValue = string | string[] | undefined;
 type CampaignRouteRouter = Pick<NextRouter, 'asPath' | 'query'>;
 
@@ -36,12 +38,4 @@ export function campaignRouteIdFromRouter(
 
 function currentBrowserPathname(): string {
   return typeof window === 'undefined' ? '' : window.location.pathname;
-}
-
-function decodePathSegment(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
 }

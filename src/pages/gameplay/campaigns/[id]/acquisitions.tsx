@@ -88,7 +88,6 @@ export default function AcquisitionsPage(): React.ReactElement {
     const result = await saveTrade(() => addAcquisitionRequest(params));
     if (!result.applied) {
       setActionError(result.reason ?? 'The acquisition request was rejected.');
-      return;
     }
   };
 
@@ -99,7 +98,6 @@ export default function AcquisitionsPage(): React.ReactElement {
       setActionError(
         result.reason ?? 'The acquisition request was not removed.',
       );
-      return;
     }
   };
 

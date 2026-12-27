@@ -5,6 +5,7 @@ import { Stepper } from '@/components/ui/Stepper';
 import { formatTons } from '@/utils/formatting';
 import { plural } from '@/utils/formatting/plural';
 
+import type { StructureOption } from './StructureTabChassisControls';
 import type { StructureTabCalculations } from './StructureTabViewTypes';
 
 import { customizerStyles as cs } from '../styles';
@@ -16,11 +17,6 @@ import {
   STRUCTURE_ROW_LABEL,
   STRUCTURE_ROW_STACK,
 } from './StructureTabRowLayout';
-
-interface StructureOption {
-  readonly type: string;
-  readonly name: string;
-}
 
 export function HeatSinkSection({
   readOnly,

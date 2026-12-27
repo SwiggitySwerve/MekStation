@@ -5,7 +5,7 @@
  * injected projector basis, and each face's outward unit normal. Pure.
  */
 
-import type { Vec3 } from './mechKitParts';
+import type { IPartTilt, Vec3 } from './mechKitParts';
 
 import { MechPartGroup, MechPartMaterial, type IMechPart } from './mechKit';
 import {
@@ -73,7 +73,7 @@ function yaw(v: V3, deg: number): V3 {
 }
 
 /** Part tilt in authoring order: pitch, then roll, then yaw. */
-export function orient(v: V3, part: IMechPart): V3 {
+export function orient(v: V3, part: IPartTilt): V3 {
   return yaw(roll(pitch(v, part.pitch ?? 0), part.roll ?? 0), part.yaw ?? 0);
 }
 
@@ -448,7 +448,7 @@ function average(pts: readonly V3[]): V3 {
 }
 
 /** Newell polygon normal; tolerant of slightly non-planar quads. */
-function newell(pts: readonly V3[]): V3 {
+export function newell(pts: readonly Readonly<V3>[]): V3 {
   const n: V3 = [0, 0, 0];
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i]!;

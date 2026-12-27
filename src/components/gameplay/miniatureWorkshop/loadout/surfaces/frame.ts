@@ -1,5 +1,4 @@
 /** Placement and clearance for detail that sits on another part's face.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type {
   IMechPart,
@@ -7,6 +6,7 @@ import type {
   Vec3,
 } from '../../../tabletop/mechKitParts';
 
+import { cross } from '../../../miniatureHierarchy/frames';
 import {
   chamfer,
   dot,
@@ -115,12 +115,6 @@ export function fittingClearance(
   return travel;
 }
 
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-
 /** True when two solid boxes share volume. Touching faces do not count. */
 export function overlaps(a: IMechPart, b: IMechPart): boolean {
   const { axes: ea, extent: ba } = frameOf(a);
@@ -157,7 +151,6 @@ const floorTo = (value: number, step: number) =>
   Math.floor(value / step + 1e-9) * step;
 
 export interface IPlate {
-  readonly name: string;
   readonly face: Face;
   /** Centre on the face, along the two remaining part axes in x, y, z order. */
   readonly at: readonly [number, number];

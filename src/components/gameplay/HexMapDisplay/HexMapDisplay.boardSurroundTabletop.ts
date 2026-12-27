@@ -18,7 +18,7 @@ import type {
   ITerrainFeature,
 } from '@/types/gameplay';
 
-import { HEX_HEIGHT, HEX_SIZE } from '@/constants/hexMap';
+import { HEX_SIZE } from '@/constants/hexMap';
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
@@ -41,6 +41,7 @@ import {
   type IStackArt,
   NON_CONTINUING_TERRAIN,
   stackArtFor,
+  wrappedSurroundTile,
 } from './HexMapDisplay.boardSurround';
 import { rotateMapPoint } from './projection';
 import { hexToPixel } from './renderHelpers';
@@ -173,9 +174,7 @@ function ringOneGround(
   );
   if (lift === 0) return { lift: 0, offset: { x: 0, y: 0 }, cap };
   const deepest = neighbors[lifts.indexOf(lowest)];
-  const base = projection.offset(deepest);
-  const ratio = lift / lowest;
-  return { lift, offset: { x: base.x * ratio, y: base.y * ratio }, cap };
+  return { lift, offset: projection.offset(deepest), cap };
 }
 
 function standingFeatures(
@@ -337,8 +336,6 @@ export function tabletopBoardPits(
 // Far field
 // -----------------------------------------------------------------------------
 
-const FAR_TILE_COLUMNS = 12;
-const FAR_TILE_ROWS = 6;
 const FAR_PALETTE_SIZE = 4;
 
 export interface ITabletopFarTile {
@@ -373,46 +370,18 @@ export function tabletopFarTile(
   );
   const mean = tabletopHex(average);
   const backdrop = mixTabletopColor(mean, FAR_HAZE, 0.62);
-  const width = FAR_TILE_COLUMNS * 1.5 * HEX_SIZE;
-  const height = FAR_TILE_ROWS * HEX_HEIGHT;
-  const cells: IBoardSurroundArt[] = [];
-  for (let column = 0; column < FAR_TILE_COLUMNS; column += 1) {
-    for (let row = 0; row < FAR_TILE_ROWS; row += 1) {
-      let roll = hash01(column, row, 37) * total;
-      const entry = mix.find((e) => (roll -= e.weight) < 0) ?? mix[0];
-      const variant = Math.floor(hash01(column, row, 41) * 2);
-      const fill = mixTabletopColor(
-        entry.art.fill,
-        FAR_HAZE,
-        0.56 + 0.05 * variant,
-      );
-      const x = 1.5 * HEX_SIZE * column;
-      const y = HEX_HEIGHT * (row + (column % 2) / 2);
-      for (const dx of [-width, 0, width]) {
-        for (const dy of [-height, 0, height]) {
-          const cx = x + dx;
-          const cy = y + dy;
-          if (
-            cx + HEX_SIZE <= 0 ||
-            cx - HEX_SIZE >= width ||
-            cy + HEX_HEIGHT / 2 <= 0 ||
-            cy - HEX_HEIGHT / 2 >= height
-          ) {
-            continue;
-          }
-          cells.push({
-            x: cx,
-            y: cy,
-            base: null,
-            secondary: null,
-            fill,
-            variant,
-          });
-        }
-      }
-    }
-  }
-  return { width, height, backdrop, cells };
+  const tile = wrappedSurroundTile((column, row) => {
+    let roll = hash01(column, row, 37) * total;
+    const entry = mix.find((e) => (roll -= e.weight) < 0) ?? mix[0];
+    const variant = Math.floor(hash01(column, row, 41) * 2);
+    const fill = mixTabletopColor(
+      entry.art.fill,
+      FAR_HAZE,
+      0.56 + 0.05 * variant,
+    );
+    return { base: null, secondary: null, fill, variant };
+  });
+  return { ...tile, backdrop };
 }
 
 /** Gentle dimming: barely at the rim, deeper only in the far field. */

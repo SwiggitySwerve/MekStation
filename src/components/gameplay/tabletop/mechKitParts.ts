@@ -1,8 +1,6 @@
 /**
  * Tabletop mech kit building blocks: part types and the list builder.
- * Pure data; see mechKit.ts for the figure builder.
- *
- *        §Homemade Silhouette Sprite Catalog
+ * Pure data.
  */
 
 import type {
@@ -121,57 +119,4 @@ export class PartList {
     this.add(`${id}-l`, material, group, [-x, y, z], size, bevel, mirrored);
     return this.add(`${id}-r`, material, group, [x, y, z], size, bevel, t);
   }
-}
-
-export interface IHumanoidFrame {
-  readonly torso: Vec3;
-  readonly torsoZ: number;
-  readonly head: Vec3;
-  readonly headZ: number;
-  readonly shoulder: Vec3 | null;
-  readonly forearm: Vec3;
-  readonly armX: number;
-  readonly legX: number;
-}
-
-/** Arm swing against the stride: the right arm leads, the left trails. */
-const ARM_SWING = { l: -2, r: 2 } as const;
-const ARM_PITCH = { l: 10, r: -14 } as const;
-const FOREARM_REACH = 2.5;
-
-export interface IArmPose {
-  readonly forearm: Vec3;
-  readonly forearmSize: Vec3;
-  readonly hand: Vec3;
-  readonly pitch: number;
-}
-
-/**
- * One owner for where each forearm and hand hangs, so held weapons follow
- * the swing. Right-hand x is positive.
- */
-export function armPose(f: IHumanoidFrame, side: 'l' | 'r'): IArmPose {
-  const sh = f.shoulder?.[2] ?? 0;
-  const shoulderZ = shoulderHeight(f);
-  const len = f.forearm[2] + FOREARM_REACH;
-  const x = side === 'l' ? -f.armX : f.armX;
-  // Gun-nacelle forearms run fore and aft; tilting them would lift the muzzle.
-  const nacelle = f.forearm[1] > f.forearm[2];
-  const pitch = nacelle ? 0 : ARM_PITCH[side];
-  const a = (pitch * Math.PI) / 180;
-  const y = 1 + ARM_SWING[side];
-  const z = shoulderZ - sh / 2 - len / 2 + 0.5;
-  // Bottom of the forearm after its tilt, then the fist just below it.
-  const by = y - (len / 2) * Math.sin(a);
-  const bz = z - (len / 2) * Math.cos(a);
-  return {
-    forearm: [x, y, z],
-    forearmSize: [f.forearm[0], f.forearm[1], len],
-    hand: [x, by + 0.6, bz - 1.2],
-    pitch,
-  };
-}
-
-export function shoulderHeight(f: IHumanoidFrame): number {
-  return f.torsoZ + f.torso[2] / 2 - (f.shoulder?.[2] ?? 0) / 2 + 1;
 }

@@ -1,7 +1,6 @@
 /**
  * The upper arms sweep aft and the forearms come forward again. Bearings,
  * straps, thumbs and finger segments follow the same two articulated axes.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { normalize } from '@/components/gameplay/tabletop/mechMeshGround';
 

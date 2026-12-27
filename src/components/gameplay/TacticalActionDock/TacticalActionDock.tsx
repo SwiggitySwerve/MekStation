@@ -13,10 +13,9 @@
  * the current phase. The registry hook already applies that filter;
  * the dock further groups by category for visual presentation.
  *
- * Per the spec's `Disabled command explains invalidity` scenario,
- * a command with `available: false` STAYS in the dock with a visible
- * label, a `disabled` button state, and a tooltip carrying the
- * engine-derived reason.
+ * Per the spec's `Disabled command explains invalidity` scenario, a command
+ * with `available: false` is listed as a locked order under its reason, except
+ * the board's inline Request Spot; a surface gate disables playable orders.
  */
 
 import React, {
@@ -128,8 +127,8 @@ export interface TacticalActionDockProps {
   readonly flightOrders?: React.ReactNode;
   /**
    * A surface-level availability override (umbrella 19.2). When it refuses,
-   * EVERY command is refused with its reason instead of being asked whether
-   * it is individually available.
+   * EVERY command is refused with its reason, whatever it answers itself;
+   * that answer still decides how the command is grouped.
    *
    * Typed as `CommandAvailability` - a type this layer already owns -
    * rather than as a networked lifecycle posture. The dock is the shared
@@ -148,11 +147,6 @@ export interface TacticalActionDockProps {
   readonly className?: string;
 }
 
-/**
- * The tactical action dock — primary command surface.
- *
- * Renders at the bottom of GameplayLayout.
- */
 export function TacticalActionDock({
   ctx,
   shellMode,
@@ -206,14 +200,10 @@ export function TacticalActionDock({
   // On a small screen the game master's tools stand alone.
   const gmOnly = surface?.gmTools === true;
   const attackComposerIsActive = Boolean(attackComposer?.active);
-  const canClearTurretJam = useGameplaySelector(
-    ({ session }) =>
-      session !== null && mayOrderTurretJamCleared(session, ctx.activeUnitId),
-  );
-  const stealthArmorOrder = useGameplaySelector(({ session }) =>
-    stealthArmorOrderFor(session, ctx.activeUnitId),
-  );
   const session = useGameplaySelector((state) => state.session);
+  const canClearTurretJam =
+    session !== null && mayOrderTurretJamCleared(session, ctx.activeUnitId);
+  const stealthArmorOrder = stealthArmorOrderFor(session, ctx.activeUnitId);
   const cannotEject =
     ctx.activeUnitId !== null &&
     !hasEjectionSystem(session?.currentState.units[ctx.activeUnitId]);
@@ -241,7 +231,7 @@ export function TacticalActionDock({
     [session, ctx.activeUnitId],
   );
   const effectiveCtx = useMemo<ITacticalCommandContext>(() => {
-    const base: ITacticalCommandContext = {
+    return {
       ...ctx,
       ...(composerActive ? { movementComposerActive: true } : {}),
       // A drafted take-off leaves no ground order either.
@@ -258,31 +248,19 @@ export function TacticalActionDock({
       ...(detonation ? { activeUnitDetonation: detonation } : {}),
       ...(attacksWhileClearing ? { activeUnitAttacksWhileClearing: true } : {}),
       ...(cannotEject ? { activeUnitCannotEject: true } : {}),
-    };
-    if (
-      !previewInputs?.movementInfo &&
-      !previewInputs?.combatInfo &&
-      !previewInputs?.combatInfoByTargetId &&
-      !previewInputs?.physicalAttackOption &&
-      !previewInputs?.physicalTargetUnitId
-    ) {
-      return base;
-    }
-    return {
-      ...base,
-      ...(previewInputs.movementInfo
+      ...(previewInputs?.movementInfo
         ? { targetMovementProjection: previewInputs.movementInfo }
         : {}),
-      ...(previewInputs.combatInfo
+      ...(previewInputs?.combatInfo
         ? { targetCombatProjection: previewInputs.combatInfo }
         : {}),
-      ...(previewInputs.combatInfoByTargetId
+      ...(previewInputs?.combatInfoByTargetId
         ? { combatProjectionByTargetId: previewInputs.combatInfoByTargetId }
         : {}),
-      ...(previewInputs.physicalTargetUnitId
+      ...(previewInputs?.physicalTargetUnitId
         ? { targetUnitId: previewInputs.physicalTargetUnitId }
         : {}),
-      ...(previewInputs.physicalAttackOption
+      ...(previewInputs?.physicalAttackOption
         ? { targetPhysicalAttackOption: previewInputs.physicalAttackOption }
         : {}),
     };
@@ -401,15 +379,10 @@ export function TacticalActionDock({
     >
       {confirmationDialog}
       {intentComposer?.active && (
-        // Single Movement Authority: the composer is the sole movement-
-        // composition surface, hosted in the primary-action zone. The dock
-        // keeps facing/phase/utility (and the Evade posture) as orders.
         <MovementIntentComposer context={intentComposer} />
       )}
       {flightOrders}
       {attackComposer?.active && !onBoardShooter && (
-        // Single Attack Authority (D9): the composer is the sole weapon-
-        // attack declaration surface during the weapon-attack phase.
         <AttackIntentComposer context={attackComposer} />
       )}
       {instruction && (

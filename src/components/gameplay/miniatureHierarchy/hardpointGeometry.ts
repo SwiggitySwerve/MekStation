@@ -8,7 +8,7 @@ import { applyFrame, cross, type FrameVec3 } from './frames';
 import { validateLayouts } from './hardpointLayouts';
 import { GunSide } from './hardpointTypes';
 import {
-  MATERIAL_VALUES,
+  isMaterial,
   isRecord,
   isFiniteVec3,
   isPositiveFinite,
@@ -22,9 +22,6 @@ import {
 } from './podProfile';
 export { isRecord, isFiniteVec3, validateFrame } from './hardpointValues';
 export { wristRadius } from './hardpointLayouts';
-
-const isMaterial = (value: unknown): boolean =>
-  typeof value === 'string' && MATERIAL_VALUES.has(value);
 
 function isIdList(value: unknown): boolean {
   return (

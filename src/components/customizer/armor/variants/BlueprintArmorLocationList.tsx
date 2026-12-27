@@ -14,15 +14,11 @@ import type { ArmorLocationIssues } from '@/utils/armor/armorLocationIssues';
 
 import { SeverityIcon } from '@/components/customizer/shared/BuildStatusLabel';
 import { MechLocation } from '@/types/construction';
+import { LOCATION_ABBREVIATION_MAP } from '@/types/construction/MechConfigurationSystem';
 
 import { BIPED_ARMOR_LOCATIONS } from '../shared/ArmorVariantRenderHelpers';
-import { BLUEPRINT_FRONT_PLATES } from './BlueprintArmorDiagram.geometry';
 import styles from './BlueprintArmorDiagram.module.css';
 import { ARMOR_ISSUE_WORDS, plateValues } from './BlueprintArmorPlate';
-
-const CODES = new Map(
-  BLUEPRINT_FRONT_PLATES.map((plate) => [plate.location, plate.code]),
-);
 
 interface BlueprintArmorLocationListProps {
   readonly armorData: readonly LocationArmorData[];
@@ -77,7 +73,7 @@ export function BlueprintArmorLocationList({
             onMouseLeave={() => onHover(location, false)}
           >
             <span className={styles.listCode}>
-              {CODES.get(location)}
+              {LOCATION_ABBREVIATION_MAP[location]}
               {issue && <SeverityIcon kind={issue} />}
             </span>
             <span>{values.front}</span>

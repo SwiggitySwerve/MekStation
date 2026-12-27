@@ -16,32 +16,19 @@ import { replayMarkerScale } from './replayMarkerScale';
 // Types
 // =============================================================================
 
-/** Game markers need no remapping. */
-type TimelineMarker = Omit<IEventMarker, 'turn' | 'type'> & {
-  readonly type: string;
-};
-
 export interface ReplayTimelineProps {
   /** Current progress (0-1) */
   progress: number;
   /** Event markers to display on timeline */
-  markers: readonly TimelineMarker[];
+  markers: readonly IEventMarker[];
   /** Seek handler - called with progress value (0-1) */
   onSeek: (progress: number) => void;
   /** Current sequence number for display */
   currentSequence: number;
   /** Optional additional class names */
   className?: string;
-  /**
-   * Per `add-replay-timeline-markers` (combat-analytics delta):
-   * gameplay event log used to derive key-moment + phase-change marker
-   * overlays. When provided, the timeline composes
-   * `<KeyMomentMarkers>` and `<PhaseChangeMarkers>` above the existing
-   * track. When omitted (e.g. existing audit-store consumers), no
-   * overlay renders.
-   */
-  keyMoments?: readonly IGameEvent[];
-  phaseChanges?: readonly IGameEvent[];
+  /** Gameplay event log, for the key-moment and phase-change overlays. */
+  events: readonly IGameEvent[];
 }
 
 // =============================================================================
@@ -54,19 +41,13 @@ export function ReplayTimeline({
   onSeek,
   currentSequence,
   className = '',
-  keyMoments,
-  phaseChanges,
+  events,
 }: ReplayTimelineProps): React.ReactElement {
   const pointer = useRef<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [hoveredMarker, setHoveredMarker] = useState<TimelineMarker | null>(
-    null,
-  );
+  const [hoveredMarker, setHoveredMarker] = useState<IEventMarker | null>(null);
 
-  const scale = useMemo(
-    () => replayMarkerScale(markers, keyMoments, phaseChanges),
-    [markers, keyMoments, phaseChanges],
-  );
+  const scale = useMemo(() => replayMarkerScale(markers), [markers]);
 
   function seekAt(event: React.PointerEvent<HTMLDivElement>) {
     const { left, width } = event.currentTarget.getBoundingClientRect();
@@ -155,8 +136,8 @@ export function ReplayTimeline({
           {/* Phase / turn boundary overlay (renders behind key-moment
             badges; subtle dotted lines). Only present when the
             consumer passed gameplay events. */}
-          {phaseChanges !== undefined && phaseChanges.length > 0 && (
-            <PhaseChangeMarkers events={phaseChanges} {...scale} />
+          {events.length > 0 && (
+            <PhaseChangeMarkers events={events} {...scale} />
           )}
 
           {/* Event Markers */}
@@ -200,8 +181,8 @@ export function ReplayTimeline({
 
         {/* Key-moment overlay (kills / crits / ammo / pilot hits /
             falls). Click a badge to seek to that event. */}
-        {keyMoments !== undefined && keyMoments.length > 0 && (
-          <KeyMomentMarkers events={keyMoments} {...scale} onSeek={onSeek} />
+        {events.length > 0 && (
+          <KeyMomentMarkers events={events} {...scale} onSeek={onSeek} />
         )}
       </div>
 

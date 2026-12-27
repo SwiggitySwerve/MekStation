@@ -39,12 +39,6 @@ export function getTypeDisplay(type: ShareableContentType | 'folder'): {
         label: 'Folder',
         color: 'text-emerald-400',
       };
-    default:
-      return {
-        icon: <AppIcon name="document" />,
-        label: 'Item',
-        color: 'text-text-theme-secondary',
-      };
   }
 }
 

@@ -21,7 +21,7 @@ import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { VehicleStoreContext, VehicleStore } from '@/stores/useVehicleStore';
 import { rederiveVehicleCrew } from '@/unit-editor/vehicleCrewDerivation';
 
-import { VehicleDiagram } from './VehicleDiagram';
+import { VehicleArmorDiagram } from './VehicleArmorDiagram';
 import { VehicleStatusBar } from './VehicleStatusBar';
 
 // =============================================================================
@@ -119,7 +119,7 @@ export function VehicleCustomizer({
               <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
                 Vehicle Overview
               </h3>
-              <VehicleDiagram />
+              <VehicleArmorDiagram />
             </div>
           </div>
         </VehicleStatusBar>

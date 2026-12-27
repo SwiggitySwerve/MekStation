@@ -440,10 +440,9 @@ export function restCandidates(
  */
 export function chooseRest(
   candidates: readonly IRestCandidate[],
-  preference: readonly ProneRestKind[] = PRONE_REST_PREFERENCE,
 ): IRestCandidate | undefined {
   const rank = (c: IRestCandidate) =>
-    c.kind === undefined ? -1 : preference.indexOf(c.kind);
+    c.kind === undefined ? -1 : PRONE_REST_PREFERENCE.indexOf(c.kind);
   const low = (c: IRestCandidate) => c.heightShare <= PRONE_MAX_HEIGHT_SHARE;
   const better = (c: IRestCandidate, best: IRestCandidate): boolean => {
     if (low(c) !== low(best)) return low(c);

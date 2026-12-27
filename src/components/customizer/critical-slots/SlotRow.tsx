@@ -9,23 +9,26 @@ import React, { useState, useEffect, memo } from 'react';
 
 import type { SlotContent } from './criticalSlotTypes';
 import type {
-  SlotContextMenuState,
   SlotDragStartState,
   SlotDropState,
   SlotInteractivityState,
-  SlotKeyState,
-  SlotRemoveState,
   SlotTouchState,
 } from './SlotInteractionTypes';
 
 import { SlotContextMenuShell } from './SlotContextMenuShell';
 import { SlotEquipmentLabel } from './SlotEquipmentLabel';
+import {
+  handleSlotContextMenu,
+  handleSlotDoubleClick,
+  handleSlotKeyDown,
+} from './slotRowInteractions';
 import { SlotUnassignButton } from './SlotUnassignButton';
 import {
   getMergedSlotClasses,
   isMultiSlotEquipment,
   isSlotContinuation,
   getOccupiedSpanClasses,
+  getSlotAriaLabel,
   getSlotSizeClasses,
   getSlotStateClasses,
   getSlotColorStyle,
@@ -94,11 +97,7 @@ function isFixedEquipmentOnOmni(slot: SlotContent, isOmni: boolean): boolean {
 }
 
 function canUnassignSlot(slot: SlotContent, isFixedOnOmni: boolean): boolean {
-  return (
-    !isFixedOnOmni &&
-    (slot.type === 'equipment' ||
-      (slot.type === 'system' && !!slot.equipmentId))
-  );
+  return !isFixedOnOmni && slot.type === 'equipment';
 }
 
 function getCursorClasses({
@@ -144,12 +143,6 @@ function getTitle({
     : 'Double-click or right-click to unassign';
 }
 
-function getSlotAriaLabel(slot: SlotContent): string {
-  return slot.name
-    ? `Slot ${slot.index + 1}: ${slot.name}`
-    : `Empty slot ${slot.index + 1}`;
-}
-
 function handleSlotDragStart(
   e: React.DragEvent,
   state: SlotDragStartState,
@@ -176,22 +169,6 @@ function handleSlotDrop(e: React.DragEvent, state: SlotDropState): void {
   }
 }
 
-function handleSlotDoubleClick(state: SlotRemoveState): void {
-  if (state.canUnassign) {
-    state.onRemove();
-  }
-}
-
-function handleSlotContextMenu(
-  e: React.MouseEvent,
-  state: SlotContextMenuState,
-): void {
-  if (state.canUnassign) {
-    e.preventDefault();
-    state.setContextMenu({ x: e.clientX, y: e.clientY });
-  }
-}
-
 function handleSlotTouchStart(
   e: React.TouchEvent,
   state: SlotTouchState,
@@ -215,19 +192,6 @@ function clearLongPressTimer(
   if (longPressTimer) {
     clearTimeout(longPressTimer);
     setLongPressTimer(null);
-  }
-}
-
-function handleSlotKeyDown(e: React.KeyboardEvent, state: SlotKeyState): void {
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    state.onClick();
-    return;
-  }
-
-  if ((e.key === 'Delete' || e.key === 'Backspace') && state.canUnassign) {
-    e.preventDefault();
-    state.onRemove();
   }
 }
 

@@ -52,9 +52,8 @@ function WeaponLocation({
 /**
  * Per `add-interactive-combat-core-ui` § 7.2: compact inline ammo
  * renderer reused by both mobile and desktop layouts. When
- * `ammoMax` is known the renderer shows `N/M rds` and tints the
- * number red once ammo drops to 25% or below; when only
- * `ammoRemaining` is available it falls back to the legacy "N rds"
+ * `ammoMax` is known the renderer shows `N/M rds`, low at 25% or
+ * below; when only `ammoRemaining` is available it falls back to the legacy "N rds"
  * shape so callers that haven't adopted `ammoMax` keep working.
  */
 function InlineAmmoCounter({
@@ -91,9 +90,7 @@ function InlineAmmoCounter({
  * badges rendered inline next to the weapon name. They are
  * rendered as pill-shaped spans so they read correctly at small
  * text sizes AND carry stable data-testids the smoke tests key
- * against. Both can appear at once (e.g. a destroyed weapon whose
- * last state before destruction was jammed) — the layout is
- * flex-gap driven so it handles 0/1/2 badges the same way.
+ * against. A destroyed weapon shows DESTROYED only.
  */
 function WeaponStatusBadges({
   weapon,

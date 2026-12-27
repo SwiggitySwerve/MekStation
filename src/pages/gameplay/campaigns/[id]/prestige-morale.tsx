@@ -1,13 +1,3 @@
-/**
- * Campaign Prestige & Morale Page
- *
- * The read-only Prestige & Morale command surface (CP3 -
- * `add-campaign-refit-and-prestige`, design D10). Shows the company's
- * current morale state, recent morale transitions, and per-unit prestige
- * scores. Morale and prestige change through day processors and the
- * post-battle prestige step - the page exposes no mutation controls.
- */
-
 import React from 'react';
 
 import { PrestigeMoralePanel } from '@/components/campaign/command/PrestigeMoralePanel';

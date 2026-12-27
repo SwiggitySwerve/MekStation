@@ -1,16 +1,6 @@
 /**
- * Campaign Refit Actions — commit a refit order from the mech bay
- *
- * The refit launch flow (CP3 — `add-campaign-refit-and-prestige`, design
- * D6) commits a refit order: `commitRefitOrder` creates a `proposed`
- * `IRefitOrder` for an owned unit and, on construction-validation pass,
- * advances it to `in-progress` (design D4). The order is appended to
- * `campaign.refitOrders` and the campaign is marked dirty so the
- * persistence store auto-saves.
- *
- * Mirrors `campaignCommandActions` — campaign mutation through the live
- * store, dirty-mark for the debounced auto-save, graceful failure. The parts
- * an order buys go onto the campaign's shopping list (`refitDelivery.ts`).
+ * Ordering and cancelling a refit. The parts an order buys go onto the
+ * campaign's shopping list (`refitDelivery.ts`).
  *
  * @module stores/campaign/campaignRefitActions
  */
@@ -67,13 +57,6 @@ import { useCampaignRosterStore } from './useCampaignRosterStore';
 // side effect (same pattern as campaignCommandActions).
 import './useCampaignStore';
 
-// =============================================================================
-// Result Type
-// =============================================================================
-
-/**
- * Result of committing a refit order.
- */
 export interface ICommitRefitResult {
   /** True when a refit order was created and appended to the campaign. */
   readonly applied: boolean;
@@ -214,21 +197,10 @@ function hasOpenRefit(campaign: ICampaign, unitId: string): boolean {
 }
 
 /**
- * Commit a refit order for an owned campaign unit.
- *
- * Creates a `proposed` `IRefitOrder` (with a fixed cost / hours estimate),
- * then attempts to advance it to `in-progress` — which is gated on the
- * target configuration passing construction validation (design D4). On a
- * validation failure the order is still persisted, in `proposed` status,
- * carrying the validation errors so the player can correct the target. A
- * valid order records the saved design the unit will become and is paid for
- * in the same change; one the campaign cannot pay for, or that must buy a part
- * the campaign may not order, is refused. It is saved on its own (`saveTrade`):
- * an order the server refuses is taken back before any day can work on it, when
- * cancelling would return nothing.
- *
- * @param params - the refit parameters
- * @returns the commit result
+ * Commit a refit order for an owned campaign unit. A target that fails
+ * construction validation is kept as `proposed` with its errors. The order is
+ * saved on its own (`saveTrade`): one the server refuses is taken back before
+ * any day can work on it, when cancelling would return nothing.
  */
 export async function commitRefitOrder(
   params: ICommitRefitParams,

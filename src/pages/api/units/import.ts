@@ -97,14 +97,9 @@ function savedConstructionWarnings(
   ];
 }
 
-/**
- * Response types
- */
-type ImportResponse = IImportResult;
-
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<ImportResponse | ApiErrorResponse>,
+  res: NextApiResponse<IImportResult | ApiErrorResponse>,
 ): Promise<void> {
   if (!initializeApiDatabase(res)) return;
 
@@ -125,7 +120,6 @@ export default async function handler(
   }
 
   try {
-    // Determine if this is an envelope or raw unit data
     let unitData: Record<string, unknown>;
     let sourceWarnings: readonly string[] = [];
     let notes = 'Imported from JSON file';
@@ -157,10 +151,8 @@ export default async function handler(
       sourceWarnings = imported.data.warnings;
       notes = `Imported from ${body.sourceFormat.toUpperCase()} file`;
     } else if ('formatVersion' in body && 'unit' in body) {
-      // This is an envelope
       const envelope = body as ISerializedUnitEnvelope;
 
-      // Validate format version
       if (!SUPPORTED_FORMAT_VERSIONS.includes(envelope.formatVersion)) {
         return res.status(400).json({
           success: false,
@@ -172,7 +164,6 @@ export default async function handler(
 
       unitData = envelope.unit;
     } else {
-      // This is raw unit data
       unitData = body as Record<string, unknown>;
     }
 

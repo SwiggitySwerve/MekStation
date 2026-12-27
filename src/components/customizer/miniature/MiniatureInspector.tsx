@@ -1,8 +1,6 @@
 /**
  * Live miniature beside the editor. It mirrors the unsaved design in the unit
  * store as the user edits, on every tab, and never changes the design itself.
- *
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-editor/spec.md
  */
 import React, {
   useCallback,

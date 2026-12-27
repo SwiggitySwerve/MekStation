@@ -93,20 +93,22 @@ export function createInfantryStore(
           });
         };
 
+        const removeFieldGuns = (
+          matches: (gun: InfantryState['fieldGuns'][number]) => boolean,
+        ): void => {
+          setWithBV((state) => ({
+            fieldGuns: state.fieldGuns.filter((g) => !matches(g)),
+            isModified: true,
+            lastModifiedAt: Date.now(),
+          }));
+        };
+
         return {
           // Spread initial state (with seeded bvBreakdown)
           ...seededState,
 
-          // =================================================================
-          // Identity Actions
-          // =================================================================
-
           ...createUnitIdentityActions<InfantryStore>(set),
           ...createSmallUnitQuirkActions<InfantryStore>(set),
-
-          // =================================================================
-          // Classification Actions
-          // =================================================================
 
           setTechBase: (techBase) =>
             set({
@@ -293,22 +295,10 @@ export function createInfantryStore(
             })),
 
           removeFieldGun: (equipmentId: string) =>
-            setWithBV((state) => ({
-              fieldGuns: state.fieldGuns.filter(
-                (g) => g.equipmentId !== equipmentId,
-              ),
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            })),
+            removeFieldGuns((g) => g.equipmentId === equipmentId),
 
           removeFieldGunAssignment: (assignmentId: string) =>
-            setWithBV((state) => ({
-              fieldGuns: state.fieldGuns.filter(
-                (g) => g.assignmentId !== assignmentId,
-              ),
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            })),
+            removeFieldGuns((g) => g.assignmentId === assignmentId),
 
           removeMountedInstallation: (id: string) =>
             setWithBV((state) => {

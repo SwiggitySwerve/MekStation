@@ -9,7 +9,6 @@
  * Fog-redacted tokens carry the name "Hidden contact", which matches no
  * family, so they fall back to the weight profile.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  *        §Side Tint and Selection Ring
  */
@@ -204,9 +203,7 @@ const NEUTRAL_PALETTE: IMiniaturePalette = {
 export function miniaturePalette(input: {
   readonly side: GameSide;
   readonly isDestroyed: boolean;
-  readonly hasTintOverride: boolean;
 }): IMiniaturePalette {
   if (input.isDestroyed) return DESTROYED_PALETTE;
-  if (input.hasTintOverride) return NEUTRAL_PALETTE;
   return SIDE_PALETTE[input.side] ?? NEUTRAL_PALETTE;
 }

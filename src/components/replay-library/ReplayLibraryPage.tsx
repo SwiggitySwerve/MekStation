@@ -137,9 +137,6 @@ function useReplayViewer(): ReplayViewerController {
         const res = await fetch(
           `/api/replay-library/${entry.replaySource}/${entry.id}?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
         );
-        // Replay-safety PR 20: a 422 REPLAY_HISTORY_BLOCKED is the typed
-        // blocked-history state, not a generic failure - render the
-        // persistent truthful panel with the evidence.
         if (res.status === 422) {
           const body = (await res.json()) as {
             readonly code?: string;

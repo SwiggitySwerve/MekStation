@@ -13,10 +13,6 @@ import {
 /** The wound track has one box per wound up to the lethal threshold. */
 const PILOT_WOUND_TRACK = PILOT_DEATH_WOUND_THRESHOLD;
 
-// =============================================================================
-// Pilot Status
-// =============================================================================
-
 export interface PilotStatusProps {
   name: string;
   gunnery: number;

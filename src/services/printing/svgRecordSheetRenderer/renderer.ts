@@ -51,8 +51,6 @@ export class SVGRecordSheetRenderer {
   };
 
   fillTemplate = (data: IMechRecordSheetData): void => {
-    // `core.document` throws 'Template not loaded' when no template is
-    // loaded — preserves the prior guard behaviour.
     const svgDoc = this.core.document;
 
     this.core.applyBindings({

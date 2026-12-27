@@ -1,30 +1,5 @@
+/** The roster as shown; damage lives in the campaign's `unitCombatStates`. */
 import { create } from 'zustand';
-/**
- * Campaign Roster Store
- *
- * Per `canonicalize-unit-combat-state` PR-B: this store now holds only
- * the thin display projection (`IRosterUnitProjection`) for each unit.
- * Damage state, destroyed components, ammo, and end-of-battle heat live
- * on the canonical `ICampaign.unitCombatStates[unitId]` map owned by
- * `useCampaignStore`. UI consumers needing damage values SHALL read
- * canonical state via a `useShallow` selector — see
- * `RosterStateCards.tsx` and `CampaignDashboardPage.sections.tsx` for
- * the reference pattern.
- *
- * Sits alongside the main campaign store and manages the gameplay loop:
- * - Unit roster identity + display readiness (this store)
- * - Combat state (canonical, on `useCampaignStore.campaign.unitCombatStates`)
- * - Mission history with outcomes (this store)
- *
- * Decomposition note: the type surface lives in
- * `campaignRosterStore.types.ts` and the pure helper functions in
- * `campaignRosterStore.helpers.ts` — this module keeps only the Zustand
- * store definition.
- *
- * @see packages/engine/src/types/campaign/RosterUnitProjection.ts
- * @see ./campaignRosterStore.types.ts
- * @see ./campaignRosterStore.helpers.ts
- */
 import {
   persist,
   createJSONStorage,
@@ -61,6 +36,15 @@ import { generateId } from './campaignRosterStore.helpers';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { rosterWindowStorage } from './campaignWindowCopies';
 
+/** The roster's fields with nothing in them, in fresh arrays. */
+const emptyRoster = () => ({
+  units: [],
+  pilots: [],
+  missions: [],
+  activeMissionId: null,
+  missionCount: 0,
+});
+
 // =============================================================================
 // Store
 // =============================================================================
@@ -68,27 +52,15 @@ import { rosterWindowStorage } from './campaignWindowCopies';
 export const useCampaignRosterStore = create<CampaignRosterStore>()(
   persist(
     (set, get) => ({
-      // Initial state
       campaignId: null,
-      units: [],
-      pilots: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
+      ...emptyRoster(),
 
       // ===================================================================
       // Roster Management
       // ===================================================================
 
       initRoster: (campaignId) => {
-        set({
-          campaignId,
-          units: [],
-          pilots: [],
-          missions: [],
-          activeMissionId: null,
-          missionCount: 0,
-        });
+        set({ campaignId, ...emptyRoster() });
       },
 
       addUnit: (unit) => {
@@ -202,7 +174,7 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
         return missionId;
       },
 
-      completeMission: (missionId, result, gameSessionId, turnsPlayed) => {
+      completeMission: (missionId, result, gameSessionId) => {
         // Update mission record
         set((state) => ({
           missions: state.missions.map((m) =>
@@ -211,7 +183,6 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
                   ...m,
                   result,
                   gameSessionId,
-                  turnsPlayed,
                   completedAt: new Date().toISOString(),
                 }
               : m,
@@ -231,14 +202,7 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
       },
 
       reset: () => {
-        set({
-          campaignId: null,
-          units: [],
-          pilots: [],
-          missions: [],
-          activeMissionId: null,
-          missionCount: 0,
-        });
+        set({ campaignId: null, ...emptyRoster() });
       },
     }),
     {

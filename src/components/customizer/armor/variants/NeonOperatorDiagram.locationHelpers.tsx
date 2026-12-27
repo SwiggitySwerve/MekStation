@@ -30,7 +30,6 @@ export interface NeonColors {
   frontColor: string;
   rearColor: string;
   glowColor: string;
-  frontRingColor: string;
   rearRingColor: string;
 }
 
@@ -56,7 +55,6 @@ export function resolveNeonColors(
     frontColor,
     rearColor,
     glowColor,
-    frontRingColor: glowColor,
     rearRingColor: isHovered ? lightenColor(rearColor, 0.2) : rearColor,
   };
 }

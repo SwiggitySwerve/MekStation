@@ -1,14 +1,3 @@
-/**
- * NetworkedGameSurface overlays — the lifecycle + status UI fragments
- * the networked game surface composes over the tactical map.
- *
- * Per `complete-multiplayer-game-surface` D6: the surface renders the
- * connection-lifecycle states the server broadcasts — a blocking pause
- * overlay (`MatchPaused`), a terminal panel (`Close`) — plus the
- * turn-ownership "waiting for opponent" indicator (D4) and the loading
- * state shown until the join replay drains (task 3.3).
- */
-
 import Link from 'next/link';
 import React, { useEffect, useRef, useState } from 'react';
 

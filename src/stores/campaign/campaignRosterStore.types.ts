@@ -1,17 +1,3 @@
-/**
- * Campaign Roster Store — Type Definitions
- *
- * Extracted from `useCampaignRosterStore.ts` as part of a behavior-preserving
- * decomposition: the store module was over the 600-LOC critical threshold, so
- * the type surface (store state shape, action contract, and the public
- * payload/record interfaces) lives here as a co-located sibling. The store
- * module re-exports the public names (`UnitReadiness`, `ICampaignMissionRecord`,
- * `CampaignRosterStore`) so all existing importers keep
- * working unchanged.
- *
- * @see ./useCampaignRosterStore.ts
- */
-
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { BattleResult } from '@/types/gameplay/BattleResult';
@@ -50,19 +36,14 @@ export interface CampaignRosterState {
   /** Mission history */
   missions: ICampaignMissionRecord[];
 
-  /** Current active mission (if any) */
   activeMissionId: string | null;
 
-  /** Mission counter */
   missionCount: number;
 }
 
-/** Action contract exposed by the campaign roster store. */
 export interface CampaignRosterActions {
-  /** Initialize roster for a campaign */
   initRoster: (campaignId: string) => void;
 
-  /** Add a unit to the roster */
   addUnit: (unit: IRosterUnitProjection) => void;
 
   /** Replace a bound roster atomically; refuse wrong campaigns or duplicate ids. */
@@ -124,7 +105,6 @@ export interface CampaignRosterActions {
     missionId: string,
     result: BattleResult,
     gameSessionId?: string,
-    turnsPlayed?: number,
   ) => void;
 
   /** Get mission history */

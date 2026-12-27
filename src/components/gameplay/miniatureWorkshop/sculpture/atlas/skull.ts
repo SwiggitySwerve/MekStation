@@ -1,7 +1,6 @@
 /**
  * The face sits forward inside a high gorget. The orbits are recessed
  * between the brow and malar plates, with the glass behind both rims.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { M, Sculpt } from '../sculpt';
 

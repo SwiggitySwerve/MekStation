@@ -1,10 +1,7 @@
 /**
  * Tab Registry — canonical per-type tab sets
  *
- * This file is the SINGLE SOURCE OF TRUTH for which tabs appear in each unit
- * type's customizer.  Every construction proposal that wires real content into
- * a tab should update the component reference here; placeholder components
- * contain a "coming soon" stub.
+ * The tab specs of the editable unit families.
  *
  * Visibility predicates (visibleWhen) implement the conditional-tab rules from
  * the spec:
@@ -65,17 +62,11 @@ import { VehicleStructureTab } from '@/components/customizer/vehicle/VehicleStru
 import { VehicleTurretTab } from '@/components/customizer/vehicle/VehicleTurretTab';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { AerospaceState } from '@/unit-editor/aerospaceState';
 import { InfantryState } from '@/unit-editor/infantryState';
+import { FIELD_GUN_ALLOWED_MOTIVES } from '@/utils/construction/infantry/platoonComposition';
 
 import { TabSpec } from './TabSpec';
-
-// =============================================================================
-// Inline SVG icon helpers
-// =============================================================================
-// These small SVGs follow the same pattern as the icons in CustomizerTabs.tsx.
-// Using inline JSX keeps the registry self-contained with zero extra icon deps.
 
 // =============================================================================
 // Per-type Overview / Preview specs and the genuinely-shared Fluff spec
@@ -90,11 +81,6 @@ import { TabSpec } from './TabSpec';
 // dispatcher with the bound `unitType`. The dispatcher then renders the mech
 // component for mech types and the per-type component for everything else.
 
-/**
- * Build an Overview `TabSpec` bound to a unit type. The component wrapper
- * renders `OverviewTabForType` so the mech branch keeps the mech Overview
- * editor and non-mech branches render the graceful placeholder.
- */
 function overviewSpecFor(unitType: UnitType): TabSpec {
   return {
     id: 'overview',
@@ -147,9 +133,8 @@ const SHARED_FLUFF: TabSpec = {
  *
  * Overview / Structure / Armor / Equipment / Critical Slots / Fluff / Preview
  *
- * These are the existing mech tabs, now expressed as a typed TabSpec[].
- * UnitEditorWithRouting uses DEFAULT_CUSTOMIZER_TABS directly (the old array)
- * for backward compatibility; this registry lets future tooling enumerate tabs.
+ * The loaded mech editor draws its bar from DEFAULT_CUSTOMIZER_TABS; the router
+ * reads this list to recognise tab ids.
  */
 export const MECH_TABS: TabSpec[] = [
   overviewSpecFor(UnitType.BATTLEMECH),
@@ -365,9 +350,7 @@ export const INFANTRY_TABS: TabSpec<InfantryVisibilityState>[] = [
     icon: <AppIcon name="cannon" size="inline" />,
     component: InfantryFieldGunsTab,
     // Only Foot and Motorized platoons can deploy field guns
-    visibleWhen: (s) =>
-      s.infantryMotive === InfantryMotive.FOOT ||
-      s.infantryMotive === InfantryMotive.MOTORIZED,
+    visibleWhen: (s) => FIELD_GUN_ALLOWED_MOTIVES.has(s.infantryMotive),
   },
   {
     id: 'specialization',

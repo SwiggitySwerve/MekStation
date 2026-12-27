@@ -1,22 +1,6 @@
 /**
- * GuestProposalSurface — the guest-facing campaign-action surface.
- *
- * A guest in a shared co-op campaign does NOT mutate campaign state — a
- * guest campaign action is an `IGuestProposal` the GM arbitrates.
- * This surface presents what the guest can ask for on a page
- * as PROPOSAL controls:
- *
- *   - submitting a control raises a proposal and shows a PENDING
- *     indicator on that action; a duplicate submit of the same action
- *     is disabled while it is unresolved;
- *   - on resolution the surface shows whether the proposal committed a
- *     campaign event, was vetoed by the GM, or failed mechanical
- *     validation — a GM veto reads visually distinct from an impossible
- *     action.
- *
- * The surface is presentational — the proposal lifecycle is owned by
- * the `useGuestProposals` hook the caller supplies. It has no transport
- * of its own.
+ * A guest proposes and never changes campaign state; `useGuestProposals`,
+ * supplied by the caller, owns each proposal's lifecycle.
  */
 
 import React from 'react';

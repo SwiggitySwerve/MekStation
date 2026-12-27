@@ -12,7 +12,7 @@
  * inspect or target the unit.
  *
  * The box is the label owner's: fitted parts from the same miniatures
- * provider when loaded, else the procedural kit.
+ * provider when loaded, else the box around the base.
  *
  * Fog: hidden and last-known contacts draw no raised model, so they never
  * yield and neither their live position nor their fitted parts are read.
@@ -88,7 +88,7 @@ function legalDestinationKeys(
  * Legal destinations whose screen centre lies inside the token's raised
  * silhouette (above its lifted centre), with that centre in the model's
  * local frame (screen-aligned, origin at the anchor plus the stagger).
- * Fitted parts in `miniatures` replace the procedural kit's box.
+ * Fitted parts in `miniatures` replace the box around the base.
  * Empty outside the tabletop camera, for non-mech artwork, and for any
  * token the viewer cannot see.
  */

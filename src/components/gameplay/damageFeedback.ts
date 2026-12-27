@@ -1,10 +1,4 @@
 /**
- * Damage Feedback Formatters
- *
- * Pure helpers for the event-log + action-panel damage feedback
- * surface. Decouples human-readable summary generation from the
- * `EventLogDisplay` component so consumers (action panel, replay,
- * post-battle report) can reuse the same wording.
  * The texts carry no signs: the row or toast that shows one has an icon.
  */
 
@@ -33,19 +27,15 @@ export function formatDamageEntry(
 ): string {
   const target = resolveUnitName(payload.unitId);
   const location = humanLocation(payload.location);
+  // An opponent's view leaves out what the sheet says.
+  const left =
+    payload.structureRemaining === undefined
+      ? ''
+      : `, ${payload.structureRemaining} left`;
   if (payload.location === STRUCTURE_ALONE) {
-    // An opponent's view leaves out what the sheet says.
-    const left =
-      payload.structureRemaining === undefined
-        ? ''
-        : `, ${payload.structureRemaining} left`;
     return `${target} loses ${payload.damage} structural integrity${left}`;
   }
   if (payload.location === PLATOON_LOCATION) {
-    const left =
-      payload.structureRemaining === undefined
-        ? ''
-        : `, ${payload.structureRemaining} left`;
     return `${target}: Platoon loses ${plural(payload.damage, 'trooper')}${left}`;
   }
   const trooper = trooperIndexOf(payload.location);
@@ -89,10 +79,6 @@ export function criticalOutcome(payload: {
     : 'hit';
 }
 
-/**
- * Format a `CriticalHitResolved` payload; calls out the destroyed component
- * when relevant.
- */
 export function formatCriticalEntry(
   payload: ICriticalHitResolvedPayload,
   resolveUnitName: (unitId: string) => string,
@@ -114,9 +100,6 @@ export function knockedOutWords({
   return consciousnessCheckPassed === false ? 'pilot' : '';
 }
 
-/**
- * Format a `PilotHit` payload with the wound count and consciousness state.
- */
 export function formatPilotHitEntry(
   payload: IPilotHitPayload,
   resolveUnitName: (unitId: string) => string,
@@ -167,12 +150,6 @@ export function humanCause(cause: string): string {
   switch (cause) {
     case 'damage':
       return 'cumulative damage';
-    case 'ammo_explosion':
-      return 'ammo explosion';
-    case 'pilot_death':
-      return 'pilot death';
-    case 'shutdown':
-      return 'shutdown';
     case 'ct_destroyed':
       return 'center torso destroyed';
     default:

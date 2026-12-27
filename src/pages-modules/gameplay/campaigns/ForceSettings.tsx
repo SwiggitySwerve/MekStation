@@ -16,7 +16,8 @@ export function ForceSettings({
   readonly campaign: ICampaign;
   readonly force: IForce;
 }): React.ReactElement | null {
-  const { commander, picks, moves } = useForceCommand(campaign, force);
+  const view = useForceCommand(campaign, force);
+  const { commander, picks, moves } = view;
   const { fights, typed, role, contracts, sentTo } = forceDuty(campaign, force);
   const facts = [
     ['Commander', commander],
@@ -48,7 +49,7 @@ export function ForceSettings({
   return (
     <Disclosure title={line} data-testid={`force-settings-${force.id}`}>
       <div className="flex flex-wrap items-start gap-3 pt-1">
-        <ForceCommand campaign={campaign} force={force} />
+        <ForceCommand campaign={campaign} force={force} view={view} />
         <ForceRolePicker campaign={campaign} force={force} />
       </div>
     </Disclosure>

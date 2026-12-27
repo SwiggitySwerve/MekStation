@@ -34,11 +34,10 @@ import { getEquipmentDataUnavailableDetail } from '../shared/unitStatStatus';
 import { DismissUnitLoadConfirmation } from '../shared/useUnitLoadFeedback';
 
 // Lazy-load the two heaviest vault dialogs (~360 + ~300 LOC pulling
-// CSV/JSON parsers, Zod, and Toast plumbing). They only mount when
-// the user opens the Export / Import flow, so deferring their bundle
-// until then trims the customizer's initial JS without changing
-// behavior. `ssr: false` because the dialogs are client-only React
-// surfaces that depend on the toast portal.
+// CSV/JSON parsers, Zod, and Toast plumbing). Export mounts only during an
+// export; Import is always mounted and stays hidden until `isOpen`.
+// `ssr: false` because the dialogs are client-only React surfaces that
+// depend on the toast portal.
 //
 // `next/dynamic` erases generics, so the ImportDialog wrapper is cast
 // to the concrete `ImportDialogProps<IExportableUnit>` shape used at
@@ -290,23 +289,39 @@ export function MultiUnitTabs({
     );
   }
 
+  // Both layouts mount these two dialogs.
+  const newTabModal = (
+    <NewTabModal
+      isOpen={isNewTabModalOpen}
+      onClose={closeNewTabModal}
+      onCreateUnit={createNewUnit}
+    />
+  );
+  const unitLoadDialog = (
+    <UnitLoadDialog
+      onCreateBlankUnit={createBlankUnit}
+      onConfigureNewUnit={configureNewUnit}
+      isOpen={isLoadDialogOpen}
+      isLoadingUnit={isLoadingUnit}
+      unitLoadError={unitLoadError}
+      onSelectionChange={cancelPendingLoad}
+      onLoadUnit={handleLoadUnit}
+      onCancel={closeLoadDialog}
+    />
+  );
+
   if (tabs.length === 0) {
     return (
       <MultiUnitTabsEmptyState
         className={className}
-        onOpenNewTabModal={configureNewUnit}
-        onCreateBlankUnit={createBlankUnit}
         onOpenLoadDialog={openLoadDialog}
-        isNewTabModalOpen={isNewTabModalOpen}
-        onCloseNewTabModal={closeNewTabModal}
         onCreateUnit={createNewUnit}
-        isLoadDialogOpen={isLoadDialogOpen}
         isLoadingUnit={isLoadingUnit}
-        unitLoadError={unitLoadError}
-        onSelectionChange={cancelPendingLoad}
         onLoadUnit={handleLoadUnit}
-        onCloseLoadDialog={closeLoadDialog}
-      />
+      >
+        {newTabModal}
+        {unitLoadDialog}
+      </MultiUnitTabsEmptyState>
     );
   }
 
@@ -355,11 +370,7 @@ export function MultiUnitTabs({
         </DismissUnitLoadConfirmation.Provider>
       </UnitEditStatusSlotContext.Provider>
 
-      <NewTabModal
-        isOpen={isNewTabModalOpen}
-        onClose={closeNewTabModal}
-        onCreateUnit={createNewUnit}
-      />
+      {newTabModal}
 
       <UnsavedChangesDialog
         key={closeDialog.isOpen ? `close:${closeDialog.tabId}` : 'closed'}
@@ -390,16 +401,7 @@ export function MultiUnitTabs({
         onRestoreDraft={restoreHistoryVersion}
       />
 
-      <UnitLoadDialog
-        onCreateBlankUnit={createBlankUnit}
-        onConfigureNewUnit={configureNewUnit}
-        isOpen={isLoadDialogOpen}
-        isLoadingUnit={isLoadingUnit}
-        unitLoadError={unitLoadError}
-        onSelectionChange={cancelPendingLoad}
-        onLoadUnit={handleLoadUnit}
-        onCancel={closeLoadDialog}
-      />
+      {unitLoadDialog}
 
       {exportSession && (
         <ExportDialog
@@ -407,7 +409,6 @@ export function MultiUnitTabs({
           isOpen
           onClose={closeExportDialog}
           onKeepOpenChange={setExportKeepOpen}
-          contentType="unit"
           content={exportSession.data}
           onExportComplete={() => {
             showToast({

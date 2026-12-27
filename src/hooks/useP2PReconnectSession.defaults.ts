@@ -1,11 +1,6 @@
 /**
  * The default wiring `useP2PReconnectSession` uses when a caller injects
  * nothing - the real stores, the real channel, the real match log.
- *
- * Split out of `useP2PReconnectSession.ts` when the divergence rebuild
- * (umbrella 19.2, E4c-B2) pushed that file past `max-lines`, following
- * the sibling-file convention the rest of the tree uses. These are the
- * production edges; the hook above is the flow.
  */
 
 import type { IGameSession } from '@/types/gameplay';

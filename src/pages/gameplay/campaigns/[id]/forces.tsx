@@ -1,7 +1,3 @@
-/**
- * Campaign Forces Page (TO&E)
- * Table of Organization and Equipment - manage force hierarchy.
- */
 import { EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AddForce } from '@/pages-modules/gameplay/campaigns/AddForce';
@@ -25,7 +21,6 @@ export default function ForcesPage(): React.ReactElement {
     });
   }
 
-  // Get root force
   const rootForce = campaign.forces.get(campaign.rootForceId);
 
   return (

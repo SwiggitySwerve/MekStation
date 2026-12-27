@@ -75,9 +75,9 @@ function coordListEqual(
   return left.every((coord, index) => hexEquals(coord, right[index]));
 }
 
-function arcListEqual(
-  left: readonly UiFiringArc[] | undefined,
-  right: readonly UiFiringArc[] | undefined,
+export function optionalListEqual(
+  left: readonly string[] | undefined,
+  right: readonly string[] | undefined,
 ): boolean {
   if (left === right) return true;
   if (!left || !right) return left === right;
@@ -112,7 +112,7 @@ export function areFiringArcOverlayPropsEqual(
     (previous.subdued ?? false) === (next.subdued ?? false) &&
     previous.outlineFront === next.outlineFront &&
     previous.combatProjectionLookup === next.combatProjectionLookup &&
-    arcListEqual(previous.visibleArcs, next.visibleArcs)
+    optionalListEqual(previous.visibleArcs, next.visibleArcs)
   );
 }
 

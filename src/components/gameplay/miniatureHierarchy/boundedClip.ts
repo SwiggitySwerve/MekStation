@@ -2,7 +2,6 @@
  * Subtract the portion of a solid within the cut region. Every additional
  * half-space may expose its own side wall, even when the main cut plane
  * misses all vertices of the selected panel.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type { FrameVec3 } from './frames';

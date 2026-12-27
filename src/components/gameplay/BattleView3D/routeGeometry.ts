@@ -273,16 +273,7 @@ function hexRing(
   inner: number,
   outer: number,
 ): void {
-  for (let k = 0; k < 6; k += 1) {
-    const a = (Math.PI / 3) * k;
-    const b = (Math.PI / 3) * (k + 1);
-    const p = (angle: number, r: number): Vertex => [
-      hex.world.x + Math.cos(angle) * r,
-      y,
-      hex.world.z + Math.sin(angle) * r,
-    ];
-    pushQuad(out, p(a, inner), p(b, inner), p(b, outer), p(a, outer));
-  }
+  ring(out, hex.world.x, y, hex.world.z, inner, outer, 6);
 }
 
 interface IFlat {

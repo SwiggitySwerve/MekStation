@@ -253,6 +253,10 @@ export function GlobalLoadoutTray({
     );
   }
 
+  const selectedItem =
+    selectedEquipmentId &&
+    equipment.find((item) => item.instanceId === selectedEquipmentId);
+
   return (
     <>
       <aside
@@ -277,21 +281,16 @@ export function GlobalLoadoutTray({
           onToggleExpand={onToggleExpand}
         />
 
-        {selectedEquipmentId &&
-          equipment.find((item) => item.instanceId === selectedEquipmentId) && (
-            <LoadoutPlacementControls
-              item={
-                equipment.find(
-                  (item) => item.instanceId === selectedEquipmentId,
-                )!
-              }
-              locations={availableLocations}
-              isOmni={isOmni}
-              onAssign={onQuickAssign}
-              onUnassign={onUnassignEquipment}
-              onCancel={() => onSelectEquipment?.(null)}
-            />
-          )}
+        {selectedItem && (
+          <LoadoutPlacementControls
+            item={selectedItem}
+            locations={availableLocations}
+            isOmni={isOmni}
+            onAssign={onQuickAssign}
+            onUnassign={onUnassignEquipment}
+            onCancel={() => onSelectEquipment?.(null)}
+          />
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto">
           {equipment.length === 0 ? (
             <div className="px-4 py-8 text-center">

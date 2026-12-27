@@ -276,9 +276,7 @@ function buildPhysicalPreview(
 }
 
 /**
- * React hook wrapper. Memoised on the command id + context fields +
- * the relevant inputs so the preview only recomputes when something
- * meaningful changes. The dock host clears the active command (passes
+ * React hook wrapper. The dock host clears the active command (passes
  * null) when the user cancels — that flips the result to null and
  * the overlay subscribers unmount their preview chrome.
  */

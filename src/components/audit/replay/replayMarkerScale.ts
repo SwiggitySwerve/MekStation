@@ -1,5 +1,3 @@
-import type { IGameEvent } from '@/types/gameplay';
-
 export interface IReplayMarkerScale {
   readonly minSequence: number;
   readonly maxSequence: number;
@@ -9,31 +7,15 @@ export interface IReplayMarkerScale {
 
 export function replayMarkerScale(
   markers: readonly { sequence: number; position: number }[],
-  keyMoments?: readonly IGameEvent[],
-  phaseChanges?: readonly IGameEvent[],
 ): IReplayMarkerScale {
-  if (markers.length > 0) {
-    return {
-      minSequence: markers[0].sequence,
-      maxSequence: markers[markers.length - 1].sequence,
-      positions: new Map(
-        markers.map(({ sequence, position }) => [sequence, position]),
-      ),
-    };
-  }
-
-  // Overlays can also be rendered without an underlying set of event ticks.
-  let minSequence = Infinity;
-  let maxSequence = -Infinity;
-  for (const events of [keyMoments, phaseChanges]) {
-    for (const event of events ?? []) {
-      minSequence = Math.min(minSequence, event.sequence);
-      maxSequence = Math.max(maxSequence, event.sequence);
-    }
-  }
-  return minSequence === Infinity
-    ? { minSequence: 0, maxSequence: 0 }
-    : { minSequence, maxSequence };
+  if (markers.length === 0) return { minSequence: 0, maxSequence: 0 };
+  return {
+    minSequence: markers[0].sequence,
+    maxSequence: markers[markers.length - 1].sequence,
+    positions: new Map(
+      markers.map(({ sequence, position }) => [sequence, position]),
+    ),
+  };
 }
 
 export function replayMarkerPosition(

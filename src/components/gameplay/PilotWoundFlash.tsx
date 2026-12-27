@@ -80,7 +80,6 @@ export function PilotWoundFlash({
     return () => clearTimeout(timer);
   }, [pulse]);
 
-  // If nothing to show, render nothing (so React unmounts cleanly).
   if (!isPulsing && !unconscious && !killed) {
     return null;
   }

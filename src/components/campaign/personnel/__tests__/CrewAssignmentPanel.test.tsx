@@ -313,7 +313,7 @@ it("drops one person's refusal when the side panel shows the next", () => {
     new Map([['ann', { status: CampaignPilotStatus.Wounded }]]),
   );
   const panel = (pilotId: string) => (
-    <PersonnelSidePanel pilotId={pilotId} isOpen onClose={jest.fn()} />
+    <PersonnelSidePanel pilotId={pilotId} onClose={jest.fn()} />
   );
   const { rerender } = render(panel('ann'));
   fireEvent.click(screen.getByRole('tab', { name: 'Assignment' }));

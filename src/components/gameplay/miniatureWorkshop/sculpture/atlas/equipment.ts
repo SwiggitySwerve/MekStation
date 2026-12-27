@@ -12,8 +12,6 @@ import { STUDY } from '@/components/gameplay/miniatureWorkshop/recipe';
 /**
  * Fitted hardware for each occupied Atlas seat: energy weapons, cannon and
  * missile racks. Seats and their layout live in `./seats`.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-editor/spec.md
  */
 import type { IAuthoredPart } from '../surface';
 

@@ -1,7 +1,6 @@
 import type { IBody } from './hull';
 import type { Arm, Shoulder } from './recipe';
 
-/** @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md */
 import {
   MechPartGroup,
   MechPartMaterial,

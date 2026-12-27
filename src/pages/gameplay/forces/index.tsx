@@ -42,7 +42,6 @@ export default function ForceRosterPage(): React.ReactElement {
   const getFilteredForces = useForceSelector(
     (state) => state.getFilteredForces,
   );
-  const selectForce = useForceSelector((state) => state.selectForce);
 
   const forces = useForceSelector((state) => state.forces);
   const searchedForces = getFilteredForces();
@@ -189,7 +188,6 @@ export default function ForceRosterPage(): React.ReactElement {
                   <ForceCard
                     force={force}
                     href={`/gameplay/forces/${force.id}`}
-                    onOpen={() => selectForce(force.id)}
                     data-testid={`force-card-${force.id}`}
                   />
                 </SelectableCard>

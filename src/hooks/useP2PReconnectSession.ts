@@ -104,33 +104,7 @@ interface ReconnectRuntime {
   requestedFullReplay: boolean;
 }
 
-export interface IUseP2PReconnectSessionOptions {
-  readonly timeoutMs?: number;
-  readonly replayWaitMs?: number;
-  readonly pollIntervalMs?: number;
-  readonly getLastSequence?: (matchId: string) => Promise<number | null>;
-  readonly getMatchMetadata?: (
-    matchId: string,
-  ) => Promise<IMatchMetadataRecord | undefined>;
-  readonly ensureSyncRoom?: (matchId: string) => Promise<void> | void;
-  readonly getLocalPeerId?: () => string | null;
-  readonly getHostPresent?: (hostPeerId: string | null) => boolean;
-  readonly createChannel?: typeof defaultCreateChannel;
-  readonly appendReplayEvent?: ReplayEventAppender;
-  readonly persistReplayEvent?: ReplayEventAppender;
-  readonly adoptRebuiltSession?: (session: IGameSession) => void;
-  readonly hydrateFromMatchLog?: (matchId: string) => Promise<IGameSession>;
-  readonly setHydratedSession?: (session: IGameSession) => void;
-  readonly setHostPending?: () => void;
-  readonly setLive?: () => void;
-  readonly redirectToLobby?: (matchId: string, reason: string) => void;
-  readonly getHostEventsFromSeq?: (
-    seq: number,
-  ) => readonly IGameEvent[] | Promise<readonly IGameEvent[]>;
-  readonly getEventsForMatch?: (matchId: string) => Promise<IGameEvent[]>;
-  readonly deleteEventsForMatch?: (matchId: string) => Promise<void>;
-  readonly onMirrorPrefixDivergence?: (verdict: MatchLogPrefixVerdict) => void;
-}
+export type IUseP2PReconnectSessionOptions = Partial<ReconnectDependencies>;
 
 export function useP2PReconnectSession(
   matchId: string | null,

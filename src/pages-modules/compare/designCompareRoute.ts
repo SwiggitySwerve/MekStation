@@ -25,6 +25,7 @@ import {
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
 
+import { asDict } from './compareRecord';
 import { readRecordFamily } from './recordFamily';
 
 const DESIGN_COMPARE_PATH = '/compare';
@@ -262,10 +263,6 @@ export type DesignLineage =
   | { readonly status: 'absent' }
   | { readonly status: 'unreadable' };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 /**
  * The original a saved design records in `sourceDefinition`, by its exact
  * recorded id. Never guesses from chassis or model names: without a readable
@@ -278,13 +275,14 @@ export function resolveDesignLineage(
 ): DesignLineage {
   const raw = parsedData.sourceDefinition;
   if (raw === undefined || raw === null) return { status: 'absent' };
-  if (!isRecord(raw)) return { status: 'unreadable' };
+  const record = asDict(raw);
+  if (!record) return { status: 'unreadable' };
   const {
     source,
     id,
     family,
     version: recordedVersion,
-  } = raw as Partial<Record<keyof IUnitDefinitionReference, unknown>>;
+  } = record as Partial<Record<keyof IUnitDefinitionReference, unknown>>;
   if (typeof id !== 'string' || !id) return { status: 'unreadable' };
   if (family !== undefined && !isUnitFamily(family)) {
     return { status: 'unreadable' };

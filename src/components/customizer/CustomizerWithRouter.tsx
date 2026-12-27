@@ -52,10 +52,8 @@ import { UnitTypeRouter } from './UnitTypeRouter';
 // Helpers
 // =============================================================================
 
-type SyncStateRef = MutableRefObject<{
-  unitId: string | null;
-  activeTabId: string | null;
-}>;
+/** The unit both the address and the tab strip last agreed on. */
+type SyncStateRef = MutableRefObject<string | null>;
 type SyncingRef = MutableRefObject<boolean>;
 type StoredSubTab = string | null | undefined;
 type GetLastSubTab = (unitId: string) => StoredSubTab;
@@ -156,10 +154,7 @@ function syncUrlToState(args: UrlToStateSyncArgs): void {
   isSyncingRef.current = true;
   if (tabs.some((tab) => tab.id === routerUnitId)) {
     selectTab(routerUnitId);
-    lastSyncedRef.current = {
-      unitId: routerUnitId,
-      activeTabId: routerUnitId,
-    };
+    lastSyncedRef.current = routerUnitId;
   } else {
     logger.warn('Unit not found in tabs:', routerUnitId);
     routerNavigateToIndex();
@@ -179,10 +174,7 @@ function shouldSkipStateToUrlSync({
   if (!routerIsReady || !isHydrated || isLoading) return true;
   if (isSyncingRef.current) return true;
   if (!activeTabId || routerUnitId === activeTabId) return true;
-  return (
-    lastSyncedRef.current.unitId === activeTabId &&
-    lastSyncedRef.current.activeTabId === activeTabId
-  );
+  return lastSyncedRef.current === activeTabId;
 }
 
 function syncStateToUrl(args: StateToUrlSyncArgs): void {
@@ -204,7 +196,7 @@ function syncStateToUrl(args: StateToUrlSyncArgs): void {
     activeTabId,
     resolveDefaultTab(getLastSubTab(activeTabId), activeUnitType),
   );
-  lastSyncedRef.current = { unitId: activeTabId, activeTabId };
+  lastSyncedRef.current = activeTabId;
   resetSyncFlag(isSyncingRef);
 }
 
@@ -257,13 +249,7 @@ export default function CustomizerWithRouter(): React.ReactElement {
   // Prevent sync loops
   const isSyncingRef = useRef(false);
   const handledUrlUnitRef = useRef<string | null | undefined>(undefined);
-  const lastSyncedRef = useRef<{
-    unitId: string | null;
-    activeTabId: string | null;
-  }>({
-    unitId: null,
-    activeTabId: null,
-  });
+  const lastSyncedRef = useRef<string | null>(null);
 
   // Extract stable values from router to avoid dependency on router object
   const routerUnitId = router.unitId;

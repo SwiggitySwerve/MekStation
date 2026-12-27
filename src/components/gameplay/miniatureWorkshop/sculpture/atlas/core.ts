@@ -2,7 +2,6 @@
  * A tapered rib cage, split breastplate and two swept radiator fairings.
  * The upper casting turns on the lower ring. The recessed seats are part
  * of the chassis. Launch tubes, optics and breeches belong to the loadout.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { M, Sculpt } from '../sculpt';
 import { breastplate } from './breastplate';

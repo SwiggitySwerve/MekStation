@@ -16,13 +16,11 @@ import { loadJson, readJson, requestOk, sendRequest } from '@/utils/loadJson';
 const IDENTITY_URL = '/api/vault/identity';
 
 interface IdentityState {
-  /** Whether identity system has been checked */
   initialized: boolean;
 
   /** Whether an identity exists (may be locked) */
   hasIdentity: boolean;
 
-  /** Public identity (available when identity exists) */
   publicIdentity: IPublicIdentity | null;
 
   /** The name the identity gets when it is made; there is none yet. */
@@ -37,10 +35,8 @@ interface IdentityState {
   /** Its password was typed here, or it has none. */
   isUnlocked: boolean;
 
-  /** Loading state */
   loading: boolean;
 
-  /** Error message */
   error: string | null;
 }
 

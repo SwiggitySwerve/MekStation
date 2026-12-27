@@ -2,7 +2,6 @@
  * Single-owner browser-safe weapon sculpting, bucketing and placement helpers.
  * Each moved step preserves exact vertex order and float32 rounding so all
  * approved mount assemblies stay bitwise reproducible.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import type { IFrame } from '../miniatureHierarchy/frames';
 import type { IAuthoredPart } from '../miniatureWorkshop/sculpture/surface';
@@ -45,10 +44,9 @@ export function surfaces(
   parts: readonly IAuthoredPart[],
   group = G.Upper,
 ): IMiniatureSurface[] {
-  const buckets = new Map<string, IMiniatureSurface[]>();
+  const expanded: IMiniatureSurface[] = [];
   for (const part of parts) {
-    const material = part.material,
-      key = group + '/' + material;
+    const material = part.material;
     const src = part.skin;
     const v = new Float32Array(src.positions.length);
     for (let j = 0; j < v.length; j++)
@@ -59,8 +57,7 @@ export function surfaces(
       i[j + 1] = src.indices[j + 2];
       i[j + 2] = src.indices[j + 1];
     }
-    if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key)!.push({
+    expanded.push({
       positions: v,
       normals: src.normals,
       indices: i,
@@ -68,7 +65,7 @@ export function surfaces(
       material,
     });
   }
-  return merge([...buckets.values()].flat());
+  return merge(expanded);
 }
 
 /** Place surfaces with `origin + scale × R × p`, where `orient` evaluates
@@ -80,12 +77,10 @@ export function transform(
   scale: number,
   tilt: IPartTilt,
 ): IMiniatureSurface[] {
-  // `orient` reads only the tilt fields of a part.
-  const axes = tilt as Parameters<typeof orient>[1];
   function put(arr: Float32Array, isPoint: boolean) {
     const v = new Float32Array(arr.length);
     for (let i = 0; i < v.length; i += 3) {
-      const P = orient([arr[i], arr[i + 1], arr[i + 2]], axes);
+      const P = orient([arr[i], arr[i + 1], arr[i + 2]], tilt);
       for (let k = 0; k < 3; k++)
         v[i + k] = isPoint ? origin[k] + P[k] * scale : P[k];
     }

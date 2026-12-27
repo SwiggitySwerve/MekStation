@@ -1,8 +1,9 @@
 /** Detail for the recipe-built bodies, derived only from anatomy that stays
  * when equipment is removed: legs, knees, feet, pelvis, hull and head.
  * Arms, shoulder hardpoints, packs and accents are never hosts.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
+import { identitySeed } from '@/utils/gameplay/identitySeed';
+
 import {
   MechPartMaterial,
   type IMechPart,
@@ -23,10 +24,7 @@ const { Armor, Trim, Frame } = MechPartMaterial;
 
 /** Stable small integer from the reference, used to vary panel layouts. */
 function variantOf(referenceId: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < referenceId.length; i++)
-    hash = Math.imul(hash ^ referenceId.charCodeAt(i), 16777619);
-  return (hash >>> 0) % 3;
+  return identitySeed(referenceId) % 3;
 }
 function hullRequests(sheet: DetailSheet, variant: number): IRequest[] {
   const out: IRequest[] = [];

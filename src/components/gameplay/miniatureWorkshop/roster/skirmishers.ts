@@ -1,6 +1,5 @@
 /** Skirmisher lane: 40-45 ton bipeds. Original art directions only.
  * Arms and shoulders are [left, right] from the figure's own perspective.
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
  */
 import { model } from '../recipe';
 

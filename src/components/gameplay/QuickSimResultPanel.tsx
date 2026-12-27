@@ -35,10 +35,6 @@ import {
 } from './QuickSimResultPanel.summary';
 import { TurnCountHistogram } from './TurnCountHistogram';
 
-// =============================================================================
-// Main component
-// =============================================================================
-
 /**
  * Full Quick Resolve result panel. See file-level JSDoc for behavior
  * map. Designed to be embedded in either the dedicated `sim.tsx` route

@@ -47,9 +47,8 @@ function resolveViewerParticipantId(sessionId: string): string | undefined {
 }
 
 /**
- * Pure resolution so the hook stays a store subscription. No coopSession
- * means solo: the journal feed is a membership read, and a solo campaign
- * has no membership row to name, so we do not invent a viewer.
+ * No coopSession means solo: the journal feed is a membership read, and a
+ * solo campaign has no membership row to name, so we do not invent a viewer.
  */
 function resolveCampaignViewerIdentity(
   coopSession: ICoopSession | undefined,

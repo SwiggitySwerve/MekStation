@@ -31,7 +31,6 @@ import {
  * or under mount (fore and aft along the deck). The frame has no
  * handedness, so a mirrored seat takes the same layout mirrored; every
  * layout is symmetric across its mid-line, so that mirror is exact.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { isModuleStyle, parseStyle, type ModuleStyle } from './styles';
 export * from './layoutTypes';
@@ -134,14 +133,6 @@ const point = (
   down: down + 0,
   outward: outward + 0,
 });
-
-function place(
-  direction: LayoutDirection,
-  value: number,
-  into: Record<LayoutDirection, number>,
-): void {
-  into[direction] = value;
-}
 
 /** Every full rectangle, and every centred-short-line pattern whose lines
  * run parallel to the surface (side, top) or across (face, end). */
@@ -246,8 +237,8 @@ function layout(
   const centres: ILayoutPoint[] = [];
   const at = (col: number, row: number) => {
     const p = { across: 0, down: 0, outward: 0 };
-    place(colAxis, col * pitch, p);
-    place(rowAxis, row * pitch, p);
+    p[colAxis] = col * pitch;
+    p[rowAxis] = row * pitch;
     centres.push(point(p.across, p.down, p.outward));
   };
   for (let j = 0; j < c.rows; j++)
@@ -268,13 +259,11 @@ function layout(
       at(i - (colSpan - 1) / 2, j - (rowSpan - 1) / 2);
     }
   const ext = { across: 0, down: 0, outward: 0 };
-  place(colAxis, colsExt, ext);
-  place(rowAxis, rowsExt, ext);
-  place(boreAxis, length, ext);
+  ext[colAxis] = colsExt;
+  ext[rowAxis] = rowsExt;
+  ext[boreAxis] = length;
   const bearing = { across: 0, down: 0, outward: 0 };
-  if (kind === SurfaceKind.Face || kind === SurfaceKind.End)
-    bearing.outward = -length / 2;
-  else bearing.outward = -ext.outward / 2;
+  bearing.outward = -ext.outward / 2;
   if (kind === SurfaceKind.Side) bearing.down = -ext.down / 2;
   return {
     fits: true,

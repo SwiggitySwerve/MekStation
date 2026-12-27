@@ -2,8 +2,6 @@
  * Customizer 3D miniature preview backed by real artist models (with live
  * custom hot-swap when a prepared bare body is available) and a clean
  * unavailable placeholder when no artist model exists.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-editor/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import React, { useEffect, useMemo, useState } from 'react';
 

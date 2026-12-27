@@ -9,6 +9,7 @@ import type { RulesLevel } from '@/types/enums/RulesLevel';
 import type { UnitStore } from '@/unit-editor/unitState';
 import type { SourceRulesLevel } from '@/utils/construction/unitTechnologyDecoder';
 
+import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 import { frankenMekRefusal } from '@/utils/construction/frankenMek';
 import {
   isStillUnofficial,
@@ -54,49 +55,26 @@ function rulesLevelChange(
 
 export function createIdentityActions(set: UnitSliceSetFn): IdentityActions {
   return {
-    setName: (name) =>
-      set({
-        name,
-        isModified: true,
-        lastModifiedAt: Date.now(),
-      }),
+    setName: (name) => set(modifiedPatch({ name })),
 
     setChassis: (chassis) =>
-      set((state) => ({
-        chassis,
-        name: composeUnitName(chassis, state.model),
-        isModified: true,
-        lastModifiedAt: Date.now(),
-      })),
+      set((state) =>
+        modifiedPatch({
+          chassis,
+          name: composeUnitName(chassis, state.model),
+        }),
+      ),
 
-    setClanName: (clanName) =>
-      set({
-        clanName,
-        isModified: true,
-        lastModifiedAt: Date.now(),
-      }),
+    setClanName: (clanName) => set(modifiedPatch({ clanName })),
 
     setModel: (model) =>
-      set((state) => ({
-        model,
-        name: composeUnitName(state.chassis, model),
-        isModified: true,
-        lastModifiedAt: Date.now(),
-      })),
+      set((state) =>
+        modifiedPatch({ model, name: composeUnitName(state.chassis, model) }),
+      ),
 
-    setMulId: (mulId) =>
-      set({
-        mulId,
-        isModified: true,
-        lastModifiedAt: Date.now(),
-      }),
+    setMulId: (mulId) => set(modifiedPatch({ mulId })),
 
-    setYear: (year) =>
-      set({
-        year,
-        isModified: true,
-        lastModifiedAt: Date.now(),
-      }),
+    setYear: (year) => set(modifiedPatch({ year })),
 
     setRulesLevel: (rulesLevel) =>
       set((state) => rulesLevelChange(state, { rulesLevel })),

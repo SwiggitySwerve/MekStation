@@ -6,11 +6,13 @@
 import type { ISceneryRandom } from './sceneryRandom';
 
 import {
-  SCENERY_BLOCK_TONES,
+  SCENERY_CONCRETE,
+  SCENERY_ROOFS,
+  SCENERY_WALLS,
+} from './sceneryPalette';
+import {
   SCENERY_FOOTPRINT_RADIUS,
   SCENERY_ROCK_VARIANTS,
-  SCENERY_ROOF_TONES,
-  SCENERY_WALL_TONES,
   SceneryPropKind,
   SceneryTreeVariant,
   type ISceneryBlock,
@@ -86,8 +88,8 @@ function building(
         yaw: rng.pick(HEX_YAWS) + rng.range(-0.09, 0.09),
         roof,
         roofRise: roof === 'flat' ? 0 : rng.range(3, 5.5),
-        wallTone: rng.int(0, SCENERY_WALL_TONES - 1),
-        roofTone: rng.int(0, SCENERY_ROOF_TONES - 1),
+        wallTone: rng.int(0, SCENERY_WALLS.length - 1),
+        roofTone: rng.int(0, SCENERY_ROOFS.length - 1),
         windows: rng.int(1, 3),
         variant: rng.int(0, 3),
       };
@@ -141,7 +143,7 @@ function block(
     depth,
     height: rng.range(h[0], h[1]),
     yaw: rng.range(0, Math.PI),
-    tone: rng.int(0, SCENERY_BLOCK_TONES - 1),
+    tone: rng.int(0, SCENERY_CONCRETE.length - 1),
     variant: rng.int(0, 3),
   };
 }
@@ -268,8 +270,8 @@ function lightUrbanBlock(rng: ISceneryRandom): ISceneryBuilding[] {
       yaw,
       roof,
       roofRise: roof === 'flat' ? 0 : rng.range(3, 5.5),
-      wallTone: rng.int(0, SCENERY_WALL_TONES - 1),
-      roofTone: rng.int(0, SCENERY_ROOF_TONES - 1),
+      wallTone: rng.int(0, SCENERY_WALLS.length - 1),
+      roofTone: rng.int(0, SCENERY_ROOFS.length - 1),
       windows: rng.int(1, 3),
       variant: rng.int(0, 3),
     };

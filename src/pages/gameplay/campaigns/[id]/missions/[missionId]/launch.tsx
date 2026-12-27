@@ -1,21 +1,7 @@
 import { useRouter } from 'next/router';
 /**
- * Co-op Mission Launch Page
- *
- * The `/gameplay/campaigns/[id]/missions/[missionId]/launch` route added
- * by `wire-coop-campaign-route` (Wave 6.1, task 3.1). The route is the
- * pre-launch handshake for co-op missions: each player picks `deploy`
- * or `command-hq`, and the launch button stays gated until both have
- * picked. The zero-`deploy` rule from `add-coop-campaign-play` (Wave 5)
- * blocks the launch if neither player chose to deploy.
- *
- * For a single-player (non-co-op) campaign the route SHALL skip the
- * picker and launch directly (existing single-player behavior is
- * preserved - spec scenario "non-co-op mission skips the picker and
- * launches directly").
- *
- * `useMissionForces` holds who brings which force; the launch waits until
- * every player has picked.
+ * A co-op launch waits for every player's pick and needs one who deploys; a
+ * solo campaign has no pick.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 

@@ -75,8 +75,7 @@ export function ContactCue({
   const melee = !!step.melee;
   const dx = to.x - from.x,
     dy = to.y - from.y;
-  const length = Math.max(1, Math.hypot(dx, dy));
-  const distance = Math.max(0, length - 38);
+  const distance = Math.max(0, Math.hypot(dx, dy) - 38);
   const fraction = reducedMotion
     ? 1
     : Math.min(

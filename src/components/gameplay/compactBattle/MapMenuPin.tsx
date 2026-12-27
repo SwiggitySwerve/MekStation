@@ -1,4 +1,3 @@
-/** The player's own pin in the orders menu: its items and its name form. */
 import React, { useState } from 'react';
 
 import type { IMapPin, IMapPins } from '../HexMapDisplay/MapPins';

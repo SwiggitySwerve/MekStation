@@ -35,6 +35,36 @@ interface ArmorDiagramPanelProps {
   readonly onLocationClick: (location: MechLocation) => void;
 }
 
+/** The diagram of a non-biped body; null for the biped and unknown ones. */
+function bodyDiagramFor(configuration: MechConfiguration) {
+  switch (configuration) {
+    case MechConfiguration.QUAD:
+      return QuadArmorDiagram;
+    case MechConfiguration.TRIPOD:
+      return TripodArmorDiagram;
+    case MechConfiguration.LAM:
+      return LAMArmorDiagram;
+    case MechConfiguration.QUADVEE:
+      return QuadVeeArmorDiagram;
+    default:
+      return null;
+  }
+}
+
+/** The biped silhouettes other than Standard, which takes extra props. */
+function silhouetteDiagramFor(variant: ArmorDiagramVariant) {
+  switch (variant) {
+    case 'neon-operator':
+      return NeonOperatorDiagram;
+    case 'tactical-hud':
+      return TacticalHUDDiagram;
+    case 'premium-material':
+      return PremiumMaterialDiagram;
+    default:
+      return null;
+  }
+}
+
 export function ArmorDiagramPanel({
   configuration,
   armorDiagramMode,
@@ -53,43 +83,15 @@ export function ArmorDiagramPanel({
   )
     ? 'below-xl'
     : 'always';
+  const BodyDiagram = bodyDiagramFor(configuration);
+  const SilhouetteDiagram = silhouetteDiagramFor(armorDiagramVariant);
   return (
     <div
       className="flex flex-col xl:flex-1 xl:[&>*]:flex-1"
       data-testid="armor-diagram"
     >
-      {configuration === MechConfiguration.QUAD && (
-        <QuadArmorDiagram
-          armorData={armorData}
-          selectedLocation={selectedLocation}
-          unallocatedPoints={unallocatedPoints}
-          onLocationClick={onLocationClick}
-          variant={armorDiagramVariant}
-        />
-      )}
-
-      {configuration === MechConfiguration.TRIPOD && (
-        <TripodArmorDiagram
-          armorData={armorData}
-          selectedLocation={selectedLocation}
-          unallocatedPoints={unallocatedPoints}
-          onLocationClick={onLocationClick}
-          variant={armorDiagramVariant}
-        />
-      )}
-
-      {configuration === MechConfiguration.LAM && (
-        <LAMArmorDiagram
-          armorData={armorData}
-          selectedLocation={selectedLocation}
-          unallocatedPoints={unallocatedPoints}
-          onLocationClick={onLocationClick}
-          variant={armorDiagramVariant}
-        />
-      )}
-
-      {configuration === MechConfiguration.QUADVEE && (
-        <QuadVeeArmorDiagram
+      {BodyDiagram && (
+        <BodyDiagram
           armorData={armorData}
           selectedLocation={selectedLocation}
           unallocatedPoints={unallocatedPoints}
@@ -119,36 +121,15 @@ export function ArmorDiagramPanel({
                 onLocationClick={onLocationClick}
               />
             )}
-          {armorDiagramMode === 'silhouette' &&
-            armorDiagramVariant === 'neon-operator' && (
-              <NeonOperatorDiagram
-                armorData={armorData}
-                selectedLocation={selectedLocation}
-                unallocatedPoints={unallocatedPoints}
-                footerVisibility={footerVisibility}
-                onLocationClick={onLocationClick}
-              />
-            )}
-          {armorDiagramMode === 'silhouette' &&
-            armorDiagramVariant === 'tactical-hud' && (
-              <TacticalHUDDiagram
-                armorData={armorData}
-                selectedLocation={selectedLocation}
-                unallocatedPoints={unallocatedPoints}
-                footerVisibility={footerVisibility}
-                onLocationClick={onLocationClick}
-              />
-            )}
-          {armorDiagramMode === 'silhouette' &&
-            armorDiagramVariant === 'premium-material' && (
-              <PremiumMaterialDiagram
-                armorData={armorData}
-                selectedLocation={selectedLocation}
-                unallocatedPoints={unallocatedPoints}
-                footerVisibility={footerVisibility}
-                onLocationClick={onLocationClick}
-              />
-            )}
+          {armorDiagramMode === 'silhouette' && SilhouetteDiagram && (
+            <SilhouetteDiagram
+              armorData={armorData}
+              selectedLocation={selectedLocation}
+              unallocatedPoints={unallocatedPoints}
+              footerVisibility={footerVisibility}
+              onLocationClick={onLocationClick}
+            />
+          )}
         </>
       )}
     </div>

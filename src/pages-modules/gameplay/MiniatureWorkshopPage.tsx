@@ -1,8 +1,3 @@
-/**
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
- */
 import Link from 'next/link';
 import React, { useMemo, useRef, useState } from 'react';
 

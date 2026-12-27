@@ -1,10 +1,3 @@
-/**
- * Type definitions for `usePilotStore` extracted to keep the main
- * store file under the per-file line budget. Imported by the store
- * itself and by the per-domain slice modules so each slice can typecheck
- * its `set` / `get` signatures against the same shared shape.
- */
-
 import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
 
 import {
@@ -99,10 +92,6 @@ export interface PilotStoreActions {
   savePilotAwards: (id: string) => Promise<boolean>;
   /** Delete a pilot */
   deletePilot: (id: string) => Promise<boolean>;
-  /** Select a pilot */
-  selectPilot: (id: string | null) => void;
-  /** Get selected pilot */
-  getSelectedPilot: () => IPilot | null;
   /** Improve gunnery skill, at the price of a campaign when given its terms */
   improveGunnery: (
     pilotId: string,
@@ -113,10 +102,6 @@ export interface PilotStoreActions {
     pilotId: string,
     terms?: CampaignSkillTerms,
   ) => Promise<boolean>;
-  /** Apply wound to pilot */
-  applyWound: (pilotId: string) => Promise<boolean>;
-  /** Heal pilot wounds */
-  healWounds: (pilotId: string) => Promise<boolean>;
   /**
    * Purchase a Phase 5 SPA. Hits the unified endpoint with `spaId`,
    * forwarding the designation; the server decides whether the pilot is

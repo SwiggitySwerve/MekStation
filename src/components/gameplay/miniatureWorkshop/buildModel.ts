@@ -1,6 +1,5 @@
 import type { Accent, IMiniatureRecipe, Pack } from './recipe';
 
-/** @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md */
 import {
   MechPartGroup,
   MechPartMaterial,
@@ -206,11 +205,10 @@ function addAccents(
     };
     const start = list.parts.length;
     mount(center, 'socket-' + i);
-    if (mirror === 'pair')
+    if (mirror === 'pair') {
       mount([-center[0], center[1], center[2]], 'socket-l-' + i);
-    if (mirror === 'pair')
       list.pair('accent-' + i, color, group, center, size, bevel, tilt);
-    else list.add('accent-' + i, color, group, center, size, bevel, tilt);
+    } else list.add('accent-' + i, color, group, center, size, bevel, tilt);
     for (let k = start; k < list.parts.length; k++) {
       const part = list.parts[k]!;
       const side =

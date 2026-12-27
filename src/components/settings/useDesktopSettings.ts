@@ -51,8 +51,6 @@ interface UseDesktopSettingsResult {
   settings: IDesktopSettings;
   /** Whether settings are loading */
   isLoading: boolean;
-  /** Last error message */
-  error: string | null;
   /** Whether running in Electron */
   isElectron: boolean;
   /** Update settings */
@@ -71,7 +69,6 @@ export function useDesktopSettings(): UseDesktopSettingsResult {
   const api = useElectron();
   const [settings, setSettings] = useState<IDesktopSettings>(DEFAULT_SETTINGS);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const owner = useRef<{ readonly api: typeof api } | null>(null);
 
   useLayoutEffect(() => {
@@ -93,16 +90,12 @@ export function useDesktopSettings(): UseDesktopSettingsResult {
 
     try {
       setIsLoading(true);
-      setError(null);
       const loadedSettings = await api.getSettings();
       if (isCurrent() && loadedSettings) {
         setSettings(loadedSettings);
       }
     } catch (err) {
       if (!isCurrent()) return;
-      const message =
-        err instanceof Error ? err.message : 'Failed to load settings';
-      setError(message);
       logger.error('Failed to load settings:', err);
     } finally {
       if (isCurrent()) setIsLoading(false);
@@ -152,14 +145,11 @@ export function useDesktopSettings(): UseDesktopSettingsResult {
         if (result.success) {
           // Optimistically update local state
           setSettings((prev) => ({ ...prev, ...updates }));
-        } else {
-          setError(result.error ?? 'Failed to update settings');
         }
         return result;
       } catch (err) {
         const message =
           err instanceof Error ? err.message : 'Failed to update settings';
-        if (isCurrent()) setError(message);
         return { success: false, error: message };
       }
     },
@@ -180,14 +170,11 @@ export function useDesktopSettings(): UseDesktopSettingsResult {
       if (result.success) {
         // Reload settings to get defaults
         await loadSettings();
-      } else {
-        setError(result.error ?? 'Failed to reset settings');
       }
       return result;
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Failed to reset settings';
-      if (isCurrent()) setError(message);
       return { success: false, error: message };
     }
   }, [api, loadSettings]);
@@ -195,7 +182,6 @@ export function useDesktopSettings(): UseDesktopSettingsResult {
   return {
     settings,
     isLoading,
-    error,
     isElectron: api !== null,
     updateSettings,
     resetSettings,

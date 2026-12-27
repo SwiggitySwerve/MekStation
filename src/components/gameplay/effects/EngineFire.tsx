@@ -2,14 +2,13 @@ import React, { useMemo } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
-
 import motion from './boardMotion.module.css';
 import {
   effectAnchorForLocation,
   isEngineCriticalEvent,
   toDomToken,
 } from './damageEffectHelpers';
+import { useEffectiveReducedMotion } from './primitives/shared';
 
 const FLAME_PATH = 'M 0 -18 C 10 -8 12 4 0 16 C -12 5 -9 -8 0 -18 Z';
 
@@ -30,8 +29,7 @@ export function EngineFire({
   y = 0,
   prefersReducedMotion,
 }: EngineFireProps): React.ReactElement | null {
-  const systemPrefersReducedMotion = usePrefersReducedMotion();
-  const reducedMotion = prefersReducedMotion ?? systemPrefersReducedMotion;
+  const reducedMotion = useEffectiveReducedMotion(prefersReducedMotion);
   const projectedCritCount = useMemo(
     () => engineCritCount ?? countEngineCrits(unitId, events),
     [engineCritCount, events, unitId],

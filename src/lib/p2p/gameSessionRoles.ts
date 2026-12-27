@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/p2p/gameSessionEnvelope';
+
 import { getActiveRoom, getLocalPeerId } from './SyncProvider';
 
 export const GAME_SESSION_AWARENESS_FIELD = 'gameSession';
@@ -82,26 +84,14 @@ export function deriveLocalMatchStatusFromAwareness(
   const local = current.find((peer) => peer.peerId === localPeerId);
   if (!local) return null;
 
-  if (local.role === 'host') {
-    const hadGuest = previous.some(
-      (peer) => peer.role === 'guest' && peer.peerId !== localPeerId,
-    );
-    const hasGuest = current.some(
-      (peer) => peer.role === 'guest' && peer.peerId !== localPeerId,
-    );
-    if (hadGuest && !hasGuest) return 'guestPending';
-    if (hasGuest) return 'live';
-    return null;
+  const isHost = local.role === 'host';
+  const otherRole: GameSessionPeerRole = isHost ? 'guest' : 'host';
+  const isOtherPeer = (peer: IGameSessionAwarenessState): boolean =>
+    peer.role === otherRole && peer.peerId !== localPeerId;
+  if (current.some(isOtherPeer)) return 'live';
+  if (previous.some(isOtherPeer)) {
+    return isHost ? 'guestPending' : 'hostPending';
   }
-
-  const hadHost = previous.some(
-    (peer) => peer.role === 'host' && peer.peerId !== localPeerId,
-  );
-  const hasHost = current.some(
-    (peer) => peer.role === 'host' && peer.peerId !== localPeerId,
-  );
-  if (hadHost && !hasHost) return 'hostPending';
-  if (hasHost) return 'live';
   return null;
 }
 
@@ -173,8 +163,4 @@ function readGameSessionAwarenessState(
 
 function isGameSessionPeerRole(value: unknown): value is GameSessionPeerRole {
   return value === 'host' || value === 'guest';
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

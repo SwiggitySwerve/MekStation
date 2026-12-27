@@ -5,7 +5,6 @@
  * scripts/miniatures/weaponSizes.ts remakes whole from the reviewed table of
  * gun modules. A round housing is no module and has no entry there, so its
  * two numbers stand here, at drumBox.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { getWeightClass, WeightClass } from '@/types/enums/WeightClass';
 

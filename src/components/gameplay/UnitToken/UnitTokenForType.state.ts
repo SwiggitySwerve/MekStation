@@ -38,17 +38,9 @@ export function renderTimeToken({
   readonly displayPosition: IHexCoordinate;
   readonly isAnimating: boolean;
   readonly facing: IUnitToken['facing'];
-  readonly isValidTarget: boolean | undefined;
+  readonly isValidTarget: boolean;
 }): IUnitToken {
   return isAnimating
-    ? ({
-        ...token,
-        isValidTarget,
-        facing,
-      } as IUnitToken)
-    : ({
-        ...token,
-        isValidTarget,
-        position: displayPosition,
-      } as IUnitToken);
+    ? { ...token, isValidTarget, facing }
+    : { ...token, isValidTarget, position: displayPosition };
 }

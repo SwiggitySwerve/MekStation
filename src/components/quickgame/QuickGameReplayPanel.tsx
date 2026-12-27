@@ -43,20 +43,6 @@ export interface IQuickGameReplayPanelProps {
 
 /**
  * Renders the in-page replay viewer for a completed quick-game.
- *
- * Composition:
- * - `useSharedReplayPlayer({ gameId, events })` owns scrubber + playback
- *   state. The panel never instantiates a separate replay state machine
- *   (per spec scenario "Scrubber state is owned by useSharedReplayPlayer").
- * - `useHexMapStateFromEvents(events, currentSequence)` projects the
- *   event log up to the current scrubber position into hex-map tokens +
- *   terrain.
- * - The standalone and results pages share the replay footer, including
- *   its event markers, controls and current stage.
- *
- * Empty-events guard: when `events.length === 0` (the encounter ended
- * without persisting an event log) the panel renders a friendly
- * placeholder instead of mounting the player.
  */
 export function QuickGameReplayPanel({
   gameId,
@@ -67,17 +53,8 @@ export function QuickGameReplayPanel({
   const namedEvents = useReplayDesignNames(events);
   const currentLine = useReplayCurrentLine(namedEvents, replay.currentIndex);
 
-  // Pure projection — re-derives on every `currentSequence` tick. The
-  // hook is memoized internally so the projection only re-walks the
-  // event log when `currentSequence` actually changes.
   const hexMapState = useNamedReplayMap(namedEvents, replay.currentSequence);
 
-  // Per `add-replay-step-and-effect-animations` (tactical-map-interface
-  // delta — "Replay Movement Step Animation Playback"): drive the
-  // shared `useAnimationQueue` from the same event log + cursor so
-  // tokens visually walk through their step chains during scrub. The
-  // `mapId` is scoped to this surface so it never collides with a co-
-  // mounted live-play queue.
   useReplayMovementAnimations(events, replay.currentSequence, {
     mapId: 'quickgame-replay',
   });

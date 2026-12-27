@@ -6,8 +6,9 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { QuickSimResultPanel } from '@/components/gameplay/QuickSimResultPanel';
 import { useToast } from '@/components/shared/Toast';
-import { PageLayout } from '@/components/ui';
+import { Notice, PageLayout } from '@/components/ui';
 import { useQuickResolve } from '@/hooks/useQuickResolve';
 import {
   buildEncounterDetailHref,
@@ -22,10 +23,8 @@ import {
   buildQuickSimBreadcrumbs,
   getQuickSimInitialState,
   QuickSimControls,
-  QuickSimError,
   QuickSimPreDispatch,
   QuickSimProgress,
-  QuickSimResult,
   usePreparedQuickSimBattle,
   useQuickSimCancellationTracking,
 } from '@/pages-modules/gameplay/encounters/quickSimPage.helpers';
@@ -124,14 +123,6 @@ export default function QuickSimResultPage(): React.ReactElement {
     await mutate({ runs: runCount });
   }, [battle, mutate, runCount]);
 
-  const handleRerun = useCallback(async () => {
-    if (!battle) return;
-    setWasCancelled(false);
-    reset();
-    setHasDispatched(true);
-    await mutate({ runs: runCount });
-  }, [battle, mutate, reset, runCount]);
-
   const { campaignId, missionId } = routeIdentity;
   const breadcrumbs = useMemo(
     () =>
@@ -185,14 +176,18 @@ export default function QuickSimResultPage(): React.ReactElement {
           />
         )}
 
-        {error && !isRunning && <QuickSimError error={error} />}
+        {error && !isRunning && (
+          <Notice className="mb-6" data-testid="quick-sim-error">
+            {error}
+          </Notice>
+        )}
 
         {!isRunning && displayResult && (
-          <QuickSimResult
-            battle={battle}
-            displayResult={displayResult}
-            showPartialBanner={showPartialBanner}
-            onRerun={() => void handleRerun()}
+          <QuickSimResultPanel
+            result={displayResult}
+            unitMeta={battle?.gameUnits}
+            partial={showPartialBanner}
+            onRerun={() => void handleStart()}
           />
         )}
 

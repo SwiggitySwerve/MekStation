@@ -361,20 +361,8 @@ export function DeploymentZonePreview({
  */
 function prettyTerrainLabel(terrain: TerrainType): string {
   switch (terrain) {
-    case TerrainType.Clear:
-      return 'Clear';
-    case TerrainType.LightWoods:
-      return 'Light Woods';
-    case TerrainType.HeavyWoods:
-      return 'Heavy Woods';
     case TerrainType.Building:
       return 'Urban / Buildings';
-    case TerrainType.Rough:
-      return 'Rough';
-    case TerrainType.Road:
-      return 'Road';
-    case TerrainType.Pavement:
-      return 'Pavement';
     default:
       return terrain
         .replace(/_/g, ' ')

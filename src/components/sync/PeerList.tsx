@@ -1,31 +1,16 @@
-/**
- * PeerList Component
- * Displays connected peers in a P2P sync room with visual hierarchy.
- */
 import React from 'react';
 
 import type { IPeer } from '@/lib/p2p/types';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 interface PeerListProps {
-  /** List of connected peers */
   peers: readonly IPeer[];
   /** Local peer ID to mark with "(you)" indicator */
   localPeerId: string | null;
-  /** Local peer display name */
   localPeerName?: string;
-  /** Additional CSS classes */
   className?: string;
 }
-
-// =============================================================================
-// Helper Components
-// =============================================================================
 
 interface PeerItemProps {
   peer: IPeer;
@@ -38,7 +23,6 @@ function PeerItem({ peer, isLocal }: PeerItemProps): React.ReactElement {
 
   return (
     <li className="bg-surface-base/30 border-border-theme-subtle/50 flex items-center gap-3 rounded-lg border px-3 py-2">
-      {/* Avatar */}
       <div
         className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${
           isLocal

@@ -19,29 +19,15 @@ export const SkeletonInput: React.FC<{
 );
 
 // Skeleton select dropdown
-export const SkeletonSelect: React.FC<{
-  className?: string;
-  width?: string;
-}> = ({ className = '', width = 'w-full' }) => (
-  <div
-    className={`${width} bg-surface-raised/50 border-border-theme/50 animate-pulse rounded border px-2 py-1 ${className}`}
-    style={{ height: '32px' }}
-  >
-    <div className="bg-border-theme/50 mt-1 h-4 rounded"></div>
-  </div>
-);
+export const SkeletonSelect: React.FC<
+  React.ComponentProps<typeof SkeletonInput>
+> = (props) => <SkeletonInput {...props} />;
 
 // Skeleton text display (for calculated values)
-export const SkeletonText: React.FC<{ className?: string; width?: string }> = ({
-  className = '',
-  width = 'w-16',
-}) => (
-  <div
-    className={`${width} bg-surface-raised/50 border-border-theme/50 animate-pulse rounded border px-2 py-1 ${className}`}
-    style={{ height: '32px' }}
-  >
-    <div className="bg-border-theme/50 mt-1 h-4 rounded"></div>
-  </div>
+export const SkeletonText: React.FC<
+  React.ComponentProps<typeof SkeletonInput>
+> = ({ width = 'w-16', ...props }) => (
+  <SkeletonInput {...props} width={width} />
 );
 
 // Compound skeleton for form sections

@@ -103,9 +103,10 @@ export function CombatPlanningPanel({
     [plannedMovement, setPlannedMovement],
   );
 
-  // Plan is "ready" when the player picked a destination distinct
-  // from their starting hex AND a facing. Same-hex destination would
-  // mean "no movement" — covered by the Stationary type instead.
+  // Plan is "ready" when the player picked a destination distinct from
+  // their starting hex. MovementPlanningSection asks for a facing as well.
+  // Same-hex destination would mean "no movement" — covered by the
+  // Stationary type instead.
   const planReady = useMemo(() => {
     return isMovementPlanReady(plannedMovement, selected);
   }, [plannedMovement, selected]);
@@ -138,13 +139,6 @@ export function CombatPlanningPanel({
         onCommit={commitPlannedMovement}
       />
     );
-  }
-
-  // The weapon-attack phase renders NOTHING here — the Attack Intent Composer
-  // in the tactical dock is the sole declaration surface, and no second
-  // surface may mutate the attack plan or commit declarations.
-  if (phase === GamePhase.WeaponAttack) {
-    return null;
   }
 
   if (phase === GamePhase.PhysicalAttack) {

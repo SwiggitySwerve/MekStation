@@ -24,6 +24,7 @@ import { losOptionsForEndpoints } from '@/utils/gameplay/lineOfSight.occupied';
 import { classifyLOS } from '@/utils/overlays/losClassifier';
 
 import { coordsEqual } from './areaBoundary';
+import { optionalListEqual } from './FiringArcOverlay';
 import { BlockerAnnotation } from './LineOfSightOverlay.annotations';
 import {
   combatProjectionDataAttributes,
@@ -63,16 +64,6 @@ const LOS_STYLES: Record<LOSOverlayState, LOSStyle> = {
   blocked: { stroke: '#dc2626' },
 };
 
-function optionalRulesEqual(
-  left: readonly string[] | undefined,
-  right: readonly string[] | undefined,
-): boolean {
-  if (left === right) return true;
-  if (left === undefined || right === undefined) return false;
-  if (left.length !== right.length) return false;
-  return left.every((rule, index) => rule === right[index]);
-}
-
 export function areLineOfSightOverlayPropsEqual(
   previous: LineOfSightOverlayProps,
   next: LineOfSightOverlayProps,
@@ -82,7 +73,7 @@ export function areLineOfSightOverlayPropsEqual(
     coordsEqual(previous.target, next.target) &&
     previous.grid === next.grid &&
     previous.enabled === next.enabled &&
-    optionalRulesEqual(previous.optionalRules, next.optionalRules) &&
+    optionalListEqual(previous.optionalRules, next.optionalRules) &&
     previous.losContext === next.losContext &&
     previous.losUnits === next.losUnits &&
     previous.observerUnitId === next.observerUnitId &&
@@ -125,20 +116,20 @@ function LOSStateBadge({
   start,
   end,
   announcement,
-  combatProjection,
+  combatProjectionAttributes,
   projection,
 }: {
   readonly classification: LOSClassification;
   readonly start: { readonly x: number; readonly y: number };
   readonly end: { readonly x: number; readonly y: number };
   readonly announcement: string;
-  readonly combatProjection?: ICombatRangeHex;
+  readonly combatProjectionAttributes: ReturnType<
+    typeof combatProjectionDataAttributes
+  >;
   readonly projection: ITabletopOverlayProjection | null;
 }): React.ReactElement {
   const label = losStateLabel(classification.state);
   const width = label.length * 6 + 12;
-  const combatProjectionAttributes =
-    combatProjectionDataAttributes(combatProjection);
 
   return (
     <g
@@ -289,7 +280,7 @@ function LineOfSightOverlayComponent({
         start={start}
         end={end}
         announcement={announcement}
-        combatProjection={combatProjection}
+        combatProjectionAttributes={combatProjectionAttributes}
         projection={projection}
       />
       {classification.blockerAnnotations.map((annotation) => (

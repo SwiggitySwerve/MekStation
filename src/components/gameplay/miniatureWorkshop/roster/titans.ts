@@ -1,6 +1,5 @@
 /** Titans lane: original art directions for 95 to 200 ton bipeds.
  * Presentation data only; left and right are the figure's own sides.
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
  */
 import { model } from '../recipe';
 

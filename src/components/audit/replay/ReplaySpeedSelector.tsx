@@ -1,11 +1,7 @@
-/**
- * ReplaySpeedSelector Component
- * Speed selection control for replay playback.
- */
-
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { useCloseOnOutsideMouseDown } from '@/hooks/audit/useCloseOnOutsideMouseDown';
 import {
   type PlaybackSpeed,
   PLAYBACK_SPEEDS,
@@ -14,29 +10,12 @@ import {
   getPrevSpeed,
 } from '@/hooks/replay';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface ReplaySpeedSelectorProps {
   /** Current playback speed */
   speed: PlaybackSpeed;
   /** Speed change handler */
   onSpeedChange: (speed: PlaybackSpeed) => void;
-  /** Optional additional class names */
-  className?: string;
-  /**
-   * Where the speed menu opens. `up` (default) suits bottom transport bars;
-   * use `down` when the selector sits at the top edge of the page.
-   */
-  menuDirection?: 'up' | 'down';
-  /** Hide the gauge and chevron below the `sm` breakpoint to save width. */
-  compact?: boolean;
 }
-
-// =============================================================================
-// Speed Display Config
-// =============================================================================
 
 const SPEED_COLORS: Record<PlaybackSpeed, string> = {
   0.25: 'text-cyan-400',
@@ -47,50 +26,16 @@ const SPEED_COLORS: Record<PlaybackSpeed, string> = {
   8: 'text-rose-400',
 };
 
-// =============================================================================
-// Component
-// =============================================================================
-
 export function ReplaySpeedSelector({
   speed,
   onSpeedChange,
-  className = '',
-  menuDirection = 'up',
-  compact = false,
 }: ReplaySpeedSelectorProps): React.ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const decorationClass = compact ? 'hidden sm:inline-flex' : 'inline-flex';
-  const menuPositionClass =
-    menuDirection === 'down'
-      ? 'slide-in-from-top-2 top-full right-0 mt-1 max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain'
-      : 'slide-in-from-bottom-2 bottom-full left-0 mb-2';
+  useCloseOnOutsideMouseDown(isOpen, setIsOpen, dropdownRef, buttonRef);
 
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node) &&
-        buttonRef.current &&
-        !buttonRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
-
-  // Handle keyboard navigation
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -106,7 +51,6 @@ export function ReplaySpeedSelector({
     [speed, onSpeedChange],
   );
 
-  // Handle speed selection
   const handleSelectSpeed = useCallback(
     (newSpeed: PlaybackSpeed) => {
       onSpeedChange(newSpeed);
@@ -116,25 +60,23 @@ export function ReplaySpeedSelector({
     [onSpeedChange],
   );
 
-  // Toggle dropdown
   const handleToggle = useCallback(() => {
     setIsOpen((prev) => !prev);
   }, []);
 
   return (
-    <div className={`relative ${className}`}>
-      {/* Trigger Button */}
+    <div className="relative">
       <button
         ref={buttonRef}
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
-        className={`bg-surface-raised/60 border-border-theme-subtle hover:bg-surface-raised hover:border-border-theme touch-target flex items-center justify-center rounded-lg border py-2 ${compact ? 'gap-1 px-2 sm:gap-2 sm:px-3' : 'gap-2 px-3'} transition-all duration-150 ${isOpen ? 'ring-accent/30 border-border-theme ring-2' : ''} `}
+        className={`bg-surface-raised/60 border-border-theme-subtle hover:bg-surface-raised hover:border-border-theme touch-target flex items-center justify-center gap-1 rounded-lg border px-2 py-2 transition-all duration-150 sm:gap-2 sm:px-3 ${isOpen ? 'ring-accent/30 border-border-theme ring-2' : ''} `}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`Playback Speed: ${formatSpeed(speed)}`}
         title="Playback Speed (+/- to adjust)"
       >
-        <span className={decorationClass} aria-hidden="true">
+        <span className="hidden sm:inline-flex" aria-hidden="true">
           <AppIcon name="speed" size="inline" />
         </span>
         <span
@@ -142,16 +84,15 @@ export function ReplaySpeedSelector({
         >
           {formatSpeed(speed)}
         </span>
-        <span className={decorationClass} aria-hidden="true">
+        <span className="hidden sm:inline-flex" aria-hidden="true">
           <AppIcon name="chevron-down" size="inline" />
         </span>
       </button>
 
-      {/* Dropdown Menu */}
       {isOpen && (
         <div
           ref={dropdownRef}
-          className={`bg-surface-raised/95 border-border-theme animate-in fade-in absolute z-50 min-w-[120px] ${menuPositionClass} rounded-lg border py-1 shadow-xl backdrop-blur-md duration-150`}
+          className={`bg-surface-raised/95 border-border-theme animate-in fade-in slide-in-from-top-2 absolute top-full right-0 z-50 mt-1 max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-w-[120px] overflow-y-auto overscroll-contain rounded-lg border py-1 shadow-xl backdrop-blur-md duration-150`}
           role="listbox"
           aria-label="Select Playback Speed"
         >

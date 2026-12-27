@@ -1,8 +1,6 @@
 /**
  * A fixed appearance is selected by a canonical design ID within a specific
  * workshop body. It carries no armament data or simulation authority.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureIdentity, MiniatureLevel } from './format';
 
@@ -256,14 +254,17 @@ export function mountPartsErrors(
   const models: readonly IMiniatureAsset[] =
     'models' in pack ? pack.models : pack.bodies.flatMap((body) => body.models);
   for (const model of models) {
-    const trial = model.mountTrial;
-    if (!trial || trial.parts === undefined) {
+    const reportCollision = () => {
       if (validBodies.has(model.id)) {
         errors.push({
           id: model.id,
           reason: MountPartsErrorReason.BodyIdCollision,
         });
       }
+    };
+    const trial = model.mountTrial;
+    if (!trial || trial.parts === undefined) {
+      reportCollision();
       continue;
     }
     if (pack.version === 1) {
@@ -296,12 +297,7 @@ export function mountPartsErrors(
       });
       continue;
     }
-    if (validBodies.has(model.id)) {
-      errors.push({
-        id: model.id,
-        reason: MountPartsErrorReason.BodyIdCollision,
-      });
-    }
+    reportCollision();
   }
   return errors;
 }

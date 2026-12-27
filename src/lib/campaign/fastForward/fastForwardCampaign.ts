@@ -27,11 +27,8 @@
  *     day the waiting outcomes are applied at once, as an ordinary launch
  *     does, so that battle starts from the condition the first one left.
  *
- * The combat runner itself (group 3 of this change) does not exist yet.
- * Per task 2.1, the hand-off to it is an injected callback
- * (`FastForwardBattleRunner`) — the driver only needs to detect newly
- * bridged scenarios and offer them to whatever runner the caller supplies;
- * a caller with no runner still gets an honest `scenariosBridged` count.
+ * The battle runner is an optional injected callback
+ * (`FastForwardBattleRunner`); without one, `scenariosBridged` is still counted.
  * Newly bridged scenarios are detected by diffing
  * `campaign.bridgedScenarioIds` day over day — the ONLY writer of that
  * field is `scenarioEncounterBridgeProcessor`
@@ -55,9 +52,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import { NobodyCanDeployError } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
-// =============================================================================
-// Types
-// =============================================================================
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
@@ -90,13 +84,7 @@ export interface FastForwardCampaignParams {
    * rather than by a flag read, so no existing driver changes shape.
    */
   readonly launchHeadFetch?: typeof fetch;
-  /**
-   * Upper bound on drain-day iterations before the driver fails loud
-   * instead of looping forever on an outcome that never drains (e.g. one
-   * published with neither `contractId` nor `scenarioId`, which
-   * `isCampaignLinkedOutcome` would never have enqueued in the first
-   * place — this bound is a safety net, not the expected path).
-   */
+  /** Most drain days to run before failing with outcomes still queued. */
   readonly maxDrainDays?: number;
 }
 
@@ -159,15 +147,8 @@ export async function fastForwardCampaign(
     );
   }
 
-  // (a) Subscription liveness (design D5 rule 1) — touching the singleton
-  // getter constructs the store and registers its combat-outcome-bus
-  // listener before the loop below can run a single day, let alone a
-  // battle. `switchCampaign` is the real production action for loading a
-  // campaign into the store (also seeds forcesStore/missionsStore from the
-  // campaign's own forces/missions maps) — never a raw `setState` bypass.
-  // `useCampaignStore` follows Zustand's `use*` naming convention but is a
-  // plain lazy-init function (not a React hook) — safe to call from a
-  // headless driver (same precedent as `src/lib/e2e/storeExposure.ts`).
+  // `useCampaignStore` is a lazy singleton getter, not a React hook;
+  // `switchCampaign` then loads the campaign the way production does.
   // oxlint-disable-next-line react-hooks/rules-of-hooks
   const store = useCampaignStore();
   store.getState().switchCampaign(campaign);
@@ -206,10 +187,6 @@ export async function fastForwardCampaign(
     (campaign as ICampaignWithBridgeState).bridgedScenarioIds ?? [],
   );
 
-  // (c) After every `advanceDay()`, diff `bridgedScenarioIds` against what
-  // we've already seen. Only `scenarioEncounterBridgeProcessor` ever
-  // writes this field (see module doc), so a nonempty diff proves the
-  // registered pipeline generated and bridged the scenario this day.
   // Returns one sentence for each battle that found nobody able to deploy.
   async function handleNewlyBridged(
     afterDay: ICampaign,
@@ -220,9 +197,6 @@ export async function fastForwardCampaign(
     const nextIds = extended.bridgedScenarioIds ?? [];
     const newIds = nextIds.filter((id) => !seenScenarioIds.has(id));
     seenScenarioIds = new Set(nextIds);
-    if (newIds.length === 0) {
-      return notFought;
-    }
     scenariosBridged.push(...newIds);
     if (!params.runBridgedScenario) {
       return notFought;
@@ -267,7 +241,7 @@ export async function fastForwardCampaign(
   }
 
   // (b) Loop the store's registered-pipeline `advanceDay` action.
-  async function advanceOneDay(): Promise<DayReport> {
+  async function advanceOneDay(): Promise<void> {
     const outcome = await store.getState().advanceDay();
     if (!outcome) {
       throw new Error(
@@ -280,7 +254,6 @@ export async function fastForwardCampaign(
         ? outcome
         : { ...outcome, battlesNotFought };
     dayReports.push(report);
-    return report;
   }
 
   for (let day = 0; day < params.days; day += 1) {

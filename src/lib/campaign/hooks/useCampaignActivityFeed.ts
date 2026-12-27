@@ -70,8 +70,6 @@ export function campaignActivityFeedCacheKey(
 }
 
 export function _resetCampaignActivityFeedInFlightForTest(): void {
-  // forEach rather than for-of: this tsconfig targets ES5, where a Map
-  // iterator cannot be spread or iterated without downlevelIteration.
   inFlight.forEach((entry) => {
     entry.controller.abort();
   });
@@ -288,10 +286,7 @@ export function useCampaignActivityFeed(
     setAuthoritative({ key: viewerKey, outcome: loadingFeed() });
     run();
 
-    const onFocus = (): void => {
-      run();
-    };
-    window.addEventListener('focus', onFocus);
+    window.addEventListener('focus', run);
 
     const transport = getActiveCampaignSyncTransport(sessionId);
     const unsubscribe = transport?.onFrame((message: IServerMessage) => {
@@ -304,7 +299,7 @@ export function useCampaignActivityFeed(
 
     return () => {
       cancelled = true;
-      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('focus', run);
       unsubscribe?.();
       releaseCurrent?.();
     };

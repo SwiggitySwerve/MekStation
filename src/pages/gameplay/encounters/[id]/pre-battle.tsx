@@ -1,8 +1,4 @@
 import type { NextRouter } from 'next/router';
-/**
- * Pre-Battle Screen
- * Shows force comparison, scenario info, and mode selection before launching an encounter.
- */
 
 import Head from 'next/head';
 import { useRouter } from 'next/router';
@@ -36,6 +32,10 @@ import {
   EncounterBattleRules,
   useEncounterBattleRules,
 } from '@/pages-modules/gameplay/encounters/EncounterBattleRules';
+import {
+  findForceById,
+  getEncounterTemplate,
+} from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import { ModeSelection } from '@/pages-modules/gameplay/encounters/ModeSelection';
 import {
   PilotsNotLoadedNotice,
@@ -71,7 +71,7 @@ import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
-import { EncounterStatus, SCENARIO_TEMPLATES } from '@/types/encounter';
+import { EncounterStatus } from '@/types/encounter';
 import { encounterForceName } from '@/utils/encounterForceName';
 import {
   buildPreBattleForceSummaries,
@@ -181,14 +181,7 @@ function useForceSummaries({
   return { playerSummary, opponentSummary, briefedAllies };
 }
 
-/**
- * Parse an optional `?seed=N` debug override from a Pages Router query
- * value. Mirrors the MP WS upgrade handler's seed parse (`multiplayerHttpServer.js`):
- * take the first value when the query key repeats, base-10 integer parse,
- * then a finite-number guard so a malformed/garbage query can never throw
- * or produce a NaN seed — it just falls through to the caller's `Date.now()`
- * fallback (design D5/R5).
- */
+/** A debug seed from the address (`?seed=N`), when it is a number. */
 function parseSeedOverride(
   value: string | string[] | undefined,
 ): number | undefined {
@@ -299,15 +292,12 @@ export default function PreBattlePage(): React.ReactElement {
   const [unfinished, setUnfinished] = useState<ILaunchRetry | null>(null);
   const retry = unfinished?.encounterId === encounterId ? unfinished : null;
 
-  const template = encounter?.template
-    ? SCENARIO_TEMPLATES.find((item) => item.type === encounter.template)
-    : null;
-  const playerForce = encounter?.playerForce
-    ? forces.find((force) => force.id === encounter.playerForce?.forceId)
-    : undefined;
-  const opponentForce = encounter?.opponentForce
-    ? forces.find((force) => force.id === encounter.opponentForce?.forceId)
-    : undefined;
+  const template = getEncounterTemplate(encounter?.template);
+  const playerForce = findForceById(forces, encounter?.playerForce?.forceId);
+  const opponentForce = findForceById(
+    forces,
+    encounter?.opponentForce?.forceId,
+  );
   const vaultLoaded = usePilotSelector((state) => state.vaultLoaded);
   const pilotsMissing = usePilotsMissing(playerForce, opponentForce);
   const launchLinkage = encounter
@@ -390,18 +380,6 @@ export default function PreBattlePage(): React.ReactElement {
     Boolean(playerForce && opponentForce) && !retry && !pilotsMissing,
   );
 
-  const startAutoResolve = useCallback(() => {
-    void launchBattle('auto');
-  }, [launchBattle]);
-
-  const startInteractive = useCallback(() => {
-    void launchBattle('interactive');
-  }, [launchBattle]);
-
-  const startSpectator = useCallback(() => {
-    void launchBattle('spectator');
-  }, [launchBattle]);
-
   const { networked1v1Error, startNetworked1v1 } = useNetworked1v1Launch({
     createSyncRoom,
     router,
@@ -425,12 +403,8 @@ export default function PreBattlePage(): React.ReactElement {
 
   // Saving a setting reloads the encounter; the open page stays as it is.
   if (!isInitialized || (encountersLoading && !encounter)) {
-    // Hydration constraint: this branch is server-rendered, where
-    // encounterRouteIdentityFromRouter resolves no id (empty query, no
-    // window), while the client's first render recovers the id from
-    // window.location. Embedding encounterId here therefore produced an
-    // SSR/client href mismatch React 19 refuses to patch. The back link
-    // must stay identity-independent until hydration completes.
+    // The server does not know the id, so this link names none: it would
+    // differ between server and browser.
     return <PreBattleLoading backLink="/gameplay/encounters" />;
   }
 
@@ -641,9 +615,9 @@ export default function PreBattlePage(): React.ReactElement {
         {!retry && hasBothForces && rules.ready && !pilotsMissing && (
           <div className="mb-6">
             <ModeSelection
-              onAutoResolve={startAutoResolve}
-              onInteractive={startInteractive}
-              onSpectate={startSpectator}
+              onAutoResolve={() => void launchBattle('auto')}
+              onInteractive={() => void launchBattle('interactive')}
+              onSpectate={() => void launchBattle('spectator')}
               onNetworked1v1={startNetworked1v1}
               networked1v1DisabledReason={networked1v1Error}
               isResolving={isResolving}

@@ -7,7 +7,7 @@ import type { TabDisplayInfo } from './tabTypes';
 
 import { ToolbarHint } from '../shared/ToolbarHint';
 
-interface UnitActionsMenuProps {
+export interface UnitActionsMenuProps {
   tabs: readonly TabDisplayInfo[];
   activeTabId: string | null;
   onSelectTab: (id: string) => void;
@@ -16,6 +16,7 @@ interface UnitActionsMenuProps {
   onExport?: () => void;
   canExport: boolean;
   onOpenSavedHistory?: () => void;
+  /** Why saved history is unavailable, if it is */
   savedHistoryDisabledReason?: string | null;
 }
 

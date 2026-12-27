@@ -68,17 +68,9 @@ export function createBattleArmorStore(
         // construction inputs change) so consumers never see stale BV or stale
         // suit mass after editing armor, weapons, manipulators, class, etc.
         const set: BattleArmorStoreSet = (partial) => {
-          const applyAndDerive = (
-            state: BattleArmorStore,
-          ): BattleArmorStore => {
+          rawSet((state) => {
             const patch =
-              typeof partial === 'function'
-                ? (
-                    partial as (
-                      s: BattleArmorStore,
-                    ) => BattleArmorStore | Partial<BattleArmorStore>
-                  )(state)
-                : partial;
+              typeof partial === 'function' ? partial(state) : partial;
             const merged = {
               ...state,
               ...patch,
@@ -94,8 +86,7 @@ export function createBattleArmorStore(
               weightPerTrooper,
               bvBreakdown: calculateBattleArmorBVFromState(merged),
             };
-          };
-          rawSet((state) => applyAndDerive(state));
+          });
         };
 
         return {
@@ -150,16 +141,7 @@ export const BattleArmorStoreContext =
 export function useBattleArmorStore<T>(
   selector: (state: BattleArmorStore) => T,
 ): T {
-  const store = useContext(BattleArmorStoreContext);
-
-  if (!store) {
-    throw new Error(
-      'useBattleArmorStore must be used within a BattleArmorStoreProvider. ' +
-        'Wrap your component tree with <BattleArmorStoreContext.Provider>.',
-    );
-  }
-
-  return useStore(store, selector);
+  return useStore(useBattleArmorStoreApi(), selector);
 }
 
 /**

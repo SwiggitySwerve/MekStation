@@ -3,8 +3,6 @@ import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 /**
  * Hardpoint table registry factory and canonical procedural hardpoint table
  * builder (derived from BIPED_LOCATIONS, isBipedLocation, and hasRearArmor).
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 import {
@@ -24,6 +22,7 @@ import {
   type IChassisHardpointTable,
   type IHardpoint,
 } from './hardpoints';
+import { isRecord } from './hardpointValues';
 import { BIPED_LOCATION_SECTION, SECTION_TREE } from './sectionHierarchy';
 
 export interface IHardpointRegistry {
@@ -37,16 +36,11 @@ export interface IHardpointRegistry {
 }
 
 function extractChassisId(value: unknown): string {
-  if (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    typeof (value as Record<string, unknown>).chassisId === 'string'
-  ) {
-    const id = ((value as Record<string, unknown>).chassisId as string).trim();
-    if (id.length > 0) return id;
-  }
-  return '<unknown>';
+  const id =
+    isRecord(value) && typeof value.chassisId === 'string'
+      ? value.chassisId.trim()
+      : '';
+  return id || '<unknown>';
 }
 
 function locationSlug(location: MechLocation): string {
@@ -112,20 +106,15 @@ export function proceduralHardpointTable(
     const group = isUntwistedLegWeaponLocation(location)
       ? MechPartGroup.Lower
       : MechPartGroup.Upper;
-    hardpoints.push({
-      id: `${slug}/${HardpointFacing.FRONT}`,
-      section,
-      location,
-      facing: HardpointFacing.FRONT,
-      group,
-      anchor: { kind: HardpointAnchorKind.PROCEDURAL },
-    });
-    if (hasRearArmor(location)) {
+    const facings = hasRearArmor(location)
+      ? [HardpointFacing.FRONT, HardpointFacing.REAR]
+      : [HardpointFacing.FRONT];
+    for (const facing of facings) {
       hardpoints.push({
-        id: `${slug}/${HardpointFacing.REAR}`,
+        id: `${slug}/${facing}`,
         section,
         location,
-        facing: HardpointFacing.REAR,
+        facing,
         group,
         anchor: { kind: HardpointAnchorKind.PROCEDURAL },
       });

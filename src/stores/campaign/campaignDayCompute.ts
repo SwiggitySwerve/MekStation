@@ -135,10 +135,6 @@ function collectAppliedOutcomesForAudit(
     }
   }
 
-  if (appliedIds.length === 0) {
-    return [];
-  }
-
   const byMatchId = new Map<string, ICombatOutcome>();
   for (const outcome of [...queuedBeforeDay, ...recentlyApplied]) {
     byMatchId.set(outcome.matchId, outcome);

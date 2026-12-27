@@ -1,16 +1,6 @@
 /**
- * useCampaignDashboardSummary — derived state hook for the dashboard
- * (`add-campaign-command-center` Wave 6.1.B, task 2.1).
- *
- * Composes the 3 existing stores (campaign, roster, missions) into a
- * single `IDashboardSummary` shape that the 6 dashboard cards consume
- * directly. The cards see one cohesive object, never the raw stores,
- * which keeps each card decoupled from store layout drift and lets the
- * tests stub a fixture summary instead of standing up real stores.
- *
- * The hook subscribes to campaign and roster store slices through Zustand
- * selectors and memoizes the derived summary. Store updates to consumed
- * slices re-render the hook; deriving the summary has no other side effects.
+ * useCampaignDashboardSummary — the view model the dashboard cards read in
+ * place of the raw stores. Activity is left out: see `IDashboardSummary`.
  */
 
 import { useMemo } from 'react';
@@ -146,12 +136,6 @@ function countBattlesFought(
   ).size;
 }
 
-/**
- * Extract the active contract's days-remaining count. The Wave-4
- * campaign-command extensions store the contract list on the campaign
- * object — the dashboard reads it through a defensive cast so this hook
- * remains decoupled from the exact extension shape.
- */
 function extractActiveContractSummary(
   campaign: ICampaign | null,
 ): IActiveContractSummary {
@@ -159,16 +143,7 @@ function extractActiveContractSummary(
   if (!campaign || !contract) {
     return { contract: null };
   }
-  // The campaign-command extensions live in
-  // packages/engine/src/types/campaign/CampaignCommandExtensions.ts; rather than couple this
-  // hook to the full extension shape, we read defensively. The
-  // <ActiveContractCard> only needs name/employer/deadline/completion.
   const endDate = contract.endDate ? new Date(contract.endDate) : null;
-  // Surface the campaign's stored `deadlineDay` (already day-of-campaign).
-  // The dashboard's "days remaining" is `max(0, deadline - currentDay)`.
-  // currentDay is sourced from the day-advance summary; we approximate
-  // here by reading campaign.currentDate against startedDate. For Wave
-  // 6.1 the deadlineDay is treated as days-remaining directly.
   const daysRemaining =
     endDate && !Number.isNaN(endDate.getTime())
       ? Math.max(
@@ -305,9 +280,7 @@ function buildCampaignOperationsSummary(
     items.push({
       id: 'salvage-review',
       title: 'Salvage Review',
-      detail: `${salvageCount} allocation${
-        salvageCount === 1 ? '' : 's'
-      } still need accept, decline, or GM correction.`,
+      detail: `${plural(salvageCount, 'allocation')} still need accept, decline, or GM correction.`,
       href: `${campaignHref}/salvage`,
       ctaLabel: 'Review Salvage',
       priority: 'warning',
@@ -318,9 +291,7 @@ function buildCampaignOperationsSummary(
     items.push({
       id: 'repair-queue',
       title: 'Repair Queue Active',
-      detail: `${forceSnapshot.repairQueueDepth} repair ticket${
-        forceSnapshot.repairQueueDepth === 1 ? '' : 's'
-      } can affect mission readiness and operating cost.`,
+      detail: `${plural(forceSnapshot.repairQueueDepth, 'repair ticket')} can affect mission readiness and operating cost.`,
       href: `${campaignHref}/repair-bay`,
       ctaLabel: 'Open Repair Bay',
       priority: 'warning',
@@ -331,9 +302,7 @@ function buildCampaignOperationsSummary(
     items.push({
       id: 'medical-attention',
       title: 'Pilots Need Medical Attention',
-      detail: `${forceSnapshot.injuredPilotCount} injured pilot${
-        forceSnapshot.injuredPilotCount === 1 ? '' : 's'
-      } may block assignments or require recovery time.`,
+      detail: `${plural(forceSnapshot.injuredPilotCount, 'injured pilot')} may block assignments or require recovery time.`,
       href: `${campaignHref}/medical-bay`,
       ctaLabel: 'Open Medical Bay',
       priority: 'warning',
@@ -367,9 +336,7 @@ function buildCampaignOperationsSummary(
     items.push({
       id: 'gm-audit-review',
       title: 'GM Corrections',
-      detail: `${gmEventCount} approved correction${
-        gmEventCount === 1 ? '' : 's'
-      } can be reviewed without exposing private GM reasoning.`,
+      detail: `${plural(gmEventCount, 'approved correction')} can be reviewed without exposing private GM reasoning.`,
       href: `${campaignHref}/gm-ledger`,
       ctaLabel: 'Review Ledger',
       priority: 'routine',
@@ -411,7 +378,6 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
     store,
     (state) => state.pendingBattleOutcomes,
   );
-  const rosterUnits = useCampaignRosterStore((state) => state.units);
   const rosterPilots = useCampaignRosterStore((state) => state.pilots);
   const hostsSession = useHostsCoopSession(campaign?.coopSession);
   const vault = useVaultPilots();
@@ -423,7 +389,7 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
     if (!campaign) return null;
     const forceSnapshot = extractForceSnapshot(
       campaign,
-      rosterUnits,
+      undefined,
       rosterPilots,
     );
     const activeContract = extractActiveContractSummary(campaign);
@@ -449,13 +415,5 @@ export function useCampaignDashboardSummary(): IDashboardSummary | null {
     };
     // Campaign identity plus the slices the other cards read. Activity
     // is no longer a summary dependency — the feed hook owns that slice.
-  }, [
-    campaign,
-    map,
-    hostsSession,
-    pendingBattleOutcomes,
-    rosterPilots,
-    rosterUnits,
-    vault,
-  ]);
+  }, [campaign, map, hostsSession, pendingBattleOutcomes, rosterPilots, vault]);
 }

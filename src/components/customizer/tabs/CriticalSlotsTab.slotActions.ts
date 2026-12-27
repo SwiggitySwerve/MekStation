@@ -151,17 +151,46 @@ function selectClickedEquipment(
   onSelectEquipment?.(nextSelection);
 }
 
-export function handleSlotClickAction({
-  readOnly,
-  selectedEquipment,
-  location,
-  slotIndex,
-  getLocationData,
-  getAssignableSlots,
-  configuration,
-  updateEquipmentLocation,
-  onSelectEquipment,
-}: SlotClickActionArgs): void {
+/** Place a mount at the slot when it fits there, then clear the selection. */
+function commitPlacement(
+  mount: IMountedEquipmentInstance,
+  {
+    location,
+    slotIndex,
+    getLocationData,
+    configuration,
+    updateEquipmentLocation,
+    onSelectEquipment,
+  }: Omit<EquipmentDropActionArgs, 'readOnly' | 'equipment' | 'equipmentId'>,
+): void {
+  const placement = placementAt(
+    mount,
+    location,
+    slotIndex,
+    getLocationData,
+    configuration,
+  );
+  if (!placement) return;
+  updateEquipmentLocation(
+    mount.instanceId,
+    location,
+    placement.slots,
+    undefined,
+    placement.spreadSlots,
+  );
+  onSelectEquipment?.(null);
+}
+
+export function handleSlotClickAction(args: SlotClickActionArgs): void {
+  const {
+    readOnly,
+    selectedEquipment,
+    location,
+    slotIndex,
+    getLocationData,
+    getAssignableSlots,
+    onSelectEquipment,
+  } = args;
   if (readOnly) return;
 
   const locData = getLocationData(location);
@@ -179,57 +208,18 @@ export function handleSlotClickAction({
   if (!selectedEquipment || clickedSlot?.type !== 'empty') return;
   if (!getAssignableSlots(location).includes(slotIndex)) return;
 
-  const placement = placementAt(
-    selectedEquipment,
-    location,
-    slotIndex,
-    getLocationData,
-    configuration,
-  );
-  if (!placement) return;
-  updateEquipmentLocation(
-    selectedEquipment.instanceId,
-    location,
-    placement.slots,
-    undefined,
-    placement.spreadSlots,
-  );
-  onSelectEquipment?.(null);
+  commitPlacement(selectedEquipment, args);
 }
 
-export function handleEquipmentDropAction({
-  readOnly,
-  equipment,
-  location,
-  slotIndex,
-  equipmentId,
-  getLocationData,
-  configuration,
-  updateEquipmentLocation,
-  onSelectEquipment,
-}: EquipmentDropActionArgs): void {
+export function handleEquipmentDropAction(args: EquipmentDropActionArgs): void {
+  const { readOnly, equipment, location, equipmentId } = args;
   if (readOnly) return;
 
   const eq = findEquipmentByInstanceId(equipment, equipmentId);
   if (!eq) return;
   if (!isOpenTo(eq, location)) return;
 
-  const placement = placementAt(
-    eq,
-    location,
-    slotIndex,
-    getLocationData,
-    configuration,
-  );
-  if (!placement) return;
-  updateEquipmentLocation(
-    equipmentId,
-    location,
-    placement.slots,
-    undefined,
-    placement.spreadSlots,
-  );
-  onSelectEquipment?.(null);
+  commitPlacement(eq, args);
 }
 
 export function handleEquipmentRemoveAction({

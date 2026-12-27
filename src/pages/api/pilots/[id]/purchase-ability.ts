@@ -27,23 +27,16 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService } from '@/services/pilots';
 import { type IPilot, IPilotAbilityDesignation } from '@/types/pilot';
 
-interface PurchaseRequestBody {
+interface AbilityRequestBody {
   /** Unified SPA id. */
   spaId?: string;
   /** Designation chosen in the picker. */
   designation?: IPilotAbilityDesignation;
 }
 
-interface RemoveRequestBody {
-  /** SPA id to remove. */
-  spaId: string;
-}
-
 type Response = {
   success: boolean;
   error?: string;
-  spaId?: string;
-  xpRemaining?: number;
   /** The pilot as stored after the change. */
   pilot?: IPilot;
 };
@@ -72,80 +65,44 @@ export default async function handler(
       .json({ success: false, error: SOLO_WORKSPACE_REFUSAL });
   }
 
-  if (req.method === 'DELETE') {
-    return handleRemove(req, res, id);
-  }
-  return handlePurchase(req, res, id);
+  return handleChange(req, res, id);
 }
 
 /**
- * POST handler — PilotService.purchaseSPA decides whether the pilot may have
- * the ability.
+ * POST buys the ability, which PilotService.purchaseSPA may refuse. DELETE
+ * removes one and refunds the recorded XP cost, only while the pilot is still
+ * being created.
  */
-async function handlePurchase(
+async function handleChange(
   req: NextApiRequest,
   res: NextApiResponse<Response>,
   pilotId: string,
 ): Promise<void> {
-  const body = req.body as PurchaseRequestBody;
-  if (!body.spaId) {
+  const body = req.body as AbilityRequestBody | undefined;
+  if (!body?.spaId) {
     return res
       .status(400)
       .json({ success: false, error: 'Missing spaId in request body' });
   }
 
   const pilotService = getPilotService();
-  const result = pilotService.purchaseSPA(pilotId, body.spaId, {
-    designation: body.designation,
-  });
+  const removing = req.method === 'DELETE';
+  const result = removing
+    ? pilotService.removeSPA(pilotId, body.spaId)
+    : pilotService.purchaseSPA(pilotId, body.spaId, {
+        designation: body.designation,
+      });
 
   if (!result.success) {
     return res.status(400).json({
       success: false,
-      error: result.error || 'Failed to purchase SPA',
+      error:
+        result.error || `Failed to ${removing ? 'remove' : 'purchase'} SPA`,
     });
   }
 
-  const updated = pilotService.getPilot(pilotId);
   return res.status(200).json({
     success: true,
-    spaId: body.spaId,
-    xpRemaining: updated?.career?.xp ?? 0,
-    pilot: updated ?? undefined,
-  });
-}
-
-/**
- * DELETE handler — removes an SPA and refunds the recorded XP cost. Only
- * permitted while the pilot is still being created.
- */
-async function handleRemove(
-  req: NextApiRequest,
-  res: NextApiResponse<Response>,
-  pilotId: string,
-): Promise<void> {
-  const body = req.body as RemoveRequestBody;
-  if (!body || !body.spaId) {
-    return res
-      .status(400)
-      .json({ success: false, error: 'Missing spaId in request body' });
-  }
-
-  const pilotService = getPilotService();
-  const result = pilotService.removeSPA(pilotId, body.spaId);
-
-  if (!result.success) {
-    return res.status(400).json({
-      success: false,
-      error: result.error || 'Failed to remove SPA',
-    });
-  }
-
-  const updated = pilotService.getPilot(pilotId);
-  return res.status(200).json({
-    success: true,
-    spaId: body.spaId,
-    xpRemaining: updated?.career?.xp ?? 0,
-    pilot: updated ?? undefined,
+    pilot: pilotService.getPilot(pilotId) ?? undefined,
   });
 }

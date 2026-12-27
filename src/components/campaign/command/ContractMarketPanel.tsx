@@ -1,16 +1,6 @@
 /**
- * Contract Market Panel
- *
- * The Contract Market surface (CP2b — `add-campaign-command-ui`,
- * design D5). Renders the current contract-market offers — one row per
- * offer showing employer, pay, salvage share, and duration — with
- * accept / decline actions per offer.
- *
- * The panel owns NO mutation: accept / decline are callbacks the page
- * wires to `campaignCommandActions.acceptContractOffer` /
- * `declineContractOffer`.
- *
- * @module components/campaign/command/ContractMarketPanel
+ * The contract-market offers, with accept and decline per offer. The page owns
+ * the changes; the panel only calls back.
  */
 
 import Link from 'next/link';
@@ -24,6 +14,7 @@ import { OfferStart } from '@/components/campaign/ContractStart';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { useStarMap } from '@/components/campaign/useStarMap';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
+import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import {
   contractPlanet,
   planetWords,
@@ -43,10 +34,6 @@ import { PlanetAirWarning } from './OfferPlanet';
 /** The id the page gives the line that says why the market is held. */
 const MARKET_BLOCKED_ID = 'market-blocked-reason';
 
-// =============================================================================
-// Duration Helper
-// =============================================================================
-
 /**
  * Derive a human-readable contract duration from its start / end dates.
  * Falls back to "Unspecified" when either date is missing.
@@ -55,13 +42,12 @@ const MARKET_BLOCKED_ID = 'market-blocked-reason';
  */
 function formatDuration(contract: IContract): string {
   if (!contract.startDate || !contract.endDate) return 'Unspecified';
-  const start = new Date(contract.startDate).getTime();
-  const end = new Date(contract.endDate).getTime();
-  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) {
-    return 'Unspecified';
-  }
-  const days = Math.round((end - start) / (24 * 60 * 60 * 1000));
-  return plural(days, 'day');
+  const days = campaignDaysBetween(
+    new Date(contract.startDate),
+    new Date(contract.endDate),
+  );
+  // An unreadable date gives NaN, which is not above zero either.
+  return days > 0 ? plural(days, 'day') : 'Unspecified';
 }
 
 interface OfferCardProps {
@@ -126,7 +112,7 @@ export function OfferCard({
     typeof map !== 'string' && campaign
       ? contractPlanet(offer, campaign.currentDate)
       : undefined;
-  // An offer this build cannot process cannot be accepted (S1b); it says why.
+  // An offer this build cannot process cannot be accepted; it says why.
   const inertReason = contractInertReason(offer);
   const inertText =
     inertReason === null
@@ -248,10 +234,6 @@ export function OfferCard({
   );
 }
 
-// =============================================================================
-// Panel
-// =============================================================================
-
 export interface ContractMarketPanelProps {
   /** The visible contract-market offers (declined offers already filtered). */
   readonly offers: readonly IContract[];
@@ -274,8 +256,7 @@ export interface ContractMarketPanelProps {
 
 /**
  * The Contract Market panel — an offer grid over the contract market.
- * Renders an empty state when the market has no offers this cycle
- * (design D7 — empty, not error).
+ * Renders an empty state when the market has no offers this cycle.
  */
 export function ContractMarketPanel({
   offers,

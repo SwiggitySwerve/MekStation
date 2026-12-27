@@ -27,58 +27,18 @@ export function isValidSectionId(hash: string): hash is SectionId {
   return SECTIONS.some((section) => section.id === hash);
 }
 
-export const UI_THEME_INFO: Record<UITheme, { name: string; preview: string }> =
-  {
-    gunmetal: {
-      name: 'Gunmetal',
-      preview: 'theme-gunmetal',
-    },
-    cobalt: {
-      name: 'Cobalt',
-      preview: 'theme-cobalt',
-    },
-    hangar: {
-      name: 'Hangar',
-      preview: 'theme-hangar',
-    },
-    'olive-steel': {
-      name: 'Olive Steel',
-      preview: 'theme-olive-steel',
-    },
-    petrol: {
-      name: 'Petrol Teal',
-      preview: 'theme-petrol',
-    },
-    field: {
-      name: 'Field Olive',
-      preview: 'theme-field',
-    },
-    slate: {
-      name: 'Classic Slate',
-      preview: 'theme-slate',
-    },
-    violet: {
-      name: 'Royal Violet',
-      preview: 'theme-violet',
-    },
-    burgundy: {
-      name: 'Burgundy',
-      preview: 'theme-burgundy',
-    },
-    copper: {
-      name: 'Copper',
-      preview: 'theme-copper',
-    },
-    neon: {
-      name: 'Neon',
-      preview: 'theme-neon',
-    },
-    tactical: {
-      name: 'Tactical',
-      preview: 'theme-tactical',
-    },
-    minimal: {
-      name: 'Obsidian',
-      preview: 'theme-minimal',
-    },
-  };
+export const UI_THEME_NAMES: Record<UITheme, string> = {
+  gunmetal: 'Gunmetal',
+  cobalt: 'Cobalt',
+  hangar: 'Hangar',
+  'olive-steel': 'Olive Steel',
+  petrol: 'Petrol Teal',
+  field: 'Field Olive',
+  slate: 'Classic Slate',
+  violet: 'Royal Violet',
+  burgundy: 'Burgundy',
+  copper: 'Copper',
+  neon: 'Neon',
+  tactical: 'Tactical',
+  minimal: 'Obsidian',
+};

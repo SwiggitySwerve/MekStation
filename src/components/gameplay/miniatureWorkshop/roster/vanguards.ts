@@ -1,6 +1,5 @@
 /** Vanguards lane: hand-directed original miniatures for 75-80 ton bipeds.
  * Arms and shoulders read [left, right] from the figure's own view.
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
  */
 import { model } from '../recipe';
 

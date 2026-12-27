@@ -1,11 +1,6 @@
 /**
- * The GM-facing wording for a rewind preview (umbrella 19.3).
- *
- * Two things are pinned here that no component row can pin honestly. The
- * refusal sweep is DERIVED from the closed union rather than listed by
- * hand, so a new refusal member cannot ship without a sentence of its
- * own; and the confirm arm is a predicate the rows call directly, because
- * a row whose only actuation is a disabled DOM control cannot fail.
+ * The refusal sweep is derived from the closed union, so a new refusal reason
+ * needs its own sentence.
  */
 
 import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
@@ -17,7 +12,6 @@ import {
   CONFIRM_NEEDS_PREVIEW_REASON,
   describeRewindBlastRadius,
   describeRewindRefusal,
-  dispatchWhenArmed,
   GM_REWIND_REFUSAL_REASONS,
   PREVIEW_UNBUILT_REASON,
   rewindConfirmArm,
@@ -99,7 +93,7 @@ describe('rewind blast radius', () => {
       }),
       PLACE,
     );
-    expect(radius.summary).toContain('2 saved records');
+    expect(radius).toContain('2 saved records');
   });
 
   it.each([
@@ -109,7 +103,7 @@ describe('rewind blast radius', () => {
   ])(
     'tells people (%j) and records (%j) apart',
     (changedViewerIds, entries, people, records) => {
-      const { summary } = describeRewindBlastRadius(
+      const summary = describeRewindBlastRadius(
         preview({ changedViewerIds, entries }),
         PLACE,
       );
@@ -146,20 +140,8 @@ describe('rewind confirm arm', () => {
     expect(unarmed.disabledReason).toBe(PREVIEW_UNBUILT_REASON);
   });
 
-  it('refuses the dispatch itself, not only the control', () => {
-    const onConfirm = jest.fn();
-    const blocked = dispatchWhenArmed(
-      rewindConfirmArm(preview(), false),
-      onConfirm,
-    );
-    expect(blocked).toBe(false);
-    expect(onConfirm).not.toHaveBeenCalled();
-
-    const allowed = dispatchWhenArmed(
-      rewindConfirmArm(preview(), true),
-      onConfirm,
-    );
-    expect(allowed).toBe(true);
-    expect(onConfirm).toHaveBeenCalledTimes(1);
+  it('arms a preview answer only when a producer can apply it', () => {
+    expect(rewindConfirmArm(preview(), false).enabled).toBe(false);
+    expect(rewindConfirmArm(preview(), true).enabled).toBe(true);
   });
 });

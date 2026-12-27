@@ -3,7 +3,6 @@
  * surface segmentation, keeping Tabletop SVG raster caches and Orbit 3D
  * WeakMap geometry caches stable across re-renders with zero refetch on
  * subsequent limb losses.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type {

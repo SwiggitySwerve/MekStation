@@ -138,8 +138,7 @@ function TimelineHarness({
           replay.seek(progress);
         }}
         currentSequence={replay.currentSequence}
-        phaseChanges={recording}
-        keyMoments={recording}
+        events={recording}
       />
       <button type="button">Select replay speed</button>
       <output data-testid="harness-playback">{replay.playbackState}</output>

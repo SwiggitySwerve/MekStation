@@ -2,17 +2,10 @@ import React from 'react';
 
 import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 
-import { formatCombatAmmoImpact } from '@/utils/gameplay/tacticalMapProjection.combatExplanation';
+import { formatCombatAmmoImpacts } from '@/utils/gameplay/tacticalMapProjection.combatExplanation';
 
 import { HexCellSvgTextBadge } from './HexCell.badgePrimitives';
 import { formatDamageValue } from './HexCell.labels';
-
-function formatAmmoSummary(combatInfo: ICombatRangeHex): string {
-  return combatInfo.availableWeaponImpacts
-    .filter((impact) => impact.ammoConsumed > 0)
-    .map((impact) => formatCombatAmmoImpact(impact))
-    .join('; ');
-}
 
 function totalAmmoConsumed(combatInfo: ICombatRangeHex): number {
   return combatInfo.availableWeaponImpacts.reduce(
@@ -41,7 +34,7 @@ export function CombatImpactBadge({
   }
 
   const ammoConsumed = totalAmmoConsumed(combatInfo);
-  const ammoSummary = formatAmmoSummary(combatInfo);
+  const ammoSummary = formatCombatAmmoImpacts(combatInfo).join('; ');
   const damageLabel =
     combatInfo.availableWeaponDamage > 0
       ? ` D${formatDamageValue(combatInfo.availableWeaponDamage)}`

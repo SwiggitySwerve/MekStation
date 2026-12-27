@@ -1,9 +1,3 @@
-/**
- * createStoreRegistry Tests
- *
- * Tests for the generic store registry factory.
- */
-
 import { StoreApi, create } from 'zustand';
 
 import { logger } from '@/utils/logger';
@@ -89,7 +83,6 @@ function createTestConfig(): StoreRegistryConfig<
     createStore: createTestStore,
     createNewStore: createNewTestStore,
     createDefaultState: createDefaultTestState,
-    getIdFromState: (state) => state.id,
   };
 }
 
@@ -98,39 +91,15 @@ function createTestConfig(): StoreRegistryConfig<
 // =============================================================================
 
 describe('createStoreRegistry', () => {
-  // Save original localStorage
-  const originalLocalStorage = global.localStorage;
-  let mockLocalStorage: { [key: string]: string };
+  let removeItem: jest.SpyInstance;
 
   beforeEach(() => {
-    mockLocalStorage = {};
-
-    // Mock localStorage
-    Object.defineProperty(global, 'localStorage', {
-      value: {
-        getItem: jest.fn((key: string) => mockLocalStorage[key] ?? null),
-        setItem: jest.fn((key: string, value: string) => {
-          mockLocalStorage[key] = value;
-        }),
-        removeItem: jest.fn((key: string) => {
-          delete mockLocalStorage[key];
-        }),
-        clear: jest.fn(() => {
-          mockLocalStorage = {};
-        }),
-      },
-      writable: true,
-    });
-
+    localStorage.clear();
+    removeItem = jest.spyOn(Storage.prototype, 'removeItem');
     (logger.warn as jest.Mock).mockClear();
   });
 
   afterEach(() => {
-    // Restore localStorage
-    Object.defineProperty(global, 'localStorage', {
-      value: originalLocalStorage,
-      writable: true,
-    });
     jest.restoreAllMocks();
   });
 
@@ -153,7 +122,6 @@ describe('createStoreRegistry', () => {
       const registry = createStoreRegistry(createTestConfig());
 
       expect(registry.get('non-existent')).toBeUndefined();
-      expect(registry.has('non-existent')).toBe(false);
     });
 
     it('should get all store IDs', () => {
@@ -195,7 +163,7 @@ describe('createStoreRegistry', () => {
 
       const store = registry.createAndRegister({ name: 'Created', value: 100 });
 
-      expect(registry.getCount()).toBe(1);
+      expect(registry.getAllIds()).toHaveLength(1);
       expect(store.getState().name).toBe('Created');
       expect(store.getState().value).toBe(100);
     });
@@ -206,7 +174,6 @@ describe('createStoreRegistry', () => {
       const store = registry.createAndRegister({ name: 'Auto', value: 50 });
       const id = store.getState().id;
 
-      expect(registry.has(id)).toBe(true);
       expect(registry.get(id)).toBe(store);
     });
   });
@@ -227,7 +194,9 @@ describe('createStoreRegistry', () => {
       );
 
       expect(result).toBe(true);
-      expect(registry.has('11111111-2222-3333-4444-555555555555')).toBe(false);
+      expect(
+        registry.get('11111111-2222-3333-4444-555555555555'),
+      ).toBeUndefined();
     });
 
     it('should return false when unregistering non-existent store', () => {
@@ -236,38 +205,6 @@ describe('createStoreRegistry', () => {
       const result = registry.unregister('non-existent');
 
       expect(result).toBe(false);
-    });
-  });
-
-  describe('delete', () => {
-    it('should delete a store and remove from localStorage', () => {
-      const registry = createStoreRegistry(createTestConfig());
-      registry.register(
-        createTestStore({
-          id: '11111111-2222-3333-4444-555555555555',
-          name: 'Test',
-          value: 0,
-        }),
-      );
-      mockLocalStorage['test-store-11111111-2222-3333-4444-555555555555'] =
-        'saved-data';
-
-      const result = registry.delete('11111111-2222-3333-4444-555555555555');
-
-      expect(result).toBe(true);
-      expect(registry.has('11111111-2222-3333-4444-555555555555')).toBe(false);
-      expect(localStorage.removeItem).toHaveBeenCalledWith(
-        'test-store-11111111-2222-3333-4444-555555555555',
-      );
-    });
-
-    it('should not call removeItem if store did not exist', () => {
-      const registry = createStoreRegistry(createTestConfig());
-
-      const result = registry.delete('non-existent');
-
-      expect(result).toBe(false);
-      expect(localStorage.removeItem).not.toHaveBeenCalled();
     });
   });
 
@@ -291,8 +228,8 @@ describe('createStoreRegistry', () => {
 
       registry.clearAll();
 
-      expect(registry.getCount()).toBe(0);
-      expect(localStorage.removeItem).not.toHaveBeenCalled();
+      expect(registry.getAllIds()).toHaveLength(0);
+      expect(removeItem).not.toHaveBeenCalled();
     });
 
     it('should clear all stores and storage when flag is true', () => {
@@ -314,8 +251,8 @@ describe('createStoreRegistry', () => {
 
       registry.clearAll(true);
 
-      expect(registry.getCount()).toBe(0);
-      expect(localStorage.removeItem).toHaveBeenCalledTimes(2);
+      expect(registry.getAllIds()).toHaveLength(0);
+      expect(removeItem).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -360,8 +297,10 @@ describe('createStoreRegistry', () => {
           value: 42,
         },
       };
-      mockLocalStorage['test-store-11111111-2222-3333-4444-555555555555'] =
-        JSON.stringify(savedState);
+      localStorage.setItem(
+        'test-store-11111111-2222-3333-4444-555555555555',
+        JSON.stringify(savedState),
+      );
 
       const result = registry.hydrateOrCreate(
         '11111111-2222-3333-4444-555555555555',
@@ -386,8 +325,10 @@ describe('createStoreRegistry', () => {
 
     it('should create new store if localStorage is corrupted', () => {
       const registry = createStoreRegistry(createTestConfig());
-      mockLocalStorage['test-store-11111111-2222-3333-4444-555555555555'] =
-        'not-valid-json';
+      localStorage.setItem(
+        'test-store-11111111-2222-3333-4444-555555555555',
+        'not-valid-json',
+      );
 
       const result = registry.hydrateOrCreate(
         '11111111-2222-3333-4444-555555555555',
@@ -420,8 +361,10 @@ describe('createStoreRegistry', () => {
           value: 10,
         },
       };
-      mockLocalStorage['test-store-11111111-2222-3333-4444-555555555555'] =
-        JSON.stringify(savedState);
+      localStorage.setItem(
+        'test-store-11111111-2222-3333-4444-555555555555',
+        JSON.stringify(savedState),
+      );
 
       const result = registry.hydrateOrCreate(
         '11111111-2222-3333-4444-555555555555',

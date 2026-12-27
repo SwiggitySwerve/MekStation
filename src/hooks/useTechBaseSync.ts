@@ -38,9 +38,15 @@ import {
   InternalStructureDefinition,
 } from '@/types/construction/InternalStructureType';
 import { IComponentTechBases } from '@/types/construction/TechBaseConfiguration';
-import { TechBase } from '@/types/enums/TechBase';
 import { IComponentSelections } from '@/unit-editor/multiUnitTabs';
-import { filterArmorTypes } from '@/utils/techBaseValidation.filters';
+import {
+  filterArmorTypes,
+  filterCockpitTypes,
+  filterEngineTypes,
+  filterGyroTypes,
+  filterHeatSinkTypes,
+  filterStructureTypes,
+} from '@/utils/techBaseValidation.filters';
 
 // =============================================================================
 // Types
@@ -99,89 +105,17 @@ export interface TechBaseSyncResult {
 // Helper Functions
 // =============================================================================
 
-/**
- * Filter engine options by tech base
- * Standard Fusion is available to both
- * XL (IS) is IS-only, XL (Clan) is Clan-only
- */
-function filterEngines(techBase: TechBase): EngineDefinition[] {
-  return ENGINE_DEFINITIONS.filter((engine) => {
-    // Standard fusion is available to both
-    if (engine.type === EngineType.STANDARD) return true;
-    if (engine.type === EngineType.COMPACT) return true;
-
-    // Tech-base-specific engines
-    if (engine.type === EngineType.XL_IS)
-      return techBase === TechBase.INNER_SPHERE;
-    if (engine.type === EngineType.XL_CLAN) return techBase === TechBase.CLAN;
-    if (engine.type === EngineType.LIGHT)
-      return techBase === TechBase.INNER_SPHERE;
-    if (engine.type === EngineType.XXL)
-      return techBase === TechBase.INNER_SPHERE;
-    if (engine.type === EngineType.XXL_CLAN) return techBase === TechBase.CLAN;
-
-    // Non-fusion engines (available to IS only typically)
-    return techBase === TechBase.INNER_SPHERE;
-  });
+/** The definitions whose type is allowed, in catalog order. */
+function definitionsOf<T, D extends { readonly type: T }>(
+  definitions: readonly D[],
+  allowed: readonly T[],
+): D[] {
+  return definitions.filter((definition) => allowed.includes(definition.type));
 }
 
-/**
- * Filter gyro options by tech base
- * All gyros are currently IS-based but available to both
- */
-function filterGyros(_techBase: TechBase): GyroDefinition[] {
-  // All gyro types are available to both tech bases
-  return [...GYRO_DEFINITIONS];
-}
-
-/**
- * Filter structure options by tech base
- * Standard is available to both
- * Endo Steel (IS) is IS-only, Endo Steel (Clan) is Clan-only
- */
-function filterStructures(techBase: TechBase): InternalStructureDefinition[] {
-  return INTERNAL_STRUCTURE_DEFINITIONS.filter((structure) => {
-    if (structure.type === InternalStructureType.STANDARD) return true;
-    if (structure.type === InternalStructureType.ENDO_STEEL_IS)
-      return techBase === TechBase.INNER_SPHERE;
-    if (structure.type === InternalStructureType.ENDO_STEEL_CLAN)
-      return techBase === TechBase.CLAN;
-    // Other experimental types are IS-only
-    return techBase === TechBase.INNER_SPHERE;
-  });
-}
-
-/**
- * Filter cockpit options by tech base
- * All cockpits are currently IS-based but most are available to both
- */
-function filterCockpits(_techBase: TechBase): CockpitDefinition[] {
-  // All cockpit types are available to both tech bases
-  return [...COCKPIT_DEFINITIONS];
-}
-
-/**
- * Filter heat sink options by tech base
- * Single is available to both
- * Double (IS) is IS-only, Double (Clan) is Clan-only
- */
-function filterHeatSinks(techBase: TechBase): HeatSinkDefinition[] {
-  return HEAT_SINK_DEFINITIONS.filter((hs) => {
-    if (hs.type === HeatSinkType.SINGLE) return true;
-    if (hs.type === HeatSinkType.DOUBLE_IS)
-      return techBase === TechBase.INNER_SPHERE;
-    if (hs.type === HeatSinkType.DOUBLE_CLAN) return techBase === TechBase.CLAN;
-    if (hs.type === HeatSinkType.COMPACT)
-      return techBase === TechBase.INNER_SPHERE;
-    if (hs.type === HeatSinkType.LASER) return techBase === TechBase.CLAN;
-    return false;
-  });
-}
-
-/** The armor definitions filterArmorTypes allows for this tech base. */
-function filterArmors(techBase: TechBase): ArmorDefinition[] {
-  const allowed = new Set(filterArmorTypes(techBase));
-  return ARMOR_DEFINITIONS.filter((armor) => allowed.has(armor.type));
+/** A check that a type is among the offered options. */
+function offeredIn<T>(options: readonly { readonly type: T }[]) {
+  return (type: T): boolean => options.some((option) => option.type === type);
 }
 
 // =============================================================================
@@ -199,12 +133,30 @@ export function useTechBaseSync(
   // Filter options based on each component's tech base
   const filteredOptions = useMemo<FilteredComponentOptions>(
     () => ({
-      engines: filterEngines(componentTechBases.engine),
-      gyros: filterGyros(componentTechBases.gyro),
-      structures: filterStructures(componentTechBases.chassis),
-      cockpits: filterCockpits(componentTechBases.chassis),
-      heatSinks: filterHeatSinks(componentTechBases.heatsink),
-      armors: filterArmors(componentTechBases.armor),
+      engines: definitionsOf(
+        ENGINE_DEFINITIONS,
+        filterEngineTypes(componentTechBases.engine),
+      ),
+      gyros: definitionsOf(
+        GYRO_DEFINITIONS,
+        filterGyroTypes(componentTechBases.gyro),
+      ),
+      structures: definitionsOf(
+        INTERNAL_STRUCTURE_DEFINITIONS,
+        filterStructureTypes(componentTechBases.chassis),
+      ),
+      cockpits: definitionsOf(
+        COCKPIT_DEFINITIONS,
+        filterCockpitTypes(componentTechBases.chassis),
+      ),
+      heatSinks: definitionsOf(
+        HEAT_SINK_DEFINITIONS,
+        filterHeatSinkTypes(componentTechBases.heatsink),
+      ),
+      armors: definitionsOf(
+        ARMOR_DEFINITIONS,
+        filterArmorTypes(componentTechBases.armor),
+      ),
     }),
     [componentTechBases],
   );
@@ -224,51 +176,31 @@ export function useTechBaseSync(
   );
 
   // Validation functions
-  const isEngineValid = useCallback(
-    (engineType: EngineType): boolean => {
-      return filteredOptions.engines.some((e) => e.type === engineType);
-    },
-    [filteredOptions.engines],
-  );
-
-  const isGyroValid = useCallback(
-    (gyroType: GyroType): boolean => {
-      return filteredOptions.gyros.some((g) => g.type === gyroType);
-    },
-    [filteredOptions.gyros],
-  );
-
-  const isStructureValid = useCallback(
-    (structureType: InternalStructureType): boolean => {
-      return filteredOptions.structures.some((s) => s.type === structureType);
-    },
-    [filteredOptions.structures],
-  );
-
-  const isCockpitValid = useCallback(
-    (cockpitType: CockpitType): boolean => {
-      return filteredOptions.cockpits.some((c) => c.type === cockpitType);
-    },
-    [filteredOptions.cockpits],
-  );
-
-  const isHeatSinkValid = useCallback(
-    (heatSinkType: HeatSinkType): boolean => {
-      return filteredOptions.heatSinks.some((h) => h.type === heatSinkType);
-    },
-    [filteredOptions.heatSinks],
-  );
-
-  const isArmorValid = useCallback(
-    (armorType: ArmorTypeEnum): boolean => {
-      return filteredOptions.armors.some((a) => a.type === armorType);
-    },
-    [filteredOptions.armors],
+  const validity = useMemo(
+    () => ({
+      isEngineValid: offeredIn<EngineType>(filteredOptions.engines),
+      isGyroValid: offeredIn<GyroType>(filteredOptions.gyros),
+      isStructureValid: offeredIn<InternalStructureType>(
+        filteredOptions.structures,
+      ),
+      isCockpitValid: offeredIn<CockpitType>(filteredOptions.cockpits),
+      isHeatSinkValid: offeredIn<HeatSinkType>(filteredOptions.heatSinks),
+      isArmorValid: offeredIn<ArmorTypeEnum>(filteredOptions.armors),
+    }),
+    [filteredOptions],
   );
 
   // Get validated selections
   const getValidatedSelections = useCallback(
     (current: IComponentSelections): IComponentSelections => {
+      const {
+        isEngineValid,
+        isGyroValid,
+        isStructureValid,
+        isCockpitValid,
+        isHeatSinkValid,
+        isArmorValid,
+      } = validity;
       return {
         ...current,
         engineType: isEngineValid(current.engineType)
@@ -291,26 +223,13 @@ export function useTechBaseSync(
           : defaults.armorType,
       };
     },
-    [
-      defaults,
-      isEngineValid,
-      isGyroValid,
-      isStructureValid,
-      isCockpitValid,
-      isHeatSinkValid,
-      isArmorValid,
-    ],
+    [defaults, validity],
   );
 
   return {
     filteredOptions,
     defaults,
-    isEngineValid,
-    isGyroValid,
-    isStructureValid,
-    isCockpitValid,
-    isHeatSinkValid,
-    isArmorValid,
+    ...validity,
     getValidatedSelections,
   };
 }

@@ -7,6 +7,7 @@ import { GamePhase } from '@/types/gameplay';
 
 import type { IDemoClock, IDemoStep } from './types';
 
+import { initiativeDice } from './DemoActionSheet';
 import { DemoAttackFacts, DemoAttackPair } from './DemoAttackPair';
 import { DemoHeatTable } from './DemoHeatTable';
 import {
@@ -112,16 +113,7 @@ export function DemoNarration({
             Volley already settled
           </span>
         )}
-        {initiative && (
-          <>
-            <span className="text-tactical-allied">
-              Allies {initiative.allied.join(' + ')}
-            </span>
-            <span className="text-tactical-opposing">
-              Enemy {initiative.opposing.join(' + ')}
-            </span>
-          </>
-        )}
+        {initiative && initiativeDice(initiative)}
       </div>
       <h2
         title={shot ? demoActionHeading(step, resolved) : undefined}

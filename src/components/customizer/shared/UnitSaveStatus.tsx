@@ -88,8 +88,6 @@ export function libraryNeedsSave(state: LibraryState): boolean {
   }
 }
 
-const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
-
 type LibrarySaveStoreState = ReturnType<
   NonNullable<ReturnType<typeof getLibrarySaveStore>>['getState']
 >;
@@ -145,7 +143,7 @@ export function useLibrarySaveState(
     [store, unitId, unitType],
   );
   const snapshot = useSyncExternalStore(
-    store ? subscribe : NO_SUBSCRIPTION,
+    subscribe,
     () => getLibrarySnapshot(store?.getState()),
     () => 'none',
   );

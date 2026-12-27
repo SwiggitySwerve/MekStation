@@ -41,7 +41,7 @@ function OrderStep({
   if (view.shellMode === 'gm') return <>Game Master Tools</>;
   if (phase === GamePhase.PhysicalAttack) return <>Melee orders</>;
   if (!decision) return <>Orders</>;
-  const { nextStep, selected, affordableBudgets } = decision;
+  const { nextStep, selected, rollCount } = decision;
   if (nextStep === 'plot-or-stay')
     return (
       <>
@@ -54,17 +54,14 @@ function OrderStep({
         Edit route<small>No valid mode</small>
       </>
     );
-  if (nextStep === 'choose-mode') {
-    const risk = affordableBudgets.some((b) => b.checks?.length);
-    return <>Choose mode{risk && <small>Review rolls</small>}</>;
-  }
-  const checks = selected?.checks?.length;
+  if (nextStep === 'choose-mode')
+    return <>Choose mode{rollCount > 0 && <small>Review rolls</small>}</>;
   return (
     <>
       {selected && MOVEMENT_TYPE_LABEL[selected.mode]} · {selected?.ledgerMp} MP
-      {checks ? (
+      {rollCount ? (
         <small>
-          {checks} piloting {checks === 1 ? 'roll' : 'rolls'}
+          {rollCount} piloting {rollCount === 1 ? 'roll' : 'rolls'}
         </small>
       ) : null}
     </>

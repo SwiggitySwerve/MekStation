@@ -4,7 +4,7 @@
  * Shape: triangular / wedge silhouette oriented along current heading.
  * Indicators:
  *   - Velocity vector arrow: length proportional to velocity, oriented along heading
- *   - Altitude badge: "ALT:N" in a stable corner of the token
+ *   - Altitude badge: the altitude, or "GND", in a stable corner of the token
  *   - Landed visual distinction: velocity vector omitted, token desaturated
  */
 
@@ -61,7 +61,6 @@ export const AerospaceToken = React.memo(function AerospaceToken({
 
   const ringColor = selectionTargetRingColor(token);
 
-  // Heading from 6-hex Facing → degrees for the wedge rotation.
   const headingDeg = hex6ToRotationDeg(token.facing);
 
   // Velocity vector endpoint (relative to token centre).
@@ -69,7 +68,6 @@ export const AerospaceToken = React.memo(function AerospaceToken({
 
   return (
     <>
-      {/* Selection / target ring */}
       <circle r={RING_R} fill="none" stroke={ringColor} strokeWidth={3} />
 
       {/* Wedge silhouette rotated to heading */}
@@ -126,12 +124,10 @@ export const AerospaceToken = React.memo(function AerospaceToken({
         </text>
       </g>
 
-      {/* Designation label */}
       <TokenDesignationLabel y={HEX_SIZE * 0.55} fontSize={8}>
         {token.designation}
       </TokenDesignationLabel>
 
-      {/* Destroyed cross overlay */}
       {isDestroyed && <DestroyedCrossOverlay xRadius={12} strokeWidth={3} />}
     </>
   );

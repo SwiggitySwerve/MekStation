@@ -2,7 +2,6 @@
  * Biped miniature armour details: pauldrons, launcher racks, cockpit and
  * visor, team accent stripe, dorsal cannon and LAM wings.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  */
 

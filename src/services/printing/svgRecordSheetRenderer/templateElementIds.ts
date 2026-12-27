@@ -1,30 +1,10 @@
 /**
- * Canonical Template Element ID Catalog — non-mech families.
- *
- * Frozen typed constants capturing the injectable `id=` element set of
- * each canonical non-mech record-sheet template (vehicle / VTOL,
- * aerospace / conventional fighter, ProtoMech, conventional infantry,
- * Battle Armor).
- *
- * Purpose: the per-family `bindings.ts` adapters bind ONLY against IDs
- * present in this catalog, so a typo against a non-existent template ID
- * is caught at type-check time rather than producing a silent no-op
- * `getElementById` injection.
- *
- * Extraction: IDs were extracted from the `id=` attributes of the
- * synced canonical templates under
- * `public/record-sheets/templates_us/`. SVG-editor auto-generated noise
- * IDs (`gNNN`, `pathNNN`, `svgNNN`, `namedviewNNN`, per-pip
- * `armorXXRowNN` / `structurePipsXXNN`) are intentionally EXCLUDED —
- * only injectable text targets and pip-group container IDs are
- * catalogued. The per-pip row IDs are layout output, not binding input.
- *
- * MegaMekLab review: every ID below was cross-referenced
- * against `megameklab/printing/IdConstants.java` (the canonical
- * MegaMekLab element-ID source consumed by `PrintTank` / `PrintAero` /
- * `PrintProtoMek`). The `IdConstants` field name is noted per entry.
- * No catalogued ID diverges from `IdConstants`. Divergences, where they
- * exist, are flagged inline with a `DIVERGENCE:` comment.
+ * Element ids of the canonical non-mech record-sheet templates under
+ * `public/record-sheets/templates_us/`, checked against MegaMekLab's
+ * `megameklab/printing/IdConstants.java` (the field is noted per entry; a
+ * `DIVERGENCE:` comment marks a difference). Only text targets and pip-group
+ * containers are listed: editor-generated ids and per-pip row ids
+ * (`armorXXRowNN`, `structurePipsXXNN`) are layout output, not binding input.
  */
 
 /**

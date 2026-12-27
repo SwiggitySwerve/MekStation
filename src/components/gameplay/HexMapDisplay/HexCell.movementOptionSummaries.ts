@@ -244,6 +244,40 @@ export function movementOptionAutomaticLandingsAttribute(
     : undefined;
 }
 
+/** The per-option facts listed on a hex, by data-attribute suffix. */
+const OPTION_DETAIL_ATTRIBUTES = {
+  'terrain-costs': movementOptionTerrainCostsAttribute,
+  'turning-costs': movementOptionTurningCostsAttribute,
+  'elevation-deltas': movementOptionElevationDeltasAttribute,
+  'elevation-costs': movementOptionElevationCostsAttribute,
+  heats: movementOptionHeatGeneratedAttribute,
+  'conversion-step-counts': movementOptionConversionStepCountsAttribute,
+  'conversion-mp-costs': movementOptionConversionMpCostsAttribute,
+  'altitude-control-step-counts':
+    movementOptionAltitudeControlStepCountsAttribute,
+  'altitude-control-mp-costs': movementOptionAltitudeControlMpCostsAttribute,
+  'automatic-landings': movementOptionAutomaticLandingsAttribute,
+  'blocked-reasons': movementOptionBlockedReasonsAttribute,
+  'invalid-reasons': movementOptionInvalidReasonsAttribute,
+  'invalid-details': movementOptionInvalidDetailsAttribute,
+} as const;
+
+/**
+ * One `<prefix><fact>` list attribute per detail fact; each is undefined when
+ * `options` is empty.
+ */
+export function movementOptionDetailAttributes(
+  options: readonly IMovementRangeModeOption[],
+  prefix: string,
+): Record<string, string | undefined> {
+  return Object.fromEntries(
+    Object.entries(OPTION_DETAIL_ATTRIBUTES).map(([fact, attribute]) => [
+      prefix + fact,
+      attribute(options),
+    ]),
+  );
+}
+
 /**
  * The data-movement-option-* list attributes of a hex offering a choice,
  * stamped on the hex and on the hover option rows. `options` is empty when
@@ -257,31 +291,7 @@ export function movementOptionSetAttributes(
     'data-movement-option-types': movementOptionTypesAttribute(movementInfo),
     'data-movement-option-costs': movementOptionCostsAttribute(movementInfo),
     'data-movement-option-states': movementOptionStatesAttribute(movementInfo),
-    'data-movement-option-terrain-costs':
-      movementOptionTerrainCostsAttribute(options),
-    'data-movement-option-turning-costs':
-      movementOptionTurningCostsAttribute(options),
-    'data-movement-option-elevation-deltas':
-      movementOptionElevationDeltasAttribute(options),
-    'data-movement-option-elevation-costs':
-      movementOptionElevationCostsAttribute(options),
-    'data-movement-option-heats': movementOptionHeatGeneratedAttribute(options),
-    'data-movement-option-conversion-step-counts':
-      movementOptionConversionStepCountsAttribute(options),
-    'data-movement-option-conversion-mp-costs':
-      movementOptionConversionMpCostsAttribute(options),
-    'data-movement-option-altitude-control-step-counts':
-      movementOptionAltitudeControlStepCountsAttribute(options),
-    'data-movement-option-altitude-control-mp-costs':
-      movementOptionAltitudeControlMpCostsAttribute(options),
-    'data-movement-option-automatic-landings':
-      movementOptionAutomaticLandingsAttribute(options),
-    'data-movement-option-blocked-reasons':
-      movementOptionBlockedReasonsAttribute(options),
-    'data-movement-option-invalid-reasons':
-      movementOptionInvalidReasonsAttribute(options),
-    'data-movement-option-invalid-details':
-      movementOptionInvalidDetailsAttribute(options),
+    ...movementOptionDetailAttributes(options, 'data-movement-option-'),
   };
 }
 
@@ -399,13 +409,20 @@ function formatMovementOptionAutomaticLandingDetail(
   return `, automatic ${mode} landing ${distance}/${minimumDistance} hexes${reason}`;
 }
 
+/** " via <motive>" when the motive differs from the movement type. */
+export function formatMovementHoverModeSuffix(
+  movement: Pick<IMovementRangeHex, 'movementMode' | 'movementType'>,
+): string {
+  return movement.movementMode &&
+    movement.movementMode !== movement.movementType
+    ? ` via ${formatMovementModeTitleLabel(movement.movementMode)}`
+    : '';
+}
+
 export function formatMovementOptionTitle(
   option: IMovementRangeModeOption,
 ): string {
-  const movementMode =
-    option.movementMode && option.movementMode !== option.movementType
-      ? ` via ${formatMovementModeTitleLabel(option.movementMode)}`
-      : '';
+  const movementMode = formatMovementHoverModeSuffix(option);
   const cost = Number.isFinite(option.mpCost) ? `${option.mpCost} MP` : 'X MP';
   const costBreakdown = movementCostBreakdownParts(option)
     .map((part) => `, ${part}`)

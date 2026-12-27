@@ -2,7 +2,6 @@ import type { VoxelLayer } from '../../voxelStudies/blocks';
 import type { VoxelDetail } from '../types';
 import type { Shape } from './relief';
 
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md */
 import { MechPartMaterial } from '../../../tabletop/mechKitParts';
 
 const { Armor, Trim, Frame, Weapon, Helmet, Eye } = MechPartMaterial;

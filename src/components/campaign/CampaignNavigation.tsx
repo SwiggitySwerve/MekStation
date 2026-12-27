@@ -2,24 +2,6 @@
  * Campaign Navigation Tabs
  * Shared navigation component for campaign detail pages.
  *
- * The "Bays" group (Mech / Repair / Medical / Salvage) was added by
- * `add-campaign-bay-ui` (CP2a, design D1) — the four post-battle bay
- * surfaces share one navigation group so they read as a cohesive cluster.
- *
- * The "Command" group (Personnel & Hiring / Finances & Loans / Contract
- * Market) was added by `add-campaign-command-ui` (CP2b, design D1) — the
- * three command-tier surfaces share one navigation group so they read as
- * a cohesive management cluster, paralleling the Bays group.
- *
- * The "Co-op session" badge (`wire-coop-campaign-route` Wave 6.1, task
- * 2.5) shows when the campaign has a `coopSession` set, surfacing the
- * local user's role (Host / Guest) and the session's room code so it's
- * legible at a glance across every campaign sub-route.
- *
- * The GM Ledger tab exposes the campaign intervention control plane added by
- * `browser-campaign-gm-ledger`, where GM-only corrections can be previewed and
- * approved without exposing private reasoning to player-facing logs.
- *
  * On a phone the tabs fold into one button that names the current page, with
  * the way back to the campaign beside it in place of the breadcrumbs.
  */
@@ -43,11 +25,7 @@ import { CampaignSaveIndicator } from './CampaignSaveIndicator';
 import { CoopSessionEndedWatcher } from './coop/CoopSessionEndedWatcher';
 import { PrivateActWatcher } from './coop/PrivateActWatcher';
 
-/**
- * Identifier of the currently-active campaign page. The bay pages
- * (`mech-bay`, `repair-bay`, `medical-bay`, `salvage`) were added by CP2a;
- * the command pages (`hiring`, `finances`, `contract-market`) by CP2b.
- */
+/** Identifier of the currently-active campaign page. */
 export type CampaignPageId =
   | 'dashboard'
   | 'personnel'
@@ -80,7 +58,7 @@ interface CampaignNavigationProps {
   /**
    * Co-op session metadata. When set, the navigation renders the
    * "Co-op session" badge with the local user's role (Host / Guest)
-   * and the session's room code (`wire-coop-campaign-route` task 2.5).
+   * and the session's room code.
    * Absent on single-player campaigns.
    */
   coopSession?: ICoopSession;
@@ -111,116 +89,39 @@ export function CampaignNavigation({
     ? `Co-op session: ${coopRole}`
     : 'Co-op session';
 
+  const base = `/gameplay/campaigns/${campaignId}`;
+  // Each page's path ends in its ID; the dashboard is the campaign itself.
+  const navTab = (id: CampaignPageId, label: string): NavTab => ({
+    id,
+    label,
+    href: id === 'dashboard' ? base : `${base}/${id}`,
+  });
+
   const tabs: readonly NavTab[] = [
-    {
-      id: 'dashboard',
-      label: 'Dashboard',
-      href: `/gameplay/campaigns/${campaignId}`,
-    },
-    {
-      id: 'personnel',
-      label: 'Personnel',
-      href: `/gameplay/campaigns/${campaignId}/personnel`,
-    },
-    {
-      id: 'forces',
-      label: 'Forces',
-      href: `/gameplay/campaigns/${campaignId}/forces`,
-    },
-    {
-      id: 'missions',
-      label: 'Missions',
-      href: `/gameplay/campaigns/${campaignId}/missions`,
-    },
-    // Starmap surface (`wire-starmap-into-campaign` Wave 6.4) — Inner
-    // Sphere navigation + travel between star systems. Sits alongside
-    // the other top-level surfaces so the player can jump into the
-    // starmap without scrolling past the Bays / Command clusters.
-    {
-      id: 'starmap',
-      label: 'Starmap',
-      href: `/gameplay/campaigns/${campaignId}/starmap`,
-    },
+    navTab('dashboard', 'Dashboard'),
+    navTab('personnel', 'Personnel'),
+    navTab('forces', 'Forces'),
+    navTab('missions', 'Missions'),
+    navTab('starmap', 'Starmap'),
   ];
 
-  // The "Bays" group — the four post-battle bay surfaces (CP2a, design D1).
   const bayTabs: readonly NavTab[] = [
-    {
-      id: 'mech-bay',
-      label: 'Mech Bay',
-      href: `/gameplay/campaigns/${campaignId}/mech-bay`,
-    },
-    {
-      id: 'repair-bay',
-      label: 'Repair Bay',
-      href: `/gameplay/campaigns/${campaignId}/repair-bay`,
-    },
-    {
-      id: 'medical-bay',
-      label: 'Medical Bay',
-      href: `/gameplay/campaigns/${campaignId}/medical-bay`,
-    },
-    {
-      id: 'salvage',
-      label: 'Salvage',
-      href: `/gameplay/campaigns/${campaignId}/salvage`,
-    },
+    navTab('mech-bay', 'Mech Bay'),
+    navTab('repair-bay', 'Repair Bay'),
+    navTab('medical-bay', 'Medical Bay'),
+    navTab('salvage', 'Salvage'),
   ];
 
-  // The "Command" group — the three command-tier surfaces (CP2b, design D1).
   const commandTabs: readonly NavTab[] = [
-    {
-      id: 'hiring',
-      label: 'Personnel & Hiring',
-      href: `/gameplay/campaigns/${campaignId}/hiring`,
-    },
-    {
-      id: 'finances',
-      label: 'Finances & Loans',
-      href: `/gameplay/campaigns/${campaignId}/finances`,
-    },
-    {
-      id: 'contract-market',
-      label: 'Contract Market',
-      href: `/gameplay/campaigns/${campaignId}/contract-market`,
-    },
-    {
-      id: 'standing',
-      label: 'Faction Standing',
-      href: `/gameplay/campaigns/${campaignId}/standing`,
-    },
-    {
-      id: 'unit-market',
-      label: 'Unit Market',
-      href: `/gameplay/campaigns/${campaignId}/unit-market`,
-    },
-    {
-      id: 'acquisitions',
-      label: 'Acquisitions',
-      href: `/gameplay/campaigns/${campaignId}/acquisitions`,
-    },
-    // The Prestige & Morale surface (CP3 — `add-campaign-refit-and-prestige`,
-    // design D10) — a company-level read-only surface, grouped with the
-    // other command-tier surfaces.
-    {
-      id: 'prestige-morale',
-      label: 'Prestige & Morale',
-      href: `/gameplay/campaigns/${campaignId}/prestige-morale`,
-    },
-    {
-      id: 'options',
-      label: 'Options',
-      href: `/gameplay/campaigns/${campaignId}/options`,
-    },
-    ...(canUseGmLedger
-      ? [
-          {
-            id: 'gm-ledger',
-            label: 'GM Ledger',
-            href: `/gameplay/campaigns/${campaignId}/gm-ledger`,
-          } satisfies NavTab,
-        ]
-      : []),
+    navTab('hiring', 'Personnel & Hiring'),
+    navTab('finances', 'Finances & Loans'),
+    navTab('contract-market', 'Contract Market'),
+    navTab('standing', 'Faction Standing'),
+    navTab('unit-market', 'Unit Market'),
+    navTab('acquisitions', 'Acquisitions'),
+    navTab('prestige-morale', 'Prestige & Morale'),
+    navTab('options', 'Options'),
+    ...(canUseGmLedger ? [navTab('gm-ledger', 'GM Ledger')] : []),
   ];
 
   const pages = [...tabs, ...bayTabs, ...commandTabs];
@@ -364,7 +265,6 @@ export function CampaignNavigation({
                 {tabs.map((tab) => renderTab(tab, sections))}
               </div>
 
-              {/* "Bays" group — visually separated, semantically labelled. */}
               {renderTabGroup(
                 'Bays',
                 'campaign-nav-bays-group',
@@ -372,7 +272,6 @@ export function CampaignNavigation({
                 sections,
               )}
 
-              {/* "Command" group — visually separated, semantically labelled. */}
               {renderTabGroup(
                 'Command',
                 'campaign-nav-command-group',
@@ -384,14 +283,11 @@ export function CampaignNavigation({
         </SectionPicker>
 
         {/*
-         * "Co-op session" badge — only rendered when a coopSession is set
-         * (`wire-coop-campaign-route` task 2.5). Surfaces the local user's
-         * role and the session's room code at a glance, legible from every
-         * campaign sub-route. "Host" and the room code show only when
+         * "Co-op session" badge — only rendered when a coopSession is set.
+         * Surfaces the local user's role and the session's room code at a
+         * glance. "Host" and the room code show only when
          * `useHostsCoopSession` says so; a host-mode record opened by
-         * anyone else shows no role. Single-player campaigns
-         * MUST not render this badge (spec scenario "Single-player campaign
-         * mounts neither co-op surface").
+         * anyone else shows no role.
          */}
         {coopSession ? (
           <span

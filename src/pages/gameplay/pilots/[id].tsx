@@ -61,19 +61,10 @@ export default function PilotDetailPage(): React.ReactElement {
   const [isSaving, setIsSaving] = useState(false);
   const [selectedAward, setSelectedAward] = useState<IAward | null>(null);
 
-  const [activeTab, setActiveTab] = useState<PilotTab>('overview');
-
-  useEffect(() => {
-    if (queryTab === 'career') {
-      setActiveTab('career');
-    } else {
-      setActiveTab('overview');
-    }
-  }, [queryTab]);
+  const activeTab: PilotTab = queryTab === 'career' ? 'career' : 'overview';
 
   const handleTabChange = useCallback(
     (tab: PilotTab) => {
-      setActiveTab(tab);
       // `creating` stays: it is what keeps creation-only edits offered.
       const query = [
         tab !== 'overview' && `tab=${tab}`,

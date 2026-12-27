@@ -203,9 +203,7 @@ export const MovementBands = React.memo(function MovementBands({
             <rect
               {...mark.rect}
               fill={HEX_COLORS.movementBandKeyline}
-              fillOpacity={1}
               stroke={HEX_COLORS.movementBandEvasionEdge}
-              strokeOpacity={1}
               strokeWidth={stroke}
             />
             <text

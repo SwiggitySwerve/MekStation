@@ -33,16 +33,7 @@ import { loadJson, refusalText, sendRequest } from '@/utils/loadJson';
 
 import { teamSize } from './teamSize';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
-/** Auto-refresh cadence for the joinable-lobby list (design D7). */
 const MATCH_BROWSER_REFRESH_MS = 15_000;
-
-// =============================================================================
-// Types
-// =============================================================================
 
 export interface IMatchBrowserProps {
   /**

@@ -18,16 +18,12 @@ function representativeLabelKeysForArc(
     if (left.distance !== right.distance) return left.distance - right.distance;
     return coordToKey(left.hex).localeCompare(coordToKey(right.hex));
   });
-  const indexes = new Set<number>([
+  return [
     0,
     Math.round((ordered.length - 1) / 3),
     Math.round(((ordered.length - 1) * 2) / 3),
     ordered.length - 1,
-  ]);
-
-  return Array.from(indexes)
-    .sort((left, right) => left - right)
-    .map((index) => coordToKey(ordered[index].hex));
+  ].map((index) => coordToKey(ordered[index].hex));
 }
 
 export function buildRepresentativeArcKeySet(

@@ -14,7 +14,6 @@ import {
   createDefaultInfantryState,
   CreateInfantryOptions,
 } from '@/unit-editor/infantryState';
-import { logger } from '@/utils/logger';
 
 import {
   createInfantryStore,
@@ -33,7 +32,6 @@ const infantryRegistry = createStoreRegistry<
   createNewStore: createNewInfantryStore,
   createDefaultState: (options, id) =>
     createDefaultInfantryState({ ...options, id }),
-  getIdFromState: (state) => state.id,
 });
 
 export function getInfantryStore(
@@ -46,10 +44,6 @@ export function createAndRegisterInfantry(
   options: CreateInfantryOptions,
 ): StoreApi<InfantryStore> {
   return infantryRegistry.createAndRegister(options);
-}
-
-export function registerInfantryStore(store: StoreApi<InfantryStore>): void {
-  infantryRegistry.register(store);
 }
 
 export function hydrateOrCreateInfantry(
@@ -70,22 +64,8 @@ export function clearAllInfantryStores(clearStorage = false): void {
 export function createInfantryFromFullState(
   state: InfantryState,
 ): StoreApi<InfantryStore> {
-  const validId = infantryRegistry.ensureValidId(
-    state.id,
+  return infantryRegistry.createFromFullState(
+    state,
     'createInfantryFromFullState',
   );
-
-  const existing = infantryRegistry.get(validId);
-  if (existing) {
-    logger.warn(`Infantry store ${validId} already exists, returning existing`);
-    return existing;
-  }
-
-  const store = createInfantryStore({
-    ...state,
-    id: validId,
-  });
-  infantryRegistry.register(store);
-  store.setState({ lastModifiedAt: Date.now() });
-  return store;
 }

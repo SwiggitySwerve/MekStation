@@ -1,5 +1,4 @@
 /** Assault-lane art directions (85-90 t bipeds). Original shapes only.
- * @spec openspec/changes/add-miniature-workshop/specs/unit-sprite-system/spec.md
  */
 import { model } from '../recipe';
 

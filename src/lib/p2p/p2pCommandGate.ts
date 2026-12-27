@@ -9,27 +9,12 @@
  * The failure mode is divergence rather than a silent retry, so the
  * refusal has to happen on this side or not at all.
  *
- * WHY NOT `tacticalCommandAvailability` / `ITacticalLifecyclePosture`
- * (the rejected Option B). Two reasons, recorded so the divergence
- * reads as a decision rather than an oversight:
- *
- *   1. LAYERING. That gate lives under `src/lib/multiplayer/`, and the
- *      gameplay surface does not import multiplayer. Reusing it would
- *      make the single-player dock depend on the networked transport.
- *
- *   2. VOCABULARY. Six of the shared lifecycle union's ten members
- *      cannot occur here - `rebuilding` and `rewound` have no P2P
- *      meaning at all, because there is no authoritative history to
- *      rebuild and no branch to rewind - and its refusal strings name
- *      "the match stream", which would tell the player about a server
- *      that is not there. Uniformity of SHAPE is what the dock needs,
- *      and it gets that: this module answers in `CommandAvailability`,
- *      the same type the dock already takes. Uniformity of the STATE
- *      UNION would buy nothing when most of it is unreachable.
- *
- * The nearest P2P analogue of a rewound projection is a match-log
- * mirror prefix divergence. That is a different fact, it is not carried
- * by this status, and it is deliberately not named here.
+ * WHY NOT `tacticalCommandAvailability`. It lives under
+ * `src/lib/multiplayer/`, which the gameplay surface does not import, and
+ * most of its lifecycle states and its "match stream" wording describe a
+ * server that is not there. This module answers in the same
+ * `CommandAvailability` type; a diverged match log is a separate input
+ * that the reconnect rebuild resolves.
  */
 
 import type { LocalMatchStatus } from '@/stores/useGameplayStore';

@@ -4,7 +4,7 @@
  * Provides import functionality for bundles.
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 
 import type {
   IImportOptions,
@@ -102,9 +102,8 @@ export function useVaultImport(): UseVaultImportState & UseVaultImportActions {
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<UseVaultImportState['step']>('idle');
 
-  const handleSelectFile = useCallback(async (selectedFile: File) => {
-    await selectVaultImportFile({
-      selectedFile,
+  const setters = useMemo(
+    () => ({
       setConflicts,
       setError,
       setFile,
@@ -113,21 +112,20 @@ export function useVaultImport(): UseVaultImportState & UseVaultImportActions {
       setPreview,
       setResult,
       setStep,
-    });
-  }, []);
+    }),
+    [],
+  );
+
+  const handleSelectFile = useCallback(
+    async (selectedFile: File) => {
+      await selectVaultImportFile({ selectedFile, ...setters });
+    },
+    [setters],
+  );
 
   const handleClearFile = useCallback(() => {
-    clearVaultImportFile({
-      setConflicts,
-      setError,
-      setFile,
-      setFileContent,
-      setImporting,
-      setPreview,
-      setResult,
-      setStep,
-    });
-  }, []);
+    clearVaultImportFile(setters);
+  }, [setters]);
 
   const handleImportFile = useCallback(
     async <T>(
@@ -143,14 +141,10 @@ export function useVaultImport(): UseVaultImportState & UseVaultImportActions {
         failureStep: 'preview',
         handlers,
         options,
-        setConflicts,
-        setError,
-        setImporting,
-        setResult,
-        setStep,
+        ...setters,
       });
     },
-    [fileContent],
+    [fileContent, setters],
   );
 
   const handleImportString = useCallback(
@@ -164,14 +158,10 @@ export function useVaultImport(): UseVaultImportState & UseVaultImportActions {
         failureStep: 'idle',
         handlers,
         options,
-        setConflicts,
-        setError,
-        setImporting,
-        setResult,
-        setStep,
+        ...setters,
       });
     },
-    [],
+    [setters],
   );
 
   const handleResolveConflicts = useCallback(
@@ -179,30 +169,17 @@ export function useVaultImport(): UseVaultImportState & UseVaultImportActions {
       resolutions: IImportConflict[],
       handlers: IImportHandlers<T>,
     ): Promise<IImportResult> => {
-      if (!fileContent) {
-        return createMissingContentResult(setError);
-      }
-
       return handleImportFile<T>(handlers, {
         conflictResolution: 'ask',
         resolvedConflicts: resolutions,
       });
     },
-    [fileContent, handleImportFile],
+    [handleImportFile],
   );
 
   const handleReset = useCallback(() => {
-    resetVaultImportState({
-      setConflicts,
-      setError,
-      setFile,
-      setFileContent,
-      setImporting,
-      setPreview,
-      setResult,
-      setStep,
-    });
-  }, []);
+    resetVaultImportState(setters);
+  }, [setters]);
 
   return {
     importing,

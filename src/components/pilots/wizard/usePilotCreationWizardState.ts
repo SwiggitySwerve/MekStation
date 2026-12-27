@@ -251,9 +251,7 @@ export function usePilotCreationWizardState({
   }, []);
 
   const handleNext = useCallback(() => {
-    const validationError = validateStep(state, currentStep);
-    setError(validationError);
-    if (!validationError) setCurrentStep(getNextStep(state, currentStep));
+    setCurrentStep(getNextStep(state, currentStep));
   }, [currentStep, state]);
 
   const handleBack = useCallback(() => {

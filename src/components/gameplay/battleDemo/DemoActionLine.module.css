@@ -41,9 +41,7 @@
   flex-direction: row-reverse;
 }
 @container (width < 310px) {
-  .row {
-    column-gap: 2px;
-  }
+  .row,
   .pair {
     column-gap: 2px;
   }

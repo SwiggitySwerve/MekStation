@@ -115,8 +115,6 @@ export interface ITabletopLabelsProps {
 
 const TEXT_FILL = 'var(--tactical-text-strong, #f1f6f8)';
 
-export { tabletopLabelPriority } from './labelLayout';
-
 /** What a prone unit's tag adds to the name. */
 const PRONE_WORD = ' Prone';
 const liesProne = (token: IUnitToken): boolean =>
@@ -325,8 +323,6 @@ export function TabletopLabels({
   // top edge. A second name plate and leader can cover a neighbouring unit.
   const aimedId = shooting ? surface.aim?.intent.focusedTargetId : null;
   const visible = useMemo(() => labelledTokens(tokens), [tokens]);
-  // A focused tag can move beyond two rings to keep the overview action
-  // available. Hover never moves a tag.
   const keepouts = useMemo(
     () =>
       movementLookup
@@ -451,13 +447,7 @@ export function TabletopLabels({
   });
 
   const labels = model.placements.length > 0 && scale > 0 && (
-    <g
-      ref={setGroup}
-      data-testid="tabletop-labels"
-      pointerEvents="none"
-      style={{ pointerEvents: 'none' }}
-      fontFamily="inherit"
-    >
+    <g ref={setGroup} data-testid="tabletop-labels" pointerEvents="none">
       {model.placements.map((placement) => {
         const token = model.byId.get(placement.id);
         const name = model.names.get(placement.id);
@@ -520,6 +510,3 @@ export function TabletopLabels({
     </TabletopFootprintsContext.Provider>
   );
 }
-
-export { TabletopHeadingTag } from './TabletopLabels.headingTag';
-export type { ITabletopHeadingTagProps } from './TabletopLabels.headingTag';

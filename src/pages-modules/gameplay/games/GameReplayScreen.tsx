@@ -30,12 +30,13 @@ import {
   useNamedReplayMap,
   useReplayDesignNames,
 } from '@/components/audit/replay/useReplayDesignNames';
+import { BREAKPOINTS } from '@/constants/layout';
 import {
   PLAYBACK_SPEEDS,
   useReplayMovementAnimations,
   useSharedReplayPlayer,
 } from '@/hooks/replay';
-import { BREAKPOINTS, useMediaQuery } from '@/utils/responsive';
+import { useMediaQuery } from '@/utils/responsive';
 
 import { useGameReplaySource } from './useGameReplaySource';
 
@@ -89,7 +90,7 @@ export function GameReplayScreen({
 }): React.ReactElement {
   const { recording, loading, retrying, error, retry, openFile, clear } =
     useGameReplaySource(gameId);
-  const compact = useMediaQuery(`(max-width: ${BREAKPOINTS.lg - 1}px)`);
+  const compact = useMediaQuery(`(max-width: ${BREAKPOINTS.LG - 1}px)`);
   const [detailsOpen, setDetailsOpen] = useState(false);
   useEffect(() => {
     if (!compact) setDetailsOpen(false);

@@ -10,6 +10,7 @@ import {
   inventoryPage,
   type InventoryLine,
 } from './capital/inventory';
+import { SVG_NS } from './constants';
 import { layoutPipsInGroup } from './pipEngine';
 import { writeNotesBlockQuirks } from './quirks';
 import {
@@ -18,9 +19,7 @@ import {
   paperDir,
 } from './renderTemplated';
 import { TemplateRecordSheetRenderer } from './templateRecordSheetRenderer';
-export { capitalInventory } from './capital/inventory';
 
-const SVG = 'http://www.w3.org/2000/svg';
 const LINE_HEIGHT = 7;
 
 /** One row of the inventory box: the first column, then its centred cells. */
@@ -49,7 +48,7 @@ function writeLine(
   ];
   cells.forEach((cell, i) => {
     if (!cell.text) return;
-    const text = doc.createElementNS(SVG, 'text');
+    const text = doc.createElementNS(SVG_NS, 'text');
     text.setAttribute('x', String(cell.x));
     text.setAttribute('y', String(y));
     text.setAttribute('font-size', line.small && i > 0 ? '4.5' : '6');
@@ -109,7 +108,7 @@ export async function renderCapitalSheetPages(
         );
       const page = inventoryPage(lines, next, capacity);
       next = page.next;
-      const group = renderer.document.createElementNS(SVG, 'g');
+      const group = renderer.document.createElementNS(SVG_NS, 'g');
       group.setAttribute('data-capital-inventory', 'true');
       region.parentNode!.appendChild(group);
       page.rows.forEach((line, i) =>

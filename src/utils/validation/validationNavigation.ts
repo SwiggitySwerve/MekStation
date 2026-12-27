@@ -12,20 +12,7 @@ import { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { UnitValidationSeverity } from '@/types/validation/UnitValidationInterfaces';
 
-/**
- * Maps validation categories to the customizer tab that can resolve issues.
- *
- * Mapping rationale:
- * - WEIGHT: Structure tab controls tonnage and heavy components
- * - SLOTS: Criticals tab handles slot allocation
- * - TECH_BASE: Overview tab sets the unit tech base
- * - ERA: Structure tab sets year/era
- * - CONSTRUCTION: Structure tab handles core construction rules
- * - EQUIPMENT: Equipment tab manages equipment selection
- * - MOVEMENT: Structure tab controls engine/jump jets
- * - ARMOR: Armor tab handles armor allocation
- * - HEAT: Equipment tab (heat sinks, weapons cause heat issues)
- */
+// Heat is fixed under Equipment (heat sinks and weapons).
 export const CATEGORY_TAB_MAP: Record<ValidationCategory, CustomizerTabId> = {
   [ValidationCategory.WEIGHT]: 'structure',
   [ValidationCategory.SLOTS]: 'criticals',
@@ -49,16 +36,6 @@ export const TAB_LABELS: Record<CustomizerTabId, string> = {
   preview: 'Preview',
 };
 
-export function getTabForCategory(
-  category: ValidationCategory,
-): CustomizerTabId {
-  return CATEGORY_TAB_MAP[category] ?? 'structure';
-}
-
-export function getTabLabel(tabId: CustomizerTabId): string {
-  return TAB_LABELS[tabId] ?? tabId;
-}
-
 /**
  * Tabs offered as fixes for an issue, most direct first. Weight is set by
  * what the unit carries, so weight issues point at the equipment and armor
@@ -74,7 +51,7 @@ const CATEGORY_FIX_TABS: Partial<
 export function getFixTabsForCategory(
   category: ValidationCategory,
 ): readonly CustomizerTabId[] {
-  return CATEGORY_FIX_TABS[category] ?? [getTabForCategory(category)];
+  return CATEGORY_FIX_TABS[category] ?? [CATEGORY_TAB_MAP[category]];
 }
 
 export interface TabValidationCounts {
@@ -109,7 +86,7 @@ export function createEmptyValidationCounts(): ValidationCountsByTab {
 export function getPrimaryFixTab(
   category: ValidationCategory,
 ): CustomizerTabId {
-  return getFixTabsForCategory(category)[0] ?? getTabForCategory(category);
+  return getFixTabsForCategory(category)[0] ?? CATEGORY_TAB_MAP[category];
 }
 
 /**

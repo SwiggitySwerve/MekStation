@@ -1,50 +1,10 @@
-/**
- * Store Registry Factory
- *
- * Creates type-safe store registries with common operations:
- * - get, has, getAll, count
- * - register, unregister, clear
- * - hydrateOrCreate (localStorage integration)
- * - delete (with localStorage cleanup)
- *
- * @example
- * ```typescript
- * const registry = createStoreRegistry<UnitStore, UnitState, CreateUnitOptions>({
- *   storageKeyPrefix: 'megamek-unit',
- *   registryName: 'UnitStoreRegistry',
- *   createStore: (state) => createUnitStore(state),
- *   createDefaultState: (options, id) => createDefaultUnitState({ ...options, id }),
- *   getIdFromState: (state) => state.id,
- * });
- * ```
- */
-
 import { StoreApi } from 'zustand';
 
 import { logger } from '@/utils/logger';
 import { isValidUUID, generateUUID } from '@/utils/uuid';
 
+import { safeGetItem, safeRemoveItem } from './clientSafeStorage';
 import { withCurrentEquipmentIds } from './currentEquipmentIds';
-
-// =============================================================================
-// SSR-Safe Storage Helpers
-// =============================================================================
-
-/**
- * Safely get item from localStorage (returns null during SSR)
- */
-function safeGetItem(key: string): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(key);
-}
-
-/**
- * Safely remove item from localStorage (no-op during SSR)
- */
-function safeRemoveItem(key: string): void {
-  if (typeof window === 'undefined') return;
-  localStorage.removeItem(key);
-}
 
 // =============================================================================
 // Types
@@ -80,9 +40,6 @@ export interface StoreRegistryConfig<
   /** Create default state from options and a validated ID */
   readonly createDefaultState: (options: TOptions, id: string) => TState;
 
-  /** Get the ID from a store's state */
-  readonly getIdFromState: (state: TStore) => string;
-
   /** Optional: merge saved state with default state during hydration */
   readonly mergeState?: (
     defaultState: TState,
@@ -94,18 +51,16 @@ export interface StoreRegistryConfig<
 /**
  * Store registry interface
  */
-export interface StoreRegistry<TStore extends BaseStoreState, TOptions> {
+export interface StoreRegistry<
+  TStore extends BaseStoreState,
+  TState extends BaseStoreState,
+  TOptions,
+> {
   /** Get a store by ID */
   get: (id: string) => StoreApi<TStore> | undefined;
 
-  /** Check if a store exists */
-  has: (id: string) => boolean;
-
   /** Get all store IDs */
   getAllIds: () => string[];
-
-  /** Get store count */
-  getCount: () => number;
 
   /** Register an existing store */
   register: (store: StoreApi<TStore>) => void;
@@ -113,14 +68,14 @@ export interface StoreRegistry<TStore extends BaseStoreState, TOptions> {
   /** Create and register a new store */
   createAndRegister: (options: TOptions) => StoreApi<TStore>;
 
+  /** Register a store built from a full state, or return the one under its ID */
+  createFromFullState: (state: TState, context: string) => StoreApi<TStore>;
+
   /** Hydrate from localStorage or create new */
   hydrateOrCreate: (id: string, fallbackOptions: TOptions) => StoreApi<TStore>;
 
   /** Unregister a store (keeps localStorage) */
   unregister: (id: string) => boolean;
-
-  /** Delete a store and its localStorage entry */
-  delete: (id: string) => boolean;
 
   /** Clear all stores */
   clearAll: (clearStorage?: boolean) => void;
@@ -142,14 +97,13 @@ export function createStoreRegistry<
   TOptions,
 >(
   config: StoreRegistryConfig<TStore, TState, TOptions>,
-): StoreRegistry<TStore, TOptions> {
+): StoreRegistry<TStore, TState, TOptions> {
   const {
     storageKeyPrefix,
     registryName,
     createStore,
     createNewStore,
     createDefaultState,
-    getIdFromState,
     mergeState,
   } = config;
 
@@ -184,23 +138,32 @@ export function createStoreRegistry<
   return {
     get: (id: string) => stores.get(id),
 
-    has: (id: string) => stores.has(id),
-
     getAllIds: () => Array.from(stores.keys()),
 
-    getCount: () => stores.size,
-
     register: (store: StoreApi<TStore>) => {
-      const state = store.getState();
-      const id = getIdFromState(state);
-      stores.set(id, store);
+      stores.set(store.getState().id, store);
     },
 
     createAndRegister: (options: TOptions) => {
       const store = createNewStore(options);
-      const state = store.getState();
-      const id = getIdFromState(state);
-      stores.set(id, store);
+      stores.set(store.getState().id, store);
+      return store;
+    },
+
+    createFromFullState: (state: TState, context: string) => {
+      const validId = ensureValidId(state.id, context);
+
+      const existing = stores.get(validId);
+      if (existing) {
+        logger.warn(
+          `${registryName} ${validId} already exists, returning existing`,
+        );
+        return existing;
+      }
+
+      const store = createStore({ ...state, id: validId });
+      stores.set(store.getState().id, store);
+      store.setState((current) => ({ ...current, lastModifiedAt: Date.now() }));
       return store;
     },
 
@@ -256,14 +219,6 @@ export function createStoreRegistry<
     },
 
     unregister: (id: string) => stores.delete(id),
-
-    delete: (id: string) => {
-      const removed = stores.delete(id);
-      if (removed) {
-        safeRemoveItem(getStorageKey(id));
-      }
-      return removed;
-    },
 
     clearAll: (clearStorage = false) => {
       if (clearStorage) {

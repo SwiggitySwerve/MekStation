@@ -41,14 +41,9 @@ export function findOutcome(
 }
 
 /**
- * Apply the outcome to the campaign and mark it reviewed. Uses the
- * processor's `applyPostBattle` so the same idempotency / status
- * mapping logic the day pipeline runs is exercised here too.
- * `markBattleReviewed` stamps the reviewed-at timestamp AND drains
- * the pending queue so the dashboard banner stops surfacing it.
- * Without room in the browser the server's campaign is opened first
- * (openBeforeApply). A pilot vault that never loaded loads first
- * (loadPilotVaultFor); if it fails, the apply is refused like any other.
+ * Apply the outcome by the day pipeline's own rules and mark it reviewed. A full
+ * browser opens the server's campaign first (`openBeforeApply`), then the pilot
+ * vault loads (`loadPilotVaultFor`); if it cannot, the apply is refused.
  */
 export function applyReviewedOutcome(
   store: StoreApi<CampaignStore>,

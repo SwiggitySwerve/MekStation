@@ -1,34 +1,17 @@
 /**
  * Export Dialog Component
  *
- * Dialog for exporting units, pilots, or forces as shareable bundles.
+ * Dialog for exporting a unit as a shareable bundle.
  * The server signs them; an identity with a password needs it for that.
  */
 
 import React, { useState, useCallback, useEffect, useId } from 'react';
 
-import type {
-  IExportableUnit,
-  IExportablePilot,
-  IExportableForce,
-  IExportResult,
-} from '@/types/vault';
+import type { IExportableUnit } from '@/types/vault';
 
 import { Button, Dialog, Input, Notice, Textarea } from '@/components/ui';
 import { useVaultExport, type ExportOptions } from '@/hooks/useVaultExport';
 import { useIdentitySelector } from '@/stores/useIdentityStore';
-
-// =============================================================================
-// Types
-// =============================================================================
-
-export type ExportContentType =
-  | 'unit'
-  | 'units'
-  | 'pilot'
-  | 'pilots'
-  | 'force'
-  | 'forces';
 
 export interface ExportDialogProps {
   /** Whether the dialog is open */
@@ -37,17 +20,8 @@ export interface ExportDialogProps {
   /** Close the dialog */
   onClose: () => void;
 
-  /** Type of content being exported */
-  contentType: ExportContentType;
-
-  /** Content to export */
-  content:
-    | IExportableUnit
-    | IExportableUnit[]
-    | IExportablePilot
-    | IExportablePilot[]
-    | IExportableForce
-    | IExportableForce[];
+  /** Unit to export */
+  content: IExportableUnit;
 
   /** Callback when export completes successfully */
   onExportComplete?: () => void;
@@ -62,53 +36,6 @@ export interface ExportDialogProps {
   onKeepOpenChange?: (keepOpen: boolean) => void;
 }
 
-interface ExportContentHandlers {
-  exportUnits: (
-    units: IExportableUnit[],
-    options: ExportOptions,
-  ) => Promise<IExportResult>;
-  exportPilots: (
-    pilots: IExportablePilot[],
-    options: ExportOptions,
-  ) => Promise<IExportResult>;
-  exportForces: (
-    forces: IExportableForce[],
-    options: ExportOptions,
-  ) => Promise<IExportResult>;
-}
-
-function normalizeToArray<T>(item: T | T[]): T[] {
-  return Array.isArray(item) ? item : [item];
-}
-
-async function exportDialogContent(
-  contentType: ExportContentType,
-  content: ExportDialogProps['content'],
-  options: ExportOptions,
-  handlers: ExportContentHandlers,
-): Promise<IExportResult | undefined> {
-  switch (contentType) {
-    case 'unit':
-    case 'units':
-      return handlers.exportUnits(
-        normalizeToArray(content as IExportableUnit | IExportableUnit[]),
-        options,
-      );
-    case 'pilot':
-    case 'pilots':
-      return handlers.exportPilots(
-        normalizeToArray(content as IExportablePilot | IExportablePilot[]),
-        options,
-      );
-    case 'force':
-    case 'forces':
-      return handlers.exportForces(
-        normalizeToArray(content as IExportableForce | IExportableForce[]),
-        options,
-      );
-  }
-}
-
 // =============================================================================
 // Component
 // =============================================================================
@@ -116,7 +43,6 @@ async function exportDialogContent(
 export function ExportDialog({
   isOpen,
   onClose,
-  contentType,
   content,
   onExportComplete,
   onExportCancelled,
@@ -141,8 +67,6 @@ export function ExportDialog({
     result,
     error,
     exportUnits,
-    exportPilots,
-    exportForces,
     downloadResult,
     copyToClipboard,
     clear,
@@ -163,32 +87,20 @@ export function ExportDialog({
       password: password || undefined,
     };
 
-    const exportResult = await exportDialogContent(
-      contentType,
-      content,
-      options,
-      {
-        exportUnits,
-        exportPilots,
-        exportForces,
-      },
-    );
+    const exportResult = await exportUnits([content], options);
 
-    if (exportResult?.success) {
+    if (exportResult.success) {
       setPassword(''); // Clear password after successful export
       onExportComplete?.();
-    } else if (exportResult?.error.cancelled) {
+    } else if (exportResult.error.cancelled) {
       onExportCancelled?.();
     }
   }, [
-    contentType,
     content,
     description,
     password,
     lacksPassword,
     exportUnits,
-    exportPilots,
-    exportForces,
     onExportComplete,
     onExportCancelled,
   ]);
@@ -213,16 +125,13 @@ export function ExportDialog({
 
   if (!isOpen) return null;
 
-  const itemCount = Array.isArray(content) ? content.length : 1;
-  const contentLabel = contentType.replace(/s$/, '');
-
   // Not unlocked state
   if (!isUnlocked || !publicIdentity) {
     return (
       <Dialog
         isOpen={isOpen}
         onClose={handleClose}
-        title={`Export ${contentLabel}`}
+        title="Export unit"
         className="max-w-md"
         footer={<Button onClick={handleClose}>Close</Button>}
       >
@@ -246,8 +155,7 @@ export function ExportDialog({
         footer={<Button onClick={handleClose}>Close</Button>}
       >
         <p className="text-text-theme-secondary mb-4">
-          Successfully exported {itemCount}{' '}
-          {itemCount === 1 ? contentLabel : `${contentLabel}s`}.
+          Successfully exported 1 unit.
         </p>
         <div className="flex flex-col gap-3">
           <Button variant="primary" onClick={handleDownload} fullWidth>
@@ -266,7 +174,7 @@ export function ExportDialog({
     <Dialog
       isOpen={isOpen}
       onClose={handleClose}
-      title={`Export ${itemCount} ${itemCount === 1 ? contentLabel : `${contentLabel}s`}`}
+      title="Export 1 unit"
       className="max-w-md"
       preventClose={exporting}
       footer={

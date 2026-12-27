@@ -1,7 +1,6 @@
 /**
  * Flamer, Arrow IV and Streak, ported unchanged from the weapon study, and
  * the rocket launcher, redrawn as one sleeved pack on 2026-12-18.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   M,

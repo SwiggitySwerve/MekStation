@@ -95,6 +95,16 @@ export function UnitTokenWrapper({
       pointerEvents="all"
     />
   );
+  const badges = (
+    <TokenOverlayBadges
+      unitId={token.unitId}
+      isOcclusionHighlighted={isOcclusionHighlighted}
+      isometricOcclusionReason={isometricOcclusionReason}
+      isometricVisibilityRule={isometricVisibilityRule}
+      isometricVisibilityRuleReason={isometricVisibilityRuleReason}
+      isSpotter={visibleToViewer && isSpotter}
+    />
+  );
   if (!visibleToViewer) {
     // Only a recorded observation is authorized: its destruction (reduced
     // event) and, on the flat board, its observed facing. The tabletop shows
@@ -104,14 +114,7 @@ export function UnitTokenWrapper({
       <g {...wrapperProps}>
         <title>{tokenAriaLabel}</title>
         {pickArea}
-        <TokenOverlayBadges
-          unitId={token.unitId}
-          isOcclusionHighlighted={isOcclusionHighlighted}
-          isometricOcclusionReason={isometricOcclusionReason}
-          isometricVisibilityRule={isometricVisibilityRule}
-          isometricVisibilityRuleReason={isometricVisibilityRuleReason}
-          isSpotter={false}
-        />
+        {badges}
         <UnknownContactSymbol
           token={token}
           destroyed={lastKnown !== null && projectedDestroyed}
@@ -136,14 +139,7 @@ export function UnitTokenWrapper({
           thermalVisualState={thermalVisualState}
         >
           <>
-            <TokenOverlayBadges
-              unitId={token.unitId}
-              isOcclusionHighlighted={isOcclusionHighlighted}
-              isometricOcclusionReason={isometricOcclusionReason}
-              isometricVisibilityRule={isometricVisibilityRule}
-              isometricVisibilityRuleReason={isometricVisibilityRuleReason}
-              isSpotter={isSpotter}
-            />
+            {badges}
             {children}
             <TokenStatusMarkers token={renderToken} />
             <BattleArmorPassengerBadges

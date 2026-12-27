@@ -21,6 +21,13 @@ import type { IDemoDamage, IDemoMelee, IDemoMove } from './types';
 
 import { damageByLocation } from './scenario.damage';
 
+/** The movement attack this route allows, if any. */
+const moveAttack = (move: IDemoMove) =>
+  movementAttack({
+    movementThisTurn: move.mode,
+    hexesMovedThisTurn: move.path.length - 1,
+  });
+
 /** Live melee eligibility for one window: an operational unit beside a
  * surviving enemy, with a movement attack or Street Fighter for the early
  * window, or no attack spent this turn for the regular one. */
@@ -42,12 +49,7 @@ export function meleeEligible(
   )
     return false;
   if (window === 'regular') return true;
-  const movementOption = move
-    ? movementAttack({
-        movementThisTurn: move.mode,
-        hexesMovedThisTurn: move.path.length - 1,
-      })
-    : null;
+  const movementOption = move ? moveAttack(move) : null;
   return !!movementOption || canFightEarly(actor.profile);
 }
 
@@ -131,10 +133,7 @@ export function prepareDemoMelee(
     throw new Error('A demo melee needs an adjacent enemy');
   }
   const hexesMoved = move.path.length - 1;
-  const movementOption = movementAttack({
-    movementThisTurn: move.mode,
-    hexesMovedThisTurn: hexesMoved,
-  });
+  const movementOption = moveAttack(move);
   const skilled = canFightEarly(actor.profile);
   const early = window === 'early';
   if (early && !movementOption && !skilled) throw new Error('No early option');

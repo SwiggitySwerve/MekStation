@@ -3,6 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type {
   IClientAuth,
   IClientLifecycleSnapshot,
+  IClientLifecycleState,
   IConnectOptions,
   IMultiplayerClient,
 } from '@/lib/multiplayer/client';
@@ -89,6 +90,15 @@ interface EventHandlerContext extends MultiplayerSetters {
   readonly mirrorReplacement: { pending: boolean };
 }
 
+/** A client that is not connected yet, and has nothing under way. */
+export const EMPTY_CLIENT_LIFECYCLE: IClientLifecycleState = {
+  blockedBySequenceCollision: false,
+  pendingIntentCount: 0,
+  ready: false,
+  reconnectScheduled: false,
+  recoveringFromGap: false,
+};
+
 export function resetMultiplayerConnectionState(
   setters: Pick<
     MultiplayerSetters,
@@ -112,13 +122,7 @@ export function resetMultiplayerConnectionState(
   // A reconnect re-reads history from the server; whatever rebuild the
   // previous connection was told about is not this connection's fact.
   setters.setProjectionSignal(null);
-  setters.setClientLifecycle({
-    blockedBySequenceCollision: false,
-    pendingIntentCount: 0,
-    ready: false,
-    reconnectScheduled: false,
-    recoveringFromGap: false,
-  });
+  setters.setClientLifecycle(EMPTY_CLIENT_LIFECYCLE);
   setters.setMirrorLog([]);
   setters.setWentBackTo(null);
 }

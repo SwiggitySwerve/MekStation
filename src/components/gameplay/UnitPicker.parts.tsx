@@ -45,16 +45,6 @@ const FAMILY_LABELS = {
   protomechs: 'ProtoMechs',
 };
 
-/** Picker families no battle accepts yet, read from the combat gate. */
-function unavailableFamilies(): string {
-  const names = Object.entries(FAMILY_LABELS)
-    .filter(([family]) => isUnitFamily(family) && !isSkirmishFamily(family))
-    .map(([, label]) => label);
-  return names.length > 0
-    ? ` ${names.join(', ')}: not available for combat.`
-    : '';
-}
-
 interface IUnitCatalogState {
   readonly catalog: readonly IUnitIndexEntry[];
   readonly isLoading: boolean;
@@ -201,7 +191,7 @@ export function CatalogControls({
             }))}
           />
           <p className="text-text-theme-muted text-xs">
-            Capital ships are read-only.{unavailableFamilies()}
+            Capital ships are read-only.
           </p>
         </>
       )}

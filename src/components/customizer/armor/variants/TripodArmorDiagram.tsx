@@ -5,16 +5,12 @@ import { TRIPOD_LOCATIONS } from '@/types/construction/MechConfigurationSystem';
 import type { VariantArmorDiagramProps } from '../shared/ArmorVariantRenderHelpers';
 
 import { TRIPOD_SILHOUETTE } from '../shared/MechSilhouette';
-import { SilhouetteArmorDiagram } from '../shared/SilhouetteArmorDiagram';
+import {
+  MECH_LOCATION_KEY,
+  SilhouetteArmorDiagram,
+} from '../shared/SilhouetteArmorDiagram';
 
-const TRIPOD_LOCATION_KEY = [
-  'HD = Head',
-  'CT = Center Torso',
-  'LT/RT = Left/Right Torso',
-  'LA/RA = Left/Right Arm',
-  'LL/RL = Left/Right Leg',
-  'CL = Center Leg',
-];
+const TRIPOD_LOCATION_KEY = [...MECH_LOCATION_KEY, 'CL = Center Leg'];
 
 export function TripodArmorDiagram(
   props: VariantArmorDiagramProps,

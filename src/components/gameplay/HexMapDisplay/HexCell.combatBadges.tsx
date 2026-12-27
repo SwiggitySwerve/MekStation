@@ -110,10 +110,10 @@ function strongestLOSBlockerReference(
 }
 
 function formatLOSBlockerTitle(
+  primary: ITacticalMapCombatLosBlockerReference,
+  targetHexes: readonly string[],
   refs: readonly ITacticalMapCombatLosBlockerReference[],
 ): string {
-  const primary = strongestLOSBlockerReference(refs);
-  const targetHexes = refs.map((ref) => coordToKey(ref.targetHex));
   const uniqueReasons = Array.from(
     new Set(refs.map((ref) => ref.blocker.reason)),
   );
@@ -136,8 +136,8 @@ export function CombatLineOfSightBlockerBadge({
 
   const primary = strongestLOSBlockerReference(blockerRefs);
   const label = formatLOSBlockerBadgeLabel(primary);
-  const title = formatLOSBlockerTitle(blockerRefs);
   const targetHexes = blockerRefs.map((ref) => coordToKey(ref.targetHex));
+  const title = formatLOSBlockerTitle(primary, targetHexes, blockerRefs);
   const targetIds = blockerRefs.map((ref) => ref.targetUnitIds.join(','));
   const width = Math.max(44, label.length * 5.4 + 10);
   const isPartial = primary.losState === 'partial';

@@ -1,15 +1,6 @@
 import { useState, useEffect } from 'react';
 
-import { BREAKPOINTS as LAYOUT_BREAKPOINTS } from '@/constants/layout';
-
-/**
- * Screen size breakpoints (in pixels)
- * @see packages/engine/src/constants/layout.ts
- */
-const BREAKPOINTS = {
-  /** Mobile: < 768px */
-  mobile: LAYOUT_BREAKPOINTS.MD,
-} as const;
+import { BREAKPOINTS } from '@/constants/layout';
 
 /**
  * Debounce delay for resize listener (in milliseconds)
@@ -31,7 +22,7 @@ function computeDeviceType(): DeviceType {
   const width = window.innerWidth;
 
   return {
-    isMobile: width < BREAKPOINTS.mobile,
+    isMobile: width < BREAKPOINTS.MD,
     viewportWidth: width,
   };
 }

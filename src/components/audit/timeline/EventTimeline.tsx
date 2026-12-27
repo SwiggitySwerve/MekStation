@@ -14,12 +14,7 @@ import { IBaseEvent } from '@/types/events';
 
 import { EventTimelineItem } from './EventTimelineItem';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface EventTimelineProps {
-  /** Array of events to display */
   events: readonly IBaseEvent[];
   /**
    * Every event there is, loaded and shown or not, for causes and what
@@ -28,29 +23,18 @@ export interface EventTimelineProps {
   history?: readonly IBaseEvent[];
   /** Buttons for the open event */
   eventActions?: (event: IBaseEvent) => React.ReactNode;
-  /** Click handler for individual events */
   onEventClick?: (event: IBaseEvent) => void;
   /** Callback when user scrolls near the bottom (for infinite scroll) */
   onLoadMore?: () => void;
-  /** Whether there are more events to load */
   hasMore?: boolean;
-  /** Whether currently loading more events */
   isLoading?: boolean;
-  /** Currently selected event ID */
   selectedEventId?: string;
-  /** Custom class name */
-  className?: string;
-  /** Maximum height of the timeline container */
   maxHeight?: string;
 }
 
 /** The campaign day of an event, or the day it was written. */
 const dayOf = (event: IBaseEvent): string =>
   formatAuditDay(campaignDateOf(event) ?? event.timestamp);
-
-// =============================================================================
-// Component
-// =============================================================================
 
 export function EventTimeline({
   events,
@@ -61,7 +45,6 @@ export function EventTimeline({
   hasMore = false,
   isLoading = false,
   selectedEventId,
-  className = '',
   maxHeight = '600px',
 }: EventTimelineProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -102,7 +85,7 @@ export function EventTimeline({
   return (
     <div
       ref={containerRef}
-      className={`border-border-theme-subtle scrollbar-thumb-border-theme relative scrollbar-thin scrollbar-track-transparent overflow-x-hidden overflow-y-auto rounded-lg border ${className}`}
+      className="border-border-theme-subtle scrollbar-thumb-border-theme relative scrollbar-thin scrollbar-track-transparent overflow-x-hidden overflow-y-auto rounded-lg border"
       style={{ maxHeight }}
     >
       <div className="p-1" role="list" aria-label="Events">

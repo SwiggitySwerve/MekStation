@@ -61,12 +61,7 @@ import {
 import { UnitTokenWrapper } from './UnitTokenForType.wrapper';
 import { formatUnknownContactAriaLabel } from './UnknownContact';
 
-// =============================================================================
-// Props
-// =============================================================================
-
 export interface UnitTokenForTypeProps {
-  /** The token descriptor for the unit to render. */
   token: IUnitToken;
   /** Click handler — called with the unitId of the token that was clicked. */
   onClick: (unitId: string) => void;
@@ -102,10 +97,6 @@ export interface UnitTokenForTypeProps {
    */
   allTokens?: readonly IUnitToken[];
 }
-
-// =============================================================================
-// Dispatcher Component
-// =============================================================================
 
 /**
  * Draws a token only at the hex the viewer may know it by

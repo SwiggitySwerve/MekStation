@@ -1,8 +1,6 @@
 /**
  * Shared surface merging and SHA-256 surface digesting for runtime mount
  * assembly and offline miniature build scripts. Browser-safe (js-sha256).
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { sha256 } from 'js-sha256';
 

@@ -1,39 +1,10 @@
 /**
- * What a day advance (or a travel) can write, captured before it runs and put
- * back when its save is refused or its store tail throws.
- *
- * The day pipeline commits to stores as it runs - the roster's pilots through
- * `applyPilotPatches`, the pilot vault's awards through `setState` - and the
- * store tail then writes the campaign, the battle ledgers, the outcome errors,
- * the missions store and the activity log, all before the save. A day that is not saved must leave none of it behind: a
- * retry would otherwise patch the same pilots a second time, or, with the
- * ledgers restored but not the roster, lose a battle's outcome.
- *
- * Only a rejection is rolled back. A save the server refused for want of a
- * credential it will accept (a typed live co-op refusal, surfaced as
- * `CampaignCommitResult.recoverable`) is not: the persistence layer keeps
- * that change pending so a save after the host token is renewed persists it
- * (CAMPAIGN-LIVE-WRITE-1), and the day stands with it.
- *
- * Not restorable, and not tried: toasts already shown. The vault's award PUT needs no undo: the awards and
- * post-battle processors only write the vault (awards, battle records) in
- * memory, and the store sends the PUT once the day stands
- * (persistDayAwardGrants), so a day rolled back here never sent one.
- *
- * The persistence layer rolls a refused co-op save back itself, but only the
- * campaign (switchCampaign, which also swaps in a fresh missions store) and,
- * on a conflict, the roster from the server's record. The ledgers it merges
- * with this attempt's, and the roster on a plain error, the vault and the
- * activity log it leaves alone - those are restored here. Battle rollback
- * restores snapshot application evidence and keeps independent pending entries
- * added after the attempted state; the battle-state owner performs that merge.
- * When the live campaign is a record the server moved on to since the capture,
- * its battle lists and missions are that record's own: it can hold this very
- * day, and the older ones would apply a counted battle a second time.
- *
- * Each restore applies only to what this attempt itself left behind. When
- * another writer got there first - the persistence layer's roster, a roster
- * edit made while the save was out - that writer's state is kept.
+ * What a day advance (or a travel) can write - the roster's pilots, the vault's
+ * awards, the campaign, battle ledgers, outcome errors, missions and activity
+ * log - captured before it runs and put back when its save is rejected or its
+ * store tail throws. A save refused for want of a credential (`recoverable`)
+ * stays pending and keeps the day. Awards are sent once the day stands. State
+ * another writer or a newer server record left is kept.
  */
 import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';

@@ -5,7 +5,6 @@
  * (-y), at weight scale 1. The renderer scales and offsets them into the
  * 200-unit sprite viewBox.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  */
 

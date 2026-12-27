@@ -80,15 +80,10 @@ export {
 export {
   chipSize,
   DEFAULT_LABEL_MODEL_BOUNDS,
-  estimateTextWidth,
-  LABEL_HEADROOM_PX,
   LABEL_MIN_FONT_PX,
-  LABEL_MIN_WELL_PX,
   LABEL_NAME_MIN_SCALE,
   LABEL_PLATE_COMPACT,
   LABEL_PLATE_NORMAL,
-  LABEL_VIEWPORT_INSET_PX,
-  plateWidth,
 } from './labelMetrics';
 export {
   LabelDetail,
@@ -123,17 +118,10 @@ export function tabletopLabelPriority(
 }
 
 /**
- * Place every item's tag. Returned in paint order: lowest priority first so
- * selected, active and target tags paint on top.
+ * Place every item's tag. Placements come back in paint order: lowest priority
+ * first so selected, active and target tags paint on top. Foreground
+ * annotations use the same measured silhouettes as the plates.
  */
-export function layoutTabletopLabels(
-  items: readonly ILabelLayoutItem[],
-  metrics: ILabelLayoutMetrics,
-): ILabelPlacement[] {
-  return layoutTabletopScene(items, metrics).placements;
-}
-
-/** Foreground annotations use the same measured silhouettes as the plates. */
 export function layoutTabletopScene(
   items: readonly ILabelLayoutItem[],
   metrics: ILabelLayoutMetrics,
@@ -158,20 +146,13 @@ export function layoutTabletopScene(
   const reservedChips = new Map<string, ILabelRect>();
   /** First slot where this unit's bare chip shows (Above when none does). */
   const chipHome = (item: ILabelLayoutItem, model: IModelBox) => {
+    const rectAt = (slot: LabelSlot): ILabelRect =>
+      offsetRect(slotRect(slot, chip, chip, model, chip / 2), item.anchor);
     for (const slot of SLOT_ORDER) {
-      const rect = offsetRect(
-        slotRect(slot, chip, chip, model, chip / 2),
-        item.anchor,
-      );
+      const rect = rectAt(slot);
       if (shows(rect)) return { slot, rect };
     }
-    return {
-      slot: LabelSlot.Above,
-      rect: offsetRect(
-        slotRect(LabelSlot.Above, chip, chip, model, chip / 2),
-        item.anchor,
-      ),
-    };
+    return { slot: LabelSlot.Above, rect: rectAt(LabelSlot.Above) };
   };
   const inView = new Set<string>();
   for (const item of ordered) {
@@ -258,7 +239,6 @@ export function layoutTabletopScene(
       plate: candidate.plate,
       leader: leaderTo(slot, rect, refine),
       overlapped: false,
-      priority: item.priority,
     });
     const rectFor = (candidate: ICandidate, slot: LabelSlot): ILabelRect =>
       offsetRect(
@@ -341,7 +321,6 @@ export function layoutTabletopScene(
         plate: null,
         leader: leaderTo(slot, rect),
         overlapped: true,
-        priority: item.priority,
       };
     }
     placed.push(placement);

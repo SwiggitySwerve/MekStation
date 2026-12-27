@@ -2,7 +2,6 @@
  * Reviewed weapon module styles, keyed as `family[.variant].sN[.rN]`.
  * Each module is authored in native units with its plug at the origin,
  * the bore along +Y and +Z up. Both detail levels share that plug.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { Sculpt } from '@/components/gameplay/miniatureWorkshop/sculpture/sculpt';
 

@@ -17,7 +17,7 @@ import {
   LoadingState,
   PaginationButtons,
 } from '@/components/ui';
-import { UnitFolderBar } from '@/components/units/folders/UnitFolderBar';
+import { FolderBar } from '@/components/units/folders/UnitFolderBar';
 import {
   UNIT_IMPORTED_EVENT,
   UnitImportDialog,
@@ -247,8 +247,9 @@ export default function CustomUnitsListPage(): React.ReactElement {
       )}
 
       {units.length > 0 && (
-        <UnitFolderBar
-          unitIds={units.map((unit) => unit.id)}
+        <FolderBar
+          kind="unit"
+          itemIds={units.map((unit) => unit.id)}
           selectedIds={selectedIds}
           onFilterChange={setFolderIds}
         />

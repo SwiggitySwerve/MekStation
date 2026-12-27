@@ -31,15 +31,6 @@ import { canonicalizePackPayload } from '@/lib/scenarioPacks/packStamping';
 import { snapshotCampaignRoster } from '@/stores/campaign/campaignRosterStore.helpers';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
-/**
- * Builds a `SerializedCampaignRosterState` snapshot from the LIVE
- * `useCampaignRosterStore` for `campaignId` — the roster-projection
- * companion `buildSerializedCampaign`'s `rosterProjection` parameter
- * expects. Throws if the roster store's own `campaignId` doesn't match
- * (a mint driving the wrong roster into a pack is exactly the kind of
- * silent-drift bug the packs' fail-loud posture defends
- * against — never soft-skip to an empty/mismatched projection).
- */
 export function buildFastForwardRosterProjectionSnapshot(
   campaignId: string,
 ): SerializedCampaignRosterState {
@@ -53,10 +44,6 @@ export function buildFastForwardRosterProjectionSnapshot(
   return snapshot;
 }
 
-// =============================================================================
-// Dump + canonicalize (module doc point 2)
-// =============================================================================
-
 export interface DumpFastForwardCampaignPackOptions {
   readonly packId: string;
 }
@@ -66,13 +53,6 @@ export interface DumpFastForwardCampaignPackResult {
 }
 
 /**
- * Wraps a fast-forward run's end-state `ICampaign` in a `SerializedCampaign`
- * envelope (production `buildSerializedCampaign`, unmodified) with a live
- * roster-projection snapshot attached, then runs it through
- * `canonicalizePackPayload` so the result is a true id-template
- * ready for `campaignPackSchema.parse` + committing to
- * `e2e/scenario-packs/campaign/`.
- *
  * `version` is stamped `1` (the envelope's own first-write version, mirroring
  * a freshly-`createCampaign`'d campaign's first save) — the pack loader
  * always PUTs with `baseVersion: 0` regardless (a fresh stamped id is
@@ -93,15 +73,12 @@ export function dumpAndCanonicalizeFastForwardCampaign(
   );
 
   // A pack does not carry the retained-outcome history. `recentlyAppliedOutcomes`
-  // holds the applied battles for 31 in-game days (full after-action reports,
-  // about 140 KB for one battle and 1.3 MB for five), and each carries the
-  // stamped campaign id inside its report log, which the id remap does not
-  // cover. Nothing downstream needs it: the apply-once guard
-  // (`processedBattleIds`) and the morale ledger (`moraleCountedMatchIds`)
-  // stay in the body, and every other reader of the list is same-day. The
-  // key is omitted, the form `campaignPackSchema` already treats as absent (it
-  // never lists the key; the body is `.passthrough()`), and the deserializer
-  // reads an absent key as no history.
+  // holds full after-action reports (about 140 KB for one battle and 1.3 MB
+  // for five), each with the stamped campaign id inside its report log, which
+  // the id remap does not cover. The apply-once guard (`processedBattleIds`)
+  // and the morale ledger (`moraleCountedMatchIds`) stay in the body. The key
+  // is omitted: `campaignPackSchema` never lists it (the body is
+  // `.passthrough()`) and the deserializer reads an absent key as no history.
   const { recentlyAppliedOutcomes: _retainedOutcomes, ...bodyWithoutHistory } =
     envelope.body;
   void _retainedOutcomes;

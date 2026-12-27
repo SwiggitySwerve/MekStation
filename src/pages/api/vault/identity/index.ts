@@ -140,8 +140,6 @@ async function handlePost(
     if (!(await repository.saveFirst(stored))) return refuse();
 
     // Return only public identity (private key stays server-side)
-    // NOTE: For Phase 1, password-based operations are server-side.
-    // Future phases may move decryption client-side for zero-knowledge.
     return res.status(201).json({
       success: true,
       publicIdentity: getPublicIdentity(stored),

@@ -177,16 +177,6 @@ function InfantryCustomizerInner({
   );
 }
 
-// =============================================================================
-// Main Component
-// =============================================================================
-
-/**
- * Main Infantry customizer with registry-driven tabbed interface.
- *
- * Wraps InfantryCustomizerInner inside the store context so the inner
- * component can read infantryMotive for the Field Guns tab visibility predicate.
- */
 export function InfantryCustomizer({
   store,
   initialTab = 'platoon',

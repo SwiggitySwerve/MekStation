@@ -1,7 +1,6 @@
 /**
  * Closed little-endian binary format (MKPL) for per-body prepared weapon-mount
  * piece libraries. One owner for both the offline encoder and runtime decoder.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { z } from 'zod';
 
@@ -116,7 +115,6 @@ export function encodePieceLibrary(input: {
   const seenKeys = new Set<string>();
   const flatSurfaces: {
     readonly surface: IMiniatureSurface;
-    readonly vertexCount: number;
     readonly indexWidth: 2 | 4;
     readonly byteOffset: number;
   }[] = [];
@@ -167,7 +165,7 @@ export function encodePieceLibrary(input: {
         indexWidth,
         byteOffset,
       });
-      flatSurfaces.push({ surface, vertexCount, indexWidth, byteOffset });
+      flatSurfaces.push({ surface, indexWidth, byteOffset });
     }
     pieceEntries.push({ key: piece.key, surfaces: surfaceEntries });
   }
@@ -192,14 +190,11 @@ export function encodePieceLibrary(input: {
   for (const item of flatSurfaces) {
     let cursor = binaryStart + item.byteOffset;
     const { positions, normals, indices } = item.surface;
-    for (let i = 0; i < positions.length; i++) {
-      view.setFloat32(cursor, positions[i], true);
-      cursor += 4;
-    }
-    for (let i = 0; i < normals.length; i++) {
-      view.setFloat32(cursor, normals[i], true);
-      cursor += 4;
-    }
+    for (const values of [positions, normals])
+      for (let i = 0; i < values.length; i++) {
+        view.setFloat32(cursor, values[i], true);
+        cursor += 4;
+      }
     if (item.indexWidth === 2) {
       for (let i = 0; i < indices.length; i++) {
         view.setUint16(cursor, indices[i], true);
@@ -273,14 +268,11 @@ export function decodePieceLibrary(
       const normals = new Float32Array(entry.vertexCount * 3);
       const indices = new Uint32Array(entry.indexCount);
       let cursor = surfaceStart;
-      for (let i = 0; i < positions.length; i++) {
-        positions[i] = view.getFloat32(cursor, true);
-        cursor += 4;
-      }
-      for (let i = 0; i < normals.length; i++) {
-        normals[i] = view.getFloat32(cursor, true);
-        cursor += 4;
-      }
+      for (const values of [positions, normals])
+        for (let i = 0; i < values.length; i++) {
+          values[i] = view.getFloat32(cursor, true);
+          cursor += 4;
+        }
       if (entry.indexWidth === 2) {
         for (let i = 0; i < indices.length; i++) {
           const idx = view.getUint16(cursor, true);

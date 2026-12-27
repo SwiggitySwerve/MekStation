@@ -2,8 +2,6 @@
  * Pure, browser-safe (zero Node, zero Three.js) planar frame, boundary-edge
  * cancellation, loop tracing, and 2D ear-clipping cap triangulation.
  * Shared by runtime artist-mesh segmentation and offline trim capping.
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IContourOptions } from './clipEdgeSplits';
 
@@ -362,9 +360,8 @@ function earClipSimple(
   };
 
   const tris: (readonly [number, number, number])[] = [];
-  let guard = poly.length * poly.length + 8;
 
-  while (poly.length > 3 && guard-- > 0) {
+  while (poly.length > 3) {
     const ear = poly.findIndex((_, i) => isEar(i));
     if (ear >= 0) {
       tris.push(triangle(ear));

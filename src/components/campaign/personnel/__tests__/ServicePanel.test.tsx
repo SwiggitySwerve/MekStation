@@ -60,7 +60,7 @@ function addPerson(
 }
 
 function openService(pilotId: string) {
-  render(<PersonnelSidePanel pilotId={pilotId} isOpen onClose={() => {}} />);
+  render(<PersonnelSidePanel pilotId={pilotId} onClose={() => {}} />);
   fireEvent.click(screen.getByRole('tab', { name: 'Service' }));
 }
 

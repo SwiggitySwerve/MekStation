@@ -98,10 +98,8 @@ export default async function handler(
       return;
     }
 
-    // Type-safe items array
     const typedItems = items as BundleItem[];
 
-    // Get active identity
     const repository = getIdentityRepository();
     const stored = await repository.getActive();
     if (rejectMissingPassword(req, res, stored)) return;
@@ -113,7 +111,6 @@ export default async function handler(
       return res.status(400).json({ error: 'Password is required' });
     }
 
-    // Unlock identity to get private key for signing
     let identity;
     try {
       identity = await unlockIdentity(stored, password);
@@ -121,7 +118,6 @@ export default async function handler(
       return res.status(401).json({ error: 'Invalid password' });
     }
 
-    // Create bundle metadata
     const metadata: IBundleMetadata = {
       version: BUNDLE_VERSION,
       contentType: contentType as ShareableContentType,
@@ -133,16 +129,13 @@ export default async function handler(
       appVersion: BUILD_VERSION,
     };
 
-    // Serialize payload
     const payload = JSON.stringify(typedItems);
 
     // Create message to sign (metadata + payload)
     const messageToSign = JSON.stringify(metadata) + payload;
 
-    // Sign the message
     const signature = await signMessage(messageToSign, identity);
 
-    // Create bundle
     const bundle: IShareableBundle = {
       metadata,
       payload,

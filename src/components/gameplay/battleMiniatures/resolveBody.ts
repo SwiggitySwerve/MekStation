@@ -2,8 +2,7 @@
  * authorized custom snapshot's frame keys, to a workshop recipe. The caller
  * authorizes the input; this module never reads equipment, ownership, token
  * state or game rules. Anything missing, ambiguous, unavailable or
- * conflicting resolves to `undefined` so the board keeps the procedural kit.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
+ * conflicting resolves to `undefined` so the board keeps the plain base token.
  */
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 

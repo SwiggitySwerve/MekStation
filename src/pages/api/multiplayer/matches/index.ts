@@ -69,7 +69,6 @@ import {
   defaultSeats,
   defaultSeatsWithSpectatorHost,
   type IMatchSeat,
-  type SeatKind,
 } from '@/types/multiplayer/Lobby';
 import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { logger } from '@/utils/logger';
@@ -100,10 +99,10 @@ function isExpiredLobbyMatch(createdAt: string, nowMs: number): boolean {
   );
 }
 
-async function enforceHostLobbyCapacity(
+async function countOpenHostLobbies(
   store: ReturnType<typeof getDefaultMatchStore>,
   hostPlayerId: string,
-): Promise<{ ok: true } | { ok: false; activeLobbyCount: number }> {
+): Promise<number> {
   const nowMs = Date.now();
   const lobbies = await store.listMatches({ status: 'lobby' });
   let activeLobbyCount = 0;
@@ -119,10 +118,7 @@ async function enforceHostLobbyCapacity(
     activeLobbyCount += 1;
   }
 
-  if (activeLobbyCount >= HOST_LOBBY_MATCH_LIMIT) {
-    return { ok: false, activeLobbyCount };
-  }
-  return { ok: true };
+  return activeLobbyCount;
 }
 
 async function bootstrapHostProfile(
@@ -147,10 +143,10 @@ async function rejectOverCapacity(
   hostPlayerId: string,
 ): Promise<boolean> {
   try {
-    const capacity = await enforceHostLobbyCapacity(store, hostPlayerId);
-    if (capacity.ok) return false;
+    const activeLobbyCount = await countOpenHostLobbies(store, hostPlayerId);
+    if (activeLobbyCount < HOST_LOBBY_MATCH_LIMIT) return false;
     res.status(429).json({
-      error: `Match capacity exceeded: host already has ${capacity.activeLobbyCount} active lobby matches`,
+      error: `Match capacity exceeded: host already has ${activeLobbyCount} active lobby matches`,
       code: 'MATCH_CAPACITY_EXCEEDED',
     });
     return true;
@@ -176,28 +172,16 @@ function normalizePlayerIds(
     : [hostPlayerId, ...incomingPlayerIds];
 }
 
-/**
- * Which seat kind the creating host occupies.
- * WHAT: caller `hostSeatKind`, else spectator on co-op create, else human.
- * WHY: the GM must not inherit a tactical seat; omitted kind on a plain
- * tactical POST keeps today's first-human occupy.
- */
-function resolveHostSeatKind(
-  body: CreateMultiplayerMatchBody,
-): Extract<SeatKind, 'human' | 'spectator'> {
-  if (body.hostSeatKind === 'human' || body.hostSeatKind === 'spectator') {
-    return body.hostSeatKind;
-  }
-  return body.coopCampaign === undefined ? 'human' : 'spectator';
-}
-
 function buildLobbyPresentation(
   body: CreateMultiplayerMatchBody,
   hostPlayerId: string,
 ): { roomCode?: string; seats?: IMatchSeat[]; lobbyHost?: IPlayerRef } {
   if (!body.layout) return {};
 
-  const hostSeatKind = resolveHostSeatKind(body);
+  // A co-op GM takes no tactical seat unless the request asks for one.
+  const hostSeatKind =
+    body.hostSeatKind ??
+    (body.coopCampaign === undefined ? 'human' : 'spectator');
   let seats =
     hostSeatKind === 'spectator'
       ? defaultSeatsWithSpectatorHost(body.layout)
@@ -287,13 +271,9 @@ function buildMatchMeta(
 }
 
 /**
- * Await the campaign creation authority checkpoint for a co-op host.
- *
- * Throws on refusal, naming the stage, so the caller's existing
- * rollback (close the match, answer 500) covers it. Without durable
- * ports there is nothing to commit to and the pre-checkpoint behaviour
- * is preserved - the same structural-flag convention the campaign
- * membership and force-claim ports use.
+ * Commits the campaign creation checkpoint for a co-op host. A refusal throws,
+ * so that the caller closes the match; without durable ports nothing is
+ * written.
  */
 async function commitCoopCampaignAuthority(
   campaignId: string,
@@ -306,10 +286,6 @@ async function commitCoopCampaignAuthority(
     campaignId,
     sessionId: matchId,
     gmParticipantId: hostPlayerId,
-    // The creation checkpoint skips its genesis-branch step when this is
-    // false. The resolver answers the production constant, true with no
-    // override, so the step runs and a campaign with no genesis marker
-    // fails the checkpoint.
     journalAuthorityEnabled: isCampaignJournalAuthorityEnabled(),
     committedAt: new Date().toISOString(),
   });

@@ -156,6 +156,21 @@ function buildBarRatingControl(
   };
 }
 
+/** Why the explicit BAR material rating cannot be used, if it cannot. */
+function barMaterialError(
+  state: VehicleArmorTabStateInput,
+  isUniformBar: boolean,
+  resolvedMaterialBar: number | undefined,
+): string | undefined {
+  if (state.barMaterialRating === undefined) return undefined;
+  if (!isUniformBar) {
+    return `Contradictory BAR material rating (${state.barMaterialRating}) on non-BAR ${state.armorType} armor.`;
+  }
+  return resolvedMaterialBar === undefined
+    ? `Invalid BAR material rating (${state.barMaterialRating}); valid range is 2-10.`
+    : undefined;
+}
+
 function buildSupportIdentityNote(
   state: VehicleArmorTabStateInput,
   isPatchwork: boolean,
@@ -166,16 +181,13 @@ function buildSupportIdentityNote(
   if (isPatchwork) {
     return 'Patchwork armor configures armor types per location.';
   }
-  if (!isUniformBar) {
-    return state.barMaterialRating !== undefined
-      ? `Contradictory BAR material rating (${state.barMaterialRating}) on non-BAR ${state.armorType} armor.`
-      : undefined;
-  }
-  if (
-    state.barMaterialRating !== undefined &&
-    resolvedMaterialBar === undefined
-  ) {
-    return `Invalid BAR material rating (${state.barMaterialRating}); valid range is 2-10.`;
+  const materialError = barMaterialError(
+    state,
+    isUniformBar,
+    resolvedMaterialBar,
+  );
+  if (materialError !== undefined || !isUniformBar) {
+    return materialError;
   }
   if (
     resolvedMaterialBar !== undefined &&
@@ -194,14 +206,20 @@ function resolveSupportWeightPerPointTons(
   state: VehicleArmorTabStateInput,
   isUniformBar: boolean,
   resolvedMaterialBar: number | undefined,
-): { readonly perPointTons?: number; readonly unavailableReason?: string } {
+): { readonly perPointTons: number } | { readonly unavailableReason: string } {
+  const materialError = barMaterialError(
+    state,
+    isUniformBar,
+    resolvedMaterialBar,
+  );
+  if (materialError !== undefined) {
+    return { unavailableReason: materialError };
+  }
   if (isUniformBar) {
     if (resolvedMaterialBar === undefined) {
       return {
         unavailableReason:
-          state.barMaterialRating !== undefined
-            ? `Invalid BAR material rating (${state.barMaterialRating}); valid range is 2-10.`
-            : 'Select a BAR material rating (2-10) to compute armor budget.',
+          'Select a BAR material rating (2-10) to compute armor budget.',
       };
     }
     const effectiveTechRating = resolveSupportVehicleArmorTechRating(
@@ -222,12 +240,6 @@ function resolveSupportWeightPerPointTons(
       };
     }
     return { perPointTons };
-  }
-
-  if (state.barMaterialRating !== undefined) {
-    return {
-      unavailableReason: `Contradictory BAR material rating (${state.barMaterialRating}) on non-BAR ${state.armorType} armor.`,
-    };
   }
 
   const pointsPerTon = getArmorDefinition(state.armorType)?.pointsPerTon;
@@ -357,11 +369,8 @@ export function buildVehicleArmorTabViewModel(
       isUniformBar,
       resolvedMaterialBar,
     );
-    if (density.perPointTons === undefined) {
-      return unavailable(
-        density.unavailableReason ??
-          'Armor budget is unavailable for the current support armor configuration.',
-      );
+    if ('unavailableReason' in density) {
+      return unavailable(density.unavailableReason);
     }
     kgPerPoint = Math.round(density.perPointTons * 1000);
   }

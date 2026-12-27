@@ -1,5 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { MechPartMaterial, type IMechPart } from '../../tabletop/mechKitParts';
 import { voxelStudy, type VoxelLayer } from './blocks';
 
@@ -8,7 +6,6 @@ const { Armor, Trim, Frame, Weapon, Helmet, Eye, Glint } = MechPartMaterial;
 function haunches({ box, pair }: VoxelLayer) {
   // Splayed, short legs carry the wide body low. Three claws fan from each
   // foot, and the hock folds back behind a rear spur and an outboard pin.
-  // Shin and thigh carry the armour colour; only ankle and knee stay dark.
   pair('foot', Frame, [8, -3, 0], [15, 6, 2], 1);
   pair('claw-in', Armor, [8, 6, 0], [9, 9, 1], 1);
   pair('claw', Armor, [10, 6, 0], [13, 11, 2], 1);

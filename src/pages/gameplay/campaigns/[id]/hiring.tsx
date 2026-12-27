@@ -1,16 +1,3 @@
-/**
- * Campaign Personnel & Hiring Page
- *
- * The Personnel & Hiring command surface (CP2b — `add-campaign-command-ui`,
- * design D2). Lists the current personnel-market candidate pool with a
- * per-candidate hire action routing through the existing
- * `personnel-management` hiring logic via `campaignCommandActions`.
- *
- * Creation initializes the pool before the first save. The day pipeline
- * adds new recruits, and local old saves without a pool use the same
- * domain initializer on first open.
- */
-
 import React, { useEffect, useState } from 'react';
 
 import { HiringPanel } from '@/components/campaign/command/HiringPanel';
@@ -52,8 +39,6 @@ export default function HiringPage(): React.ReactElement {
     ? coopMarketActionRefusal(shellCampaign, dayAdvanceInFlight)
     : undefined;
   const loadStatus = useCampaignLoadStatus();
-  // Re-render tick — bumped after a hire so the page re-reads the market.
-  // Offer id of a hire in flight, and any action error.
   const [hiringOfferId, setHiringOfferId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 

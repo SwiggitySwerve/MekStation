@@ -29,12 +29,12 @@ function formatCostMeta(weight: number, slots: number): string {
   return `${formatTons(weight)} · ${slots} ${slots === 1 ? 'slot' : 'slots'}`;
 }
 
-interface StructureOption {
+export interface StructureOption {
   readonly type: string;
   readonly name: string;
 }
 
-interface ChassisSelectHandlers {
+export interface ChassisSelectHandlers {
   readonly handleEngineTypeChange: (
     e: React.ChangeEvent<HTMLSelectElement>,
   ) => void;

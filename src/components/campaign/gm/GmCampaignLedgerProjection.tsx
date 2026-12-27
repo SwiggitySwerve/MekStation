@@ -158,17 +158,11 @@ export function GmLedgerProjection({
             }
             title={readable(row.publicEffect.summary)}
             detail={
-              notes &&
-              [notes.reason, notes.defaultOutcome, notes.hiddenNotes]
-                .filter(Boolean)
-                .map((note, index) => (
-                  <span
-                    key={index}
-                    className="text-text-theme-secondary block text-xs"
-                  >
-                    {note}
-                  </span>
-                ))
+              notes && (
+                <span className="text-text-theme-secondary block text-xs">
+                  {notes.reason}
+                </span>
+              )
             }
             data-testid={`gm-ledger-gm-row-${row.sequence}`}
           />

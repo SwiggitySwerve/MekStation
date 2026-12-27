@@ -1,15 +1,7 @@
-/**
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- */
 import { MechPartMaterial, type IMechPart } from '../../tabletop/mechKitParts';
 import { voxelStudy, type VoxelLayer } from './blocks';
 
 const { Armor, Trim, Frame, Weapon, Helmet, Eye, Glint } = MechPartMaterial;
-
-// Masses wrapped in inset layers one voxel deep, so rounding reads each
-// assembly as a contoured shell. Thin plates always lie flat on a larger
-// mass; nothing stands free as a slat or fin.
 
 function talons({ box, pair }: VoxelLayer) {
   // Three splayed toes and a rear spur under a narrow ankle, then a

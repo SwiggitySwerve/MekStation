@@ -20,11 +20,9 @@ import type {
   IGameEvent,
   IGameState,
   IGameUnit,
-  IHeatPayload,
   IHexTerrain,
   ILocationDestroyedPayload,
   IMovementDeclaredPayload,
-  IPilotHitPayload,
   ITerrainChangedPayload,
   ITransferDamagePayload,
   ITrooperKilledPayload,
@@ -135,12 +133,9 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.TrooperKilled]: applyTrooperKilledEvent,
   [GameEventType.UnitFell]: applyUnitFellEvent,
   [GameEventType.UnitStood]: applyUnitStoodEvent,
-  [GameEventType.HeatGenerated]: applyHeatEvent,
-  [GameEventType.HeatDissipated]: applyHeatEvent,
-  [GameEventType.PilotHit]: applyPilotHitEvent,
   [GameEventType.GmCorrectionApplied]: applyGmCorrectionToToken,
-  [GameEventType.ComponentDestroyed]: applyComponentDestroyedEvent,
-  [GameEventType.CriticalHitResolved]: applyCriticalHitResolvedEvent,
+  [GameEventType.ComponentDestroyed]: applyMechPipDamage,
+  [GameEventType.CriticalHitResolved]: applyMechPipDamage,
 };
 
 function createReplayProjectionContext(): ReplayProjectionContext {
@@ -234,13 +229,6 @@ function seedLegacyAccumulators(
       `synthesized ${discoveredUnits.size} Mech-default tokens from ` +
       `actorIds. Re-run the swarm post-#542 for full token fidelity.`,
   );
-}
-
-function applyReplayEvent(
-  event: IGameEvent,
-  context: ReplayProjectionContext,
-): void {
-  REPLAY_EVENT_HANDLERS[event.type]?.(event, context);
 }
 
 /**
@@ -486,28 +474,13 @@ function applyUnitStoodEvent(
   if (acc) acc.prone = false;
 }
 
-function applyHeatEvent(
-  event: IGameEvent,
-  context: ReplayProjectionContext,
-): void {
-  const payload = event.payload as IHeatPayload;
-  const acc = context.accumulators.get(payload.unitId);
-  if (acc) acc.currentHeat = payload.newTotal;
-}
-
-function applyPilotHitEvent(
-  event: IGameEvent,
-  context: ReplayProjectionContext,
-): void {
-  const payload = event.payload as IPilotHitPayload;
-  const acc = context.accumulators.get(payload.unitId);
-  if (acc) acc.pilotWounds = payload.totalWounds;
-}
-
 function applyMechPipDamage(
-  payload: { unitId: string; location: string; componentType: string },
+  event: IGameEvent,
   context: ReplayProjectionContext,
 ): void {
+  const payload = event.payload as
+    | IComponentDestroyedPayload
+    | ICriticalHitResolvedPayload;
   const acc = context.accumulators.get(payload.unitId);
   if (!acc || acc.unitType !== TokenUnitType.Mech) return;
 
@@ -523,33 +496,17 @@ function applyMechPipDamage(
   );
 }
 
-function applyComponentDestroyedEvent(
-  event: IGameEvent,
-  context: ReplayProjectionContext,
-): void {
-  applyMechPipDamage(event.payload as IComponentDestroyedPayload, context);
-}
-
-function applyCriticalHitResolvedEvent(
-  event: IGameEvent,
-  context: ReplayProjectionContext,
-): void {
-  applyMechPipDamage(event.payload as ICriticalHitResolvedPayload, context);
-}
-
 /**
  * Turrets and torsos come from the engine's own fold: what turns them, locks
  * them and brings them back is not repeated here. Only a log with a vehicle or
  * a turned unit pays for it.
  */
 function applyTurretsAndTorsos(
-  events: readonly IGameEvent[],
-  currentSequence: number,
+  shown: readonly IGameEvent[],
   { accumulators }: ReplayProjectionContext,
   stateAt: ReplayStateReader,
 ): void {
   const units = Array.from(accumulators.values());
-  const shown = events.filter((event) => event.sequence <= currentSequence);
   if (
     !units.some((acc) => acc.turrets !== undefined) &&
     !shown.some((event) => TORSO_EVENTS.has(event.type))
@@ -645,8 +602,8 @@ function deriveTokens(
 
   const told = events.filter(({ sequence }) => sequence <= currentSequence);
   for (const event of withoutHitsTakenBack(told))
-    applyReplayEvent(event, context);
-  applyTurretsAndTorsos(events, currentSequence, context, stateAt);
+    REPLAY_EVENT_HANDLERS[event.type]?.(event, context);
+  applyTurretsAndTorsos(told, context, stateAt);
 
   const units = Array.from(context.accumulators.values());
   return {

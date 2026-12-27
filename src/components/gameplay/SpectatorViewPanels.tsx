@@ -11,17 +11,9 @@ import { ALL_GAME_SIDES, battleSides } from '@/utils/gameplay/battleSides';
 import { useBattleSides } from './battleSidesContext';
 import { EXTRA_SIDE_LOOKS, isExtraSide, sideName } from './sideLook';
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 export function speedToInterval(speed: 1 | 2 | 4): number {
   return 1200 / speed;
 }
-
-// =============================================================================
-// Playback Controls
-// =============================================================================
 
 interface PlaybackControlsProps {
   playing: boolean;
@@ -110,10 +102,6 @@ export function PlaybackControls({
   );
 }
 
-// =============================================================================
-// Unit Roster Panel
-// =============================================================================
-
 export function UnitRoster({
   session,
 }: {
@@ -178,10 +166,6 @@ function rosterHeadingClass(side: GameSide): string {
   if (isExtraSide(side)) return EXTRA_SIDE_LOOKS[side].textClass;
   return side === GameSide.Player ? 'text-cyan-400' : 'text-red-400';
 }
-
-// =============================================================================
-// Results Overlay
-// =============================================================================
 
 export function ResultsOverlay({
   interactiveSession,

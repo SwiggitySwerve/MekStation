@@ -2,7 +2,6 @@ import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import type { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 /** The miniature reads a design snapshot. It never changes the unit or its rules.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 

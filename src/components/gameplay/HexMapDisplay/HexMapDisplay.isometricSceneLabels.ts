@@ -7,11 +7,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IsometricTerrainOcclusionInfo } from './projection';
 
-export function joinNonEmpty(
-  values: readonly string[] | undefined,
-): string | undefined {
-  return values && values.length > 0 ? values.join('|') : undefined;
-}
+export { joinNonEmpty } from './HexCell.renderLabels';
 
 export function formatIsometricSceneHexLabel(
   hex: IHexCoordinate,

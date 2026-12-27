@@ -24,10 +24,10 @@ import {
   type EncounterHome,
 } from '@/lib/encounters/encounterRouteIdentity';
 import { victoryConditionLabel } from '@/lib/encounters/victoryConditionLabel';
-import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
 import { victoryDecidedByNote } from '@/types/encounter';
 import { encounterForceName } from '@/utils/encounterForceName';
 import { plural } from '@/utils/formatting/plural';
+import { titleWords } from '@/utils/formatting/titleWords';
 
 export function EncounterDetailLoadingState(): React.ReactElement {
   return (
@@ -301,7 +301,7 @@ export function EncounterBattleSettingsCard({
           Terrain:{' '}
           {encounter.mapConfig.board
             ? `MegaMek board ${encounter.mapConfig.board.name}`
-            : settingLabel(encounter.mapConfig.terrain)}
+            : titleWords(encounter.mapConfig.terrain)}
         </div>
         <div
           className="text-text-theme-muted text-sm"
@@ -313,9 +313,8 @@ export function EncounterBattleSettingsCard({
           className="text-text-theme-muted text-sm"
           data-testid="deployment-zones"
         >
-          Player deploys:{' '}
-          {settingLabel(encounter.mapConfig.playerDeploymentZone)} • Opponent:{' '}
-          {settingLabel(encounter.mapConfig.opponentDeploymentZone)}
+          Player deploys: {titleWords(encounter.mapConfig.playerDeploymentZone)}{' '}
+          • Opponent: {titleWords(encounter.mapConfig.opponentDeploymentZone)}
         </div>
       </div>
 

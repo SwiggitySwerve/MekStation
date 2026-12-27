@@ -1,14 +1,3 @@
-/**
- * SPAPicker — local types and constants.
- *
- * The picker emits the typed discriminated union `ISPADesignation` from
- * `@/types/pilot/SPADesignation`.
- *
- * Deprecation notes:
- *   - `STUB_DESIGNATION_OPTIONS` was removed; the live registry lives in
- *     `@/lib/spa/designation`.
- */
-
 import type { ISPADesignation } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
 
@@ -30,8 +19,6 @@ export interface SPAPickerProps {
   /** Pilot's current XP. When set, SPAs that cost more than this cannot be
    *  selected in `purchase` mode. */
   availableXP?: number;
-  /** Restricts the source filter chips to this whitelist. Default: all. */
-  allowedSources?: readonly SPASource[];
   /** `purchase` is for a pilot past creation: it hides flaws
    *  and origin-only abilities. `browse` shows everything. */
   mode?: SPAPickerMode;

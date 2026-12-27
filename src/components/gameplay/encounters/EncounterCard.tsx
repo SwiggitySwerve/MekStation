@@ -1,23 +1,6 @@
 /**
- * EncounterCard
- *
- * One row on the encounter list page. Renders the encounter name, status,
- * description, template, and a per-side pill for the player and opponent
- * slot. Two pill flavours per side:
- *
- *  - "set + valid"     — gray pill with the force name (or `OpFor: Generated`
- *                        for an opponent slot fed by `opForConfig`).
- *  - "missing"         — amber pill with `Player force missing` /
- *                        `Opponent force missing` when the row stored a
- *                        forceId but the hydrated reference came back null
- *                        (the force was deleted out from under the row).
- *  - "empty"           — amber pill with `No Player Force` / `No Opponent`
- *                        when the row never had a force in that slot.
- *
- * Broken-state detection runs through `encounterBrokenRefs(encounter,
- * rawForceIds)` so this component shares the same predicate as the detail
- * page repair banner. The page passes `rawForceIds` in from the store
- * slot populated by `loadEncounters()`.
+ * Broken-ref detection goes through `encounterBrokenRefs`, the predicate the
+ * detail page's repair banner uses too.
  */
 
 import Link from 'next/link';
@@ -36,7 +19,6 @@ export interface EncounterCardProps {
   readonly encounter: IEncounter;
   /** The encounter's page. */
   readonly href: string;
-  readonly onOpen?: () => void;
   /** Its running battle, when this browser holds one. */
   readonly battleHref?: string;
   /**
@@ -58,7 +40,6 @@ const EMPTY_RAW_IDS: IRawForceIds = {
 export function EncounterCard({
   encounter,
   href,
-  onOpen,
   battleHref,
   rawForceIds,
 }: EncounterCardProps): React.ReactElement {
@@ -68,10 +49,6 @@ export function EncounterCard({
 
   const description = encounterDescription(encounter);
 
-  // Detect broken refs via the shared helper so the card and the detail
-  // page banner agree on the predicate. When rawForceIds is unavailable
-  // (legacy server) treat both sides as "not
-  // missing" — the helper still returns `false/false` for empty inputs.
   const broken = encounterBrokenRefs(encounter, rawForceIds ?? EMPTY_RAW_IDS);
 
   return (
@@ -89,7 +66,6 @@ export function EncounterCard({
           <Link
             prefetch={false}
             href={href}
-            onClick={onOpen}
             className="after:absolute after:inset-0 after:rounded-xl"
           >
             {encounter.name}
@@ -116,8 +92,6 @@ export function EncounterCard({
       )}
 
       <div className="flex flex-wrap gap-2 text-xs">
-        {/* Player slot — broken (amber + "missing") wins over the empty
-            amber pill, which itself wins over the gray "Set" pill. */}
         {broken.playerForceMissing ? (
           <Badge variant="warning" data-testid="encounter-card-player-missing">
             Player force missing
@@ -130,8 +104,6 @@ export function EncounterCard({
           <Badge variant="warning">No Player Force</Badge>
         )}
 
-        {/* Opponent slot — same precedence: broken > set > opForConfig
-            generation > empty. */}
         {broken.opponentForceMissing ? (
           <Badge
             variant="warning"

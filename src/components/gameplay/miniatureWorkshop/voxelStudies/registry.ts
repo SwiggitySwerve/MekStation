@@ -1,6 +1,5 @@
 /** Exact recipe identity is shared by the gallery and the unsaved editor.
  * A similarly named stock body or a custom fallback must not inherit a study.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IMechPart } from '../../tabletop/mechKitParts';
 

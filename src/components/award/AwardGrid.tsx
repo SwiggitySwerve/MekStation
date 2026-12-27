@@ -100,10 +100,6 @@ export function AwardGrid({
   const earnedCount = vaultAwards.length;
   const totalVisible = displayAwards.length;
 
-  const handleAwardClick = (award: IAward) => {
-    setSelectedAward(award);
-  };
-
   const handleCloseModal = () => {
     setSelectedAward(null);
   };
@@ -158,7 +154,7 @@ export function AwardGrid({
                 key={award.id}
                 award={award}
                 earned={earnedAwardMap.has(award.id)}
-                onClick={handleAwardClick}
+                onClick={setSelectedAward}
               />
             ))}
           </div>

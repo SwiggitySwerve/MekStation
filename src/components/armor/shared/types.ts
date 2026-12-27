@@ -12,21 +12,7 @@ export interface LocationArmorData {
   rearMaximum?: number;
 }
 
-/**
- * Locations that have rear armor (torsos only)
- */
-const TORSO_LOCATIONS: readonly MechLocation[] = [
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-] as const;
-
-/**
- * Check if a location has rear armor
- */
-export function hasRearArmor(location: MechLocation): boolean {
-  return TORSO_LOCATIONS.includes(location);
-}
+export { hasRearArmor } from '@/types/construction/mechConfigHelpers';
 
 /**
  * Short labels for locations (all configurations)

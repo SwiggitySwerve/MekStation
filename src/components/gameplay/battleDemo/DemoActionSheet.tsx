@@ -67,6 +67,22 @@ function details(step: IDemoStep, resolved: boolean) {
   return { heading, note: step.description };
 }
 
+/** Each side's initiative dice, allies first. */
+export function initiativeDice(
+  initiative: NonNullable<IDemoStep['initiative']>,
+): React.ReactElement {
+  return (
+    <>
+      <span className="text-tactical-allied">
+        Allies {initiative.allied.join(' + ')}
+      </span>
+      <span className="text-tactical-opposing">
+        Enemy {initiative.opposing.join(' + ')}
+      </span>
+    </>
+  );
+}
+
 export function DemoActionSheet({
   step,
   clock,
@@ -88,12 +104,7 @@ export function DemoActionSheet({
       <div className="space-y-[4px] px-[12px] py-[4px]">
         {initiative && (
           <div className="flex flex-wrap gap-x-3 text-sm tabular-nums">
-            <span className="text-tactical-allied">
-              Allies {initiative.allied.join(' + ')}
-            </span>
-            <span className="text-tactical-opposing">
-              Enemy {initiative.opposing.join(' + ')}
-            </span>
+            {initiativeDice(initiative)}
           </div>
         )}
         {resolved && <DemoDamageTable step={step} />}

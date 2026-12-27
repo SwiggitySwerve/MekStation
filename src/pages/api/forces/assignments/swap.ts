@@ -28,12 +28,6 @@ const FORCES_ASSIGNMENTS_SWAP_TS_FAILED_TO_SWAP_ASSIGNMENTS_1 =
   'Failed to swap assignments';
 
 // =============================================================================
-// Response Types
-// =============================================================================
-
-type SwapResponse = ForceChangeResponse;
-
-// =============================================================================
 // Request Types
 // =============================================================================
 
@@ -48,7 +42,7 @@ interface SwapBody {
 
 export default async function handler(
   req: NextApiRequest,
-  res: NextApiResponse<SwapResponse | ApiErrorResponse>,
+  res: NextApiResponse<ForceChangeResponse | ApiErrorResponse>,
 ): Promise<void> {
   if (rejectUnexpectedMethod(req, res, ['POST'])) return;
   if (!initializeApiDatabase(res)) return;

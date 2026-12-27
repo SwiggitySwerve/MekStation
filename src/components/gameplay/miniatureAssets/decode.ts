@@ -1,7 +1,5 @@
 /** Loader for our closed, static GLB profile. No scene scripts, textures,
  * skinning, arbitrary transforms or external buffers are interpreted.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { z } from 'zod';
 
@@ -268,9 +266,7 @@ export function decodeBody(
   const elements = (idx: number): Uint32Array => {
     if (doc.accessors[idx]?.componentType === GLB.ushort) {
       const compact = new Uint16Array(...range(idx, false));
-      const wide = new Uint32Array(compact.length);
-      for (let i = 0; i < compact.length; i++) wide[i] = compact[i];
-      return wide;
+      return new Uint32Array(compact);
     }
     return new Uint32Array(new Uint32Array(...range(idx, false)));
   };

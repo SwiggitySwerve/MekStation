@@ -50,32 +50,40 @@ function loadForcesAction(set: ForceSet): ForceStore['loadForces'] {
   };
 }
 
+/** Posts a new force and reloads the list; null when the server refuses. */
+function postNewForce(
+  set: ForceSet,
+  get: ForceGet,
+  url: string,
+  body: object,
+  errorMessage: string,
+): Promise<string | null> {
+  return runLoadingStoreAction(
+    set,
+    async () => {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await readJson<CreateForceResponse>(response);
+      if (!data.success || !data.id) {
+        set({ error: data.error ?? errorMessage, isLoading: false });
+        return null;
+      }
+      await get().loadForces();
+      return data.id;
+    },
+    null,
+  );
+}
+
 function createForceAction(
   set: ForceSet,
   get: ForceGet,
 ): ForceStore['createForce'] {
-  return async (request: ICreateForceRequest) =>
-    runLoadingStoreAction(
-      set,
-      async () => {
-        const response = await fetch('/api/forces', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(request),
-        });
-        const data = await readJson<CreateForceResponse>(response);
-        if (!data.success || !data.id) {
-          set({
-            error: data.error ?? 'Failed to create force',
-            isLoading: false,
-          });
-          return null;
-        }
-        await get().loadForces();
-        return data.id;
-      },
-      null,
-    );
+  return (request: ICreateForceRequest) =>
+    postNewForce(set, get, '/api/forces', request, 'Failed to create force');
 }
 
 /** Whether a change was stored, by the forces as they are now and were before. */
@@ -195,9 +203,6 @@ function deleteForceAction(
           });
           return false;
         }
-        if (get().selectedForceId === id) {
-          set({ selectedForceId: null });
-        }
         await get().loadForces();
         return true;
       },
@@ -316,14 +321,6 @@ function swapAssignmentsAction(
     );
 }
 
-function setAssignmentPositionAction(
-  set: ForceSet,
-  get: ForceGet,
-): ForceStore['setAssignmentPosition'] {
-  return (assignmentId: string, position: ForcePosition) =>
-    changeSlot(set, get, assignmentId, { position }, 'Failed to set position');
-}
-
 function promoteToLeadAction(
   set: ForceSet,
   get: ForceGet,
@@ -363,27 +360,13 @@ function cloneForceAction(
   set: ForceSet,
   get: ForceGet,
 ): ForceStore['cloneForce'] {
-  return async (id: string, newName: string) =>
-    runLoadingStoreAction(
+  return (id: string, newName: string) =>
+    postNewForce(
       set,
-      async () => {
-        const response = await fetch(`/api/forces/${id}/clone`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ newName }),
-        });
-        const data = await readJson<CreateForceResponse>(response);
-        if (!data.success || !data.id) {
-          set({
-            error: data.error ?? 'Failed to clone force',
-            isLoading: false,
-          });
-          return null;
-        }
-        await get().loadForces();
-        return data.id;
-      },
-      null,
+      get,
+      `/api/forces/${id}/clone`,
+      { newName },
+      'Failed to clone force',
     );
 }
 
@@ -401,7 +384,6 @@ export function createForceApiActions(
   | 'assignPilotAndUnit'
   | 'clearAssignment'
   | 'swapAssignments'
-  | 'setAssignmentPosition'
   | 'promoteToLead'
   | 'validateForce'
   | 'cloneForce'
@@ -416,7 +398,6 @@ export function createForceApiActions(
     assignPilotAndUnit: assignPilotAndUnitAction(set, get),
     clearAssignment: clearAssignmentAction(set, get),
     swapAssignments: swapAssignmentsAction(set, get),
-    setAssignmentPosition: setAssignmentPositionAction(set, get),
     promoteToLead: promoteToLeadAction(set, get),
     validateForce: validateForceAction(set, get),
     cloneForce: cloneForceAction(set, get),

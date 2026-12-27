@@ -75,7 +75,6 @@ export function PilotCreationWizardContent({
           identity={state.identity}
           mode={state.mode!}
           currentSkills={currentSkills}
-          isCustomMode={state.mode === 'custom'}
         />
       );
   }

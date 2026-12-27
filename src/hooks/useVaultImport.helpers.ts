@@ -5,7 +5,6 @@ import type {
   IImportHandlers,
   IImportOptions,
   IImportResult,
-  IShareableBundle,
 } from '@/types/vault';
 
 import {
@@ -17,12 +16,7 @@ import {
 
 import type { BundlePreview, UseVaultImportState } from './useVaultImport';
 
-interface PreviewBundleResult {
-  readonly valid: boolean;
-  readonly metadata?: IShareableBundle['metadata'];
-  readonly itemCount?: number;
-  readonly error?: string;
-}
+type PreviewBundleResult = Readonly<Awaited<ReturnType<typeof previewBundle>>>;
 
 interface VaultImportSetters {
   readonly setConflicts: Dispatch<SetStateAction<IImportConflict[]>>;
@@ -125,13 +119,7 @@ export function clearVaultImportFile(setters: VaultImportSetters): void {
 }
 
 export function resetVaultImportState(setters: VaultImportSetters): void {
-  setters.setFile(null);
-  setters.setFileContent(null);
-  setters.setPreview(null);
-  setters.setConflicts([]);
-  setters.setResult(null);
-  setters.setError(null);
-  setters.setStep('idle');
+  clearVaultImportFile(setters);
   setters.setImporting(false);
 }
 

@@ -26,7 +26,6 @@ One part per job, in this folder. A screen composes parts; it does not draw its 
 | Error, warning, information, success in the page | `Notice`                                                        | `<Notice tone="warning" title="Over Weight">Remove 2 tons.</Notice>`                     |
 | Page that cannot be shown                        | `PageError`                                                     | `<PageError message="Unit not found" backLink="/units" />`                               |
 | State, category or tech base of a thing          | `Badge`, `TechBaseBadge`, `WeightClassBadge`                    | `<Badge variant="red" size="sm">Destroyed</Badge>`                                       |
-| One number with its name                         | `StatCard`                                                      | `<StatCard label="Units" value={12} />`                                                  |
 | Several named values                             | `StatList`, `StatRow`                                           | `<StatRow label="Walk" value={4} />`                                                     |
 | Sections that a phone folds into one button      | `SectionPicker`                                                 | `<SectionPicker label="Armor" position={3} total={7}>{(list) => …}</SectionPicker>`      |
 | Titled box                                       | `CardSection` in a `Card`                                       | `<CardSection asCard title="Movement">`                                                  |
@@ -49,7 +48,7 @@ The meaning decides the look, not the wish to be seen.
 | Danger    | `danger`         | Loses something: delete, remove, forfeit. Opens a question         | Red text and outline |
 | Confirm   | `danger-confirm` | The answer to that question, inside the question only              | Filled red           |
 
-- One size: 32 px high with a mouse, 44 px for touch and on a phone-sized screen; one radius, one text size. `size` has no effect. `IconButton` and compact fields follow the same rule (`controlSize.ts`).
+- One size: 32 px high with a mouse, 44 px for touch and on a phone-sized screen; one radius, one text size. `IconButton` and compact fields follow the same rule (`controlSize.ts`).
 - 8 px between buttons (`gap-2`).
 - Off: a filled button keeps its fill, dimmed; the others get a faint outline and dimmed text. The reason stands beside the button, not only in a tooltip.
 - A label never looks like a button. A state is a `Badge` or plain text, a button is what it does.

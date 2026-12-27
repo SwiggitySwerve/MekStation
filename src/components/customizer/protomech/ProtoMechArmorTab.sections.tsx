@@ -14,7 +14,6 @@ import {
 } from '../shared/EditorParts';
 import { SelectOptions } from '../tabs/SelectOptions';
 import {
-  LOCATION_LABELS,
   PROTO_ARMOR_TYPE_OPTIONS,
   type useProtoMechArmorControls,
 } from './ProtoMechStructureTab.logic';
@@ -57,8 +56,8 @@ export function ProtoMechArmorAllocationSection({
             key={location}
             id={`proto-armor-points-${location}`}
             variant="compact"
-            label={LOCATION_LABELS[location]}
-            aria-label={`${LOCATION_LABELS[location]} armor points`}
+            label={location}
+            aria-label={`${location} armor points`}
             type="number"
             value={controls.armorByLocation[location] ?? 0}
             onChange={(event) =>

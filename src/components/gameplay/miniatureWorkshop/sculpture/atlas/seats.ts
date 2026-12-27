@@ -9,8 +9,6 @@ import { mountStyle } from '@/components/gameplay/miniatureWorkshop/loadout/moun
  * Geometry seats, in the same hundredths of height as the casting. Read
  * already authorized instances and the workshop's family classification.
  * A seat produces no hardware until a mount actually occupies it.
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-editor/spec.md
  */
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 

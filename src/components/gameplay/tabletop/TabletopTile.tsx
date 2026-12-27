@@ -78,7 +78,6 @@ const floorCache = new WeakMap<
 function boardFloorLift(
   projection: ITabletopProjection,
   terrainLookup: ReadonlyMap<string, IHexTerrain>,
-  contains: ITabletopProjection['contains'],
 ): number {
   let byLookup = floorCache.get(projection);
   if (!byLookup) {
@@ -90,7 +89,7 @@ function boardFloorLift(
   const floor = tabletopBoardFloorLift(
     terrainLookup,
     projection.lift,
-    contains,
+    projection.contains,
   );
   byLookup.set(terrainLookup, floor);
   return floor;
@@ -232,7 +231,7 @@ export const TabletopTile = React.memo(function TabletopTile({
   const project: TabletopProjectPoint = (x, y) =>
     projectTabletopVertex(x, y, 0, rotationStep);
   const surface = tabletopSurfaceFor(hex, terrain);
-  const floor = boardFloorLift(projection, terrainLookup, contains);
+  const floor = boardFloorLift(projection, terrainLookup);
   const walls = buildTabletopWalls({
     hex,
     rotationStep,

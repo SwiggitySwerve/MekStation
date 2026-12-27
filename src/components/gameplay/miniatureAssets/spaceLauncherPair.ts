@@ -1,6 +1,5 @@
 /**
  * Check the clearance of two replacement racks before section loss.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type {
   IBarrelFit,

@@ -2,7 +2,6 @@ import React, { useCallback, useState } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
-import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import {
   attackImpactDelayMs,
   resolveAttackEventEffect,
@@ -15,6 +14,7 @@ import {
   toDomToken,
   type EffectLocation,
 } from './damageEffectHelpers';
+import { useEffectiveReducedMotion } from './primitives/shared';
 import { useEventEffects, type ScheduleEffect } from './useEventEffects';
 
 const FLASH_DURATION_MS = 250;
@@ -38,8 +38,7 @@ export function HitLocationFlash({
   events,
   prefersReducedMotion,
 }: HitLocationFlashProps): React.ReactElement | null {
-  const systemPrefersReducedMotion = usePrefersReducedMotion();
-  const reducedMotion = prefersReducedMotion ?? systemPrefersReducedMotion;
+  const reducedMotion = useEffectiveReducedMotion(prefersReducedMotion);
   const durationMs = reducedMotion
     ? REDUCED_MOTION_FLASH_MS
     : FLASH_DURATION_MS;

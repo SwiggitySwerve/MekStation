@@ -2,7 +2,6 @@
  * Per-browser cosmetic choices: one per stock design, plus one device switch
  * for weapon mounts. Never serialized with a unit, session or replay. Server
  * rendering always starts on automatic with the switch off.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { useMemo, useSyncExternalStore } from 'react';
 
@@ -63,8 +62,7 @@ const mountText = storedText(
 const automatic = () => '';
 
 function permitted(id: string, value: unknown): value is string {
-  const models = availableModels(id);
-  return models.length > 0 && models.some((m) => m.id === value);
+  return availableModels(id).some((m) => m.id === value);
 }
 function parse(raw: string) {
   const choices = new Map<string, string>();

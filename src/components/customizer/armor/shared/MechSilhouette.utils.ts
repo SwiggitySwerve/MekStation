@@ -1,5 +1,3 @@
-import { MechLocation } from '@/types/construction';
-
 import { LocationPosition } from './MechSilhouette.types';
 
 export function getLocationCenter(pos: LocationPosition): {
@@ -12,12 +10,4 @@ export function getLocationCenter(pos: LocationPosition): {
   };
 }
 
-const TORSO_LOCATIONS = [
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-] as const;
-
-export function hasTorsoRear(location: MechLocation): boolean {
-  return TORSO_LOCATIONS.includes(location as (typeof TORSO_LOCATIONS)[number]);
-}
+export { hasRearArmor as hasTorsoRear } from '@/types/construction/mechConfigHelpers';

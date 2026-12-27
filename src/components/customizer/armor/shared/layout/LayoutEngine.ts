@@ -38,8 +38,6 @@ export function resolveLayout(
   if (rootPart) {
     const rootState = states.get(rootPart.id);
     if (rootState) {
-      rootState.x = 0;
-      rootState.y = 0;
       rootState.resolved = true;
     }
   }
@@ -71,11 +69,7 @@ export function resolveLayout(
 
   const positions: Partial<Record<MechLocation, ResolvedPosition>> = {};
 
-  const stateEntries = Array.from(states.entries());
-  for (const entry of stateEntries) {
-    const location = entry[0];
-    const state = entry[1];
-
+  for (const [location, state] of states) {
     if (!state.resolved) {
       if (options.debug) {
         logger.warn(`Layout: Part ${location} was not resolved`);

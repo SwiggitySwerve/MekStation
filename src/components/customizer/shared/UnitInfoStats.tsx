@@ -99,19 +99,13 @@ interface MovementStatProps {
 
 const slash = <span className={`${styles.muted} font-normal`}>/</span>;
 
-/** A number's qualifier word; wide screens only (`hideBelow`). */
-function Qualifier({
-  word,
-  hideBelow,
-}: {
-  word: string;
-  hideBelow: 'md' | 'xl';
-}): React.ReactElement {
+/** A number's qualifier word; wide screens only. */
+function Qualifier({ word }: { word: string }): React.ReactElement {
   return (
     <span
       aria-hidden="true"
       data-stat-qualifier
-      className={`${styles.qualifier} ${hideBelow === 'md' ? 'max-md:hidden' : 'max-xl:hidden'}`}
+      className={`${styles.qualifier} max-xl:hidden`}
     >
       {word}
     </span>
@@ -148,7 +142,7 @@ export function MovementStat({
         >
           <span>
             <span data-testid="unit-info-stat-walk">{walk}</span>
-            <Qualifier word="walk" hideBelow="xl" />
+            <Qualifier word="walk" />
           </span>
           {slash}
           <span>
@@ -163,12 +157,12 @@ export function MovementStat({
                 </span>
               ) : null}
             </span>
-            <Qualifier word="run" hideBelow="xl" />
+            <Qualifier word="run" />
           </span>
           {slash}
           <span>
             <span data-testid="unit-info-stat-jump">{jump}</span>
-            <Qualifier word="jump" hideBelow="xl" />
+            <Qualifier word="jump" />
           </span>
         </span>
         <span aria-hidden="true" className="block h-[3px]" />
@@ -248,7 +242,7 @@ export function BudgetStat({
           </span>
           <span className={styles.muted}> / </span>
           <span className={styles.muted}>{maxText}</span>
-          {maxQualifier && <Qualifier word={maxQualifier} hideBelow="xl" />}
+          {maxQualifier && <Qualifier word={maxQualifier} />}
         </span>
         <span aria-hidden="true" className={workbenchStyles.budgetTrack}>
           <span

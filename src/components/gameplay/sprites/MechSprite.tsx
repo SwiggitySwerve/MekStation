@@ -16,8 +16,7 @@
  *
  * Shape of rendered output: this component emits SVG children (a `<g>` with
  * the silhouette plus optional selection ring and shape overlay). It is
- * meant to be composed inside the parent hex-cell `<g transform="translate"/>`
- * just like the original `MechToken`.
+ * meant to be composed inside the parent hex-cell `<g transform="translate"/>`.
  */
 
 import React from 'react';
@@ -43,20 +42,10 @@ import { MECH_SPRITE_VIEWBOX_SCALE } from './spriteGeometry';
 // =============================================================================
 
 /**
- * Rendered sprite diameter at zoom 1.0 — 80% of hex diameter per spec
- * Scenario "Default scale".
- *
- * @why `HEX_SIZE` is a flat-top radius; diameter = 2 × radius. 80% of that
- *      lands the sprite inside the hex with visible margin for the pip ring
- *      and the selection halo.
- */
-const SPRITE_DIAMETER = MECH_SPRITE_DIAMETER;
-
-/**
  * Ring radius when the sprite is selected. A bit larger than the sprite
  * half-diameter so the ring sits clear of the silhouette's outline.
  */
-const SELECTION_RING_RADIUS = SPRITE_DIAMETER * 0.62;
+const SELECTION_RING_RADIUS = MECH_SPRITE_DIAMETER * 0.62;
 
 /** Shape-overlay marker size (diameter in SVG user units). */
 const SHAPE_OVERLAY_SIZE = 10;
@@ -90,7 +79,7 @@ interface SideShapeProps {
  */
 function SideShape({ side, tint }: SideShapeProps): React.ReactElement | null {
   // Place the shape above the sprite center (just above the sprite)
-  const cy = -SPRITE_DIAMETER * 0.46;
+  const cy = -MECH_SPRITE_DIAMETER * 0.46;
   const commonProps = {
     fill: tint,
     stroke: '#0f172a',
@@ -216,7 +205,6 @@ export const MechSprite = React.memo(function MechSprite({
   const palette = miniaturePalette({
     side: token.side,
     isDestroyed: Boolean(token.isDestroyed),
-    hasTintOverride: false,
   });
   const { span } = miniatureLayout(bundle.archetype, bundle.weight, profile);
 
@@ -256,7 +244,7 @@ export const MechSprite = React.memo(function MechSprite({
           // The miniature is drawn in the 200×200 sprite viewBox with center at
           // (100,100). Translate so center is at (0,0), then scale to target
           // diameter.
-          transform={`translate(${-SPRITE_DIAMETER / 2}, ${-SPRITE_DIAMETER / 2}) scale(${MECH_SPRITE_VIEWBOX_SCALE})`}
+          transform={`translate(${-MECH_SPRITE_DIAMETER / 2}, ${-MECH_SPRITE_DIAMETER / 2}) scale(${MECH_SPRITE_VIEWBOX_SCALE})`}
           style={{ color: tint }}
         >
           <MechMiniature

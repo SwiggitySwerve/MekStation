@@ -11,8 +11,6 @@
 
 import React from 'react';
 
-import type { TerrainVisualKey } from '@/utils/terrain/terrainVisualMap';
-
 import { TERRAIN_ART_BASE_FILLS as BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
 import { ART_SHADOW, Ground, SymbolBody } from './TerrainArtPrimitives';
@@ -23,13 +21,7 @@ import {
   HeavyRoof,
   MediumRoof,
 } from './TerrainBuildingRoofs';
-import { BUILDING_VARIANT_COUNT } from './TerrainCartography.model';
-
-type BuildingKey =
-  | 'light-building'
-  | 'medium-building'
-  | 'heavy-building'
-  | 'hardened-building';
+import { type BuildingVisualKey } from './TerrainCartography.model';
 
 interface BuildingStyle {
   readonly label: string;
@@ -57,7 +49,7 @@ function CastShadow({
   );
 }
 
-const BUILDING_STYLES: Readonly<Record<BuildingKey, BuildingStyle>> = {
+const BUILDING_STYLES: Readonly<Record<BuildingVisualKey, BuildingStyle>> = {
   'light-building': {
     label: 'Light building terrain',
     shadow: 6,
@@ -118,10 +110,6 @@ const BUILDING_STYLES: Readonly<Record<BuildingKey, BuildingStyle>> = {
   },
 };
 
-function isBuildingKey(key: TerrainVisualKey): key is BuildingKey {
-  return key in BUILDING_STYLES;
-}
-
 /** Courtyard paving under the building footprint. */
 function Courtyard({ fill }: { readonly fill: string }): React.ReactElement {
   return (
@@ -137,21 +125,16 @@ function Courtyard({ fill }: { readonly fill: string }): React.ReactElement {
   );
 }
 
-/**
- * Body for one building symbol variant. Variant indices wrap so callers
- * can pass any non-negative integer.
- */
+/** Body for one building symbol variant. */
 export function renderBuildingBody(
-  key: TerrainVisualKey,
+  key: BuildingVisualKey,
   variant: number,
 ): React.ReactElement {
-  if (!isBuildingKey(key)) return <></>;
   const style = BUILDING_STYLES[key];
-  const index = variant % BUILDING_VARIANT_COUNT;
-  const blocks = style.footprints[index];
+  const blocks = style.footprints[variant];
   return (
     <SymbolBody
-      clipKey={index === 0 ? key : `${key}--v${index}`}
+      clipKey={variant === 0 ? key : `${key}--v${variant}`}
       shape="rectangular-outline"
       label={style.label}
     >

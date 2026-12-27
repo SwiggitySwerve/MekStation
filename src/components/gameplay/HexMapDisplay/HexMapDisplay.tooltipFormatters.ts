@@ -1,4 +1,4 @@
-import type { ICombatRangeHex, IMovementRangeHex } from '@/types/gameplay';
+import type { ICombatRangeHex } from '@/types/gameplay';
 
 import { CoverLevel } from '@/types/gameplay/TerrainTypes';
 import {
@@ -10,7 +10,7 @@ import { formatCombatAmmoImpact } from '@/utils/gameplay/tacticalMapProjection.c
 
 import { appliedCombatCoverModifier } from './HexCell.combatBadgeSummaries';
 import { formatDamageValue } from './HexCell.labels';
-import { formatMovementModeTitleLabel } from './HexCell.movementOptionSummaries';
+import { formatMovementHoverModeSuffix } from './HexCell.movementOptionSummaries';
 
 /**
  * Hover labels shared by the detailed, combined and compact tabletop
@@ -41,14 +41,7 @@ export function formatCombatHoverTargetLabel(
   return formatDisclosedCombatTargets(combatInfo) ?? 'No target';
 }
 
-export function formatMovementHoverModeSuffix(
-  movementInfo: Pick<IMovementRangeHex, 'movementMode' | 'movementType'>,
-): string {
-  return movementInfo.movementMode &&
-    movementInfo.movementMode !== movementInfo.movementType
-    ? ` via ${formatMovementModeTitleLabel(movementInfo.movementMode)}`
-    : '';
-}
+export { formatMovementHoverModeSuffix };
 
 export function formatMovementHoverCost(mpCost: number): string {
   return Number.isFinite(mpCost) ? `${mpCost}` : 'X';
@@ -180,17 +173,6 @@ export function formatToHitModifierLabel(
         `${modifier.name} ${modifier.value >= 0 ? '+' : ''}${modifier.value}`,
     )
     .join('; ')}`;
-}
-
-export function formatMovementPathSummaryLabel(
-  movementInfo: IMovementRangeHex,
-): string | null {
-  const stepCount =
-    movementInfo.path && movementInfo.path.length > 1
-      ? movementInfo.path.length - 1
-      : 0;
-  if (stepCount === 0) return null;
-  return `Path: ${stepCount} ${stepCount === 1 ? 'step' : 'steps'}`;
 }
 
 function formatCombatVisibilityStateLabel(

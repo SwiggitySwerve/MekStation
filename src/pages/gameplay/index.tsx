@@ -4,16 +4,11 @@ import { getGameplayNavItems } from '@/components/common/gameplayNavItems';
 import { GameplayFlowShell } from '@/components/gameplay/GameplayFlowShell';
 import { PageLayout, Card } from '@/components/ui';
 
-export function shouldShowGameplayFlowShell(): boolean {
-  return (
-    process.env.NODE_ENV === 'development' ||
-    process.env.NEXT_PUBLIC_E2E_MODE === 'true'
-  );
-}
-
 export default function GameplayHubPage(): React.ReactElement {
   const gameplayItems = getGameplayNavItems();
-  const showFlowShell = shouldShowGameplayFlowShell();
+  const showFlowShell =
+    process.env.NODE_ENV === 'development' ||
+    process.env.NEXT_PUBLIC_E2E_MODE === 'true';
 
   return (
     <PageLayout

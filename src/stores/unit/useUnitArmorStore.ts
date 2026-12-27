@@ -42,7 +42,6 @@ export function selectArmorMassType(
   );
 }
 
-/** Single-owner patchwork check delegated to `resolveEffectiveBattleMechArmorType`. */
 function isPatchworkMechArmor(
   state: Pick<UnitState, 'armorType' | 'bvContext'>,
 ): boolean {
@@ -52,7 +51,7 @@ function isPatchworkMechArmor(
   ).isPatchwork;
 }
 
-/** Single-owner patchwork tonnage delegated to `calculateArmorTonnage` (`TestEntity.java:600-616`). */
+/** `TestEntity.java:600-616`. */
 function resolvePatchworkMechArmorTonnage(
   state: Pick<UnitState, 'armorType' | 'configuration' | 'bvContext'>,
   allocation: IArmorAllocation,

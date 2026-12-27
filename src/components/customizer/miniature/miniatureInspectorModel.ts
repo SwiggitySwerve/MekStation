@@ -2,8 +2,6 @@
  * Pure view model for the editor's live miniature. It reads the current,
  * unsaved design and never invents a placement: an item without a location is
  * passed through without one and counted as unassigned instead.
- *
- * @spec openspec/changes/preview-equipped-miniatures/specs/unit-editor/spec.md
  */
 import type {
   IMiniatureLoadout,

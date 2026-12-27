@@ -36,12 +36,7 @@ export function ModeSelection({
   const reasonId = React.useId();
   const modeDisabled = isModeDisabled('p2p');
   const networkedDisabled =
-    modeDisabled ||
-    isResolving ||
-    isSaving ||
-    (networked1v1DisabledReason !== undefined &&
-      networked1v1DisabledReason !== null &&
-      networked1v1DisabledReason !== '');
+    modeDisabled || isResolving || isSaving || !!networked1v1DisabledReason;
   return (
     <Card data-testid="mode-selection">
       <div className="p-6">
@@ -143,8 +138,3 @@ export function ModeSelection({
     </Card>
   );
 }
-
-// =============================================================================
-// add-skirmish-setup-ui § 1-8: Skirmish Launcher (Unit + Pilot pickers,
-// deployment preview, validated "Launch Skirmish" button).
-// =============================================================================

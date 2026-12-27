@@ -1,10 +1,14 @@
-/** Listing existing campaigns and reading their history need no editor designs. */
+/** The list and timeline need neither the unit editor nor the solo roster view. */
 jest.mock('@/utils/serialization/CustomUnitSerializer', () => {
   throw new Error('Campaign entry loaded the custom unit serializer');
 });
 
+jest.mock('@/components/gameplay/soloDesk/roster/soloRosterModel', () => {
+  throw new Error('Campaign entry loaded the solo roster view');
+});
+
 it.each(['@/pages/gameplay/campaigns/index', '@/pages/audit/timeline'])(
-  'boots the campaign store without loading the unit editor on %s',
+  'boots the campaign store without loading editor or solo roster code on %s',
   (page) => {
     jest.isolateModules(() => {
       expect(jest.requireActual(page).default).toEqual(expect.any(Function));

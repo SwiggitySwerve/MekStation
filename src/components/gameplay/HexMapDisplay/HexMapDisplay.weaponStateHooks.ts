@@ -119,20 +119,11 @@ export function useSelectedWeaponVisibleFiringArcs({
 }): readonly UiFiringArc[] | undefined {
   return useMemo(() => {
     if (!hasConfiguredWeaponList) return undefined;
-    if (operationalWeapons.length === 0) return [];
-    if (
-      operationalWeapons.some(
-        (weapon) => representedWeaponMountArcs(weapon) === undefined,
-      )
-    ) {
-      return undefined;
-    }
-
     const arcs = new Set<UiFiringArc>();
     for (const weapon of operationalWeapons) {
-      for (const arc of representedWeaponMountArcs(weapon) ?? []) {
-        arcs.add(firingArcToUiArc(arc));
-      }
+      const mountArcs = representedWeaponMountArcs(weapon);
+      if (mountArcs === undefined) return undefined;
+      for (const arc of mountArcs) arcs.add(firingArcToUiArc(arc));
     }
     return Array.from(arcs);
   }, [hasConfiguredWeaponList, operationalWeapons]);

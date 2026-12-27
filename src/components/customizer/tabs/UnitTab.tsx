@@ -35,9 +35,6 @@ interface UnitTabProps {
   onRename: (name: string) => void;
 }
 
-/**
- * Individual unit tab component
- */
 export function UnitTab({
   tab,
   isActive,

@@ -2,7 +2,6 @@
  * Sequential ids for float32 points, in first-seen order. Two points share an
  * id exactly when `pointKey` gives them one text: the same float32 values,
  * with -0 and NaN read as 0.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 const value = new Float32Array(3);
 const word = new Int32Array(value.buffer);

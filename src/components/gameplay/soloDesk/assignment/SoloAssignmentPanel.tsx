@@ -51,10 +51,9 @@ export function SoloAssignmentPanel({
   const pilotId = view.pilots.some((p) => p.value === pilotChoice)
     ? pilotChoice
     : '';
-  const locked = busy || view.blocked !== null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (locked || !unitId || !pilotId) return;
+    if (busy || !unitId || !pilotId) return;
     onAssign(unitId, pilotId);
   };
   // Nothing can be chosen while blocked, so only the reason is shown.

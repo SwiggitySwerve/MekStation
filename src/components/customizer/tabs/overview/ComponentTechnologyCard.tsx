@@ -7,7 +7,7 @@
  * value links to the tab that changes it.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 
@@ -30,13 +30,12 @@ import {
   TechBaseComponent,
   TechBaseMode,
 } from '@/types/construction/TechBaseConfiguration';
-import { TechBase } from '@/types/enums/TechBase';
 import {
   getTechBaseBadgeClass,
   getTechBaseShortName,
 } from '@/utils/colors/techBaseColors';
 import { TARGETING_COMPUTER_IDS } from '@/utils/equipment/equipmentConstants';
-import { getTabLabel } from '@/utils/validation/validationNavigation';
+import { TAB_LABELS } from '@/utils/validation/validationNavigation';
 
 import {
   IComponentValues,
@@ -146,16 +145,6 @@ export function ComponentTechnologyCard({
     techBaseMode === TechBaseMode.MIXED,
   );
 
-  const handleModeChange = useCallback(
-    (newMode: TechBaseMode) => setTechBaseMode(newMode),
-    [setTechBaseMode],
-  );
-  const handleComponentChange = useCallback(
-    (component: TechBaseComponent, newTechBase: TechBase) =>
-      setComponentTechBase(component, newTechBase),
-    [setComponentTechBase],
-  );
-
   const showPerComponentTech =
     techBaseMode === TechBaseMode.MIXED ||
     isEffectivelyMixed(componentTechBases);
@@ -214,7 +203,7 @@ export function ComponentTechnologyCard({
                   <button
                     type="button"
                     onClick={() => onNavigate(editTab)}
-                    aria-label={`${TECH_BASE_COMPONENT_LABELS[component]}: ${value}. Change in ${getTabLabel(editTab)}`}
+                    aria-label={`${TECH_BASE_COMPONENT_LABELS[component]}: ${value}. Change in ${TAB_LABELS[editTab]}`}
                     className={`${VALUE_LINK} ${valueClass}`}
                   >
                     <span className="min-w-0 truncate">{value}</span>
@@ -253,8 +242,8 @@ export function ComponentTechnologyCard({
           mode={techBaseMode}
           components={componentTechBases}
           componentValues={componentValues}
-          onModeChange={handleModeChange}
-          onComponentChange={handleComponentChange}
+          onModeChange={setTechBaseMode}
+          onComponentChange={setComponentTechBase}
           readOnly={readOnly}
         />
       </Disclosure>

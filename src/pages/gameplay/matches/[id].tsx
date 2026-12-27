@@ -324,32 +324,30 @@ export default function MatchReportPage(): React.ReactElement {
 
   return (
     <BattleSidesProvider units={report.units}>
-      <>
-        <Head>
-          <title>Match Report - MekStation</title>
-        </Head>
-        <div
-          className="bg-surface-deep min-h-screen px-2 py-10 sm:px-6"
-          data-testid="match-report"
-        >
-          <div className="mx-auto max-w-5xl">
-            <MatchReportHeader report={report} />
-            <MvpSection report={report} />
-            <UnitSummaryTable report={report} />
-            <BattleLosses report={report} className="mt-6" />
-            <EventLogSection
-              report={report}
-              eventLogOpen={eventLogOpen}
-              onToggle={() => setEventLogOpen((open) => !open)}
-            />
-            <MatchReportFooter
-              campaignId={reportCampaignId(report)}
-              matchId={matchId}
-              showQuickGameResults={isActiveQuickGameMatch}
-            />
-          </div>
+      <Head>
+        <title>Match Report - MekStation</title>
+      </Head>
+      <div
+        className="bg-surface-deep min-h-screen px-2 py-10 sm:px-6"
+        data-testid="match-report"
+      >
+        <div className="mx-auto max-w-5xl">
+          <MatchReportHeader report={report} />
+          <MvpSection report={report} />
+          <UnitSummaryTable report={report} />
+          <BattleLosses report={report} className="mt-6" />
+          <EventLogSection
+            report={report}
+            eventLogOpen={eventLogOpen}
+            onToggle={() => setEventLogOpen((open) => !open)}
+          />
+          <MatchReportFooter
+            campaignId={reportCampaignId(report)}
+            matchId={matchId}
+            showQuickGameResults={isActiveQuickGameMatch}
+          />
         </div>
-      </>
+      </div>
     </BattleSidesProvider>
   );
 }

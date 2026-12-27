@@ -17,6 +17,13 @@ import type { SlotContent } from './criticalSlotTypes';
 
 import styles from '../CustomizerWorkbench.module.css';
 
+/** The spoken name of one slot, numbered from 1. */
+export function getSlotAriaLabel(slot: SlotContent): string {
+  return slot.name
+    ? `Slot ${slot.index + 1}: ${slot.name}`
+    : `Empty slot ${slot.index + 1}`;
+}
+
 /** Readable mouse targets on desktop; phones and touch pointers keep 44px rows. */
 export function getSlotSizeClasses(compact: boolean): string {
   return `min-h-11 px-2 py-1 text-sm lg:pointer-fine:min-h-[30px] lg:pointer-fine:py-0 ${compact ? 'lg:pointer-fine:px-1' : ''}`;

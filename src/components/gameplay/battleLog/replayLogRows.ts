@@ -212,7 +212,7 @@ function gmRulingRow(
   events: readonly IGameEvent[],
   index: number,
   unit: (id: unknown) => IReplayLogUnit | undefined,
-  known?: Readonly<Record<string, string>>,
+  weapons: Readonly<Record<string, string>>,
 ): RowParts | undefined {
   const ruled = events[index].payload as IGmCorrectionAppliedPayload;
   if (ruled.family === 'equipment' && ruled.componentName)
@@ -227,7 +227,6 @@ function gmRulingRow(
   if (ruled.family !== 'attack' || typeof ruled.hit !== 'boolean')
     return undefined;
   const { attackerId, weaponId, attackType, hit, was } = ruled;
-  const weapons = known ?? revealedWeaponNames(events.slice(0, index));
   const by = attackType
     ? physicalAttackTypeLabel(attackType).replace(/[-_]/g, ' ')
     : attackerId && weaponId && weapons[mountKey(attackerId, weaponId)];
@@ -250,7 +249,7 @@ function rowParts(
   index: number,
   names: Readonly<Record<string, string>>,
   units: ReadonlyMap<string, IReplayLogUnit>,
-  weapons?: Readonly<Record<string, string>>,
+  weapons: Readonly<Record<string, string>>,
 ): RowParts | undefined {
   const event = events[index];
   if (!event.payload) return undefined;

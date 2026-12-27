@@ -23,7 +23,6 @@ import type {
 
 import { recordSheetEngineDescription } from '@/services/printing/recordsheet/engineDescription';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
@@ -82,22 +81,10 @@ const TURRET_LABEL: Record<
   [TurretType.SPONSON_RIGHT]: 'Sponson',
 };
 
-/**
- * Location enum string → record-sheet label for every location the editor
- * layout can produce. `Body` is absent on purpose: see `toArmorAllocation`.
- */
+/** Record-sheet labels that differ from the location key; the rest print as is. */
 const LOCATION_LABEL: Record<string, string> = {
-  Front: 'Front',
   Left: 'Left Side',
   Right: 'Right Side',
-  'Front Left': 'Front Left',
-  'Front Right': 'Front Right',
-  'Rear Left': 'Rear Left',
-  'Rear Right': 'Rear Right',
-  Rear: 'Rear',
-  Turret: 'Turret',
-  'Turret 2': 'Turret 2',
-  Rotor: 'Rotor',
 };
 
 /**
@@ -107,8 +94,8 @@ const LOCATION_LABEL: Record<string, string> = {
  * The layout comes from the editor's layout owner (six-side only when
  * superheavy and not a VTOL, turrets only when installed, rotor only on VTOLs),
  * not from which store keys exist: the store seeds every location at 0, and a
- * real location may legitimately carry 0 armor. `Body` is never printed: every
- * pinned vehicle loader fixes Body armor at 0 (`fullArmor[0] = 0` in
+ * real location may legitimately carry 0 armor. The layout never lists `Body`:
+ * every pinned vehicle loader fixes Body armor at 0 (`fullArmor[0] = 0` in
  * BLKTankFile.java:196-200, BLKSupportTankFile.java:129-134,
  * BLKLargeSupportTankFile.java:132-137 and BLKSupportVTOLFile.java:127-132) and
  * `Tank.autoSetInternal` gives it no structure (Tank.java:1611).
@@ -123,8 +110,8 @@ function toArmorAllocation(
   const points: Record<string, number | undefined> = { ...allocation };
   const result: Record<string, { current: number }> = {};
   for (const { location } of getVehicleArmorEditorLayout(profile).locations) {
-    if (location === VehicleLocation.BODY) continue;
-    result[LOCATION_LABEL[location]] = { current: points[location] ?? 0 };
+    const label = LOCATION_LABEL[location] ?? location;
+    result[label] = { current: points[location] ?? 0 };
   }
   return result;
 }
@@ -182,7 +169,6 @@ export function buildVehicleUnitObject(
       armorAllocation: { ...input.armorAllocation },
       structureType: input.structureType ?? VehicleStructureType.STANDARD,
     }).final,
-    // Dispatch hint — resolves to the 'vehicle' kind for all three sub-types.
     unitType: input.unitType,
     motionType: input.motionType,
     isSuperheavy: input.isSuperheavy ?? false,

@@ -21,6 +21,7 @@ import {
 import { useUnitStore } from '@/stores/useUnitStore';
 
 import { useUnitEditorRoutingStats } from '../../UnitEditorWithRoutingStats';
+import { useMechStructureFields } from '../useMechStructureFields';
 
 export interface OverviewBuildSummaryData {
   readonly stats: UnitStats;
@@ -53,12 +54,8 @@ export function useEditorBuildSummary(): IEditorBuildSummary {
   const techBase = useUnitStore((s) => s.techBase);
   const techBaseMode = useUnitStore((s) => s.techBaseMode);
   const componentTechBases = useUnitStore((s) => s.componentTechBases);
-  const engineType = useUnitStore((s) => s.engineType);
-  const engineRating = useUnitStore((s) => s.engineRating);
-  const gyroType = useUnitStore((s) => s.gyroType);
-  const internalStructureType = useUnitStore((s) => s.internalStructureType);
+  const structureFields = useMechStructureFields();
   const frankenStructure = useUnitStore((s) => s.frankenStructure);
-  const cockpitType = useUnitStore((s) => s.cockpitType);
   const heatSinkType = useUnitStore((s) => s.heatSinkType);
   const heatSinkCount = useUnitStore((s) => s.heatSinkCount);
   const armorType = useUnitStore((s) => s.armorType);
@@ -91,12 +88,8 @@ export function useEditorBuildSummary(): IEditorBuildSummary {
     techBase,
     techBaseMode,
     componentTechBases,
-    engineType,
-    engineRating,
-    gyroType,
-    internalStructureType,
+    ...structureFields,
     frankenStructure,
-    cockpitType,
     heatSinkType,
     heatSinkCount,
     armorType,

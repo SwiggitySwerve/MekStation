@@ -83,14 +83,14 @@ export function useForceCommand(
 export function ForceCommand({
   campaign,
   force,
+  view,
 }: {
   readonly campaign: ICampaign;
   readonly force: IForce;
+  /** `useForceCommand` of this force. */
+  readonly view: IForceCommandView;
 }): React.ReactElement | null {
-  const { roster, eligible, companies, nameOf, picks, moves } = useForceCommand(
-    campaign,
-    force,
-  );
+  const { roster, eligible, companies, nameOf, picks, moves } = view;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!picks && !moves) return null;

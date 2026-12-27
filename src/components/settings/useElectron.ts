@@ -5,8 +5,6 @@
  * Returns null when running in web browser (non-Electron) mode.
  */
 
-import { useMemo } from 'react';
-
 import type { IElectronAPI } from '../../../desktop/types/ElectronApi';
 
 // The desktop app owns the contract; both sides read it as types only.
@@ -38,9 +36,7 @@ declare global {
   }
 }
 
-/**
- * Get the electron API if available
- */
+/** The desktop bridge, or null in a browser. */
 function getElectronAPI(): IElectronAPI | null {
   if (typeof window !== 'undefined' && 'electronAPI' in window) {
     return window.electronAPI ?? null;
@@ -48,18 +44,8 @@ function getElectronAPI(): IElectronAPI | null {
   return null;
 }
 
-/**
- * Check if running in Electron environment
- */
 export function isElectron(): boolean {
   return getElectronAPI() !== null;
 }
 
-/**
- * Hook to access Electron APIs
- * Returns null when not running in Electron
- */
-export function useElectron(): IElectronAPI | null {
-  const api = useMemo(() => getElectronAPI(), []);
-  return api;
-}
+export const useElectron = getElectronAPI;

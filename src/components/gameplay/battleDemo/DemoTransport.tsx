@@ -27,7 +27,6 @@ const BUTTON_CLASS =
 const PRIMARY_CLASS =
   'inline-flex size-[44px] [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:size-9 shrink-0 p-0! items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-raised';
 
-/** Keys reach the demo only when nothing else on the page is focused. */
 function isUnclaimedKeyTarget(target: EventTarget | null): boolean {
   return (
     target === null ||

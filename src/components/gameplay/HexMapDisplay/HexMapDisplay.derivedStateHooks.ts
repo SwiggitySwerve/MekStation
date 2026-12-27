@@ -1,18 +1,12 @@
 import { useMemo } from 'react';
 
-import type {
-  IHexCoordinate,
-  IHexTerrain,
-  IMovementRangeHex,
-  IUnitToken,
-} from '@/types/gameplay';
+import type { IHexCoordinate, IHexTerrain, IUnitToken } from '@/types/gameplay';
 
 import { viewerKnownTokenPosition } from '@/components/gameplay/fogVisibility';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IsometricTerrainOccluderInfo } from './projection';
 
-import { movementReasonText } from './HexMapDisplay.movementReasonContext';
 import { isometricDepthKey } from './projection';
 
 interface ActiveMapAnimation {
@@ -129,17 +123,4 @@ export function useHoverIsometricOccluderInfo({
     if (!hoveredHex || !isIsometricView) return undefined;
     return isometricTerrainOccluderInfoByHex.get(coordToKey(hoveredHex));
   }, [hoveredHex, isIsometricView, isometricTerrainOccluderInfoByHex]);
-}
-
-export function useHoverUnreachableReason({
-  hoverUnreachable,
-  hoverMovementInfo,
-}: {
-  readonly hoverUnreachable: boolean;
-  readonly hoverMovementInfo?: IMovementRangeHex;
-}): string | undefined {
-  if (!hoverUnreachable || !hoverMovementInfo || hoverMovementInfo.reachable) {
-    return undefined;
-  }
-  return movementReasonText(hoverMovementInfo);
 }

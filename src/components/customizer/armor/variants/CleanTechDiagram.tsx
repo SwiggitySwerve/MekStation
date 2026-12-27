@@ -15,8 +15,6 @@
 
 import React from 'react';
 
-import type { MechConfigType } from '@/types/construction/MechConfigType';
-
 import {
   ArmorStatusLegend,
   ArmorDiagramInstructions,
@@ -36,10 +34,7 @@ import {
 } from './BlueprintArmorDiagram';
 import { CleanTechLocation } from './CleanTechDiagram.location';
 
-export interface CleanTechDiagramProps extends BlueprintArmorDiagramProps {
-  /** Mech configuration type for layout selection */
-  mechConfigType?: MechConfigType;
-}
+export type CleanTechDiagramProps = BlueprintArmorDiagramProps;
 
 export function CleanTechDiagram(
   props: CleanTechDiagramProps,

@@ -27,7 +27,6 @@ interface AerospacePreviewTabProps {
  * aerospace fighter. Mounted only inside an `AerospaceStoreContext`.
  */
 export function AerospacePreviewTab({
-  _readOnly = false,
   className = '',
 }: AerospacePreviewTabProps): React.ReactElement {
   const [paperSize, setPaperSize] = useState<PaperSize>(PaperSize.LETTER);

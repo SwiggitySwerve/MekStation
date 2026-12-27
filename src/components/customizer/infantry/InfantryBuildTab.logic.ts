@@ -16,6 +16,7 @@ import {
 import { platoonMovement } from '@/utils/construction/infantry/libraryMapping';
 import { HEAVY_WEAPON_MOTIVES } from '@/utils/construction/infantry/platoonComposition';
 import {
+  findWeaponById,
   getInfantryWeaponTable,
   getPrimaryWeaponOptions,
 } from '@/utils/construction/infantry/weaponTable';
@@ -110,17 +111,12 @@ function getArmorKitOptions(
 export function useInfantryPlatoonControls(
   readOnly: boolean,
 ): InfantryPlatoonControls {
-  const infantryMotive = useInfantryStore((s) => s.infantryMotive);
-  const platoonComposition = useInfantryStore((s) => s.platoonComposition);
-  const secondaryWeapon = useInfantryStore((s) => s.secondaryWeapon);
-  const secondaryWeaponCount = useInfantryStore((s) => s.secondaryWeaponCount);
   const [troopersRefusal, setTroopersRefusal] = useState<string>();
   const state = useInfantryStore((s) => s);
   const movement = useMemo(() => platoonMovement(state), [state]);
-  const setInfantryMotive = useInfantryStore((s) => s.setInfantryMotive);
-  const setPlatoonComposition = useInfantryStore(
-    (s) => s.setPlatoonComposition,
-  );
+  const { infantryMotive, platoonComposition } = state;
+  const { secondaryWeapon, secondaryWeaponCount } = state;
+  const { setInfantryMotive, setPlatoonComposition } = state;
 
   const handleMotiveChange = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
@@ -218,9 +214,7 @@ export function useInfantryWeaponControls(
         return;
       }
 
-      const entry = getInfantryWeaponTable().find(
-        (weapon) => weapon.id === event.target.value,
-      );
+      const entry = findWeaponById(event.target.value);
       if (entry) {
         setPrimaryWeapon(entry.name, entry.id);
       }
@@ -238,13 +232,10 @@ export function useInfantryWeaponControls(
       setPickRefusal(undefined);
       if (!selectedId) {
         setSecondaryWeapon(undefined, undefined);
-        setSecondaryWeaponCount(0);
         return;
       }
 
-      const entry = getInfantryWeaponTable().find(
-        (weapon) => weapon.id === selectedId,
-      );
+      const entry = findWeaponById(selectedId);
       const refusal =
         entry && secondaryPickRefusal(entry, troopersPerSquad, secondaryLimit);
       if (refusal) {
@@ -304,10 +295,7 @@ export function useInfantryProtectionControls(
     () => getArmorKitOptions(infantryMotive),
     [infantryMotive],
   );
-  const showSneakSuitError = !isInfantryArmorKitAvailable(
-    infantryMotive,
-    armorKit,
-  );
+  const showSneakSuitError = !armorKitOptions.includes(armorKit);
 
   return {
     armorKit,

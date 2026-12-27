@@ -9,6 +9,7 @@ import type {
 } from '@/types/gameplay';
 import type { ITacticalMapCombatLosBlockerReference } from '@/utils/gameplay/tacticalMapProjection';
 
+import type { MovementProjectionBadgeProps } from './HexCell.badgePrimitives';
 import type { HexTacticalProjectionProps } from './HexCell.overlayAttributes';
 
 import {
@@ -88,6 +89,14 @@ export function HexCellBadgeStack({
   readonly y: number;
 }): React.ReactElement {
   const compact = useCompactTabletop();
+  const movementBadgeProps: MovementProjectionBadgeProps = {
+    x,
+    y,
+    hex,
+    movementInfo,
+    projectionExplanation: tacticalProjectionExplanation,
+    sourceReferences: tacticalProjectionSourceReferences,
+  };
   return (
     <>
       {showElevationBadge &&
@@ -135,33 +144,10 @@ export function HexCellBadgeStack({
         sourceReferences={tacticalProjectionSourceReferences}
       />
       {!compact && hoverMpCost === undefined && (
-        <MovementReachBadge
-          x={x}
-          y={y}
-          hex={hex}
-          movementInfo={movementInfo}
-          projectionExplanation={tacticalProjectionExplanation}
-          sourceReferences={tacticalProjectionSourceReferences}
-        />
+        <MovementReachBadge {...movementBadgeProps} />
       )}
-      <MovementBlockedOptionsBadge
-        x={x}
-        y={y}
-        hex={hex}
-        movementInfo={movementInfo}
-        projectionExplanation={tacticalProjectionExplanation}
-        sourceReferences={tacticalProjectionSourceReferences}
-      />
-      {!compact && (
-        <MovementStepCostBadge
-          x={x}
-          y={y}
-          hex={hex}
-          movementInfo={movementInfo}
-          projectionExplanation={tacticalProjectionExplanation}
-          sourceReferences={tacticalProjectionSourceReferences}
-        />
-      )}
+      <MovementBlockedOptionsBadge {...movementBadgeProps} />
+      {!compact && <MovementStepCostBadge {...movementBadgeProps} />}
       <MovementStandUpBadge x={x} y={y} hex={hex} movementInfo={movementInfo} />
       <MovementAutomaticLandingBadge
         x={x}
@@ -181,23 +167,11 @@ export function HexCellBadgeStack({
           )}
         />
       )}
-      <MovementInvalidBadge
-        x={x}
-        y={y}
-        hex={hex}
-        movementInfo={movementInfo}
-        projectionExplanation={tacticalProjectionExplanation}
-        sourceReferences={tacticalProjectionSourceReferences}
-      />
+      <MovementInvalidBadge {...movementBadgeProps} />
       {!compact && (
         <MovementHoverCostBadge
-          x={x}
-          y={y}
-          hex={hex}
+          {...movementBadgeProps}
           hoverMpCost={hoverMpCost}
-          movementInfo={movementInfo}
-          projectionExplanation={tacticalProjectionExplanation}
-          sourceReferences={tacticalProjectionSourceReferences}
         />
       )}
       <CombatLineOfSightBlockerBadge

@@ -1,12 +1,10 @@
 /**
- * A fitted miniature or its procedural fallback, inside the existing SVG
- * token group so the wrapper keeps clicks, tweens and overlays.
+ * A fitted miniature, or a flat tactical marker while there is none, inside
+ * the existing SVG token group so the wrapper keeps clicks, tweens and overlays.
  *
  * Everything here sits under `projection.upright`, so it is screen-aligned
  * at the unit's lifted centre. Fogged contacts get a neutral base only.
  *
- *        §Homemade Silhouette Sprite Catalog
- *        §Side Tint and Selection Ring
  */
 
 import React from 'react';
@@ -36,7 +34,7 @@ import { GameSide } from '@/types/gameplay';
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { miniaturePose } from '../battleMiniatures/pose';
 import { FrontMarker } from '../UnitToken/FrontMarker';
-import { mechMaterialPalette, sculptPalette } from './mechPalette';
+import { sculptPalette } from './mechPalette';
 import {
   MiniatureImage,
   useMiniatureImage,
@@ -161,14 +159,12 @@ function VisibleMiniature({
   const team = miniaturePalette({
     side: token.side,
     isDestroyed: destroyed,
-    hasTintOverride: false,
   });
 
-  const palette = React.useMemo(() => mechMaterialPalette(team), [team]);
   const image = useMiniatureImage(
     fitted?.parts,
     { headingSteps, twistSteps: twist, posture },
-    fitted ? sculptPalette(token.side, destroyed) : palette,
+    sculptPalette(token.side, destroyed),
     projectTabletopVertex,
     zoom > 2.5 ? 5 : zoom > 1.15 ? 3 : 2,
   );

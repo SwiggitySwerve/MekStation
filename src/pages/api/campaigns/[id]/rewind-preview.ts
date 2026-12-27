@@ -103,19 +103,6 @@ class CampaignSeatMembershipSource implements IMembershipSource {
       active: true,
     };
   }
-
-  public async currentMembershipRevision(
-    campaignSessionId: string,
-  ): Promise<number> {
-    const row = getSQLiteService()
-      .getDatabase()
-      .prepare(
-        `SELECT 1 AS present FROM campaign_session_participant
-          WHERE campaign_id = ? AND revoked_at IS NULL LIMIT 1`,
-      )
-      .get(campaignSessionId) as { readonly present: number } | undefined;
-    return row === undefined ? 0 : 1;
-  }
 }
 
 export default async function handler(

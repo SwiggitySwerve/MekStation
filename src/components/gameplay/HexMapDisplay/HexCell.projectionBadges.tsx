@@ -11,13 +11,13 @@ import type {
   TacticalMapMovementProjectionStatus,
 } from '@/utils/gameplay/tacticalMapProjection';
 
-import {
-  formatTacticalProjectionRuleReferences,
-  formatTacticalProjectionSourceLabels,
-  formatTacticalProjectionSourceReferences,
-} from '@/utils/gameplay/tacticalMapProjection';
+import { formatTacticalProjectionSourceLabels } from '@/utils/gameplay/tacticalMapProjection';
 
 import { hasLegacyAttackRangeSource } from './HexCell.overlayModel';
+import {
+  formatOptionalRuleReferences,
+  formatOptionalSourceReferences,
+} from './HexCell.renderLabels';
 
 function formatProjectionStatusLabel(
   status: TacticalMapHexProjectionStatus | undefined,
@@ -46,6 +46,20 @@ function formatProjectionStatusLabel(
   }
 }
 
+interface ProjectionStatusFields {
+  readonly status?: TacticalMapHexProjectionStatus;
+  readonly intent?: TacticalMapHexProjectionIntent;
+  readonly movementStatus?: TacticalMapMovementProjectionStatus;
+  readonly movementCostStatus?: TacticalMapMovementCostProjectionStatus;
+  readonly movementCostReasons?: readonly string[];
+  readonly movementHazardStatus?: TacticalMapMovementHazardProjectionStatus;
+  readonly movementHazardReasons?: readonly string[];
+  readonly combatStatus?: TacticalMapCombatProjectionStatus;
+  readonly blockedReasons?: readonly string[];
+  readonly sourceReferences?: readonly ITacticalMapProjectionSourceReference[];
+  readonly explanation?: string;
+}
+
 function formatProjectionStatusTitle({
   status,
   intent,
@@ -58,24 +72,8 @@ function formatProjectionStatusTitle({
   blockedReasons,
   sourceReferences,
   explanation,
-}: {
+}: ProjectionStatusFields & {
   readonly status: TacticalMapHexProjectionStatus;
-  readonly intent: TacticalMapHexProjectionIntent | undefined;
-  readonly movementStatus: TacticalMapMovementProjectionStatus | undefined;
-  readonly movementCostStatus:
-    | TacticalMapMovementCostProjectionStatus
-    | undefined;
-  readonly movementCostReasons: readonly string[] | undefined;
-  readonly movementHazardStatus:
-    | TacticalMapMovementHazardProjectionStatus
-    | undefined;
-  readonly movementHazardReasons: readonly string[] | undefined;
-  readonly combatStatus: TacticalMapCombatProjectionStatus | undefined;
-  readonly blockedReasons: readonly string[] | undefined;
-  readonly sourceReferences:
-    | readonly ITacticalMapProjectionSourceReference[]
-    | undefined;
-  readonly explanation: string | undefined;
 }): string {
   const statusLabel =
     status === 'mixed'
@@ -108,50 +106,19 @@ function formatProjectionStatusTitle({
   return parts.join('; ');
 }
 
-export function ProjectionStatusBadge({
-  compact = false,
-  x,
-  y,
-  hex,
-  status,
-  intent,
-  movementStatus,
-  movementCostStatus,
-  movementCostReasons,
-  movementHazardStatus,
-  movementHazardReasons,
-  combatStatus,
-  blockedReasons,
-  sourceReferences,
-  explanation,
-}: {
-  readonly compact?: boolean;
-  readonly x: number;
-  readonly y: number;
-  readonly hex: IHexCoordinate;
-  readonly status?: TacticalMapHexProjectionStatus;
-  readonly intent?: TacticalMapHexProjectionIntent;
-  readonly movementStatus?: TacticalMapMovementProjectionStatus;
-  readonly movementCostStatus?: TacticalMapMovementCostProjectionStatus;
-  readonly movementCostReasons?: readonly string[];
-  readonly movementHazardStatus?: TacticalMapMovementHazardProjectionStatus;
-  readonly movementHazardReasons?: readonly string[];
-  readonly combatStatus?: TacticalMapCombatProjectionStatus;
-  readonly blockedReasons?: readonly string[];
-  readonly sourceReferences?: readonly ITacticalMapProjectionSourceReference[];
-  readonly explanation?: string;
-}): React.ReactElement | null {
-  const label = formatProjectionStatusLabel(
-    status,
-    combatStatus,
-    movementCostStatus,
-    movementHazardStatus,
-    sourceReferences,
-  );
-  if (!label || !status || (compact && (label === 'CST' || label === 'RNG')))
-    return null;
-
-  const title = formatProjectionStatusTitle({
+export function ProjectionStatusBadge(
+  props: {
+    readonly compact?: boolean;
+    readonly x: number;
+    readonly y: number;
+    readonly hex: IHexCoordinate;
+  } & ProjectionStatusFields,
+): React.ReactElement | null {
+  const {
+    compact = false,
+    x,
+    y,
+    hex,
     status,
     intent,
     movementStatus,
@@ -163,7 +130,18 @@ export function ProjectionStatusBadge({
     blockedReasons,
     sourceReferences,
     explanation,
-  });
+  } = props;
+  const label = formatProjectionStatusLabel(
+    status,
+    combatStatus,
+    movementCostStatus,
+    movementHazardStatus,
+    sourceReferences,
+  );
+  if (!label || !status || (compact && (label === 'CST' || label === 'RNG')))
+    return null;
+
+  const title = formatProjectionStatusTitle({ ...props, status });
   const width = Math.max(28, label.length * 6 + 10);
   const fill =
     status === 'mixed'
@@ -194,16 +172,12 @@ export function ProjectionStatusBadge({
       }
       data-projection-status-badge-combat-status={combatStatus}
       data-projection-status-badge-reasons={blockedReasons?.join('|')}
-      data-projection-status-badge-sources={
-        sourceReferences && sourceReferences.length > 0
-          ? formatTacticalProjectionSourceReferences(sourceReferences)
-          : undefined
-      }
-      data-projection-status-badge-rule-refs={
-        sourceReferences && sourceReferences.length > 0
-          ? formatTacticalProjectionRuleReferences(sourceReferences)
-          : undefined
-      }
+      data-projection-status-badge-sources={formatOptionalSourceReferences(
+        sourceReferences,
+      )}
+      data-projection-status-badge-rule-refs={formatOptionalRuleReferences(
+        sourceReferences,
+      )}
       data-projection-status-badge-explanation={explanation}
     >
       <title>{title}</title>

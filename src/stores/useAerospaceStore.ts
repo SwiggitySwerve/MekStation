@@ -1,11 +1,4 @@
 import { createContext, useContext } from 'react';
-/**
- * Aerospace Store Factory
- *
- * Creates isolated Zustand stores for individual aerospace fighters.
- * Each aerospace has its own store instance with independent persistence.
- * Parallels useVehicleStore.ts but for aerospace units.
- */
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -430,13 +423,6 @@ export function createNewAerospaceStore(
 export const AerospaceStoreContext =
   createContext<StoreApi<AerospaceStore> | null>(null);
 
-/**
- * Hook to access the aerospace store from context
- *
- * @example
- * const safeThrust = useAerospaceStore((s) => s.safeThrust);
- * const setSafeThrust = useAerospaceStore((s) => s.setSafeThrust);
- */
 function useRequiredAerospaceStore(hookName: string): StoreApi<AerospaceStore> {
   const store = useContext(AerospaceStoreContext);
   if (!store) {

@@ -18,6 +18,16 @@ interface INoticeProps {
   readonly armorSaveLoss?: IArmorSaveLoss;
 }
 
+const slotRow = ({
+  text,
+  location,
+  slot,
+}: IUnrecoveredCriticalSlot): ReactElement => (
+  <li key={`${location}:${slot}`}>
+    {text} — {location}, slot {slot + 1}
+  </li>
+);
+
 export function UnrecoveredCriticalSlotsNotice(
   props: INoticeProps,
 ): ReactElement {
@@ -86,11 +96,7 @@ function CriticalSlotEntriesNotice({
                         aria-label={`${effect.title} critical-slot entries`}
                         className="list-disc pl-5"
                       >
-                        {affected.map(({ text, location, slot }) => (
-                          <li key={`${location}:${slot}`}>
-                            {text} — {location}, slot {slot + 1}
-                          </li>
-                        ))}
+                        {affected.map(slotRow)}
                       </ul>
                     </div>
                   ))}
@@ -144,11 +150,7 @@ function KeptSlotsNotice({
           tabIndex={0}
           className="focus-visible:ring-accent text-text-theme-primary max-h-40 list-disc overflow-y-auto pl-5 text-sm break-words focus-visible:ring-2"
         >
-          {placements.map(({ text, location, slot }) => (
-            <li key={`${location}:${slot}`}>
-              {text} — {location}, slot {slot + 1}
-            </li>
-          ))}
+          {placements.map(slotRow)}
         </ul>
       </Disclosure>
     </section>

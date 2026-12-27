@@ -12,24 +12,20 @@ import {
   SELECTED_STROKE,
 } from '@/utils/armor/armorColors';
 
-import type { BaseArmorLocationProps } from '../shared/ArmorVariantRenderHelpers';
-
 import { ArmorCapacityFill } from '../shared/ArmorCapacityFill';
 import { ArmorLocationInteractionGroup } from '../shared/ArmorLocationInteractionGroup';
+import {
+  getArmorValues,
+  type BaseArmorLocationProps,
+} from '../shared/ArmorVariantRenderHelpers';
 import { ResolvedPosition } from '../shared/layout';
 import { hasTorsoRear } from '../shared/MechSilhouette';
 
 type CleanTechLocationProps = BaseArmorLocationProps;
 
-interface CleanTechArmorValues {
-  current: number;
-  maximum: number;
-  rear: number;
-  rearMax: number;
-}
+type CleanTechArmorValues = ReturnType<typeof getArmorValues>;
 
 interface CleanTechGeometry {
-  dividerHeight: number;
   frontHeight: number;
   rearHeight: number;
   dividerY: number;
@@ -50,17 +46,6 @@ interface CleanTechColorInput {
   isHovered: boolean;
 }
 
-function resolveCleanTechArmorValues(
-  data: CleanTechLocationProps['data'],
-): CleanTechArmorValues {
-  return {
-    current: data?.current ?? 0,
-    maximum: data?.maximum ?? 1,
-    rear: data?.rear ?? 0,
-    rearMax: data?.rearMaximum ?? 1,
-  };
-}
-
 function resolveCleanTechGeometry(
   position: ResolvedPosition,
   showRear: boolean,
@@ -71,7 +56,6 @@ function resolveCleanTechGeometry(
   const dividerY = position.y + frontHeight;
 
   return {
-    dividerHeight,
     frontHeight,
     rearHeight,
     dividerY,
@@ -269,7 +253,7 @@ export function CleanTechLocation({
   const label = getLocationAbbreviation(location);
   const showRear = hasTorsoRear(location);
   const isHead = location === MechLocation.HEAD;
-  const values = resolveCleanTechArmorValues(data);
+  const values = getArmorValues(data);
   const geometry = resolveCleanTechGeometry(position, showRear);
   const colors = resolveCleanTechColors({
     values,
@@ -279,7 +263,7 @@ export function CleanTechLocation({
   });
   const center = position.center;
   const frontLabel = showRear ? `${label}-F` : label;
-  const { current, maximum, rear, rearMax } = values;
+  const { current, maximum, rear, rearMaximum: rearMax } = values;
 
   return (
     <ArmorLocationInteractionGroup

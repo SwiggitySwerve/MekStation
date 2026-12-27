@@ -45,18 +45,17 @@ export interface CustomizerSettings {
   armorDiagramVariant: ArmorDiagramVariant;
 }
 
-/**
- * Customizer settings store state
- */
-export interface CustomizerSettingsState {
-  // Customizer preferences (persisted)
-  armorDiagramMode: ArmorDiagramMode;
-  armorDiagramVariant: ArmorDiagramVariant;
-
+/** Customizer settings store state without its actions. */
+interface CustomizerData extends CustomizerSettings {
   // Draft customizer for live preview (not persisted)
   draftCustomizer: CustomizerSettings | null;
   hasUnsavedCustomizer: boolean;
+}
 
+/**
+ * Customizer settings store state
+ */
+export interface CustomizerSettingsState extends CustomizerData {
   // Direct setters (immediately persisted)
   setArmorDiagramMode: (mode: ArmorDiagramMode) => void;
   setArmorDiagramVariant: (variant: ArmorDiagramVariant) => void;
@@ -76,20 +75,7 @@ export interface CustomizerSettingsState {
   resetToDefaults: () => void;
 }
 
-/** Keys that are action functions, not state */
-type ActionKeys =
-  | 'setArmorDiagramMode'
-  | 'setArmorDiagramVariant'
-  | 'setDraftArmorDiagramMode'
-  | 'setDraftArmorDiagramVariant'
-  | 'saveCustomizer'
-  | 'revertCustomizer'
-  | 'initDraftCustomizer'
-  | 'getEffectiveArmorDiagramMode'
-  | 'getEffectiveArmorDiagramVariant'
-  | 'resetToDefaults';
-
-const DEFAULT_CUSTOMIZER_SETTINGS: Omit<CustomizerSettingsState, ActionKeys> = {
+const DEFAULT_CUSTOMIZER_SETTINGS: CustomizerData = {
   armorDiagramMode: 'silhouette',
   armorDiagramVariant: 'clean-tech',
   draftCustomizer: null,
@@ -114,10 +100,9 @@ export const useCustomizerSettingsStore = create<CustomizerSettingsState>()(
         set((state) => ({
           draftCustomizer: {
             armorDiagramMode: mode,
-            armorDiagramVariant: resolveArmorDiagramVariant(
+            armorDiagramVariant:
               state.draftCustomizer?.armorDiagramVariant ??
-                state.armorDiagramVariant,
-            ),
+              state.armorDiagramVariant,
           },
           hasUnsavedCustomizer: true,
         })),
@@ -137,9 +122,7 @@ export const useCustomizerSettingsStore = create<CustomizerSettingsState>()(
         set((state) => ({
           draftCustomizer: {
             armorDiagramMode: state.armorDiagramMode,
-            armorDiagramVariant: resolveArmorDiagramVariant(
-              state.armorDiagramVariant,
-            ),
+            armorDiagramVariant: state.armorDiagramVariant,
           },
           hasUnsavedCustomizer: false,
         })),
@@ -150,9 +133,7 @@ export const useCustomizerSettingsStore = create<CustomizerSettingsState>()(
           if (!state.draftCustomizer) return state;
           return {
             armorDiagramMode: state.draftCustomizer.armorDiagramMode,
-            armorDiagramVariant: resolveArmorDiagramVariant(
-              state.draftCustomizer.armorDiagramVariant,
-            ),
+            armorDiagramVariant: state.draftCustomizer.armorDiagramVariant,
             hasUnsavedCustomizer: false,
           };
         }),

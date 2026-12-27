@@ -1,12 +1,3 @@
-/**
- * Unit Store Factory (Composition Shell)
- *
- * Creates isolated Zustand stores for individual units by composing
- * domain-specific action slices: armor, equipment, structure, tech base.
- *
- * Each unit gets its own store instance with independent persistence.
- */
-
 import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -122,16 +113,7 @@ export function createNewUnitStore(
 export const UnitStoreContext = createContext<StoreApi<UnitStore> | null>(null);
 
 export function useUnitStore<T>(selector: (state: UnitStore) => T): T {
-  const store = useContext(UnitStoreContext);
-
-  if (!store) {
-    throw new Error(
-      'useUnitStore must be used within a UnitStoreProvider. ' +
-        'Wrap your component tree with <UnitStoreProvider>.',
-    );
-  }
-
-  return useStore(store, selector);
+  return useStore(useUnitStoreApi(), selector);
 }
 
 export function useUnitStoreApi(): StoreApi<UnitStore> {

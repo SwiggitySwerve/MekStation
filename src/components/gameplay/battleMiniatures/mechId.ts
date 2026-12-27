@@ -1,4 +1,3 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 
 /** Returns the bare Mech id, or undefined for anything that cannot match. */

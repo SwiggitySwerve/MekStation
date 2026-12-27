@@ -6,7 +6,6 @@
  * symmetric except where a profile deliberately breaks it (striding legs, a
  * single shoulder launcher).
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  */
 

@@ -7,15 +7,11 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 
 import { ToastProvider } from '@/components/shared/Toast';
 import { toughnessScore } from '@/lib/campaign/personnel/toughness';
-import { getPilotRepository } from '@/services/pilots';
 import {
   drain,
   serverPilot,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
-import {
-  buildBattleWorld,
-  resetDayWorld,
-} from '@/stores/campaign/__tests__/campaignDayWorld.test-helpers';
+import { resetDayWorld } from '@/stores/campaign/__tests__/campaignDayWorld.test-helpers';
 import { buyEdge } from '@/stores/campaign/doctorActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -30,6 +26,7 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
 import { PersonnelSidePanel } from '../PersonnelSidePanel';
+import { openWorld } from './openPilotWorld.test-helpers';
 
 const roster = () => useCampaignRosterStore.getState();
 const doc = () => roster().pilots.find(({ pilotId }) => pilotId === 'doc')!;
@@ -52,7 +49,7 @@ function open(tab: string, overrides: Partial<ICampaignRosterEntry> = {}) {
     hireDate: new Date('3024-01-01T00:00:00Z'),
     ...overrides,
   });
-  render(<PersonnelSidePanel pilotId="doc" isOpen onClose={() => {}} />);
+  render(<PersonnelSidePanel pilotId="doc" onClose={() => {}} />);
   fireEvent.click(screen.getByRole('tab', { name: tab }));
 }
 
@@ -175,14 +172,8 @@ describe('someone who treats patients as a second job', () => {
 
   it('sells a pilot Edge for the experience on their record', async () => {
     resetDayWorld();
-    const world = await buildBattleWorld('single');
+    const world = await openWorld(15);
     const { pilotId } = world;
-    getPilotRepository().addXp(pilotId, 15);
-    await act(async () => {
-      const loading = usePilotStore.getState().loadPilots();
-      await drain(world.held);
-      await loading;
-    });
     const { campaign: open } = world.store.getState();
     world.store.getState().updateCampaign({
       options: { ...open!.options, useSupportEdge: true },
@@ -194,7 +185,7 @@ describe('someone who treats patients as a second job', () => {
 
     render(
       <ToastProvider>
-        <PersonnelSidePanel pilotId={pilotId} isOpen onClose={() => {}} />
+        <PersonnelSidePanel pilotId={pilotId} onClose={() => {}} />
       </ToastProvider>,
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Abilities' }));

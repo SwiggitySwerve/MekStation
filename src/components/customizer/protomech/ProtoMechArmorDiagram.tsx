@@ -44,11 +44,6 @@ const BASE_LOCATIONS: { loc: ProtoMechLocation; label: string }[] = [
 // Component
 // =============================================================================
 
-/**
- * Compact ProtoMech armor diagram.
- *
- * Sized to work inside a 5-column flex row for full-point display.
- */
 export function ProtoMechArmorDiagram({
   className = '',
 }: ProtoMechArmorDiagramProps): React.ReactElement {

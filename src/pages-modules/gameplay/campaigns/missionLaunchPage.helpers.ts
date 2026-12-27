@@ -12,26 +12,13 @@ import type {
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
 import {
   battleSetup,
-  missionMapRadius,
+  clearMissionMap,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { missionOptionalRules } from '@/lib/campaign/encounter/enemyAirSupport';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
+import { decodePathSegment, routeParam } from '@/utils/routeSegments';
 
-export function routeParam(
-  value: string | string[] | undefined,
-): string | null {
-  const candidate = Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
-  if (!candidate || /^\[[^\]]+\]$/.test(candidate)) return null;
-  return candidate;
-}
-
-function decodePathSegment(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
+export { routeParam };
 
 export function missionRouteIdFromPath(asPath: string): string | null {
   const segments = asPath
@@ -101,12 +88,7 @@ export function missionMap(
   return {
     ...(battle
       ? battleSetup(battle, playerUnits).mapConfig
-      : {
-          radius: missionMapRadius(playerUnits),
-          terrain: TerrainPreset.Clear,
-          playerDeploymentZone: 'south',
-          opponentDeploymentZone: 'north',
-        }),
+      : clearMissionMap(playerUnits)),
     ...ground,
     ...(ground && 'board' in ground && { radius: ground.board.radius }),
   };

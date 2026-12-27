@@ -50,9 +50,7 @@ export interface IViewerVisibility {
 }
 
 /**
- * Project the full event log down to the per-unit visual state needed by all
- * token renderers. Extracted as a pure function so `useMemo` can dedupe it
- * without capturing the full closure.
+ * Project a sequence of events into one unit's visual state for the renderers.
  *
  * A unit the viewer can't see (`visibleToViewer: false`) projects only its
  * destruction, and no damage number, hit location, crit or pilot state. The

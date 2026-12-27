@@ -18,10 +18,10 @@ import {
 } from '@/api-routes/legacySoloWorkspaceGuard';
 import { removeDeletedFromFolders } from '@/api-routes/removeDeletedFromFolders';
 import {
-  initializeApiDatabase as initPilotDb,
-  rejectMissingQueryString as readPilotId,
-  sendCaughtApiError as sendPilotError,
-  sendOperationFailure as sendPilotFailure,
+  initializeApiDatabase,
+  rejectMissingQueryString,
+  sendCaughtApiError,
+  sendOperationFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
 import { pilotWriteCampaignSchema } from '@/lib/campaign/personnel/campaignPilotRecords';
@@ -37,14 +37,6 @@ import {
   parsePilotStatus,
 } from '@/services/pilots/pilotStatus';
 
-const PILOTS_ID_TS_FAILED_TO_GET_PILOT_1 = 'Failed to get pilot';
-const PILOTS_ID_TS_FAILED_TO_UPDATE_PILOT_2 = 'Failed to update pilot';
-const PILOTS_ID_TS_FAILED_TO_DELETE_PILOT_3 = 'Failed to delete pilot';
-
-// =============================================================================
-// Response Types
-// =============================================================================
-
 type GetResponse = {
   pilot: IPilotWithHistory;
 };
@@ -54,10 +46,6 @@ type UpdateResponse = IPilotOperationResult & {
 };
 
 type DeleteResponse = IPilotOperationResult;
-
-// =============================================================================
-// Handler
-// =============================================================================
 
 export default async function handler(
   req: NextApiRequest,
@@ -69,9 +57,9 @@ export default async function handler(
     | ApiErrorResponse
   >,
 ): Promise<void> {
-  if (!initPilotDb(res)) return;
+  if (!initializeApiDatabase(res)) return;
 
-  const id = readPilotId(req, res, 'id', 'Invalid pilot ID');
+  const id = rejectMissingQueryString(req, res, 'id', 'Invalid pilot ID');
   if (!id) return;
 
   const pilotService = getPilotService();
@@ -108,7 +96,7 @@ function handleGet(
 
     return res.status(200).json({ pilot });
   } catch (error) {
-    sendPilotError(res, error, PILOTS_ID_TS_FAILED_TO_GET_PILOT_1);
+    sendCaughtApiError(res, error, 'Failed to get pilot');
     return;
   }
 }
@@ -157,11 +145,11 @@ function handlePut(
       const pilot = pilotService.getPilot(id);
       return res.status(200).json({ ...result, pilot: pilot || undefined });
     } else {
-      sendPilotFailure(res, result, PILOTS_ID_TS_FAILED_TO_UPDATE_PILOT_2);
+      sendOperationFailure(res, result, 'Failed to update pilot');
       return;
     }
   } catch (error) {
-    sendPilotError(res, error, PILOTS_ID_TS_FAILED_TO_UPDATE_PILOT_2);
+    sendCaughtApiError(res, error, 'Failed to update pilot');
     return;
   }
 }
@@ -191,7 +179,7 @@ async function handleDelete(
       });
     }
   } catch (error) {
-    sendPilotError(res, error, PILOTS_ID_TS_FAILED_TO_DELETE_PILOT_3);
+    sendCaughtApiError(res, error, 'Failed to delete pilot');
     return;
   }
 }

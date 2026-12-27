@@ -32,6 +32,7 @@ interface EquipmentItemView {
 
 interface EquipmentItemInteractionArgs {
   canDrag: boolean;
+  setIsDragging: (isDragging: boolean) => void;
   instanceId: string;
   onSelect: () => void;
   onRemove: () => void;
@@ -145,17 +146,16 @@ export function buildEquipmentItemView({
 
 export function useEquipmentItemInteractions({
   canDrag,
+  setIsDragging,
   instanceId,
   onSelect,
   onRemove,
 }: EquipmentItemInteractionArgs): {
-  isDragging: boolean;
   showConfirmRemove: boolean;
   handleDragStart: (event: React.DragEvent) => void;
   handleDragEnd: () => void;
   handleRemoveClick: (event: React.MouseEvent) => void;
 } {
-  const [isDragging, setIsDragging] = useState(false);
   const [showConfirmRemove, setShowConfirmRemove] = useState(false);
   const confirmTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -197,7 +197,6 @@ export function useEquipmentItemInteractions({
   };
 
   return {
-    isDragging,
     showConfirmRemove,
     handleDragStart,
     handleDragEnd,

@@ -1,34 +1,9 @@
 /**
- * Infantry Damage-Per-Trooper Formula
- *
- * A verbatim reproduction of MegaMek's `Infantry.getDamagePerTrooper()`
- * (`E:\Projects\megamek\megamek\src\megamek\common\units\Infantry.java`,
- * line 1687), used to compute the conventional-infantry record sheet's
- * `DAMAGE+j` row.
- *
- * The MegaMek Java source:
- *
- * ```java
- * public double getDamagePerTrooper() {
- *     if (null == primaryWeapon) {
- *         return 0;
- *     }
- *     // per 09/2021 errata, primary infantry weapon damage caps out at 0.6
- *     double adjustedDamage = Math.min(MMConstants.INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP,
- *           primaryWeapon.getInfantryDamage());
- *     double damage = adjustedDamage * (squadSize - secondaryWeaponsPerSquad);
- *     if (null != secondaryWeapon) {
- *         damage += secondaryWeapon.getInfantryDamage() * secondaryWeaponsPerSquad;
- *     }
- *     return damage / squadSize;
- * }
- * ```
- *
- * This module reproduces the calculation exactly — including the
- * documented `0.6` primary-weapon damage cap
- * (`MMConstants.INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP`, per the 09/2021
- * errata) — and adds the `DAMAGE+j` row generator the record sheet
- * needs. It is a transcription, not a design: do not alter the formula.
+ * Damage per trooper of a conventional infantry platoon, transcribed from
+ * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
+ * `ConvInfantry.java:1535-1555` `getDamagePerTrooper()`, without its Improved
+ * Magnetic Pulse combat state. The primary weapon is capped at 0.6 (09/2021
+ * errata). It is a transcription, not a design: do not alter the formula.
  */
 
 import { INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP } from '@/utils/construction/infantry/primaryWeaponDamage';
@@ -61,28 +36,14 @@ export interface InfantryDamageInput {
 }
 
 /**
- * Compute the damage per trooper for a conventional infantry platoon.
- *
- * Verbatim reproduction of `Infantry.getDamagePerTrooper()`. The primary
- * weapon's contribution is capped at `0.6`
- * (`INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP`); the secondary weapon's
- * contribution is uncapped, exactly as in the Java source.
- *
- * Returns `0` when there is no primary weapon (the Java `null` guard) or
- * when `squadSize` is zero or negative (defensive — the Java code would
- * divide by zero; the record sheet must not emit `NaN`).
+ * Damage per trooper; 0 without a primary weapon. `squadSize` must be at
+ * least 1.
  */
 export function getDamagePerTrooper(input: InfantryDamageInput): number {
   // Java: `if (null == primaryWeapon) { return 0; }`
   if (input.primaryWeaponDamage === undefined) {
     return 0;
   }
-  // Defensive: the Java code divides by `squadSize`; guard against a
-  // zero / negative squad so the record sheet never renders `NaN`.
-  if (input.squadSize <= 0) {
-    return 0;
-  }
-
   // Java: `Math.min(INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP, primaryWeapon.getInfantryDamage())`
   const adjustedDamage = Math.min(
     INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP,

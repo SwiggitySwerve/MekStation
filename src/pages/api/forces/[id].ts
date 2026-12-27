@@ -17,10 +17,10 @@ import {
 } from '@/api-routes/legacySoloWorkspaceGuard';
 import { removeDeletedFromFolders } from '@/api-routes/removeDeletedFromFolders';
 import {
-  initializeApiDatabase as initForceDb,
-  rejectMissingQueryString as readForceId,
-  sendCaughtApiError as sendForceError,
-  sendOperationFailure as sendForceFailure,
+  initializeApiDatabase,
+  rejectMissingQueryString,
+  sendCaughtApiError,
+  sendOperationFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
 import { getForceService } from '@/services/forces/ForceService';
@@ -29,14 +29,6 @@ import {
   parseForceStatus,
 } from '@/services/forces/forceStatus';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-
-const FORCES_ID_TS_FAILED_TO_GET_FORCE_1 = 'Failed to get force';
-const FORCES_ID_TS_FAILED_TO_UPDATE_FORCE_2 = 'Failed to update force';
-const FORCES_ID_TS_FAILED_TO_DELETE_FORCE_3 = 'Failed to delete force';
-
-// =============================================================================
-// Response Types
-// =============================================================================
 
 type GetResponse = {
   force: IForce;
@@ -48,19 +40,20 @@ type UpdateResponse = IForceOperationResult & {
 
 type DeleteResponse = IForceOperationResult;
 
-// =============================================================================
-// Handler
-// =============================================================================
-
 export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse<
     GetResponse | UpdateResponse | DeleteResponse | ApiErrorResponse
   >,
 ): Promise<void> {
-  if (!initForceDb(res)) return;
+  if (!initializeApiDatabase(res)) return;
 
-  const id = readForceId(req, res, 'id', 'Missing or invalid force ID');
+  const id = rejectMissingQueryString(
+    req,
+    res,
+    'id',
+    'Missing or invalid force ID',
+  );
   if (!id) return;
 
   const forceService = getForceService();
@@ -95,7 +88,7 @@ function handleGet(
     }
     return res.status(200).json({ force });
   } catch (error) {
-    sendForceError(res, error, FORCES_ID_TS_FAILED_TO_GET_FORCE_1);
+    sendCaughtApiError(res, error, 'Failed to get force');
     return;
   }
 }
@@ -128,11 +121,11 @@ function handlePatch(
       const force = forceService.getForce(id);
       return res.status(200).json({ ...result, force: force || undefined });
     } else {
-      sendForceFailure(res, result, FORCES_ID_TS_FAILED_TO_UPDATE_FORCE_2);
+      sendOperationFailure(res, result, 'Failed to update force');
       return;
     }
   } catch (error) {
-    sendForceError(res, error, FORCES_ID_TS_FAILED_TO_UPDATE_FORCE_2);
+    sendCaughtApiError(res, error, 'Failed to update force');
     return;
   }
 }
@@ -156,11 +149,11 @@ async function handleDelete(
       await removeDeletedFromFolders(id, 'force');
       return res.status(200).json(result);
     } else {
-      sendForceFailure(res, result, FORCES_ID_TS_FAILED_TO_DELETE_FORCE_3);
+      sendOperationFailure(res, result, 'Failed to delete force');
       return;
     }
   } catch (error) {
-    sendForceError(res, error, FORCES_ID_TS_FAILED_TO_DELETE_FORCE_3);
+    sendCaughtApiError(res, error, 'Failed to delete force');
     return;
   }
 }

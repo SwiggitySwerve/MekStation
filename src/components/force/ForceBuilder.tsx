@@ -9,16 +9,12 @@
 import React, { useState } from 'react';
 
 import { Badge, Notice } from '@/components/ui';
-import {
-  IForce,
-  IForceValidation,
-  ForceStatus,
-  getForceTypeName,
-} from '@/types/force';
+import { IForce, IForceValidation, getForceTypeName } from '@/types/force';
 import { IPilot } from '@/types/pilot';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
 
 import { AssignmentSlot } from './AssignmentSlot';
+import { getStatusBadgeVariant, getStatusLabel } from './ForceCard';
 import { ForceStatsCompleteness } from './ForceStatsCompleteness';
 
 // =============================================================================
@@ -59,23 +55,6 @@ const SAID_BY_SLOTS = new Set([
   'MECH_NO_PILOT',
 ]);
 
-function getStatusBadgeVariant(
-  status: ForceStatus,
-): 'emerald' | 'amber' | 'cyan' | 'muted' {
-  switch (status) {
-    case ForceStatus.Active:
-      return 'emerald';
-    case ForceStatus.Maintenance:
-      return 'amber';
-    case ForceStatus.Transit:
-      return 'cyan';
-    case ForceStatus.Disbanded:
-      return 'muted';
-    default:
-      return 'muted';
-  }
-}
-
 function resolveAssignedUnit(
   units: ForceBuilderProps['units'],
   unitId: string,
@@ -84,21 +63,6 @@ function resolveAssignedUnit(
   if (direct) return direct;
   const canonicalRef = normalizeUnitReferenceSafe(unitId);
   return canonicalRef ? units.get(canonicalRef) : undefined;
-}
-
-function getStatusLabel(status: ForceStatus): string {
-  switch (status) {
-    case ForceStatus.Active:
-      return 'Active';
-    case ForceStatus.Maintenance:
-      return 'Maintenance';
-    case ForceStatus.Transit:
-      return 'Transit';
-    case ForceStatus.Disbanded:
-      return 'Disbanded';
-    default:
-      return 'Unknown';
-  }
 }
 
 // =============================================================================

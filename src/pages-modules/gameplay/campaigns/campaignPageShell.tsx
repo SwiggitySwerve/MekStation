@@ -127,7 +127,6 @@ function loadErrorAction(
     onRetry: () => {
       void loadStatus.loadCampaign(campaignId);
     },
-    retryLabel: 'Try Again',
   };
 }
 
@@ -198,6 +197,8 @@ export function useCampaignRouteLoader({
     null,
   );
 
+  // Lets campaign edits and day advancement start the auto-save. A remount
+  // is a no-op.
   useEffect(() => {
     if (!isClient) return;
     installCampaignPersistenceWiring();
@@ -231,7 +232,6 @@ export function useCampaignRouteLoader({
       routeMatches &&
       !dirty &&
       baseVersion === 0 &&
-      campaign !== null &&
       rehydratedCampaignId === campaign.id;
     if (routeMatches && !guestNeedsServerRefresh && !cacheNeedsValidation) {
       return;

@@ -1,14 +1,6 @@
 /**
  * useQuickResolve — React hook wrapping `runBatch`.
  *
- * Mirrors the React Query mutation pattern (without bringing in the
- * dependency): exposes `mutate(args)`, `isRunning`, `runsCompleted /
- * totalRuns` progress, the aggregated `result`, an `error`, and a
- * `cancel()` helper. Designed for the Quick Resolve modal on the
- * encounter detail page — the UI calls `mutate({ runs, baseSeed })`,
- * watches progress, then renders the `result` once `isRunning` flips
- * back to false.
- *
  * Cancellation: calling `cancel()` aborts the underlying batch; the
  * hook exposes `wasCancelled` and the partial `IBatchResult` in
  * `partialResult`, leaving the successful `result` null.

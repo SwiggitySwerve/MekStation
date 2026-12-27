@@ -97,95 +97,78 @@ export function InfantryWeaponsSection({
 }): React.ReactElement {
   const controls = useInfantryWeaponControls(readOnly);
   const prefix = React.useId();
-  const fields = ['primary', 'secondary'] as const;
+  const kind = focus;
+  const primary = kind === 'primary';
+  const name = primary ? controls.primaryWeapon : controls.secondaryWeapon;
+  const selectedId = primary
+    ? controls.primaryWeaponId
+    : controls.secondaryWeaponId;
+  const options = primary
+    ? controls.primaryWeaponOptions
+    : controls.secondaryWeaponOptions;
+  const value = selectedId || name || '';
+  const imported = value && !options.some((option) => option.id === value);
+  const bvNoteId = `${prefix}${kind}-bv`;
+  const refusal = primary ? undefined : controls.secondaryPickRefusal;
+  const countNote = primary ? undefined : controls.secondaryCountNote;
+  const bvUnavailable =
+    Boolean(value) &&
+    controls.bvUnavailableField ===
+      (primary
+        ? InfantryBVWeaponField.Primary
+        : InfantryBVWeaponField.Secondary);
   return (
     <div className={cs.panel.main}>
       <FieldGrid>
-        {fields.map((kind) => {
-          if (focus !== kind) return null;
-          const primary = kind === 'primary';
-          const name = primary
-            ? controls.primaryWeapon
-            : controls.secondaryWeapon;
-          const selectedId = primary
-            ? controls.primaryWeaponId
-            : controls.secondaryWeaponId;
-          const options = primary
-            ? controls.primaryWeaponOptions
-            : controls.secondaryWeaponOptions;
-          const value = selectedId || name || '';
-          const imported =
-            value && !options.some((option) => option.id === value);
-          const bvNoteId = `${prefix}${kind}-bv`;
-          const refusal = primary ? undefined : controls.secondaryPickRefusal;
-          const countNote = primary ? undefined : controls.secondaryCountNote;
-          const bvUnavailable =
-            Boolean(value) &&
-            controls.bvUnavailableField ===
-              (primary
-                ? InfantryBVWeaponField.Primary
-                : InfantryBVWeaponField.Secondary);
-          return (
-            <div className="min-w-0" key={kind}>
-              <Select
-                variant="compact"
-                label={
-                  primary ? 'Primary Weapon' : 'Secondary Weapon (Optional)'
-                }
-                error={refusal}
-                data-build-field={primary ? 'inf-primary-weapon' : undefined}
-                value={value}
-                onChange={
-                  primary
-                    ? controls.handlePrimaryWeaponChange
-                    : controls.handleSecondaryWeaponChange
-                }
-                disabled={readOnly}
-                aria-describedby={bvUnavailable ? bvNoteId : undefined}
-              >
-                <option disabled={primary} value="">
-                  {primary ? 'Select primary weapon…' : 'None'}
-                </option>
-                {imported && (
-                  <option disabled value={value}>
-                    {smallUnitEquipmentName(name || value, selectedId)}
-                  </option>
-                )}
-                {options.map((weapon) => (
-                  <option key={weapon.id} value={weapon.id}>
-                    {weapon.name}
-                    {weapon.isHeavy ? ' (Heavy)' : ''}
-                  </option>
-                ))}
-              </Select>
-              {!primary && value && (
-                <p
-                  className="text-text-theme-secondary mt-1 text-sm"
-                  role="status"
-                >
-                  {controls.secondaryWeaponCount} per squad
-                </p>
-              )}
-              {!primary && value && countNote && (
-                <p className="text-text-theme-secondary mt-1 text-sm">
-                  {countNote}
-                </p>
-              )}
-              {bvUnavailable && (
-                <p
-                  id={bvNoteId}
-                  className="text-warning mt-1 text-sm"
-                  role="note"
-                >
-                  BV unavailable:{' '}
-                  {smallUnitEquipmentName(name || value, selectedId)} has no BV
-                  for this platoon. Choose a {kind} weapon with BV
-                  {primary ? '.' : ' or select None.'}
-                </p>
-              )}
-            </div>
-          );
-        })}
+        <div className="min-w-0" key={kind}>
+          <Select
+            variant="compact"
+            label={primary ? 'Primary Weapon' : 'Secondary Weapon (Optional)'}
+            error={refusal}
+            data-build-field={primary ? 'inf-primary-weapon' : undefined}
+            value={value}
+            onChange={
+              primary
+                ? controls.handlePrimaryWeaponChange
+                : controls.handleSecondaryWeaponChange
+            }
+            disabled={readOnly}
+            aria-describedby={bvUnavailable ? bvNoteId : undefined}
+          >
+            <option disabled={primary} value="">
+              {primary ? 'Select primary weapon…' : 'None'}
+            </option>
+            {imported && (
+              <option disabled value={value}>
+                {smallUnitEquipmentName(name || value, selectedId)}
+              </option>
+            )}
+            {options.map((weapon) => (
+              <option key={weapon.id} value={weapon.id}>
+                {weapon.name}
+                {weapon.isHeavy ? ' (Heavy)' : ''}
+              </option>
+            ))}
+          </Select>
+          {!primary && value && (
+            <p className="text-text-theme-secondary mt-1 text-sm" role="status">
+              {controls.secondaryWeaponCount} per squad
+            </p>
+          )}
+          {!primary && value && countNote && (
+            <p className="text-text-theme-secondary mt-1 text-sm">
+              {countNote}
+            </p>
+          )}
+          {bvUnavailable && (
+            <p id={bvNoteId} className="text-warning mt-1 text-sm" role="note">
+              BV unavailable:{' '}
+              {smallUnitEquipmentName(name || value, selectedId)} has no BV for
+              this platoon. Choose a {kind} weapon with BV
+              {primary ? '.' : ' or select None.'}
+            </p>
+          )}
+        </div>
       </FieldGrid>
     </div>
   );

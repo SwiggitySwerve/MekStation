@@ -274,32 +274,6 @@ export function useCombatProjectionValidTargetUnitIds({
   }, [combatRangeLookup, enabled]);
 }
 
-/**
- * First-occlusion-per-unit lookup. Audit 2026-06-09 G (W5.1a): this
- * used to run its own `deriveIsometricTerrainOcclusionInfo` sweep with
- * inputs identical to `useIsometricOcclusionInfos` — two full-grid
- * occlusion passes per render. It now derives from that single sweep's
- * output instead.
- */
-export function useIsometricOcclusionInfo({
-  isIsometricView,
-  isometricTerrainOcclusionInfos,
-}: {
-  readonly isIsometricView: boolean;
-  readonly isometricTerrainOcclusionInfos: readonly IsometricTerrainOcclusionInfo[];
-}): ReadonlyMap<string, IsometricTerrainOcclusionInfo> {
-  return useMemo(() => {
-    const lookup = new Map<string, IsometricTerrainOcclusionInfo>();
-    if (!isIsometricView) return lookup;
-    for (const info of isometricTerrainOcclusionInfos) {
-      if (!lookup.has(info.unitId)) {
-        lookup.set(info.unitId, info);
-      }
-    }
-    return lookup;
-  }, [isIsometricView, isometricTerrainOcclusionInfos]);
-}
-
 export function useIsometricOcclusionInfos({
   isIsometricView,
   tokens,
@@ -343,21 +317,23 @@ export function useIsometricOcclusionIds({
   tokens,
   combatRangeLookup,
   combatProjectionValidTargetUnitIds,
-  isometricTerrainOcclusionInfoByUnit,
+  isometricTerrainOcclusionInfosByUnit,
 }: {
   readonly isIsometricView: boolean;
   readonly tokens: readonly IUnitToken[];
   readonly combatRangeLookup: ReadonlyMap<string, ICombatRangeHex>;
   readonly combatProjectionValidTargetUnitIds?: ReadonlySet<string>;
-  readonly isometricTerrainOcclusionInfoByUnit: ReadonlyMap<
+  readonly isometricTerrainOcclusionInfosByUnit: ReadonlyMap<
     string,
-    IsometricTerrainOcclusionInfo
+    readonly IsometricTerrainOcclusionInfo[]
   >;
 }): ReadonlySet<string> {
   return useMemo(() => {
     const ids = new Set<string>();
     if (!isIsometricView) return ids;
-    isometricTerrainOcclusionInfoByUnit.forEach((info) => ids.add(info.unitId));
+    for (const unitId of isometricTerrainOcclusionInfosByUnit.keys()) {
+      ids.add(unitId);
+    }
     for (const token of tokens) {
       const isValidTarget =
         combatProjectionValidTargetUnitIds?.has(token.unitId) ??
@@ -372,7 +348,7 @@ export function useIsometricOcclusionIds({
     combatProjectionValidTargetUnitIds,
     combatRangeLookup,
     isIsometricView,
-    isometricTerrainOcclusionInfoByUnit,
+    isometricTerrainOcclusionInfosByUnit,
     tokens,
   ]);
 }

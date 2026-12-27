@@ -133,10 +133,6 @@ const ORDER_ROWS: Readonly<
   },
 };
 
-/** "1 trooper", "7 troopers". */
-const trooperCount = (troopers: number): string =>
-  `${troopers} ${troopers === 1 ? 'trooper' : 'troopers'}`;
-
 const EMP_RESULT: Readonly<
   Record<IEmpMinefieldEffectAppliedPayload['effect'], string>
 > = {
@@ -416,7 +412,7 @@ function buildRow(
           icon: 'status',
           actor,
           ...row,
-          ...(troopers && { result: trooperCount(troopers) }),
+          ...(troopers && { result: plural(troopers, 'trooper') }),
           ...(charge && {
             target: {
               name: `Hex ${charge.hex.q},${charge.hex.r}, ${charge.damage} damage`,

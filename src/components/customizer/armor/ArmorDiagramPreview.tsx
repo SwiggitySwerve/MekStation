@@ -36,28 +36,15 @@ import {
 export const DIAGRAM_VARIANT_INFO: Record<
   ArmorDiagramVariant,
   { name: string; description: string }
-> = {
-  [VARIANT_IDS.STANDARD]: {
-    name: VARIANT_NAMES[VARIANT_IDS.STANDARD],
-    description: VARIANT_DESCRIPTIONS[VARIANT_IDS.STANDARD],
-  },
-  [VARIANT_IDS.GLOW]: {
-    name: VARIANT_NAMES[VARIANT_IDS.GLOW],
-    description: VARIANT_DESCRIPTIONS[VARIANT_IDS.GLOW],
-  },
-  [VARIANT_IDS.HUD]: {
-    name: VARIANT_NAMES[VARIANT_IDS.HUD],
-    description: VARIANT_DESCRIPTIONS[VARIANT_IDS.HUD],
-  },
-  [VARIANT_IDS.CHROMATIC]: {
-    name: VARIANT_NAMES[VARIANT_IDS.CHROMATIC],
-    description: VARIANT_DESCRIPTIONS[VARIANT_IDS.CHROMATIC],
-  },
-  [VARIANT_IDS.MEGAMEK]: {
-    name: VARIANT_NAMES[VARIANT_IDS.MEGAMEK],
-    description: VARIANT_DESCRIPTIONS[VARIANT_IDS.MEGAMEK],
-  },
-};
+> = Object.fromEntries(
+  Object.values(VARIANT_IDS).map((id) => [
+    id,
+    { name: VARIANT_NAMES[id], description: VARIANT_DESCRIPTIONS[id] },
+  ]),
+) as Record<
+  (typeof VARIANT_IDS)[keyof typeof VARIANT_IDS],
+  { name: string; description: string }
+>;
 
 interface ArmorDiagramPreviewProps {
   /** The variant to preview */

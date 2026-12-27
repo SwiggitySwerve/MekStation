@@ -17,12 +17,6 @@ import {
   projectMechWeight,
 } from '@/utils/validation/mechValidationProjection';
 
-/**
- * Hook for weight validation data
- *
- * Dependencies: tonnage, engineType, engineRating, gyroType, internalStructureType,
- * cockpitType, heatSinkType, heatSinkCount, armorTonnage, equipment (9 total)
- */
 export function useWeightValidation(): WeightValidationData {
   const state = useUnitStore((s) => s);
   const selections = useMemo(

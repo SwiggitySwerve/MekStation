@@ -1,5 +1,3 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { MechPartMaterial, type IMechPart } from '../../tabletop/mechKitParts';
 import { voxelStudy, type VoxelLayer } from './blocks';
 
@@ -8,7 +6,6 @@ const { Armor, Trim, Frame, Weapon, Helmet, Eye, Glint } = MechPartMaterial;
 function stilts({ box, pair }: VoxelLayer) {
   // A running stride on long bird legs: three splayed toes and a heel spur,
   // a front ankle ram, a hock that folds back with a pin on its outer face.
-  // Shin and thigh carry the armour colour; only ankle and knee stay dark.
   pair('foot', Frame, [2, -1, 0], [8, 4, 2], 2);
   pair('toe-in', Armor, [1, 4, 0], [3, 8, 1], 2);
   pair('toe', Armor, [4, 4, 0], [6, 10, 2], 2);
