@@ -79,6 +79,7 @@ export const partHits =
       .sort((a, b) => a.far - b.far);
 
 const HAIR = 0.002;
+const onGround = (face: Mesh[number]) => face.every((p) => p[2] < 0.01);
 
 /** Parts with a face in the same plane as a face of another paint, and the area
  * of it. Two paints in one plane flicker. Just outside such a face is open air,
@@ -104,7 +105,7 @@ export function sharedPlanes(
     for (const t of mesh) {
       const size = areaOf([t]);
       if (size < 0.01) continue;
-      if (ignoreGround && t.every((v) => v[2] < 0.01)) continue;
+      if (ignoreGround && onGround(t)) continue;
       const out = mul(unit(areaVector(t)), HAIR);
       const n = Math.ceil(Math.sqrt(size / 0.1) * density);
       for (let i = 0; i < n; i++)
@@ -127,10 +128,34 @@ export function sharedPlanes(
   // A crossing edge can line up with an entire row of samples. Remeasure
   // suspected overlaps on a finer grid before applying the same area limit.
   const limit = 1;
-  return parts.flatMap((part) => {
-    if (sharedArea(part, 1) <= limit) return [];
-    const area = sharedArea(part, 6);
-    return area > limit ? [{ name: part.name, area }] : [];
+  const suspects = parts.filter((part) => sharedArea(part, 1) > limit);
+  const refined = suspects.map((part) => ({
+    name: part.name,
+    area: sharedArea(part, 6),
+  }));
+  // A thin, flat strip can fall between rows on the finer grid. Resolve a
+  // disagreement by clipping the faces and adding exposed areas per part.
+  const disputed = new Map(
+    refined.filter(({ area }) => area <= limit).map(({ name }) => [name, 0]),
+  );
+  if (disputed.size) {
+    const compare = (a: string, b: string) =>
+      (disputed.has(a) || disputed.has(b)) && paint(a) !== paint(b);
+    for (const { first, second, area } of exposedOverlaps(
+      parts,
+      solid,
+      compare,
+      ignoreGround,
+    )) {
+      for (const name of [first, second]) {
+        const previous = disputed.get(name);
+        if (previous !== undefined) disputed.set(name, previous + area);
+      }
+    }
+  }
+  return refined.flatMap(({ name, area }) => {
+    const measured = disputed.get(name) ?? area;
+    return measured > limit ? [{ name, area: measured }] : [];
   });
 }
 
@@ -168,28 +193,45 @@ export function doubledFaces(
   among: (name: string) => boolean = () => true,
 ): { shells: string; area: number }[] {
   const solid = windingAt(parts.flatMap((p) => p.mesh));
-  const all = parts
-    .filter((p) => among(p.name))
-    .flatMap(({ name, mesh }) =>
-      shells(mesh).map((shell) => ({
-        ...shell,
-        name,
-        faces: shell.mesh
-          .filter((face) => areaOf([face]) > MIN_AREA)
-          .map((face) => ({
-            face,
-            normal: unit(areaVector(face)),
-            ...bounds([face]),
-          })),
-      })),
-    );
+  return exposedOverlaps(
+    parts.filter((p) => among(p.name)),
+    solid,
+  ).map(({ first, second, area }) => ({
+    shells: first + ' / ' + second,
+    area,
+  }));
+}
+
+/** Compare selected shells, but count exposure against the complete body. */
+function exposedOverlaps(
+  parts: readonly IPart[],
+  solid: ReturnType<typeof windingAt>,
+  compare: (a: string, b: string) => boolean = () => true,
+  ignoreGround = false,
+): { first: string; second: string; area: number }[] {
+  const all = parts.flatMap(({ name, mesh }) =>
+    shells(mesh).map((shell) => ({
+      ...shell,
+      name,
+      faces: shell.mesh
+        .filter(
+          (face) =>
+            areaOf([face]) > MIN_AREA && !(ignoreGround && onGround(face)),
+        )
+        .map((face) => ({
+          face,
+          normal: unit(areaVector(face)),
+          ...bounds([face]),
+        })),
+    })),
+  );
   const meet = (a: IBounds, b: IBounds) =>
     [0, 1, 2].every(
       (i) => a.lo[i] <= b.hi[i] + LEVEL && b.lo[i] <= a.hi[i] + LEVEL,
     );
   return all.flatMap((one, i) =>
     all.slice(i + 1).flatMap((two) => {
-      if (!meet(one, two)) return [];
+      if (!meet(one, two) || !compare(one.name, two.name)) return [];
       const near = two.faces.filter((f) => meet(f, one));
       let area = 0;
       for (const f of one.faces) {
@@ -221,7 +263,7 @@ export function doubledFaces(
         }
       }
       return area > MIN_AREA
-        ? [{ shells: one.name + ' / ' + two.name, area }]
+        ? [{ first: one.name, second: two.name, area }]
         : [];
     }),
   );

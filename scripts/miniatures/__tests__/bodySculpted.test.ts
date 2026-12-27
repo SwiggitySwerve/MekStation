@@ -19,7 +19,7 @@ import { tallyEdges } from '../gallery/edgeTally';
 import { modelTreatment, type IRecipe } from '../recipes';
 import { readStl } from '../stl';
 import { bodyFile } from './bodyFiles.test-support';
-import { cube, gridBox } from './bodyShapes.test-support';
+import { cube, gridBox, written } from './bodyShapes.test-support';
 import { sharedPlanes } from './bodySurface.test-support';
 
 const block = (at: Vec3, scale = 1): Mesh => place(cube(), { at, scale });
@@ -66,9 +66,32 @@ it('separates a crossing edge from two paints sharing a plane', () => {
   expect(inspect(0).map((part) => part.name)).toEqual(['ct-deck', 'ct-rim']);
   expect(inspect(0.12)).toEqual([]);
   expect(inspect(0, 0.98)).toEqual([]);
+  expect(inspect(0, 1)).toEqual([]);
   expect(
     inspect(0, 1.01).find((part) => part.name === 'ct-rim')?.area,
   ).toBeCloseTo(1.01 ** 2);
+});
+
+it('measures thin strips of exposed paint when the two sample grids disagree', () => {
+  const inspect = (name: string, start: number, ground = false) => {
+    const pieces: [string, Mesh][] = [
+      ['ct-deck', written(gridBox([0, 0, 2], [6.6, 6.6, 3], () => 1))],
+      [name, written(gridBox([start, 0.05, 2.5], [13.03, 6.65, 3], () => 1))],
+    ];
+    const { sculpted } = body(pieces);
+    const parts = pieces.map(([name, mesh]) => ({
+      name,
+      mesh: ground ? mapVertices(mesh, ([x, y, z]) => [x, -y, 3 - z]) : mesh,
+    }));
+    return sharedPlanes({ body: sculpted, parts }, { ignoreGround: true });
+  };
+  // Neither top face contains the other. Only a 0.17 by 6.55 strip is shared.
+  const strip = inspect('ct-rim', 6.43);
+  expect(strip.map((p) => p.name)).toEqual(['ct-deck', 'ct-rim']);
+  for (const { area } of strip) expect(area).toBeCloseTo(0.17 * 6.55, 4);
+  expect(inspect('ct-rim', 6.46)).toEqual([]);
+  expect(inspect('ct-panel', 6.43)).toEqual([]);
+  expect(inspect('ct-rim', 6.43, true)).toEqual([]);
 });
 
 /** A map that keeps every corner in its place. */
