@@ -8,9 +8,8 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
-import type { Mesh, Vec3 } from '../bodies/mesh';
-
 import { simplifyBoardParts, splitBoardParts } from '../boardParts';
+import { mapVertices, type Mesh, type Vec3 } from '../bodies/mesh';
 import { partFinishes, sculptedBody, splitParts } from '../bodies/sculpted';
 import { SCULPTED } from '../bodies/sculptedBodies';
 import { lathe, place } from '../bodies/solids';
@@ -20,7 +19,8 @@ import { tallyEdges } from '../gallery/edgeTally';
 import { modelTreatment, type IRecipe } from '../recipes';
 import { readStl } from '../stl';
 import { bodyFile } from './bodyFiles.test-support';
-import { cube, gridBox } from './bodyShapes.test-support';
+import { cube, gridBox, written } from './bodyShapes.test-support';
+import { sharedPlanes } from './bodySurface.test-support';
 
 const block = (at: Vec3, scale = 1): Mesh => place(cube(), { at, scale });
 const shapes: [string, Mesh][] = [
@@ -41,6 +41,162 @@ function body(parts = shapes) {
   };
   return { bytes, list, sculpted: sculptedBody(list, lower) };
 }
+
+/** @spec docs/miniature-weapon-mounts.md */
+it('separates a crossing edge from two paints sharing a plane', () => {
+  const deck = gridBox([0, 0, 0], [10, 10, 1], () => 1);
+  const inspect = (tilt: number, width = 8) => {
+    const inset = gridBox([1, 1, 0.6], [1 + width, 1 + width, 1], () => 1);
+    // The sloping top meets the deck along a row of sample points.
+    const rim = mapVertices(inset, ([x, y, z]) => [
+      x,
+      y,
+      z + tilt * (y - 4.926),
+    ]);
+    const pieces: [string, Mesh][] = [
+      ['ct-deck', deck],
+      ['ct-rim', rim],
+    ];
+    const { sculpted } = body(pieces);
+    return sharedPlanes(
+      { body: sculpted, parts: pieces.map(([name, mesh]) => ({ name, mesh })) },
+      { ignoreGround: false },
+    );
+  };
+  expect(inspect(0).map((part) => part.name)).toEqual(['ct-deck', 'ct-rim']);
+  expect(inspect(0.12)).toEqual([]);
+  expect(inspect(0, 0.98)).toEqual([]);
+  expect(inspect(0, 1)).toEqual([]);
+  expect(
+    inspect(0, 1.01).find((part) => part.name === 'ct-rim')?.area,
+  ).toBeCloseTo(1.01 ** 2);
+});
+
+it('measures thin strips of exposed paint when the two sample grids disagree', () => {
+  const inspect = (
+    name: string,
+    start: number,
+    ground = false,
+    ribs: [number, number][] = [],
+  ) => {
+    const pieces: [string, Mesh][] = [
+      ['ct-deck', written(gridBox([0, 0, 2], [6.6, 6.6, 3], () => 1))],
+      [name, written(gridBox([start, 0.05, 2.5], [13.03, 6.65, 3], () => 1))],
+    ];
+    for (const [i, [from, to]] of ribs.entries()) {
+      pieces.push([
+        'ct-guard-' + i,
+        written(gridBox([6.32, from, 2.8], [6.74, to, 3.3], () => 1)),
+      ]);
+    }
+    const { sculpted } = body(pieces);
+    const parts = pieces.map(([name, mesh]) => ({
+      name,
+      mesh: ground ? mapVertices(mesh, ([x, y, z]) => [x, -y, 3 - z]) : mesh,
+    }));
+    return sharedPlanes({ body: sculpted, parts }, { ignoreGround: true });
+  };
+  // Neither top face contains the other. Only a 0.17 by 6.55 strip is shared.
+  const strip = inspect('ct-rim', 6.43);
+  expect(strip.map((p) => p.name)).toEqual(['ct-deck', 'ct-rim']);
+  for (const { area } of strip) expect(area).toBeCloseTo(0.17 * 6.55, 4);
+  expect(inspect('ct-rim', 6.46)).toEqual([]);
+  expect(inspect('ct-panel', 6.43)).toEqual([]);
+  expect(inspect('ct-rim', 6.43, true)).toEqual([]);
+  // A bar covers one unit of the strip. The thinner ribs happen to cover
+  // all four sample points on a triangle but leave over one unit of paint.
+  expect(inspect('ct-rim', 6.43, false, [[3, 4]])).toEqual([]);
+  const between = inspect('ct-rim', 6.43, false, [
+    [0.06, 0.26],
+    [2.2, 2.4],
+    [6.53, 6.73],
+  ]);
+  expect(between.map((p) => p.name)).toEqual(['ct-deck', 'ct-rim']);
+  for (const { area } of between) expect(area).toBeCloseTo(0.17 * 6.08, 4);
+});
+
+it('counts a shared paint patch once even where two trim parts overlap', () => {
+  const pieces: [string, Mesh][] = [];
+  const addBox = (name: string, lo: Vec3, hi: Vec3) =>
+    pieces.push([name, written(gridBox(lo, hi, () => 1))]);
+  addBox('ct-deck', [0, 0, 2], [6.6, 6.6, 3]);
+  addBox('ct-rim', [6.44, 0.05, 2.5], [13.04, 6.65, 3]);
+  for (const [i, [from, to]] of [
+    [0.06, 0.26],
+    [2.2, 2.4],
+    [6.53, 6.73],
+  ].entries()) {
+    addBox('ct-guard-' + i, [6.32, from, 2.8], [6.74, to, 3.3]);
+  }
+  const inspect = (left: number, right: number) => {
+    const tab = written(gridBox([left, 6, 2.625], [right, 7.15, 3], () => 1));
+    const { sculpted } = body([...pieces, ['ct-rim-tab', tab]]);
+    const parts = pieces.map(([name, mesh]) => ({ name, mesh }));
+    parts.push({ name: 'ct-rim-tab', mesh: tab });
+    return sharedPlanes({ body: sculpted, parts }, { ignoreGround: true });
+  };
+  // The ribs leave 0.16 by 6.08 visible. The near tab lies entirely over the
+  // rim. The far tab shares another 0.125 by 0.6 with the opposite edge.
+  expect(inspect(6.475, 6.9)).toEqual([]);
+  const far = inspect(-0.31, 0.125);
+  expect(far.map(({ name }) => name)).toEqual(['ct-deck']);
+  expect(far[0].area).toBeCloseTo(0.16 * 6.08 + 0.125 * 0.6, 4);
+});
+
+it('allows exactly one square unit of exposed paint in either part order', () => {
+  const inspect = (end: number, reverse: boolean) => {
+    const pieces: [string, Mesh][] = [
+      ['ct-deck', gridBox([0, 0, 2], [11.25, 4.75, 3], () => 1)],
+      ['ct-rim', gridBox([11, 0.25, 2.5], [22.25, 5, 3], () => 1)],
+      ['ct-guard-0', gridBox([10.75, 0.5, 2.8], [11.5, 0.75, 3.3], () => 1)],
+      ['ct-guard-1', gridBox([10.75, 3, 2.8], [11.5, end, 3.3], () => 1)],
+    ];
+    const { sculpted } = body(pieces);
+    const parts = pieces.map(([name, mesh]) => ({ name, mesh: written(mesh) }));
+    if (reverse) parts.reverse();
+    return sharedPlanes({ body: sculpted, parts }, { ignoreGround: true });
+  };
+  for (const reverse of [false, true]) {
+    // A 0.25-wide strip with four exposed units of length is at the limit.
+    expect(inspect(3.25, reverse)).toEqual([]);
+    expect(inspect(3.28125, reverse)).toEqual([]);
+    const over = inspect(3.21875, reverse);
+    expect(over.map(({ name }) => name).sort()).toEqual(['ct-deck', 'ct-rim']);
+    for (const { area } of over) expect(area).toBeCloseTo(1.0078125, 8);
+  }
+});
+
+/** @spec docs/miniature-weapon-mounts.md */
+it('keeps the paint limit when guards on a slanted panel change order', () => {
+  // On the shared plane this shear preserves area. Both guards together
+  // hide half a unit of the 4.5-unit strip, which is a quarter unit wide.
+  const panel = (lo: Vec3, hi: Vec3) =>
+    mapVertices(
+      gridBox(lo, hi, () => 1),
+      ([x, y, z]) => [y - 2, z, x + 72 - y / 8],
+    );
+  const inspect = (end: number, swap: boolean) => {
+    const pieces: [string, Mesh][] = [
+      ['ct-deck', panel([0, 0, 2], [11, 4.75, 3])],
+      ['ct-rim', panel([10.75, 0.25, 2.5], [21.75, 5, 3])],
+      ['ct-guard-0', panel([10.5, 1.5, 2.75], [11.25, 1.75, 3.25])],
+      ['ct-guard-1', panel([10.5, 3, 2.75], [11.25, end, 3.25])],
+    ];
+    if (swap) [pieces[2], pieces[3]] = [pieces[3], pieces[2]];
+    const parts = pieces.map(([name, mesh]) => ({ name, mesh: written(mesh) }));
+    return sharedPlanes(
+      { body: body(pieces).sculpted, parts },
+      { ignoreGround: true },
+    );
+  };
+  for (const swap of [false, true]) {
+    expect(inspect(3.25, swap)).toEqual([]);
+    expect(inspect(3.28125, swap)).toEqual([]);
+    const over = inspect(3.21875, swap);
+    expect(over.map(({ name }) => name).sort()).toEqual(['ct-deck', 'ct-rim']);
+    for (const { area } of over) expect(area).toBeCloseTo(1.0078125, 10);
+  }
+});
 
 /** A map that keeps every corner in its place. */
 const whole = ({ positions }: ReturnType<typeof readStl>) =>

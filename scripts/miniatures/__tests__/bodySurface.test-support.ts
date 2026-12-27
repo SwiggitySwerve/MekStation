@@ -1,5 +1,5 @@
 /** What can be seen of a sculpted body from outside, checked on its real STL. */
-import { Box3, Triangle, Vector3 } from 'three';
+import { Box3, Plane, Triangle, Vector3 } from 'three';
 
 import {
   MechPartGroup as G,
@@ -28,6 +28,7 @@ import {
   unit,
   type Vec3,
 } from '../bodies/mesh';
+import { clipToHalfPlane } from '../gallery/launcherClearance';
 import { rayHits } from '../gallery/rayHits';
 
 /** The measured bounds of a named solid. */
@@ -79,6 +80,7 @@ export const partHits =
       .sort((a, b) => a.far - b.far);
 
 const HAIR = 0.002;
+const onGround = (face: Mesh[number]) => face.every((p) => p[2] < 0.01);
 
 /** Parts with a face in the same plane as a face of another paint, and the area
  * of it. Two paints in one plane flicker. Just outside such a face is open air,
@@ -99,14 +101,14 @@ export function sharedPlanes(
       ),
     ]),
   );
-  const shared = parts.map(({ name, mesh }) => {
+  const sharedArea = ({ name, mesh }: IPart, density: number) => {
     let area = 0;
     for (const t of mesh) {
       const size = areaOf([t]);
       if (size < 0.01) continue;
-      if (ignoreGround && t.every((v) => v[2] < 0.01)) continue;
+      if (ignoreGround && onGround(t)) continue;
       const out = mul(unit(areaVector(t)), HAIR);
-      const n = Math.ceil(Math.sqrt(size / 0.1));
+      const n = Math.ceil(Math.sqrt(size / 0.1) * density);
       for (let i = 0; i < n; i++)
         for (let j = 0; j < n - i; j++) {
           const u = (i + 0.33) / n,
@@ -122,32 +124,169 @@ export function sharedPlanes(
             area += (2 * size) / (n * (n + 1));
         }
     }
-    return { name, area };
+    return area;
+  };
+  // A crossing edge can line up with an entire row of samples. Remeasure
+  // suspected overlaps on a finer grid before applying the same area limit.
+  const limit = 1;
+  const suspects = parts.filter((part) => sharedArea(part, 1) > limit);
+  const refined = suspects.map((part) => ({
+    name: part.name,
+    area: sharedArea(part, 6),
+  }));
+  // A thin, flat strip can fall between rows on the finer grid. Resolve a
+  // disagreement by clipping the faces and adding exposed areas per part.
+  const disputed = new Map(
+    refined.filter(({ area }) => area <= limit).map(({ name }) => [name, 0]),
+  );
+  if (disputed.size) {
+    const compare = (a: string, b: string) =>
+      (disputed.has(a) || disputed.has(b)) && paint(a) !== paint(b);
+    const visible = visiblePaint(parts, solid);
+    // A rim and its end cap can cover the same patch of the deck. After
+    // counting a patch, keep only the unused part of that face for later pairs.
+    const remaining = new Map<IFace, Vector3[][]>();
+    const count = (name: string, face: IFace, other: IFace) => {
+      let area = disputed.get(name);
+      if (area === undefined) return;
+      const left: Vector3[][] = [];
+      for (const polygon of remaining.get(face) ?? [corners(face)]) {
+        const common = clipped(polygon, other.face, face.normal, left);
+        if (common.length >= 3) area += visible(common, face.normal);
+      }
+      remaining.set(face, left);
+      disputed.set(name, area);
+    };
+    for (const { first, second, pairs } of matchingShells(
+      parts,
+      compare,
+      ignoreGround,
+    )) {
+      for (const [f, g] of pairs) {
+        count(first, f, g);
+        count(second, g, f);
+      }
+    }
+  }
+  return refined.flatMap(({ name, area }) => {
+    const measured = disputed.get(name);
+    if (measured === undefined) return [{ name, area }];
+    // Clipping a slanted panel at body scale can move an exact unit above
+    // one as the order of the covers changes. This allowance is a millionth
+    // of the smallest face area we compare and applies only after clipping.
+    const areaRoundoff = 1e-12;
+    return measured - limit > areaRoundoff ? [{ name, area: measured }] : [];
   });
-  return shared.filter((s) => s.area > 1);
 }
 
 /** Faces closer than this, in body units, lie in one plane. */
 const LEVEL = 0.001;
 const MIN_AREA = LEVEL * LEVEL;
 
-/** Clip the face against the three inward half-planes of the other triangle. */
-function clipped(face: Mesh[number], by: Mesh[number], normal: Vec3): Vec3[] {
-  return [0, 1, 2].reduce<Vec3[]>(
-    (ring, i) => {
-      const inward = cross(normal, sub(by[(i + 1) % 3], by[i]));
-      const side = (p: Vec3) => dot(inward, sub(p, by[i]));
-      return ring.flatMap((p, k) => {
-        const q = ring[(k + 1) % ring.length];
-        const [a, b] = [side(p), side(q)];
-        const kept = a >= 0 ? [p] : [];
-        return a >= 0 === b >= 0
-          ? kept
-          : [...kept, add(p, mul(sub(q, p), a / (a - b)))];
-      });
-    },
-    [...face],
-  );
+interface IFace extends IBounds {
+  readonly face: Mesh[number];
+  readonly normal: Vec3;
+}
+
+const corners = ({ face }: IFace) => face.map((p) => new Vector3(...p));
+
+/** Clip against the triangle's three inward half-planes. Each rejected slice
+ * lies beyond this edge and inside all previous edges, so the slices are
+ * disjoint. Paint needs those slices for the next triangle on the same face. */
+function clipped(
+  polygon: Vector3[],
+  by: Mesh[number],
+  normal: Vec3,
+  outside?: Vector3[][],
+): Vector3[] {
+  let ring = polygon;
+  for (let i = 0; i < 3 && ring.length; i++) {
+    const inward = cross(normal, sub(by[(i + 1) % 3], by[i]));
+    const side = (p: Vector3) => dot(inward, sub(p.toArray(), by[i]));
+    if (outside) {
+      // A common edge has no area. Keeping it as another polygon would
+      // multiply zero-width slices where many triangles meet.
+      if (!ring.some((p) => side(p) < 0)) continue;
+      if (!ring.some((p) => side(p) > 0)) {
+        outside.push(ring);
+        return [];
+      }
+      const slice = clipToHalfPlane(ring, (p) => -side(p));
+      if (slice.length >= 3) outside.push(slice);
+    }
+    ring = clipToHalfPlane(ring, side);
+  }
+  return ring;
+}
+
+type Exposure = (piece: Mesh[number], normal: Vec3) => number;
+
+/** Split a disputed patch just outside the paint wherever a solid can cross
+ * it. Each cell is convex and its interior is either all air or all covered.
+ * A narrow rib can cover every sample without covering much of the patch. */
+function visiblePaint(
+  parts: readonly IPart[],
+  solid: ReturnType<typeof windingAt>,
+) {
+  const covers = parts.map(({ mesh }) => {
+    const { lo, hi } = bounds(mesh);
+    return { mesh, box: new Box3(new Vector3(...lo), new Vector3(...hi)) };
+  });
+  const face = new Triangle();
+  const plane = new Plane();
+  return (polygon: Vector3[], normal: Vec3) => {
+    const out = new Vector3(...normal).multiplyScalar(HAIR);
+    const patch = polygon.map((p) => p.clone().add(out));
+    const box = new Box3().setFromPoints(patch);
+    let cells = [patch];
+    for (const part of covers) {
+      if (!box.intersectsBox(part.box)) continue;
+      for (const [a, b, c] of part.mesh) {
+        face.a.set(...a);
+        face.b.set(...b);
+        face.c.set(...c);
+        if (!box.intersectsTriangle(face)) continue;
+        face.getPlane(plane);
+        const side = (p: Vector3) => plane.distanceToPoint(p);
+        cells = cells.flatMap((cell) => {
+          // Don't split an edge again along the plane that just made it.
+          const distances = cell.map(side);
+          if (Math.min(...distances) >= -1e-9 || Math.max(...distances) <= 1e-9)
+            return [cell];
+          return [
+            clipToHalfPlane(cell, side),
+            clipToHalfPlane(cell, (p) => -side(p)),
+          ];
+        });
+      }
+    }
+    let area = 0;
+    for (const cell of cells) {
+      const middle = cell.reduce((sum, p) => sum.add(p), new Vector3());
+      if (solid(middle.divideScalar(cell.length).toArray()) !== 0) continue;
+      for (let i = 1; i + 1 < cell.length; i++)
+        area += face.set(cell[0], cell[i], cell[i + 1]).getArea();
+    }
+    return area;
+  };
+}
+
+/** Count a whole triangle if its centre or a point just inside a corner
+ * is exposed. A cover can hide the middle and leave a visible strip. */
+function sampledExposure(solid: ReturnType<typeof windingAt>): Exposure {
+  return (piece, normal) => {
+    const out = mul(normal, HAIR);
+    const middle = mul(add(add(piece[0], piece[1]), piece[2]), 1 / 3);
+    if (
+      solid(add(middle, out)) === 0 ||
+      piece.some((p) => {
+        const inside = add(p, mul(sub(middle, p), 0.01));
+        return solid(add(inside, out)) === 0;
+      })
+    )
+      return areaOf([piece]);
+    return 0;
+  };
 }
 
 /** Pairs of shells whose faces cover each other in one plane, facing the same
@@ -161,30 +300,59 @@ export function doubledFaces(
   among: (name: string) => boolean = () => true,
 ): { shells: string; area: number }[] {
   const solid = windingAt(parts.flatMap((p) => p.mesh));
-  const all = parts
-    .filter((p) => among(p.name))
-    .flatMap(({ name, mesh }) =>
-      shells(mesh).map((shell) => ({
-        ...shell,
-        name,
-        faces: shell.mesh
-          .filter((face) => areaOf([face]) > MIN_AREA)
-          .map((face) => ({
-            face,
-            normal: unit(areaVector(face)),
-            ...bounds([face]),
-          })),
-      })),
-    );
+  const exposed = sampledExposure(solid);
+  return matchingShells(
+    parts.filter((p) => among(p.name)),
+    () => true,
+    false,
+  ).flatMap(({ first, second, pairs }) => {
+    let area = 0;
+    for (const [f, g] of pairs) {
+      const ring = clipped(corners(f), g.face, f.normal);
+      for (let k = 1; k + 1 < ring.length; k++) {
+        const piece: Mesh[number] = [
+          ring[0].toArray(),
+          ring[k].toArray(),
+          ring[k + 1].toArray(),
+        ];
+        area += exposed(piece, f.normal);
+      }
+    }
+    return area > MIN_AREA ? [{ shells: first + ' / ' + second, area }] : [];
+  });
+}
+
+/** Candidate coplanar faces, grouped by the two shells they came from. */
+function matchingShells(
+  parts: readonly IPart[],
+  compare: (a: string, b: string) => boolean,
+  ignoreGround: boolean,
+) {
+  const all = parts.flatMap(({ name, mesh }) =>
+    shells(mesh).map((shell) => ({
+      ...shell,
+      name,
+      faces: shell.mesh
+        .filter(
+          (face) =>
+            areaOf([face]) > MIN_AREA && !(ignoreGround && onGround(face)),
+        )
+        .map((face) => ({
+          face,
+          normal: unit(areaVector(face)),
+          ...bounds([face]),
+        })),
+    })),
+  );
   const meet = (a: IBounds, b: IBounds) =>
     [0, 1, 2].every(
       (i) => a.lo[i] <= b.hi[i] + LEVEL && b.lo[i] <= a.hi[i] + LEVEL,
     );
   return all.flatMap((one, i) =>
     all.slice(i + 1).flatMap((two) => {
-      if (!meet(one, two)) return [];
+      if (!meet(one, two) || !compare(one.name, two.name)) return [];
       const near = two.faces.filter((f) => meet(f, one));
-      let area = 0;
+      const pairs: [IFace, IFace][] = [];
       for (const f of one.faces) {
         if (!near.length || !meet(f, two)) continue;
         for (const g of near) {
@@ -195,27 +363,10 @@ export function doubledFaces(
             )
           )
             continue;
-          const ring = clipped(f.face, g.face, f.normal);
-          for (let k = 1; k + 1 < ring.length; k++) {
-            const piece: Mesh[number] = [ring[0], ring[k], ring[k + 1]];
-            const middle = mul(add(add(piece[0], piece[1]), piece[2]), 1 / 3);
-            // A cover can hide the centre but leave an exposed strip. Probe
-            // just inside each corner too, avoiding the shared edges.
-            const out = mul(f.normal, HAIR);
-            if (
-              solid(add(middle, out)) === 0 ||
-              piece.some((p) => {
-                const inside = add(p, mul(sub(middle, p), 0.01));
-                return solid(add(inside, out)) === 0;
-              })
-            )
-              area += areaOf([piece]);
-          }
+          pairs.push([f, g]);
         }
       }
-      return area > MIN_AREA
-        ? [{ shells: one.name + ' / ' + two.name, area }]
-        : [];
+      return pairs.length ? [{ first: one.name, second: two.name, pairs }] : [];
     }),
   );
 }

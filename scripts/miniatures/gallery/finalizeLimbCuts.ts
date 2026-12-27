@@ -34,6 +34,7 @@ import { phoenixHawkCuts } from './phoenixHawkCuts';
 import { quickdrawCuts } from './quickdrawCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
+import { stalkerCuts } from './stalkerCuts';
 import { valkyrieCuts } from './valkyrieCuts';
 import { vindicatorCuts } from './vindicatorCuts';
 import { waistTrimCuts } from './waistTrimCuts';
@@ -93,6 +94,7 @@ export function finalizeLimbCuts(
     hatchetmanCuts,
     phoenixHawkCuts,
     quickdrawCuts,
+    stalkerCuts,
     valkyrieCuts,
     vindicatorCuts,
     dervishTorsoCuts,
