@@ -10,6 +10,7 @@ import type { ModuleStyle } from './weapons';
 
 import { HardpointFacing } from '../miniatureHierarchy/hardpoints';
 import { banksOf } from '../miniatureHierarchy/weaponLayouts';
+import { holds } from './extraPointFit';
 import { parseStyle } from './weapons/styles';
 import { gunBox, SIZE_TOLERANCE, type IGunSizing } from './weaponSize';
 
@@ -54,12 +55,26 @@ function inOpening(
   sizing: IGunSizing,
   clear: ClearanceCheck,
 ) {
-  const styles = there.map(({ style }) => style);
+  // A complete bank fixes its members before refitting. For identical slots,
+  // let a gun with no alternative go first, preserving order between equals.
+  const candidates = there.slice();
+  if (seat.splitWith !== undefined) {
+    const movable = new Set(
+      there.filter(
+        (gun) =>
+          gun.ranked.length > 1 ||
+          gun.extras.some((point) => holds(point, gun.style, sizing)),
+      ),
+    );
+    candidates.sort((a, b) => Number(movable.has(a)) - Number(movable.has(b)));
+  }
+  const styles = candidates.map(({ style }) => style);
   for (const places of banksOf(seat.weaponLayouts, styles)) {
-    const bank = places.map((i) => there[i]);
+    const chosen = new Set(places.map((i) => candidates[i]));
+    const bank = there.filter((gun) => chosen.has(gun));
     const outsized = there.some(
       (gun) =>
-        !bank.includes(gun) && bank.every((own) => isLarger(gun, own, sizing)),
+        !chosen.has(gun) && bank.every((own) => isLarger(gun, own, sizing)),
     );
     if (
       !outsized &&

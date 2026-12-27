@@ -377,7 +377,7 @@ A connection point SHALL hold one gun unless it has a reviewed pair or bank. A r
 
 A weapon layout marked `bank: true` gives two or more guns distinct slots in one opening. The first complete bank in file order wins if its guns fit at both detail levels and no other gun of that location and facing is larger than every bank member. Compare the volumes of the guns' table-size bounding boxes, treating standard and ER versions of the same weapon as equals. If no bank qualifies, the largest gun takes the opening alone. The other guns keep their usual fitting order. A bank uses its own support in place of the saddle. Each slot counts separately in the weapon size check.
 
-A primary seat may name the owner of a split weapon with `splitWith`. The weapon must have slots at the seat's location and match its facing. Draw it in that housing and remove it with that section. Keep its original identity and location in the loadout. A centered saddle with `mouth: [radius, depth]` forms a round collar around the bore. Its width and height give the outside diameter.
+A primary seat may name the owner of a split weapon with `splitWith`. The weapon must have slots at the seat's location and match its facing. Draw it in that housing and remove it with that section. Keep its original identity and location in the loadout. When identical guns compete for a slot in a complete bank, give it to the gun with no alternative seat. Keep loadout order between equal choices. A centered saddle with `mouth: [radius, depth]` forms a round collar around the bore. Its width and height give the outside diameter.
 
 #### Scenario: More guns than points
 

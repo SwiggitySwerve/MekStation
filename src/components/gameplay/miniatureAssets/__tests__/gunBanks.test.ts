@@ -340,6 +340,54 @@ describe('a bank of guns', () => {
   describe.each(['board', 'studio'] as const)(
     'bank priority at %s detail',
     (level) => {
+      it('keeps a split cannon in its only housing when its twin can move', () => {
+        const style = 'autocannon.lb-x.s3.r20';
+        const bay = seat('bay', 0, {
+          splitWith: L.RIGHT_ARM,
+          weaponLayouts: [bank(style, 'laser.s2')],
+        });
+        const extra = {
+          ...spare(1),
+          extraPoint: gunBox(style, { tonnage: TONNAGE }),
+        };
+        const whole = gun('whole', 'clan-lb-20-x-ac');
+        const split = {
+          ...gun('split', whole.equipmentId, L.RIGHT_ARM),
+          splitSlots: { location: L.RIGHT_TORSO, slots: [0] },
+        };
+        const points = [bay, extra];
+        expect(hardpointTableErrors(tableFor(points))).toEqual([]);
+        for (const companion of [[], [laser('laser')]]) {
+          for (const order of orders([whole, split, ...companion])) {
+            const result = assemble(points, order, [], level);
+            expect(result.leftOff).toEqual([]);
+            expect(seats(result)).toEqual({
+              whole: 'spare-1',
+              split: 'bay',
+              ...(companion.length ? { laser: 'bay' } : {}),
+            });
+          }
+        }
+        // Without another usable point, loadout order breaks the tie.
+        const short = {
+          ...extra,
+          extraPoint: { ...extra.extraPoint, length: 1 },
+        };
+        for (const twins of orders([whole, split])) {
+          const result = assemble(
+            [bay, short],
+            [...twins, laser('laser')],
+            [],
+            level,
+          );
+          expect(result.leftOff).toEqual([twins[1].instanceId]);
+          expect(seats(result)).toEqual({
+            [twins[0].instanceId]: 'bay',
+            laser: 'bay',
+          });
+        }
+      });
+
       it('leaves laser-sized spares for the smaller guns when a VSP needs the opening', () => {
         const opening = seat('house', 0, {
           weaponLayouts: [bank('laser.s2', 'laser.s2')],
