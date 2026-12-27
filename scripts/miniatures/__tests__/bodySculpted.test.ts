@@ -115,6 +115,57 @@ it('measures thin strips of exposed paint when the two sample grids disagree', (
   for (const { area } of between) expect(area).toBeCloseTo(0.17 * 6.08, 4);
 });
 
+it('counts a shared paint patch once even where two trim parts overlap', () => {
+  const pieces: [string, Mesh][] = [];
+  const addBox = (name: string, lo: Vec3, hi: Vec3) =>
+    pieces.push([name, written(gridBox(lo, hi, () => 1))]);
+  addBox('ct-deck', [0, 0, 2], [6.6, 6.6, 3]);
+  addBox('ct-rim', [6.44, 0.05, 2.5], [13.04, 6.65, 3]);
+  for (const [i, [from, to]] of [
+    [0.06, 0.26],
+    [2.2, 2.4],
+    [6.53, 6.73],
+  ].entries()) {
+    addBox('ct-guard-' + i, [6.32, from, 2.8], [6.74, to, 3.3]);
+  }
+  const inspect = (left: number, right: number) => {
+    const tab = written(gridBox([left, 6, 2.625], [right, 7.15, 3], () => 1));
+    const { sculpted } = body([...pieces, ['ct-rim-tab', tab]]);
+    const parts = pieces.map(([name, mesh]) => ({ name, mesh }));
+    parts.push({ name: 'ct-rim-tab', mesh: tab });
+    return sharedPlanes({ body: sculpted, parts }, { ignoreGround: true });
+  };
+  // The ribs leave 0.16 by 6.08 visible. The near tab lies entirely over the
+  // rim. The far tab shares another 0.125 by 0.6 with the opposite edge.
+  expect(inspect(6.475, 6.9)).toEqual([]);
+  const far = inspect(-0.31, 0.125);
+  expect(far.map(({ name }) => name)).toEqual(['ct-deck']);
+  expect(far[0].area).toBeCloseTo(0.16 * 6.08 + 0.125 * 0.6, 4);
+});
+
+it('allows exactly one square unit of exposed paint in either part order', () => {
+  const inspect = (end: number, reverse: boolean) => {
+    const pieces: [string, Mesh][] = [
+      ['ct-deck', gridBox([0, 0, 2], [11.25, 4.75, 3], () => 1)],
+      ['ct-rim', gridBox([11, 0.25, 2.5], [22.25, 5, 3], () => 1)],
+      ['ct-guard-0', gridBox([10.75, 0.5, 2.8], [11.5, 0.75, 3.3], () => 1)],
+      ['ct-guard-1', gridBox([10.75, 3, 2.8], [11.5, end, 3.3], () => 1)],
+    ];
+    const { sculpted } = body(pieces);
+    const parts = pieces.map(([name, mesh]) => ({ name, mesh: written(mesh) }));
+    if (reverse) parts.reverse();
+    return sharedPlanes({ body: sculpted, parts }, { ignoreGround: true });
+  };
+  for (const reverse of [false, true]) {
+    // A 0.25-wide strip with four exposed units of length is at the limit.
+    expect(inspect(3.25, reverse)).toEqual([]);
+    expect(inspect(3.28125, reverse)).toEqual([]);
+    const over = inspect(3.21875, reverse);
+    expect(over.map(({ name }) => name).sort()).toEqual(['ct-deck', 'ct-rim']);
+    for (const { area } of over) expect(area).toBeCloseTo(1.0078125, 8);
+  }
+});
+
 /** A map that keeps every corner in its place. */
 const whole = ({ positions }: ReturnType<typeof readStl>) =>
   Uint32Array.from({ length: positions.length / 3 }, (_, i) => i);
