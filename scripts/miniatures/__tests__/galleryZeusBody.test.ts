@@ -28,6 +28,10 @@ describeBodyLosses('zeus', {
   display: {
     tonnage: 80,
     tests: (read) => {
+      it('passes the gallery check for each separate section cut', () => {
+        expect(read().checkSections()).toEqual([]);
+      });
+
       it('leaves both tiers of the windshield visible under the crown', () => {
         const hit = firstFace(read().parts);
         for (const x of [-1, 0, 1]) {
