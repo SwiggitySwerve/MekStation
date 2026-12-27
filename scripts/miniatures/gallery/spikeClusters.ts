@@ -1,7 +1,6 @@
 /**
  * Register the rigid Celerity front shoulder plate in the two artist poses.
  * Keep every face of each three-pronged spike, including its painted backing.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

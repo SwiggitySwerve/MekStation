@@ -39,7 +39,7 @@ const counts = {
 
 beforeAll(() => {
   expect(new Set(plans.map((p) => p.unitId)).size).toBe(plans.length);
-  global.fetch = o.makeTransport();
+  global.fetch = o.transport;
   fs.writeFileSync(outputFile, '');
 });
 afterAll(() => {
@@ -60,13 +60,7 @@ test('canonical open, status BV/terms, validity, weight and MP for every planned
     let stage = 'input';
     let infrastructure = true;
     const record = {
-      unitId: plan.unitId,
-      family: plan.family,
-      path: plan.path,
-      sha256: plan.sha256,
-      catalog: { path: plan.catalogPath, blob: plan.catalogBlob },
-      error: null,
-      infrastructure: false,
+      ...observer.planRecord(plan),
       observed: null,
       terms: null,
       issues: null,

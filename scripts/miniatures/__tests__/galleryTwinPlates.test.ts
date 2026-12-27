@@ -1,23 +1,17 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   applyFrame,
   invertFrame,
 } from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
-import {
-  readGalleryRoster,
-  rosterStatus,
-  type IGalleryRoster,
-} from '../gallery/rosters';
+import { rosterStatus } from '../gallery/rosters';
 import { distance } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { pairedTwinPlates } from '../gallery/twinPlates';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -82,19 +76,9 @@ itWithModels(
   'leaves both plates alone if one board tube moves inside an unchanged rim',
   async () => {
     const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs(['whitworth-wth-1s']);
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const { studio, board, stockId, geometry } = selectGalleryPrint(
-      job,
-      recipes,
+      print: { studio, board, stockId, geometry },
       rosters,
-      directory,
-    );
+    } = await readStockPrint('whitworth-wth-1s');
     const roster = rosters.get(stockId)!;
     const status = rosterStatus(roster, false);
     const high = stripGalleryWeapons(studio.original, geometry, roster.loadout);

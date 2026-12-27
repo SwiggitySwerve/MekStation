@@ -3,7 +3,6 @@
  * approved Catapult group and the single-print command rejects them, so this
  * replays both stock rosters on the exact prepared C1 bare body and its
  * hardpoint table: seat for each weapon, clearance, and every section loss.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

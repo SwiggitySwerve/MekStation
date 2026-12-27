@@ -1,7 +1,6 @@
 /**
  * A kept result may only stand in for one that would come out bit for bit
  * the same, and it may not outlive a change to its input or to itself.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { boardScaleFactor } from '@/components/gameplay/battleMiniatures/boardScale';
 import { seatHardware as drawSeat } from '@/components/gameplay/miniatureAssets/seatHardware';
@@ -107,58 +106,50 @@ describe('a kept cut', () => {
   });
 });
 
+const armSeat = (
+  x: number,
+  more: Partial<ISeatHardpoint> = {},
+): ISeatHardpoint => ({
+  id: 'arm',
+  section,
+  location: MechLocation.LEFT_ARM,
+  facing: HardpointFacing.FRONT,
+  group: G.Upper,
+  anchor: {
+    kind: HardpointAnchorKind.SEAT,
+    seatId: 'arm',
+    rest: { ...IDENTITY_FRAME, origin: [x, 2, 30] as const, scale: 2 },
+  },
+  ...more,
+});
+
 it('draws every seat as the app does, wherever the gun stood before', () => {
-  const seat = (
-    x: number,
-    more: Partial<ISeatHardpoint> = {},
-  ): ISeatHardpoint => ({
-    id: 'arm',
-    section,
-    location: MechLocation.LEFT_ARM,
-    facing: HardpointFacing.FRONT,
-    group: G.Upper,
-    anchor: {
-      kind: HardpointAnchorKind.SEAT,
-      seatId: 'arm',
-      rest: { ...IDENTITY_FRAME, origin: [x, 2, 30] as const, scale: 2 },
-    },
-    ...more,
-  });
   const styles = ['laser.s2', 'missile.lrm.s2.r10'] as const;
   for (const level of LEVELS)
     for (const style of styles)
       for (const at of [
-        seat(4),
-        seat(-4),
-        seat(4),
-        seat(4, { collarFront: 3 }),
+        armSeat(4),
+        armSeat(-4),
+        armSeat(4),
+        armSeat(4, { collarFront: 3 }),
         // A launcher on a slope also tells its own frame.
-        seat(4, { launcherGrade: 0.2 }),
+        armSeat(4, { launcherGrade: 0.2 }),
       ])
         expect(bits(seatHardware(at, [style], level, { tonnage: 55 }))).toBe(
           bits(drawSeat(at, [style], level, { tonnage: 55 })),
         );
   // A caller may add to the lists it gets.
-  const first = seatHardware(seat(4), ['laser.s2'], LEVELS[0], { tonnage: 55 });
+  const first = seatHardware(armSeat(4), ['laser.s2'], LEVELS[0], {
+    tonnage: 55,
+  });
   first.weapons[0].push(...first.supports, first.weapons[0][0]);
   expect(
-    bits(seatHardware(seat(4), ['laser.s2'], LEVELS[0], { tonnage: 55 })),
-  ).toBe(bits(drawSeat(seat(4), ['laser.s2'], LEVELS[0], { tonnage: 55 })));
+    bits(seatHardware(armSeat(4), ['laser.s2'], LEVELS[0], { tonnage: 55 })),
+  ).toBe(bits(drawSeat(armSeat(4), ['laser.s2'], LEVELS[0], { tonnage: 55 })));
 });
 
 it('draws a seat again for every input that changes its gun', () => {
-  const seat: ISeatHardpoint = {
-    id: 'arm',
-    section,
-    location: MechLocation.LEFT_ARM,
-    facing: HardpointFacing.FRONT,
-    group: G.Upper,
-    anchor: {
-      kind: HardpointAnchorKind.SEAT,
-      seatId: 'arm',
-      rest: { ...IDENTITY_FRAME, origin: [7, 2, 30] as const, scale: 2 },
-    },
-  };
+  const seat = armSeat(7);
   const fit = { width: 1, height: 1, front: 2 };
   const drawn: Parameters<typeof drawSeat>[] = [
     [seat, ['laser.s2'], LEVELS[0], { tonnage: 55 }],
@@ -218,18 +209,7 @@ it.each<[string, LengthInput, LengthInput]>([
     [{ barrelFit: estimatedFit, coveredLengths: ['arm'] }],
   ],
 ])('never gives a gun the drawing of one that differs in %s', (_, a, b) => {
-  const seat: ISeatHardpoint = {
-    id: 'arm',
-    section,
-    location: MechLocation.LEFT_ARM,
-    facing: HardpointFacing.FRONT,
-    group: G.Upper,
-    anchor: {
-      kind: HardpointAnchorKind.SEAT,
-      seatId: 'arm',
-      rest: { ...IDENTITY_FRAME, origin: [5, 2, 30] as const, scale: 2 },
-    },
-  };
+  const seat = armSeat(5);
   const [first, second] = [a, b].map(([more, twinReach]) => {
     const args: Parameters<typeof drawSeat> = [
       { ...seat, ...more },

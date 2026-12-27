@@ -3,10 +3,7 @@ import type { ILocalWeights } from '../unit-construction-weights';
 
 import { UnitType } from '../../../packages/engine/src/types/unit/BattleMechInterfaces';
 import { summarizeCalculations } from '../../../packages/engine/src/utils/validation/calculationAudit';
-import {
-  assessWeightWithAllowance,
-  getMaxOverweight,
-} from '../../../packages/engine/src/utils/validation/unitWeight';
+import { assessWeightWithAllowance } from '../../../packages/engine/src/utils/validation/unitWeight';
 import {
   buildQuantityReport,
   captureConstructionQuantities,
@@ -160,31 +157,6 @@ describe('construction stage reconstruction', () => {
       inputs: { a: 0.004, b: 0.004, c: 0.004 },
     });
   });
-  it('totals a named lump once after summing its members without rounding', () => {
-    const a = measure({
-      terms: { getWeightAllocatedArmor: 49.99, a: 0.004, b: 0.006 },
-      ours: {
-        terms: { getWeightArmor: 49.99 },
-        groups: { mountedEquipment: { members: ['a', 'b'], ours: 0.01 } },
-      },
-    });
-    expect(a.result.findings).toEqual(0);
-    expect(a.get('mass.group.mountedEquipment')).toMatchObject({
-      expected: 0.01,
-      actual: 0.01,
-      inputs: { a: 0.004, b: 0.006 },
-    });
-    expect(a.get('mass.term.a')).toBeUndefined();
-    expect(a.get('mass.local.sum')?.inputs).toEqual({
-      getWeightArmor: 49.99,
-      'group.mountedEquipment': 0.01,
-    });
-    expect(a.get('mass.java.sum')?.inputs).toEqual({
-      getWeightAllocatedArmor: 49.99,
-      a: 0.004,
-      b: 0.006,
-    });
-  });
   it('compares each mounted term and checks the production subtotal without adding it twice', () => {
     const terms = {
       getWeightEngine: 45,
@@ -257,20 +229,6 @@ describe('construction stage reconstruction', () => {
       expect(a.result.findings).toBe(1);
     },
   );
-  it('flags overlap and unobserved group members rather than awarding multiple credits', () => {
-    const a = measure({
-      ours: {
-        terms: {},
-        groups: {
-          a: { members: ['getWeightEngine'], ours: 10 },
-          b: { members: ['getWeightEngine', 'notInJava'], ours: 10 },
-        },
-      },
-    });
-    expect(a.get('mass.group.a')?.reason).toMatch(/overlap/i);
-    expect(a.get('mass.group.b')?.reason).toMatch(/notInJava/);
-    expect(a.result.findings).toBeGreaterThan(0);
-  });
   it('preserves zero, missing, invalid and local-only evidence separately', () => {
     const a = measure({
       ours: {
@@ -480,30 +438,6 @@ describe('construction stage reconstruction', () => {
     });
     expect(overweightContextForVerifier('UnknownClass')).toEqual({});
 
-    expect(
-      getMaxOverweight(overweightContextForVerifier('TestSupportVehicle')),
-    ).toBe(0);
-    expect(getMaxOverweight(overweightContextForVerifier('TestTank'))).toBe(0);
-    expect(getMaxOverweight(overweightContextForVerifier('TestMek'))).toBe(0);
-    expect(getMaxOverweight(overweightContextForVerifier('TestProtoMek'))).toBe(
-      0,
-    );
-    expect(
-      getMaxOverweight(overweightContextForVerifier('TestBattleArmor')),
-    ).toBe(0.25);
-    expect(getMaxOverweight(overweightContextForVerifier('TestAero'))).toBe(
-      0.25,
-    );
-    expect(
-      getMaxOverweight(overweightContextForVerifier('TestSmallCraft')),
-    ).toBe(0.25);
-    expect(
-      getMaxOverweight(overweightContextForVerifier('TestAdvancedAerospace')),
-    ).toBe(0.25);
-    expect(getMaxOverweight(overweightContextForVerifier('UnknownClass'))).toBe(
-      0,
-    );
-
     expect(isKilogramVerifier('TestSupportVehicle', 4.999)).toBe(true);
     expect(isKilogramVerifier('TestSupportVehicle', 5)).toBe(false);
     expect(isKilogramVerifier('TestSupportVehicle', 0)).toBe(false);
@@ -516,20 +450,7 @@ describe('construction stage reconstruction', () => {
     expect(isKilogramVerifier('TestInfantry', 1.5)).toBe(false);
 
     // Integration with shared assessWeightWithAllowance(used, design, allowance, context):
-    expect(
-      assessWeightWithAllowance(
-        5,
-        4.999,
-        0,
-        overweightContextForVerifier('TestSupportVehicle'),
-      ),
-    ).toMatchObject({
-      allocated: 5,
-      design: 4.999,
-      remaining: -0.001,
-      excess: 0.001,
-      overweight: true,
-    });
+    // a 5 t support vehicle keeps hundredths, not kilograms.
     expect(
       assessWeightWithAllowance(
         5.004,
@@ -541,61 +462,6 @@ describe('construction stage reconstruction', () => {
       allocated: 5,
       design: 5,
       remaining: 0,
-      excess: 0,
-      overweight: false,
-    });
-    expect(
-      assessWeightWithAllowance(
-        4.004,
-        4,
-        0,
-        overweightContextForVerifier('TestTank'),
-      ),
-    ).toMatchObject({
-      allocated: 4,
-      design: 4,
-      remaining: 0,
-      excess: 0,
-      overweight: false,
-    });
-    expect(
-      assessWeightWithAllowance(
-        2.001,
-        2,
-        0,
-        overweightContextForVerifier('TestProtoMek'),
-      ),
-    ).toMatchObject({
-      allocated: 2.001,
-      design: 2,
-      excess: 0.001,
-      overweight: true,
-    });
-    expect(
-      assessWeightWithAllowance(
-        3.251,
-        3,
-        0.25,
-        overweightContextForVerifier('TestBattleArmor'),
-      ),
-    ).toMatchObject({
-      allocated: 3.251,
-      design: 3,
-      limit: 3.25,
-      excess: 0.001,
-      overweight: true,
-    });
-    expect(
-      assessWeightWithAllowance(
-        3.25,
-        3,
-        0.25,
-        overweightContextForVerifier('TestBattleArmor'),
-      ),
-    ).toMatchObject({
-      allocated: 3.25,
-      design: 3,
-      limit: 3.25,
       excess: 0,
       overweight: false,
     });

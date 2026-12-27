@@ -1,8 +1,6 @@
 /**
  * Stock Scorpion roof weapons and the open slots of the four-legged hull.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
@@ -29,13 +27,14 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { hangingBacks } from '../gallery/gunBacks';
-import { measureLevel } from '../gallery/measure';
 import { rayHits } from '../gallery/rayHits';
 import { createGalleryVerifier } from '../gallery/verify';
 import { contactPoints, meshTree } from '../mounts/checks';
+import { laser, row } from './galleryGuns.test-support';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -56,30 +55,12 @@ const pairs = new Map([
   ['scorpion-scp-1tb', ['ppc.light.s1', 'rt-front-2']],
   ['scorpion-scp-2n', ['missile.mml.s1.r3', 'rt-front']],
 ]);
-const laser = 'Medium Laser';
-
-function row(location: L, names: string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: `${location}-${i}`,
-    equipmentId: name,
-    name,
-    location,
-    isRearMounted: false,
-  }));
-}
 
 async function measure() {
   const { body } = exactGalleryPrint(id).job;
-  const { geometry, asset, stockId, stock, studio, board } = await load();
-  const loadouts = stock.map((s) => s.roster.loadout);
-  const input = { asset, geometry, body, stockId, loadouts, views: false };
-  const high = await measureLevel(input, MountLevel.Studio, studio);
-  const low = await measureLevel(
-    input,
-    MountLevel.Board,
-    board,
-    high.record.table.hardpoints,
-  );
+  const print = await load();
+  const { stock } = print;
+  const { studio: high, board: low } = await measureBothLevels(body, print);
   const fixture = (found: typeof high, level: MountLevel) => {
     const { table } = found.record;
     const options = {

@@ -9,20 +9,6 @@ import {
 const token = { token: 'wire-token', playerId: 'host' };
 const match = { matchId: 'match-1', roomCode: 'ABC123' };
 
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {};
-  let reject: (error: Error) => void = () => {};
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-  return {
-    promise,
-    resolve: (value: T) => resolve(value),
-    reject: (error: Error) => reject(error),
-  };
-}
-
 function responsePage() {
   const events = new EventEmitter();
   let navigated = false;
@@ -93,7 +79,7 @@ describe('match response body lifetime', () => {
 
   it('starts a slow body read before navigation and keeps its captured result', async () => {
     const fixture = responsePage();
-    const body = deferred<unknown>();
+    const body = Promise.withResolvers<unknown>();
     const response = fixture.token();
     response.json.mockImplementationOnce(() => body.promise);
     const result = captureAuthToken(fixture.page, async () => {
@@ -109,7 +95,7 @@ describe('match response body lifetime', () => {
   it('preserves a synchronous action throw and cancels a body read that loses to it', async () => {
     const fixture = responsePage();
     const failure = new Error('click threw before returning');
-    const body = deferred<unknown>();
+    const body = Promise.withResolvers<unknown>();
     const response = fixture.token();
     response.json.mockImplementationOnce(() => body.promise);
     const result = captureAuthToken(fixture.page, () => {
@@ -209,7 +195,7 @@ describe('match response body lifetime', () => {
   it('disposes response waits immediately and drains a losing action without replacing the JSON error', async () => {
     const fixture = responsePage();
     const failure = new Error('token body failed while click was active');
-    const action = deferred<void>();
+    const action = Promise.withResolvers<void>();
     const result = outcome(
       captureMatchCreation(fixture.page, () => {
         fixture.receive(

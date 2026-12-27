@@ -1,7 +1,6 @@
 /**
  * Measure two bent legs in front of a welded jump plume. The ground
  * belongs to the support, so it cannot be used as either foot's sole.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box2, Vector2 } from 'three';
 

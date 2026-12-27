@@ -1,7 +1,6 @@
 /**
  * A welded rack may still have a complete, local front plate. Keep a thin
  * strip of its real edge and put the replacement on the original tube floors.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -1,4 +1,5 @@
-import { type AddPart, type Vec3, mul, sub } from '../mesh';
+import { kneePoint } from '../knee';
+import { type AddPart, type Vec3, mul } from '../mesh';
 import { alongLine, bevelled, inset, planesOf } from '../plates';
 import { at, loft, plates, tile, X, Y, Z, neg } from '../sculpt';
 import { facePart, type Side } from '../shapes';
@@ -7,28 +8,20 @@ import { oval } from './forms';
 import { lowerLeg, shin } from './lowerLeg';
 import { limbScale, segment } from './segments';
 
-// Solve in the sagittal plane after subtracting the lateral reach from
-// each link. Both sides use identical joint-to-joint lengths.
+// Both sides use identical joint-to-joint lengths.
 const thigh = 24.5;
-function bentKnee(hip: Vec3, ankle: Vec3, x: number): Vec3 {
-  const [, dy, dz] = sub(hip, ankle);
-  const d = Math.hypot(dy, dz);
-  const a = (limbScale * shin) ** 2 - (x - ankle[0]) ** 2,
-    b = (limbScale * thigh) ** 2 - (x - hip[0]) ** 2;
-  const reach = (d * d + a - b) / (2 * d);
-  const bend = Math.sqrt(a - reach * reach);
-  return [
-    x,
-    ankle[1] + (reach * dy + bend * dz) / d,
-    ankle[2] + (reach * dz - bend * dy) / d,
-  ];
-}
 
 export function leg(add: AddPart, s: Side): void {
   const part: AddPart = (name, m) => add((s > 0 ? 'rl-' : 'll-') + name, m);
   const hip = mul([9.6 * s, 1.3 * s, 52.5], limbScale),
     ankle = mul([19 * s, s > 0 ? -15 : 7, 6], limbScale);
-  const knee = bentKnee(hip, ankle, s * 15.3 * limbScale);
+  const knee = kneePoint(
+    hip,
+    ankle,
+    s * 15.3 * limbScale,
+    limbScale * shin,
+    limbScale * thigh,
+  );
   const upper = segment(knee, hip);
   part(
     'frame-hip',

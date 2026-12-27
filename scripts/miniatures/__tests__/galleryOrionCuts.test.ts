@@ -1,9 +1,7 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
@@ -20,9 +18,11 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { readGalleryJobs } from '../gallery/inputs';
 import { verifiedLegDetail } from '../gallery/lightLegDetail';
-import { measureLevel } from '../gallery/measure';
 import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
-import { galleryPrintFixture } from './galleryPrint.test-support';
+import {
+  galleryPrintFixture,
+  measureBothLevels,
+} from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -36,27 +36,26 @@ const thighs = [S.LEFT_THIGH, S.RIGHT_THIGH];
  * registered there cannot pass. Board sockets follow the studio seats. */
 async function measure() {
   const print = await load();
-  const { geometry, asset, stockId, stock } = print;
   const { body } = readGalleryJobs([id]).jobs[0];
-  const input = {
-    asset,
-    geometry,
-    body,
-    stockId,
-    loadouts: stock.map((row) => row.roster.loadout),
-    views: false,
-  };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
-  return { studio, board };
+  return measureBothLevels(body, print);
 }
 let measured: ReturnType<typeof measure> | undefined;
 const bodies = () => (measured ??= measure());
+
+/** A triangle by its three corners, whatever their order. */
+function triangleKey(
+  positions: ArrayLike<number>,
+  indices: ArrayLike<number>,
+  t: number,
+): string {
+  return [0, 1, 2]
+    .map((k) => {
+      const v = 3 * indices[3 * t + k];
+      return pointKey(positions[v], positions[v + 1], positions[v + 2]);
+    })
+    .sort()
+    .join('|');
+}
 
 function faces(
   surfaces: readonly IMiniatureSurface[],
@@ -66,34 +65,14 @@ function faces(
     .filter((s) => s.group === group)
     .flatMap((s) =>
       Array.from({ length: s.indices.length / 3 }, (_, t) =>
-        [0, 1, 2]
-          .map((k) => {
-            const v = 3 * s.indices[3 * t + k];
-            return pointKey(
-              s.positions[v],
-              s.positions[v + 1],
-              s.positions[v + 2],
-            );
-          })
-          .sort()
-          .join('|'),
+        triangleKey(s.positions, s.indices, t),
       ),
     );
 }
 
 function shellFaces(mesh: IStripMesh, shell: IStripMesh['shells'][number]) {
   return shell.triangles.map((t) =>
-    [0, 1, 2]
-      .map((k) => {
-        const v = 3 * mesh.indices[3 * t + k];
-        return pointKey(
-          mesh.positions[v],
-          mesh.positions[v + 1],
-          mesh.positions[v + 2],
-        );
-      })
-      .sort()
-      .join('|'),
+    triangleKey(mesh.positions, mesh.indices, t),
   );
 }
 

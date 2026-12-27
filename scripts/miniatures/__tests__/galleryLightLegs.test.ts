@@ -1,9 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { BoxGeometry } from 'three';
-
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
-
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
@@ -34,6 +28,7 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { boxSurface as box } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -48,17 +43,6 @@ const lowerLeg = (section: S, z: number): ISectionCut => ({
   bounds: { lo: [0, -4, 0], hi: [8, 4, 12] },
   plane: { point: [0, 0, z], normal: [0, 0, -1] },
 });
-
-function box(group: G, center: FrameVec3, size: FrameVec3): IMiniatureSurface {
-  const geo = new BoxGeometry(...size).translate(...center);
-  return {
-    group,
-    material: M.Armor,
-    positions: Float32Array.from(geo.getAttribute('position').array),
-    normals: Float32Array.from(geo.getAttribute('normal').array),
-    indices: Uint32Array.from(geo.getIndex()!.array),
-  };
-}
 
 it('distinguishes an embedded knee insert from a loose chip inside the same cuts', () => {
   const base = [

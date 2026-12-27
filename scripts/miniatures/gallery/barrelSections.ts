@@ -1,6 +1,5 @@
 /**
  * Geometric measurements shared by barrel shafts, muzzle lips and inserts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

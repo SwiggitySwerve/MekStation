@@ -2,7 +2,6 @@
  * Dervish weapons on the gallery body with its finished torso and hip cuts.
  * @spec docs/miniature-weapon-mounts.md
  */
-import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
@@ -22,14 +21,20 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { measureLevel } from '../gallery/measure';
 import { createGalleryVerifier } from '../gallery/verify';
 import { segmentBodySurfaces } from '../meshMemory';
 import { weaponSizeFailures } from '../weaponSizeCheck';
 import { DERVISH } from './galleryDervish.test-support';
 import {
+  laser,
+  laserBattery,
+  namedRow,
+  sections,
+} from './galleryGuns.test-support';
+import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -40,16 +45,8 @@ const load = galleryPrintFixture(DERVISH);
 async function measure() {
   const { body } = exactGalleryPrint(DERVISH).job;
   const print = await load();
-  const { geometry, asset, stockId, stock } = print;
-  const loadouts = stock.map(({ roster }) => roster.loadout);
-  const input = { asset, geometry, body, stockId, loadouts, views: false };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
+  const { stock } = print;
+  const { studio, board } = await measureBothLevels(body, print);
   const { tonnage } = body;
   function fixture(level: MountLevel, found: typeof studio) {
     const { table } = found.record;
@@ -69,29 +66,7 @@ async function measure() {
 let cached: ReturnType<typeof measure> | undefined;
 const measured = () => (cached ??= measure());
 
-const sections = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
-const laser = 'Medium Laser';
-function row(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: `${location}:${i}:${name}`,
-    equipmentId: name,
-    name,
-    location,
-    isRearMounted: false,
-  }));
-}
-const battery = sections.flatMap(([location, count]) =>
-  row(location, Array(count).fill(laser)),
-);
+const battery = laserBattery(namedRow);
 
 itWithModels(
   'gives every stock Dervish gun and every laser in the battery its own full-size place',
@@ -247,7 +222,7 @@ for (const level of LEVELS) {
       ] as const;
       for (const [location, slots] of sections) {
         function check(names: string[]) {
-          const loadout = row(location, names);
+          const loadout = namedRow(location, names);
           expect([location, names, verifier.checkLoadout(loadout)]).toEqual([
             location,
             names,
@@ -291,7 +266,7 @@ for (const level of LEVELS) {
         const mixed = sections.flatMap(([location, slots]) => {
           const racks = slots >= 8 ? 4 : 0;
           const remaining = slots - racks * (rack === 'LRM 10' ? 2 : 1);
-          return row(location, [
+          return namedRow(location, [
             ...Array(racks).fill(rack),
             ...Array(remaining).fill(laser),
           ]);

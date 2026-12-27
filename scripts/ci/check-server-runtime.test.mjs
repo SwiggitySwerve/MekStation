@@ -107,6 +107,22 @@ test('fails on an empty bundle and on one that differs from hydration', (t) => {
   );
 });
 
+test('requires regular files in both the shipped and hydrated runtime before hashing', (t) => {
+  const { standalone, images, bundle } = fixture(t);
+  const shipped = bundle(images[0]);
+  const hydrated = bundle(standalone, 1);
+  for (const file of [shipped, hydrated]) {
+    fs.unlinkSync(file);
+    fs.mkdirSync(file);
+    fs.writeFileSync(path.join(file, 'unexpected'), 'content');
+  }
+  const result = run('--image', images[0], '--expect', standalone);
+  assert.equal(result.status, 1, result.out);
+  assert.match(result.out, /server-runtime check failed/);
+  for (const file of [shipped, hydrated])
+    assert.ok(result.out.includes(`not a regular file ${file}`), result.out);
+});
+
 test('fails when the hydrated copy it compares against is missing', (t) => {
   const { release, standalone } = fixture(t);
   fs.rmSync(path.join(standalone, SERVER_RUNTIME_BUNDLE_DIR), {

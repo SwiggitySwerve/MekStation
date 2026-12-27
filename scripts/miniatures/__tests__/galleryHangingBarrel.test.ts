@@ -1,12 +1,4 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import {
-  BoxGeometry,
-  LatheGeometry,
-  Vector2,
-  type BufferGeometry,
-} from 'three';
-
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import { BoxGeometry, LatheGeometry, Vector2 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -22,17 +14,13 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { fitBarrels, matchesBarrel } from '../gallery/barrels';
 import { fitGalleryCuts } from '../gallery/cuts';
 import { pairedHangingBarrel } from '../gallery/hangingBarrel';
-import { readGalleryJobs } from '../gallery/inputs';
-import {
-  readGalleryRoster,
-  rosterStatus,
-  type IGalleryRoster,
-} from '../gallery/rosters';
+import { rosterStatus } from '../gallery/rosters';
 import { fitGallerySeats } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { removalShortfall } from '../gallery/stripCandidates';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
+import { readStockPrint } from './galleryPrint.test-support';
+import { geometrySurface as surface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -40,17 +28,6 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 function lowered(change = '') {
   const location = L.RIGHT_ARM;
-  const surface = (
-    g: BufferGeometry,
-    material = M.Armor,
-    group = G.Upper,
-  ): IMiniatureSurface => ({
-    material,
-    group,
-    positions: Float32Array.from(g.getAttribute('position').array),
-    normals: Float32Array.from(g.getAttribute('normal').array),
-    indices: Uint32Array.from(g.getIndex()!.array),
-  });
   const base = [
     surface(new BoxGeometry(10, 8, 25).translate(0, 0, 12.5), M.Armor, G.Lower),
     surface(new BoxGeometry(10, 8, 25).translate(0, 0, 37.5)),
@@ -149,15 +126,9 @@ it.each([
 itWithModels(
   'removes only the hanging right PPC shaft on Gallowglas WD and follows its actual bore at both levels',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs(['gallowglas-gal-1gls']);
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const picked = selectGalleryPrint(job, recipes, rosters, directory);
+    const { rosters, print: picked } = await readStockPrint(
+      'gallowglas-gal-1gls',
+    );
     expect(picked.asset.id).toBe('gallowglas-wd');
     const { geometry } = picked;
     expect(geometry.sections).not.toContain(S.RIGHT_HAND);

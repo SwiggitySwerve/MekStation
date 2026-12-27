@@ -1,6 +1,5 @@
 /** Cut across the bearing, keep hanging arms with the upper group and
  * group the resulting triangles by their team recolourable material.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

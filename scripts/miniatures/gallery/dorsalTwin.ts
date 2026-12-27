@@ -1,7 +1,6 @@
 /**
  * A roof gun can have two blind bores in a single connected casting.
  * Measure them in the observed shaft frame, even when the torso is turned.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

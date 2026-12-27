@@ -1,7 +1,6 @@
 /**
  * Corroborate measurements against the second mesh of the same artist print.
  * Never transfer triangle indices, cuts or a muzzle from another appearance.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { measureLevel } from './measure';
 import type { IGalleryRoster, rosterStatus } from './rosters';

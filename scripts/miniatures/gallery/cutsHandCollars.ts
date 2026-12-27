@@ -1,6 +1,5 @@
 /**
  * Keep measured wrist weapons on their own damage section.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -1,7 +1,6 @@
 /**
  * Locate the actual start of a short, integral arm laser. A world-aligned
  * cut can cross a paint seam and change the pitch on an angled forearm.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

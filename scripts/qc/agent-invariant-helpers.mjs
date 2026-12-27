@@ -23,7 +23,6 @@ export const SERVER_RUNTIME_EXACT_IMPORTS = new Set([
   'node:fs/promises',
   'child_process',
   'node:child_process',
-  '@/services/persistence/SQLiteService',
   '@/services/campaignPersistence/CampaignPersistenceService',
   '@/lib/multiplayer/server/DurableMatchStore',
   '@/lib/multiplayer/server/ServerMatchHost',
@@ -43,11 +42,6 @@ export const SERVER_RUNTIME_PREFIXES = [
   '@/lib/campaign/replica/SQLite',
   '@/lib/multiplayer/server/delivery/SQLite',
 ];
-
-export const SERVER_DYNAMIC_NODE_FS_ALLOWLIST = new Set([
-  'packages/server/src/lib/replay-library/persistEncounterGame.ts',
-  'packages/server/src/lib/replay-library/persistQuickGame.ts',
-]);
 
 export const BROWSER_ONLY_MODULES = new Set([
   'react',
@@ -205,11 +199,7 @@ export function resolveImportToSrcRelative(relFile, specifier) {
   }
   if (specifier.startsWith('.')) {
     return srcPath(
-      toPosix(
-        path.posix.normalize(
-          path.posix.join(path.posix.dirname(relFile), specifier),
-        ),
-      ),
+      toPosix(path.posix.join(path.posix.dirname(relFile), specifier)),
     );
   }
   return specifier;

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
@@ -61,15 +60,8 @@ itWithModels(
   async () => {
     const p = await print();
     const { roster, status } = p.stock.find((s) => s.id === p.stockId)!;
-    const high = stripGalleryWeapons(
-      p.studio.original,
-      p.geometry,
-      roster.loadout,
-    );
-    const low = stripGalleryWeapons(
-      p.board.original,
-      p.geometry,
-      roster.loadout,
+    const [high, low] = [p.studio, p.board].map(({ original }) =>
+      stripGalleryWeapons(original, p.geometry, roster.loadout),
     );
     const tryPair = (source: typeof p.board.original) =>
       pairedWristRacks(

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -47,6 +46,7 @@ import {
 } from '../gallery/seats';
 import { createClearanceCheck } from '../gallery/verifyClearance';
 import { crosses, meshTree } from '../mounts/checks';
+import { geometrySurface } from './geometrySurface.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 75;
@@ -64,13 +64,7 @@ function box(
     lo[1] + y / 2,
     lo[2] + z / 2,
   );
-  return {
-    group,
-    material,
-    positions: Float32Array.from(mesh.getAttribute('position').array),
-    normals: Float32Array.from(mesh.getAttribute('normal').array),
-    indices: Uint32Array.from(mesh.getIndex()!.array),
-  };
+  return geometrySurface(mesh, material, group);
 }
 
 function geometry(configuration = C.BIPED, rigid = false): IGalleryGeometry {

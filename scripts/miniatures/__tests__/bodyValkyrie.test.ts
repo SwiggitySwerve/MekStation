@@ -8,12 +8,11 @@ import { attachedGroups } from '../bodies/attach';
 import { bounds } from '../bodies/measure';
 import {
   add,
-  cross,
+  areaVector,
   dot,
   lerp,
   mul,
   sub,
-  toIndexed,
   unit,
   type IPart,
   type Mesh,
@@ -23,6 +22,7 @@ import { valkyrie } from '../bodies/valkyrie';
 import list from '../bodies/valkyrie/parts.json';
 import { rayHits } from '../gallery/rayHits';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
+import { meshSurface } from './bodySurface.test-support';
 
 const names = valkyrie.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -111,9 +111,7 @@ describeBody('valkyrie', ({ parts }) => {
   /** The way out of a jet: most triangles of its short throat are in the two
    * caps, and one of these looks back. */
   const thrust = (throat: Mesh): Vec3 => {
-    const normals = throat.map(([a, b, c]) =>
-      unit(cross(sub(b, a), sub(c, a))),
-    );
+    const normals = throat.map((face) => unit(areaVector(face)));
     const alike = (n: Vec3) => normals.filter((m) => dot(m, n) > 0.9999).length;
     const most = Math.max(...normals.map(alike));
     return normals.find((n) => n[1] < 0 && alike(n) === most)!;
@@ -188,12 +186,7 @@ describeBody('valkyrie', ({ parts }) => {
       const housing = parts
         .filter((p) => p.name !== name && p.name.startsWith(name.slice(0, 3)))
         .flatMap((p) => p.mesh);
-      const surface = {
-        group: G.Upper,
-        material: M.Armor,
-        normals: new Float32Array(),
-        ...toIndexed(housing),
-      };
+      const surface = meshSurface(housing);
       if (
         disk.some((p) => rayHits([surface], lerp(center, p, 0.8), axis).length)
       )

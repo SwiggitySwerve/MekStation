@@ -93,7 +93,7 @@ export class MenuManager {
       label,
       accelerator,
       enabled: this.pageCommands.has(command),
-      click: () => this.sendCommand(command),
+      click: () => void this.config.onMenuCommand(command),
     };
   }
 
@@ -106,9 +106,6 @@ export class MenuManager {
     Menu.setApplicationMenu(this.menu);
   }
 
-  /**
-   * Create the menu template
-   */
   private createMenuTemplate(): Electron.MenuItemConstructorOptions[] {
     const isMac = process.platform === 'darwin';
     const modifier = isMac ? 'Cmd' : 'Ctrl';
@@ -140,9 +137,6 @@ export class MenuManager {
     return template;
   }
 
-  /**
-   * Create macOS app menu
-   */
   private createMacAppMenu(): Electron.MenuItemConstructorOptions {
     return {
       label: app.name,
@@ -152,7 +146,7 @@ export class MenuManager {
         {
           label: 'Preferences...',
           accelerator: 'Cmd+,',
-          click: () => this.sendCommand('file:preferences'),
+          click: () => void this.config.onMenuCommand('file:preferences'),
         },
         { type: 'separator' },
         { role: 'services' },
@@ -166,9 +160,6 @@ export class MenuManager {
     };
   }
 
-  /**
-   * Create File menu
-   */
   private createFileMenu(
     modifier: string,
     isMac: boolean,
@@ -180,7 +171,7 @@ export class MenuManager {
       {
         label: 'New Window',
         accelerator: `${modifier}+Shift+N`,
-        click: () => this.sendCommand('window:new'),
+        click: () => void this.config.onMenuCommand('window:new'),
       },
       this.pageItem('Open...', 'file:open', `${modifier}+O`),
       {
@@ -203,13 +194,13 @@ export class MenuManager {
         {
           label: 'Preferences',
           accelerator: `${modifier}+,`,
-          click: () => this.sendCommand('file:preferences'),
+          click: () => void this.config.onMenuCommand('file:preferences'),
         },
         { type: 'separator' },
         {
           label: 'Quit',
           accelerator: `${modifier}+Q`,
-          click: () => this.sendCommand('file:quit'),
+          click: () => void this.config.onMenuCommand('file:quit'),
         },
       );
     }
@@ -220,9 +211,6 @@ export class MenuManager {
     };
   }
 
-  /**
-   * Create recent files submenu
-   */
   private createRecentFilesSubmenu(): Electron.MenuItemConstructorOptions[] {
     if (this.recentFiles.length === 0) {
       return [
@@ -235,7 +223,6 @@ export class MenuManager {
 
     const items: Electron.MenuItemConstructorOptions[] = this.recentFiles.map(
       (file, index) => {
-        // Format: "1. Atlas AS7-D (100t) - BattleMech"
         const accelerator = index < 9 ? `CmdOrCtrl+${index + 1}` : undefined;
         const tonnageStr = file.tonnage ? ` (${file.tonnage}t)` : '';
         const label = `${file.name}${file.variant ? ` ${file.variant}` : ''}${tonnageStr}`;
@@ -252,16 +239,13 @@ export class MenuManager {
       { type: 'separator' },
       {
         label: 'Clear Recent',
-        click: () => this.sendCommand('file:clear-recent'),
+        click: () => void this.config.onMenuCommand('file:clear-recent'),
       },
     );
 
     return items;
   }
 
-  /**
-   * Create Edit menu
-   */
   private createEditMenu(
     modifier: string,
   ): Electron.MenuItemConstructorOptions {
@@ -310,9 +294,6 @@ export class MenuManager {
     };
   }
 
-  /**
-   * Create View menu
-   */
   private createViewMenu(
     modifier: string,
   ): Electron.MenuItemConstructorOptions {
@@ -336,7 +317,7 @@ export class MenuManager {
       {
         label: 'Toggle Fullscreen',
         accelerator: process.platform === 'darwin' ? 'Ctrl+Cmd+F' : 'F11',
-        click: () => this.sendCommand('view:fullscreen'),
+        click: () => void this.config.onMenuCommand('view:fullscreen'),
       },
     ];
 
@@ -348,7 +329,7 @@ export class MenuManager {
           label: 'Toggle Developer Tools',
           accelerator:
             process.platform === 'darwin' ? 'Alt+Cmd+I' : 'Ctrl+Shift+I',
-          click: () => this.sendCommand('view:dev-tools'),
+          click: () => void this.config.onMenuCommand('view:dev-tools'),
         },
       );
     }
@@ -362,9 +343,6 @@ export class MenuManager {
     };
   }
 
-  /**
-   * Create Window menu (macOS)
-   */
   private createWindowMenu(): Electron.MenuItemConstructorOptions {
     return {
       label: 'Window',
@@ -379,23 +357,20 @@ export class MenuManager {
     };
   }
 
-  /**
-   * Create Help menu
-   */
   private createHelpMenu(isMac: boolean): Electron.MenuItemConstructorOptions {
     const submenu: Electron.MenuItemConstructorOptions[] = [
       {
         label: 'Documentation',
-        click: () => this.sendCommand('help:documentation'),
+        click: () => void this.config.onMenuCommand('help:documentation'),
       },
       {
         label: 'Report Issue...',
-        click: () => this.sendCommand('help:report-issue'),
+        click: () => void this.config.onMenuCommand('help:report-issue'),
       },
       { type: 'separator' },
       {
         label: 'Check for Updates...',
-        click: () => this.sendCommand('help:check-updates'),
+        click: () => void this.config.onMenuCommand('help:check-updates'),
       },
     ];
 
@@ -405,7 +380,7 @@ export class MenuManager {
         { type: 'separator' },
         {
           label: 'About MekStation',
-          click: () => this.sendCommand('help:about'),
+          click: () => void this.config.onMenuCommand('help:about'),
         },
       );
     }
@@ -414,12 +389,5 @@ export class MenuManager {
       label: 'Help',
       submenu,
     };
-  }
-
-  /**
-   * Send a menu command
-   */
-  private sendCommand(command: MenuCommand): void {
-    this.config.onMenuCommand(command);
   }
 }

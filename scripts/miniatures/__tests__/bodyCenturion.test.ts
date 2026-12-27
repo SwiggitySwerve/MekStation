@@ -8,6 +8,7 @@ import { centurion } from '../bodies/centurion';
 import list from '../bodies/centurion/parts.json';
 import { bounds } from '../bodies/measure';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
+import { partExtent } from './bodySurface.test-support';
 
 const names = centurion.parts.map(([name]) => name);
 
@@ -57,11 +58,7 @@ describe('Centurion parts', () => {
 describeSoundBody('centurion', list);
 
 describeBody('centurion', ({ parts }) => {
-  const extent = (name: string) => {
-    const part = parts.find((p) => p.name === name);
-    if (!part) throw Error('Missing part ' + name);
-    return bounds(part.mesh);
-  };
+  const extent = partExtent(parts);
   it('turns the chest hatch and both arms above the waist, leaving the belt and pelvis', () => {
     for (const { name, mesh } of parts) {
       const { lo, hi } = bounds(mesh);

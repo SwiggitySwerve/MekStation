@@ -144,36 +144,17 @@ function buildBoundaryEvaluationRequest(
   design: ISubtypeBoundaryProbeDesign,
   variant: BoundaryProbeVariant,
 ): IBoundaryEvaluationRequest {
-  if (variant === 'baseline' || variant === 'overweight') {
-    return {
-      family,
-      verifierClass,
-      subtype: design.subtype,
-      variant,
-      request: {
-        family,
-        verifierClass,
-        subtype: design.subtype,
-        variant,
-        spec: design.spec,
-      },
-    };
+  const identity = { family, verifierClass, subtype: design.subtype };
+  let probe: Pick<IEvaluationRequest, 'variant' | 'spec'>;
+  if (variant === 'atLimit' || variant === 'overLimit') {
+    // The design table has no slots of its own for the two boundary designs.
+    const slot = variant === 'atLimit' ? 'underweight' : 'invalid';
+    const spec = withVariantPayload(design.spec, slot, design[variant]);
+    probe = { variant: slot, spec };
+  } else {
+    probe = { variant, spec: design.spec };
   }
-  const slot = variant === 'atLimit' ? 'underweight' : 'invalid';
-  const payload = variant === 'atLimit' ? design.atLimit : design.overLimit;
-  return {
-    family,
-    verifierClass,
-    subtype: design.subtype,
-    variant,
-    request: {
-      family,
-      verifierClass,
-      subtype: design.subtype,
-      variant: slot,
-      spec: withVariantPayload(design.spec, slot, payload),
-    },
-  };
+  return { ...identity, variant, request: { ...identity, ...probe } };
 }
 
 export function probeBoundaryCell<

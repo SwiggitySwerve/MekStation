@@ -1,7 +1,6 @@
 /**
  * Fit the unlabelled sword pose. Keep the original wrist and blade
  * landmarks even when the pair of sealed shafts has been removed.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';

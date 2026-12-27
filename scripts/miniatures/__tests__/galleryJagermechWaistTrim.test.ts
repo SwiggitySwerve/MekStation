@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -19,7 +18,7 @@ import { jagermechWaistTrim } from '../gallery/jagermechWaistTrim';
 import { loseSections } from '../gallery/sectionLoss';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
-import { loadJagermech } from './jagermechBody.test-support';
+import { isTrim, loadJagermech, TORSOS } from './jagermechBody.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -30,9 +29,6 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 type Side = readonly [section: S, sign: number, strap: number];
 const LEFT: Side = [S.LEFT_TORSO, -1, 7.87];
 const RIGHT: Side = [S.RIGHT_TORSO, 1, 8.1];
-const TORSOS = [S.LEFT_TORSO, S.RIGHT_TORSO];
-const isTrim = (c: ISectionCut) =>
-  c.group === G.Lower && TORSOS.includes(c.section);
 
 // The strap foot reaches Z 30.8 and its armor ends near Z 29.04. The trim's
 // floor was chosen by eye: deeper than this it reads as a groove.

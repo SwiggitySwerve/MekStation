@@ -6,7 +6,6 @@
  * on a vertical plane through the same wall at the waist, just above the
  * armor, so the legs stay whole. A tilted wall clipped as-is would leave
  * its bounded floor open where it crosses the band.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

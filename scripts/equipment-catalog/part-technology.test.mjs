@@ -50,8 +50,10 @@ test('reads tech base, codes, level, years with the margin, and factions', () =>
   assert.equal(factsOf(next, sources).length, 13);
 });
 
-test('the committed table is of the pinned revision and rates every part', () => {
-  const table = JSON.parse(
+// Read on first use, so the parser test runs without the committed table.
+let committed;
+const committedTable = () =>
+  (committed ??= JSON.parse(
     readFileSync(
       new URL(
         '../../packages/engine/src/utils/construction/partTechnology.json',
@@ -59,7 +61,10 @@ test('the committed table is of the pinned revision and rates every part', () =>
       ),
       'utf8',
     ),
-  );
+  ));
+
+test('the committed table is of the pinned revision and rates every part', () => {
+  const table = committedTable();
   assert.ok(table.source.includes(revision));
   for (const row of [
     ...Object.values(table.parts),
@@ -75,12 +80,7 @@ test('every catalog record has one row and every row a record', () => {
     import.meta.url,
   );
   const read = (url) => JSON.parse(readFileSync(url, 'utf8'));
-  const table = read(
-    new URL(
-      '../../packages/engine/src/utils/construction/partTechnology.json',
-      import.meta.url,
-    ),
-  );
+  const table = committedTable();
   const ids = { parts: new Set(), ammunition: new Set() };
   for (const [group, files] of Object.entries(
     read(new URL('index.json', catalog)).files,
@@ -98,15 +98,7 @@ test('every catalog record has one row and every row a record', () => {
 
 test('the rocket launchers of battle armor have their own facts', () => {
   // MegaMek 48fcb2f64 ISBARL1.java; ISRL1 is an unofficial launcher of 2100.
-  const { parts } = JSON.parse(
-    readFileSync(
-      new URL(
-        '../../packages/engine/src/utils/construction/partTechnology.json',
-        import.meta.url,
-      ),
-      'utf8',
-    ),
-  );
+  const { parts } = committedTable();
   for (const id of ['rl1', 'rl2', 'rl3', 'rl4'])
     assert.deepEqual(parts[id].slice(0, 7), [
       'I',
@@ -120,19 +112,10 @@ test('the rocket launchers of battle armor have their own facts', () => {
 });
 
 test('systems the catalog has no record for have facts of their own', () => {
-  const { systems } = JSON.parse(
-    readFileSync(
-      new URL(
-        '../../packages/engine/src/utils/construction/partTechnology.json',
-        import.meta.url,
-      ),
-      'utf8',
-    ),
-  );
+  const { systems } = committedTable();
   // Engine.java IS_XL_TA, ArmorType.java createMekStealth, Part.java TA_GENERIC.
-  assert.deepEqual(systems['engine/XL Engine (IS)'].slice(0, 6), [
-    ...['I', 'DFED', 1, 2556, 2579, 3045],
-  ]);
+  const xlEngine = ['I', 'DFED', 1, 2556, 2579, 3045];
+  assert.deepEqual(systems['engine/XL Engine (IS)'].slice(0, 6), xlEngine);
   assert.equal(systems['armor/Stealth'][1], 'XXED');
   assert.equal(systems.Sensors[1], 'CCCC');
   // MekActuator.java sets no availability, which MegaMek reads as A.

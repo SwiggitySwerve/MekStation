@@ -2,16 +2,12 @@
  * The JM6-S gallery family shares the rangefinder print.
  * @spec docs/miniature-weapon-mounts.md
  */
-import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import {
-  LEVELS,
-  MountLevel,
-} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   inBounds,
   signedDist,
@@ -32,14 +28,15 @@ import {
 } from '@/types/construction/mechConfigHelpers';
 
 import { hangingBacks } from '../gallery/gunBacks';
-import { measureLevel } from '../gallery/measure';
 import { createGalleryVerifier } from '../gallery/verify';
 import { segmentBodySurfaces } from '../meshMemory';
 import { contactPoints, crosses, meshTree } from '../mounts/checks';
 import { weaponSizeFailures } from '../weaponSizeCheck';
+import { laser, laserBattery, row, sections } from './galleryGuns.test-support';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -50,44 +47,15 @@ const reference = 'jagermech-jm6-s';
 const load = galleryPrintFixture(reference);
 async function measure() {
   const { body } = exactGalleryPrint(reference).job;
-  const { geometry, asset, stockId, stock, studio, board } = await load();
-  const loadouts = stock.map(({ roster }) => roster.loadout);
-  const input = { asset, geometry, body, stockId, loadouts, views: false };
-  const high = await measureLevel(input, MountLevel.Studio, studio);
-  const low = await measureLevel(
-    input,
-    MountLevel.Board,
-    board,
-    high.record.table.hardpoints,
-  );
+  const print = await load();
+  const { stock } = print;
+  const { studio: high, board: low } = await measureBothLevels(body, print);
   return { stock, tonnage: body.tonnage, studio: high, board: low };
 }
 let pending: ReturnType<typeof measure> | undefined;
 const measured = () => (pending ??= measure());
 
-const sections = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
-const laser = 'Medium Laser';
-function row(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, index) => ({
-    instanceId: `${location}-${index}`,
-    equipmentId: name,
-    name,
-    location,
-    isRearMounted: false,
-  }));
-}
-const full = sections.flatMap(([loc, count]) =>
-  row(loc, Array(count).fill(laser)),
-);
+const full = laserBattery();
 
 itWithModels(
   'supports all 48 stock guns and keeps the table sizes on both meshes',

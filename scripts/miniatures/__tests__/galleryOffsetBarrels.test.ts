@@ -1,17 +1,15 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { pairedArmClusters } from '../gallery/armClusters';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
+import { rosterStatus } from '../gallery/rosters';
 import { seatContact } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
+import { readStockPrint } from './galleryPrint.test-support';
 import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -24,15 +22,7 @@ const ref = 'vanquisher-vqr-2a',
 itWithModels(
   'requires the original backs and matching aim of both Vanquisher arms',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs([ref]);
-    const rosters = new Map();
-    for (const key of job.body.variantIds)
-      rosters.set(key, await readGalleryRoster(key, C.BIPED));
-    const print = selectGalleryPrint(job, recipes, rosters, directory);
+    const { print, rosters } = await readStockPrint(ref);
     expect(print.asset.id).toBe(id);
     const { geometry } = print,
       roster = rosters.get(id)!;

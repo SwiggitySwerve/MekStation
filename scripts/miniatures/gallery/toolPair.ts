@@ -1,6 +1,5 @@
 /** A pair has two independent contacts on the same original print.
  * Shell indices in the upper and lower motion groups are separate.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';

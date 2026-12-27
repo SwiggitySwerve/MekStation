@@ -1,7 +1,6 @@
 /**
  * Pair two deep launchers and the rows of three staggered guns below
  * them on the same casting. The missing visual item stays in the roster.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

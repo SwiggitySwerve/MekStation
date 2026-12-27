@@ -117,10 +117,83 @@ export function nearHalfCrossedReason(
   return undefined;
 }
 
+/** The weapon plus ammunition value of the larger side, where both parts are known. */
+export function weaponAmmoScale(
+  javaTerms?: IFigure['terms'],
+  oursTerms?: IFigure['terms'],
+): number | undefined {
+  const javaPool =
+    isFiniteNumber(javaTerms?.weaponBV) && isFiniteNumber(javaTerms?.ammoBV)
+      ? javaTerms.weaponBV + javaTerms.ammoBV
+      : undefined;
+  const oursPool =
+    isFiniteNumber(oursTerms?.weaponBV) && isFiniteNumber(oursTerms?.ammoBV)
+      ? oursTerms.weaponBV + oursTerms.ammoBV
+      : undefined;
+  return maxFiniteScale(javaPool, oursPool);
+}
+
 export interface IFieldAuditResult {
   readonly stages: ICalculationStage[];
   readonly javaReconstructed: number | null;
   readonly oursReconstructed: number | null;
+}
+
+/** Compare each stage of `field` in order, recording its inputs and moving
+ * both running values on from their start values. */
+export function auditOrderedStages(options: {
+  readonly field: Parameters<typeof specsForField>[0];
+  readonly idPrefix: string;
+  readonly javaTerms?: IFigure['terms'];
+  readonly oursTerms?: IFigure['terms'];
+  readonly javaStart: number | null;
+  readonly oursStart: number | null;
+  readonly javaInputs: Record<string, number | null | undefined>;
+  readonly oursInputs: Record<string, number | null | undefined>;
+  /** Where MegaMek 48fcb2f64 BVCalculator.java applies these stages. */
+  readonly javaLines: string;
+  /** Rate a difference in a sum against the running values around it. */
+  readonly scaleSums: boolean;
+  readonly extraScale?: (stageKey: string) => number | undefined;
+}): IFieldAuditResult {
+  const { idPrefix, javaTerms, oursTerms, javaInputs, oursInputs } = options;
+  const stages: ICalculationStage[] = [];
+  let javaAcc = options.javaStart;
+  let oursAcc = options.oursStart;
+
+  for (const spec of specsForField(options.field)) {
+    const javaVal = javaTerms?.[spec.key];
+    const oursVal = oursTerms?.[spec.key];
+    javaInputs[spec.key] = javaVal;
+    oursInputs[spec.key] = oursVal;
+    const javaNext = stepValue(javaAcc, javaVal, spec.operation);
+    const oursNext = stepValue(oursAcc, oursVal, spec.operation);
+    const scale =
+      options.scaleSums && (spec.operation === '+' || spec.operation === '-')
+        ? maxFiniteScale(
+            javaAcc,
+            javaNext,
+            oursAcc,
+            oursNext,
+            options.extraScale?.(spec.key),
+          )
+        : undefined;
+    stages.push(
+      calculationStage({
+        id: `${idPrefix}stage.${spec.key}`,
+        unit: stageUnit(spec.operation),
+        rule: `Compare ${spec.method} (${spec.operation}) contribution (MegaMek 48fcb2f64 BVCalculator.java:${options.javaLines})`,
+        policy: 'binary64',
+        expected: javaVal,
+        actual: oursVal,
+        ...(scale !== undefined ? { scale } : {}),
+      }),
+    );
+    javaAcc = javaNext;
+    oursAcc = oursNext;
+  }
+
+  return { stages, javaReconstructed: javaAcc, oursReconstructed: oursAcc };
 }
 
 export function auditFieldStages(options: {
@@ -141,43 +214,25 @@ export function auditFieldStages(options: {
     oursObserved,
     extraScale,
   } = options;
-  const stages: ICalculationStage[] = [];
-  let javaAcc: number | null = 0;
-  let oursAcc: number | null = 0;
-  const javaInputs: Record<string, number | undefined> = {};
-  const oursInputs: Record<string, number | undefined> = {};
-
-  for (const spec of specsForField(field)) {
-    const javaVal = javaTerms?.[spec.key];
-    const oursVal = oursTerms?.[spec.key];
-    javaInputs[spec.key] = javaVal;
-    oursInputs[spec.key] = oursVal;
-    const javaNext = stepValue(javaAcc, javaVal, spec.operation);
-    const oursNext = stepValue(oursAcc, oursVal, spec.operation);
-    const scale =
-      spec.operation === '+' || spec.operation === '-'
-        ? maxFiniteScale(
-            javaAcc,
-            javaNext,
-            oursAcc,
-            oursNext,
-            extraScale?.(spec.key),
-          )
-        : undefined;
-    stages.push(
-      calculationStage({
-        id: `${idPrefix}stage.${spec.key}`,
-        unit: stageUnit(spec.operation),
-        rule: `Compare ${spec.method} (${spec.operation}) contribution (MegaMek 48fcb2f64 BVCalculator.java:274-291)`,
-        policy: 'binary64',
-        expected: javaVal,
-        actual: oursVal,
-        ...(scale !== undefined ? { scale } : {}),
-      }),
-    );
-    javaAcc = javaNext;
-    oursAcc = oursNext;
-  }
+  const javaInputs: Record<string, number | null | undefined> = {};
+  const oursInputs: Record<string, number | null | undefined> = {};
+  const {
+    stages,
+    javaReconstructed: javaAcc,
+    oursReconstructed: oursAcc,
+  } = auditOrderedStages({
+    field,
+    idPrefix,
+    javaTerms,
+    oursTerms,
+    javaStart: 0,
+    oursStart: 0,
+    javaInputs,
+    oursInputs,
+    javaLines: '274-291',
+    scaleSums: true,
+    extraScale,
+  });
 
   stages.push(
     calculationStage({

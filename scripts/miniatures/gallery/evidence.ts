@@ -1,7 +1,6 @@
 /**
  * Keep measurements separate from approved assets, compare a complete tree
  * on --check, and never replace or remove any previous output.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   existsSync,

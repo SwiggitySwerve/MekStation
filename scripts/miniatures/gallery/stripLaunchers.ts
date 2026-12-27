@@ -2,7 +2,6 @@
  * A plate must have the launcher's actual number of distinct wells. Looking
  * along the plate's dominant face normal distinguishes a recessed missile
  * tube from a plain rectangle of the same size and paint.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Quaternion, Vector3 } from 'three';
 

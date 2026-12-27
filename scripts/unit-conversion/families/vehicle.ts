@@ -21,6 +21,7 @@ import type { JsonObject } from '../json';
 import type { BlkFile, BlkTags } from '../source';
 
 import {
+  countOrZero,
   barArmorFields,
   componentTechBases,
   getText,
@@ -44,7 +45,7 @@ import {
 } from '../tables';
 import { aerospace } from './aerospace';
 import { patchworkArmorFields, vehicleArmor } from './vehicle-armor';
-import { vehicleQualifiers } from './vehicle-qualifiers';
+import { SUPPORT_UNIT_TYPES, vehicleQualifiers } from './vehicle-qualifiers';
 
 const VEHICLE_UNIT_TYPES: ReadonlySet<string> = new Set([
   'Tank',
@@ -74,12 +75,6 @@ const UNSUPPORTED_UNIT_TYPES: ReadonlySet<string> = new Set([
   'MobileStructure',
 ]);
 
-const SUPPORT_UNIT_TYPES: ReadonlySet<string> = new Set([
-  'SupportTank',
-  'LargeSupportTank',
-  'SupportVTOL',
-]);
-
 /** Spellings that are not the catalog's; every other text is kept as it stands. */
 const MOTION_ALIASES: ReadonlyMap<string, string> = new Map([
   ['Leg', 'Tracked'],
@@ -103,11 +98,6 @@ const EQUIPMENT_BLOCKS: readonly (readonly [string, string])[] = [
   ['Rotor Equipment', 'ROTOR'],
   ['Sponson Turret Equipment', 'SPONSON'],
 ];
-
-/** A whole number from a block that may be absent; absent or unreadable is 0. */
-function countOrZero(tags: BlkTags, ...names: readonly string[]): number {
-  return truncate(parseNumber(getText(tags, ...names)) ?? 0);
-}
 
 function outputUnitType(source: string, motionType: string): string {
   if (SUPPORT_UNIT_TYPES.has(source)) return UnitType.SUPPORT_VEHICLE;

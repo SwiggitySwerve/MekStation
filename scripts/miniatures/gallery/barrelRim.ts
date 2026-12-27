@@ -1,6 +1,5 @@
 /**
  * Fit a circular lip in its own plane, including an unevenly reduced ring.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

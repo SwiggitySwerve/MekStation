@@ -1,7 +1,6 @@
 /**
  * A whole-thigh selector can miss a separate frame fitting above its
  * height. Keep the fitting if any surviving part still supports it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

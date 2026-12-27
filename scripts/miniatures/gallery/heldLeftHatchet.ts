@@ -1,7 +1,6 @@
 /**
  * A left axe can have a detached pommel and a shoulder cast
  * together with the upper arm. Follow the print's rings and joints.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

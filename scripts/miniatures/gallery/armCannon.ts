@@ -1,7 +1,6 @@
 /**
  * A long gun running just above two short lasers can graze their brace.
  * Recheck the transverse shaft, both collars and the actual stock order.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

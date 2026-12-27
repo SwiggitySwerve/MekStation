@@ -1,10 +1,8 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import { SectionCutMode as Mode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   sectionSubtree,
@@ -21,6 +19,7 @@ import { repairFragments } from '../gallery/repairFragments';
 import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
+import { vertices } from './catapult.test-support';
 import { galleryPrintFixture } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -74,17 +73,10 @@ function otherVertices(
   mesh: IStripMesh,
   cockpit: IStripMesh['shells'][number],
 ) {
-  const p = mesh.positions;
-  const keys = new Set<string>();
-  for (const s of mesh.shells) {
-    if (s === cockpit) continue;
-    for (const t of s.triangles)
-      for (let i = 0; i < 3; i++) {
-        const v = mesh.indices[3 * t + i] * 3;
-        keys.add(pointKey(p[v], p[v + 1], p[v + 2]));
-      }
-  }
-  return keys;
+  return vertices(
+    mesh,
+    mesh.shells.flatMap((s) => (s === cockpit ? [] : s.triangles)),
+  );
 }
 
 const load = galleryPrintFixture('eyrie-unknown');

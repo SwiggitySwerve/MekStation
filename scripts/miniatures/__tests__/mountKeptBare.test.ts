@@ -3,7 +3,6 @@
  * assembly keeps while another seat at its location is occupied, when the
  * recipe declares that weapon's hardware. An assembly may clear a seat that
  * says its surface behind is finished: its shells go and nothing is placed.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { stripSource } from '../mounts/assemble';
 import { PROFILES } from '../mounts/bodies';
@@ -17,7 +16,7 @@ import {
   type IAssembly,
   type IMountRecipe,
 } from '../mounts/contract';
-import { enumerateShells, type ILoadedSource } from '../mounts/source';
+import { onSynthetic, synthetic } from './mountSynthetic.test-support';
 import { waspPilots as wasp } from './waspPilots.test-support';
 
 type Body = Omit<IMountRecipe['body'], 'baked'> & { baked?: unknown };
@@ -45,11 +44,11 @@ const gun = (extra: object = {}) => ({
   ...extra,
 });
 /** The same gun with no shell of its own, moulded into `shell`. */
-const fusedGun = (shell: number) => ({
+const fusedGun = (shell: number, note = 'Moulded into the arm') => ({
   id: 'arm-gun',
   location: 'Right Arm',
   weapon: 'Machine Gun',
-  fused: { shell, note: 'Moulded into the arm' },
+  fused: { shell, note },
 });
 
 describe('baked weapons', () => {
@@ -65,14 +64,7 @@ describe('baked weapons', () => {
     expect(recipeErrors(r, PROFILES)).toEqual([]);
     expect(rosterErrors(r, a, [LASER, MG])).toEqual([]);
     // Fused into a shell with no part of its own, noted.
-    const fused = armFit([
-      {
-        id: 'arm-gun',
-        location: 'Right Arm',
-        weapon: 'Machine Gun',
-        fused: { shell: 19, note: 'Moulded into the upper arm' },
-      },
-    ]);
+    const fused = armFit([fusedGun(19, 'Moulded into the upper arm')]);
     expect(recipeErrors(fused.r, PROFILES)).toEqual([]);
     expect(rosterErrors(fused.r, fused.a, [LASER, MG])).toEqual([]);
   });
@@ -186,15 +178,11 @@ describe('cleared seats', () => {
     ]);
     // Clearing is covered by the approval digest.
     const kept = clearable();
+    const cleared = clearable({}, (x) => clearing(x));
     expect(
       placementDigest(resolvePlacements(kept, kept.assemblies[0])),
     ).not.toBe(
-      placementDigest(
-        resolvePlacements(
-          clearable({}, (x) => clearing(x)),
-          clearable({}, (x) => clearing(x)).assemblies[0],
-        ),
-      ),
+      placementDigest(resolvePlacements(cleared, cleared.assemblies[0])),
     );
   });
 
@@ -299,37 +287,9 @@ describe('cleared seats', () => {
 });
 
 describe('stripping a synthetic print', () => {
-  const positions = Float32Array.from([
-    0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0, 0, 6, 0, 0, 5, 1, 2, 9, 9, 9, 10, 9, 9, 9,
-    10, 9, 10, 10, 11,
-  ]);
-  const indices = Uint32Array.from([0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 9, 8]);
-  const sha = 'a'.repeat(64);
-  const source: ILoadedSource = {
-    modelId: 'synthetic',
-    sha256: sha,
-    positions,
-    indices,
-    shells: enumerateShells(positions, indices),
-    recipe: undefined as never,
-    model: undefined as never,
-    tonnage: 20,
-    treatment: {
-      forward: '-y',
-      waist: 50,
-      height: 50,
-      paint: [],
-      pivot: [0, 0],
-    },
-  };
+  const source = synthetic();
   const recipe = (baked: unknown) => {
-    const r = wasp();
-    r.body = {
-      ...r.body,
-      source: { ...r.body.source, sha256: sha, shells: 3, triangles: 4 },
-      remove: [{ shell: 2, triangles: 2, last: true }],
-      supports: [{ shell: 1, triangles: 1 }],
-    };
+    const r = onSynthetic(wasp());
     (r.body as Body).baked = baked;
     return r;
   };

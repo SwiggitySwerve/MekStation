@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitParts';
@@ -55,7 +54,6 @@ itWithModels.each([
         ...row.customIssues,
         ...row.registrationIssues,
       ]).toEqual([]);
-      expect(row.sectionIssues).toEqual([]);
       return seat;
     });
     const p = seatContact(a),

@@ -163,6 +163,19 @@ function prepareNativeAlias(root: string, inClosure: boolean): string {
   return alias;
 }
 
+/** Copies `standalone` alone to a new folder and runs its probe there. */
+function probeRelocated(standalone: string) {
+  const isolated = makeTempRoot();
+  fs.cpSync(standalone, isolated, { recursive: true });
+  const probe = spawnSync(
+    NODE,
+    [path.join(isolated, '.next/server/probe.cjs')],
+    { cwd: isolated, encoding: 'utf8' },
+  );
+  expect(probe.status).toBe(0);
+  return { isolated, stdout: probe.stdout };
+}
+
 describe('hydrate-next-standalone-multiplayer-server', () => {
   (process.platform === 'win32' ? it : it.skip)(
     'forwards a native alias with a lowercased cwd drive letter',
@@ -257,15 +270,8 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     const result = runHydrator(root);
     expect(result.status).toBe(0);
     expect(fs.lstatSync(alias).isSymbolicLink()).toBe(false);
-    const isolated = makeTempRoot();
-    fs.cpSync(standalone, isolated, { recursive: true });
-    const probe = spawnSync(
-      NODE,
-      [path.join(isolated, '.next/server/probe.cjs')],
-      { cwd: isolated, encoding: 'utf8' },
-    );
-    expect(probe.status).toBe(0);
-    expect(JSON.parse(probe.stdout)).toEqual({ same: true, answer: 42 });
+    const { stdout } = probeRelocated(standalone);
+    expect(JSON.parse(stdout)).toEqual({ same: true, answer: 42 });
   });
 
   it('forwards a native CommonJS alias to the single canonical package after relocation', () => {
@@ -309,20 +315,10 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     expect(fs.existsSync(path.join(alias, 'build/Release/fixture.node'))).toBe(
       false,
     );
-    const isolated = makeTempRoot();
-    fs.cpSync(path.join(root, '.next/standalone'), isolated, {
-      recursive: true,
-    });
-    const probe = spawnSync(
-      NODE,
-      [path.join(isolated, '.next/server/probe.cjs')],
-      {
-        cwd: isolated,
-        encoding: 'utf8',
-      },
+    const { isolated, stdout } = probeRelocated(
+      path.join(root, '.next/standalone'),
     );
-    expect(probe.status).toBe(0);
-    expect(JSON.parse(probe.stdout)).toEqual({
+    expect(JSON.parse(stdout)).toEqual({
       same: true,
       binding: path.join(
         isolated,
@@ -376,20 +372,8 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     expect(result.status).toBe(0);
     expect(fs.lstatSync(alias).isSymbolicLink()).toBe(false);
     expect(fs.existsSync(path.join(alias, 'esm.js'))).toBe(true);
-    const isolated = makeTempRoot();
-    fs.cpSync(path.join(root, '.next/standalone'), isolated, {
-      recursive: true,
-    });
-    const probe = spawnSync(
-      NODE,
-      [path.join(isolated, '.next/server/probe.cjs')],
-      {
-        cwd: isolated,
-        encoding: 'utf8',
-      },
-    );
-    expect(probe.status).toBe(0);
-    expect(probe.stdout.trim()).toBe('7');
+    const { stdout } = probeRelocated(path.join(root, '.next/standalone'));
+    expect(stdout.trim()).toBe('7');
   });
 
   it('copies runtime assets into the standalone payload', () => {
@@ -901,7 +885,6 @@ describe('repository-local runtime inputs', () => {
     const result = runHydrator(root);
     expect(result.status).toBe(0);
     const image = path.join(root, '.next/standalone');
-    expect(fs.existsSync(path.join(image, relative))).toBe(true);
     expect(fs.readFileSync(path.join(image, relative))).toEqual(
       fs.readFileSync(path.join(root, relative)),
     );

@@ -2,8 +2,6 @@
  * The offline tools sign a stock roster exactly as the battle gate does:
  * `mountSignature` over the adapted rows, with the design's own stock mounts
  * from the game's loader. A rear-armed design must not hash as all-Front.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 import { readFileSync } from 'node:fs';
 

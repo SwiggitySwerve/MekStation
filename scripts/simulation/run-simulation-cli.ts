@@ -332,7 +332,6 @@ export function pilotSkillBandToTemplate(
     case 'elite':
       return PilotSkillTemplate.Elite;
     case 'regular':
-    default:
       return PilotSkillTemplate.Regular;
   }
 }

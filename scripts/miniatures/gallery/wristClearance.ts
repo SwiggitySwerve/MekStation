@@ -1,7 +1,6 @@
 /**
  * Place an intact gun, stock or replacement, below an overhanging palm.
  * A clear muzzle alone cannot rule out a collision with the side of a box.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';

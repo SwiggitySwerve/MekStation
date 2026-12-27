@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
@@ -84,7 +83,6 @@ itWithModels(
         const after = segmentBodySurfaces(body, omitted, cuts);
         const damaged = stripMesh(after.surfaces, G.Upper);
         const surviving = helmet(damaged);
-        expect(surviving).toHaveLength(crown.length);
         expect(surviving).toEqual(crown);
         expect(
           countOpenSeams(
@@ -177,7 +175,6 @@ for (const [model, expected] of [
               .map((s) => s.triangles.length),
           ).toEqual([]);
           const kept = helmet(damaged);
-          expect(kept).toHaveLength(crown.length);
           expect(kept).toEqual(crown);
           for (const {
             center: [x, y, z],

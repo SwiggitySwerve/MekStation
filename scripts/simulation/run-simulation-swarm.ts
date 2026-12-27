@@ -47,44 +47,29 @@ export async function buildSwarmHydration(
 ): Promise<UnitHydrationMap> {
   const map = new Map<string, IHydratedUnitData>();
 
-  for (let idx = 0; idx < participantsA.length; idx++) {
-    const participant = participantsA[idx];
-    const fullUnit = await catalogService.getById(participant.unitId);
-    if (!fullUnit) {
-      throw new Error(
-        `Catalog miss for participant unitId="${participant.unitId}" - ` +
-          `random force generator selected an id not present in NodeCanonicalUnitService`,
-      );
+  for (const [prefix, side, participants] of [
+    ['player', GameSide.Player, participantsA],
+    ['opponent', GameSide.Opponent, participantsB],
+  ] as const) {
+    for (let idx = 0; idx < participants.length; idx++) {
+      const participant = participants[idx];
+      const fullUnit = await catalogService.getById(participant.unitId);
+      if (!fullUnit) {
+        throw new Error(
+          `Catalog miss for participant unitId="${participant.unitId}" - ` +
+            `random force generator selected an id not present in NodeCanonicalUnitService`,
+        );
+      }
+      const runnerUnitId = `${prefix}-${idx + 1}`;
+      map.set(runnerUnitId, {
+        runnerUnitId,
+        side,
+        position: { q: 0, r: 0 },
+        fullUnit,
+        gunnery: participant.gunnery,
+        piloting: participant.piloting,
+      });
     }
-    const runnerUnitId = `player-${idx + 1}`;
-    map.set(runnerUnitId, {
-      runnerUnitId,
-      side: GameSide.Player,
-      position: { q: 0, r: 0 },
-      fullUnit,
-      gunnery: participant.gunnery,
-      piloting: participant.piloting,
-    });
-  }
-
-  for (let idx = 0; idx < participantsB.length; idx++) {
-    const participant = participantsB[idx];
-    const fullUnit = await catalogService.getById(participant.unitId);
-    if (!fullUnit) {
-      throw new Error(
-        `Catalog miss for participant unitId="${participant.unitId}" - ` +
-          `random force generator selected an id not present in NodeCanonicalUnitService`,
-      );
-    }
-    const runnerUnitId = `opponent-${idx + 1}`;
-    map.set(runnerUnitId, {
-      runnerUnitId,
-      side: GameSide.Opponent,
-      position: { q: 0, r: 0 },
-      fullUnit,
-      gunnery: participant.gunnery,
-      piloting: participant.piloting,
-    });
   }
 
   return map;
@@ -98,6 +83,29 @@ function requireUnitId(assignment: IAssignment): string {
     );
   }
   return assignment.unitId;
+}
+
+/** One side's participants; a force has as many pilots as assignments. */
+function toParticipants(
+  force: ReturnType<typeof generateRandomForce>,
+  { pilots }: ReturnType<typeof generateRandomPilots>,
+  sideId: string,
+  aiVariant: string,
+  catalog: readonly IUnitIndexEntry[],
+): IParticipant[] {
+  return force.assignments.map((assignment, idx) => {
+    const unitId = requireUnitId(assignment);
+    const pilot = pilots[idx];
+    return {
+      sideId,
+      unitId,
+      chassisId: catalog.find((e) => e.id === unitId)?.chassis ?? unitId,
+      pilotId: pilot.id,
+      gunnery: pilot.skills.gunnery,
+      piloting: pilot.skills.piloting,
+      aiVariant,
+    };
+  });
 }
 
 export interface ISwarmBattleInput {
@@ -248,38 +256,19 @@ export async function runSwarmMode(
       namePrefix: 'Opfor',
     });
 
-    const participantsA: IParticipant[] = forceA.assignments.map(
-      (assignment, idx) => {
-        const unitId = requireUnitId(assignment);
-        const unitEntry = catalog.find((e) => e.id === unitId);
-        const pilot = pilotsA.pilots[idx];
-        return {
-          sideId: 'player',
-          unitId,
-          chassisId: unitEntry?.chassis ?? unitId,
-          pilotId: pilot?.id ?? `synth-${i}-a-${idx}`,
-          gunnery: pilot?.skills.gunnery ?? 4,
-          piloting: pilot?.skills.piloting ?? 5,
-          aiVariant: config.sideA.aiVariant,
-        };
-      },
+    const participantsA = toParticipants(
+      forceA,
+      pilotsA,
+      'player',
+      config.sideA.aiVariant,
+      catalog,
     );
-
-    const participantsB: IParticipant[] = forceB.assignments.map(
-      (assignment, idx) => {
-        const unitId = requireUnitId(assignment);
-        const unitEntry = catalog.find((e) => e.id === unitId);
-        const pilot = pilotsB.pilots[idx];
-        return {
-          sideId: 'opfor',
-          unitId,
-          chassisId: unitEntry?.chassis ?? unitId,
-          pilotId: pilot?.id ?? `synth-${i}-b-${idx}`,
-          gunnery: pilot?.skills.gunnery ?? 4,
-          piloting: pilot?.skills.piloting ?? 5,
-          aiVariant: config.sideB.aiVariant,
-        };
-      },
+    const participantsB = toParticipants(
+      forceB,
+      pilotsB,
+      'opfor',
+      config.sideB.aiVariant,
+      catalog,
     );
 
     const participants: readonly IParticipant[] = [
@@ -347,10 +336,7 @@ function writeSwarmOutput(
     runs: allResults,
     eventLogDir: swarmEventLogDir,
   };
-  const outputDir = path.dirname(config.output);
-  if (outputDir && outputDir !== '.' && !fs.existsSync(outputDir)) {
-    fs.mkdirSync(outputDir, { recursive: true });
-  }
+  fs.mkdirSync(path.dirname(config.output), { recursive: true });
   fs.writeFileSync(config.output, JSON.stringify(output, null, 2), 'utf-8');
 }
 

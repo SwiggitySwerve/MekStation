@@ -1,6 +1,5 @@
 /**
  * Protect paired curved fingers whose outer envelope resembles a gun.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

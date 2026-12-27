@@ -33,7 +33,7 @@ import {
   BEHAVIOR_GOAL_PINS,
   defaultCheckCatalog,
   evaluateProductionDesign,
-  type BehaviorCellId,
+  isBehaviorCellId,
   type BehaviorProbeStatus,
   type IEvaluationRequest,
   type IRulePin,
@@ -208,10 +208,6 @@ const BLK_MOUNT_PROBE_CONFIG: Readonly<Record<string, IBlkMountProbeConfig>> = {
 };
 
 const MECH_MTF_VALID_ITEM = 'ISSmallLaser';
-
-function isBehaviorCellId(id: string): id is BehaviorCellId {
-  return Object.hasOwn(CELL_DESIGN_SPECS, id);
-}
 
 function mtfLocation(header: string, occupied: readonly string[]): string[] {
   return [

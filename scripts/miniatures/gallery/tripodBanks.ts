@@ -1,7 +1,6 @@
 /**
  * Register the staggered launcher inserts on a domed tripod body.
  * The five forward tubes are parallel but their rims are not coplanar.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

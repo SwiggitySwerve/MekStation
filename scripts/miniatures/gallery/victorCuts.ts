@@ -1,7 +1,6 @@
 /**
  * Assign the Victor's separable hand, cuff, cannon arm and roof electronics
  * to the same damage sections that physically support their hardware.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';

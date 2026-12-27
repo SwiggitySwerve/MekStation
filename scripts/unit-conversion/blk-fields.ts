@@ -48,6 +48,14 @@ export function parseNumber(value: BlkValue | undefined): number | undefined {
   return value === undefined ? undefined : parseFloatText(valueText(value));
 }
 
+/** A whole number from a block that may be absent; absent or unreadable is 0. */
+export function countOrZero(
+  tags: BlkTags,
+  ...names: readonly string[]
+): number {
+  return truncate(parseNumber(getText(tags, ...names)) ?? 0);
+}
+
 /** Reads one finite number; a malformed value is an error and never a default. */
 export function parseSourceNumber(name: string, value: BlkValue): number {
   const number = typeof value === 'string' ? parseFloatText(value) : undefined;

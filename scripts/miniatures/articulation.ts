@@ -1,6 +1,5 @@
 /**
  * Separate arms from legs at the waist and close each cut contour.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { ShapeUtils, Vector2 } from 'three';
 

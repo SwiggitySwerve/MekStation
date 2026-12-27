@@ -1,7 +1,6 @@
 /**
  * A tapered plasma barrel above a slotted flamer. Compare sections through
  * the long shafts, away from the rounded tips and raised central bands.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

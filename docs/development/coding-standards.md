@@ -43,15 +43,13 @@ import { customizerStyles as cs } from '../styles';
 
 ### Available Style Modules
 
-| Module      | Purpose           | Example                                    |
-| ----------- | ----------------- | ------------------------------------------ |
-| `cs.panel`  | Content panels    | `cs.panel.main`, `cs.panel.summary`        |
-| `cs.text`   | Typography        | `cs.text.sectionTitle`, `cs.text.label`    |
-| `cs.input`  | Input fields      | `cs.input.full`, `cs.input.compact`        |
-| `cs.select` | Select dropdowns  | `cs.select.full`, `cs.select.inline`       |
-| `cs.layout` | Layout utilities  | `cs.layout.twoColumn`, `cs.layout.field`   |
-| `cs.dialog` | Dialog components | `cs.dialog.header`, `cs.dialog.btnPrimary` |
-| `cs.filter` | Filter bars       | `cs.filter.bar`, `cs.filter.select`        |
+| Module      | Purpose           | Example                                         |
+| ----------- | ----------------- | ----------------------------------------------- |
+| `cs.panel`  | Content panels    | `cs.panel.main`, `cs.panel.summary`             |
+| `cs.text`   | Typography        | `cs.text.sectionTitle`, `cs.text.label`         |
+| `cs.input`  | Input fields      | `cs.input.noSpinners`                           |
+| `cs.layout` | Layout utilities  | `cs.layout.twoColumnSidebar`, `cs.layout.field` |
+| `cs.dialog` | Dialog components | `cs.dialog.header`, `cs.dialog.headerTitle`     |
 
 ### CSS Utilities in globals.css
 

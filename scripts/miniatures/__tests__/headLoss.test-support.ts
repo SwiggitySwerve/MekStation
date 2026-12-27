@@ -2,7 +2,6 @@
  * Read a damaged miniature the way a player sees it: gaps in the skin, visor
  * glass and helmet armor left standing over the stump. Shared by the tests
  * that prove what a head loss removes.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCutBounds } from '@/components/gameplay/miniatureHierarchy/hardpoints';

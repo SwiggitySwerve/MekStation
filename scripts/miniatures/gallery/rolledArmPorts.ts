@@ -2,7 +2,6 @@
  * The wrist casting has two bores on a rolled plate and a smaller,
  * separately recessed optic on the outer step. Confirm all three on
  * each arm of both meshes before closing any of the openings.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

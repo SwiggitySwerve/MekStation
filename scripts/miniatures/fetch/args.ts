@@ -1,16 +1,12 @@
 /**
  * Flags of `npm run miniatures:fetch`. Pure: no files or network.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { parseArgs } from 'node:util';
 
 import { DEFAULT_TIMEOUT_SECONDS } from './source';
-import { PackCheckError } from './types';
+import { PackCheckError, type IFetchRequest } from './types';
 
-export interface IFetchArgs {
-  /** Gallery `referenceId`s, or null for no body filter. */
-  readonly bodies: readonly string[] | null;
-  readonly thumbnails: boolean;
+export interface IFetchArgs extends IFetchRequest {
   /** A folder or http(s) address to read the pack from instead of the pin. */
   readonly from: string | null;
   readonly dest: string;

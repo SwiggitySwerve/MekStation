@@ -327,6 +327,9 @@ async function capture(root, inputs) {
   const ammo = hydration.buildAmmoLookupFromCatalogFiles(
     catalogs.AMMUNITION_CATALOG_FILES,
   );
+  const shotsAsId = loader
+    .getAllAmmunition()
+    .map((item) => ({ ...item, shotsPerTon: item.id }));
   const apis = {
     unitLoaderIS: (name) =>
       resolveEquipmentId(name, TechBase.INNER_SPHERE, 'inner_sphere', undefined)
@@ -377,14 +380,7 @@ async function capture(root, inputs) {
       printing.lookupWeapon(loader.getAllWeapons(), name, undefined, false)?.id,
     printingWeaponId: (name) =>
       printing.lookupWeapon(loader.getAllWeapons(), name, name)?.id,
-    printingAmmo: (name) =>
-      printing.lookupAmmoShots(
-        loader
-          .getAllAmmunition()
-          .map((item) => ({ ...item, shotsPerTon: item.id })),
-        name,
-        name,
-      ),
+    printingAmmo: (name) => printing.lookupAmmoShots(shotsAsId, name, name),
     printingAmmoShots: (name) =>
       printing.lookupAmmoShots(loader.getAllAmmunition(), name, name),
   };

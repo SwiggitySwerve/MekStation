@@ -10,27 +10,55 @@ import {
   computeSupportPatchworkArmorWeight,
   extractSupportPatchworkArmor,
 } from '../../../packages/engine/src/utils/construction/vehicle/supportPatchworkArmor';
+import { BEHAVIOR_GOAL_PINS } from '../unit-construction-behavior';
+import {
+  ceilingBehaviorLocalSetting,
+  probeAeroPatchworkArmorCeiling,
+  probeCeilingCell,
+  probeMekPowerAmpCeiling,
+  probeTankStructureCeiling,
+} from '../unit-construction-ceiling-behavior';
+import {
+  probeMekGyroCeiling,
+  probeSupportVehiclePatchworkArmorCeiling,
+} from '../unit-construction-ceiling-blockers';
 import {
   applyJavaCeil,
-  CEILING_GOAL_PINS,
   CEILING_RULE_PINS,
-  ceilingBehaviorLocalSetting,
   classifyJavaCeil,
   isDistinguishingRawInput,
   JAVA_CEIL_INCREMENTS,
   matchingJavaCeils,
-  probeAeroPatchworkArmorCeiling,
-  probeCeilingCell,
-  probeMekGyroCeiling,
-  probeMekPowerAmpCeiling,
-  probeSupportVehiclePatchworkArmorCeiling,
-  probeTankStructureCeiling,
   type JavaCeilIncrement,
-} from '../unit-construction-ceiling-behavior';
-import {
-  observeCeiling,
-  type ISettingContext,
-} from '../unit-construction-settings';
+} from '../unit-construction-ceiling-core';
+import { type ISettingContext } from '../unit-construction-settings';
+
+/** A Mech weight result that weighs nothing but its retained equipment. */
+function retainedOnlyMechWeight(retained: number) {
+  return {
+    weights: {
+      engineWeight: 0,
+      gyroWeight: 0,
+      structureWeight: 0,
+      cockpitWeight: 0,
+      heatSinkWeight: 0,
+      armorWeight: 0,
+      jumpJetWeight: 0,
+      conversionWeight: 0,
+      retainedEquipmentWeight: retained,
+      totalStructuralWeight: retained,
+    },
+    heatSinkSummary: {
+      total: 10,
+      free: 10,
+      extra: 0,
+      weight: 0,
+      criticalSlots: 0,
+      dissipation: 10,
+    },
+    jumpJetSlots: 0,
+  } as never;
+}
 
 function makeContext(family: string, verifierClass: string): ISettingContext {
   return {
@@ -55,25 +83,6 @@ describe('unit-construction-ceiling-behavior: cycle-free boundary & pins', () =>
     for (const stmt of settingsImports ?? []) {
       expect(stmt.startsWith('import type ')).toBe(true);
     }
-  });
-
-  test('goalPins match config/reference-policy/derivation.json', () => {
-    const derivationPath = path.resolve(
-      __dirname,
-      '../../../config/reference-policy/derivation.json',
-    );
-    const derivation = JSON.parse(fs.readFileSync(derivationPath, 'utf8')) as {
-      goalPins: {
-        megamek: string;
-        megameklab: string;
-        mekhq: string;
-        'mm-data': string;
-      };
-    };
-    expect(CEILING_GOAL_PINS.megamek).toBe(derivation.goalPins.megamek);
-    expect(CEILING_GOAL_PINS.megameklab).toBe(derivation.goalPins.megameklab);
-    expect(CEILING_GOAL_PINS.mekhq).toBe(derivation.goalPins.mekhq);
-    expect(CEILING_GOAL_PINS.mmData).toBe(derivation.goalPins['mm-data']);
   });
 
   test('covers all 6 remaining getWeightCeiling* gap cells with pinned Java citations', () => {
@@ -113,7 +122,7 @@ describe('unit-construction-ceiling-behavior: cycle-free boundary & pins', () =>
       const pinKey = `${cell.verifierClass}:${cell.key}`;
       const pin = CEILING_RULE_PINS[pinKey];
       expect(pin).toBeDefined();
-      expect(pin.megamekCommit).toBe(CEILING_GOAL_PINS.megamek);
+      expect(pin.megamekCommit).toBe(BEHAVIOR_GOAL_PINS.megamek);
       expect(pin.site).toMatch(/\.java:\d+/);
     }
     expect(
@@ -162,9 +171,9 @@ describe('Java Ceil candidate increment discrimination', () => {
   });
 
   test('the settings adapter considers all five Java increments and refuses ambiguous observations', () => {
-    expect(observeCeiling(2.3, 2.5)).toBeUndefined();
+    expect(classifyJavaCeil(2.3, 2.5)).toBeUndefined();
     for (const step of JAVA_CEIL_INCREMENTS) {
-      expect(observeCeiling(1.1234, applyJavaCeil(1.1234, step))).toBe(step);
+      expect(classifyJavaCeil(1.1234, applyJavaCeil(1.1234, step))).toBe(step);
     }
   });
 
@@ -183,7 +192,7 @@ describe('Java Ceil candidate increment discrimination', () => {
 
 describe('provable behavioral ceiling probes (real production calculators)', () => {
   test('vehicles/TestTank getWeightCeilingStructure observes HALF_TON via computeVehicleStructureWeight', () => {
-    const res = probeTankStructureCeiling({ observeCeiling });
+    const res = probeTankStructureCeiling();
     expect(res.status).toBe('observed');
     expect(res.value).toBe('HALF_TON');
     expect(res.owner).toContain(
@@ -199,24 +208,18 @@ describe('provable behavioral ceiling probes (real production calculators)', () 
       res.stimuli.some((s) => s.kind === 'exact-boundary' && s.passed),
     ).toBe(true);
 
-    const localWithObserve = ceilingBehaviorLocalSetting(
+    const local = ceilingBehaviorLocalSetting(
       'getWeightCeilingStructure',
       makeContext('vehicles', 'TestTank'),
-      { observeCeiling },
     );
-    expect(localWithObserve).toEqual({
+    expect(local).toEqual({
       value: 'HALF_TON',
       owner: res.owner,
     });
-    const localStandalone = ceilingBehaviorLocalSetting(
-      'getWeightCeilingStructure',
-      makeContext('vehicles', 'TestTank'),
-    );
-    expect(localStandalone).toEqual(localWithObserve);
   });
 
   test('aerospace/TestAero getWeightCeilingArmor observes HALF_TON via patchwork resolveAerospaceSourceArmor', () => {
-    const res = probeAeroPatchworkArmorCeiling({ observeCeiling });
+    const res = probeAeroPatchworkArmorCeiling();
     expect(res.status).toBe('observed');
     expect(res.value).toBe('HALF_TON');
     expect(res.owner).toContain(
@@ -233,7 +236,6 @@ describe('provable behavioral ceiling probes (real production calculators)', () 
     const local = ceilingBehaviorLocalSetting(
       'getWeightCeilingArmor',
       makeContext('aerospace', 'TestAero'),
-      { observeCeiling },
     );
     expect(local).toEqual({
       value: 'HALF_TON',
@@ -242,7 +244,7 @@ describe('provable behavioral ceiling probes (real production calculators)', () 
   });
 
   test('battlemechs/TestMek getWeightCeilingPowerAmp observes HALF_TON via getEditorMechWeight -> getRetainedSystemWeightBreakdown', () => {
-    const res = probeMekPowerAmpCeiling({ observeCeiling });
+    const res = probeMekPowerAmpCeiling();
     expect(res.status).toBe('observed');
     expect(res.value).toBe('HALF_TON');
     expect(res.owner).toContain(
@@ -264,7 +266,6 @@ describe('provable behavioral ceiling probes (real production calculators)', () 
     const local = ceilingBehaviorLocalSetting(
       'getWeightCeilingPowerAmp',
       makeContext('battlemechs', 'TestMek'),
-      { observeCeiling },
     );
     expect(local).toEqual({
       value: 'HALF_TON',
@@ -273,9 +274,7 @@ describe('provable behavioral ceiling probes (real production calculators)', () 
   });
 
   test('vehicles/TestSupportVehicle getWeightCeilingArmor observes HALF_TON via SupportVehicle patchwork owner across subtypes', () => {
-    const res = probeSupportVehiclePatchworkArmorCeiling('vehicles', {
-      observeCeiling,
-    });
+    const res = probeSupportVehiclePatchworkArmorCeiling('vehicles');
     expect(res.status).toBe('observed');
     expect(res.value).toBe('HALF_TON');
     expect(res.eliminatedCandidates).toEqual([
@@ -312,29 +311,20 @@ describe('provable behavioral ceiling probes (real production calculators)', () 
     ).toBe(true);
     expect(res.stimuli.every((s) => s.passed)).toBe(true);
 
-    const localWithObserve = ceilingBehaviorLocalSetting(
+    const local = ceilingBehaviorLocalSetting(
       'getWeightCeilingArmor',
       makeContext('vehicles', 'TestSupportVehicle'),
-      { observeCeiling },
     );
-    expect(localWithObserve).toEqual({
+    expect(local).toEqual({
       value: 'HALF_TON',
       owner: res.owner,
     });
-    expect(
-      ceilingBehaviorLocalSetting(
-        'getWeightCeilingArmor',
-        makeContext('vehicles', 'TestSupportVehicle'),
-      ),
-    ).toEqual(localWithObserve);
   });
 });
 
 describe('true blockers fail closed honestly (never hardcode or infer)', () => {
   test('aerospace/TestSupportVehicle getWeightCeilingArmor reports blocked with live 50 t / 4 t uniform controls and native FWS patchwork refusal controls', () => {
-    const res = probeSupportVehiclePatchworkArmorCeiling('aerospace', {
-      observeCeiling,
-    });
+    const res = probeSupportVehiclePatchworkArmorCeiling('aerospace');
     expect(res.status).toBe('blocked');
     expect(res.value).toBeNull();
     expect(res.owner).toBeNull();
@@ -380,28 +370,21 @@ describe('true blockers fail closed honestly (never hardcode or infer)', () => {
       expect(control.detail).toContain('FWS_PATCHWORK_UNSUPPORTED_REASON');
     }
 
-    const localWithObserve = ceilingBehaviorLocalSetting(
+    const local = ceilingBehaviorLocalSetting(
       'getWeightCeilingArmor',
       makeContext('aerospace', 'TestSupportVehicle'),
-      { observeCeiling },
     );
-    expect(localWithObserve).toBeDefined();
-    expect(localWithObserve && 'gap' in localWithObserve).toBe(true);
-    if (localWithObserve && 'gap' in localWithObserve) {
-      expect(localWithObserve.gap).toMatch(/^blocked:/);
-      expect(localWithObserve.gap).toContain(FWS_PATCHWORK_UNSUPPORTED_REASON);
-      expect(localWithObserve.gap).toContain('0.167');
+    expect(local).toBeDefined();
+    expect(local && 'gap' in local).toBe(true);
+    if (local && 'gap' in local) {
+      expect(local.gap).toMatch(/^blocked:/);
+      expect(local.gap).toContain(FWS_PATCHWORK_UNSUPPORTED_REASON);
+      expect(local.gap).toContain('0.167');
     }
-    expect(
-      ceilingBehaviorLocalSetting(
-        'getWeightCeilingArmor',
-        makeContext('aerospace', 'TestSupportVehicle'),
-      ),
-    ).toEqual(localWithObserve);
   });
 
   test('battlemechs/TestMek getWeightCeilingGyro rules out TON but reports mathematical unobservability among finer steps', () => {
-    const res = probeMekGyroCeiling({ observeCeiling });
+    const res = probeMekGyroCeiling();
     expect(res.status).toBe('unobservable');
     expect(res.value).toBeNull();
     expect(res.eliminatedCandidates).toEqual(['TON']);
@@ -416,7 +399,6 @@ describe('true blockers fail closed honestly (never hardcode or infer)', () => {
     const local = ceilingBehaviorLocalSetting(
       'getWeightCeilingGyro',
       makeContext('battlemechs', 'TestMek'),
-      { observeCeiling },
     );
     expect(local).toBeDefined();
     expect(local && 'gap' in local).toBe(true);
@@ -477,7 +459,6 @@ describe('true blockers fail closed honestly (never hardcode or infer)', () => {
         [GyroType.NONE]: 0.0,
       };
       const res = probeMekGyroCeiling({
-        observeCeiling,
         overrides: {
           calculateGyroWeight: (rating, gyroType) => {
             const raw = Math.ceil(rating / 100) * multByType[gyroType];
@@ -517,9 +498,7 @@ describe('unhandled combinations return undefined', () => {
     'returns undefined for unhandled (%s, %s/%s)',
     (key, family, verifierClass) => {
       expect(
-        ceilingBehaviorLocalSetting(key, makeContext(family, verifierClass), {
-          observeCeiling,
-        }),
+        ceilingBehaviorLocalSetting(key, makeContext(family, verifierClass)),
       ).toBeUndefined();
       expect(probeCeilingCell(key, family, verifierClass)).toBeUndefined();
     },
@@ -600,29 +579,7 @@ describe('candidate discrimination & fail-closed behavioral proofs (mutated calc
             const retained = needsAmp
               ? applyJavaCeil(energyTons / 10, step)
               : 0;
-            return {
-              weights: {
-                engineWeight: 0,
-                gyroWeight: 0,
-                structureWeight: 0,
-                cockpitWeight: 0,
-                heatSinkWeight: 0,
-                armorWeight: 0,
-                jumpJetWeight: 0,
-                conversionWeight: 0,
-                retainedEquipmentWeight: retained,
-                totalStructuralWeight: retained,
-              },
-              heatSinkSummary: {
-                total: 10,
-                free: 10,
-                extra: 0,
-                weight: 0,
-                criticalSlots: 0,
-                dissipation: 10,
-              },
-              jumpJetSlots: 0,
-            } as never;
+            return retainedOnlyMechWeight(retained);
           },
         },
       });
@@ -902,7 +859,7 @@ describe('candidate discrimination & fail-closed behavioral proofs (mutated calc
     },
   );
 
-  test('ground support patchwork probe fails closed on per-loc rounding, small-SV kg divergence, accepted incomplete BLK, or observeCeiling disagreement', () => {
+  test('ground support patchwork probe fails closed on per-loc rounding, small-SV kg divergence, or accepted incomplete BLK', () => {
     const parser = new BlkParserService();
 
     // Ground per-location rounding bug (0.25 + 0.25 -> 1.0 instead of 0.5)
@@ -962,13 +919,6 @@ describe('candidate discrimination & fail-closed behavioral proofs (mutated calc
     );
     expect(groundAcceptsIncomplete.status).toBe('drift');
     expect(groundAcceptsIncomplete.value).toBeNull();
-
-    // observeCeiling disagreement on ground SV
-    expect(
-      probeSupportVehiclePatchworkArmorCeiling('vehicles', {
-        observeCeiling: () => 'TON',
-      }).status,
-    ).toBe('drift');
   });
 
   test('mech gyro probe observes TON if calculator rounded 1.5 t up to 2.0 t', () => {
@@ -994,7 +944,7 @@ describe('candidate discrimination & fail-closed behavioral proofs (mutated calc
     expect(res.value).toBe('TON');
   });
 
-  test('mech gyro probe fails closed as drift on inconsistent outputs, thrown errors, NaN, or observeCeiling disagreement', () => {
+  test('mech gyro probe fails closed as drift on inconsistent outputs, thrown errors, or NaN', () => {
     const inconsistent = probeMekGyroCeiling({
       overrides: {
         calculateGyroWeight: (rating, gyroType) =>
@@ -1025,19 +975,9 @@ describe('candidate discrimination & fail-closed behavioral proofs (mutated calc
     expect(thrown.status).toBe('drift');
     expect(thrown.value).toBeNull();
     expect(thrown.reason).toContain('boom');
-
-    const disagreedObserve = probeMekGyroCeiling({
-      observeCeiling: () => 'HALF_TON',
-      overrides: {
-        calculateGyroWeight: (rating, gyroType) =>
-          applyJavaCeil(calculateGyroWeight(rating, gyroType), 'TON'),
-      },
-    });
-    expect(disagreedObserve.status).toBe('drift');
-    expect(disagreedObserve.value).toBeNull();
   });
 
-  test('fails closed on exact-boundary phantom bump, negative-control leakage, or observeCeiling disagreement', () => {
+  test('fails closed on exact-boundary phantom bump or negative-control leakage', () => {
     const phantomTank = probeTankStructureCeiling({
       overrides: {
         computeVehicleStructureWeight: (tonnage, structureType) => {
@@ -1059,29 +999,7 @@ describe('candidate discrimination & fail-closed behavioral proofs (mutated calc
             0,
           );
           const retained = applyJavaCeil(energyTons / 10, 'HALF_TON');
-          return {
-            weights: {
-              engineWeight: 0,
-              gyroWeight: 0,
-              structureWeight: 0,
-              cockpitWeight: 0,
-              heatSinkWeight: 0,
-              armorWeight: 0,
-              jumpJetWeight: 0,
-              conversionWeight: 0,
-              retainedEquipmentWeight: retained,
-              totalStructuralWeight: retained,
-            },
-            heatSinkSummary: {
-              total: 10,
-              free: 10,
-              extra: 0,
-              weight: 0,
-              criticalSlots: 0,
-              dissipation: 10,
-            },
-            jumpJetSlots: 0,
-          } as never;
+          return retainedOnlyMechWeight(retained);
         },
       },
     });
@@ -1131,11 +1049,5 @@ describe('candidate discrimination & fail-closed behavioral proofs (mutated calc
     });
     expect(perLocRoundedAero.status).toBe('drift');
     expect(perLocRoundedAero.value).toBeNull();
-
-    const disagreedObserve = probeTankStructureCeiling({
-      observeCeiling: () => 'TON',
-    });
-    expect(disagreedObserve.status).toBe('drift');
-    expect(disagreedObserve.value).toBeNull();
   });
 });

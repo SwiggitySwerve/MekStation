@@ -22,6 +22,24 @@ import {
   writeDeltaReport,
 } from './vehicle-aero-bv-delta';
 
+/** Writes one construction report as summary and rows; a failed one fails the run. */
+function writeConstructionReport<T extends { readonly ok: boolean }>(
+  out: string,
+  name: 'validity' | 'weight' | 'quantity',
+  summary: T,
+  rows: readonly unknown[],
+): void {
+  fs.writeFileSync(
+    path.join(out, `construction-${name}-report.json`),
+    JSON.stringify(summary, null, 2) + '\n',
+  );
+  fs.writeFileSync(
+    path.join(out, `construction-${name}-rows.jsonl`),
+    rows.map((row) => JSON.stringify(row)).join('\n') + '\n',
+  );
+  if (!summary.ok) process.exitCode = 1;
+}
+
 export function main(): void {
   const arg = (name: string) => {
     const index = process.argv.indexOf(name);
@@ -69,15 +87,7 @@ export function main(): void {
   if (includeConstruction) {
     const { rows, ...summary } = buildValidityReport(converted, references);
     const out = arg('--out');
-    fs.writeFileSync(
-      path.join(out, 'construction-validity-report.json'),
-      JSON.stringify(summary, null, 2) + '\n',
-    );
-    fs.writeFileSync(
-      path.join(out, 'construction-validity-rows.jsonl'),
-      rows.map((row) => JSON.stringify(row)).join('\n') + '\n',
-    );
-    if (!summary.ok) process.exitCode = 1;
+    writeConstructionReport(out, 'validity', summary, rows);
   }
   const out = arg('--out');
   if (!includeWeights && !includeQuantities) return;
@@ -97,23 +107,12 @@ export function main(): void {
       extra,
     );
     if (numericAudit) weights = rows;
-    fs.writeFileSync(
-      path.join(out, 'construction-weight-report.json'),
-      JSON.stringify(
-        {
-          ...summary,
-          referenceSha256,
-          extraInputSha256,
-        },
-        null,
-        2,
-      ) + '\n',
+    writeConstructionReport(
+      out,
+      'weight',
+      { ...summary, referenceSha256, extraInputSha256 },
+      rows,
     );
-    fs.writeFileSync(
-      path.join(out, 'construction-weight-rows.jsonl'),
-      rows.map((row) => JSON.stringify(row)).join('\n') + '\n',
-    );
-    if (!summary.ok) process.exitCode = 1;
   }
   if (includeQuantities) {
     const { rows, ...summary } = buildQuantityReport(
@@ -125,23 +124,12 @@ export function main(): void {
       referenceIdentity,
     );
     if (numericAudit) quantities = rows;
-    fs.writeFileSync(
-      path.join(out, 'construction-quantity-report.json'),
-      JSON.stringify(
-        {
-          ...summary,
-          referenceSha256,
-          extraInputSha256,
-        },
-        null,
-        2,
-      ) + '\n',
+    writeConstructionReport(
+      out,
+      'quantity',
+      { ...summary, referenceSha256, extraInputSha256 },
+      rows,
     );
-    fs.writeFileSync(
-      path.join(out, 'construction-quantity-rows.jsonl'),
-      rows.map((row) => JSON.stringify(row)).join('\n') + '\n',
-    );
-    if (!summary.ok) process.exitCode = 1;
   }
   if (numericAudit) {
     if (

@@ -1,7 +1,6 @@
 /**
  * Compare the default with artist-labeled alternatives for the same body.
  * Each choice is local to this run, with both source meshes preserved.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';
 import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';

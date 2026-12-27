@@ -1,6 +1,5 @@
 /**
  * Audit every surviving attachment on the actual damaged artist surfaces.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { Box3 } from 'three';
 

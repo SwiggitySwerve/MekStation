@@ -2,7 +2,6 @@
  * A protected helmet can carry a recessed six-cell launcher across the
  * glass mask. Register a shallow insert on the existing holes. Never edit
  * the helmet or promote that observation to a successful weapon removal.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

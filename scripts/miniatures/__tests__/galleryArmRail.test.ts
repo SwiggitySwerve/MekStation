@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -117,7 +116,6 @@ itWithModels(
         },
       ]);
       expect(crosses(printed, fragmentTree(mesh, rail))).toBe(true);
-      expect(crosses(printed, fragmentTree(mesh, hand))).toBe(false);
       // The fist the check knows is the one the arm rail cuts at the wrist.
       const { bounds } = table.sectionCuts!.find(
         (c) => c.section === S.RIGHT_HAND,

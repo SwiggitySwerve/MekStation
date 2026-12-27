@@ -2,7 +2,6 @@
  * A pair of closed, sloping doors flanks the center armor. Fit the
  * removable racks over those doors and retain the original castings.
  * Blank covers provide no evidence of an original tube count or removal.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

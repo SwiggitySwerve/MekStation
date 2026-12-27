@@ -1,3 +1,5 @@
+import type { NumericAuditSummary } from './unit-numeric-audit';
+
 /**
  * Single owner of stage provenance classification and sum-to-total accounting
  * invariants for the Phase 2 numerical audit (`scripts/unit-parity/unit-numeric-audit.ts`).
@@ -14,6 +16,7 @@ import {
   isCalculationFinding,
 } from '../../packages/engine/src/utils/validation/calculationAudit';
 import { FAMILIES } from './unit-bv-parity';
+import { VERIFIER_CLASSES } from './unit-construction-settings';
 import { STAGE_KEYS } from './unit-numeric-bv-stages';
 
 export const STAGE_PROVENANCE_KINDS = [
@@ -37,17 +40,9 @@ const CALCULATION_STATUSES: readonly CalculationStatus[] = [
 ];
 
 /** Pinned MegaMek construction verifier classes mapped to live local owners. */
-export const KNOWN_CONSTRUCTION_VERIFIERS: ReadonlySet<string> = new Set([
-  'TestMek',
-  'TestTank',
-  'TestSupportVehicle',
-  'TestAero',
-  'TestSmallCraft',
-  'TestAdvancedAerospace',
-  'TestBattleArmor',
-  'TestProtoMek',
-  'TestInfantry',
-]);
+export const KNOWN_CONSTRUCTION_VERIFIERS: ReadonlySet<string> = new Set(
+  VERIFIER_CLASSES,
+);
 
 export const KNOWN_BV_FAMILIES: ReadonlySet<string> = new Set(FAMILIES);
 
@@ -124,25 +119,15 @@ export function emptyProvenanceStats(): IProvenanceStats {
 }
 
 export function emptyProvenanceBreakdown(): ProvenanceBreakdown {
-  return {
-    'independent-production': emptyProvenanceStats(),
-    'audit-only-comparison': emptyProvenanceStats(),
-    'reference-only-java': emptyProvenanceStats(),
-    'projection-copy-identity': emptyProvenanceStats(),
-    'audit-only-reconstruction': emptyProvenanceStats(),
-    unclassified: emptyProvenanceStats(),
-  };
+  return Object.fromEntries(
+    STAGE_PROVENANCE_KINDS.map((kind) => [kind, emptyProvenanceStats()]),
+  ) as ProvenanceBreakdown;
 }
 
 export function emptyProvenanceCountMap(): ProvenanceCountMap {
-  return {
-    'independent-production': 0,
-    'audit-only-comparison': 0,
-    'reference-only-java': 0,
-    'projection-copy-identity': 0,
-    'audit-only-reconstruction': 0,
-    unclassified: 0,
-  };
+  return Object.fromEntries(
+    STAGE_PROVENANCE_KINDS.map((kind) => [kind, 0]),
+  ) as ProvenanceCountMap;
 }
 
 export function copyIndependentCoverage(
@@ -228,8 +213,7 @@ export function classifyConstructionStageProvenance(
     stageId === 'mass.total' ||
     stageId === 'quantity.weightExact' ||
     stageId === 'quantity.weightDesign' ||
-    stageId === 'quantity.armorPoints' ||
-    (stageId.startsWith('mass.group.') && stageId.length > 'mass.group.'.length)
+    stageId === 'quantity.armorPoints'
   ) {
     return KNOWN_CONSTRUCTION_VERIFIERS.has(verifierClass)
       ? 'independent-production'
@@ -305,61 +289,18 @@ export function classifyBattleValueStageProvenance(
   return 'unclassified';
 }
 
-export interface IProvenanceReportShape {
-  readonly rows: number;
-  readonly stages: number;
-  readonly findings: number;
-  readonly byProvenance: Readonly<ProvenanceBreakdown>;
-  readonly independentCoverage: Readonly<IProvenanceStats>;
-  readonly construction: {
-    readonly rows: number;
-    readonly stages: number;
-    readonly findings: number;
-    readonly counts: Readonly<Record<CalculationStatus, number>>;
-    readonly byProvenance: Readonly<ProvenanceBreakdown>;
-    readonly independentCoverage: Readonly<IProvenanceStats>;
-    readonly termCoverage: {
-      readonly reference: number;
-      readonly compared: number;
-      readonly grouped: number;
-      readonly unavailable: number;
-      readonly fullyComparedRows: number;
-      readonly comparedProduction: number;
-      readonly comparedAuditOnly: number;
-      readonly comparedUnclassified: number;
-      readonly fullyProductionComparedRows: number;
-    };
-  };
-  readonly battleValue: {
-    readonly rows: number;
-    readonly stages: number;
-    readonly findings: number;
-    readonly counts: Readonly<Record<CalculationStatus, number>>;
-    readonly byProvenance: Readonly<ProvenanceBreakdown>;
-    readonly independentCoverage: Readonly<IProvenanceStats>;
-  };
-  readonly byFamily: Readonly<
-    Record<
-      string,
-      {
-        readonly rows: number;
-        readonly stages: number;
-        readonly findings: number;
-        readonly byProvenance: Readonly<ProvenanceBreakdown>;
-        readonly independentCoverage: Readonly<IProvenanceStats>;
-      }
-    >
-  >;
-  readonly byStage: Readonly<
-    Record<
-      string,
-      {
-        readonly counts: Readonly<Record<CalculationStatus, number>>;
-        readonly provenance: Readonly<ProvenanceCountMap>;
-      }
-    >
-  >;
-}
+export type IProvenanceReportShape = Pick<
+  NumericAuditSummary,
+  | 'rows'
+  | 'stages'
+  | 'findings'
+  | 'byProvenance'
+  | 'independentCoverage'
+  | 'construction'
+  | 'battleValue'
+  | 'byFamily'
+  | 'byStage'
+>;
 
 function assertStatsEqual(
   actual: Readonly<IProvenanceStats>,
@@ -561,9 +502,9 @@ export function assertReportProvenanceInvariants(
   }
 
   const tc = report.construction.termCoverage;
-  if (tc.compared + tc.grouped + tc.unavailable !== tc.reference) {
+  if (tc.compared + tc.unavailable !== tc.reference) {
     throw new Error(
-      `termCoverage sum mismatch: ${tc.compared} + ${tc.grouped} + ${tc.unavailable} != ${tc.reference}`,
+      `termCoverage sum mismatch: ${tc.compared} + ${tc.unavailable} != ${tc.reference}`,
     );
   }
   if (

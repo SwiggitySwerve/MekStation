@@ -94,6 +94,14 @@ test('git diff counts an actual non-ASCII changed unit path', (t) => {
 });
 
 const unit = { id: 'x-y', chassis: 'X', model: 'Y', name: 'X Y' };
+const prChecks = () =>
+  parse(
+    fs.readFileSync(path.join(root, '.github/workflows/pr-checks.yml'), 'utf8'),
+  );
+const fixedTests = () =>
+  CI_SUITES.flatMap(({ files }) =>
+    files.map((file) => ({ file, project: 'chromium', key: file })),
+  );
 test('fields-near reaches transitive fixture/helper consumers; bare chassis and distant fields do not', () => {
   const text = new Map([
     ['e2e/fixtures/unit.json', "chassis: 'X',\nmodel: 'Y'"],
@@ -124,9 +132,7 @@ test('id tokens and full names match, and cyclic helper imports terminate', () =
 
 test('no unit change returns empty without reading a repository and preserves the exact plan bytes', () => {
   assert.deepEqual(refsForFiles('/nonexistent', ['src/example.ts']).specs, []);
-  const tests = CI_SUITES.flatMap(({ files }) =>
-    files.map((file) => ({ file, project: 'chromium', key: file })),
-  );
+  const tests = fixedTests();
   const timing = {
     version: 1,
     milliseconds: Object.fromEntries(tests.map(({ key }) => [key, 100])),
@@ -189,9 +195,7 @@ test('data invocation pins its shard, workers, output and configured retry polic
 });
 
 test('the workflow transports the generated JSON to all existing shard invocations and skips empty data', () => {
-  const { jobs } = parse(
-    fs.readFileSync(path.join(root, '.github/workflows/pr-checks.yml'), 'utf8'),
-  );
+  const { jobs } = prChecks();
   // The shard detects the changes itself; the base it compares with is HEAD^1.
   assert.equal(jobs.e2e.steps[0].with['fetch-depth'], 2);
   const at = (name) => jobs.e2e.steps.findIndex((step) => step.name === name);
@@ -253,9 +257,7 @@ test('the workflow transports the generated JSON to all existing shard invocatio
 });
 
 test('each PR shard uploads distinct artifacts and scans every suite for retry-passes', () => {
-  const { jobs } = parse(
-    fs.readFileSync(path.join(root, '.github/workflows/pr-checks.yml'), 'utf8'),
-  );
+  const { jobs } = prChecks();
   const suites = suitesForDataSpecs(['e2e/battle-view-3d.spec.ts']);
   const uploads = jobs.e2e.steps.filter(({ uses }) =>
     uses?.startsWith('actions/upload-artifact@'),
@@ -283,9 +285,7 @@ test('each PR shard uploads distinct artifacts and scans every suite for retry-p
 });
 
 test('data files are allocated by measured file weight; unmeasured tests take the average', () => {
-  const fixed = CI_SUITES.flatMap(({ files }) =>
-    files.map((file) => ({ file, project: 'chromium', key: file })),
-  );
+  const fixed = fixedTests();
   const data = ['e2e/battle-view-3d.spec.ts', 'e2e/unknown.spec.ts'];
   const added = [
     'battle-view-3d.spec.ts',

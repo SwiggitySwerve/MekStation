@@ -8,11 +8,7 @@
  * error strings, or committed test fixtures, and reports every refusal,
  * unexpected skip, fallback/unsupported path, and drift honestly.
  *
- * Pinned reference commits (`config/reference-policy/derivation.json` `goalPins`):
- * - megamek:    `48fcb2f64a1b3f2d575707ce5653dad64927b587`
- * - megameklab: `62bf19360382049e2e6a1e8f24e859e27bdc5878`
- * - mm-data:    `50f7efef0c9f775b0258f8283525ed4f906e1985`
- * - mekhq:      `e7adc2c6f3b17ec8ad243d30843e22207fe935e4`
+ * Pinned reference commits: `BEHAVIOR_GOAL_PINS` below.
  */
 import type {
   ISettingContext,
@@ -326,7 +322,7 @@ function resolveJavaNumericOption(
   return { ok: true, value: raw };
 }
 
-function isBehaviorCellId(id: string): id is BehaviorCellId {
+export function isBehaviorCellId(id: string): id is BehaviorCellId {
   return Object.hasOwn(CELL_DESIGN_SPECS, id);
 }
 

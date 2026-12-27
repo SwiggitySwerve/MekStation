@@ -2,7 +2,6 @@
  * Two printed lenses can occupy the same arm as one stock laser.
  * Replace only the removable insert in the review copy, preserving the
  * observed lens count and the unresolved stock warning.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

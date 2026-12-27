@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -23,14 +22,12 @@ import { matchesBarrel } from '../gallery/barrels';
 import { legContacts, nestedLeg } from '../gallery/cutsLegSeams';
 import { selectsExactly } from '../gallery/cutsShell';
 import { pairedDorsalGun } from '../gallery/dorsalGun';
-import { readGalleryJobs } from '../gallery/inputs';
 import { measureLevel } from '../gallery/measure';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace, removalShortfall } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { readStockPrint } from './galleryPrint.test-support';
 
 /** The mech's tonnage sets every gun's size. */
 const TONNAGE = 25;
@@ -45,15 +42,7 @@ function hawk() {
 }
 
 async function loadHawk() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs(['crimson-hawk-unknown']);
-  const rosters = new Map<string, IGalleryRoster>();
-  for (const id of job.body.variantIds)
-    rosters.set(id, await readGalleryRoster(id, C.BIPED));
-  const choice = selectGalleryPrint(job, recipes, rosters, directory);
+  const { job, print: choice } = await readStockPrint('crimson-hawk-unknown');
   expect(choice.score).toMatchObject({
     modelId: 'crimson-hawk-3',
     paired: 1,

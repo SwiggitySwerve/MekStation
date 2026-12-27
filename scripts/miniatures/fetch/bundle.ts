@@ -1,8 +1,6 @@
 /**
  * Cut a bundle into its members and check each one. A decoded bundle is its
  * member files joined end to end in index order, with nothing between them.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { relative, resolve, sep } from 'node:path';
 

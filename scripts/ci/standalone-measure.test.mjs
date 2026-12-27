@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Transform } from 'node:stream';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseEnv } from 'node:util';
@@ -88,7 +89,9 @@ function fixture(t, fault = '') {
     console.error('private-sentinel https://private.invalid/');
     if (fault === 'early') process.exit(42);
     if (fault === 'runtime') console.error('[mp-boot] runtime load failed private-sentinel');
+    if (fault === 'runtime-unterminated') fs.writeSync(2, '[mp-boot] solo start failed private-sentinel');
     const stop = () => {
+      if (fault === 'runtime-shutdown') fs.writeSync(2, '[mp-boot] runtime load failed private-sentinel\\n');
       if (fault === 'hang' || fault === 'tree') return;
       if (fault === 'signal') process.kill(process.pid, 'SIGKILL');
       else process.exit(fault === 'nonzero' ? 19 : 0);
@@ -115,6 +118,10 @@ function fixture(t, fault = '') {
       if (fault === 'legacy') return console.log('> Ready on http://' + host + ':' + port);
       const message = {schema:'mekstation-packaged-listener-ready/v1', configuredHostname:host,
         boundAddress:host, family:'IPv4', port: fault === 'mismatch' ? port + 1 : port};
+      if (fault === 'schema') message.schema = 'wrong-schema';
+      if (fault === 'hostname') message.configuredHostname = 'localhost';
+      if (fault === 'address') message.boundAddress = '127.0.0.2';
+      if (fault === 'family') message.family = 'IPv6';
       console.log('MEKSTATION_LISTENER_READY ' + (fault === 'malformed' ? '{private-sentinel' : JSON.stringify(message)));
     });
   `,
@@ -255,6 +262,23 @@ test('two complete processes use distinct writable copies, empty profiles, IPC s
   clean();
 });
 
+test('a directory in place of the deferred multiplayer bundle fails before launch', async (t) => {
+  const { imageDir, measure, clean } = fixture(t);
+  const file = path.join(
+    imageDir,
+    SERVER_RUNTIME_BUNDLE_DIR,
+    SERVER_RUNTIME_BUNDLES.multiplayerRuntime.output,
+  );
+  fs.unlinkSync(file);
+  fs.mkdirSync(file);
+  fs.writeFileSync(path.join(file, 'unexpected'), 'content');
+  const report = await measure();
+  assert.equal(report.ok, false);
+  assert.deepEqual(report.errors, ['runtime-bundles']);
+  assert.equal(report.trials.length, 0);
+  clean();
+});
+
 for (const file of [
   'server.next-config.json',
   serverEnv,
@@ -320,13 +344,22 @@ test('empty route coverage, traversal, missing chunks and malformed manifests fa
   }
 });
 
+const invalidMarkers = [
+  'malformed',
+  'mismatch',
+  'schema',
+  'hostname',
+  'address',
+  'family',
+];
 for (const fault of [
   'early',
   'mid',
   'legacy',
-  'mismatch',
-  'malformed',
+  ...invalidMarkers,
   'runtime',
+  'runtime-unterminated',
+  'runtime-shutdown',
   'nonzero',
   'signal',
   'hang',
@@ -343,9 +376,9 @@ for (const fault of [
     assert.equal(report.ok, false);
     const [trial] = report.trials;
     assert.ok(trial.errors.length && trial.processExit.verifiedDead);
-    if (['early', 'legacy', 'mismatch', 'malformed', 'hang'].includes(fault))
+    if (['early', 'legacy', 'hang'].includes(fault))
       assert.equal(trial.readyMs, null);
-    if (['nonzero', 'signal'].includes(fault))
+    if (['nonzero', 'signal', 'runtime-shutdown'].includes(fault))
       assert.equal(trial.requests.filter((r) => r.ok).length, 6);
     if (fault === 'nonzero') assert.equal(trial.processExit.exitCode, 19);
     if (fault === 'signal' && process.platform !== 'win32')
@@ -353,9 +386,17 @@ for (const fault of [
     if (fault === 'hang') assert.ok(trial.processExit.forcedKill);
     if (['legacy', 'hang'].includes(fault))
       assert.ok(trial.errors.includes('startup-timeout'));
-    if (['malformed', 'mismatch'].includes(fault))
-      assert.ok(trial.errors.includes('readiness'));
-    if (fault === 'runtime') assert.ok(trial.errors.includes('runtime'));
+    if (invalidMarkers.includes(fault)) {
+      assert.deepEqual(trial.errors, ['readiness']);
+      assert.equal(trial.readyMs, null);
+      assert.equal(trial.requests.length, 0);
+    }
+    if (fault.startsWith('runtime')) {
+      assert.deepEqual(trial.errors, ['runtime']);
+      assert.equal(trial.stderrLines, 2);
+      assert.equal(trial.processExit.exitCode, 0);
+      assert.equal(trial.processExit.forcedKill, false);
+    }
     if (fault === 'mid') assert.equal(trial.processExit.exitCode, 17);
     clean();
   });
@@ -402,6 +443,44 @@ test('the native probe cannot inherit parent Node options', (t) => {
   assert.equal(fs.existsSync(flag), false);
   assert.equal(result.status, 0, result.stdout);
   clean();
+});
+
+test('read-only source directories keep their modes and leave no disposable copy', async (t) => {
+  const { imageDir, tmpRoot, measure, clean } = fixture(t);
+  const folders = ['.next/static', '.next/static/chunks'];
+  try {
+    for (const dir of folders) fs.chmodSync(path.join(imageDir, dir), 0o555);
+    const modes = () =>
+      folders.map((dir) => fs.statSync(path.join(imageDir, dir)).mode);
+    const before = modes();
+    const report = await measure({ trials: 2 });
+    assert.deepEqual(report.errors, []);
+    assert.ok(report.ok);
+    assert.equal(report.summary.httpRequestCount, 12);
+    assert.deepEqual(modes(), before);
+    clean();
+
+    // The copier also restores permissions after a partial write.
+    const copy = fs.promises.copyFile;
+    t.mock.method(fs.promises, 'copyFile', async (from, to) => {
+      await copy(from, to);
+      if (path.basename(from) === 'app.js') throw new Error('copy failed');
+    });
+    const partial = await measure();
+    assert.deepEqual(partial.errors, ['copy']);
+    assert.deepEqual(modes(), before);
+    clean();
+  } finally {
+    // Keep the fixture removable even if a failed cleanup leaves a copy.
+    const copies = fs
+      .readdirSync(tmpRoot)
+      .map((name) => path.join(tmpRoot, name, 'image'));
+    for (const root of [imageDir, ...copies])
+      for (const dir of folders) {
+        const target = path.join(root, dir);
+        if (fs.existsSync(target)) fs.chmodSync(target, 0o755);
+      }
+  }
 });
 
 test('reports the original failure and failed cleanup, then stops further trials', async (t) => {
@@ -501,6 +580,58 @@ test('an input changed to a link between trials never reaches the second probe',
   mock.mock.restore();
   assert.equal(report.trials.length, 1);
   assert.deepEqual(report.errors, ['copy']);
+  clean();
+});
+
+test('invalid timeouts cannot start a server', async (t) => {
+  const { measure, clean } = fixture(t);
+  const launch = t.mock.method(ChildProcess.prototype, 'spawn', () => {
+    throw new Error('Unexpected server launch');
+  });
+  for (const options of [
+    { startupTimeoutMs: -1 },
+    { requestTimeoutMs: 2 ** 31 },
+    { shutdownTimeoutMs: Infinity },
+    { shutdownTimeoutMs: '100' },
+    { startupTimeoutMs: 0.5 },
+  ]) {
+    const report = await measure(options);
+    assert.equal(launch.mock.callCount(), 0);
+    assert.deepEqual(report.errors, ['trial']);
+    assert.deepEqual(report.trials, []);
+    clean();
+  }
+});
+
+test('reports a boot failure delivered on stderr after exit', async (t) => {
+  const { measure, clean } = fixture(t, 'runtime-shutdown');
+  const start = ChildProcess.prototype.spawn;
+  t.mock.method(ChildProcess.prototype, 'spawn', function (options) {
+    const result = start.call(this, options);
+    const exited = once(this, 'exit');
+    const chunks = [];
+    this.stderr = this.stderr.pipe(
+      new Transform({
+        transform(chunk, encoding, done) {
+          chunks.push(chunk);
+          done();
+        },
+        flush(done) {
+          exited.then(
+            () => setTimeout(() => done(null, Buffer.concat(chunks)), 100),
+            done,
+          );
+        },
+      }),
+    );
+    return result;
+  });
+  const report = await measure();
+  assert.equal(report.ok, false);
+  const [trial] = report.trials;
+  assert.equal(trial.processExit.verifiedDead, true);
+  assert.equal(trial.requests.filter((r) => r.ok).length, 6);
+  assert.deepEqual(trial.errors, ['runtime']);
   clean();
 });
 

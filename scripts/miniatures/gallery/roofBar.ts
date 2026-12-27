@@ -1,6 +1,5 @@
 /**
  * A transverse roof bar spans the shoulders but rests on the center mast.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

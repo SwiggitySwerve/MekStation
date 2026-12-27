@@ -1,12 +1,8 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { BoxGeometry, LatheGeometry, Vector2 } from 'three';
+import { LatheGeometry, Vector2 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { frameErrors } from '@/components/gameplay/miniatureHierarchy/frames';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { barrelAxis, barrelSupport } from '../gallery/barrelAxis';
@@ -16,6 +12,7 @@ import { readGalleryRoster } from '../gallery/rosters';
 import { selectGalleryPrint } from '../gallery/selection';
 import { supported } from '../gallery/stripCandidates';
 import { stripMesh, type IStripMesh } from '../gallery/stripMesh';
+import { platedBarrel } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -58,20 +55,7 @@ function jacket(
     outline.map(([r, y]) => new Vector2(r, y)),
     24,
   );
-  const plate = new BoxGeometry(6, 2, 6).translate(0, -1, 0);
-  const mesh = stripMesh(
-    [barrel, plate].map((g) => {
-      if (sign < 0) g.rotateZ(Math.PI);
-      return {
-        group: G.Upper,
-        material: M.Armor,
-        positions: Float32Array.from(g.getAttribute('position').array),
-        normals: Float32Array.from(g.getAttribute('normal').array),
-        indices: Uint32Array.from(g.getIndex()!.array),
-      };
-    }),
-    G.Upper,
-  );
+  const mesh = platedBarrel(barrel, sign);
   const { lo, hi } = mesh.shells[0];
   const c = supported(mesh, { kind: 'shell', shell: 0, lo, hi }, sign, 6)!;
   expect(c).toBeDefined();

@@ -2,7 +2,6 @@
  * Two long two-tube inserts sit flush with separate roof housings. The
  * opposing carrier takes a matched pair of shorter laser plugs. Inspect
  * each housing and its attachment on both prints before removing anything.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { parseStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import {

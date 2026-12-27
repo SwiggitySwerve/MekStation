@@ -1,6 +1,6 @@
 import type { Mesh, Vec3 } from '../mesh';
-import type { Side } from '../shapes';
 
+import { cutRect, type Side } from '../shapes';
 import { drum, loft, place } from '../solids';
 
 /** Joint drum facing forward, centred on the socket. */
@@ -25,16 +25,7 @@ export function wing(
   return loft(
     sections.map(([x, y0, y1, z0, z1]) => {
       const k = Math.min(bevel, (y1 - y0) / 3, (z1 - z0) / 3);
-      return [
-        [y0 + k, z0],
-        [y1 - k, z0],
-        [y1, z0 + k],
-        [y1, z1 - k],
-        [y1 - k, z1],
-        [y0 + k, z1],
-        [y0, z1 - k],
-        [y0, z0 + k],
-      ].map(([y, z]): Vec3 => [x * side, y, z]);
+      return cutRect(y0, y1, z0, z1, k).map(([y, z]): Vec3 => [x * side, y, z]);
     }),
   );
 }

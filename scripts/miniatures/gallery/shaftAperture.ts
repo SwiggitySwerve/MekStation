@@ -1,7 +1,6 @@
 /**
  * Read the annulus around a separate, protected laser insert along the actual
  * shaft. An opening can be much smaller than the laser behind the armor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -23,6 +22,7 @@ import { MechConfiguration as Config } from '@/types/unit/BattleMechInterfaces';
 import { moveShells } from '../gallery/moveShells';
 import { repairArm } from '../gallery/repairArm';
 import { stripMesh } from '../gallery/stripMesh';
+import { geometrySurface } from './geometrySurface.test-support';
 
 function box(
   group: G,
@@ -30,14 +30,11 @@ function box(
   size: FrameVec3,
   material = M.Armor,
 ): IMiniatureSurface {
-  const mesh = new BoxGeometry(...size).translate(...at);
-  return {
-    group,
+  return geometrySurface(
+    new BoxGeometry(...size).translate(...at),
     material,
-    positions: new Float32Array(mesh.getAttribute('position').array),
-    normals: new Float32Array(mesh.getAttribute('normal').array),
-    indices: new Uint32Array(mesh.getIndex()!.array),
-  };
+    group,
+  );
 }
 
 function fixture(sign: number) {
@@ -96,7 +93,6 @@ function fixture(sign: number) {
     link,
     bridge,
     tip,
-    fingers,
     caps,
     core,
     body: [...core, ...caps],

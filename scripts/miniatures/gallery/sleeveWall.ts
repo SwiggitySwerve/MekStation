@@ -1,7 +1,6 @@
 /**
  * A side gun can sit in its own sleeve below a raised chest plate.
  * Keep the waist bearing and take the whole plate with its own flank.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

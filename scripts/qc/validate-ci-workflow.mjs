@@ -28,10 +28,6 @@ const packageJsonPath =
   process.env.MEKSTATION_PACKAGE_JSON_PATH ??
   path.join(repoRoot, 'package.json');
 
-function parseArgs(argv) {
-  return { json: argv.includes('--json') };
-}
-
 function issue(code, message, details = {}) {
   return { code, message, ...details };
 }
@@ -154,7 +150,7 @@ export function checkCiWorkflow(workflow, packageJson) {
 }
 
 function main() {
-  const args = parseArgs(process.argv.slice(2));
+  const json = process.argv.slice(2).includes('--json');
   const manifest = checkCiWorkflow(
     readText(workflowPath),
     readJson(packageJsonPath),
@@ -167,7 +163,7 @@ function main() {
     workflowJobContracts,
   } = manifest;
 
-  if (args.json) {
+  if (json) {
     console.log(JSON.stringify(manifest, null, 2));
   } else {
     console.log(

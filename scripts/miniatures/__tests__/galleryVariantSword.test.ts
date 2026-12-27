@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
@@ -66,7 +65,6 @@ for (const { carrier, id, count, scale, paired, requested } of pairs) {
       }
       expect(v.warnings).not.toContain('missing-style:' + instance);
       await expectListedGaps(record);
-      if (paired === requested) expect(record.review).toEqual([]);
       expect(row.clear).toBe(job.body.variantIds.length - listed.length);
       expect(record.variants.filter((x) => x.sword || x.heldTool)).toEqual([v]);
       if (id === 'beowulf-beo-14') {

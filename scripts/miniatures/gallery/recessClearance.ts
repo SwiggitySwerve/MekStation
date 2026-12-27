@@ -1,7 +1,6 @@
 /**
  * A clear front rim can still have armor between it and the recessed end
  * of a tube. Limit just that cavity, in the actual detail mesh and grid.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

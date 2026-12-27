@@ -1,6 +1,5 @@
 /**
  * Preserve cross-shell support when removing entire weapon assemblies.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Triangle, Vector3 } from 'three';
 

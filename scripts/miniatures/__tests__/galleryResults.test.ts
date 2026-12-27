@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import sharp from 'sharp';
 
 import { ChassisSource } from '@/components/gameplay/miniatureHierarchy/hardpoints';
@@ -7,9 +6,8 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { measureGallery } from '../gallery/batch';
 import { galleryEvidence } from '../gallery/evidence';
 import { readGalleryJobs } from '../gallery/inputs';
-import { placementClear } from '../gallery/prepare';
 import { GALLERY_SHEET } from '../gallery/reviewLayout';
-import { rosterStatus } from '../gallery/rosters';
+import { placementClear, rosterStatus } from '../gallery/rosters';
 import { parseGalleryArgs, runGallery } from '../prepareGallery';
 
 jest.mock('../gallery/batch', () => ({ measureGallery: jest.fn() }));

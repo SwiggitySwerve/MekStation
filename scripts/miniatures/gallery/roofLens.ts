@@ -2,7 +2,6 @@
  * A short laser lens in a full-length roof sleeve can point forward
  * from behind the waist plane. Measure the insert without removing
  * its surrounding carrier or changing any painted visor faces.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';

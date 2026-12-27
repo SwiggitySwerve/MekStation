@@ -29,3 +29,22 @@ export function shellsAround(tree: Tree, ray: Ray, hit: Vector3): number {
   }
   return shells;
 }
+
+/** Whether the ray hits a face of any surface, from either side. */
+export function hitsSurfaces(
+  surfaces: readonly IMiniatureSurface[],
+  ray: Ray,
+): boolean {
+  const a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3(),
+    hit = new Vector3();
+  for (const { positions, indices } of surfaces)
+    for (let i = 0; i < indices.length; i += 3) {
+      a.fromArray(positions, 3 * indices[i]);
+      b.fromArray(positions, 3 * indices[i + 1]);
+      c.fromArray(positions, 3 * indices[i + 2]);
+      if (ray.intersectTriangle(a, b, c, false, hit)) return true;
+    }
+  return false;
+}

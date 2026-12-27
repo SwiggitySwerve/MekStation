@@ -1,7 +1,6 @@
 /**
  * The H2 has angled, independently removable 20-rocket plates. The taller
  * cheek castings and the chin lasers overlap the usual pod and cockpit cuts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Ray, Vector3 } from 'three';
 

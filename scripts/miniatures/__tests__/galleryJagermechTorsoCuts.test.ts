@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { Triangle, Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -13,7 +12,7 @@ import { jagermechTorsoCuts } from '../gallery/jagermechTorsoCuts';
 import { loseSections } from '../gallery/sectionLoss';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
-import { loadJagermech } from './jagermechBody.test-support';
+import { isTrim, loadJagermech } from './jagermechBody.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -161,11 +160,7 @@ for (const level of LEVELS) {
     async () => {
       const { body, cuts } = await loadJagermech(level);
       // The waist trim comes after this step, in the lower group.
-      const fitted = cuts.filter(
-        (c) =>
-          c.group === G.Upper ||
-          (c.section !== S.LEFT_TORSO && c.section !== S.RIGHT_TORSO),
-      );
+      const fitted = cuts.filter((c) => !isTrim(c));
       const original = unfitted(fitted, level);
       expect(
         jagermechTorsoCuts('jagermech-rangefinder', body, original),

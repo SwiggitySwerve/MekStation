@@ -1,6 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { BoxGeometry } from 'three';
-
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -25,35 +22,15 @@ import type { IRemoval } from '../gallery/types';
 import { registerTorsoCollars } from '../gallery/collarBounds';
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
 import { registerTorsoAttachments } from '../gallery/cutsAttachments';
-import { readGalleryJobs } from '../gallery/inputs';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { box } from './armorBox.test-support';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
-
-const box = (
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  d: number,
-  h: number,
-  material = M.Armor,
-): IMiniatureSurface => {
-  const geometry = new BoxGeometry(w, d, h).translate(x, y, z);
-  return {
-    group: G.Upper,
-    material,
-    positions: Float32Array.from(geometry.getAttribute('position').array),
-    normals: Float32Array.from(geometry.getAttribute('normal').array),
-    indices: Uint32Array.from(geometry.getIndex()!.array),
-  };
-};
 
 const torso = box(0, 0, 30, 23, 14, 20);
 const glass = box(0, 7, 38, 4, 1, 2, M.Eye);
@@ -159,15 +136,7 @@ describe('damage on a shoulder installation', () => {
     itWithModels(
       `takes the whole ${print} shoulder plate on both meshes while preserving the painted visor`,
       async () => {
-        const {
-          jobs: [job],
-          recipes,
-          directory,
-        } = readGalleryJobs([referenceId]);
-        const rosters = new Map();
-        for (const id of job.body.variantIds)
-          rosters.set(id, await readGalleryRoster(id, C.BIPED));
-        const pick = selectGalleryPrint(job, recipes, rosters, directory);
+        const { print: pick } = await readStockPrint(referenceId);
         expect(pick.asset.id).toBe(print);
         const { geometry } = pick;
         const rail = (body: readonly IMiniatureSurface[], sign: number) =>

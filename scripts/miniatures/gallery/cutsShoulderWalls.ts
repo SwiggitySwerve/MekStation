@@ -1,7 +1,6 @@
 /**
  * Separate forward grilles from the central armor and roof-mounted
  * sleeves from rear aerials without changing the artist's gun openings.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

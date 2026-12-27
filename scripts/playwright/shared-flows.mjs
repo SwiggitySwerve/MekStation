@@ -262,6 +262,4 @@ export function checkSharedFlows(root) {
       `Unclassified E2E spec: ${spec}`,
     );
   }
-  // A map change runs every affected flow's specs from both the base and head
-  // maps (flowSpecsForChanges); a by-design-only change selects nothing.
 }

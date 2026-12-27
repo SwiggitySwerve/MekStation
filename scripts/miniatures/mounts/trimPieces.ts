@@ -2,7 +2,6 @@
  * Pieces of a planar trim: where each shell triangle lies against the plane,
  * which flat patches go with a piece, and which pieces the selection box
  * takes. The rules are documented in `trim.ts`.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IPlaneFrame } from './trimCap';
 

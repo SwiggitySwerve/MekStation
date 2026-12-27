@@ -10,7 +10,11 @@ import { add, dot, mul, unit, type Vec3 } from '../bodies/mesh';
 import { vindicator } from '../bodies/vindicator';
 import list from '../bodies/vindicator/parts.json';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
-import { partHits } from './bodySurface.test-support';
+import {
+  expectLegsBelowWaist,
+  partHits,
+  partQueries,
+} from './bodySurface.test-support';
 
 const names = vindicator.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -102,30 +106,19 @@ describe('Vindicator parts', () => {
       'ct-rear-plate',
       'ct-tail',
     ]);
-    for (const name of names.filter((n) => !n.startsWith('ct-')))
-      expect([name, vindicator.finish(name).group]).toEqual([
-        name,
-        /^[lr]l-/.test(name) ? G.Lower : G.Upper,
-      ]);
+    expectLegsBelowWaist(vindicator);
   });
 });
 
 describeSoundBody('vindicator', list);
 
 describeBody('vindicator', ({ parts }) => {
-  const matching = (pattern: RegExp) =>
-    parts.filter((p) => pattern.test(p.name));
-  const box = (pattern: RegExp): IBounds => {
-    const found = matching(pattern);
-    if (!found.length) throw Error('Missing part ' + pattern);
-    return bounds(found.flatMap((p) => p.mesh));
-  };
+  const { box, matching } = partQueries(parts);
   const middle = ({ lo, hi }: IBounds): Vec3 => [
     (lo[0] + hi[0]) / 2,
     (lo[1] + hi[1]) / 2,
     (lo[2] + hi[2]) / 2,
   ];
-  /** The parts that a ray meets, nearest first, and how far away. */
   const hits = partHits(parts);
 
   it('stands on both flat feet with the right one in front', () => {

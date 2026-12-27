@@ -2,7 +2,6 @@
  * A pair of inset laser lenses share one rectangular casting. Restore the
  * nearby tapered armor tabs when the broad search mistook them for guns.
  * No tab, pressure plate or opposite-side lens supplies a firing direction.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

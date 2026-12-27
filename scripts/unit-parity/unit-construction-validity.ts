@@ -35,29 +35,23 @@ const messages = (items: readonly IUnitValidationError[]) =>
   items.map((item) => `${item.ruleId}: ${item.message}`);
 
 /** Render only the complete calculation hook, whose sum has no pure owner. */
-function renderMechHook<T>(useValue: () => T): T {
-  let rendered: { value: T } | undefined;
-  const Probe = () => {
-    rendered = { value: useValue() };
-    return null;
-  };
-  renderToStaticMarkup(createElement(Probe));
-  if (!rendered) throw new Error('Editor hook did not render');
-  return rendered.value;
-}
-
 export function renderMechCalculations(
   state: ReturnType<UnitLoaderService['mapToUnitState']>,
 ): ReturnType<typeof useUnitCalculations> {
   const selections = getMechConstructionSelections(state);
-  return renderMechHook(function useCalculations() {
-    return useUnitCalculations(
+  let rendered: ReturnType<typeof useUnitCalculations> | undefined;
+  const Probe = () => {
+    rendered = useUnitCalculations(
       state.tonnage,
       selections,
       selections.armorTonnage,
       selections.configuration,
     );
-  });
+    return null;
+  };
+  renderToStaticMarkup(createElement(Probe));
+  if (!rendered) throw new Error('Editor hook did not render');
+  return rendered;
 }
 
 /**

@@ -3,7 +3,6 @@
  * group. A candidate must preserve every original face and be supported
  * exclusively by the measured upper body. The caller still verifies all cuts,
  * mounts and detail levels on the proposed body.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Triangle, Vector3 } from 'three';
 

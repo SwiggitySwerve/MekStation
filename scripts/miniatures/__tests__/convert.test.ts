@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- */
 import { decodeMiniature } from '@/components/gameplay/miniatureAssets/decode';
 import {
   MechPartGroup as G,

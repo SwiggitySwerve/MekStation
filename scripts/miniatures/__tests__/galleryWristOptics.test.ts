@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
@@ -11,12 +10,11 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { matchesBarrel } from '../gallery/barrels';
-import { readGalleryJobs } from '../gallery/inputs';
 import { measureLevel } from '../gallery/measure';
 import { pairPrint } from '../gallery/pairedPrint';
-import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
+import { rosterStatus } from '../gallery/rosters';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
+import { readSingleRosterPrint } from './galleryPrint.test-support';
 import { expectListedBuild } from './listedBuild.test-support';
 
 /** The mech's tonnage sets every gun's size. */
@@ -27,29 +25,53 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 );
 
 async function choose() {
-  const id = 'hatamoto-godai-htm-30z';
   const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([id]);
-  const source = await readGalleryRoster(id, C.BIPED);
-  const print = selectGalleryPrint(
     job,
-    recipes,
-    new Map([[id, source]]),
-    directory,
-  );
+    roster: source,
+    pick: print,
+  } = await readSingleRosterPrint('hatamoto-godai-htm-30z');
   return { print, source, job };
 }
 let selected: ReturnType<typeof choose> | undefined;
 const assembly = () => (selected ??= choose());
 
+/** Measures the whole print at one level and holds it to the listed build. */
+async function measureChecked(level: MountLevel) {
+  const { print, source, job } = await assembly();
+  const { asset, geometry, stockId } = print;
+  const { record, stockIssues, stockBacks } = await measureLevel(
+    {
+      asset,
+      body: job.body,
+      geometry,
+      stockId,
+      loadouts: [source.loadout],
+      views: false,
+    },
+    level,
+    print[level],
+  );
+  await expectListedBuild(asset.id, TONNAGE, [stockId], {
+    record,
+    stockIssues,
+    stockBacks,
+  });
+  expect(record.sectionIssues).toEqual([]);
+  expect(record.registrationIssues).toEqual([]);
+  return record;
+}
+const measured = new Map<MountLevel, ReturnType<typeof measureChecked>>();
+function checkedRecord(level: MountLevel) {
+  const found = measured.get(level) ?? measureChecked(level);
+  measured.set(level, found);
+  return found;
+}
+
 itWithModels(
   'aims both Godai wrist lasers under the fist and keeps the 15-tube left launcher',
   async () => {
-    const { print, source, job } = await assembly();
-    const { asset, geometry, stockId } = print;
+    const { print, source } = await assembly();
+    const { asset } = print;
     expect(print.score).toMatchObject({
       identified: true,
       requested: 4,
@@ -78,26 +100,7 @@ itWithModels(
         expect(axis.reach).toBeCloseTo(1.064, 2);
       }
       if (level === MountLevel.Studio) continue;
-      const input = {
-        asset,
-        body: job.body,
-        geometry,
-        stockId,
-        loadouts: [source.loadout],
-        views: false,
-      };
-      const { record, stockIssues, stockBacks } = await measureLevel(
-        input,
-        level,
-        data,
-      );
-      await expectListedBuild(asset.id, TONNAGE, [stockId], {
-        record,
-        stockIssues,
-        stockBacks,
-      });
-      expect(record.sectionIssues).toEqual([]);
-      expect(record.registrationIssues).toEqual([]);
+      const record = await checkedRecord(level);
       const seats = record.table.hardpoints.filter(
         (s) => s.location === L.RIGHT_ARM,
       );
@@ -141,8 +144,7 @@ itWithModels(
 itWithModels(
   'uses the Godai chest lens under the shield instead of the flagpole for laser AMS',
   async () => {
-    const { print, source, job } = await assembly();
-    const { asset, geometry, stockId } = print;
+    const { print } = await assembly();
     for (const level of [MountLevel.Studio, MountLevel.Board]) {
       const data = print[level];
       const optic = data.paired.find((r) => r.location === L.RIGHT_TORSO);
@@ -156,25 +158,7 @@ itWithModels(
       expect(frame.origin[2]).toBeCloseTo(35.19, 1);
       expect(width).toBeCloseTo(2.328, 2);
       expect(reach).toBeCloseTo(1.77, 1);
-      const { record, stockIssues, stockBacks } = await measureLevel(
-        {
-          asset,
-          body: job.body,
-          geometry,
-          stockId,
-          loadouts: [source.loadout],
-          views: false,
-        },
-        level,
-        data,
-      );
-      await expectListedBuild(asset.id, TONNAGE, [stockId], {
-        record,
-        stockIssues,
-        stockBacks,
-      });
-      expect(record.sectionIssues).toEqual([]);
-      expect(record.registrationIssues).toEqual([]);
+      const record = await checkedRecord(level);
       expect(record.customIssues).toEqual([]);
       const seat = record.table.hardpoints.find(
         (s) =>
@@ -193,11 +177,32 @@ itWithModels(
   120000,
 );
 
+/** Takes one shell off the board mesh and pairs the two prints again. */
+function pairWithoutBoardShell(
+  { print, source }: Awaited<ReturnType<typeof assembly>>,
+  mesh: ReturnType<typeof stripMesh>,
+  { triangles }: ReturnType<typeof stripMesh>['shells'][number],
+) {
+  const { studio, board, geometry } = print;
+  const drop = new StripEdits(mesh);
+  expect(drop.remove(triangles)).toBe(true);
+  const status = rosterStatus(source, false);
+  return pairPrint({
+    studio: studio.original,
+    board: drop.apply(board.original),
+    geometry,
+    identified: true,
+    roster: source,
+    status,
+    variants: [status.weapons],
+  });
+}
+
 itWithModels(
   'does not sacrifice a chest bracket when the coarse Godai optic is missing',
   async () => {
-    const { print, source } = await assembly();
-    const { studio, board, geometry } = print;
+    const input = await assembly();
+    const { board } = input.print;
     const mesh = stripMesh(board.original, G.Upper);
     const lenses = mesh.shells.filter(
       (s) =>
@@ -209,18 +214,7 @@ itWithModels(
         s.hi[2] < 35.65,
     );
     expect(lenses).toHaveLength(1);
-    const drop = new StripEdits(mesh);
-    expect(drop.remove(lenses[0].triangles)).toBe(true);
-    const status = rosterStatus(source, false);
-    const changed = pairPrint({
-      studio: studio.original,
-      board: drop.apply(board.original),
-      geometry,
-      identified: true,
-      roster: source,
-      status,
-      variants: [status.weapons],
-    });
+    const changed = pairWithoutBoardShell(input, mesh, lenses[0]);
     for (const data of [changed.studio, changed.board]) {
       expect(data.paired.some((r) => r.location === L.RIGHT_TORSO)).toBe(false);
       expect(data.strip.warnings).toContain(
@@ -235,8 +229,8 @@ itWithModels(
 itWithModels(
   'keeps the Godai wrist intact if the second laser is missing on board',
   async () => {
-    const { print, source } = await assembly();
-    const { studio, board, geometry } = print;
+    const input = await assembly();
+    const { board } = input.print;
     const mesh = stripMesh(board.original, G.Upper);
     const rails = mesh.shells.filter(
       (s) =>
@@ -247,18 +241,7 @@ itWithModels(
         s.hi[1] < 9,
     );
     expect(rails).toHaveLength(2);
-    const drop = new StripEdits(mesh);
-    expect(drop.remove(rails[0].triangles)).toBe(true);
-    const status = rosterStatus(source, false);
-    const changed = pairPrint({
-      studio: studio.original,
-      board: drop.apply(board.original),
-      geometry,
-      identified: true,
-      roster: source,
-      status,
-      variants: [status.weapons],
-    });
+    const changed = pairWithoutBoardShell(input, mesh, rails[0]);
     for (const data of [changed.studio, changed.board]) {
       expect(data.paired.some((r) => r.location === L.RIGHT_ARM)).toBe(false);
       expect(data.strip.warnings).toContain(

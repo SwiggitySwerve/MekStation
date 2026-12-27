@@ -149,10 +149,6 @@ const isUnsupportedJestOption = (arg) =>
 const HERMETIC_FS_READERS = new Set([
   // reads E2E fault sentinels from the runtime-created data/.e2e-fault dir
   'packages/server/src/lib/multiplayer/server/DurableMatchStore.ts',
-  // renderer-only hook: declares IElectronAPI.readFile, never imports node:fs
-  'src/components/settings/useElectron.ts',
-  // renderer-only unit test: mocks IElectronAPI.readFile, never imports node:fs
-  'src/components/settings/__tests__/DesktopSettingsDialog.tabs.test.tsx',
   // reads back only the SQLite file it created in its own mkdtemp dir
   'packages/server/src/services/persistence/__tests__/SQLiteService.databaseNewer.test.ts',
 ]);
@@ -621,17 +617,6 @@ const ENV_BARE = /process\.env(?![.\[\w?])/;
 // `..` as a path segment, in a quoted or template-literal string
 const PARENT_SEGMENT = /\.\.(?=[\/\\'"`])/g;
 
-/** Text between the `[` that ends at `open` and its matching `]`, or null. */
-function bracketContent(code, open) {
-  let depth = 1;
-  for (let i = open; i < code.length; i += 1) {
-    const ch = code[i];
-    if (ch === '[') depth += 1;
-    else if (ch === ']' && --depth === 0) return code.slice(open, i);
-  }
-  return null;
-}
-
 /**
  * The string a `const <id> = '<literal>'` binds, only when that is the single
  * binding of <id> in the file (no let/var/function/class/import of the same
@@ -657,7 +642,7 @@ function resolveStringConst(code, id) {
 /** Index of the bracket that closes the one at `open` (naive depth count), or -1. */
 function matchingClose(code, open) {
   const opener = code[open];
-  const closer = { '(': ')', '{': '}' }[opener];
+  const closer = { '(': ')', '{': '}', '[': ']' }[opener];
   let depth = 0;
   for (let i = open; i < code.length; i += 1) {
     if (code[i] === opener) depth += 1;
@@ -854,9 +839,9 @@ function analyzeSource(text, rel, nameMatchers) {
   // string literal, or an identifier bound once to a lone string literal.
   let envUnresolved = false;
   for (const match of code.matchAll(ENV_BRACKET_OPEN)) {
-    const arg = (
-      bracketContent(code, match.index + match[0].length) ?? ''
-    ).trim();
+    const open = match.index + match[0].length - 1;
+    const end = matchingClose(code, open);
+    const arg = end < 0 ? '' : code.slice(open + 1, end).trim();
     const literal = /^(['"])([^'"\\\n]+)\1$/.exec(arg);
     const identifier = /^[A-Za-z_$][\w$]*$/.test(arg);
     const name = literal

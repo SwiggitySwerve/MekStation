@@ -2,7 +2,6 @@
  * A raised shoulder cassette may overlap a whole arm in projection.
  * Select complete articulated shells below the cassette without letting
  * a launcher or its support leave with the arm.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

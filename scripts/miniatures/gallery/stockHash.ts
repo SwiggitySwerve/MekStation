@@ -1,7 +1,6 @@
 /**
  * Shape checks for the mesh digests recorded in gallery proofs. A digest
  * read back from a report is untrusted until these pass.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 const SHA256 = /^[a-f0-9]{64}$/;
 

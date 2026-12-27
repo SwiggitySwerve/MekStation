@@ -1,7 +1,6 @@
 /**
  * A shrouded Gauss rifle and pulse gun converge over two short laser
  * sockets. Use surviving artist vertices to register each separate sleeve.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 import { Vector3 } from 'three';

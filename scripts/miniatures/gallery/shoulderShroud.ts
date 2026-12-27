@@ -1,7 +1,6 @@
 /**
  * Reassemble a stock sleeve from its capped armor shell and internal
  * pieces. Only the recorded seat may claim this piece.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';

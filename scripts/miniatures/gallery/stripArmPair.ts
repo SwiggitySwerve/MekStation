@@ -1,6 +1,5 @@
 /**
  * Disambiguate two energy weapons sharing a casting or an attached brace.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

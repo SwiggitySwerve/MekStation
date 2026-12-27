@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
@@ -18,13 +17,12 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
-import { readGalleryJobs } from '../gallery/inputs';
 import { registerRaisedRacks } from '../gallery/raisedRacks';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { vertices as cornerKeys } from './catapult.test-support';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -41,15 +39,7 @@ function vertices(body: readonly IMiniatureSurface[]) {
 itWithModels(
   'takes the complete isolated ten-tube rack with Anzu’s flank and keeps its support on head loss at both detail levels',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs(['anzu-zu-g60']);
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const print = selectGalleryPrint(job, recipes, rosters, directory);
+    const { rosters, print } = await readStockPrint('anzu-zu-g60');
     const { geometry } = print;
     const stock: readonly IMiniatureMount[] = rosters.get(
       print.stockId,
@@ -74,17 +64,7 @@ itWithModels(
       const source = mesh.shells.filter((s) => s.hi[0] < 0 && s.hi[2] === 50);
       expect(source).toHaveLength(1);
       const [rack] = source;
-      const points = new Set(
-        rack.triangles.flatMap((t) =>
-          Array.from(mesh.indices.slice(t * 3, t * 3 + 3), (v) =>
-            pointKey(
-              mesh.positions[3 * v],
-              mesh.positions[3 * v + 1],
-              mesh.positions[3 * v + 2],
-            ),
-          ),
-        ),
-      );
+      const points = cornerKeys(mesh, rack.triangles);
       const glass = vertices(body.filter((s) => s.material === M.Eye));
       expect(glass.size).toBeGreaterThan(0);
       for (const root of [

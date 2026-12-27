@@ -2,7 +2,6 @@
  * Eight four-tube receivers share a muzzle plane but sit on the actual
  * breastplate at each detail level. Preserve each measured contact when
  * binding the artist pieces and replaying the worker's evidence.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

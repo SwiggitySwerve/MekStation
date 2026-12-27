@@ -3,14 +3,13 @@
  * reads each model as the app's asset record and derives each bundle's
  * members with the app's own path rule (`assetPath` in miniatureAssets/pack),
  * never from names supplied by the pack.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
+import type { MiniatureLevel } from '@/components/gameplay/miniatureAssets/format';
+
 import {
   assetFile,
   assetPath,
   isValidMountBodyFiles,
-  mountPartFile,
   mountPartPath,
   mountPartsErrors,
   type IAssetDigest,
@@ -24,7 +23,7 @@ import {
   type MountPartFile,
 } from '@/components/gameplay/miniatureAssets/pack';
 
-import { digestOf, list, text } from './contract';
+import { digestOf, list, record, text, type Fields } from './contract';
 import {
   galleryBundleName,
   mountsBundleName,
@@ -47,22 +46,12 @@ export const PACK_FOLDERS: readonly string[] = [GALLERY_FOLDER, MOUNTS_FOLDER];
 export const MANIFEST_NAME = 'manifest.json';
 export { galleryBundleName, mountsBundleName, THUMBNAILS_BUNDLE };
 
-const MESHES: readonly MiniatureFile[] = ['board', 'studio'];
-const BODY_MESHES: readonly MountPartFile[] = ['board', 'studio'];
+const LEVELS: readonly MiniatureLevel[] = ['board', 'studio'];
 const BODY_PART_KINDS: readonly MountPartFile[] = [
-  'board',
-  'studio',
+  ...LEVELS,
   'boardPieces',
   'studioPieces',
 ];
-
-type Fields = Readonly<Record<string, unknown>>;
-
-function record(value: unknown, where: string): Fields {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    throw new PackCheckError(`${where} is not an object`);
-  return value as Fields;
-}
 
 /** An id the app's file-name rule accepts, so it can never name a path. */
 function ownedId(fields: Fields, key: string, where: string): string {
@@ -104,13 +93,6 @@ function mountBodyLevel(value: unknown, where: string): IMountBodyLevel {
 function mountBodyFiles(value: unknown, where: string): IMountBodyFiles {
   const fields = record(value, where);
   const id = ownedId(fields, 'id', where);
-  try {
-    mountPartFile(id, 'boardPieces');
-  } catch {
-    throw new PackCheckError(
-      `${where}.id "${id}" is not a safe body file name`,
-    );
-  }
   const body = {
     id,
     baseId: ownedId(fields, 'baseId', where),
@@ -255,10 +237,6 @@ export function parseManifests(
     'Gallery body',
   );
   unique(
-    mountBodies.map((b) => b.id),
-    'Mount body',
-  );
-  unique(
     [
       ...bodies.flatMap((b) => b.models).map((m) => assetPath(m, 'board')),
       ...mounts
@@ -295,10 +273,10 @@ const bodyMember = (
 };
 
 const meshes = (model: IMiniatureAsset): IPackMember[] =>
-  MESHES.map((kind) => member(model, kind));
+  LEVELS.map((kind) => member(model, kind));
 
 const bodyMembers = (body: IMountBodyFiles): IPackMember[] =>
-  (body.points ? BODY_MESHES : BODY_PART_KINDS).map((kind) =>
+  (body.points ? LEVELS : BODY_PART_KINDS).map((kind) =>
     bodyMember(body, kind),
   );
 

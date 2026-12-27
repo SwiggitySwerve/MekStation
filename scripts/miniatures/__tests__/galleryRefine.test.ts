@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- */
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -59,16 +56,17 @@ jest.mock('../gallery/rosters', () => {
 const TONNAGE = 75;
 const SIZING = { tonnage: TONNAGE };
 
-const moved = (x: number): ISeatHardpoint => ({
-  id: 'la-front',
+/** The seat at a place, scale and id. */
+const at = (x: number, scale = 1, id = 'la-front'): ISeatHardpoint => ({
+  id,
   section: SectionId.LEFT_FOREARM,
   location: L.LEFT_ARM,
   group: MechPartGroup.Upper,
   facing: HardpointFacing.FRONT,
   anchor: {
     kind: HardpointAnchorKind.SEAT,
-    seatId: 'la-front',
-    rest: { ...IDENTITY_FRAME, origin: [x, 0, 0] },
+    seatId: id,
+    rest: { ...IDENTITY_FRAME, origin: [x, 0, 0], scale },
   },
 });
 const table = {
@@ -78,7 +76,7 @@ const table = {
   chassisId: 'artist',
   sections: [SectionId.LEFT_FOREARM],
   joints: [],
-  hardpoints: [moved(-1)],
+  hardpoints: [at(-1)],
 } as const;
 const sets: IMiniatureMount[][] = ['PPC', 'Medium Laser'].map((name) => [
   { instanceId: name, equipmentId: name, location: L.LEFT_ARM, name },
@@ -86,19 +84,6 @@ const sets: IMiniatureMount[][] = ['PPC', 'Medium Laser'].map((name) => [
 const xOf = (t: IChassisHardpointTable) =>
   (t.hardpoints[0] as ISeatHardpoint).anchor.rest.origin[0];
 
-/** The seat at another place, scale or both. */
-const at = (x: number, scale = 1, id = 'la-front'): ISeatHardpoint => {
-  const seat = moved(x);
-  return {
-    ...seat,
-    id,
-    anchor: {
-      ...seat.anchor,
-      seatId: id,
-      rest: { ...seat.anchor.rest, scale },
-    },
-  };
-};
 const one = (...hardpoints: ISeatHardpoint[]) => ({ ...table, hardpoints });
 /** A printed gun whose collar reaches one unit around x = 0. */
 const collar = (t: { readonly hardpoints: readonly ISeatHardpoint[] }) =>
@@ -115,7 +100,7 @@ describe('automatic placement retries', () => {
     'puts one gun of the table size on the printed collar and leaves a second off on %s',
     (level) => {
       const seat = {
-        ...moved(0),
+        ...at(0),
         collarFront: 1,
         barrelFit: { width: 2, height: 1.5, front: 1.2 },
       };
@@ -127,7 +112,7 @@ describe('automatic placement retries', () => {
           name,
         }),
       );
-      for (const target of [seat, moved(0)])
+      for (const target of [seat, at(0)])
         expect(() =>
           seatHardware(target, ['laser.s2', 'laser.s1'], level, SIZING),
         ).toThrow('One gun per connection point: la-front');
@@ -198,7 +183,7 @@ describe('automatic placement retries', () => {
     expect(xs(seats)).toEqual([2, 3, -4, 8.5, 1]);
   });
   it('does not move a launcher whose pitch was measured', () => {
-    expect(movableSeats(one({ ...moved(0), launcherGrade: 0.5 }))).toEqual([]);
+    expect(movableSeats(one({ ...at(0), launcherGrade: 0.5 }))).toEqual([]);
   });
   itWithModels.each(['perseus-p1', 'tundra-wolf-2', 'buccaneer-bcn-3r'])(
     'keeps one set of seats on both levels of %s, its printed guns on their collars',
@@ -327,16 +312,16 @@ describe('automatic placement retries', () => {
         return ['floating:la-front[0]'];
       return [];
     };
-    const bad = refineSeats(table, sets, verify, () => [moved(-2)]);
+    const bad = refineSeats(table, sets, verify, () => [at(-2)]);
     expect(xOf(bad.table)).toBe(-1);
     expect(bad.issues).toEqual([
       ['blocked:la-front[0]', 'twist:la-front@2'],
       [],
     ]);
     const improved = refineSeats(table, sets, verify, () => [
-      moved(-2),
-      moved(-3),
-      moved(-4),
+      at(-2),
+      at(-3),
+      at(-4),
     ]);
     expect(xOf(improved.table)).toBe(-3);
     expect(improved.issues).toEqual([[], []]);
@@ -344,7 +329,7 @@ describe('automatic placement retries', () => {
     expect(improved.moved).toEqual(['la-front']);
   });
   it('does not run a search on passing hardware or silently accept a missing weapon', () => {
-    const next = jest.fn(() => [moved(-2)]);
+    const next = jest.fn(() => [at(-2)]);
     expect(refineSeats(table, sets, () => [], next).table).toBe(table);
     expect(
       refineSeats(table, sets, () => ['missing:mount-id'], next).issues[0],

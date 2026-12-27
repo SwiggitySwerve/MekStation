@@ -1,7 +1,6 @@
 /**
  * The artist's own cut-out gun is one allowed shape of its weapon: it is
  * scaled to the table about its seat, like every other gun.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';

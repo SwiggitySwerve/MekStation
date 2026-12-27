@@ -1,7 +1,6 @@
 /**
  * A single transverse radar beam on a welded upper body can overhang both
  * torso walls and one arm. Bound the side cuts above the two shoulders.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';

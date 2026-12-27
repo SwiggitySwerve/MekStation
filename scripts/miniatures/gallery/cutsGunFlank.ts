@@ -1,7 +1,6 @@
 /**
  * Match a forward gun to a separate shoulder and side armor. Whole
  * pieces can cross a shoulder plane or extend beneath a high torso.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

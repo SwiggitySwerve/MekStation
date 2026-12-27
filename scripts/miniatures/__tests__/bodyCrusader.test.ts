@@ -6,10 +6,13 @@ import {
 
 import { crusader } from '../bodies/crusader';
 import list from '../bodies/crusader/parts.json';
-import { bounds, type IBounds } from '../bodies/measure';
 import { add, mul, unit, type Vec3 } from '../bodies/mesh';
 import { describeBody, describeSoundBody } from './bodyFiles.test-support';
-import { partHits } from './bodySurface.test-support';
+import {
+  expectLegsBelowWaist,
+  partQueries,
+  partsOnWrongSide,
+} from './bodySurface.test-support';
 
 const names = crusader.parts.map(([name]) => name);
 const painted = (material: M) =>
@@ -115,27 +118,14 @@ describe('Crusader parts', () => {
     expect(
       names.filter((name) => name.startsWith('ct-pelvis-joint-')),
     ).toHaveLength(12);
-    for (const name of names.filter((n) => !n.startsWith('ct-')))
-      expect([name, crusader.finish(name).group]).toEqual([
-        name,
-        /^[lr]l-/.test(name) ? G.Lower : G.Upper,
-      ]);
+    expectLegsBelowWaist(crusader);
   });
 });
 
 describeSoundBody('crusader', list);
 
 describeBody('crusader', ({ parts }) => {
-  const matching = (pattern: RegExp) =>
-    parts.filter((p) => pattern.test(p.name));
-  const box = (pattern: RegExp): IBounds => {
-    const found = matching(pattern);
-    if (!found.length) throw Error('Missing part ' + pattern);
-    return bounds(found.flatMap((p) => p.mesh));
-  };
-  const hits = partHits(parts);
-  /** The first part that a ray meets, and how far away it is. */
-  const firstHit = (from: Vec3, ray: Vec3) => hits(from, ray)[0];
+  const { box, firstHit } = partQueries(parts);
 
   it('strides on two flat feet, the left one far in front', () => {
     for (const leg of ['ll', 'rl'])
@@ -148,12 +138,7 @@ describeBody('crusader', ({ parts }) => {
   });
 
   it('keeps every part on its own side', () => {
-    const wrong = parts.filter(({ name, mesh }) => {
-      const side = /^r[atl]-/.test(name) ? 1 : /^l[atl]-/.test(name) ? -1 : 0;
-      const { lo, hi } = bounds(mesh);
-      return side !== 0 && side * (lo[0] + hi[0]) <= 0;
-    });
-    expect(wrong.map((p) => p.name)).toEqual([]);
+    expect(partsOnWrongSide(parts)).toEqual([]);
   });
 
   it('holds the right forearm higher than the left one', () => {

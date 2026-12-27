@@ -1,6 +1,5 @@
 /**
  * A rigid quadruped may stack paired side lasers under two distinct roof guns.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { parseStyle } from '@/components/gameplay/miniatureAssets/weapons';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';

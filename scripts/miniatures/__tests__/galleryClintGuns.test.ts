@@ -1,6 +1,5 @@
 /**
  * Stock Clint outlets and the extra forearm, chest and roof mounts.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IGunBox } from '@/components/gameplay/miniatureAssets/weaponSize';

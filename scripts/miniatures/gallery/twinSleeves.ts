@@ -1,7 +1,6 @@
 /**
  * A small launcher can have two raised sleeves inside one torso opening.
  * Keep the housing and cut only the sleeves just behind their blind bores.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

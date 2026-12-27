@@ -1,7 +1,6 @@
 /**
  * A tilted twin carrier can expose a third patch of armor between its
  * plates. Keep a stock gun there on its own seat, never inside a rack.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry, ExtrudeGeometry, Shape, Vector2 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -24,6 +23,7 @@ import type { IRemoval } from '../gallery/types';
 
 import { registerRaisedRacks } from '../gallery/raisedRacks';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { geometrySurface } from './geometrySurface.test-support';
 
 // A fused hull with two side towers and a separate spine between them.
 // The old torso wall runs through each tower. Each arm nicks its far edge.
@@ -68,14 +68,7 @@ function hull(right = 10, material = M.Armor, offset = 0): IMiniatureSurface {
 }
 
 function box(x: number, y: number, z: number, material: M): IMiniatureSurface {
-  const geo = new BoxGeometry(4, 2, 2).translate(x, y, z);
-  return {
-    group: G.Upper,
-    material,
-    positions: Float32Array.from(geo.getAttribute('position').array),
-    normals: Float32Array.from(geo.getAttribute('normal').array),
-    indices: Uint32Array.from(geo.getIndex()!.array),
-  };
+  return geometrySurface(new BoxGeometry(4, 2, 2).translate(x, y, z), material);
 }
 const glass = box(0, 6, 36, M.Eye);
 const body = [hull(), glass];

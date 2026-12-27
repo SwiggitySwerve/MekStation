@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { Vector3 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -19,14 +18,13 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { fitBeltBores } from '../gallery/beltBores';
-import { prepareBody } from '../gallery/prepare';
 import { printedPart } from '../gallery/printedInsert';
 import { checkRegistration } from '../gallery/registration';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import {
-  exactGalleryPrint,
   galleryPrintFixture,
+  preparedBodyFixture,
 } from './galleryPrint.test-support';
 
 /** The mech's tonnage sets every gun's size. */
@@ -87,14 +85,7 @@ it('follows sloped printed rows only when the whole bank agrees', () => {
 
 const id = 'hatamoto-kaeru-htm-35x';
 const getPrint = galleryPrintFixture(id);
-let candidate: ReturnType<typeof prepareBody> | undefined;
-function getCandidate() {
-  if (!candidate) {
-    const { job, recipes, directory } = exactGalleryPrint(id);
-    candidate = prepareBody(job, recipes, directory, false);
-  }
-  return candidate;
-}
+const getCandidate = preparedBodyFixture(id);
 
 itWithModels(
   'keeps all five printed rows across both Kaeru plates when adding a fourth tube per row',

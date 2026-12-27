@@ -84,7 +84,7 @@ let lawControlPassed = false;
 
 beforeAll(() => {
   expect(new Set(plans.map((p) => p.unitId)).size).toBe(plans.length);
-  global.fetch = o.makeTransport();
+  global.fetch = o.transport;
   fs.writeFileSync(outputFile, '');
 });
 afterAll(() => {
@@ -108,16 +108,6 @@ afterAll(() => {
   );
 });
 
-const emptyRecord = (plan) => ({
-  unitId: plan.unitId,
-  family: plan.family,
-  path: plan.path,
-  sha256: plan.sha256,
-  catalog: { path: plan.catalogPath, blob: plan.catalogBlob },
-  error: null,
-  infrastructure: false,
-});
-
 test('canonical open, cold SQLite save and reopen, and observation at both ends for every planned unit', async () => {
   const service = getSQLiteService({ path: context.dbPath });
   assert(
@@ -136,7 +126,7 @@ test('canonical open, cold SQLite save and reopen, and observation at both ends 
     o.clear();
     const item = {
       plan,
-      record: emptyRecord(plan),
+      record: observer.planRecord(plan),
       stage: 'input',
       infrastructure: true,
     };

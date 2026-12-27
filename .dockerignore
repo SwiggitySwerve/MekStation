@@ -28,8 +28,6 @@ __tests__
 .idea
 *.swp
 *.swo
-.DS_Store
-Thumbs.db
 
 # Git
 .git

@@ -6,10 +6,6 @@
  *
  *   hardpoints.ts          write `preparedHardpoints.json`
  *   hardpoints.ts --check  verify `preparedHardpoints.json` is up to date
- *
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -312,23 +308,13 @@ export function buildPreparedHardpointTables(
           `bodyCuts.json collarFronts names unknown seat "${seatId}" on body "${bodyId}"`,
         );
     }
-    for (const seatId of Object.keys(cfg.muzzles ?? {})) {
-      if (!knownSeats.has(seatId))
-        throw Error(
-          `bodyCuts.json muzzles names unknown seat "${seatId}" on body "${bodyId}"`,
-        );
-    }
-    for (const seatId of Object.keys(cfg.seatRoles ?? {})) {
-      if (!knownSeats.has(seatId))
-        throw Error(
-          `bodyCuts.json seatRoles names unknown seat "${seatId}" on body "${bodyId}"`,
-        );
-    }
-    for (const seatId of Object.keys(cfg.emptyCovers ?? {})) {
-      if (!knownSeats.has(seatId))
-        throw Error(
-          `bodyCuts.json emptyCovers names unknown seat "${seatId}" on body "${bodyId}"`,
-        );
+    for (const table of ['muzzles', 'seatRoles', 'emptyCovers'] as const) {
+      for (const seatId of Object.keys(cfg[table] ?? {})) {
+        if (!knownSeats.has(seatId))
+          throw Error(
+            `bodyCuts.json ${table} names unknown seat "${seatId}" on body "${bodyId}"`,
+          );
+      }
     }
   }
 

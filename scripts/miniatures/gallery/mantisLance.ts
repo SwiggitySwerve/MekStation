@@ -2,7 +2,6 @@
  * The MTS-L's serrated blade is cast into its vented wrist. Split only
  * the blade and collar. The shared SA-MN already has that wrist beneath
  * its right claw, with a round end face and its own forearm cut.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 import { Triangle, Vector3 } from 'three';

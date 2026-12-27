@@ -2,7 +2,6 @@
  * A large conical collar and a short second gun share one diagonal cap.
  * The taper overlaps its neighbor at the heel. Measure the exposed shaft
  * between muzzle and collar so neither replacement has to leave its bore.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

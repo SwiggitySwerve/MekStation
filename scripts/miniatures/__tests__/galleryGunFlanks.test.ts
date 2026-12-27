@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
@@ -15,12 +14,10 @@ import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
 import { retainsStump } from '../gallery/cutsNested';
 import { clearArmShards } from '../gallery/cutsShard';
 import { selectsExactly } from '../gallery/cutsShell';
-import { readGalleryJobs } from '../gallery/inputs';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -35,15 +32,7 @@ describe('separate shoulder and gun assemblies on detailed artist prints', () =>
     itWithModels(
       'takes only the intended flank, arm and forearm from ' + model,
       async () => {
-        const {
-          jobs: [job],
-          recipes,
-          directory,
-        } = readGalleryJobs([ref]);
-        const rosters = new Map();
-        for (const id of job.body.variantIds)
-          rosters.set(id, await readGalleryRoster(id, C.BIPED));
-        const pick = selectGalleryPrint(job, recipes, rosters, directory);
+        const { print: pick } = await readStockPrint(ref);
         expect(pick.asset.id).toBe(model);
         const low = model === 'omega-standard';
         for (const level of ['studio', 'board'] as const) {

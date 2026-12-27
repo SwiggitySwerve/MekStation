@@ -5,7 +5,6 @@
  * no upper shell and passes only through lower shells that leave with that
  * thigh. It reaches far below the waist, so the general waist-cap rule does
  * not apply.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

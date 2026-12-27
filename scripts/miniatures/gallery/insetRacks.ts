@@ -1,7 +1,6 @@
 /**
  * Inset shell inserts outside the usual weapon windows. One stock launcher
  * may occupy a drum opposite an offset cockpit, or two stacked roof rows.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   isLauncherStyle,

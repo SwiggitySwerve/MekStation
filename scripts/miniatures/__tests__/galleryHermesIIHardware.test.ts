@@ -2,15 +2,11 @@
  * The Hermes II uses the HER-4K casting for all twelve designs.
  * @spec docs/miniature-weapon-mounts.md
  */
-import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import {
-  LEVELS,
-  MountLevel,
-} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
   SectionId as S,
   sectionSubtree,
@@ -22,13 +18,14 @@ import {
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { hangingBacks } from '../gallery/gunBacks';
-import { measureLevel } from '../gallery/measure';
 import { createGalleryVerifier } from '../gallery/verify';
 import { segmentBodySurfaces } from '../meshMemory';
 import { weaponSizeFailures } from '../weaponSizeCheck';
+import { laserBattery, namedRow, sections } from './galleryGuns.test-support';
 import {
   exactGalleryPrint,
   galleryPrintFixture,
+  measureBothLevels,
 } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -41,47 +38,19 @@ const load = galleryPrintFixture(id);
 async function measure() {
   const { body } = exactGalleryPrint(id).job;
   const print = await load();
-  const { geometry, asset, stockId, stock } = print;
-  const loadouts = stock.map((row) => row.roster.loadout);
-  const input = { asset, geometry, body, stockId, loadouts, views: false };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
+  const { stock } = print;
+  const { studio, board } = await measureBothLevels(body, print);
   return { stock, tonnage: body.tonnage, studio, board };
 }
 
 let cached: ReturnType<typeof measure> | undefined;
 const measured = () => (cached ??= measure());
 
-function guns(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    instanceId: `${location}:${i}:${name}`,
-    equipmentId: name,
-    name,
-    location,
-    isRearMounted: false,
-  }));
-}
-
 const sides = [L.LEFT_TORSO, L.RIGHT_TORSO];
 const arms = [L.LEFT_ARM, L.RIGHT_ARM];
-const sections = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  ...arms.map((location) => [location, 8] as const),
-  ...sides.map((location) => [location, 12] as const),
-] as const;
 
 const repeat = (name: string, count: number) => Array<string>(count).fill(name);
-const battery = sections.flatMap(([location, slots]) =>
-  guns(location, repeat('Medium Laser', slots)),
-);
+const battery = laserBattery(namedRow);
 
 // Exercise the largest repeated sets that fit the section, up to four guns.
 const ordinary = [
@@ -144,7 +113,7 @@ for (const level of LEVELS) {
       } = await measured();
       const verifier = createGalleryVerifier(surfaces, table, level, tonnage);
       function check(location: L, names: string[]) {
-        const issues = verifier.checkLoadout(guns(location, names));
+        const issues = verifier.checkLoadout(namedRow(location, names));
         expect({ location, names, issues }).toEqual({
           location,
           names,
@@ -169,7 +138,7 @@ for (const level of LEVELS) {
       // The fourth rack on the shoulder must clear the upper arm rail.
       for (const name of ['SRM 4', 'LRM 10']) {
         const racks = [...arms, ...sides].flatMap((location) =>
-          guns(location, repeat(name, 4)),
+          namedRow(location, repeat(name, 4)),
         );
         expect(verifier.checkLoadout(racks)).toEqual([]);
       }
@@ -197,7 +166,7 @@ for (const level of LEVELS) {
         level,
         table,
         tonnage,
-        loadout: guns(L.HEAD, ['SRM 4']),
+        loadout: namedRow(L.HEAD, ['SRM 4']),
       });
       expect(rack.placements).toHaveLength(1);
       expect(visor.has).toBe(true);

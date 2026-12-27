@@ -1,7 +1,6 @@
 /**
  * Recover a pair of stock forearm weapons from the same artist print.
  * Keep the pivots on the body. No generated geometry or mirrored donors.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

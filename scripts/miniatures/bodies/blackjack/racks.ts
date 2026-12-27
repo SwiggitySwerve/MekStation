@@ -2,6 +2,7 @@ import { ShapeUtils, Vector2 } from 'three';
 
 import type { Mesh, Triangle, Vec3, AddPart } from '../mesh';
 
+import { cutRect } from '../shapes';
 import { block, place, outward } from '../solids';
 interface IFrame {
   out: Vec3;
@@ -10,16 +11,11 @@ interface IFrame {
 }
 const HOLE: Vec3 = [2.24, 3.04, 0.55];
 function oct(x: number, z: number, [w, h, c]: Vec3, y: number): Vec3[] {
-  return [
-    [-w / 2 + c, -h / 2],
-    [w / 2 - c, -h / 2],
-    [w / 2, -h / 2 + c],
-    [w / 2, h / 2 - c],
-    [w / 2 - c, h / 2],
-    [-w / 2 + c, h / 2],
-    [-w / 2, h / 2 - c],
-    [-w / 2, -h / 2 + c],
-  ].map(([a, b]) => [x + a, y, z + b]);
+  return cutRect(-w / 2, w / 2, -h / 2, h / 2, c).map(([a, b]) => [
+    x + a,
+    y,
+    z + b,
+  ]);
 }
 /** Closed octagonal frame in the x-z plane, from y = back to y = face, with a bevelled front rim. */
 function frame(x: number, z: number, { out, back, face }: IFrame) {

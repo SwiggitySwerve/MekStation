@@ -1,7 +1,6 @@
 /**
  * Measure a grip from a shaft passing through opposing palm and finger
  * contacts. The original print can be posed differently on every variant.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

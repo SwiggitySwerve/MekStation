@@ -4,9 +4,9 @@ import * as path from 'node:path';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 
+import { sourceReceipt } from '../unit-conversion/strict-export';
 import folders from '../unit-conversion/strict-families.json';
 import { familyOf, sourceKey } from '../unit-parity/unit-bv-parity';
-import { writeSourceManifest } from '../unit-parity/unit-bv-source-manifest';
 import {
   catalogFamily,
   readCatalog,
@@ -266,26 +266,18 @@ export function emitCommittedCatalog(options: {
     );
     const file = path.join(out, 'sources.ndjson');
     fs.writeFileSync(file, payload);
-    if (options.referenceOnly)
-      fs.writeFileSync(
-        file + '.manifest.json',
-        JSON.stringify(
-          {
-            version: 1,
-            scope: 'committed-identity',
-            folders: Object.values(folders).flat(),
-            sourceCount: result.rows.length,
-            sourcesSha256: sha256(payload),
-            converterInputs: {},
-          },
-          null,
-          2,
-        ) + '\n',
-      );
-    else writeSourceManifest(file, payload);
-    const manifest: unknown = JSON.parse(
-      fs.readFileSync(file + '.manifest.json', 'utf8'),
-    );
+    const manifest: unknown = options.referenceOnly
+      ? {
+          version: 1,
+          scope: 'committed-identity',
+          folders: Object.values(folders).flat(),
+          sourceCount: result.rows.length,
+          sourcesSha256: sha256(payload),
+          converterInputs: {},
+        }
+      : JSON.parse(
+          sourceReceipt(payload, 'full', path.resolve(__dirname, '../..')),
+        );
     fs.writeFileSync(
       file + '.manifest.json',
       JSON.stringify(

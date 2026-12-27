@@ -371,7 +371,6 @@ function makeSupportTankBlk(opts: {
   ]);
 }
 
-// Cargo 32.5 t gives exact 50.0 t baseline (-5 t underweight, +5 t overweight).
 const SUPPORT_TANK_DESIGN: IBlkDesignSpec = {
   kind: 'blk',
   subtype: 'SupportTank',

@@ -1,7 +1,3 @@
-/**
- * Stage helpers for scenario-pack recapture — keeps `recapturePack` under
- * complexity/nesting maintain thresholds while preserving behavior.
- */
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

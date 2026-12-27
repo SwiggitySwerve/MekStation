@@ -2,7 +2,6 @@
  * Interpret the per-design diagnostics already emitted by prepare.ts.
  * This is a presentation index only. The original checks and raw issue
  * strings remain authoritative and available in the report.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IReviewRow } from './review';
 

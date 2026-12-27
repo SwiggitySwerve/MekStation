@@ -1,7 +1,6 @@
 /**
  * Remove the outstretched OTT-7J arm at the shoulder while leaving the
  * rear exhaust and the mast on the torso.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

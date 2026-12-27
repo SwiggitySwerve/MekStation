@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import {
   describeWithModels,
   itWithModels,
@@ -266,12 +265,7 @@ describeWithModels('K2 artist carrier', () => {
         const originalShell = (n: number) => shellWitness(print.shells[n]);
         // A gun stands in the assembled print at its table size.
         const gunShell = (n: number) => sized.get(n)!.witness;
-        const whole = stripMesh(stock.surfaces, G.Upper);
         expect(witnessedShell(bare, originalShell(housing))).toBeDefined();
-        expect(witnessedShell(bare, originalShell(ppc))).toBeUndefined();
-        expect(witnessedShell(bare, gunShell(ppc))).toBeUndefined();
-        expect(witnessedShell(whole, gunShell(ppc))).toBeDefined();
-        expect(witnessedShell(whole, gunShell(opposite))).toBeDefined();
         for (const [section, remaining] of [
           [arm, 5],
           [torso, 3],

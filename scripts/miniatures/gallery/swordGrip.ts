@@ -1,7 +1,6 @@
 /**
  * Recover a complete sword and turn it rigidly about the measured hilt.
  * Keep its native angle separate from the fit that clears the legs.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

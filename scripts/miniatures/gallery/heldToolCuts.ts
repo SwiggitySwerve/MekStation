@@ -1,7 +1,6 @@
 /**
  * The tool, palm and wrist ball are separate parts. Follow shell contacts
  * to the core, then verify the exact groups against the runtime selector.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

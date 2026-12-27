@@ -201,7 +201,6 @@ export const requiredWorkflowJobContracts = [
       'Detect changes': undefined,
       'Upload E2E durations and test census': `always() && (${E2E_CHANGE_GATE_IF})`,
       'Run customizer library and tactical-map visual smoke': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,
-      'Start data- and flow-keyed regression specs': E2E_DATA_IF,
       'Run data- and flow-keyed regression specs': E2E_DATA_IF,
       'Upload library-open screenshots': `always() && (${E2E_CHANGE_GATE_IF})`,
       'Report E2E retry-passes': `\${{ !cancelled() && (${E2E_CHANGE_GATE_IF}) }}`,

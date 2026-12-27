@@ -1,7 +1,6 @@
 /**
  * A welded forearm can cross back inside both the shoulder and torso walls.
  * A clean vertical cap alone can leave the disconnected hand in midair.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

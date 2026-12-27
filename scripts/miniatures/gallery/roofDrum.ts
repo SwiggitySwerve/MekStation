@@ -1,7 +1,6 @@
 /**
  * A circular launcher can be welded into the raised casing behind the glass.
  * Follow the six closed pockets independently, leaving the web in place.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

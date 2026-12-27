@@ -1,7 +1,6 @@
 /**
  * Lift a double-row roof insert inside its own lip when the retained
  * visor crosses the bottom mouths on both artist meshes.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
@@ -17,10 +16,9 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { dervishHipArmour } from '../gallery/dervishHipArmour';
 import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { seatContact } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { crosses, meshTree } from '../mounts/checks';
+import { readStockPrint } from './galleryPrint.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -56,10 +54,7 @@ itWithModels(
     ).toEqual([]);
     // The mech's tonnage sets every gun's size.
     const { tonnage } = job.body;
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const id of job.body.variantIds)
-      rosters.set(id, await readGalleryRoster(id, C.BIPED));
-    const pick = selectGalleryPrint(job, recipes, rosters, directory);
+    const { rosters, print: pick } = await readStockPrint('dervish-dv-6m');
     const loadout = rosters.get('dervish-dv-6m')!.loadout;
     for (const level of LEVELS) {
       const { table, stockPlacements, surfaceHash } = record.levels[level];

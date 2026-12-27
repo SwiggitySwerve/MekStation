@@ -1,7 +1,6 @@
 /**
  * Measure independent chassis on a bounded queue. Only the caller writes
  * evidence, and the job index keeps report order independent of timing.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 import { parentPort, Worker, workerData } from 'node:worker_threads';

@@ -1,7 +1,6 @@
 /**
  * A vertical row can follow a sloped chin before turning level at the
  * visor. Unfold a copy for lip measurement and restore each mouth in 3D.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

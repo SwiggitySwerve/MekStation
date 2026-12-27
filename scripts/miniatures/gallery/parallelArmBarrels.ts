@@ -1,7 +1,6 @@
 /**
  * Two long, side-by-side guns may emerge below the waist on a rigid
  * shoulder casting. Keep the shared elbow and both gun collars.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

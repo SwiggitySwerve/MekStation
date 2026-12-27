@@ -1,7 +1,6 @@
 /**
  * Pure checks for the pin and the pack index. Anything that is not exactly
  * the published shape is rejected, so a changed contract fails loudly.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -27,10 +26,15 @@ const SHA256 = /^[0-9a-f]{64}$/;
 export const sha256Hex = (data: Uint8Array): string =>
   createHash('sha256').update(data).digest('hex');
 
-type Fields = Readonly<Record<string, unknown>>;
+export type Fields = Readonly<Record<string, unknown>>;
 
 const isRecord = (value: unknown): value is Fields =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export function record(value: unknown, where: string): Fields {
+  if (!isRecord(value)) throw new PackCheckError(`${where} is not an object`);
+  return value;
+}
 
 /** The value as an object with exactly these keys. */
 export function exactObject(
@@ -38,13 +42,13 @@ export function exactObject(
   keys: readonly string[],
   where: string,
 ): Fields {
-  if (!isRecord(value)) throw new PackCheckError(`${where} is not an object`);
+  const fields = record(value, where);
   for (const key of keys)
-    if (!(key in value)) throw new PackCheckError(`${where} lacks "${key}"`);
-  for (const key of Object.keys(value))
+    if (!(key in fields)) throw new PackCheckError(`${where} lacks "${key}"`);
+  for (const key of Object.keys(fields))
     if (!keys.includes(key))
       throw new PackCheckError(`${where} has an extra field "${key}"`);
-  return value;
+  return fields;
 }
 
 export function text(fields: Fields, key: string, where: string): string {

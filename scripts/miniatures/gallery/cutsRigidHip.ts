@@ -1,7 +1,6 @@
 /**
  * A rigid biped can have a wide common hip below a narrow cockpit. A
  * lateral arm plane through both will amputate the tops of its legs.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

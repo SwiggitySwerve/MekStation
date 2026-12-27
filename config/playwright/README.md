@@ -103,11 +103,10 @@ Changes selects PR browser specs from it (`flowSpecsForChanges` in
   whole files, spread over the E2E shards by `ci-durations.json`
   `fileMilliseconds`. Unit tests (`__tests__/`, `*.test.*`) and Markdown
   never hit a flow. An edited `pr`-tier spec selects itself.
-- `nightly`-tier flows, the by-design list and env-gated tooling never run on
-  PRs. Their paths name the changes that run a branch Nightly dispatch before
-  merge: `multiplayer-session` (the full set; `multiplayer-session-pr` is the
-  five-spec PR subset) and `campaign-persistence-sweep` (968 s, more than a PR
-  task's 10 minutes). Detect Changes shows each nightly-tier hit as a `Branch Nightly required`
+- Only `pr`-tier flows add specs here. `nightly`-tier paths name the changes
+  that run a branch Nightly dispatch before merge: `multiplayer-session` (the
+  full set; `multiplayer-session-pr` is the five-spec PR subset) and
+  `campaign-persistence-sweep` (968 s, more than a PR task's 10 minutes). Detect Changes shows each nightly-tier hit as a `Branch Nightly required`
   warning annotation (`nightly flow <id> hit by <file>`). The literal unit-data
   trigger (`unit-spec-refs.mjs`) follows the same rule: it drops env-gated
   tooling, and lists nightly-only specs that name a changed unit in one such

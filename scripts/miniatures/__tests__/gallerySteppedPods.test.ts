@@ -1,6 +1,5 @@
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
 
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {

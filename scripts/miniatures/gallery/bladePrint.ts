@@ -1,7 +1,6 @@
 /**
  * Two removable, sealed forearm shafts and a separately blanked four-port
  * tower. This unlabelled sword pose cannot establish a stock LRM-20 match.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3 } from 'three';
 

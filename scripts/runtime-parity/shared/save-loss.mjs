@@ -36,27 +36,24 @@ export function saveLossSchema(noticeEntry, noticeKey) {
 export const saveLossConfirms = (s, noticeKey = 'noticeBefore') =>
   Boolean(s[noticeKey]?.length) || s.lossTrackingUnknown || s.armorSaveLoss;
 
+/** A complete, settled reopen row whose `block` store would not make the dialog ask. */
+const savesClean = (row, block, noticeKey) =>
+  row.measure === 'reopen' &&
+  row.status === 'ok' &&
+  row.reopen[block].settled &&
+  !saveLossConfirms(row.reopen[block], noticeKey);
+
 /**
  * "Saves with no loss confirmation" for one row: a complete, settled row whose loaded (BEFORE) store
  * would not make the dialog ask. Error rows, unsettled rows, unknown tracking and rows that need a
  * confirmation are not it (they stay in the denominator).
  */
 export const noSaveLossConfirmation = (row) =>
-  row.measure === 'reopen' &&
-  row.status === 'ok' &&
-  row.reopen.saveLoss.settled &&
-  !row.reopen.saveLoss.lossTrackingUnknown &&
-  row.reopen.saveLoss.noticeBefore.length === 0 &&
-  !row.reopen.saveLoss.armorSaveLoss;
+  savesClean(row, 'saveLoss', 'noticeBefore');
 
 /** Same, for the reopened (AFTER) store: would the dialog ask if the reopened unit were saved. */
 export const noSaveLossConfirmationAfter = (row) =>
-  row.measure === 'reopen' &&
-  row.status === 'ok' &&
-  row.reopen.saveLossAfter.settled &&
-  !row.reopen.saveLossAfter.lossTrackingUnknown &&
-  row.reopen.saveLossAfter.noticeAfter.length === 0 &&
-  !row.reopen.saveLossAfter.armorSaveLoss;
+  savesClean(row, 'saveLossAfter', 'noticeAfter');
 
 /** Cross-field problems for one end's facts; `sameCells(entries, list)` is the caller's exact-triple set check. */
 export function saveLossProblems(s, noticeKey, label, { cells, sameCells }) {

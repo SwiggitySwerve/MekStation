@@ -20,22 +20,14 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { MmDataAssetConfig } from '../../src/services/assets/MmDataAssetService';
+
 import {
   findMissingAssets,
   getExpectedAssets,
   readManifestVersion,
   versionMismatchWarning,
 } from './asset-list.mjs';
-
-interface AssetConfig {
-  version: string;
-  repository: string;
-  basePath: string;
-  cdnBase: string;
-  rawBase: string;
-  directories: string[];
-  patterns: Record<string, string[]>;
-}
 
 interface ValidationResult {
   total: number;
@@ -65,7 +57,9 @@ function validateAssets(): ValidationResult {
     process.exit(1);
   }
 
-  const config: AssetConfig = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));
+  const config: MmDataAssetConfig = JSON.parse(
+    fs.readFileSync(CONFIG_PATH, 'utf-8'),
+  );
   const expectedAssets = getExpectedAssets(config);
 
   const manifestVersion = readManifestVersion(OUTPUT_DIR);

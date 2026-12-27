@@ -2,7 +2,6 @@
  * A converted GLB separates paint and shading islands. Weld exact coordinates
  * for connectivity only. Keep each face's original surface and smooth normals
  * when projecting a shell selection or a strict trim back onto the artist mesh.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Triangle, Vector3 } from 'three';
 

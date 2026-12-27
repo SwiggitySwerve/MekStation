@@ -2,7 +2,6 @@
  * A board triangle may bridge the entire mouth of an otherwise empty socket.
  * Partition in barycentric coordinates to keep the untouched part of the
  * triangle flat, including walls seen edge-on in the launcher frame.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

@@ -1,7 +1,6 @@
 /**
  * Trace a separate, low gun housing and its inserts when the shoulder
  * planes cut open a multi-piece firing arm.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

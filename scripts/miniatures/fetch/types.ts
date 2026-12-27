@@ -1,20 +1,16 @@
 /**
  * Shapes shared by `npm run miniatures:fetch`. The pin lives in
  * `config/miniature-packs.json`; the index is the pack's `index.json`.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import type {
   IMiniatureAsset,
   IMountBodyFiles,
   IMountTrial,
+  IAssetDigest,
 } from '@/components/gameplay/miniatureAssets/pack';
 
 /** A file's SHA-256 (lowercase hex) and size in bytes. */
-export interface IFileDigest {
-  readonly sha256: string;
-  readonly bytes: number;
-}
+export type IFileDigest = IAssetDigest;
 
 /** `config/miniature-packs.json`. An empty index hash means "not published". */
 export interface IPackPin {
@@ -81,6 +77,7 @@ export interface IPackManifests {
 
 /** No bodies and no thumbnails means everything. */
 export interface IFetchRequest {
+  /** Gallery `referenceId`s, or null for no body filter. */
   readonly bodies: readonly string[] | null;
   readonly thumbnails: boolean;
 }
@@ -106,6 +103,9 @@ export interface IPackLocation {
   readonly kind: 'folder' | 'url';
   readonly location: string;
 }
+
+export const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 /** A failed check. The message names the bundle or file. */
 export class PackCheckError extends Error {

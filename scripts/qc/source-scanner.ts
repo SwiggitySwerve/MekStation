@@ -172,7 +172,6 @@ export function declaredSymbolNames(
       record(node.name);
     } else if (
       ts.isPropertyAssignment(node) &&
-      node.initializer &&
       (ts.isArrowFunction(node.initializer) ||
         ts.isFunctionExpression(node.initializer))
     ) {

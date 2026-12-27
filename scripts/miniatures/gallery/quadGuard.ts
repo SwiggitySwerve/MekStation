@@ -1,7 +1,6 @@
 /**
  * Retain a rigid quad's sloping thigh armor when a torso cap would leave
  * its lower tip suspended in front of the leg.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

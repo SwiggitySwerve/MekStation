@@ -1,7 +1,6 @@
 /**
  * A domed laser sits in a four-pronged cage on a sloping chest. The
  * backing post, not the curved face or the flag behind it, fixes the aim.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

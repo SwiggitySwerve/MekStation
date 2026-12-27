@@ -1,7 +1,6 @@
 /**
  * A closed fist can reach inside the shoulder line while the barrel
  * remains on a separate outer sleeve. Trace both back to the same link.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

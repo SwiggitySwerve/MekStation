@@ -2,7 +2,6 @@
  * A reduced muzzle may corroborate the artist's aim while its armor moved.
  * Keep the raw observations and only persist a witness for each removed shell.
  * Rebuild the fitted frames and firing apertures from both originals on replay.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

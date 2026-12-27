@@ -2,7 +2,6 @@ import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons'
 /**
  * A barrel's length which would cover the muzzle is left out, and no length
  * moves a gun.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type {
   IBarrelFit,

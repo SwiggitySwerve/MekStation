@@ -1,7 +1,6 @@
 /**
  * A centered battery can leave only a narrow gap between its rim and a
  * tower hinge. An offset cockpit instead exposes a groove between plates.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

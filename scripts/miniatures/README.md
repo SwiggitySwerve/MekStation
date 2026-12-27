@@ -1,10 +1,5 @@
 # Building and using MekStation miniatures
 
-@spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
-@spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
-@spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
-@spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
-
 ## Model files live outside git
 
 Git keeps only the two manifests: [public/miniatures/manifest.json](../../public/miniatures/manifest.json) and [public/miniature-mounts/manifest.json](../../public/miniature-mounts/manifest.json). They record the size and SHA-256 of every model file. The model files themselves (GLB meshes and WebP previews) are published as a release of a separate repository. [config/miniature-packs.json](../../config/miniature-packs.json) is the pin. It names that repository, the release tag, the download address, and the size and SHA-256 of the pack's `index.json`. An empty index hash means the pack is not published yet.

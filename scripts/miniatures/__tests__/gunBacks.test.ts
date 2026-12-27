@@ -1,7 +1,6 @@
 /**
  * A gun wider than the armor under it can have back corners which stand in
  * the air. They are named, and a short heel closes the easy ones.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { BoxGeometry } from 'three';
 
@@ -38,6 +37,7 @@ import {
 } from '../gallery/gunBacks';
 import { type GalleryTable } from '../gallery/refine';
 import { createGalleryVerifier } from '../gallery/verify';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('../gallery/verify', () => {
   const real =
@@ -118,13 +118,7 @@ function armor(x: Span, y: Span, z: Span, group = G.Upper): IMiniatureSurface {
     center[1],
     center[2],
   );
-  return {
-    positions: new Float32Array(geo.getAttribute('position').array),
-    indices: new Uint32Array(geo.getIndex()!.array),
-    normals: new Float32Array(geo.getAttribute('normal').array),
-    material: M.Armor,
-    group,
-  };
+  return geometrySurface(geo, M.Armor, group);
 }
 
 const insideOut = (mesh: IMiniatureSurface): IMiniatureSurface => ({

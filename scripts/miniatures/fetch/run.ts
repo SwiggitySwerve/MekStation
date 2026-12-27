@@ -4,7 +4,6 @@
  * download, check, decode and write the rest (thumbnails first, at most four
  * bundles at once), then
  * report (and with `--prune` delete) files no manifest names.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { openBundle, safeTarget } from './bundle';
 import {
@@ -20,6 +19,7 @@ import { checkIndex, planFetch } from './plan';
 import { inPool } from './pool';
 import {
   BundleKind,
+  errorMessage,
   PackCheckError,
   type IExpectedBundle,
   type IFetchRequest,
@@ -69,9 +69,6 @@ interface IBundleJob {
   readonly present: readonly boolean[];
 }
 
-const message = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 async function readIndex(options: IFetchOptions) {
   const indexBytes = await options.source.read('index.json');
   checkIndexDigest(indexBytes, options.pin);
@@ -79,7 +76,7 @@ async function readIndex(options: IFetchOptions) {
   try {
     json = JSON.parse(indexBytes.toString('utf8'));
   } catch (error) {
-    throw new PackCheckError(`index.json is not JSON: ${message(error)}`);
+    throw new PackCheckError(`index.json is not JSON: ${errorMessage(error)}`);
   }
   const index = parseIndex(json);
   if (index.tag !== options.pin.tag)
@@ -146,7 +143,7 @@ async function download(
         `fetched ${job.bundle.name}: ${wrote} files, ${data.length} bytes`,
       );
     } catch (error) {
-      failures.push(message(error));
+      failures.push(errorMessage(error));
     }
   });
   return tally;
@@ -240,14 +237,14 @@ export async function runFetch(options: IFetchOptions): Promise<IFetchSummary> {
       };
     }
   } catch (error) {
-    failures.push(message(error));
+    failures.push(errorMessage(error));
     summary = { ...summary, ok: false };
   }
   if (manifests) {
     try {
       summary = { ...summary, ...(await tidy(options, manifests)) };
     } catch (error) {
-      failures.push(`Could not tidy the pack folders: ${message(error)}`);
+      failures.push(`Could not tidy the pack folders: ${errorMessage(error)}`);
       summary = { ...summary, ok: false };
     }
   }

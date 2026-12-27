@@ -8,6 +8,8 @@ import {
   BOUNDARY_GATE,
   copyHookScripts,
   linkLintStaged,
+  commitStaged,
+  git,
 } from './support/hook-scripts';
 import { spawnHookShell } from './support/spawn-hook-shell';
 
@@ -30,14 +32,6 @@ afterAll(() => {
   for (const dir of cleanup) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-function git(args: string[], cwd: string, input?: string): string {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8', input });
-  if (result.status !== 0) {
-    throw new Error(`git ${args.join(' ')}: ${result.stderr}`);
-  }
-  return result.stdout.trim();
-}
-
 // A repository with one commit (written directly: no identity, signing or
 // config involved) and `files` staged. `typecheckTask` reproduces the old
 // lint-staged config that ran the typecheck as a *.{ts,tsx} task.
@@ -47,14 +41,7 @@ function fixture(files: string[], typecheckTask = false): string {
   git(['init', '--quiet'], cwd);
   fs.writeFileSync(path.join(cwd, 'seed.txt'), 'seed\n');
   git(['add', 'seed.txt'], cwd);
-  const tree = git(['write-tree'], cwd);
-  const commit = git(
-    ['hash-object', '-t', 'commit', '-w', '--stdin'],
-    cwd,
-    `tree ${tree}\nauthor Fixture <fixture@example.invalid> 0 +0000\n` +
-      `committer Fixture <fixture@example.invalid> 0 +0000\n\nfixture\n`,
-  );
-  git(['update-ref', 'HEAD', commit], cwd);
+  commitStaged(cwd);
   for (const file of files) {
     fs.mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
     fs.writeFileSync(path.join(cwd, file), 'export const x = 1;\n');

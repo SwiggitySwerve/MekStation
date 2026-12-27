@@ -1,7 +1,6 @@
 /**
  * Standalone review.html behavior. All evidence stays local and is written
  * to text nodes. Changing crops does not request or decode another image.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { GALLERY_SHEET } from './reviewLayout';
 

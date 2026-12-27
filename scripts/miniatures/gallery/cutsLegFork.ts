@@ -1,7 +1,6 @@
 /**
  * On a forked knee the calibrated thigh selector may take only the calf.
  * Recover the two separate struts only when both run back to one housing.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

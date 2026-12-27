@@ -2,7 +2,6 @@
  * Review fits for designs with their own artist print. Bind the print to
  * its pinned conversion, then prove that the bare body and the detached
  * stock pieces reassemble into exactly the measured geometry.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

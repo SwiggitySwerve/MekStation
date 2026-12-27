@@ -1,7 +1,6 @@
 /**
  * jsdom makes the registry choose fetch. Read the same official catalog
  * files from this checkout while retaining the actual registry and loader.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

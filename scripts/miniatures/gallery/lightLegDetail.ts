@@ -2,7 +2,6 @@
  * A conversion can leave the tips of the thighs above the waist split,
  * or a closed knee insert inside the lower mesh but in the upper group.
  * Determine ownership from the original triangles, never screen position.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

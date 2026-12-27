@@ -1,7 +1,6 @@
 /**
  * Measure a lowered gun arm from below. Keep the artist's coordinate
  * system for the returned hardpoint and for all retained triangles.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

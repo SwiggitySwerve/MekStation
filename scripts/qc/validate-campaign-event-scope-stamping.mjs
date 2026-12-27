@@ -309,8 +309,7 @@ function runSelfCheck(types) {
   try {
     fs.writeFileSync(tempFile, snippet);
     const result = scanTrees([tempDir], types, false);
-    reportScan('self-check fixture', types, result);
-    const unstamped = result.sites.filter((site) => !site.stamped);
+    const unstamped = reportScan('self-check fixture', types, result);
     const stamped = result.sites.filter((site) => site.stamped);
     if (result.sites.length === 0) {
       fail(

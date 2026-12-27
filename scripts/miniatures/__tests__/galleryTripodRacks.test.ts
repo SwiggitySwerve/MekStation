@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
@@ -10,34 +9,21 @@ import {
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { readGalleryJobs } from '../gallery/inputs';
-import {
-  readGalleryRoster,
-  rosterStatus,
-  type IGalleryRoster,
-} from '../gallery/rosters';
+import { rosterStatus } from '../gallery/rosters';
 import { makeSeat } from '../gallery/seats';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { steppedBankMouths } from '../gallery/tripodBanks';
 import { pairedTripodRacks } from '../gallery/tripodRacks';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
 async function loadPrint() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs(['ares-ars-v1-zeus']);
-  const rosters = new Map<string, IGalleryRoster>();
-  for (const variant of job.body.variantIds)
-    rosters.set(variant, await readGalleryRoster(variant, C.TRIPOD));
-  const print = selectGalleryPrint(job, recipes, rosters, directory);
+  const { print, rosters } = await readStockPrint('ares-ars-v1-zeus', C.TRIPOD);
   return { print, roster: rosters.get('ares-ars-v1b-hades')! };
 }
 let cached: ReturnType<typeof loadPrint> | undefined;
@@ -211,10 +197,8 @@ itWithModels(
       expect(optic!.center[0]).toBeGreaterThan(25);
       expect(optic!.center[2]).toBeCloseTo(25.57, 0);
       const [x, y, z] = optic!.center;
-      expect(
-        frontFace(stripMesh(strip.surfaces, G.Upper), undefined, x, z, 1).depth,
-      ).toBeCloseTo(y, 3);
       const bare = stripMesh(strip.surfaces, G.Upper);
+      expect(frontFace(bare, undefined, x, z, 1).depth).toBeCloseTo(y, 3);
       for (let i = 0; i < 8; i++) {
         const theta = (i * Math.PI) / 4;
         expect(

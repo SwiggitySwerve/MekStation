@@ -1,6 +1,6 @@
 import type { Mesh, Vec3 } from '../mesh';
 
-import { plates } from '../sculpt';
+import { plates, round } from '../sculpt';
 
 /** Middle and half sizes of the round helmet. */
 const C: Vec3 = [0, -0.7, 88.6];
@@ -12,6 +12,8 @@ export const on = (az: number, el: number, k = 1): Vec3 => [
   C[1] + R[1] * k * Math.cos(az * rad) * Math.cos(el * rad),
   C[2] + R[2] * k * Math.sin(el * rad),
 ];
+/** The points of the whole helmet, from its rim line to the crown. */
+export const dome = (): Vec3[] => round(C, R).dome();
 /** A point on an upright oval at height z. */
 export const oval = (
   az: number,

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
@@ -34,7 +33,6 @@ itWithModels(
     expect(record.modelId).toBe(originalId);
     expect(record.approved).toBe(false);
     const x = record.variants.find((v) => v.stockId === donorId)!;
-    expect(x.clear).toBe(true);
     expect(x.heldTool).toContain('smallvibroblade');
     expect(x.warnings).not.toContain('missing-style:' + x.heldTool);
     expect(record.variants.map((v) => v.clear)).toEqual([true, true, true]);

@@ -206,6 +206,9 @@ const lawDifference = z.strictObject({
   path: text,
   change: z.enum(['lost', 'changed', 'added']),
 });
+const documentLossList = z.array(
+  z.strictObject({ path: text, change: z.enum(['lost', 'changed']) }),
+);
 
 const reopenBlock = z.strictObject({
   before: reopenObservation,
@@ -257,9 +260,7 @@ const reopenBlock = z.strictObject({
    * key. L1: source leaves the saved document lost or changed (criticalSlots and equipment are the cell and mount
    * fields above).
    */
-  documentLosses: z.array(
-    z.strictObject({ path: text, change: z.enum(['lost', 'changed']) }),
-  ),
+  documentLosses: documentLossList,
   /** L2: leaves where saving the reopened unit again differs from the first save. */
   saveDrift: z.array(lawDifference),
   /** L3: leaves where the reopened editor view's draft fingerprint differs from the loaded one's. */
@@ -319,9 +320,7 @@ const vehicleReopenBlock = z.strictObject({
    * Source-document key paths the saved document lost or changed, outside the editor-owned keys
    * (vehicle-document.mjs documentDiff, the one owner), sorted by path.
    */
-  documentLosses: z.array(
-    z.strictObject({ path: text, change: z.enum(['lost', 'changed']) }),
-  ),
+  documentLosses: documentLossList,
   /** vehicle-document.mjs mountDiff: source mounts the saved document lacks, one numbered entry per copy, sorted. */
   mountLosses: z.array(text),
   /** Saved mounts the source lacks, the same way. */
@@ -729,6 +728,32 @@ export function assertPopulation(scope, rowCount) {
     throw new Error(
       `Population mismatch: ${rowCount} rows for a population of ${populationCount}`,
     );
+}
+
+/** The population check on the rows themselves: the claimed count, and one row for each family and unit. */
+export function assertRowPopulation(scope, rows) {
+  assertPopulation(scope, rows.length);
+  if (
+    new Set(rows.map((row) => `${row.family}\0${row.unitId}`)).size !==
+    rows.length
+  )
+    throw new Error('Population mismatch: more than one row for a unit');
+}
+
+/** The identity fields of one captured record's row; a record with an error is the whole error row. */
+export function rowHead(record, measure) {
+  const head = {
+    schemaVersion: 1,
+    family: record.family,
+    unitId: record.unitId,
+    path: record.path,
+    sha256: record.sha256,
+    catalog: record.catalog,
+    measure,
+  };
+  if (!record.error) return head;
+  const { stage, name, message } = record.error;
+  return { ...head, status: 'error', error: { stage, name, message } };
 }
 
 export const validateReceipt = (receipt) => {

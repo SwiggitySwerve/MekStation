@@ -2,7 +2,6 @@
  * A rotating quad turret can carry a canted cassette and one shallow
  * upper gun over each longer barrel. The cassette can touch the casting
  * at one shared vertex after board simplification.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';

@@ -1,7 +1,6 @@
 /**
  * Refit only a linked gun's intersecting receiver. Keep the four original
  * barrel shells separate and require each to still touch the capped casing.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

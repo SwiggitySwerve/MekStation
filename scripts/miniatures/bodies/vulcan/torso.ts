@@ -9,6 +9,7 @@ import {
   slab,
   box,
   beam,
+  eachSide,
 } from '../shapes';
 import { socket } from './parts';
 
@@ -100,15 +101,14 @@ export function torso(part: AddPart): void {
     ),
   );
   // ribs and posts between the core and each side torso: losing a side leaves them standing round a recess
-  for (const s of [1, -1] as const) {
-    const side = s > 0 ? 'right' : 'left';
+  eachSide((s, tag) => {
     for (const z of [68.2, 72.4, 76.6])
       part(
-        'bulkhead-rib' + z + '-' + side,
+        'bulkhead-rib' + z + tag,
         box(...sx(s, 8.05, 12.3), -4.4, 4.4, z, z + 1.5, 0.4),
       );
     part(
-      'bulkhead-cap-' + side,
+      'bulkhead-cap' + tag,
       box(...sx(s, 8.05, 12.3), -5.2, 5.4, 79.2, 80.7, 0.4),
     );
     for (const [k, z0, z1] of [
@@ -116,15 +116,15 @@ export function torso(part: AddPart): void {
       ['high', 75.3, 80.3],
     ] as const) {
       part(
-        'bulkhead-post-front-' + k + '-' + side,
+        'bulkhead-post-front-' + k + tag,
         box(...sx(s, 8.05, 12.2), 3.8, 6.2, z0, z1, 0.5),
       );
       part(
-        'bulkhead-post-back-' + k + '-' + side,
+        'bulkhead-post-back-' + k + tag,
         box(...sx(s, 8.05, 12.2), -5.4, -3.6, z0, z1, 0.5),
       );
     }
-  }
+  });
   part(
     'glacis',
     slab([
@@ -134,10 +134,9 @@ export function torso(part: AddPart): void {
     ]),
   );
   part('glacis-vent', vents([0, 10.3, 73], 7, 5.4, 3));
-  for (const s of [1, -1] as const) {
-    const side = s > 0 ? 'right' : 'left';
+  eachSide((s, tag) => {
     part(
-      'torso-' + side,
+      'torso' + tag,
       slab([
         [66.8, ...sx(s, 11.6, 14), -4.6, 5.6],
         [73.5, ...sx(s, 11.6, 16.6), -6, 7.6],
@@ -146,13 +145,10 @@ export function torso(part: AddPart): void {
     );
     // Broad vertical backing between the chest pod and the bulkhead,
     // reaching below the bottom rib for the lower bank of small weapons.
-    part('torso-rail-' + side, box(...sx(s, 9, 13), 2.5, 6.5, 63.5, 81, 0.5));
+    part('torso-rail' + tag, box(...sx(s, 9, 13), 2.5, 6.5, 63.5, 81, 0.5));
+    part('torso-sill' + tag, box(...sx(s, 5, 12), 3, 6.25, 62.25, 67.25, 0.5));
     part(
-      'torso-sill-' + side,
-      box(...sx(s, 5, 12), 3, 6.25, 62.25, 67.25, 0.5),
-    );
-    part(
-      'torso-skirt-' + side,
+      'torso-skirt' + tag,
       slab(
         [
           [65.8, ...sx(s, 11.6, 13.6), 4.4, 6.6],
@@ -162,11 +158,11 @@ export function torso(part: AddPart): void {
       ),
     );
     part(
-      'torso-rear-vent-' + side,
+      'torso-rear-vent' + tag,
       vents([13.9 * s, -5.6, 74], 3.8, 6.4, 4, true),
     );
     part(
-      'torso-rear-plate-' + side,
+      'torso-rear-plate' + tag,
       slab(
         [
           [77.4, ...sx(s, 11.6, 15.4), -6.4, -4.2],
@@ -175,7 +171,7 @@ export function torso(part: AddPart): void {
         0.4,
       ),
     );
-  }
+  });
   // jump-jet pack and nozzles
   part(
     'jet-pack',

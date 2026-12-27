@@ -2,7 +2,6 @@
  * A separate pulse laser can run under a closed fist. One knuckle may
  * project like an insert. Verify the sleeve, lens and backing independently
  * on the two prints before cutting either. Keep the hand intact.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 import { Triangle, Vector3 } from 'three';

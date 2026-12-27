@@ -1,9 +1,9 @@
 /** Section losses of a sculpted body, checked on its real STL. */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-import type { SectionId } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { shellsOf } from '@/components/gameplay/miniatureHierarchy/meshShells';
+import { SectionId } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartMaterial as M } from '@/components/gameplay/tabletop/mechKitParts';
 
 import { attachedGroups } from '../bodies/attach';
@@ -31,6 +31,30 @@ export interface IBodyLosses {
   /** The parts that leave with each section. */
   readonly losses: readonly (readonly [SectionId, RegExp])[];
 }
+
+/** Sculpted bipeds name each part by its place: these leave with the head,
+ * a side torso or an upper arm. */
+export const UPPER_LOSSES: IBodyLosses['losses'] = [
+  [SectionId.HEAD, /^hd-/],
+  [SectionId.LEFT_TORSO, /^l[ta]-/],
+  [SectionId.RIGHT_TORSO, /^r[ta]-/],
+  [SectionId.LEFT_UPPER_ARM, /^la-/],
+  [SectionId.RIGHT_UPPER_ARM, /^ra-/],
+];
+
+/** A biped's leg losses. `shin` and `foot` are the part names, after the
+ * leg's prefix, that leave with them. */
+export const legLosses = (
+  shin: string,
+  foot: string,
+): IBodyLosses['losses'] => [
+  [SectionId.LEFT_THIGH, /^ll-/],
+  [SectionId.RIGHT_THIGH, /^rl-/],
+  [SectionId.LEFT_SHIN, RegExp('^ll-' + shin)],
+  [SectionId.RIGHT_SHIN, RegExp('^rl-' + shin)],
+  [SectionId.LEFT_FOOT, RegExp('^ll-' + foot)],
+  [SectionId.RIGHT_FOOT, RegExp('^rl-' + foot)],
+];
 
 /** Triangle corners of every part that is in `surfaces`. */
 function counts(

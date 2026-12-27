@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -141,6 +140,8 @@ it('pairs each side with its own sections', () => {
       name: 'left',
       sign: -1,
       arm: 'left-upper-arm',
+      forearm: 'left-forearm',
+      hand: 'left-hand',
       torso: 'left-torso',
       thigh: 'left-thigh',
     },
@@ -148,6 +149,8 @@ it('pairs each side with its own sections', () => {
       name: 'right',
       sign: 1,
       arm: 'right-upper-arm',
+      forearm: 'right-forearm',
+      hand: 'right-hand',
       torso: 'right-torso',
       thigh: 'right-thigh',
     },
@@ -206,28 +209,32 @@ itWithModels.each([...HAND_OVER_BODIES])(
 
 describe('handing the hip tops to the legs', () => {
   const plan = cuts(4, 6);
+  const handed = surface(G.Lower, top(-1), top(1));
+  /** Both hip tops joined the legs; the centre plate stayed on the torso, and
+   * nothing else changed. */
+  function expectHandedOver(
+    body: Parameters<typeof shapes>[0],
+    moved: Parameters<typeof shapes>[0],
+  ) {
+    expect(shapes(moved, G.Lower)).toEqual(
+      [...shapes(body, G.Lower), ...shapes([handed])].sort(),
+    );
+    expect(shapes(moved, G.Upper)).toEqual(
+      shapes([surface(G.Upper, centre.plate, hull)]),
+    );
+  }
 
   it('slices the hip tops with the side torso until they are handed over', () => {
     const body = hips();
     expect(upperReach(lose(body, plan, S.RIGHT_TORSO).surfaces, 1)).toBe(4);
     const moved = over(body, plan, 'test studio').body;
-    const handed = surface(G.Lower, top(-1), top(1));
-    expect(shapes(moved, G.Lower)).toEqual(
-      [...shapes(body, G.Lower), ...shapes([handed])].sort(),
-    );
-    // The centre plate stays on the torso, and nothing else changes.
-    expect(shapes(moved, G.Upper)).toEqual(
-      shapes([surface(G.Upper, centre.plate, hull)]),
-    );
+    expectHandedOver(body, moved);
+    const tops = shapes([handed]);
     for (const { arm, torso } of BODY_SIDES)
       for (const lost of [arm, torso]) {
         const { surfaces, selected } = lose(moved, plan, lost);
         const kept = shapes(surfaces);
-        expect(
-          shapes([surface(G.Lower, top(-1), top(1))]).every((s) =>
-            kept.includes(s),
-          ),
-        ).toBe(true);
+        expect(tops.every((s) => kept.includes(s))).toBe(true);
         expect(countOpenSeams(moved, surfaces, selected)).toBe(0);
       }
   });
@@ -235,10 +242,9 @@ describe('handing the hip tops to the legs', () => {
   it('keeps the drum and its top when the leg below it goes', () => {
     const moved = over(hips(), plan, 'test studio').body;
     const { surfaces } = lose(moved, plan, S.RIGHT_THIGH);
+    const gone = shapes([surface(G.Lower, leg(1))]);
     expect(shapes(surfaces)).toEqual(
-      shapes(moved).filter(
-        (s) => !shapes([surface(G.Lower, leg(1))]).includes(s),
-      ),
+      shapes(moved).filter((s) => !gone.includes(s)),
     );
   });
 
@@ -656,15 +662,7 @@ describe('handing the hip tops to the legs', () => {
     // Both walls stand outboard of the tops, as on the H2.
     const body = hips();
     const moved = over(body, cuts(6, 8), 'test studio').body;
-    expect(shapes(moved, G.Lower)).toEqual(
-      [
-        ...shapes(body, G.Lower),
-        ...shapes([surface(G.Lower, top(-1), top(1))]),
-      ].sort(),
-    );
-    expect(shapes(moved, G.Upper)).toEqual(
-      shapes([surface(G.Upper, centre.plate, hull)]),
-    );
+    expectHandedOver(body, moved);
   });
 
   it('refuses a body whose legs do not carry a side hip top', () => {

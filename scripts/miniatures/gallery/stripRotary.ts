@@ -1,6 +1,5 @@
 /**
  * A rotary gun can be modeled as a single shaft assembly of separate shells.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

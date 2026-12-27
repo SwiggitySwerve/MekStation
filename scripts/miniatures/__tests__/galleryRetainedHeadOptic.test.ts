@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import {
   BoxGeometry,
   LatheGeometry,
@@ -30,21 +29,15 @@ import { frontFace, supported } from '../gallery/stripCandidates';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
 import { tableSized } from '../gallery/tableSized';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { geometrySurface } from './geometrySurface.test-support';
 import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-function part(geometry: BufferGeometry, material = M.Armor): IMiniatureSurface {
-  return {
-    group: G.Lower,
-    material,
-    indices: Uint32Array.from(geometry.getIndex()!.array),
-    positions: Float32Array.from(geometry.getAttribute('position').array),
-    normals: Float32Array.from(geometry.getAttribute('normal').array),
-  };
-}
+const part = (geometry: BufferGeometry, material = M.Armor) =>
+  geometrySurface(geometry, material, G.Lower);
 
 const armor = part(new BoxGeometry(8, 6, 75).translate(0, -3, 37.5));
 const visor = part(new BoxGeometry(8, 1, 1).translate(0, -5.5, 75.5), M.Eye);

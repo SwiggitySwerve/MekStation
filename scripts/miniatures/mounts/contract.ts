@@ -12,7 +12,6 @@
  *   module_to_parent = seat × inverse(plug)
  *   child_to_body = parent_to_body × module_to_parent × child_to_module
  *
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  * Design: docs/miniature-weapon-mounts.md (Draft connection contract)
  */
 import { createHash } from 'node:crypto';
@@ -403,17 +402,10 @@ export type IPreparedBody = z.infer<typeof bodySchema>;
 export type IMountRecipe = z.infer<typeof mountRecipeSchema>;
 export type IMatingProfile = z.infer<typeof profileSchema>[number];
 
-const guard =
-  <T>(schema: z.ZodType<T>) =>
-  (value: unknown): value is T =>
-    schema.safeParse(value).success;
-export const isPreparedBody = guard(bodySchema);
-export const isSeat = guard(seatSchema);
-export const isCarrier = guard(carrierSchema);
-export const isAssembly = guard(assemblySchema);
-export const isApproval = guard(approvalSchema);
 export function isFrame(value: unknown): value is IFrame {
-  return guard(frameSchema)(value) && !frameErrors(value).length;
+  return (
+    frameSchema.safeParse(value).success && !frameErrors(value as IFrame).length
+  );
 }
 
 export function parseProfiles(value: unknown): readonly IMatingProfile[] {
@@ -765,8 +757,6 @@ export function recipeErrors(
       checkEmpty(s.empty, s.profile, where);
       for (const id of s.allowed)
         if (!isOccupant(id)) errors.push(where + ': unknown occupant ' + id);
-      if (!s.offset.every(Number.isFinite) || !(s.factor > 0))
-        errors.push(where + ': invalid placement');
     }
     if (
       c.kind === CarrierKind.Housing &&

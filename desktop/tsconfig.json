@@ -28,8 +28,6 @@
     "allowUnusedLabels": false,
     "allowUnreachableCode": false,
     "resolveJsonModule": true,
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
     "typeRoots": ["./node_modules/@types", "./types"],
     "types": ["node"]
   },

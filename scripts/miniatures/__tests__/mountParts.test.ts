@@ -11,8 +11,6 @@
  *   check.
  * - Verifies `verify.ts` (`checkMounts`) on a staged version 2 manifest, on a
  *   broken piece library, and on zero assembled mounts.
- *
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import {
   copyFileSync,
@@ -277,15 +275,20 @@ function mutateLibraryPiece(
   return { ...library, pieces };
 }
 
+/** A catalog resolver and the gallery origins, fresh for each check. */
+function checkInputs() {
+  const service = getNodeCanonicalUnitService();
+  const { resolveBody } = createBodyResolver({
+    load: async () =>
+      service.getIndexSync({ family: 'battlemechs', strict: true }),
+    attempts: 1,
+  });
+  return { resolveBody, origins: galleryOrigins(readRecipes()) };
+}
+
 describe('verify.ts v2 zero-mount guard (offline)', () => {
   it('fails when a version 2 manifest contains zero assembled mounts', async () => {
-    const service = getNodeCanonicalUnitService();
-    const { resolveBody } = createBodyResolver({
-      load: async () =>
-        service.getIndexSync({ family: 'battlemechs', strict: true }),
-      attempts: 1,
-    });
-    const origins = galleryOrigins(readRecipes());
+    const { resolveBody, origins } = checkInputs();
     await expect(
       checkMounts([], new Map(), [], origins, resolveBody, {
         version: 2,
@@ -294,6 +297,39 @@ describe('verify.ts v2 zero-mount guard (offline)', () => {
     ).rejects.toThrow(/zero assembled mounts/i);
   });
 });
+
+const bytesOf = (v: ArrayBufferView) =>
+  Buffer.from(v.buffer, v.byteOffset, v.byteLength);
+
+/** Read a prepared body and its two piece libraries back through the client
+ * readers. */
+function decodeParts(
+  id: string,
+  mountBody: IMountBodyFiles,
+  file: (name: string) => Buffer,
+  copyright: (level: MountLevel, bytes: Buffer) => string,
+) {
+  const bareBytes = {} as Record<MountLevel, Buffer>;
+  const bareSurfaces = {} as Record<MountLevel, IMiniatureSurface[]>;
+  const bareCopyright = {} as Record<MountLevel, string>;
+  const libraryBytes = {} as Record<MountLevel, Buffer>;
+  const libraries = {} as Record<MountLevel, IPieceLibrary>;
+  for (const level of LEVELS) {
+    const bBytes = file(mountPartFile(id, level));
+    bareBytes[level] = bBytes;
+    bareSurfaces[level] = decodeSurfaces(new Uint8Array(bBytes).buffer, {
+      id,
+      level,
+      sourceHash: mountBody[level].surfaceHash,
+    });
+    bareCopyright[level] = copyright(level, bBytes);
+    const libKind = level === MountLevel.Board ? 'boardPieces' : 'studioPieces';
+    const lBytes = file(mountPartFile(id, libKind));
+    libraryBytes[level] = lBytes;
+    libraries[level] = decodePieceLibrary(lBytes, { bodyId: id, level });
+  }
+  return { bareBytes, bareSurfaces, bareCopyright, libraryBytes, libraries };
+}
 
 describeWithModels(
   'assembled prepared mount 84/84 parity and negative controls',
@@ -304,7 +340,6 @@ describeWithModels(
     const recipes = readBodyRecipes().filter((r) => r.approvals.length > 0);
 
     interface IBaseStage {
-      readonly recipe: IMountRecipe;
       readonly models: readonly IMountManifestAsset[];
       readonly mountBody: IMountBodyFiles;
       readonly bareBytes: Record<MountLevel, Buffer>;
@@ -329,54 +364,19 @@ describeWithModels(
           const mountBody = manifest.mountBodies!.find(
             (b) => b.baseId === recipe.body.id,
           )!;
-          const bareBytes = {} as Record<MountLevel, Buffer>;
-          const bareSurfaces = {} as Record<MountLevel, IMiniatureSurface[]>;
-          const bareCopyright = {} as Record<MountLevel, string>;
-          const libraryBytes = {} as Record<MountLevel, Buffer>;
-          const libraries = {} as Record<MountLevel, IPieceLibrary>;
-          for (const level of LEVELS) {
-            const bBytes = readFileSync(
-              join(
-                'public/miniature-mounts',
-                mountPartFile(mountBody.id, level),
-              ),
-            );
-            bareBytes[level] = bBytes;
-            bareSurfaces[level] = decodeSurfaces(
-              new Uint8Array(bBytes).buffer,
-              {
-                id: mountBody.id,
-                level,
-                sourceHash: mountBody[level].surfaceHash,
-              },
-            );
-            bareCopyright[level] = readGlbCopyright(bBytes);
-            const libKind =
-              level === MountLevel.Board ? 'boardPieces' : 'studioPieces';
-            const lBytes = readFileSync(
-              join(
-                'public/miniature-mounts',
-                mountPartFile(mountBody.id, libKind),
-              ),
-            );
-            libraryBytes[level] = lBytes;
-            libraries[level] = decodePieceLibrary(lBytes, {
-              bodyId: mountBody.id,
-              level,
-            });
-          }
+          const parts = decodeParts(
+            mountBody.id,
+            mountBody,
+            (name) => readFileSync(join('public/miniature-mounts', name)),
+            (_, bytes) => readGlbCopyright(bytes),
+          );
           const pieceKeysByModel: Record<string, readonly string[]> = {};
           for (const m of models)
             pieceKeysByModel[m.id] = m.mountTrial.parts!.pieces;
           return {
-            recipe,
             models,
             mountBody,
-            bareBytes,
-            bareSurfaces,
-            bareCopyright,
-            libraryBytes,
-            libraries,
+            ...parts,
             pieceKeysByModel,
           };
         }
@@ -424,42 +424,23 @@ describeWithModels(
           assemblies,
         });
 
-        const bareBytes = {} as Record<MountLevel, Buffer>;
-        const bareSurfaces = {} as Record<MountLevel, IMiniatureSurface[]>;
-        const bareCopyright = {} as Record<MountLevel, string>;
-        const libraryBytes = {} as Record<MountLevel, Buffer>;
-        const libraries = {} as Record<MountLevel, IPieceLibrary>;
         const fileByName = new Map(
           artifacts.files.map((f) => [f.name, f.data]),
         );
-        for (const level of LEVELS) {
-          const bBytes = fileByName.get(mountPartFile(bodyId, level))!;
-          bareBytes[level] = bBytes;
-          bareSurfaces[level] = decodeSurfaces(new Uint8Array(bBytes).buffer, {
-            id: bodyId,
-            level,
-            sourceHash: artifacts.mountBody[level].surfaceHash,
-          });
-          bareCopyright[level] = bare[level].copyright;
-          const libKind =
-            level === MountLevel.Board ? 'boardPieces' : 'studioPieces';
-          const lBytes = fileByName.get(mountPartFile(bodyId, libKind))!;
-          libraryBytes[level] = lBytes;
-          libraries[level] = decodePieceLibrary(lBytes, { bodyId, level });
-        }
+        const parts = decodeParts(
+          bodyId,
+          artifacts.mountBody,
+          (name) => fileByName.get(name)!,
+          (level) => bare[level].copyright,
+        );
         const pieceKeysByModel: Record<string, readonly string[]> = {};
         for (const [id, parts] of Object.entries(artifacts.partsById))
           pieceKeysByModel[id] = parts.pieces;
 
         return {
-          recipe,
           models,
           mountBody: artifacts.mountBody,
-          bareBytes,
-          bareSurfaces,
-          bareCopyright,
-          libraryBytes,
-          libraries,
+          ...parts,
           pieceKeysByModel,
         };
       });
@@ -538,45 +519,10 @@ describeWithModels(
                 expect(a.bevel).toBe(b.bevel);
                 expect(a.center).toEqual(b.center);
                 expect(a.size).toEqual(b.size);
-                expect(
-                  Buffer.from(
-                    a.skin.positions.buffer,
-                    a.skin.positions.byteOffset,
-                    a.skin.positions.byteLength,
-                  ).equals(
-                    Buffer.from(
-                      b.skin.positions.buffer,
-                      b.skin.positions.byteOffset,
-                      b.skin.positions.byteLength,
-                    ),
-                  ),
-                ).toBe(true);
-                expect(
-                  Buffer.from(
-                    a.skin.normals.buffer,
-                    a.skin.normals.byteOffset,
-                    a.skin.normals.byteLength,
-                  ).equals(
-                    Buffer.from(
-                      b.skin.normals.buffer,
-                      b.skin.normals.byteOffset,
-                      b.skin.normals.byteLength,
-                    ),
-                  ),
-                ).toBe(true);
-                expect(
-                  Buffer.from(
-                    a.skin.indices.buffer,
-                    a.skin.indices.byteOffset,
-                    a.skin.indices.byteLength,
-                  ).equals(
-                    Buffer.from(
-                      b.skin.indices.buffer,
-                      b.skin.indices.byteOffset,
-                      b.skin.indices.byteLength,
-                    ),
-                  ),
-                ).toBe(true);
+                for (const key of ['positions', 'normals', 'indices'] as const)
+                  expect(
+                    bytesOf(a.skin[key]).equals(bytesOf(b.skin[key])),
+                  ).toBe(true);
               }
             }
 
@@ -614,6 +560,24 @@ describeWithModels(
         expect(err.message).toContain(expectedCheck);
       };
 
+      const expectRejected = (
+        library: IPieceLibrary,
+        check: AssemblyCheck,
+        body = stage.bareSurfaces[level],
+      ) =>
+        expectNamedFailure(
+          () =>
+            assembleMountSurfaces({
+              mountId: model.id,
+              level,
+              body,
+              library,
+              pieces: pieceKeys,
+              surfaceHash: model.mountTrial.surfaceHashes[level],
+            }),
+          check,
+        );
+
       // 1. Dropped piece triangle.
       const droppedLib = mutateLibraryPiece(
         stage.libraries[level],
@@ -623,18 +587,7 @@ describeWithModels(
             idx === 0 ? { ...s, indices: s.indices.slice(0, -3) } : s,
           ),
       );
-      expectNamedFailure(
-        () =>
-          assembleMountSurfaces({
-            mountId: model.id,
-            level,
-            body: stage.bareSurfaces[level],
-            library: droppedLib,
-            pieces: pieceKeys,
-            surfaceHash: model.mountTrial.surfaceHashes[level],
-          }),
-        AssemblyCheck.DIGEST,
-      );
+      expectRejected(droppedLib, AssemblyCheck.DIGEST);
 
       // 2. Vertex moved by 1e-3.
       const shiftedLib = mutateLibraryPiece(
@@ -648,18 +601,7 @@ describeWithModels(
             return { ...s, positions };
           }),
       );
-      expectNamedFailure(
-        () =>
-          assembleMountSurfaces({
-            mountId: model.id,
-            level,
-            body: stage.bareSurfaces[level],
-            library: shiftedLib,
-            pieces: pieceKeys,
-            surfaceHash: model.mountTrial.surfaceHashes[level],
-          }),
-        AssemblyCheck.DIGEST,
-      );
+      expectRejected(shiftedLib, AssemblyCheck.DIGEST);
 
       // 3a. Piece placed in wrong pose group on the real biped body (upper <-> lower).
       const swappedGroupLib = mutateLibraryPiece(
@@ -672,18 +614,7 @@ describeWithModels(
               : s,
           ),
       );
-      expectNamedFailure(
-        () =>
-          assembleMountSurfaces({
-            mountId: model.id,
-            level,
-            body: stage.bareSurfaces[level],
-            library: swappedGroupLib,
-            pieces: pieceKeys,
-            surfaceHash: model.mountTrial.surfaceHashes[level],
-          }),
-        AssemblyCheck.DIGEST,
-      );
+      expectRejected(swappedGroupLib, AssemblyCheck.DIGEST);
 
       // 3b. Piece placed in a pose group the body lacks -> MISSING_GROUP.
       const lowerOnlyBody = stage.bareSurfaces[level].filter(
@@ -696,18 +627,7 @@ describeWithModels(
         ...stage.libraries[level],
         bodyOrder: lowerOnlyOrder,
       };
-      expectNamedFailure(
-        () =>
-          assembleMountSurfaces({
-            mountId: model.id,
-            level,
-            body: lowerOnlyBody,
-            library: upperPieceLib,
-            pieces: pieceKeys,
-            surfaceHash: model.mountTrial.surfaceHashes[level],
-          }),
-        AssemblyCheck.MISSING_GROUP,
-      );
+      expectRejected(upperPieceLib, AssemblyCheck.MISSING_GROUP, lowerOnlyBody);
     });
 
     it('verifies a staged v2 pack through verify.ts checkMounts and rejects a broken library', async () => {
@@ -752,13 +672,7 @@ describeWithModels(
 
         const catalog = readMountManifest(v2Manifest);
         expect(catalog.rejected).toEqual([]);
-        const service = getNodeCanonicalUnitService();
-        const { resolveBody } = createBodyResolver({
-          load: async () =>
-            service.getIndexSync({ family: 'battlemechs', strict: true }),
-          attempts: 1,
-        });
-        const origins = galleryOrigins(readRecipes());
+        const { resolveBody, origins } = checkInputs();
 
         const counts = await checkMounts(
           v2Models,

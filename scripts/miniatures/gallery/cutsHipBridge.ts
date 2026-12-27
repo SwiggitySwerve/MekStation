@@ -1,7 +1,6 @@
 /**
  * A high flank gun can pull its torso wall inside the joint of a separate
  * leg. Keep the entire connected hip casting below the two armor plates.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

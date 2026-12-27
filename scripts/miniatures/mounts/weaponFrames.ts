@@ -1,7 +1,6 @@
 /**
  * Recover calibrated child slots from approved brackets. Alternate poses
  * share a contact with the primary and never become extra custom seats.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

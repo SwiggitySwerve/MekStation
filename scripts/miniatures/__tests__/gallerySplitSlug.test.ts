@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
@@ -10,13 +9,12 @@ import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts'
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { readGalleryJobs } from '../gallery/inputs';
 import { measureLevel } from '../gallery/measure';
 import { pairPrint } from '../gallery/pairedPrint';
-import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
+import { rosterStatus } from '../gallery/rosters';
 import { splitArmCandidate } from '../gallery/splitArm';
 import { stripMesh } from '../gallery/stripMesh';
+import { readSingleRosterPrint } from './galleryPrint.test-support';
 import { expectListedBuild } from './listedBuild.test-support';
 
 /** The mech's tonnage sets every gun's size. */
@@ -28,22 +26,29 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 async function pick() {
   const id = 'lu-wei-bing-ln-4b';
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([id]);
-  const source = await readGalleryRoster(id, C.BIPED);
-  const print = selectGalleryPrint(
-    job,
-    recipes,
-    new Map([[id, source]]),
-    directory,
-  );
+  const { job, roster: source, pick: print } = await readSingleRosterPrint(id);
   return { print, source, job };
 }
 let selected: ReturnType<typeof pick> | undefined;
 const assembly = () => (selected ??= pick());
+
+/** Pairs the artist print with a board for a roster it cannot identify. */
+function pairUnidentified(
+  { studio, geometry }: Awaited<ReturnType<typeof assembly>>['print'],
+  board: Parameters<typeof pairPrint>[0]['board'],
+  roster: Parameters<typeof pairPrint>[0]['roster'],
+) {
+  const status = rosterStatus(roster, false);
+  return pairPrint({
+    studio: studio.original,
+    board,
+    geometry,
+    roster,
+    status,
+    identified: false,
+    variants: [status.weapons],
+  });
+}
 
 itWithModels(
   'recovers the split gun and both underslung Lu Wei Bing sleeves at their printed angles',
@@ -167,7 +172,7 @@ itWithModels(
   async () => {
     const { print, source } = await assembly();
     expect(print.score.paired).toBe(4);
-    const { studio, board, geometry } = print;
+    const { board } = print;
     const shifted = board.original.map((s) => ({
       ...s,
       positions: s.positions.map((v, i) =>
@@ -196,16 +201,7 @@ itWithModels(
       [board.original, reversed],
       [board.original, wrong],
     ] as const) {
-      const status = rosterStatus(roster, false);
-      const result = pairPrint({
-        studio: studio.original,
-        board: low,
-        geometry,
-        roster,
-        status,
-        identified: false,
-        variants: [status.weapons],
-      });
+      const result = pairUnidentified(print, low, roster);
       expect(result.previewRoster).toBeUndefined();
       expect(result.studio.paired).toHaveLength(0);
       expect(result.board.paired).toHaveLength(0);
@@ -218,7 +214,7 @@ itWithModels(
   'withholds both sloped plates if a single board well loses its original floor',
   async () => {
     const { print, source } = await assembly();
-    const { studio, board, geometry } = print;
+    const { board } = print;
     let changed = 0;
     const filled = board.original.map((s) => ({
       ...s,
@@ -238,16 +234,7 @@ itWithModels(
       }),
     }));
     expect(changed).toBeGreaterThan(0);
-    const status = rosterStatus(source, false);
-    const result = pairPrint({
-      studio: studio.original,
-      board: filled,
-      geometry,
-      roster: source,
-      status,
-      identified: false,
-      variants: [status.weapons],
-    });
+    const result = pairUnidentified(print, filled, source);
     for (const level of [result.studio, result.board]) {
       expect(level.strip.warnings).toContain(
         'strip-launcher:Left Torso:front:0/1',

@@ -1,6 +1,5 @@
 /**
  * Corroborate the narrow shafts of a rigid quad's four AP Gauss rifles.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

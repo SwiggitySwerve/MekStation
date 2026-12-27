@@ -1,7 +1,6 @@
 /**
  * One entry per chassis and weight. Choosing the exact gallery appearance
  * before measuring prevents reusing a fit on another print of the same unit.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

@@ -1,8 +1,6 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionId as S,
@@ -11,11 +9,8 @@ import {
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { readGalleryJobs } from '../gallery/inputs';
-import { measureLevel } from '../gallery/measure';
-import { readGalleryRoster } from '../gallery/rosters';
-import { galleryPrints } from '../gallery/selection';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { measureJenner } from './jennerPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -25,50 +20,12 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 const variants = ['c', 'c2', 'c3', 'd', 'f', 'k', 'n'].map(
   (v) => 'jenner-jr7-' + v,
 );
-const modelId = 'jenner-jr7-f';
 // The JR7-F print closes each shoulder with a flat outer wall at
 // |x| = 12.61 (338 studio and 396 board vertices on that plane). The
 // upper arm begins outside it.
 const WALL = 12.61;
 
-async function measure() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([], variants);
-  const rosters = new Map();
-  for (const id of job.body.variantIds)
-    rosters.set(id, await readGalleryRoster(id, C.BIPED));
-  let print;
-  for (const p of galleryPrints(job, recipes, rosters, directory))
-    if (p.asset.id === modelId) {
-      print = p;
-      break;
-    }
-  if (!print) throw Error('Missing print ' + modelId);
-  const { asset, geometry, stockId, stock } = print;
-  const input = {
-    asset,
-    body: job.body,
-    geometry,
-    stockId,
-    loadouts: stock.map(({ roster }) => roster.loadout),
-    heldInstances: stock.map(() => undefined),
-    secondInstances: stock.map(() => undefined),
-    alternateTools: stock.map(({ alternate }) => alternate),
-    views: false,
-  };
-  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
-  const board = await measureLevel(
-    input,
-    MountLevel.Board,
-    print.board,
-    studio.record.table.hardpoints,
-  );
-  return { studio, board };
-}
-let source: ReturnType<typeof measure> | undefined;
+let source: ReturnType<typeof measureJenner> | undefined;
 
 function upperVertices(
   body: readonly IMiniatureSurface[],
@@ -85,7 +42,7 @@ for (const level of ['studio', 'board'] as const)
   itWithModels(
     'removes the JR7-F upper arm without leaving a shoulder fin on ' + level,
     async () => {
-      const measured = (await (source ??= measure()))[level];
+      const measured = (await (source ??= measureJenner()))[level];
       const body = measured.surfaces;
       const { table, sectionIssues } = measured.record;
       expect(sectionIssues).toEqual([]);

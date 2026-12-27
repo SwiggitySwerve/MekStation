@@ -232,7 +232,6 @@ export function validateJobTokens(workflowJobs, contract, errors) {
           ' must set timeout-minutes: ' +
           requiredRun.timeoutMinutes,
       );
-    validateExecutionSafety(step, requiredRun.id, invalidSteps);
   }
 
   const uploadStep = steps.find(

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
@@ -19,13 +18,14 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { fitClawArms } from '../gallery/clawArms';
 import { galleryCutPlan } from '../gallery/cuts';
 import { selectsExactly } from '../gallery/cutsShell';
-import { readGalleryJobs } from '../gallery/inputs';
-import { prepareBody } from '../gallery/prepare';
 import { seatContact } from '../gallery/seats';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { printWithToolRetained } from './galleryHeldTool.test-support';
-import { galleryPrintFixture } from './galleryPrint.test-support';
+import {
+  galleryPrintFixture,
+  preparedBodyFixture,
+} from './galleryPrint.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 /** The mech's tonnage sets every gun's size. */
@@ -37,15 +37,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const id = 'mantis-sa-mn';
 const print = galleryPrintFixture(id);
-let candidate: ReturnType<typeof prepareBody> | undefined;
-async function measured() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([id]);
-  return (candidate ??= prepareBody(job, recipes, directory, false));
-}
+const measured = preparedBodyFixture(id);
 
 const arms = [
   [L.LEFT_ARM, L.LEFT_TORSO, S.LEFT_UPPER_ARM, S.LEFT_FOREARM, 4, [11], [10]],

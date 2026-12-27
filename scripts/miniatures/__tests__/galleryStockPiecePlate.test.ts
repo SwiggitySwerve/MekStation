@@ -1,7 +1,6 @@
 /**
  * The artist's own cut-out gun, scaled to the table, gets the same cover
  * plate as a module when it leaves the cut face of the body showing.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

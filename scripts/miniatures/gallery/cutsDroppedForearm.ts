@@ -1,6 +1,5 @@
 /**
  * Keep an unused hanging wrist socket on its own moving plate at both levels.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

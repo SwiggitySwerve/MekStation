@@ -35,7 +35,6 @@ describe('Vehicle source qualifiers', () => {
       ? { hasNoControlSystems: true }
       : {};
     const unit = convertVehicle(blk);
-    expect(unit).toMatchObject({ ...fixture.qualifiers, ...added });
     expect(unit).toStrictEqual({ ...fixture.unit, ...added });
     expect(problems(unit)).toStrictEqual([]);
   });
@@ -111,32 +110,12 @@ describe('Vehicle source qualifiers', () => {
   });
 });
 
-const TECH_TYPES: readonly (readonly [string, string, string])[] = [
-  ['IS', 'INNER_SPHERE', 'STANDARD'],
-  ['IS Level 1', 'INNER_SPHERE', 'INTRODUCTORY'],
-  ['IS Level 2', 'INNER_SPHERE', 'STANDARD'],
-  ['IS Level 3', 'INNER_SPHERE', 'ADVANCED'],
-  ['IS Level 4', 'INNER_SPHERE', 'EXPERIMENTAL'],
-  ['IS Level 5', 'INNER_SPHERE', 'UNOFFICIAL'],
-  ['Clan', 'CLAN', 'STANDARD'],
-  ['Clan Level 2', 'CLAN', 'STANDARD'],
-  ['Clan Level 3', 'CLAN', 'ADVANCED'],
-  ['Clan Level 4', 'CLAN', 'EXPERIMENTAL'],
-  ['Clan Level 5', 'CLAN', 'UNOFFICIAL'],
-  ...['IS', 'Clan'].flatMap((chassis) =>
-    ['', ' Advanced', ' Experimental', ' Unofficial'].map(
-      (suffix) =>
-        [
-          `Mixed (${chassis} Chassis)${suffix}`,
-          'MIXED',
-          (suffix.trim() || 'Standard').toUpperCase(),
-        ] as const,
-    ),
-  ),
-];
-
 describe('Vehicle tech types', () => {
-  it.each(TECH_TYPES)('reads %j', (type, techBase, rulesLevel) => {
+  // One decoder reads every BLK family; protomech.test.ts lists all its texts.
+  it.each([
+    ['Clan Level 3', 'CLAN', 'ADVANCED'],
+    ['Mixed (Clan Chassis) Advanced', 'MIXED', 'ADVANCED'],
+  ])('reads %j', (type, techBase, rulesLevel) => {
     expect(convert({ type })).toMatchObject({ techBase, rulesLevel });
   });
 

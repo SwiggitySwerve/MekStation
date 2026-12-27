@@ -2,7 +2,6 @@
  * A curved helmet can carry a blind laser aperture inside the same
  * protected surface as the visor. Measure its parallel walls directly.
  * The dome normal would aim the gun above the actual bore.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

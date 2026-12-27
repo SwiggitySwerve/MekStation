@@ -151,17 +151,6 @@ export function buildInventory(
   if (resolved.toLowerCase() !== commit.toLowerCase())
     throw new InventoryError('Source revision must identify a commit directly');
   const tracked = listTree(repo, resolved);
-  const empty = () =>
-    new InventoryError(
-      `Pinned tree contains no source definitions under ${SOURCE_ROOT}`,
-    );
-  if (
-    !tracked.some(
-      (entry) =>
-        entry.kind === 'source' || (archiveMembers && entry.kind === 'archive'),
-    )
-  )
-    throw empty();
 
   const entries: Entry[] = [];
   const members: Entry[] = [];
@@ -186,7 +175,10 @@ export function buildInventory(
         String(entry.format),
         (byFormat.get(String(entry.format)) ?? 0) + 1,
       );
-  if (byFormat.size === 0) throw empty();
+  if (byFormat.size === 0)
+    throw new InventoryError(
+      `Pinned tree contains no source definitions under ${SOURCE_ROOT}`,
+    );
   return {
     schemaVersion: 1,
     repository,

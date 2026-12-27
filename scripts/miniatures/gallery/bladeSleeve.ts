@@ -1,7 +1,6 @@
 /**
  * Measure the short sleeve alongside a long welded blade. The casting has
  * no open bore, so the cap gives a seat and an envelope, never a removal.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

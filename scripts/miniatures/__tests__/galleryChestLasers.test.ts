@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -7,10 +6,7 @@ import {
   SectionId as S,
   sectionSubtree,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
-import {
-  MechPartGroup as G,
-  MechPartMaterial as M,
-} from '@/components/gameplay/tabletop/mechKitParts';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import { fitBarrels, matchesBarrel } from '../gallery/barrels';
@@ -23,6 +19,7 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { galleryPrintFixture } from './galleryPrint.test-support';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -168,13 +165,7 @@ for (const [id, model, mouths] of [
           5.08,
           31.55,
         );
-        const shell = {
-          group: G.Upper,
-          material: M.Armor,
-          positions: new Float32Array(bolt.getAttribute('position').array),
-          normals: new Float32Array(bolt.getAttribute('normal').array),
-          indices: new Uint32Array(bolt.index!.array),
-        };
+        const shell = geometrySurface(bolt);
         const obstructed = { ...high, surfaces: [...high.surfaces, shell] };
         expect(
           Boolean(

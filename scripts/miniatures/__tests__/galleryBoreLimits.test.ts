@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BodyRegion } from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { profileCells } from '@/components/gameplay/miniatureAssets/weapons/podProfile';
 import { isPodProfile } from '@/components/gameplay/miniatureHierarchy/podProfile';

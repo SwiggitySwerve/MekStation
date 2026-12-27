@@ -1,7 +1,6 @@
 /**
  * A defensive pod is a shallow, closed disc. Measure its buried back
  * plane and solid face independently of the host shin's world pose.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Ray, Triangle, Vector3 } from 'three';
 

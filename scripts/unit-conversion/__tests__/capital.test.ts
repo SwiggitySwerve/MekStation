@@ -10,7 +10,7 @@ import { capital, capitalFamily } from '../families/capital';
 import { parseJson, writeJson } from '../json';
 import { SourceError } from '../python-values';
 import { validate } from '../schema';
-import { blkFile, setBlock, withFiles } from './helpers';
+import { blkFile, setBlocks, withFiles } from './helpers';
 
 const REPO = path.resolve(__dirname, '../../..');
 
@@ -57,14 +57,6 @@ const UNION = [
   .join('');
 
 const { comitatus, liberty, aegis, aquilla, crucible } = sources;
-
-/** The body with the given blocks set, or removed for `null`. */
-function edit(body: string, blocks: Record<string, string | null>): string {
-  return Object.entries(blocks).reduce(
-    (text, [name, value]) => setBlock(text, name, value),
-    body,
-  );
-}
 
 function convert(body: string, warn: (message: string) => void = () => {}) {
   const unit = capital.convert(blkFile(body), warn);
@@ -149,7 +141,7 @@ describe('DropShip conversion', () => {
       ['1', 'DOUBLE'],
     ] as const)
       expect(
-        convert(edit(UNION, { type, sink_type: code })).heatSinks,
+        convert(setBlocks(UNION, { type, sink_type: code })).heatSinks,
       ).toStrictEqual({ type: sink, count: 80 });
   });
 
@@ -160,14 +152,14 @@ describe('DropShip conversion', () => {
     ['20', 'HEAVY_FERRO_ALUMINUM'],
     ['40', 'PRIMITIVE_AERO'],
   ])('reads the armor code %s as %s', (code, type) => {
-    const unit = convert(edit(UNION, { armor_type: code }));
+    const unit = convert(setBlocks(UNION, { armor_type: code }));
     expect(unit.armor).toMatchObject({ type });
     expect(validate('unit', unit)).toStrictEqual([]);
   });
 
   it('reads a heavy ferro-aluminum aerodyne with civilian design', () => {
     const unit = convert(
-      edit(UNION, {
+      setBlocks(UNION, {
         armor_type: '20',
         motion_type: 'Aerodyne',
         type: 'IS Level 3',
@@ -187,11 +179,11 @@ describe('DropShip conversion', () => {
   it('defaults the collar type to standard', () => {
     // Dropship.java:134.
     expect(convert(UNION).collarType).toBe(0);
-    expect(convert(edit(UNION, { collartype: '2' })).collarType).toBe(2);
+    expect(convert(setBlocks(UNION, { collartype: '2' })).collarType).toBe(2);
   });
 
   it('accepts a tonnage far above the BattleMech limit', () => {
-    const unit = convert(edit(UNION, { tonnage: '100000.0' }));
+    const unit = convert(setBlocks(UNION, { tonnage: '100000.0' }));
     expect(unit.tonnage).toBe(100000);
     expect(validate('unit', unit)).toStrictEqual([]);
   });
@@ -199,7 +191,7 @@ describe('DropShip conversion', () => {
   it.each(['Name', 'year', 'tonnage', 'type'])(
     'rejects a source without <%s>',
     (name) => {
-      expectRejected(edit(UNION, { [name]: null }), new RegExp(name));
+      expectRejected(setBlocks(UNION, { [name]: null }), new RegExp(name));
     },
   );
 
@@ -210,17 +202,19 @@ describe('DropShip conversion', () => {
     ['Aerodyne', 'AERODYNE'],
     ['unknown', 'AERODYNE'],
   ])('reads the motion %s as %s', (motion, motionType) => {
-    expect(convert(edit(UNION, { motion_type: motion })).motionType).toBe(
+    expect(convert(setBlocks(UNION, { motion_type: motion })).motionType).toBe(
       motionType,
     );
   });
 
   it('needs a thrust value but accepts zero', () => {
-    expect(convert(edit(UNION, { SafeThrust: '0' })).movement).toStrictEqual({
+    expect(
+      convert(setBlocks(UNION, { SafeThrust: '0' })).movement,
+    ).toStrictEqual({
       safeThrust: 0,
       maxThrust: 0,
     });
-    expectRejected(edit(UNION, { SafeThrust: null }), /SafeThrust/);
+    expectRejected(setBlocks(UNION, { SafeThrust: null }), /SafeThrust/);
   });
 
   it.each([
@@ -233,24 +227,24 @@ describe('DropShip conversion', () => {
     'sink_type',
     'motion_type',
   ])('rejects a source without <%s>', (name) => {
-    expectRejected(edit(UNION, { [name]: null }), new RegExp(name));
+    expectRejected(setBlocks(UNION, { [name]: null }), new RegExp(name));
   });
 
   it.each(['180\n170\n160', '180\n170\n160\n120\n100'])(
     'rejects the armor %j',
     (armor) => {
-      expectRejected(edit(UNION, { armor }), /armor values/);
+      expectRejected(setBlocks(UNION, { armor }), /armor values/);
     },
   );
 
   it('skips other unit types', () => {
-    const body = edit(UNION, { UnitType: 'SmallCraft' });
+    const body = setBlocks(UNION, { UnitType: 'SmallCraft' });
     expect(capital.convert(blkFile(body), () => {})).toBeUndefined();
   });
 
   it('reports a source without a unit type and an ignored engine code', () => {
     const warnings: string[] = [];
-    capital.convert(blkFile(edit(UNION, { UnitType: null })), (text) =>
+    capital.convert(blkFile(setBlocks(UNION, { UnitType: null })), (text) =>
       warnings.push(text),
     );
     convert(UNION, (text) => warnings.push(text));
@@ -266,10 +260,10 @@ describe('DropShip conversion', () => {
       const files = Object.fromEntries(
         ['Union', 'Leopard', 'Overlord', 'Behemoth'].map((name) => [
           `dropships/${name}.blk`,
-          edit(UNION, { Name: name }),
+          setBlocks(UNION, { Name: name }),
         ]),
       );
-      files['dropships/damaged.blk'] = edit(UNION, { [tag]: null });
+      files['dropships/damaged.blk'] = setBlocks(UNION, { [tag]: null });
       for (const folder of ['jumpships', 'warship', 'spacestation'])
         files[`${folder}/.keep`] = '';
       withFiles(files, (mekfiles) => {
@@ -302,7 +296,7 @@ describe('the larger capital classes', () => {
     'reads six armor values in Java location order ($source)',
     ({ content }) => {
       const unit = convert(
-        edit(content, { armor: '101\n202\n303\n404\n505\n606' }),
+        setBlocks(content, { armor: '101\n202\n303\n404\n505\n606' }),
       );
       expect(unit.armor).toMatchObject({
         byArc: {
@@ -334,12 +328,12 @@ describe('the larger capital classes', () => {
     'ignores thrust and motion of a station keeper ($source)',
     ({ content }) => {
       const tagged = convert(
-        edit(content, { SafeThrust: '7', motion_type: 'Spheroid' }),
+        setBlocks(content, { SafeThrust: '7', motion_type: 'Spheroid' }),
       );
       expect(tagged.movement).toStrictEqual({ safeThrust: 0, maxThrust: 0 });
       expect(tagged.motionType).toBe('AERODYNE');
       const bare = convert(
-        edit(content, { SafeThrust: null, motion_type: null }),
+        setBlocks(content, { SafeThrust: null, motion_type: null }),
       );
       expect(bare.movement).toMatchObject({ safeThrust: 0 });
     },
@@ -347,9 +341,12 @@ describe('the larger capital classes', () => {
 
   it('needs the thrust of a WarShip and rounds it up', () => {
     expect(
-      convert(edit(aegis.content, { SafeThrust: '3' })).movement,
+      convert(setBlocks(aegis.content, { SafeThrust: '3' })).movement,
     ).toStrictEqual({ safeThrust: 3, maxThrust: 5 });
-    expectRejected(edit(aegis.content, { SafeThrust: null }), /SafeThrust/);
+    expectRejected(
+      setBlocks(aegis.content, { SafeThrust: null }),
+      /SafeThrust/,
+    );
   });
 
   it.each([comitatus, aegis, crucible])(
@@ -370,8 +367,8 @@ describe('the larger capital classes', () => {
         'fuel',
         'armor',
       ])
-        expectRejected(edit(content, { [name]: null }));
-      expectRejected(edit(content, { armor_type: '99' }));
+        expectRejected(setBlocks(content, { [name]: null }));
+      expectRejected(setBlocks(content, { armor_type: '99' }));
     },
   );
 
@@ -380,14 +377,14 @@ describe('the larger capital classes', () => {
     [crucible, 'CIVILIAN'],
     [aegis, 'MILITARY'],
   ])('defaults the design type as its loader does', ({ content }, design) => {
-    expect(convert(edit(content, { designtype: null })).designType).toBe(
+    expect(convert(setBlocks(content, { designtype: null })).designType).toBe(
       design,
     );
   });
 
   it('rejects a design type outside the two', () => {
     expectRejected(
-      edit(UNION, { designtype: '2' }),
+      setBlocks(UNION, { designtype: '2' }),
       /unsupported designtype 2/,
     );
   });
@@ -397,7 +394,7 @@ describe('the larger capital classes', () => {
     ['12', 'LAMELLOR_FERRO_CARBIDE'],
     ['13', 'IMPROVED_FERRO_ALUMINUM'],
   ])('reads the capital armor code %s', (code, type) => {
-    const unit = convert(edit(aegis.content, { armor_type: code }));
+    const unit = convert(setBlocks(aegis.content, { armor_type: code }));
     expect(unit.armor).toMatchObject({ type });
     expect(validate('unit', unit)).toStrictEqual([]);
   });
@@ -405,7 +402,10 @@ describe('the larger capital classes', () => {
   it.each(['11.5', '99', 'unknown', 'nan', 'inf'])(
     'rejects the armor code %s',
     (code) => {
-      expectRejected(edit(aegis.content, { armor_type: code }), /armor_type/);
+      expectRejected(
+        setBlocks(aegis.content, { armor_type: code }),
+        /armor_type/,
+      );
     },
   );
 
@@ -421,7 +421,7 @@ describe('the larger capital classes', () => {
       [aegis.content, 1, true],
       [crucible.content, 3, false],
     ] as const)
-      expect(convert(edit(body, silent))).toMatchObject({
+      expect(convert(setBlocks(body, silent))).toMatchObject({
         driveCoreType,
         jumpRange: 30,
         hasSail,
@@ -435,14 +435,17 @@ describe('the larger capital classes', () => {
     // The battery block counts by its presence, as in Java.
     expect(
       convert(
-        edit(comitatus.content, { 'lithium-fusion': '0', other_crew: '7' }),
+        setBlocks(comitatus.content, {
+          'lithium-fusion': '0',
+          other_crew: '7',
+        }),
       ),
     ).toMatchObject({ hasLFBattery: true, otherCrew: 7 });
   });
 
   it('adds legacy decks first and reads the location aliases', () => {
     const unit = convert(
-      edit(aegis.content, {
+      setBlocks(aegis.content, {
         grav_decks: '99\n251',
         grav_deck: '1',
         grav_deck_large: '1',
@@ -463,7 +466,7 @@ describe('the larger capital classes', () => {
       location: 'RIGHT_BROADSIDE',
     });
     expectRejected(
-      edit(aegis.content, { grav_decks: '99\n\n251' }),
+      setBlocks(aegis.content, { grav_decks: '99\n\n251' }),
       /invalid literal/,
     );
   });
@@ -471,7 +474,7 @@ describe('the larger capital classes', () => {
   it('writes unit and mount quirks', () => {
     // BLKFile.java:218-230.
     const unit = convert(
-      edit(comitatus.content, {
+      setBlocks(comitatus.content, {
         quirks: 'easy_maintain',
         weaponQuirks: 'accurate:NOS:0:Medium Laser',
       }),
@@ -503,9 +506,9 @@ describe('capital technology', () => {
   );
 
   it.each(bodies)('states both sides of a Mixed %s last', (_family, body) => {
-    const clean = edit(body, { armor_tech_level: null, armor_tech: null });
+    const clean = setBlocks(body, { armor_tech_level: null, armor_tech: null });
     for (const [type, side, rulesLevel] of headers) {
-      const unit = convert(edit(clean, { type }));
+      const unit = convert(setBlocks(clean, { type }));
       expect(unit).toMatchObject({
         techBase: 'MIXED',
         rulesLevel,
@@ -517,35 +520,16 @@ describe('capital technology', () => {
     }
   });
 
-  const mixed = edit(UNION, { type: 'Mixed (Clan Chassis) Advanced' });
-
-  it.each([
-    ['-1', 'INNER_SPHERE'],
-    ['0', 'INNER_SPHERE'],
-    ['1', 'INNER_SPHERE'],
-    ['2', 'CLAN'],
-    ['5', 'INNER_SPHERE'],
-    ['6', 'CLAN'],
-    ['7', 'INNER_SPHERE'],
-    ['8', 'CLAN'],
-    ['9', 'INNER_SPHERE'],
-    ['10', 'CLAN'],
-    ['12', 'CLAN'],
-  ])('weighs armor level %s as %s', (level, armor) => {
-    // TechConstants.isClan:394-399.
-    expect(
-      convert(edit(mixed, { armor_tech_level: level })).componentTechBases,
-    ).toStrictEqual({ chassis: 'CLAN', armor });
-  });
+  const mixed = setBlocks(UNION, { type: 'Mixed (Clan Chassis) Advanced' });
 
   it('prefers armor_tech_level, whatever its case', () => {
-    const legacy = edit(mixed, { armor_tech: '1' });
+    const legacy = setBlocks(mixed, { armor_tech: '1' });
     const sides = (body: string) => convert(body).componentTechBases;
     expect(sides(legacy)).toMatchObject({ armor: 'INNER_SPHERE' });
-    expect(sides(edit(legacy, { armor_tech_level: '2' }))).toMatchObject({
+    expect(sides(setBlocks(legacy, { armor_tech_level: '2' }))).toMatchObject({
       armor: 'CLAN',
     });
-    expect(sides(edit(mixed, { Armor_Tech_Level: '1' }))).toMatchObject({
+    expect(sides(setBlocks(mixed, { Armor_Tech_Level: '1' }))).toMatchObject({
       armor: 'INNER_SPHERE',
     });
     for (const [name, value] of [
@@ -553,7 +537,7 @@ describe('capital technology', () => {
       ['armor_tech_level', '1.5'],
       ['armor_tech', 'nan'],
     ] as const)
-      expectRejected(edit(mixed, { [name]: value }));
+      expectRejected(setBlocks(mixed, { [name]: value }));
   });
 
   it.each([
@@ -568,7 +552,7 @@ describe('capital technology', () => {
     ['IS Level 2', '40', '2'],
   ])('states no side for %s, armor %s, level %s', (type, code, level) => {
     const unit = convert(
-      edit(UNION, { type, armor_type: code, armor_tech_level: level }),
+      setBlocks(UNION, { type, armor_type: code, armor_tech_level: level }),
     );
     expect(unit.sourceTechType).toBeUndefined();
     expect(unit.componentTechBases).toBeUndefined();
@@ -587,7 +571,7 @@ describe('capital technology', () => {
     'states only the opposite armor side (case %#)',
     (body, type, code, level, armor) => {
       const unit = convert(
-        edit(body, { type, armor_type: code, armor_tech_level: level }),
+        setBlocks(body, { type, armor_type: code, armor_tech_level: level }),
       );
       expect(unit.sourceTechType).toBeUndefined();
       expect(unit.componentTechBases).toStrictEqual({ armor });
@@ -601,16 +585,16 @@ describe('capital technology', () => {
       ['3025', 'INTRODUCTORY'],
       ['3050', 'STANDARD'],
     ] as const) {
-      const unit = convert(edit(UNION, { type: 'IS', year }));
+      const unit = convert(setBlocks(UNION, { type: 'IS', year }));
       expect(unit).toMatchObject({ techBase: 'INNER_SPHERE', rulesLevel });
       expect(unit.componentTechBases).toBeUndefined();
     }
     const patchwork = { armor_tech_level: '1', Nose_armor_type: '41' };
-    expect(convert(edit(mixed, patchwork)).componentTechBases).toEqual({
+    expect(convert(setBlocks(mixed, patchwork)).componentTechBases).toEqual({
       chassis: 'CLAN',
     });
     expect(
-      convert(edit(UNION, { type: 'Clan Level 2', ...patchwork }))
+      convert(setBlocks(UNION, { type: 'Clan Level 2', ...patchwork }))
         .componentTechBases,
     ).toBeUndefined();
   });

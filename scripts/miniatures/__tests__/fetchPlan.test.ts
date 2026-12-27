@@ -1,4 +1,3 @@
-/** @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md */
 // Pure rules of `npm run miniatures:fetch`: the pin and index contract, the
 // bundles the manifests imply, request selection, bundle cutting and paths.
 import { readFileSync } from 'node:fs';
@@ -203,6 +202,16 @@ describe('pin and index contract', () => {
   });
 });
 
+type NamedBundles = readonly {
+  name: string;
+  files: readonly { path: string }[];
+}[];
+function expectSameBundles(actual: NamedBundles, wanted: NamedBundles) {
+  const members = (bundles: NamedBundles) =>
+    bundles.map((b) => ({ name: b.name, files: b.files.map((f) => f.path) }));
+  expect(members(actual)).toEqual(members(wanted));
+}
+
 describe('bundles implied by the manifests', () => {
   let fixture: IFixture;
   let manifests: IPackManifests;
@@ -212,15 +221,7 @@ describe('bundles implied by the manifests', () => {
   });
 
   it('lists the contract bundles and members in contract order', () => {
-    const got = expectedBundles(manifests).map((b) => ({
-      name: b.name,
-      files: b.files.map((f) => f.path),
-    }));
-    const want = fixture.bundles.map((b) => ({
-      name: b.name,
-      files: b.files.map((f) => f.path),
-    }));
-    expect(got).toEqual(want);
+    expectSameBundles(expectedBundles(manifests), fixture.bundles);
   });
 
   it('picks a body, its mounts, the thumbnails, or a combination', () => {
@@ -570,14 +571,7 @@ describe('manifest version 2 assembled mounts', () => {
     const manifests = manifestsAt(fixture.manifestRoot);
     expect(manifests.mountBodies).toHaveLength(2);
     const bundles = expectedBundles(manifests);
-    expect(
-      bundles.map((b) => ({ name: b.name, files: b.files.map((f) => f.path) })),
-    ).toEqual(
-      fixture.bundles.map((b) => ({
-        name: b.name,
-        files: b.files.map((f) => f.path),
-      })),
-    );
+    expectSameBundles(bundles, fixture.bundles);
     const alphaMountBundle = bundles.find(
       (b) => b.name === 'mounts.alpha-a1-pose.bin.br',
     )!;

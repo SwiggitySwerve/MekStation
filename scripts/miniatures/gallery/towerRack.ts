@@ -1,7 +1,6 @@
 /**
  * Recover one elevated launcher whose overlapping shroud and liner share
  * the same ten bores. Keep both castings and all cockpit paint.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   isLauncherStyle,

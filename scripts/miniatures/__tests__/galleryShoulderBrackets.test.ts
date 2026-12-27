@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -28,6 +27,7 @@ import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { seatContact } from '../gallery/seats';
 import { fitShoulderBrackets } from '../gallery/shoulderBrackets';
+import { geometrySurface } from './geometrySurface.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -41,13 +41,7 @@ function bareShoulders() {
       0,
       group === G.Upper ? 37.5 : 12.5,
     );
-    return {
-      group,
-      material: M.Armor,
-      positions: Float32Array.from(mesh.getAttribute('position').array),
-      normals: Float32Array.from(mesh.getAttribute('normal').array),
-      indices: Uint32Array.from(mesh.getIndex()!.array),
-    };
+    return geometrySurface(mesh, M.Armor, group);
   });
   const geometry = {
     configuration: C.BIPED,
@@ -125,7 +119,8 @@ it('requires matching opposite launchers and both real armor patches before spli
   expect(fitShoulderBrackets({ ...input, seats: fitted })).toEqual(fitted);
 });
 
-it('keeps a matched opposite bank together when one reference or its bare plug is missing', () => {
+/** A right bank raised on its pod, with a matching left bank in the stock. */
+function raisedBank() {
   const { surfaces, geometry, cuts, seats, rack, guns } = bareShoulders();
   const [left, right] = seats;
   const raised = {
@@ -161,11 +156,16 @@ it('keeps a matched opposite bank together when one reference or its bare plug i
   ];
   const input = { surfaces, geometry, cuts, stock, paired: [trim] };
   const fitted = fitShoulderBrackets({ ...input, seats: [raised] });
-  expect(fitted).toHaveLength(4);
   const {
     origin: [x, y, z],
     scale,
   } = fitted[1].anchor.rest;
+  return { input, left, raised, trim, fitted, x, y, z, scale };
+}
+
+it('keeps a matched opposite bank together when one reference or its bare plug is missing', () => {
+  const { input, left, raised, trim, fitted, x, y, z, scale } = raisedBank();
+  expect(fitted).toHaveLength(4);
   const peer = {
     ...left,
     anchor: {
@@ -226,45 +226,7 @@ it('keeps a proven bare bracket wherever the opposite plug now stands', () => {
 });
 
 it('keeps a proven opposite bank when its plug has moved', () => {
-  const { surfaces, geometry, cuts, seats, rack, guns } = bareShoulders();
-  const [left, right] = seats;
-  const raised = {
-    ...right,
-    podFace: { width: 5, height: 6, front: 1 },
-    emptyCover: { width: 5, height: 6, depth: 1 },
-    anchor: {
-      ...right.anchor,
-      rest: { ...IDENTITY_FRAME, origin: [8, 4 - HEEL_INSET, 47] as const },
-    },
-  };
-  const trim = {
-    kind: 'trim' as const,
-    location: right.location,
-    rear: false,
-    center: seatContact(raised),
-    width: 5,
-    height: 6,
-    reach: 1,
-    openings: 5,
-    removedTriangles: 8,
-    capTriangles: 2,
-  };
-  const bank = [...guns, { ...guns[0], instanceId: 'c' }];
-  const stock = [
-    rack,
-    ...bank,
-    ...bank.map((m) => ({
-      ...m,
-      instanceId: 'left-' + m.instanceId,
-      location: left.location,
-    })),
-  ];
-  const input = { surfaces, geometry, cuts, stock, paired: [trim] };
-  const fitted = fitShoulderBrackets({ ...input, seats: [raised] });
-  const {
-    origin: [x, y, z],
-    scale,
-  } = fitted[1].anchor.rest;
+  const { input, left, raised, fitted, x, y, z, scale } = raisedBank();
   const at = (height: number) => ({
     ...left,
     anchor: {

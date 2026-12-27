@@ -496,7 +496,7 @@ export async function replayFiles(library: string): Promise<string[]> {
     .sort();
 }
 
-async function isDatabase(file: string): Promise<boolean> {
+export async function isDatabase(file: string): Promise<boolean> {
   const handle = await fs.open(file, 'r');
   try {
     const { buffer } = await handle.read(Buffer.alloc(16), 0, 16, 0);
@@ -506,7 +506,7 @@ async function isDatabase(file: string): Promise<boolean> {
   }
 }
 
-async function exists(file: string): Promise<boolean> {
+export async function exists(file: string): Promise<boolean> {
   try {
     await fs.access(file);
     return true;

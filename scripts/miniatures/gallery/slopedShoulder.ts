@@ -1,7 +1,6 @@
 /**
  * A vertical launcher can span the flat chest and its sloping shoulder.
  * Measure the armor behind the lip without tilting the firing plane.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

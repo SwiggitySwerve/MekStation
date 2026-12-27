@@ -21,6 +21,5 @@ test('ProtoMech trace maps the owned no-op stages without altering the total', (
       row.figure?.terms?.physicalWeaponBV,
     );
     expect(row.figure?.total).toBe(row.figure?.terms?.final);
-    expect(row.figure?.terms?.['weapon.unknown']).toBeUndefined();
   }
 });

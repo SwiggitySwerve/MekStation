@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
@@ -6,15 +5,11 @@ import {
   MountLevel,
   transformByFrame,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   IDENTITY_FRAME,
   composeFrames,
 } from '@/components/gameplay/miniatureHierarchy/frames';
-import {
-  SectionId as S,
-  sectionSubtree,
-} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
@@ -35,9 +30,11 @@ import {
   witnessedShell,
 } from '../gallery/stripShellGeometry';
 import { verifiedVariantRail } from '../gallery/variantRail';
-import { countOpenSeams } from '../gallery/verifySeams';
 import { crosses, meshTree } from '../mounts/checks';
-import { readHeldPrint } from './galleryHeldTool.test-support';
+import {
+  readHeldPrint,
+  expectForearmTransferLosses,
+} from './galleryHeldTool.test-support';
 import { exactGalleryPrint } from './galleryPrint.test-support';
 import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
@@ -138,28 +135,12 @@ itWithModels(
         const plan = heldToolPlan(held, strip, carrier.geometry);
         expect(plan).toBeDefined();
         const cuts = plan!.refined;
-        for (const part of [
-          S.LEFT_HAND,
-          S.LEFT_FOREARM,
-          S.LEFT_UPPER_ARM,
-          S.LEFT_SHOULDER,
-          S.LEFT_TORSO,
-          S.RIGHT_TORSO,
-        ]) {
-          const loss = sectionSubtree(part, carrier.geometry.configuration);
-          const cut = segmentBodySurfaces(held.body, loss, cuts);
-          expect(cut.removedTriangles).toBeGreaterThan(0);
-          expect(crosses(blade, meshTree(cut.surfaces))).toBe(
-            !loss.includes(S.LEFT_FOREARM),
-          );
-          expect(
-            countOpenSeams(
-              held.body,
-              cut.surfaces,
-              cuts.filter((c) => loss.includes(c.section)),
-            ),
-          ).toBe(0);
-        }
+        expectForearmTransferLosses(
+          held.body,
+          blade,
+          cuts,
+          carrier.geometry.configuration,
+        );
         expect(
           heldToolPlan(
             { ...held, sourceToFit: IDENTITY_FRAME },

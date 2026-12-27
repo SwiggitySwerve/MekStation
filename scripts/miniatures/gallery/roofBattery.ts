@@ -1,6 +1,5 @@
 /**
  * Match a row of three raised guns and two independently posed gun arms.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

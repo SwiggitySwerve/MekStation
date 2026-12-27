@@ -1,7 +1,6 @@
 /**
  * A tapered chest jacket can conceal a separate bored shaft. Measure the
  * shaft's direction and the jacket's own recessed mouth before removing both.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

@@ -1,7 +1,6 @@
 /**
  * A round drum has a small central spindle and a ring of raised tubes.
  * Confirm each mouth against the artist mesh before trimming the end.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -1,7 +1,6 @@
 /**
  * A calf can cross the center wall, or a one-piece leg can have open edges
  * on opposite sides of the knee. Prove each change against the whole leg.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ILegChain } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';

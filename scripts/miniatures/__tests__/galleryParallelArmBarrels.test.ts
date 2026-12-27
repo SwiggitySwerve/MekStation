@@ -1,33 +1,20 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
-import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import { matchesBarrel } from '../gallery/barrels';
-import { readGalleryJobs } from '../gallery/inputs';
-import { measureLevel } from '../gallery/measure';
 import { pairPrint } from '../gallery/pairedPrint';
-import { readGalleryRoster, rosterStatus } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
+import { rosterStatus } from '../gallery/rosters';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
+import { measureBothLevels, readStockPrint } from './galleryPrint.test-support';
 import { expectListedBuild } from './listedBuild.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 async function vulture() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs(['vulture-prime']);
-  const rosters = new Map();
-  for (const id of job.body.variantIds)
-    rosters.set(id, await readGalleryRoster(id, C.BIPED));
-  const pick = selectGalleryPrint(job, recipes, rosters, directory);
+  const { job, print: pick } = await readStockPrint('vulture-prime');
   return { job, pick };
 }
 itWithModels(
@@ -39,20 +26,9 @@ itWithModels(
       requested: 6,
       paired: 4,
     });
-    const input = {
-      body: job.body,
-      stockId: pick.stockId,
-      asset: pick.asset,
-      geometry: pick.geometry,
-      loadouts: pick.stock.map((row) => row.roster.loadout),
-      views: false,
-    };
-    const high = await measureLevel(input, MountLevel.Studio, pick.studio);
-    const low = await measureLevel(
-      input,
-      MountLevel.Board,
-      pick.board,
-      high.record.table.hardpoints,
+    const { studio: high, board: low } = await measureBothLevels(
+      job.body,
+      pick,
     );
     for (const [source, fit] of [
       [pick.studio, high],

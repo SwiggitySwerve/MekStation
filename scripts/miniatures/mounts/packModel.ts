@@ -1,7 +1,6 @@
 /**
  * Load a prepared pack model for a review sheet. Kept apart from the sheet
  * renderer, which reads no files.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';

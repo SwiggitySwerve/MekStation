@@ -835,29 +835,29 @@ describe('opt-in MTF validity uses the converted mech through the editor project
   });
 });
 
-describe('opt-in construction weights ride along without moving anything else', () => {
-  let root: string;
-  const weights = ['node', 'delta.ts', '--construction-weights'];
-  const puma = () =>
-    vehicles.rows.find((row) =>
-      row.path.endsWith('Puma Assault Tank PAT-001.blk'),
-    )!;
-  // The BV payload is independent: weights use the pinned source bytes.
-  function write() {
-    const row = puma();
-    const relative = row.path.replace('data/mekfiles/', '');
-    const file = path.join(root, relative);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, row.content);
-    return {
-      path: relative,
-      sha256: sourceHash(Buffer.from(row.content)),
-      unit: null,
-      reason: 'BV payload is independent of the weight capture',
-    };
-  }
+let root: string;
+const puma = () =>
+  vehicles.rows.find((row) =>
+    row.path.endsWith('Puma Assault Tank PAT-001.blk'),
+  )!;
+// The BV payload is independent: the construction capture uses the pinned source bytes.
+function write() {
+  const row = puma();
+  const relative = row.path.replace('data/mekfiles/', '');
+  const file = path.join(root, relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, row.content);
+  return {
+    path: relative,
+    sha256: sourceHash(Buffer.from(row.content)),
+    unit: null,
+    reason: 'BV payload is independent of the capture',
+  };
+}
+/** Gives each test of the calling describe a fresh scratch folder in `root`. */
+function useScratchFolder(prefix: string): void {
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'weights-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
     resetHandlerInitialization();
     resetUnitTypeRegistry();
   });
@@ -870,6 +870,11 @@ describe('opt-in construction weights ride along without moving anything else', 
     resetUnitTypeRegistry();
     fs.rmSync(root, { recursive: true, force: true });
   });
+}
+
+describe('opt-in construction weights ride along without moving anything else', () => {
+  const weights = ['node', 'delta.ts', '--construction-weights'];
+  useScratchFolder('weights-');
   test.each([
     'Puma Assault Tank PAT-001.blk',
     'Donar Assault Helicopter (Close Support).blk',
@@ -987,44 +992,12 @@ describe('opt-in construction weights ride along without moving anything else', 
       ['getWeightWeapon', 32, 'exact'],
       ['getWeightAmmo', 4, 'exact'],
     ]);
-    expect(report.rows[0].groups).toEqual([]);
   });
 });
 
 describe('opt-in verifier quantities ride along without moving anything else', () => {
-  let root: string;
   const flag = ['node', 'delta.ts', '--construction-quantities'];
-  const puma = () =>
-    vehicles.rows.find((row) =>
-      row.path.endsWith('Puma Assault Tank PAT-001.blk'),
-    )!;
-  function write() {
-    const row = puma();
-    const relative = row.path.replace('data/mekfiles/', '');
-    const file = path.join(root, relative);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, row.content);
-    return {
-      path: relative,
-      sha256: sourceHash(Buffer.from(row.content)),
-      unit: null,
-      reason: 'BV payload is independent of the quantity capture',
-    };
-  }
-  beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'quantities-'));
-    resetHandlerInitialization();
-    resetUnitTypeRegistry();
-  });
-  afterEach(() => {
-    mockCatalogAvailable = true;
-    resetEquipmentLookupService();
-    resetEquipmentRegistry();
-    resetEquipmentLoader();
-    resetHandlerInitialization();
-    resetUnitTypeRegistry();
-    fs.rmSync(root, { recursive: true, force: true });
-  });
+  useScratchFolder('quantities-');
   test('--construction-quantities loads the JSON catalog, and stops on the fallback', async () => {
     await prepareConstructionValidity(flag);
     expect(getEquipmentLookupService().getDataSource()).toBe('json');

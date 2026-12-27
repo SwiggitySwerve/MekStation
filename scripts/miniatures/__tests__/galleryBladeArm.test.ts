@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
@@ -23,7 +22,6 @@ import { fitBladeArm } from '../gallery/bladeArm';
 import { pairedBladePrint } from '../gallery/bladePrint';
 import { galleryCutPlan } from '../gallery/cuts';
 import { readGalleryJobs, readGalleryLevel } from '../gallery/inputs';
-import { prepareBody } from '../gallery/prepare';
 import { printedPartCheck } from '../gallery/printedParts';
 import { seatContact } from '../gallery/seats';
 import { stripGalleryWeapons } from '../gallery/strip';
@@ -31,7 +29,10 @@ import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { shellTree } from '../gallery/stripShellGeometry';
 import { crosses, meshTree } from '../mounts/checks';
-import { galleryPrintFixture } from './galleryPrint.test-support';
+import {
+  galleryPrintFixture,
+  preparedBodyFixture,
+} from './galleryPrint.test-support';
 import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -40,16 +41,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 
 const id = 'excalibur-exc-b1';
 const print = galleryPrintFixture(id);
-async function read() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([id]);
-  return prepareBody(job, recipes, directory, false);
-}
-let candidate: ReturnType<typeof read> | undefined;
-const result = () => (candidate ??= read());
+const result = preparedBodyFixture(id);
 
 itWithModels(
   'keeps the Excalibur Gauss on the outboard sleeve and the LRM in the tower without claiming a stock launcher match',
@@ -213,10 +205,7 @@ itWithModels(
       expect(armed.length).toBeGreaterThan(0);
       expect(record.levels[lv].probeIssues).toEqual([through]);
       expect(record.levels[lv].customIssues).toEqual([through]);
-      for (const v of armed)
-        expect(v[lv === MountLevel.Studio ? 'studio' : 'board']).toContain(
-          through,
-        );
+      for (const v of armed) expect(v[lv]).toContain(through);
       const rack = seat('missile.lrm.s3.r20');
       expect(rack.section).toBe(S.LEFT_TORSO);
       expect(rack.id).not.toBe(seat('machine-gun.ams.s1').id);

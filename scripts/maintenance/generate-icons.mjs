@@ -21,7 +21,6 @@ const SIZES = [
 ];
 
 async function generateIcons() {
-  // Ensure output directory exists
   await mkdir(OUTPUT_DIR, { recursive: true });
 
   console.log(`Generating icons from: ${SOURCE}`);

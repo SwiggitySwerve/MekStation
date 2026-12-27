@@ -89,34 +89,32 @@ function create({ repoRoot }) {
   const served = new Map();
 
   /** Serve GET /data/** from the repo's public/ directory, as the app's static server would. */
-  function makeTransport() {
-    return async function transport(input, options = {}) {
-      if (options.method && options.method !== 'GET')
-        throw new Error('Read-only transport required');
-      const pathname = decodeURIComponent(
-        new URL(String(input), 'http://localhost').pathname,
-      );
-      if (!pathname.startsWith('/data/'))
-        throw new Error(`Unexpected fixture request: ${pathname}`);
-      const root = path.resolve(repoRoot, 'public');
-      const file = path.resolve(root, pathname.slice(1));
-      if (!file.startsWith(root + path.sep))
-        throw new Error('Fixture path escapes source');
-      if (!fs.existsSync(file))
-        return {
-          ok: false,
-          status: 404,
-          statusText: 'Not Found',
-          json: async () => ({}),
-        };
-      const bytes = fs.readFileSync(file);
-      served.set(pathname, sha256(bytes));
+  async function transport(input, options = {}) {
+    if (options.method && options.method !== 'GET')
+      throw new Error('Read-only transport required');
+    const pathname = decodeURIComponent(
+      new URL(String(input), 'http://localhost').pathname,
+    );
+    if (!pathname.startsWith('/data/'))
+      throw new Error(`Unexpected fixture request: ${pathname}`);
+    const root = path.resolve(repoRoot, 'public');
+    const file = path.resolve(root, pathname.slice(1));
+    if (!file.startsWith(root + path.sep))
+      throw new Error('Fixture path escapes source');
+    if (!fs.existsSync(file))
       return {
-        ok: true,
-        status: 200,
-        statusText: 'OK',
-        json: async () => JSON.parse(bytes.toString('utf8')),
+        ok: false,
+        status: 404,
+        statusText: 'Not Found',
+        json: async () => ({}),
       };
+    const bytes = fs.readFileSync(file);
+    served.set(pathname, sha256(bytes));
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () => JSON.parse(bytes.toString('utf8')),
     };
   }
 
@@ -314,7 +312,18 @@ function create({ repoRoot }) {
     }
   }
 
-  return { openCanonical, observeStore, clear, makeTransport, served, toasts };
+  return { openCanonical, observeStore, clear, transport, served, toasts };
 }
 
-export { create, ObservationError, sha256, gitBlobId };
+/** The identity and initial failure flags of one planned unit's capture record. */
+const planRecord = (plan) => ({
+  unitId: plan.unitId,
+  family: plan.family,
+  path: plan.path,
+  sha256: plan.sha256,
+  catalog: { path: plan.catalogPath, blob: plan.catalogBlob },
+  error: null,
+  infrastructure: false,
+});
+
+export { create, ObservationError, sha256, gitBlobId, planRecord };

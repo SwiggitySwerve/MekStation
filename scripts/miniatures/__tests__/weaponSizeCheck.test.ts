@@ -240,13 +240,10 @@ describe('a gun as long as its twin', () => {
   it.each([undefined, 15])(
     'is named when the assembler asks for the wrong length (%s)',
     (twinReach) => {
-      const { assembleCustomMount: real } = jest.requireActual<
-        typeof assembler
-      >('@/components/gameplay/miniatureAssets/assembleCustomMount');
       jest
         .mocked(assembler.assembleCustomMount)
         .mockImplementation((input, draw = hardware.seatHardware) =>
-          real(input, (at, styles, level, size) =>
+          realAssemble(input, (at, styles, level, size) =>
             draw(at, styles, level, { ...size, twinReach }),
           ),
         );
@@ -828,7 +825,6 @@ describe('the run over the released bodies', () => {
     expect(await run('--candidates', candidates, '--write-missing')).toBe(0);
     expect(lines()).toEqual(others);
     // A run over some variants of a mech cannot tell which lines still hold.
-    record(0, { studio: [], board: [] });
     const file = join(candidates, 'probe.json');
     const whole = JSON.parse(readFileSync(file, 'utf8'));
     const change = (more: object) =>

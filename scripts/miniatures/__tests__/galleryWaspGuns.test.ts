@@ -31,6 +31,7 @@ import { readBodyRecipes } from '../mounts/bodies';
 import { stockMounts } from '../mounts/checks';
 import { LEVELS, type MountLevel } from '../mounts/geometry';
 import { weaponSizeFailures } from '../weaponSizeCheck';
+import { laser, row, sections } from './galleryGuns.test-support';
 import {
   extractBareBody,
   preparedBodyModels,
@@ -45,28 +46,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () =>
 jest.setTimeout(240_000);
 
 const bodyId = 'wasp-wsp-1l';
-const sections = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
-const laser = 'Medium Laser';
 const rack = 'LRM 15';
-
-function row(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    name,
-    equipmentId: name,
-    instanceId: `${location}-${i}`,
-    location,
-    isRearMounted: false,
-  }));
-}
 
 function measure(level: MountLevel) {
   const recipe = readBodyRecipes().find((r) => r.body.id === bodyId)!;

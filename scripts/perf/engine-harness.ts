@@ -58,8 +58,8 @@ import {
   obtainPriorLog,
   pickUnits,
   recoverAt,
-  type IFailingEvent,
   type IPlayConfig,
+  type ITrackingEvidence,
   type IUnitPick,
 } from './engine-harness.play';
 
@@ -100,7 +100,7 @@ const COMMAND_REPEATS = MIN_SAMPLES;
  * test: seed, scenario, checkpoint, first failing event, field path, and
  * the command that runs that one scenario again.
  */
-interface IFinding {
+interface IFinding extends ITrackingEvidence {
   readonly scenario: string;
   /** --seed of the run; the game seed below is derived from it. */
   readonly baseSeed: number;
@@ -115,14 +115,7 @@ interface IFinding {
    * played one, so its in-memory ("live") event values are already imaged.
    */
   readonly logSource: 'played' | 'cache' | 'runner';
-  readonly check: string;
-  readonly firstEvent: IFailingEvent | null;
-  readonly fieldPath: string | null;
-  readonly liveValue?: string;
-  readonly storedValue?: string;
-  readonly blockedCount?: number;
   readonly repro: string;
-  readonly detail: string;
 }
 
 interface IFindingContext {
@@ -288,7 +281,6 @@ function parseArgs(argv = process.argv.slice(2)): IArgs {
       case '-h':
         printHelp();
         process.exit(0);
-        break;
       default:
         throw new Error(`Unknown argument: ${arg}`);
     }
@@ -1089,7 +1081,6 @@ async function main(): Promise<number> {
   const rows: IResultRow[] = [];
   const pool = loadUnitPool();
   console.log(`  unit pool: ${pool.length} BattleMechs`);
-  let templateUnit: Parameters<typeof measureReachableMicro>[1] | null = null;
   for (const logPlan of plan.logs) {
     await runLog(args, logPlan, pool, rows, meta);
   }
@@ -1104,7 +1095,7 @@ async function main(): Promise<number> {
       checkpoints: [],
     };
     const live = createLiveSession(config);
-    templateUnit = Object.values(live.getState().units)[0];
+    const templateUnit = Object.values(live.getState().units)[0];
     await measureReachableMicro(
       rows,
       templateUnit,

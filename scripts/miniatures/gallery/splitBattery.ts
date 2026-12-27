@@ -2,7 +2,6 @@
  * A pair of parallel lasers may still share an arm casting at the cut
  * where the smaller row has already separated. Keep the first two collars
  * and move only the new cuts forward until both barrels stand alone.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

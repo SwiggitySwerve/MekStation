@@ -102,8 +102,7 @@ export function overweightContextForVerifier(
   }
 }
 
-/** Preserve every raw operand. Compare a declared lump only once and show
- * overlap or missing keys explicitly, even if their value would have been zero.
+/** Preserve every raw operand.
  * Native terms and quantities can affect later ceilings or kilogram limits.
  * Completed mass keeps kilogram precision for proven kg-standard families and
  * hundredth-ton precision for ton-standard families. */
@@ -122,18 +121,7 @@ function additiveStages(
     weight.terms.map((t) => [t.key, t.java]),
   );
   const localInputs: Operands = { ...local?.terms };
-  const members = new Map<string, string>();
-  const overlaps = new Set<string>();
-  const groups = Object.entries(local?.groups ?? {});
-  for (const [name, group] of groups) {
-    for (const key of group.members) {
-      if (members.has(key) || Object.hasOwn(localInputs, key))
-        overlaps.add(key);
-      members.set(key, name);
-    }
-  }
   for (const term of weight.terms) {
-    if (members.has(term.key)) continue;
     // The normal comparator resolves Java's allocated-armor alias. A direct
     // observation retains NaN and infinity until the stage records rejection.
     const actual = Object.hasOwn(localInputs, term.key)
@@ -148,34 +136,6 @@ function additiveStages(
         reason: local?.gaps?.[term.key] ?? reason,
       }),
     );
-  }
-  for (const [name, group] of groups) {
-    const inputs = Object.fromEntries(
-      group.members.map((key) => [key, javaInputs[key]]),
-    );
-    const missing = group.members.filter(
-      (key) => !Object.hasOwn(javaInputs, key),
-    );
-    const repeated = group.members.filter((key) => overlaps.has(key));
-    const problems = [
-      ...(missing.length
-        ? ['Missing group members: ' + missing.join(', ')]
-        : []),
-      ...(repeated.length
-        ? ['Overlapping group members: ' + repeated.join(', ')]
-        : []),
-    ];
-    stages.push(
-      mass({
-        id: 'mass.group.' + name,
-        rule: 'Sum declared Java members before comparison',
-        expected: sum(inputs),
-        actual: group.ours,
-        inputs,
-        ...(problems.length ? { invalidReason: problems.join('. ') } : {}),
-      }),
-    );
-    localInputs['group.' + name] = group.ours;
   }
   for (const key of weight.localOnly) {
     stages.push(
@@ -225,7 +185,7 @@ function additiveStages(
     stages.push(
       mass({
         id: 'mass.' + side + '.sum',
-        rule: 'Unrounded additive terms including declared group totals',
+        rule: 'Unrounded additive terms',
         inputs,
         expected: sum(inputs),
         actual,

@@ -2,7 +2,6 @@
  * A sloping five-tube insert recessed beside the cockpit. The stepped
  * lips have a common normal and five separate blind floors. The coarse
  * mesh may lose the flat web but must preserve every original pocket.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

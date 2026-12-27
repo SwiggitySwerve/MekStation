@@ -3,7 +3,7 @@ import type { AddPart, Vec3 } from '../mesh';
 import { X, Z, at, loft, plates, vent } from '../sculpt';
 import { zdrum } from '../shapes';
 import { drum, place } from '../solids';
-import { around, on, oval, patch, rad } from './helmet';
+import { around, dome, on, oval, patch, rad } from './helmet';
 import { optics } from './optics';
 
 export function head(part: AddPart): void {
@@ -11,12 +11,9 @@ export function head(part: AddPart): void {
   part('hd-frame-neck-ring', zdrum([0, -0.6, 80], 6.3, 0.9, 14));
 
   // Dome: clean and round, two fine seams over the crown.
-  const dome: Vec3[] = [on(0, 90)];
-  for (let el = 0; el < 90; el += 11)
-    for (const az of around(28)) dome.push(on(az, el));
   part(
     'hd-shell',
-    plates(dome, {
+    plates(dome(), {
       cuts: [X(3.1), X(-3.1)],
       gap: 0.3,
       depth: 0.32,

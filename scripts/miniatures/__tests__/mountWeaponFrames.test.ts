@@ -1,7 +1,3 @@
-/**
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
- */
 import { join } from 'node:path';
 
 import { SeatRole } from '@/components/gameplay/miniatureHierarchy/hardpoints';
@@ -63,24 +59,15 @@ describe('reviewed weapon poses on a primary saddle', () => {
       AS_FITTED,
     );
     const affected = tables.flatMap((t) =>
-      t.hardpoints
-        .filter((hp) =>
-          hp.weaponLayouts?.some(
-            (layout) =>
-              layout.slots.length === 1 &&
-              ['laser.er.s3', 'laser.s3'].includes(layout.slots[0].style),
-          ),
-        )
-        .map((hp) => [
-          t.chassisId,
-          hp.id,
-          hp.role ?? SeatRole.PRIMARY,
-          hp
-            .weaponLayouts!.filter((p) => p.slots.length === 1)
-            .map((p) => p.slots[0].style)
-            .filter((s) => ['laser.er.s3', 'laser.s3'].includes(s))
-            .sort(),
-        ]),
+      t.hardpoints.flatMap((hp) => {
+        const styles = (hp.weaponLayouts ?? [])
+          .filter((p) => p.slots.length === 1)
+          .map((p) => p.slots[0].style)
+          .filter((s) => ['laser.er.s3', 'laser.s3'].includes(s))
+          .sort();
+        const role = hp.role ?? SeatRole.PRIMARY;
+        return styles.length ? [[t.chassisId, hp.id, role, styles]] : [];
+      }),
     );
     expect(affected).toEqual([
       [body, saddle, SeatRole.PRIMARY, ['laser.er.s3', 'laser.s3']],

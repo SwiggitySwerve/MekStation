@@ -2,7 +2,6 @@
  * Seat-scoped preparation: a seat left `original` keeps the printed surface
  * and places nothing, and a seat's own `remove` applies only to assemblies
  * that occupy it. Existing assemblies are unaffected by a new seat.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { stripSource } from '../mounts/assemble';
 import { PROFILES } from '../mounts/bodies';
@@ -17,16 +16,14 @@ import {
   rosterErrors,
   type IMountRecipe,
 } from '../mounts/contract';
-import { enumerateShells, type ILoadedSource } from '../mounts/source';
+import { onSynthetic, synthetic } from './mountSynthetic.test-support';
 import { waspPilots as wasp } from './waspPilots.test-support';
-
-type Mutable = IMountRecipe;
 
 /** The Wasp with one more seat, as a sculptor would add it. */
 function withSeat(
   seat: Record<string, unknown> = {},
-  change: (r: Mutable) => void = () => {},
-): Mutable {
+  change: (r: IMountRecipe) => void = () => {},
+): IMountRecipe {
   const r = wasp();
   const elbow = r.seats[0];
   r.seats.push({
@@ -80,14 +77,14 @@ describe('an original seat', () => {
 });
 
 describe('seat-level removal', () => {
-  const occupied = (r: Mutable, assembly: number) => {
-    const a = r.assemblies[assembly] as { occupants: unknown[] };
+  const occupied = (r: IMountRecipe, assembly: number) => {
+    const a = r.assemblies[assembly];
     a.occupants = [
       ...a.occupants,
       { seat: 'left-torso', carrier: 'left-torso-cover' },
     ];
   };
-  const cover = (r: Mutable) =>
+  const cover = (r: IMountRecipe) =>
     r.carriers.push({
       id: 'left-torso-cover',
       revision: 1,
@@ -129,7 +126,7 @@ describe('seat-level removal', () => {
   });
 
   it('rejects a shell claimed twice, removed always, or supporting a placed seat', () => {
-    const errors = (extra: object, change?: (r: Mutable) => void) =>
+    const errors = (extra: object, change?: (r: IMountRecipe) => void) =>
       recipeErrors(
         withSeat({ ...seat, ...extra }, (x) => {
           cover(x);
@@ -212,39 +209,9 @@ describe('seat-level removal', () => {
 });
 
 describe('stripping a synthetic print', () => {
-  // Four disconnected triangles, the last two sharing an edge: three shells.
-  const positions = Float32Array.from([
-    0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0, 0, 6, 0, 0, 5, 1, 2, 9, 9, 9, 10, 9, 9, 9,
-    10, 9, 10, 10, 11,
-  ]);
-  const indices = Uint32Array.from([0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 9, 8]);
-  const sha = 'a'.repeat(64);
-  const source: ILoadedSource = {
-    modelId: 'synthetic',
-    sha256: sha,
-    positions,
-    indices,
-    shells: enumerateShells(positions, indices),
-    recipe: undefined as never,
-    model: undefined as never,
-    tonnage: 20,
-    treatment: {
-      forward: '-y',
-      waist: 50,
-      height: 50,
-      paint: [],
-      pivot: [0, 0],
-    },
-  };
+  const source = synthetic();
   const recipe = (triangles = 1) =>
-    withSeat({ remove: [{ shell: 0, triangles }] }, (r) => {
-      r.body = {
-        ...r.body,
-        source: { ...r.body.source, sha256: sha, shells: 3, triangles: 4 },
-        remove: [{ shell: 2, triangles: 2, last: true }],
-        supports: [{ shell: 1, triangles: 1 }],
-      };
-    });
+    withSeat({ remove: [{ shell: 0, triangles }] }, onSynthetic);
   const seatPrep = (r: IMountRecipe) => ({
     key: 'left-torso',
     seats: [r.seats[1]],

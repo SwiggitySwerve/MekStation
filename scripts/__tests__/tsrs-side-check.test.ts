@@ -29,7 +29,6 @@ const invoke = (action: string, args: unknown[] = []) => {
     let result;
     if (action === 'reportError' || action === 'scripted') {
       const read = fs.readFileSync;
-      const remove = fs.rmSync;
       const write = process.stdout.write;
       let stdout = '';
       const calls = [];
@@ -68,12 +67,10 @@ const invoke = (action: string, args: unknown[] = []) => {
       }
       const status = check.runSideCheck({ summary: args[1], ...(action === 'scripted' && { cwd: args[0] }) });
       fs.readFileSync = read;
-      fs.rmSync = remove;
       process.stdout.write = write;
       result = { status, stdout, calls, elapsedMs: performance.now(), summary: read(args[1], 'utf8') };
     } else result = action === 'parseWorkflow'
       ? (await import('yaml')).parse(args[0])
-      : action === 'readExport' ? check[args[0]]
       : check[action](...args);
     process.stdout.write(JSON.stringify(result));
   `,

@@ -5,7 +5,7 @@ import type { JsonValue } from '../unit-conversion/json';
  * weight terms must add up to the recorded total, and an unsupported quantity is
  * never a pass.
  */
-import { compareText, Float, jsonNumber } from '../unit-conversion/json';
+import { compareText, jsonNumber } from '../unit-conversion/json';
 import { repr } from '../unit-conversion/python-values';
 import {
   CheckError,
@@ -90,10 +90,7 @@ function checkRow(row: JsonValue): void {
     throw new CheckError('empty/nonfinite construction weights');
   const sum = values.reduce<number>((all, value) => all + numberOf(value), 0);
   const tolerance = (name: string) => {
-    const value = field(result, name);
-    return value instanceof Float || typeof value === 'number'
-      ? numberOf(value)
-      : undefined;
+    return jsonNumber(field(result, name));
   };
   if (
     objectWith(result, 'get').ok !== true ||

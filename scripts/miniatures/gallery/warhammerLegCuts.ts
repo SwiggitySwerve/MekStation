@@ -1,7 +1,6 @@
 /**
  * The WHM-6R print has one wide belt above a pair of narrow thigh collars.
  * Keep the two round fittings on the front of the pelvis when a leg goes.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

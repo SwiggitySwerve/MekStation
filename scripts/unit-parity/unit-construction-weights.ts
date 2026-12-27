@@ -89,8 +89,6 @@ export interface IHandlerWeightComparison {
 /** Tons. A term the local code cannot produce is simply absent. */
 export interface ILocalWeights {
   terms: Record<string, number>;
-  /** A lump the local code cannot split; compared against the sum of its members. */
-  groups?: Record<string, IWeightMemberSet>;
   /** Independent production totals for terms already present in the additive map. */
   subtotals?: Record<string, IWeightMemberSet>;
   total?: number;
@@ -151,8 +149,6 @@ const ExtraRow = z
 
 export const WEIGHT_ABS_TOLERANCE = 1e-9;
 export const WEIGHT_REL_TOLERANCE = 1e-12;
-/** The spec limit: a differing term must be strictly less than 1% of Java's. */
-export const WEIGHT_REL_LIMIT = PARITY_REL_LIMIT;
 const ALLOCATED_ARMOR = 'getWeightAllocatedArmor';
 const ARMOR = 'getWeightArmor';
 
@@ -170,11 +166,6 @@ interface IWeightEntry {
   ours: number | null;
   delta: number | null;
   relPct: number | null;
-  status: CompareStatus | `grouped:${string}`;
-}
-interface IGroupEntry extends Omit<IWeightEntry, 'key' | 'status'> {
-  name: string;
-  members: string[];
   status: CompareStatus;
 }
 interface ICounts {
@@ -186,7 +177,6 @@ interface ICounts {
   missingReference: number;
   nonfiniteLocal: number;
   failedLocal: number;
-  grouped: number;
 }
 interface IComponent extends ICounts {
   maxAbsDelta: number;
@@ -236,7 +226,6 @@ interface IWeightReport {
     referenceSource: string | null;
     unavailable: string | null;
     terms: IWeightEntry[];
-    groups: IGroupEntry[];
     total: IWeightEntry | null;
     handlerWeight: IHandlerWeightComparison | null;
     localOnly: string[];
@@ -253,7 +242,6 @@ const noCounts = (): ICounts => ({
   missingReference: 0,
   nonfiniteLocal: 0,
   failedLocal: 0,
-  grouped: 0,
 });
 const COUNT_FIELD: Record<string, keyof ICounts> = {
   exact: 'exact',
@@ -476,10 +464,8 @@ const resolveWeightRowStatus = (
         ? 'failed-local'
         : verdicts.includes('different')
           ? 'different'
-          : verdicts.every(
-                (verdict) =>
-                  ['exact', 'within1Pct'].includes(verdict) ||
-                  verdict.startsWith('grouped:'),
+          : verdicts.every((verdict) =>
+                ['exact', 'within1Pct'].includes(verdict),
               )
             ? 'matched'
             : 'incomplete';
@@ -548,7 +534,6 @@ export function buildWeightReport(
       unavailable:
         fact && !('failure' in fact) ? (fact.unavailable ?? null) : null,
       terms: [] as IWeightEntry[],
-      groups: [] as IGroupEntry[],
       total: null as IWeightEntry | null,
       handlerWeight: null as IHandlerWeightComparison | null,
       localOnly: [] as string[],
@@ -567,36 +552,8 @@ export function buildWeightReport(
     const failed = fact && 'failure' in fact;
     const terms = !fact || failed ? undefined : fact.terms;
     const gap: CompareStatus = failed ? 'failed-local' : 'missing-local';
-    const groups: IGroupEntry[] = [];
-    const grouped = new Map<string, string>();
-    if (fact && !failed)
-      for (const [name, group] of Object.entries(fact.groups ?? {})) {
-        const members = group.members.filter((member) =>
-          has(javaTerms, member),
-        );
-        if (!members.length) continue;
-        members.forEach((member) => grouped.set(member, name));
-        groups.push({
-          name,
-          members,
-          ...compareVerifierNumber(
-            members.reduce((sum, member) => sum + javaTerms[member], 0),
-            group.ours,
-          ),
-        });
-      }
     const entries: IWeightEntry[] = Object.entries(javaTerms).map(
       ([key, java]) => {
-        const name = grouped.get(key);
-        if (name)
-          return {
-            key,
-            java,
-            ours: null,
-            delta: null,
-            relPct: null,
-            status: `grouped:${name}` as const,
-          };
         const alias = key === ALLOCATED_ARMOR && !!terms && !has(terms, key);
         const value = terms?.[alias ? ARMOR : key];
         return { key, ...compareVerifierNumber(java, value, gap) };
@@ -612,12 +569,7 @@ export function buildWeightReport(
     };
     const aliasUsed = has(javaTerms, ALLOCATED_ARMOR) && !has(javaTerms, ARMOR);
     const localOnly = Object.keys(terms ?? {})
-      .filter(
-        (key) =>
-          !has(javaTerms, key) &&
-          !grouped.has(key) &&
-          !(aliasUsed && key === ARMOR),
-      )
+      .filter((key) => !has(javaTerms, key) && !(aliasUsed && key === ARMOR))
       .sort();
     const handlerWeight =
       fact && !failed && fact.handlerWeight
@@ -625,7 +577,6 @@ export function buildWeightReport(
         : null;
     const verdicts = [
       ...entries.map((entry) => entry.status),
-      ...groups.map((entry) => entry.status),
       total.status,
       ...(handlerWeight ? [handlerWeight.status] : []),
     ];
@@ -638,7 +589,6 @@ export function buildWeightReport(
     return {
       ...base,
       terms: entries,
-      groups,
       total,
       handlerWeight,
       localOnly,
@@ -668,8 +618,7 @@ export function buildWeightReport(
           maxRelPct: 0,
         });
         for (const target of [termCounts, bucket]) {
-          if (status.startsWith('grouped:')) target.grouped++;
-          else if (COUNT_FIELD[status]) {
+          if (COUNT_FIELD[status]) {
             target[COUNT_FIELD[status]]++;
             if (['exact', 'within1Pct', 'different'].includes(status))
               target.compared++;
@@ -686,7 +635,6 @@ export function buildWeightReport(
       for (const row of group) {
         for (const entry of row.terms)
           tally(component(entry.key), entry.status, entry);
-        for (const entry of row.groups) tally(entry.name, entry.status, entry);
         if (row.total) tally('weightTotal', row.total.status, row.total);
       }
       return [
@@ -728,8 +676,8 @@ export function buildWeightReport(
     tolerance: {
       absolute: WEIGHT_ABS_TOLERANCE,
       relative: WEIGHT_REL_TOLERANCE,
-      relativeLimit: WEIGHT_REL_LIMIT,
-      rule: 'compare raw verifier terms, groups and totals using the absolute/relative tolerance, requiring exact agreement or strictly less than 1% of the reference',
+      relativeLimit: PARITY_REL_LIMIT,
+      rule: 'compare raw verifier terms and totals using the absolute/relative tolerance, requiring exact agreement or strictly less than 1% of the reference',
     },
     omittedComparisons: ['verifierQuantities', 'settings'],
     extraInput: { rows: rawExtra.length, accepted: extra.size },

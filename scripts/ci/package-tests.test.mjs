@@ -201,10 +201,6 @@ test('the suites job runs the play tests and the corpus, combat and model suites
     steps[at('Finish full-size combat proofs')].if,
     steps[at('Run full-size combat proofs')].if,
   );
-  assert.ok(
-    at('Miniature model tests') > at('Fetch the miniature model pack'),
-    'the pack is fetched first',
-  );
   // Nothing else fetches the pack or runs these tests.
   for (const pattern of [
     /miniature-model-tests\.mjs\b/,

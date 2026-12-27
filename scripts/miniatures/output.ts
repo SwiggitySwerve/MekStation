@@ -1,5 +1,4 @@
 /** Build in a private sibling directory before replacing a dedicated pack.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import {
   existsSync,
@@ -15,20 +14,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
-import {
-  assetFile,
-  mountPartFile,
-  type MiniatureFile,
-  type MountPartFile,
-} from '@/components/gameplay/miniatureAssets/pack';
-
-const MODEL_KINDS: readonly MiniatureFile[] = ['board', 'studio', 'thumbnail'];
-const MOUNT_PART_KINDS: readonly MountPartFile[] = [
-  'board',
-  'studio',
-  'boardPieces',
-  'studioPieces',
-];
+import { isModelFileName } from './fetch/bundle';
 
 export type Save = (name: string, data: Buffer) => void;
 
@@ -41,24 +27,8 @@ export function checkPack(root: string): Save {
 }
 
 function checkName(name: string) {
-  if (name === 'manifest.json') return;
-  const id = name.split('.')[0];
-  const valid =
-    MODEL_KINDS.some((kind) => {
-      try {
-        return assetFile(id, kind) === name;
-      } catch {
-        return false;
-      }
-    }) ||
-    MOUNT_PART_KINDS.some((kind) => {
-      try {
-        return mountPartFile(id, kind) === name;
-      } catch {
-        return false;
-      }
-    });
-  if (!valid) throw Error('Invalid miniature filename ' + name);
+  if (name !== 'manifest.json' && !isModelFileName(name))
+    throw Error('Invalid miniature filename ' + name);
 }
 
 function checkDestination(root: string, names: ReadonlySet<string>) {

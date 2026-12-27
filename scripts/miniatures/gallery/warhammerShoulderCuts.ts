@@ -4,7 +4,6 @@
  * sits a little above the shoulder, so a side torso loss left a capped tab
  * on the shoulder line. Lower each floor to just above the surrounding
  * shoulder, measured away from the fixture's own walls.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

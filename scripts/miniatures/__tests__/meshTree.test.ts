@@ -2,7 +2,6 @@
  * The search tree over a mesh decides which triangles are compared and in
  * which order. It must stay the tree of the plain three.js version below, box
  * by box and triangle by triangle.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

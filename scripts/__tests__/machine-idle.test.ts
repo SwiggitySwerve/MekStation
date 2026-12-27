@@ -37,10 +37,6 @@ function pids(snapshot: object[], ownPids: number[] = []) {
 }
 
 describe('machine idle process boundary', () => {
-  beforeAll(() => {
-    probe({ snapshot: [quiet] });
-  });
-
   it.each([
     ['Next build', build],
     ['Next start', row(10, 'node node_modules/next/dist/bin/next start')],

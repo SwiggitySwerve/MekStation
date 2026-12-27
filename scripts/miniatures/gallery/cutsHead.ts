@@ -1,6 +1,5 @@
 /**
  * Repair an open cockpit seam or an isolated visor roof on an artist print.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

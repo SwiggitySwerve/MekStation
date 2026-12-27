@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry, ExtrudeGeometry, Path, Shape } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -7,14 +6,12 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { readGalleryJobs, readGalleryLevel } from '../gallery/inputs';
 import { launcherOutline } from '../gallery/launcherOutline';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { launcherPlate } from '../gallery/stripLaunchers';
 import { stripMesh } from '../gallery/stripMesh';
+import { assetLevels } from './assetLevels.test-support';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -123,16 +120,9 @@ describe('launcher recesses at different depths', () => {
   itWithModels(
     'keeps the Cossack torso carrying the arms even when its armor has six recesses',
     () => {
-      const {
-        jobs: [job],
-        directory,
-      } = readGalleryJobs(['cossack-c-sk1']);
-      const asset = job.body.models.find((m) => m.id === 'cossack-standing')!;
+      const read = assetLevels('cossack-c-sk1', 'cossack-standing');
       for (const level of ['studio', 'board'] as const) {
-        const mesh = stripMesh(
-          readGalleryLevel(asset, level, directory),
-          G.Upper,
-        );
+        const mesh = stripMesh(read(level), G.Upper);
         const { id, lo, hi } = mesh.shells[58];
         expect(hi[0] - lo[0]).toBeGreaterThan(13);
         expect(hi[2] - lo[2]).toBeGreaterThan(11);
@@ -145,18 +135,9 @@ describe('launcher recesses at different depths', () => {
   itWithModels(
     'recognizes the overhanging Night Wolf insert when supported only by its larger arm',
     () => {
-      const {
-        jobs: [job],
-        directory,
-      } = readGalleryJobs(['night-wolf-unknown']);
-      const asset = job.body.models.find(
-        (m) => m.id === 'night-wolf-standard',
-      )!;
+      const read = assetLevels('night-wolf-unknown', 'night-wolf-standard');
       for (const level of ['studio', 'board'] as const) {
-        const mesh = stripMesh(
-          readGalleryLevel(asset, level, directory),
-          G.Upper,
-        );
+        const mesh = stripMesh(read(level), G.Upper);
         const { id, lo, hi } = mesh.shells[level === 'board' ? 22 : 24];
         expect(launcherOutline(mesh, id, 1, 9)?.wells).toHaveLength(9);
         expect(
@@ -168,16 +149,9 @@ describe('launcher recesses at different depths', () => {
   itWithModels(
     'distinguishes the Tundra Wolf insert from its deep arm with duplicate wells',
     () => {
-      const {
-        jobs: [job],
-        directory,
-      } = readGalleryJobs(['tundra-wolf-2']);
-      const asset = job.body.models.find((m) => m.id === 'tundra-wolf-4')!;
+      const read = assetLevels('tundra-wolf-2', 'tundra-wolf-4');
       for (const level of ['studio', 'board'] as const) {
-        const mesh = stripMesh(
-          readGalleryLevel(asset, level, directory),
-          G.Upper,
-        );
+        const mesh = stripMesh(read(level), G.Upper);
         const inserts = mesh.shells.filter(
           ({ id, lo, hi }) =>
             hi[0] < 0 &&
@@ -190,16 +164,9 @@ describe('launcher recesses at different depths', () => {
   itWithModels(
     'measures the entire stepped Shogun lip and the three raised wells independently',
     () => {
-      const {
-        jobs: [job],
-        directory,
-      } = readGalleryJobs(['shogun-shg-2h']);
-      const asset = job.body.models.find((m) => m.id === 'shogun-shg-2f')!;
+      const read = assetLevels('shogun-shg-2h', 'shogun-shg-2f');
       for (const level of ['studio', 'board'] as const) {
-        const mesh = stripMesh(
-          readGalleryLevel(asset, level, directory),
-          G.Upper,
-        );
+        const mesh = stripMesh(read(level), G.Upper);
         for (const id of level === 'studio' ? [26, 27] : [24, 25]) {
           const face = launcherOutline(mesh, id, 1, 15)!;
           expect(face.width).toBeGreaterThan(6.8);
@@ -226,15 +193,8 @@ describe('launcher recesses at different depths', () => {
   itWithModels(
     'recovers six visible holes on each thin Shogun torso strip despite the simplified rim',
     () => {
-      const {
-        jobs: [job],
-        directory,
-      } = readGalleryJobs(['shogun-shg-2h']);
-      const asset = job.body.models.find((m) => m.id === 'shogun-shg-2f')!;
-      const mesh = stripMesh(
-        readGalleryLevel(asset, 'board', directory),
-        G.Upper,
-      );
+      const read = assetLevels('shogun-shg-2h', 'shogun-shg-2f');
+      const mesh = stripMesh(read('board'), G.Upper);
       for (const shell of [15, 16]) {
         const lip = launcherOutline(mesh, shell, 1, 6)!;
         expect(lip?.wells).toHaveLength(6);
@@ -254,15 +214,7 @@ describe('launcher recesses at different depths', () => {
   ] as const)(
     'pairs both arm packs and the torso launcher on %s',
     async (ref, id, arm, torso) => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs([ref]);
-      const rosters = new Map();
-      for (const stockId of job.body.variantIds)
-        rosters.set(stockId, await readGalleryRoster(stockId, C.BIPED));
-      const pick = selectGalleryPrint(job, recipes, rosters, directory);
+      const { print: pick } = await readStockPrint(ref);
       expect(pick.asset.id).toBe(id);
       expect(pick.score).toMatchObject({ requested: 5, paired: 5, issues: 0 });
       if (id === 'shogun-shg-2f') {

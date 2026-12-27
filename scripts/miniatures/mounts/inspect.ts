@@ -7,7 +7,6 @@
  *
  * Writes `<id>.shells.png` and `<id>.shells.json` (or `<id>.<suffix>.*`).
  * Numbers are shell ordinals of the exact print, in first-triangle order.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

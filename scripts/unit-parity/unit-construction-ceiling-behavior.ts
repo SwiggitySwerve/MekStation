@@ -35,6 +35,7 @@ import {
   computeVehicleStructureWeight,
   VehicleStructureType,
 } from '../../packages/engine/src/utils/construction/vehicle/structure';
+import { toBehaviorLocalSetting } from './unit-construction-behavior-core';
 import {
   probeMekGyroCeiling,
   probeSupportVehiclePatchworkArmorCeiling,
@@ -45,27 +46,6 @@ import {
   matchingJavaCeils,
   runDiscriminatingCeilingProbe,
   type ICeilingCellProbeResult,
-  type ObserveCeilingFn,
-} from './unit-construction-ceiling-core';
-
-export {
-  probeMekGyroCeiling,
-  probeSupportVehiclePatchworkArmorCeiling,
-} from './unit-construction-ceiling-blockers';
-export {
-  applyJavaCeil,
-  CEILING_GOAL_PINS,
-  CEILING_RULE_PINS,
-  classifyJavaCeil,
-  isDistinguishingRawInput,
-  JAVA_CEIL_INCREMENTS,
-  matchingJavaCeils,
-  type CeilingProbeStatus,
-  type ICeilingCellProbeResult,
-  type ICeilingRulePin,
-  type ICeilingStimulusObservation,
-  type JavaCeilIncrement,
-  type ObserveCeilingFn,
 } from './unit-construction-ceiling-core';
 
 export interface ICeilingCalculatorOverrides {
@@ -78,8 +58,6 @@ export interface ICeilingCalculatorOverrides {
 }
 
 export interface ICeilingBehaviorProbeOptions {
-  /** Optional `observeCeiling` from `unit-construction-settings.ts` (cycle-free injection). */
-  readonly observeCeiling?: ObserveCeilingFn;
   /** Optional overrides strictly for unit-testing candidate discrimination and fail-closed paths. */
   readonly overrides?: ICeilingCalculatorOverrides;
 }
@@ -102,7 +80,6 @@ export function probeTankStructureCeiling(
     verifierClass: 'TestTank',
     owner: TANK_STRUCTURE_OWNER,
     javaPin: CEILING_RULE_PINS['TestTank:getWeightCeilingStructure'],
-    observeCeiling: options.observeCeiling,
     discriminating: [
       {
         label:
@@ -233,7 +210,6 @@ export function probeAeroPatchworkArmorCeiling(
     verifierClass: 'TestAero',
     owner: AERO_PATCHWORK_OWNER,
     javaPin: CEILING_RULE_PINS['TestAero:getWeightCeilingArmor'],
-    observeCeiling: options.observeCeiling,
     discriminating: [
       {
         label:
@@ -393,7 +369,6 @@ export function probeMekPowerAmpCeiling(
     verifierClass: 'TestMek',
     owner: MEK_POWER_AMP_OWNER,
     javaPin: CEILING_RULE_PINS['TestMek:getWeightCeilingPowerAmp'],
-    observeCeiling: options.observeCeiling,
     discriminating: [
       {
         label:
@@ -524,10 +499,5 @@ export function ceilingBehaviorLocalSetting(
 ): LocalSetting | undefined {
   const result = probeCeilingCell(key, ctx.family, ctx.verifierClass, options);
   if (!result) return undefined;
-  if (result.status === 'observed' && result.value !== null && result.owner) {
-    return { value: result.value, owner: result.owner };
-  }
-  return {
-    gap: `${result.status}: ${result.reason ?? `unable to observe ${key} for ${ctx.family}/${ctx.verifierClass}`}`,
-  };
+  return toBehaviorLocalSetting(key, ctx.family, ctx.verifierClass, result);
 }

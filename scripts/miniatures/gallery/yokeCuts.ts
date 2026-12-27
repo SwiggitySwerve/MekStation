@@ -1,7 +1,6 @@
 /**
  * Separate the outer plates of an open shoulder casting only after its
  * winding and both independent arm assemblies have been established.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

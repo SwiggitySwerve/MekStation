@@ -179,12 +179,11 @@ export function matchSource(item, file, records) {
   }
   if (candidates.length > 1) {
     // Imported rows can have the wrong techBase; an explicit identity wins.
-    const tech =
-      /^clan[- ]/i.test(item.id) || /(?:^Clan |\(Clan\)$)/.test(item.name)
-        ? 'CLAN'
-        : item.techBase === 'CLAN'
-          ? 'CLAN'
-          : 'IS';
+    const clan =
+      /^clan[- ]/i.test(item.id) ||
+      /(?:^Clan |\(Clan\)$)/.test(item.name) ||
+      item.techBase === 'CLAN';
+    const tech = clan ? 'CLAN' : 'IS';
     const sameTech = candidates.filter(
       (record) => record.tech === tech || record.tech === 'ALL',
     );

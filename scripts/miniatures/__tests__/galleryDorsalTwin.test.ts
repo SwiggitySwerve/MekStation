@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { Vector3 } from 'three';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -19,17 +18,15 @@ import {
 } from '@/components/gameplay/miniatureHierarchy/frames';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { verifyGalleryResult } from '../gallery/results';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
 import { galleryPrints } from '../gallery/selection';
 import { recoverStockPieces } from '../gallery/stockPieces';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { tableSized } from '../gallery/tableSized';
 import { createClearanceCheck } from '../gallery/verifyClearance';
+import { readStockPrint } from './galleryPrint.test-support';
 import { expectListedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
@@ -42,14 +39,7 @@ const style = 'autocannon.ultra.s3.r20';
 itWithModels(
   'recovers both roof mouths and their internal details only on the matching Blitzkrieg stock seat',
   async () => {
-    const {
-      jobs: [job],
-      recipes,
-      directory,
-    } = readGalleryJobs([id]);
-    const rosters = new Map<string, IGalleryRoster>();
-    for (const variant of job.body.variantIds)
-      rosters.set(variant, await readGalleryRoster(variant, C.BIPED));
+    const { job, recipes, directory, rosters } = await readStockPrint(id);
     const prints = [...galleryPrints(job, recipes, rosters, directory)];
     const choice = prints.find((p) => p.stockId === id)!;
     const other = prints.find((p) => p.stockId === 'blitzkrieg-btz-4f')!;

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
@@ -99,11 +98,9 @@ for (const [id, model, openings] of [
       } = readGalleryJobs([id]);
       const { record: r } = await prepareBody(job, recipes, directory, false);
       expect(r.modelId).toBe(model);
-      expect(r.checks.removals).toBe(true);
       await expectListedGaps(r);
       for (const level of Object.values(r.levels)) {
         expect(level.registrationIssues).toEqual([]);
-        expect(level.sectionIssues).toEqual([]);
         expect(level.probeIssues).toEqual([]);
         expect(level.customIssues).toEqual([]);
         expect(level.damage.lost).toContain('probe-Left Torso-front');

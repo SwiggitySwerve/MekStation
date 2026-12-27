@@ -1,7 +1,6 @@
 /**
  * Leave a torso launcher at full size when the same armor can carry
  * independent guns. These extra contact points remain unmeasured bores.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';

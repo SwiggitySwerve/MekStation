@@ -1,16 +1,16 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import { readGalleryJobs, readGalleryLevel } from '../gallery/inputs';
+import { readGalleryJobs } from '../gallery/inputs';
 import { prepareBody } from '../gallery/prepare';
 import { resolveAmbiguous } from '../gallery/resolveAmbiguous';
 import { seatContact } from '../gallery/seats';
 import { barrelShells, supported } from '../gallery/stripCandidates';
 import { galleryBounds, stripMesh } from '../gallery/stripMesh';
+import { assetLevels } from './assetLevels.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -68,13 +68,9 @@ itWithModels(
 itWithModels(
   'accounts for each knuckle independently and refuses a disconnected or rival support',
   () => {
-    const {
-      jobs: [job],
-      directory,
-    } = readGalleryJobs([ref]);
-    const asset = job.body.models.find((m) => m.id === ref)!;
+    const read = assetLevels(ref, ref);
     for (const level of ['studio', 'board'] as const) {
-      const source = readGalleryLevel(asset, level, directory);
+      const source = read(level);
       const before = surfaceDigest(source);
       const mesh = stripMesh(source, G.Upper);
       const { height } = galleryBounds(source);

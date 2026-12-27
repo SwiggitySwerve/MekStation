@@ -1,13 +1,9 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
-
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import {
   groupBounds,
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
-import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionId as S,
   sectionSubtree,
@@ -18,11 +14,9 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { galleryCutPlan } from '../gallery/cuts';
 import { mediumLegCuts } from '../gallery/mediumLegCuts';
 import { matchesWaistRims } from '../gallery/moveShells';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { countOpenSeams } from '../gallery/verifySeams';
-import { exactGalleryPrint } from './galleryPrint.test-support';
+import { points, read } from './galleryLegCuts.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -41,34 +35,6 @@ const THIGHS = {
     walls: [-2.771827220916748, 2.778602123260498],
   },
 };
-
-function points(
-  body: readonly IMiniatureSurface[],
-  region: (x: number, y: number, z: number) => boolean,
-) {
-  const found = new Set<string>();
-  for (const { group, positions: p, indices } of body) {
-    if (group !== G.Lower) continue;
-    for (const v of indices) {
-      const x = p[3 * v],
-        y = p[3 * v + 1],
-        z = p[3 * v + 2];
-      if (region(x, y, z)) found.add(pointKey(x, y, z));
-    }
-  }
-  return found;
-}
-
-async function read(ref: string, model: string) {
-  const { job, recipes, directory } = exactGalleryPrint(ref, model);
-  const roster = await readGalleryRoster(model, C.BIPED);
-  return selectGalleryPrint(
-    job,
-    recipes,
-    new Map([[model, roster]]),
-    directory,
-  );
-}
 
 const model = 'dervish-dv-6m';
 let loaded: ReturnType<typeof read> | undefined;

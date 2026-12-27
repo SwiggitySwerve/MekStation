@@ -1,7 +1,6 @@
 /**
  * Stock-only adjustments must survive serialization without leaking to
  * the donor, another variant or the body at the other detail level.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';

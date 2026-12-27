@@ -28,18 +28,29 @@ function externalDirectory(directory, image) {
 }
 
 async function copyImage(source, cwd) {
-  await copyDirectory(source, cwd, {
-    filter(file) {
-      const relative = path.relative(source, file);
-      if (/^(data|simulation-reports)$/i.test(relative)) return false;
-      if (/^\.env($|\.)/i.test(relative))
-        throw new Error('Unexpected environment file');
-      const entry = fs.lstatSync(file);
-      if (!entry.isFile() && !entry.isDirectory())
-        throw new Error('Link or special file');
-      return true;
-    },
-  });
+  const readOnly = new Set();
+  try {
+    await copyDirectory(source, cwd, {
+      filter(file, target) {
+        const relative = path.relative(source, file);
+        if (/^(data|simulation-reports)$/i.test(relative)) return false;
+        if (/^\.env($|\.)/i.test(relative))
+          throw new Error('Unexpected environment file');
+        const entry = fs.lstatSync(file);
+        if (!entry.isFile() && !entry.isDirectory())
+          throw new Error('Link or special file');
+        if (entry.isDirectory() && (entry.mode & 0o700) !== 0o700)
+          readOnly.add(target);
+        return true;
+      },
+    });
+  } finally {
+    // The copier restores source modes even on failure. Only the private
+    // directories need owner access to remove their contents afterwards.
+    for (const target of readOnly)
+      if (fs.lstatSync(target, { throwIfNoEntry: false })?.isDirectory())
+        fs.chmodSync(target, 0o700);
+  }
 }
 
 function profileEnvironment(profile) {

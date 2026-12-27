@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -15,16 +14,14 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import { registerTorsoCollars } from '../gallery/collarBounds';
 import { galleryCutPlan } from '../gallery/cuts';
 import { registerTorsoAttachments } from '../gallery/cutsAttachments';
-import { readGalleryJobs } from '../gallery/inputs';
 import { registerPodShoulders } from '../gallery/podBounds';
 import { repairFragments } from '../gallery/repairFragments';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
+import { galleryPrintFixture } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -55,15 +52,7 @@ describe('roof attachments follow the supporting torso on the real artist body',
     itWithModels(
       'preserves the opposite fixture and central roof on ' + model,
       async () => {
-        const {
-          jobs: [job],
-          recipes,
-          directory,
-        } = readGalleryJobs([ref]);
-        const rosters = new Map();
-        for (const id of job.body.variantIds)
-          rosters.set(id, await readGalleryRoster(id, C.BIPED));
-        const pick = selectGalleryPrint(job, recipes, rosters, directory);
+        const pick = await galleryPrintFixture(ref)();
         expect(pick.asset.id).toBe(model);
         const outcomes = [];
         for (const level of ['studio', 'board'] as const) {
@@ -180,15 +169,7 @@ describe('roof attachments follow the supporting torso on the real artist body',
   itWithModels(
     'keeps the Wendigo head launcher and clears the two rear fins on either side',
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs(['wendigo-prime']);
-      const rosters = new Map();
-      for (const id of job.body.variantIds)
-        rosters.set(id, await readGalleryRoster(id, C.BIPED));
-      const pick = selectGalleryPrint(job, recipes, rosters, directory);
+      const pick = await galleryPrintFixture('wendigo-prime')();
       expect(pick.asset.id).toBe('wendigo-a');
       const outcomes = [];
       for (const level of ['studio', 'board'] as const) {

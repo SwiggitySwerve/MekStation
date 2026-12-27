@@ -1,7 +1,6 @@
 /**
  * Holds one measured gallery level to the one list of stock guns without a
  * good place, as expectListedGaps holds a whole prepared record.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { measureLevel } from '../gallery/measure';
 

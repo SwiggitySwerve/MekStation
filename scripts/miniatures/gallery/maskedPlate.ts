@@ -1,7 +1,6 @@
 /**
  * A partially covered launcher has more molded pockets than visible tubes.
  * Preserve the cover and its supporting web. Close only exposed recesses.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Ray, Vector3 } from 'three';
 

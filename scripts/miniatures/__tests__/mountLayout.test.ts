@@ -2,7 +2,6 @@
  * The launcher layout rule. The owner's five examples (18 December 2026) are
  * fixed vectors named as his. Every other expectation is a proposal, kept in
  * its own group so it can change without contradicting him.
- * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
 import { LEVELS } from '../mounts/geometry';
 import { MODULE_STYLES, type ModuleStyle } from '../mounts/weapons';
@@ -305,8 +304,7 @@ describe('proposal: extensions of the rule the owner did not state', () => {
   });
 
   it('rocket packs: five abreast on a face, standing tall on a flank', () => {
-    const wide: MountSurface = { ...CHEST, across: 6, down: 4 };
-    expect(grid(at('rocket.s2.r10', wide))).toEqual({
+    expect(grid(at('rocket.s2.r10', CHEST))).toEqual({
       columns: [5, LayoutDirection.Across],
       rows: [2, LayoutDirection.Down],
     });

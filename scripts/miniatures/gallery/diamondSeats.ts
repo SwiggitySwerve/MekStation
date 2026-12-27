@@ -1,7 +1,6 @@
 /**
  * A shoulder cassette, individual sleeves and an unverified array
  * controller need separate seats even when their printed bases intersect.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 

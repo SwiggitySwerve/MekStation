@@ -6,8 +6,6 @@
  *   build.ts <prints…>                    rebuild and replace the installed pack
  *   build.ts --draft --out <dir> <prints…> stage unreviewed output for review
  *   --body <id>                           limit to one body (repeatable)
- *
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

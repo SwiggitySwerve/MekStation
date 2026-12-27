@@ -1,7 +1,6 @@
 /**
  * The same weapon on one mech has one length in the offline tools too: a gun
  * without a barrel of its own is drawn as long as its twin's.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

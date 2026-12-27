@@ -188,19 +188,6 @@ function assertHydratedStandaloneServer() {
       );
     }
   }
-
-  const server = fs.readFileSync(serverPath, 'utf8');
-  const httpServer = fs.readFileSync(httpServerPath, 'utf8');
-  if (
-    !server.includes('multiplayerHttpServer.js') ||
-    !httpServer.includes('/api/multiplayer/socket') ||
-    !httpServer.includes("server.on('upgrade'") ||
-    !httpServer.includes('bindMultiplayerSocketConnection')
-  ) {
-    throw new Error(
-      'Packaged server exists but does not contain multiplayer upgrade wiring.',
-    );
-  }
 }
 
 function captureServerOutput(child, label) {

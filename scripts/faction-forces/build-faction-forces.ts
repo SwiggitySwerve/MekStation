@@ -105,11 +105,10 @@ export function sharesOf(
   const salvageAll = sum(table.salvage);
   const otherAll = sum(others);
   // UnitTable.generateUnit: salvage is drawn this whole percentage of times.
-  let salvaged =
+  const salvaged =
     otherAll > 0
       ? Math.floor((100 * salvageAll) / (salvageAll + own)) / 100
       : 0;
-  if (own === 0 && otherAll > 0) salvaged = 1;
 
   const shares = new Map<string, number>();
   const add = (all: IRatTable['units'], part: number): void => {

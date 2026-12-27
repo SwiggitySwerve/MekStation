@@ -10,7 +10,6 @@
  * Writes the PNG and a JSON description of every cell beside it. Regions
  * are in studio model space (x right, y forward, z up); `changed` boxes the
  * geometry that differs between the two models.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';

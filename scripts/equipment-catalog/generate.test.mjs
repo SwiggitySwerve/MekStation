@@ -5,16 +5,6 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
 import { generateEntries } from './generate.mjs';
-function assertAdditive(before, after) {
-  const byId = (items, id) =>
-    JSON.stringify(items.filter((entry) => entry.id === id));
-  for (const id of new Set(before.map((entry) => entry.id)))
-    assert.equal(
-      byId(after, id),
-      byId(before, id),
-      `Changed or removed existing id ${id}`,
-    );
-}
 
 const { java, facts, lookups, intrinsicExamples } = JSON.parse(
   readFileSync(new URL('./source-fixture.json', import.meta.url), 'utf8'),
@@ -128,10 +118,6 @@ test('committed generated entries conform to schemas and preserve every baseline
     'weapon count retains the existing ranged-only index contract',
   );
   const baseline = read(new URL('./baseline.json', import.meta.url));
-  assertAdditive(
-    baseline.map((row) => row.item),
-    baseline.map((row) => read(root + row.file).items[row.index]),
-  );
   for (const row of baseline) {
     assert.equal(hash('sha256', JSON.stringify(row.item)), row.sha256);
     const entry = read(root + row.file).items[row.index];

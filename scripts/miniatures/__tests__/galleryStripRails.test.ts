@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { BoxGeometry } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
@@ -19,6 +18,7 @@ import { supported } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
 import { barrelRails } from '../gallery/stripRails';
 import { physicalSectionsForBody } from '../mounts/hardpoints';
+import { geometrySurface } from './geometrySurface.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -35,13 +35,7 @@ function assembly(sign: 1 | -1 = 1, roll = 0, armDepth = 6) {
   ): IMiniatureSurface {
     const g = new BoxGeometry(w, d, h).translate(x, y, z).rotateY(roll);
     if (sign < 0) g.rotateZ(Math.PI);
-    return {
-      positions: Float32Array.from(g.getAttribute('position').array),
-      normals: Float32Array.from(g.getAttribute('normal').array),
-      indices: Uint32Array.from(g.getIndex()!.array),
-      group: G.Upper,
-      material: M.Frame,
-    };
+    return geometrySurface(g, M.Frame);
   }
   const arm = box(0, -armDepth / 2, 0, 10, armDepth, 9);
   const collar = box(0, -7, 0, 5.2, 8, 5.2);

@@ -91,7 +91,7 @@ Answers from an interview on the evening of 25 December 2026. They replace the o
 - **Old matches** (24 December 2026). Finished battles and their replays stay until the player deletes them. Lobbies that never started are removed after a week.
 - **The warning about uneven sides stays at 20% Battle Value** (24 December 2026).
 - **A friend at home may join a battle** (24 December 2026), with the known limits: the host turns it on and the connection is not encrypted. The code that was needed is replaced for computers by [Allow](#joining-and-returning).
-- **A match server says when it refuses a sign-in** (25 December 2026), so the page stops trying and asks to sign in again. Nobody gets more or fewer rights. Built.
+- **The match server may answer "sign-in refused"** (25 December 2026), so the page stops trying and asks to sign in again. Nobody gets more or fewer rights. Built.
 - **An imported export file takes control of its solo campaigns** (24 December 2026), in the desktop app only. The old computer keeps its own copy.
 - **Lost troopers are replaced by unnamed replacements** (24 December 2026), bought between battles. A trooper has no name or record.
 - **Units per hex follow MegaMek** (24 December 2026): two per side and four in all, with its exceptions. Two 'Mechs never share a hex unless grappled. When a hex gets too full, the unit that came last leaves, where MegaMek rolls a die (chosen by an agent).
@@ -119,7 +119,6 @@ Answers from an interview on the evening of 25 December 2026. They replace the o
 - **The host alone may settle a co-op battle without playing it** (25 December 2026). Guests see the result.
 - **An old campaign without a shared log gets one when it is next opened** (25 December 2026), after a backup of the save. Built.
 - **While nobody hosts a shared campaign, another profile on the host's own computer may still change it** (25 December 2026). To be looked at again before play with strangers.
-- **The match server may answer "sign-in refused"** (25 December 2026), so the page stops trying and asks the player to sign in again.
 - **A home battle can be opened again while it runs** (25 December 2026). On the host's own computer the present or the first host may open it to the home network again. The first host may take the lead back after 60 seconds, only while the present host is away. Built, with a new code and only for its players. The later answers on [joining and returning](#joining-and-returning) replace the parts that kept out a friend whose browser lost its sign-in and every newcomer, and that made players type a new code.
 - **Six more aircraft loads are sold to campaigns** (25 December 2026), with MegaMek's values: the small and the large fuel-air bomb, the rocket launcher pod, the TAG pod, the air-to-air Arrow and the Light Air-to-Air Missile.
 - **"(AI)" marks the player's side's units that the computer plays on the battle map's name plates** (25 December 2026).

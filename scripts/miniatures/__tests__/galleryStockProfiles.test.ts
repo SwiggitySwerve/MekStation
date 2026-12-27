@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import {
@@ -25,24 +24,16 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { recoverStockPieces } from '../gallery/stockPieces';
 import { StripEdits, stripMesh } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
-import { tableSized } from '../gallery/tableSized';
 import { expectListedGaps } from './listedGaps.test-support';
+import { mockPrinted } from './recordedTableSized.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-/** Every artist piece that was scaled to the table, in its printed size. */
-const mockPrinted: Parameters<typeof tableSized>[] = [];
-jest.mock('../gallery/tableSized', () => {
-  const real = jest.requireActual('../gallery/tableSized');
-  return {
-    tableSized: (...args: Parameters<typeof tableSized>) => {
-      mockPrinted.push(args);
-      return real.tableSized(...args);
-    },
-  };
-});
+jest.mock('../gallery/tableSized', () =>
+  jest.requireActual('./recordedTableSized.test-support'),
+);
 
 for (const [id, model, styles] of [
   ['initiate-ini-02', 'initiate-ini-04', ['ppc.light.s1', 'ppc.light.s1']],

@@ -29,6 +29,7 @@ import type { JsonObject } from '../json';
 import type { BlkFile, BlkTags } from '../source';
 
 import {
+  countOrZero,
   componentTechBases,
   findTagName,
   getText,
@@ -76,11 +77,6 @@ function requiredCount(tags: BlkTags, name: string, reject: Reject): number {
   return truncate(value);
 }
 
-/** A count that is 0 when the block is absent or unreadable. */
-function optionalCount(tags: BlkTags, name: string): number {
-  return truncate(parseNumber(getText(tags, name)) ?? 0);
-}
-
 /** The effective armor code (BLKDropshipFile.java:165-173); only an absent code defaults. */
 function armorCode(tags: BlkTags, reject: Reject): number {
   const text = getText(tags, 'armor_type');
@@ -122,7 +118,7 @@ function capitalBlocks(tags: BlkTags, reject: Reject): ICapitalBlocks {
   return {
     has: (name) => tags.has(name),
     required: (name) => requiredCount(tags, name, reject),
-    optional: (name) => optionalCount(tags, name),
+    optional: (name) => countOrZero(tags, name),
   };
 }
 
@@ -204,7 +200,7 @@ function convert(
   const tech = techFields(tags, year, code);
 
   const optional = capitalCrewBlocks(unitType).map(
-    ([name, field]) => [field, optionalCount(tags, name)] as const,
+    ([name, field]) => [field, countOrZero(tags, name)] as const,
   );
   const transporters = filledLines(getText(tags, 'transporters') ?? '');
   const built = parseNumber(getText(tags, 'originalBuildYear'));
@@ -221,7 +217,7 @@ function convert(
     tonnage,
     motionType: capitalMotionType(unitType, motion),
     designType,
-    collarType: dropship ? optionalCount(tags, 'collartype') : undefined,
+    collarType: dropship ? countOrZero(tags, 'collartype') : undefined,
     movement: { safeThrust, maxThrust: calculateMaxThrust(safeThrust) },
     fuel: count('fuel'),
     structuralIntegrity: count('structural_integrity'),

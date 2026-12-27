@@ -175,12 +175,10 @@ describe('required CI jobs and checks', () => {
   });
 
   it('rejects an aggregator job that no longer reports the required check', () => {
-    const workflow = fs
-      .readFileSync(
-        path.join(repoRoot, '.github', 'workflows', 'pr-checks.yml'),
-        'utf-8',
-      )
-      .replace(/^( {4}name: .*)'Lint and Test'/m, "$1'Lint and Docs'");
+    const workflow = readWorkflow().replace(
+      /^( {4}name: .*)'Lint and Test'/m,
+      "$1'Lint and Docs'",
+    );
     const workflowPath = path.join(tempDir, 'pr-checks.yml');
     writeText(workflowPath, workflow);
 

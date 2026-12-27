@@ -1,7 +1,6 @@
 /**
  * The two wrist lasers share the roll of their underslung rails. Their
  * lenses sit below and behind the front of the casting, under a closed fist.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

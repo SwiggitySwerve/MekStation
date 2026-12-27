@@ -1,8 +1,6 @@
 /**
  * The body recipes against the installed pack, the gallery and the stock
  * rosters. No prints.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  */
 import { readFileSync } from 'node:fs';
 

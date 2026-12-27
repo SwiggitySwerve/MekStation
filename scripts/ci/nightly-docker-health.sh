@@ -2,7 +2,8 @@
 # Nightly production-image check (release gate row 8, 1.0.84): build the production Dockerfile, run the image the
 # way `npm run docker:run` does (port published on 127.0.0.1 only, the image's own container opt-in env, no
 # override), and require /api/health to answer 200 with a healthy body. The container is always removed.
-# A healthy image must also carry its prebuilt server runtime (W1.2-serverruntimeci): both bundles, checked by
+# A healthy image must also carry its prebuilt server runtime (W1.2-serverruntimeci): the files of the shared
+# manifest, checked by
 # check-server-runtime.mjs on a copy out of the container, and no "prebuilt server runtime missing" boot warning.
 #   usage: nightly-docker-health.sh <out-dir>
 # Writes <out-dir>/report.json (sha, build and health seconds, image sizes and layers, image store, HTTP code,
@@ -93,9 +94,9 @@ if [ "$http_code" = 200 ] && node -e '
   process.exit(ok ? 0 : 1);
 ' "$OUT/health.json" 2> /dev/null; then
   body_ok=true
-  # The Dockerfile copies .next/standalone to /app. server.js loads both bundles before it listens, so a missing
-  # one has already logged its warning (on stderr, which docker logs replays on stderr) by the time /api/health
-  # answers. A failed docker logs fails the check rather than hiding the warning.
+  # The Dockerfile copies .next/standalone to /app. The log check covers boot-time warnings only (on stderr,
+  # which docker logs replays on stderr); the copy check verifies the whole inventory. A failed docker logs
+  # fails the check rather than hiding the warning.
   if docker cp "$NAME:/app/server-runtime" "$RUNTIME_COPY/server-runtime" > /dev/null &&
     node "$(dirname "$0")/check-server-runtime.mjs" --image "$RUNTIME_COPY" &&
     boot_log=$(docker logs "$NAME" 2>&1) &&

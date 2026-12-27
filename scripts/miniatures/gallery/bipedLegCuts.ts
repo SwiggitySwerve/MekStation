@@ -2,7 +2,6 @@
  * Shared preconditions for replacing both root cuts of a biped print, the
  * hinged plane and hip crowns those cuts are fitted to, and the check that
  * both losses together still leave one closed pelvis.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

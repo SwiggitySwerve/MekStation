@@ -2,7 +2,6 @@
  * A long Gauss insert projects only its beveled tip through an armored jacket.
  * The reduced mesh can leave a single rim vertex and fill the recess with armor.
  * Preserve the measured lip on a preview only when both liners still locate it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

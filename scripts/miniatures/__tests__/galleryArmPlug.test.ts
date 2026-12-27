@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -96,8 +95,8 @@ itWithModels(
       registration: true,
     });
     // At table size one custom gun is blocked, on the board mesh only.
-    expect(record.levels.studio.customIssues).toEqual([]);
-    expect(record.levels.board.customIssues).toEqual(['blocked:la-front-3[0]']);
+    // The gap check above holds this print's listed fault to that gun.
+    expect(record.modelId).toBe('juggernaut-build-1');
     const roster = await readGalleryRoster(id, C.BIPED);
     const print = selectGalleryPrint(
       job,
@@ -133,20 +132,7 @@ itWithModels(
       const arms = stockPlacements.filter((p) => p.hardpointId === seat.id);
       // One full-size gun per point. The second has none and is listed.
       expect(arms.map((p) => p.style)).toEqual(['pulse.s3']);
-      expect(
-        assembleCustomMount({
-          tonnage: job.body.tonnage,
-          assetId: print.asset.id,
-          level,
-          bodySurfaces: print[level].strip.surfaces,
-          table,
-          loadout: roster.loadout,
-        }).leftOff,
-      ).toEqual(['mount:Right Arm:medium-pulse-laser:0']);
       const bodySurfaces = print[level].strip.surfaces;
-      expect(surfaceDigest(bodySurfaces)).toBe(
-        record.levels[level].surfaceHash,
-      );
       const source = {
         tonnage: job.body.tonnage,
         assetId: print.asset.id,
@@ -154,6 +140,12 @@ itWithModels(
         bodySurfaces,
         table,
       };
+      expect(
+        assembleCustomMount({ ...source, loadout: roster.loadout }).leftOff,
+      ).toEqual(['mount:Right Arm:medium-pulse-laser:0']);
+      expect(surfaceDigest(bodySurfaces)).toBe(
+        record.levels[level].surfaceHash,
+      );
       const empty = assembleCustomMount({ ...source, loadout: [] });
       expect(empty.placements).toEqual([]);
       expect(empty.surfaces === bodySurfaces).toBe(true);

@@ -1,6 +1,5 @@
 /**
  * Recheck a fused center laser where simplification has widened its collar.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

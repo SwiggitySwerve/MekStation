@@ -1,7 +1,6 @@
 /**
  * A paired autocannon can straddle the arm's projected search boundary.
  * Each gun has a rectangular key, two mouths, and its own collar and tab.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { contactPoints, crosses, meshTree } from '../mounts/checks';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>

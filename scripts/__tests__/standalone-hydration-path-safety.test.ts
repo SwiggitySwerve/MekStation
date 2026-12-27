@@ -75,17 +75,28 @@ function prepareFixture(root: string): void {
     'preserve-before-preflight',
   );
 
-  for (const runtimeDir of ['ws']) {
-    writeFile(
-      path.join(root, 'node_modules', runtimeDir, 'package.json'),
-      '{}',
-    );
-    writeFile(
-      path.join(root, 'node_modules', runtimeDir, 'index.js'),
-      'module.exports = {};',
-    );
-  }
+  writeFile(path.join(root, 'node_modules/ws/package.json'), '{}');
+  writeFile(
+    path.join(root, 'node_modules/ws/index.js'),
+    'module.exports = {};',
+  );
   writeFile(path.join(root, 'node_modules/ws/sentinel.txt'), 'preserve-me');
+}
+
+/** A refused run leaves the standalone config as `prepareFixture` wrote it. */
+function expectConfigUntouched(root: string): void {
+  expect(
+    fs.readFileSync(
+      path.join(root, '.next/standalone/server.next-config.json'),
+      'utf8',
+    ),
+  ).toBe('preserve-before-preflight');
+}
+
+function expectServerUntouched(root: string, server: string): void {
+  expect(
+    fs.readFileSync(path.join(root, '.next/standalone/server.js'), 'utf8'),
+  ).toBe(server);
 }
 
 function makeDirectoryLink(source: string, target: string): void {
@@ -153,18 +164,8 @@ describe('standalone hydration path safety', () => {
         expect(result.stderr).toContain(
           'Runtime package source escapes checkout',
         );
-        expect(
-          fs.readFileSync(
-            path.join(root, '.next/standalone/server.js'),
-            'utf8',
-          ),
-        ).toBe(server);
-        expect(
-          fs.readFileSync(
-            path.join(root, '.next/standalone/server.next-config.json'),
-            'utf8',
-          ),
-        ).toBe('preserve-before-preflight');
+        expectServerUntouched(root, server);
+        expectConfigUntouched(root);
         expect(fs.lstatSync(alias).isSymbolicLink()).toBe(true);
         expect(fs.readFileSync(path.join(outside, 'secret.txt'), 'utf8')).toBe(
           'outside sentinel',
@@ -221,18 +222,8 @@ describe('standalone hydration path safety', () => {
         expect(result.stderr).toContain(
           'Runtime package source escapes checkout',
         );
-        expect(
-          fs.readFileSync(
-            path.join(root, '.next/standalone/server.js'),
-            'utf8',
-          ),
-        ).toBe(server);
-        expect(
-          fs.readFileSync(
-            path.join(root, '.next/standalone/server.next-config.json'),
-            'utf8',
-          ),
-        ).toBe('preserve-before-preflight');
+        expectServerUntouched(root, server);
+        expectConfigUntouched(root);
         expect(fs.lstatSync(alias).isSymbolicLink()).toBe(true);
       } finally {
         fs.rmSync(root, { recursive: true, force: true });
@@ -301,18 +292,8 @@ describe('standalone hydration path safety', () => {
         expect(result.stderr).toContain(
           'Turbopack external package identity mismatch',
         );
-        expect(
-          fs.readFileSync(
-            path.join(root, '.next/standalone/server.js'),
-            'utf8',
-          ),
-        ).toBe(server);
-        expect(
-          fs.readFileSync(
-            path.join(root, '.next/standalone/server.next-config.json'),
-            'utf8',
-          ),
-        ).toBe('preserve-before-preflight');
+        expectServerUntouched(root, server);
+        expectConfigUntouched(root);
         expect(fs.lstatSync(alias).isSymbolicLink()).toBe(true);
       } finally {
         fs.rmSync(root, { recursive: true, force: true });
@@ -383,12 +364,7 @@ describe('standalone hydration path safety', () => {
       expect(result.stderr).toContain(
         'Linked runtime package native-library is not supported',
       );
-      expect(
-        fs.readFileSync(
-          path.join(root, '.next/standalone/server.next-config.json'),
-          'utf8',
-        ),
-      ).toBe('preserve-before-preflight');
+      expectConfigUntouched(root);
       expect(fs.lstatSync(alias).isSymbolicLink()).toBe(true);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
@@ -423,12 +399,7 @@ describe('standalone hydration path safety', () => {
       const result = runHydrator(root);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain('does not match installed package');
-      expect(
-        fs.readFileSync(
-          path.join(root, '.next/standalone/server.next-config.json'),
-          'utf8',
-        ),
-      ).toBe('preserve-before-preflight');
+      expectConfigUntouched(root);
       expect(fs.lstatSync(alias).isSymbolicLink()).toBe(true);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
@@ -454,12 +425,7 @@ describe('standalone hydration path safety', () => {
       expect(result.stderr).toContain(
         'Turbopack external source is outside installed packages',
       );
-      expect(
-        fs.readFileSync(
-          path.join(root, '.next/standalone/server.next-config.json'),
-          'utf8',
-        ),
-      ).toBe('preserve-before-preflight');
+      expectConfigUntouched(root);
       expect(fs.lstatSync(alias).isSymbolicLink()).toBe(true);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
@@ -488,12 +454,7 @@ describe('standalone hydration path safety', () => {
 
       expect(result.status).toBe(1);
       expect(result.stderr).toContain('Linked runtime package linked');
-      expect(
-        fs.readFileSync(
-          path.join(root, '.next/standalone/server.next-config.json'),
-          'utf8',
-        ),
-      ).toBe('preserve-before-preflight');
+      expectConfigUntouched(root);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
       fs.rmSync(outside, { recursive: true, force: true });
@@ -556,12 +517,7 @@ describe('standalone hydration path safety', () => {
       expect(
         fs.readFileSync(path.join(source, 'ws/sentinel.txt'), 'utf8'),
       ).toBe('preserve-me');
-      expect(
-        fs.readFileSync(
-          path.join(tmpRoot, '.next/standalone/server.next-config.json'),
-          'utf8',
-        ),
-      ).toBe('preserve-before-preflight');
+      expectConfigUntouched(tmpRoot);
       expect(fs.lstatSync(target).isSymbolicLink()).toBe(true);
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });

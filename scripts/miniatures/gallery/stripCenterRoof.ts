@@ -1,7 +1,6 @@
 /**
  * An inset rack above the cockpit can belong to the center torso. Require
  * a separate, measured shell inside a wider and taller retained casing.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 

@@ -1,6 +1,5 @@
 /**
  * Reads a launcher's tubes off its drawn surfaces, from the front of its bay.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { merge } from '@/components/gameplay/miniatureAssets/surfaces';
 import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';

@@ -1,7 +1,6 @@
 /**
  * Test a point against the triangles of one artist shell. The bounding
  * boxes only prune the search. The final distance is to the triangle.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Triangle, Vector3 } from 'three';
 

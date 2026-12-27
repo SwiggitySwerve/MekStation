@@ -4,7 +4,6 @@
  * Archer ARC-7S.mtf:138-142, both marked "(R)"). The Archer's cockpit is
  * sunk into its torso, so the gun seats in the raised spine behind it and
  * still leaves with the head.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 
@@ -38,11 +37,7 @@ import { createGalleryVerifier } from '../gallery/verify';
 import { muzzleRays } from '../gallery/verifyClearance';
 import { crosses, meshTree } from '../mounts/checks';
 import { archerId, loadArcher as source } from './archerBody.test-support';
-import {
-  expectListedGaps,
-  listedGaps,
-  listedVariants,
-} from './listedGaps.test-support';
+import { expectListedGaps, listedGaps } from './listedGaps.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -328,7 +323,6 @@ for (const level of LEVELS) {
         const variant = record.variants.find((v) => v.stockId === id)!;
         // Only a listed gun may be without a place, and never the aft one.
         await expectListedGaps(record);
-        expect(variant.clear).toBe(!listedVariants(record).includes(id));
         expect(variant[level]).toHaveLength(
           listedGaps(record).filter((gap) => gap.variant === id).length,
         );

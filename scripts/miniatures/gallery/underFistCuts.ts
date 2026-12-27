@@ -1,7 +1,6 @@
 /**
  * A curled fist can project across the shoulder plane and wrap around
  * an underslung gun. The barrel socket stays with its forearm.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import {
   SectionCutMode as Mode,

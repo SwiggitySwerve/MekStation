@@ -1,4 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import {
   BoxGeometry,
   LatheGeometry,
@@ -17,6 +16,7 @@ import { barrelAxis } from '../gallery/barrelAxis';
 import { barrelShells, supported } from '../gallery/stripCandidates';
 import { clusteredBarrels } from '../gallery/stripCluster';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
+import { geometrySurface } from './geometrySurface.test-support';
 
 const height = 50;
 
@@ -26,13 +26,7 @@ function cluster(sign: number, change = '') {
     material = M.Weapon,
   ): IMiniatureSurface => {
     if (sign < 0) geometry.rotateX(Math.PI);
-    return {
-      material,
-      group: G.Upper,
-      positions: Float32Array.from(geometry.getAttribute('position').array),
-      normals: Float32Array.from(geometry.getAttribute('normal').array),
-      indices: Uint32Array.from(geometry.getIndex()!.array),
-    };
+    return geometrySurface(geometry, material);
   };
   const box = (w: number, d: number, y: number) =>
     surface(new BoxGeometry(w, d, w).translate(0, y, 0), M.Armor);

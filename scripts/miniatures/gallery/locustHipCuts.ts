@@ -4,7 +4,6 @@
  * side and leaves the lower half standing on its leg with a flat dark top.
  * Bound each side-torso cut above the drum, at the underside of the hull
  * side, so the drum stays whole with the leg that survives the loss.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

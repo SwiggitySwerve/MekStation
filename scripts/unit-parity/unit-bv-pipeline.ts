@@ -8,7 +8,7 @@ import families from '../unit-conversion/strict-families.json';
 import { decodeComputedRows } from './unit-bv-artifacts';
 import { boundedMap, fingerprint, runCachedFamily } from './unit-bv-execution';
 import { runCommand } from './unit-bv-family-worker';
-import { readTrustedReferences } from './unit-bv-provenance';
+import { parseJsonLines, readTrustedReferences } from './unit-bv-provenance';
 import {
   ReferenceTrustMode,
   type IReferenceTrustMode,
@@ -180,11 +180,7 @@ export async function runPipeline(options: IPipelineOptions): Promise<boolean> {
     const computed: IComputedRow[] = results.flatMap((result) => {
       // Cache bytes are integrity-checked; source/computation correspondence is checked independently.
       const rows: unknown = decodeComputedRows(result.artifacts.computed);
-      const sourceRows: unknown[] = result.artifacts.sources
-        .toString('utf8')
-        .split(/\r?\n/)
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as unknown);
+      const sourceRows = parseJsonLines(result.artifacts.sources);
       if (
         !Array.isArray(rows) ||
         rows.length !== sourceRows.length ||

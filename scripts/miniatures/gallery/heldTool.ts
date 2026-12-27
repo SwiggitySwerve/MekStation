@@ -1,7 +1,6 @@
 /**
  * Isolated candidate geometry only. The source and digest come from the
  * gallery's verified GLB. The original canonical loadout stays unchanged.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';

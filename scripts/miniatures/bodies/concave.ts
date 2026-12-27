@@ -15,10 +15,42 @@ import {
   type Vec3,
 } from './mesh';
 
+/** The four corners of an x-z rectangle in the plane at y. */
+export const yRect = (
+  xa: number,
+  xb: number,
+  za: number,
+  zb: number,
+  y: number,
+): Vec3[] => [
+  [xa, y, za],
+  [xb, y, za],
+  [xb, y, zb],
+  [xa, y, zb],
+];
+
 /** Add a triangle wound so its normal agrees with `want`. */
 export function facing(out: Mesh, a: Vec3, b: Vec3, c: Vec3, want: Vec3): void {
   const n = cross(sub(b, a), sub(c, a));
   out.push(dot(n, want) >= 0 ? [a, b, c] : [a, c, b]);
+}
+
+/** Faces at height y over a front-view outline and its holes, facing +Y. */
+export function cover(
+  out: Mesh,
+  outer: readonly Point2[],
+  holes: readonly (readonly Point2[])[],
+  y: number,
+): void {
+  const flat = (p: Point2): Vector2 => new Vector2(...p);
+  const points = [outer, ...holes].flat();
+  for (const face of ShapeUtils.triangulateShape(
+    outer.map(flat),
+    holes.map((h) => h.map(flat)),
+  )) {
+    const [a, b, c] = face.map((i): Vec3 => [points[i][0], y, points[i][1]]);
+    facing(out, a, b, c, [0, 1, 0]);
+  }
 }
 
 /** A missile box with blind tubes in its front (+Y) face.
@@ -48,21 +80,9 @@ export function rack(
     facing(out, a, b, d, want);
     facing(out, a, d, e, want);
   };
-  const rect = (
-    xa: number,
-    xb: number,
-    za: number,
-    zb: number,
-    y: number,
-  ): Vec3[] => [
-    [xa, y, za],
-    [xb, y, za],
-    [xb, y, zb],
-    [xa, y, zb],
-  ];
-  const front = rect(x0 + c, x1 - c, z0 + c, z1 - c, y1);
-  const lip = rect(x0, x1, z0, z1, y1 - c);
-  const back = rect(x0, x1, z0, z1, y0);
+  const front = yRect(x0 + c, x1 - c, z0 + c, z1 - c, y1);
+  const lip = yRect(x0, x1, z0, z1, y1 - c);
+  const back = yRect(x0, x1, z0, z1, y0);
   const mid: Vec3 = [(x0 + x1) / 2, 0, (z0 + z1) / 2];
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4;
@@ -78,13 +98,13 @@ export function rack(
       return [x + r * Math.cos(a), y1, z + r * Math.sin(a)];
     }),
   );
-  const flat = (p: Vec3): Vector2 => new Vector2(p[0], p[2]);
-  const points = [...front, ...holes.flat()];
-  for (const [i, j, k] of ShapeUtils.triangulateShape(
+  const flat = (p: Vec3): Point2 => [p[0], p[2]];
+  cover(
+    out,
     front.map(flat),
     holes.map((h) => h.map(flat)),
-  ))
-    facing(out, points[i], points[j], points[k], [0, 1, 0]);
+    y1,
+  );
   wells.forEach(([x, z], w) => {
     const ring = holes[w];
     const floor = ring.map((p): Vec3 => [p[0], y1 - depth, p[2]]);

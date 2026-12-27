@@ -1,6 +1,5 @@
 /**
  * Compare cut seams on a single section or the final damaged mesh.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';

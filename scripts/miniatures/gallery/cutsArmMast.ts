@@ -1,7 +1,6 @@
 /**
  * A welded jump pose can put the edge of a tall antenna inside the arm
  * lane. Keep it on the torso before measuring elbow and wrist direction.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { FrameVec3 } from '@/components/gameplay/miniatureHierarchy/frames';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

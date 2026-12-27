@@ -2,7 +2,6 @@
  * A quad print can have an extra laser in the gap between its right
  * launchers. Prove the lens, sleeve and carrier on both meshes before
  * clearing it. It cannot satisfy a stock weapon on the opposite side.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 

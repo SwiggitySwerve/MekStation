@@ -1,7 +1,6 @@
 /**
  * The offline source allowlist. Names and matching stock IDs are reviewed
  * here once, never inferred from free text in the browser.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import { z } from 'zod';
 

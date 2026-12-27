@@ -1,7 +1,6 @@
 /**
  * The 9D's converted visor mask lands on the collar below the actual
  * recessed panes. Correct only the paired review copy of this casting.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Triangle, Vector3 } from 'three';
 

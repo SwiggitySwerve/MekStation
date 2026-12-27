@@ -2,7 +2,6 @@
  * Recover the five separate forward optical inserts in a tripod collar.
  * All five have the same pitch and body length. A lower detail contact
  * can move to the nearest visible part of its original lens.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';

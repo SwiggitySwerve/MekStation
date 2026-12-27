@@ -2,7 +2,6 @@
  * A pair of welded, deep hexagonal banks can share one front plane and
  * still have separate casings. Follow the intact hexagonal floors out to
  * their own rims. Decimation can merge a mouth with the adjacent bolt.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

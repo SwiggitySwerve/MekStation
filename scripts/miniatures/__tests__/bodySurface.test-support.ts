@@ -6,6 +6,7 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
+import type { ISculptedBody } from '../bodies/sculpted';
 import type { IBodyUnderTest } from './bodyFiles.test-support';
 
 import {
@@ -63,21 +64,63 @@ export function obstructingParts(
   return blocked.map((p) => p.name);
 }
 
+/** A part mesh as an upper armor surface, for the gallery ray test. */
+export const meshSurface = (mesh: Mesh) => ({
+  group: G.Upper,
+  material: M.Armor,
+  normals: new Float32Array(),
+  ...toIndexed(mesh),
+});
+
 /** The parts that a ray meets, nearest first, and how far away each hit is. */
 export const partHits =
   (parts: readonly IPart[]) =>
   (from: Vec3, ray: Vec3): { name: string; far: number }[] =>
     parts
-      .flatMap(({ name, mesh }) => {
-        const surface = {
-          group: G.Upper,
-          material: M.Armor,
-          normals: new Float32Array(),
-          ...toIndexed(mesh),
-        };
-        return rayHits([surface], from, ray).map((far) => ({ name, far }));
-      })
+      .flatMap(({ name, mesh }) =>
+        rayHits([meshSurface(mesh)], from, ray).map((far) => ({ name, far })),
+      )
       .sort((a, b) => a.far - b.far);
+
+/** The parts whose names match, the bounds of all of them together, and the
+ * first part that a ray meets with how far away it is. */
+export function partQueries(parts: readonly IPart[]) {
+  const matching = (pattern: RegExp) =>
+    parts.filter((p) => pattern.test(p.name));
+  const box = (pattern: RegExp): IBounds => {
+    const found = matching(pattern);
+    if (!found.length) throw Error('Missing part ' + pattern);
+    return bounds(found.flatMap((p) => p.mesh));
+  };
+  const hits = partHits(parts);
+  const firstHit = (from: Vec3, ray: Vec3) => hits(from, ray)[0];
+  return { matching, box, firstHit };
+}
+
+/** The parts named for a right arm, torso or leg that are not on the right of
+ * the middle, and the left ones that are not on the left. */
+export const partsOnWrongSide = (parts: readonly IPart[]): string[] =>
+  parts
+    .filter(({ name, mesh }) => {
+      const side = /^r[atl]-/.test(name) ? 1 : /^l[atl]-/.test(name) ? -1 : 0;
+      const { lo, hi } = bounds(mesh);
+      return side !== 0 && side * (lo[0] + hi[0]) <= 0;
+    })
+    .map((p) => p.name);
+
+/** Outside the center torso, legs turn with the lower body and all else with
+ * the upper body. */
+export function expectLegsBelowWaist({
+  parts,
+  finish,
+}: Pick<ISculptedBody, 'parts' | 'finish'>): void {
+  const names = parts.map(([name]) => name);
+  for (const name of names.filter((n) => !n.startsWith('ct-')))
+    expect([name, finish(name).group]).toEqual([
+      name,
+      /^[lr]l-/.test(name) ? G.Lower : G.Upper,
+    ]);
+}
 
 const HAIR = 0.002;
 const onGround = (face: Mesh[number]) => face.every((p) => p[2] < 0.01);

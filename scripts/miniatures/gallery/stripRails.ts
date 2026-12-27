@@ -1,6 +1,5 @@
 /**
  * Removable longitudinal splines around a measured gun barrel.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

@@ -1,7 +1,6 @@
 /**
  * A retaining flange can hide the edge of a mouth even if its centerline
  * is clear. Measure in the shared artist frame before fitting either seat.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Line3, Vector3 } from 'three';
 
@@ -28,7 +27,7 @@ import type { IRemoval } from './types';
 
 import { insetExposedPlate } from './exposedLip';
 
-interface IPair {
+export interface IPair {
   readonly studio: IRemoval;
   readonly board: IRemoval;
 }
@@ -135,17 +134,11 @@ export function launcherLiftLimit(
   return Math.min(reach, ...wells.map((w) => w.radius)) / 2;
 }
 
-/** Require a corroborated bank, an actual obstructed aperture and only a
- * shallow retaining lip. Keep the original backing, aim and tube pattern.
- * The raw per-mesh measurements stay in strip.removals for comparison. */
-export function clearLauncherLip(
-  pair: IPair,
-  studio: readonly IMiniatureSurface[],
-  board: readonly IMiniatureSurface[],
-): IPair {
-  const a = pair.studio,
-    b = pair.board,
-    face = a.face;
+/** The wells and reaches of a plain pod face that both detail levels share:
+ * unscaled, with no lift, cap, stock piece, ramp, projection, seam, clearance
+ * or slope. Undefined for any other pair. */
+export function plainLauncherPair({ studio: a, board: b }: IPair) {
+  const face = a.face;
   if (
     !face?.wells?.length ||
     face !== b.face ||
@@ -170,9 +163,24 @@ export function clearLauncherLip(
     a.rear !== b.rear ||
     !isPodProfile(face)
   )
-    return pair;
+    return;
+  return { face, wells: face.wells, studioReach: a.reach, boardReach: b.reach };
+}
+
+/** Require a corroborated bank, an actual obstructed aperture and only a
+ * shallow retaining lip. Keep the original backing, aim and tube pattern.
+ * The raw per-mesh measurements stay in strip.removals for comparison. */
+export function clearLauncherLip(
+  pair: IPair,
+  studio: readonly IMiniatureSurface[],
+  board: readonly IMiniatureSurface[],
+): IPair {
+  const plain = plainLauncherPair(pair);
+  if (!plain) return pair;
+  const { face, wells, studioReach, boardReach } = plain;
+  const { studio: a, board: b } = pair;
   const edge =
-    face.wells.length === 6 && face.outline.length === 8
+    wells.length === 6 && face.outline.length === 8
       ? ([] as Vector3[])
       : undefined;
   const high = lipHeight(face, studio, 0, edge),
@@ -184,11 +192,16 @@ export function clearLauncherLip(
     if (!fitted) return pair;
     // The wall slopes inward behind these mouths. Clip the actual fitted
     // footprint all the way down to its support on both detail meshes.
-    const back = lipHeight(fitted, studio, -a.reach);
-    const coarse = lipHeight(fitted, board, -b.reach);
+    const back = lipHeight(fitted, studio, -studioReach);
+    const coarse = lipHeight(fitted, board, -boardReach);
     if (!back || !coarse) return pair;
     const maxSleeveDepth = -Math.max(back.peak, coarse.peak) - 2 * EPS;
-    if (!(maxSleeveDepth > EPS && maxSleeveDepth < Math.min(a.reach, b.reach)))
+    if (
+      !(
+        maxSleeveDepth > EPS &&
+        maxSleeveDepth < Math.min(studioReach, boardReach)
+      )
+    )
       return pair;
     const insert = { ...fitted, maxSleeveDepth };
     return { studio: { ...a, face: insert }, board: { ...b, face: insert } };
@@ -198,7 +211,7 @@ export function clearLauncherLip(
   const launcherLift = Math.max(0, peak) + 2 * EPS;
   // A taller obstacle can be an adjacent pod or the housing itself.
   // Leave it for a geometry-specific repair instead of pushing through it.
-  const limit = launcherLiftLimit(Math.min(a.reach, b.reach), face.wells);
+  const limit = launcherLiftLimit(Math.min(studioReach, boardReach), wells);
   if (launcherLift > limit) return pair;
   const origin = applyFrame(face.frame, [0, launcherLift, 0]);
   const fitted = { ...face, frame: { ...face.frame, origin } };

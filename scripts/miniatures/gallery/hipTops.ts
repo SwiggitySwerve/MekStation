@@ -26,7 +26,6 @@
  * with the body and with its leg cuts. Every leg loss must then leave exactly
  * that. Give a digest only after looking at the loss and testing it on the
  * body itself.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';

@@ -53,7 +53,6 @@ interface IStorageMetadata {
  */
 interface ICachedEntry<T = unknown> {
   readonly data: T;
-  readonly metadata: IStorageMetadata;
   readonly cachedAt: Date;
   readonly ttl: number;
 }
@@ -181,7 +180,6 @@ export class LocalStorageService implements IService {
       // Update cache
       this.cache.set(key, {
         data,
-        metadata,
         cachedAt: new Date(),
         ttl: this.config.cacheTtl,
       });
@@ -240,7 +238,6 @@ export class LocalStorageService implements IService {
         if (metadata) {
           this.cache.set(key, {
             data,
-            metadata,
             cachedAt: new Date(),
             ttl: this.config.cacheTtl,
           });

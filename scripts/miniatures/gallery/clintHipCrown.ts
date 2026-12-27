@@ -3,7 +3,6 @@
  * group. A leg cut only reaches the lower group, so name each plate from the
  * mesh for a second, upper-group cut on the same thigh.
  * Keep this module clear of the section verifier, which calls into it.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

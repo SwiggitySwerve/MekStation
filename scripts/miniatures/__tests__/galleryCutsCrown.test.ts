@@ -1,6 +1,3 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { BoxGeometry } from 'three';
-
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -27,13 +24,12 @@ import { registerTorsoCollars } from '../gallery/collarBounds';
 import { fitGalleryCuts, refineGalleryCuts } from '../gallery/cuts';
 import { registerTorsoAttachments } from '../gallery/cutsAttachments';
 import { registerHelmetCrown } from '../gallery/cutsCrown';
-import { readGalleryJobs } from '../gallery/inputs';
 import { registerPodShoulders } from '../gallery/podBounds';
-import { readGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { ShellContacts } from '../gallery/stripSupports';
 import { countOpenSeams } from '../gallery/verifySeams';
+import { box } from './armorBox.test-support';
+import { readStockPrint } from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -89,15 +85,7 @@ for (const [id, modelId = id] of [
   itWithModels(
     'keeps both horns on ' + id + ' until head loss, on both artist meshes',
     async () => {
-      const {
-        jobs: [job],
-        recipes,
-        directory,
-      } = readGalleryJobs([id]);
-      const rosters = new Map();
-      for (const variant of job.body.variantIds)
-        rosters.set(variant, await readGalleryRoster(variant, C.BIPED));
-      const print = selectGalleryPrint(job, recipes, rosters, directory);
+      const { print } = await readStockPrint(id);
       expect(print.asset.id).toBe(modelId);
       for (const { strip, paired } of [print.studio, print.board]) {
         const body = strip.surfaces;
@@ -180,24 +168,6 @@ for (const [id, modelId = id] of [
   );
 }
 
-function box(
-  x: number,
-  y: number,
-  z: number,
-  w: number,
-  d: number,
-  h: number,
-  material = M.Armor,
-): IMiniatureSurface {
-  const g = new BoxGeometry(w, d, h).translate(x, y, z);
-  return {
-    group: G.Upper,
-    material,
-    positions: Float32Array.from(g.getAttribute('position').array),
-    normals: Float32Array.from(g.getAttribute('normal').array),
-    indices: Uint32Array.from(g.getIndex()!.array),
-  };
-}
 const head: ISectionCut = {
   section: S.HEAD,
   group: G.Upper,

@@ -1,4 +1,3 @@
-import * as fs from 'fs';
 import * as path from 'path';
 
 import { createDefaultInvariantRunner } from '../../packages/engine/src/simulation/invariants/createDefaultInvariantRunner';
@@ -85,10 +84,6 @@ export async function runPresetMode(): Promise<void> {
   console.log(`Average Turns:    ${aggregate.avgTurns.toFixed(1)}`);
   console.log(`Total Violations: ${aggregate.totalViolations}`);
   console.log(`Failed Scenarios: ${failedCount}`);
-
-  if (!fs.existsSync(outputDir)) {
-    fs.mkdirSync(outputDir, { recursive: true });
-  }
 
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const reportPath = path.join(

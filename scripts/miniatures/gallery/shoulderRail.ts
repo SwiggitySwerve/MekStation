@@ -2,7 +2,6 @@
  * On a carrier with one large weapon pod, the donor's entire left arm
  * attaches at the shoulder. Register the two prints using paired torso
  * tabs, preserving the original carrier for every other loadout.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 import { Vector3 } from 'three';

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { hash as hashBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +13,7 @@ import {
   retainNativeTechnologyReferences,
   verifyTechnologyExtraction,
 } from './technology-advancement.mjs';
+import { assertPinnedInputs } from './vehicle-slots.mjs';
 const { normalizeEquipmentId } = tsxRequire(
   '../../packages/engine/src/utils/construction/equipmentBV/normalization.ts',
   import.meta.url,
@@ -354,7 +354,6 @@ function runGenerator() {
   const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
   const write = (file, value) =>
     writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
-  const hash = (file) => hashBytes('sha256', readFileSync(file));
   const [registryFile, gapsFile, factsFile] = process.argv.slice(2);
   assert(factsFile, 'Usage: generate.mjs <registry> <gaps> <facts>');
   const inputs = [
@@ -364,12 +363,9 @@ function runGenerator() {
     fileURLToPath(new URL('./prototype-damage.json', import.meta.url)),
     fileURLToPath(new URL('./capital-alias-inputs.json', import.meta.url)),
   ];
-  const hashes = read(new URL('./source-pins.json', import.meta.url));
-  for (const file of inputs) {
-    const name = file.replaceAll('\\', '/').split('/').at(-1);
-    if (hash(file) !== hashes[name])
-      throw Error(`Pinned input changed: ${name}`);
-  }
+  // A missing input is left to readFileSync, whose error names the path.
+  const pins = read(new URL('./source-pins.json', import.meta.url));
+  assertPinnedInputs(inputs, pins, false);
   const root = resolve('public/data/equipment'),
     index = read(`${root}/official/index.json`);
   const originalItems = (kind) =>

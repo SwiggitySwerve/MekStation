@@ -1,7 +1,6 @@
 /**
  * Keep an angled, independently measured launcher on its owner's side of
  * the shoulder cut. A generic shoulder can bisect a tall shoulder rack.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

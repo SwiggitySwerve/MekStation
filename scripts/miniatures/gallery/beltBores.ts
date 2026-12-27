@@ -1,7 +1,6 @@
 /**
  * A splayed breastplate can be drilled straight through from the front.
  * Derive that bearing before moving a wrist that crosses a firing lane.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Ray, Vector3 } from 'three';
 

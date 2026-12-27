@@ -1,6 +1,5 @@
 /**
  * Trace the artist shoulder from a known forearm to its surviving socket.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 

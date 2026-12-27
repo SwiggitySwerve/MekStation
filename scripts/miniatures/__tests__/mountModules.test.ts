@@ -3,7 +3,6 @@
  * levels, sits on the weapon plug, stays a sane size for its class, has the
  * tubes or barrels its id implies and builds identically twice. The checks
  * are pure functions here so deliberately broken builds can prove they bite.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 import type { IAuthoredPart } from '@/components/gameplay/miniatureWorkshop/sculpture/surface';
 

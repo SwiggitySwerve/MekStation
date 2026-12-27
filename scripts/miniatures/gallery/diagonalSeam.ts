@@ -1,7 +1,6 @@
 /**
  * Restore the single outer seam of a raised, cast-in missile bank. A
  * generic plane trim would leave half of each staggered nose visible.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { BufferAttribute, BufferGeometry, Ray, Vector3 } from 'three';
 

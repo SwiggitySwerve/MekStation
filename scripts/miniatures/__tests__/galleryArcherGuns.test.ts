@@ -2,7 +2,6 @@
  * The Archer's sloping launch bays, center pairs and arm brackets.
  * @spec docs/miniature-weapon-mounts.md
  */
-import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
@@ -31,6 +30,12 @@ import {
   withRosters,
 } from '../weaponSizeCheck';
 import { loadArcher } from './archerBody.test-support';
+import {
+  laser,
+  laserBattery,
+  row as guns,
+  sections as slots,
+} from './galleryGuns.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -53,29 +58,7 @@ function contactArea(points: ReturnType<typeof contactPoints>): number {
   );
 }
 
-const slots = [
-  [L.HEAD, 1],
-  [L.CENTER_TORSO, 2],
-  [L.LEFT_LEG, 2],
-  [L.RIGHT_LEG, 2],
-  [L.LEFT_ARM, 8],
-  [L.RIGHT_ARM, 8],
-  [L.LEFT_TORSO, 12],
-  [L.RIGHT_TORSO, 12],
-] as const;
-const laser = 'Medium Laser';
-function guns(location: L, names: readonly string[]): IMiniatureMount[] {
-  return names.map((name, i) => ({
-    name,
-    equipmentId: name,
-    location,
-    instanceId: location + '-' + i,
-    isRearMounted: false,
-  }));
-}
-const battery = slots.flatMap(([location, count]) =>
-  guns(location, Array(count).fill(laser)),
-);
+const battery = laserBattery();
 async function rosters() {
   const { record } = await loadArcher(MountLevel.Studio);
   return withRosters(recordRows(record));

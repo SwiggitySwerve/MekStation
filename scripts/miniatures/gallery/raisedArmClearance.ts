@@ -2,7 +2,6 @@
  * An upturned forearm can mask just one edge of a free launcher while the
  * center of the module stays clear. Only refit the affected single racks,
  * and name the ones which stay covered.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { ICustomWeaponPlacement } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';

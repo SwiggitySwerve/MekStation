@@ -1,7 +1,6 @@
 /**
  * Two parallel chest lenses can sit diagonally below the neck. A worn
  * rim can make the center ray stop on the lens instead of the armor.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';

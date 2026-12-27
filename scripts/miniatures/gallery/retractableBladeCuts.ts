@@ -2,7 +2,6 @@
  * The blade and its rail are below the hand. Follow the rail to the cuff,
  * through the elbow and up to the shoulder ball. Whole-shell selectors
  * preserve both the removable fingers and the carrier under the wrist.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Box3, Vector3 } from 'three';
 

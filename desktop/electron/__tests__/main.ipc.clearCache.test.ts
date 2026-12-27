@@ -35,9 +35,6 @@ function windowDouble(destroyed = false): IWindowDouble {
   };
 }
 
-// Every saved-data path is a mock; nothing touches real storage.
-const localStorage = { clear: jest.fn(async () => undefined) };
-
 function serviceCall(sender: IWindowDouble | null): Handler {
   mockFromWebContents.mockReturnValue(sender);
   const handlers = new Map<string, Handler>();
@@ -46,7 +43,6 @@ function serviceCall(sender: IWindowDouble | null): Handler {
   });
   const context = {
     checkForUpdates: jest.fn(),
-    getLocalStorage: jest.fn(() => localStorage),
     setPageCommands: jest.fn(),
     getRecentFilesService: jest.fn(() => null),
     getSettingsService: jest.fn(() => null),
@@ -78,7 +74,6 @@ describe('desktop clearCache service call', () => {
     expect(
       mainWindow.webContents.session.clearStorageData,
     ).not.toHaveBeenCalled();
-    expect(localStorage.clear).not.toHaveBeenCalled();
   });
 
   it('fails clearly without a window and deletes nothing', async () => {
@@ -89,7 +84,6 @@ describe('desktop clearCache service call', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/cache.*unavailable/i);
-    expect(localStorage.clear).not.toHaveBeenCalled();
   });
 
   it('fails clearly when the window is destroyed', async () => {
@@ -103,7 +97,9 @@ describe('desktop clearCache service call', () => {
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/cache.*unavailable/i);
     expect(mainWindow.webContents.session.clearCache).not.toHaveBeenCalled();
-    expect(localStorage.clear).not.toHaveBeenCalled();
+    expect(
+      mainWindow.webContents.session.clearStorageData,
+    ).not.toHaveBeenCalled();
   });
 
   it('reports a session cache failure', async () => {
@@ -116,6 +112,8 @@ describe('desktop clearCache service call', () => {
       success: false,
       error: 'cache locked',
     });
-    expect(localStorage.clear).not.toHaveBeenCalled();
+    expect(
+      mainWindow.webContents.session.clearStorageData,
+    ).not.toHaveBeenCalled();
   });
 });

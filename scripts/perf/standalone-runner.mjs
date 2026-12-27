@@ -151,10 +151,13 @@ async function stop(child, timeoutMs, interrupted) {
         if (error.code !== 'ESRCH') throw error;
       }
     }
-    const limit = performance.now() + 2000;
-    while ((!exited() || !groupGone(pid)) && performance.now() < limit)
-      await delay(10);
   }
+  // Exit can precede the last diagnostic. Readline emits an unterminated
+  // final line at EOF, so bound the wait for both the process and its pipe.
+  const settled = () =>
+    exited() && child.stderr.readableEnded && groupGone(pid);
+  const limit = performance.now() + 2000;
+  while (!settled() && performance.now() < limit) await delay(10);
   return {
     pid,
     exitCode: child.exitCode,
@@ -162,7 +165,7 @@ async function stop(child, timeoutMs, interrupted) {
     exitedEarly,
     stopFailed,
     forcedKill,
-    verifiedDead: exited() && groupGone(pid),
+    verifiedDead: settled(),
   };
 }
 
@@ -176,6 +179,12 @@ export async function runTrial(
     shutdownTimeoutMs = 5000,
   },
 ) {
+  // Node clamps overflowing timers to 1 ms. Reject bad options before we
+  // own a detached server, including timeouts used only during shutdown.
+  for (const ms of [startupTimeoutMs, requestTimeoutMs, shutdownTimeoutMs]) {
+    if (!Number.isInteger(ms) || ms < 0 || ms > 2_147_483_647)
+      throw new RangeError('Expected timer milliseconds in 0..2147483647');
+  }
   const port = await freePort();
   interrupted.throwIfAborted();
   const trial = {
@@ -203,10 +212,14 @@ export async function runTrial(
   );
   child.on('error', () => controller.abort('spawn'));
   child.once('exit', () => controller.abort('early-exit'));
+  let runtimeFailed = false;
   createInterface({ input: child.stderr }).on('line', (line) => {
     trial.stderrLines++;
-    if (/^\[mp-boot\] (runtime load|solo start) failed/.test(line))
+    if (/^\[mp-boot\] (runtime load|solo start) failed/.test(line)) {
+      // Shutdown may already have aborted the signal or finished the HTTP pass.
+      runtimeFailed = true;
       controller.abort('runtime');
+    }
   });
 
   const deadline = AbortSignal.timeout(startupTimeoutMs);
@@ -247,6 +260,8 @@ export async function runTrial(
       if (child.connected) child.disconnect();
     }
   }
+  if (runtimeFailed && !trial.errors.includes('runtime'))
+    trial.errors.push('runtime');
   const exit = trial.processExit;
   if (
     exit &&

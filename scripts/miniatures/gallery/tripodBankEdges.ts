@@ -1,7 +1,6 @@
 /**
  * A coarse triangular chamfer sometimes crosses an original missile well.
  * Split its two incident faces together and leave the perimeter untouched.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3, Triangle } from 'three';
 
