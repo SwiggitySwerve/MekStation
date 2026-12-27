@@ -18,7 +18,7 @@ import { seatedExtents } from './weaponSize';
  */
 const MODEL_SPREAD = 0.02;
 /** With more points than this in one location, the first choice stands. */
-const MOST_REFIT_PLACES = 12;
+export const MOST_REFIT_PLACES = 12;
 
 export interface ISeatRequest {
   readonly mount: IMiniatureMount;

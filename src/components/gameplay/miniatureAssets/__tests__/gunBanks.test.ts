@@ -340,6 +340,59 @@ describe('a bank of guns', () => {
   describe.each(['board', 'studio'] as const)(
     'bank priority at %s detail',
     (level) => {
+      it('revisits a tied single only when it frees a later bank for another gun', () => {
+        const plain = seat('first', 0);
+        const first = {
+          ...plain,
+          weaponLayouts: [bank('laser.s2', 'laser.s2')],
+        };
+        const bay = seat('bay', 14, {
+          splitWith: L.RIGHT_ARM,
+          weaponLayouts: [bank('autocannon.lb-x.s3.r20', 'laser.er.s2')],
+        });
+        const split = {
+          ...gun('split', 'clan-lb-20-x-ac', L.RIGHT_ARM),
+          splitSlots: { location: L.RIGHT_TORSO, slots: [0] },
+        };
+        const er = gun('er', 'er-medium-laser');
+        const standard = laser('standard');
+        for (const points of [
+          [plain, bay],
+          [bay, first],
+          [first, bay],
+        ]) {
+          expect(hardpointTableErrors(tableFor(points))).toEqual([]);
+          for (const order of orders([er, standard, split])) {
+            const result = assemble(points, order, [], level);
+            expect(result.leftOff).toEqual([]);
+            expect(seats(result)).toEqual({
+              standard: 'first',
+              er: 'bay',
+              split: 'bay',
+            });
+          }
+        }
+        const ample = assemble(
+          [first, bay, spare(3)],
+          [er, standard, split],
+          [],
+          level,
+        );
+        expect(seats(ample)).toEqual({
+          er: 'first',
+          standard: 'spare-3',
+          split: 'bay',
+        });
+        const blocked = assemble(
+          [first, bay],
+          [er, standard, { ...split, equipmentId: 'gauss-rifle' }],
+          [],
+          level,
+        );
+        expect(seats(blocked)).toEqual({ er: 'first', split: 'bay' });
+        expect(blocked.leftOff).toEqual(['standard']);
+      });
+
       it('keeps a split cannon in its only housing when its twin can move', () => {
         const style = 'autocannon.lb-x.s3.r20';
         const bay = seat('bay', 0, {

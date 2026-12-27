@@ -28,7 +28,7 @@ import {
 import { effectiveSection } from '../miniatureHierarchy/sectionHierarchy';
 import { weaponLayout } from '../miniatureHierarchy/weaponLayouts';
 import { partsFromSurfaces } from './decode';
-import { holds, refit, type ISeatRequest } from './extraPointFit';
+import { holds, type ISeatRequest } from './extraPointFit';
 import { seatBanks, showsSplit } from './gunBanks';
 import { isKnownTonnage } from './knownTonnage';
 import { loadoutSizing } from './loadoutSizing';
@@ -285,7 +285,7 @@ function assignSeats(
     }
     return [{ mount, style, ranked, fallback, aft, extras, seat }];
   });
-  const { inOrder, at, fixed } = seatBanks(
+  const { inOrder, at, retry } = seatBanks(
     all,
     seats,
     now,
@@ -385,12 +385,7 @@ function assignSeats(
   // A gun without a point: choose the points of its location again, by fit.
   const short = requests.filter((request) => !at.has(request));
   for (const location of new Set(short.map((r) => r.mount.location)))
-    refit(
-      inOrder.filter((r) => !fixed.has(r) && r.mount.location === location),
-      at,
-      sizing,
-      pairs,
-    );
+    retry(location, pairs);
 
   // The requests are in the caller's original order.
   const placed: Assigned[] = [];
