@@ -31,6 +31,7 @@ import { mediumArmCuts } from './mediumArmCuts';
 import { mediumLegCuts } from './mediumLegCuts';
 import { orionCuts } from './orionCuts';
 import { phoenixHawkCuts } from './phoenixHawkCuts';
+import { quickdrawCuts } from './quickdrawCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
 import { valkyrieCuts } from './valkyrieCuts';
@@ -91,6 +92,7 @@ export function finalizeLimbCuts(
     griffinCuts,
     hatchetmanCuts,
     phoenixHawkCuts,
+    quickdrawCuts,
     valkyrieCuts,
     vindicatorCuts,
     dervishTorsoCuts,
