@@ -15,6 +15,7 @@ import { clintHipCrownCuts } from './clintHipCrownCuts';
 import { crusaderCuts } from './crusaderCuts';
 import { cyclopsCuts } from './cyclopsCuts';
 import { dervishTorsoCuts } from './dervishTorsoCuts';
+import { dragonCuts } from './dragonCuts';
 import { enforcerCuts } from './enforcerCuts';
 import { griffinCuts } from './griffinCuts';
 import { hatchetmanCuts } from './hatchetmanCuts';
@@ -85,6 +86,7 @@ export function finalizeLimbCuts(
     centurionCuts,
     cicadaCuts,
     crusaderCuts,
+    dragonCuts,
     enforcerCuts,
     griffinCuts,
     hatchetmanCuts,
